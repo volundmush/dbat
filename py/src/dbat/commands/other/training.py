@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.act_movement import carry_drop
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import acmd, ported
 from dbat.commands.misc.techniques import ash_burn
@@ -215,7 +216,7 @@ def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
 
 
 @ported("do_train")
-def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_train(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -334,7 +335,7 @@ def do_train(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_potential")
-def do_potential(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_potential(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.knows_skill(Skill.POTENTIAL_RELEASE):
@@ -575,7 +576,7 @@ def _fit_to_exercise(g: GameWorld, ch: Character, cost: int, limb: int, what: st
 
 
 @ported("do_situp")
-def do_situp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_situp(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("You are a mob fool!\r\n")
         return
@@ -616,7 +617,7 @@ def do_situp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_pushup")
-def do_pushup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_pushup(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("You are a mob fool!\r\n")
         return
@@ -729,7 +730,7 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_meditate")
-def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():
@@ -938,7 +939,7 @@ def _npc_absorb(g: GameWorld, ch: Character) -> None:
         ch.gain_ki(drain1, True)
         ch.gain_health(int(drain1 * 0.5), True)
         if ch.is_full_ki() and ch.is_full_stamina():
-            acmd("do_absorb")(g, ch, "", 0, 0)
+            acmd("do_absorb")(g, ch, "", None, 0)
 
 
 # Goop regeneration's messages, by the ticks left: (bio's to ch, bio's to the room, others' to ch, others' to the room)

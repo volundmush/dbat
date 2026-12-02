@@ -4,6 +4,7 @@ flee."""
 from __future__ import annotations
 
 from dbat.commands.act_movement import do_simple_move
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import (
     NUM_OF_DIRS,
@@ -54,7 +55,7 @@ def _aura_gone(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_charge")
-def do_charge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_charge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This handles charging for energy attacks"""
     arg, _ = take_arg(argument)
 
@@ -199,7 +200,7 @@ def _powerup_begins(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_powerup")
-def do_powerup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_powerup(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         set_flag(ch, MobFlag.POWERUP, True)
         _powerup_begins(g, ch)
@@ -229,7 +230,7 @@ def do_powerup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_rescue")
-def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -288,7 +289,7 @@ def do_rescue(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_assist")
-def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_assist(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.fighting is not None:
         ch.send("You're already fighting!  How can you assist someone else?\r\n")
         return
@@ -325,7 +326,7 @@ def do_assist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_kill")
-def do_kill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kill(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc() or not has_flag(ch, AdminFlag.INSTANTKILL):
         return
     arg, _ = take_arg(argument)
@@ -346,7 +347,7 @@ def do_kill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_flee")
-def do_flee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_flee(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.position < POS_RESTING:

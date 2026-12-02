@@ -14,6 +14,7 @@ from enum import Enum, auto
 
 import dbat.consts as c
 from dbat.commands.act_item import find_eq_pos
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import acmd, ported
 from dbat.commands.command_interpreter import special
@@ -247,7 +248,7 @@ def handle_teleport(g: GameWorld, ch: Character, tar: Character | None, location
 
 
 @ported("do_carry")
-def do_carry(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_carry(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Let's carry someone! Why not? - Iovan"""
     if ch.is_npc():
         return
@@ -465,7 +466,7 @@ def _land_location(g: GameWorld, ch: Character, o: _orbit, arg: str) -> room_vnu
 
 
 @ported("do_land")
-def do_land(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_land(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     argument = skip_spaces(argument)
     o = _orbit_at(ch.in_room)
 
@@ -554,14 +555,18 @@ def has_o2(ch: Character) -> bool:
     return ch.race is Race.KANASSAN or ch.race is Race.ANDROID or ch.race is Race.ICER or ch.race is Race.MAJIN
 
 
+# The names the specials are told a move was made by. quirk: they were told the old table's row dir + 1, and the rows
+# past the seventh were others (nw, northeast, ne, ...), so a move northeast reached them as "nw".
+_MOVED_AS = ("north", "east", "south", "west", "up", "down", "northwest", "nw", "northeast", "ne", "southeast", "se")
+
+
 def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: bool) -> bool:
     """ch moved one room that way, if every check allows. Assumes that there is no master and no followers, and that
     the direction exists."""
     was_in = ch.in_room
 
-    # Check for special routines (North is 1 in command list, but 0 here). Note -- only check if following; this
-    # avoids 'double spec-proc' bug
-    if need_specials_check and special(g, ch, dir_ + 1, ""):
+    # Check for special routines. Note -- only check if following; this avoids 'double spec-proc' bug
+    if need_specials_check and special(g, ch, g.commands.match(_MOVED_AS[dir_]), ""):
         return False
 
     # blocked by a leave trigger ? (and prevent teleport crashes)
@@ -813,7 +818,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
             act(g, "@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
             if ch.is_npc() and ch.is_humanoid() and rand_number(g, 1, 2) == 2:
-                do_fly(g, ch, "", 0, 0)
+                do_fly(g, ch, "", None, 0)
             ch.lose_health(ch.effective_maximum_power_level() // 20, 0)
             if ch.current_power_level() <= 0:
                 act(g, "@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
@@ -1039,7 +1044,7 @@ def _get_off_seat(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_move")
-def do_move(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_move(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         perform_move(g, ch, subcmd - 1, False)
         return
@@ -1060,7 +1065,7 @@ def do_move(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
         return
 
     if ch.fighting is not None and not ch.is_npc():
-        acmd("do_flee")(g, ch, str_format("{}", dirs[subcmd - 1]), 0, 0)
+        acmd("do_flee")(g, ch, str_format("{}", dirs[subcmd - 1]), None, 0)
         return
 
     # This is basically a mapping of cmd numbers to perform_move indices. It cannot be done in perform_move because
@@ -1507,7 +1512,7 @@ def _door_openable(g: GameWorld, ch: Character, obj: Object | None, door: int) -
 
 
 @ported("do_gen_door")
-def do_gen_door(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_door(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     door = -1
     argument = skip_spaces(argument)
     if not argument:
@@ -1699,7 +1704,7 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
 
 
 @ported("do_enter")
-def do_enter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_enter(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     move_dir = -1
     buf, _ = take_arg(argument)
 
@@ -1840,7 +1845,7 @@ def _perform_leave_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
 
 
 @ported("do_leave")
-def do_leave(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_leave(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if has_flag(ch, PlayerFlag.HEALT):
         ch.send("You are inside a healing tank!\r\n")
         return
@@ -2029,7 +2034,7 @@ def _stop_flying(ch: Character) -> None:
 
 
 @ported("do_fly")
-def do_fly(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_fly(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.absorbing is not None or ch.absorbby is not None or ch.grappling is not None or ch.grappled is not None:
@@ -2128,7 +2133,7 @@ def _can_settle(g: GameWorld, ch: Character) -> bool:
     if ch.carried_character() is not None:
         return False
     if has_flag(ch, AffFlag.FLYING):
-        do_fly(g, ch, "", 0, 0)
+        do_fly(g, ch, "", None, 0)
     return True
 
 
@@ -2140,7 +2145,7 @@ def _fury_subsides(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_stand")
-def do_stand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_stand(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if has_flag(ch, AffFlag.KNOCKED):
         ch.send("You are knocked out cold for right now!\r\n")
         return
@@ -2182,7 +2187,7 @@ def do_stand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_sit")
-def do_sit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_sit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if has_flag(ch, PlayerFlag.PILOTING):
@@ -2230,7 +2235,7 @@ def do_sit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_rest")
-def do_rest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_rest(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if has_flag(ch, PlayerFlag.PILOTING):
@@ -2298,7 +2303,7 @@ def do_rest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_sleep")
-def do_sleep(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_sleep(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
@@ -2407,7 +2412,7 @@ def _wake_someone(g: GameWorld, ch: Character, vict: Character) -> None:
 
 
 @ported("do_wake")
-def do_wake(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_wake(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if has_flag(ch, AffFlag.KNOCKED):
@@ -2455,7 +2460,7 @@ def do_wake(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_follow")
-def do_follow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_follow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if has_flag(ch, PlayerFlag.HEALT):

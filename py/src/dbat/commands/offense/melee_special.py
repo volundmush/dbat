@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.ki_attack import ki_attack, ki_shot, perform_ki_attack
 from dbat.commands.offense.strike import perform_strike, strike_attack, strike_needs, strike_shot
@@ -716,17 +717,17 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
 
 
 @ported("do_rogafufuken")
-def do_rogafufuken(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_rogafufuken(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, ROGAFUFUKEN)
 
 
 @ported("do_heeldrop")
-def do_heeldrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_heeldrop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, HEELDROP)
 
 
 @ported("do_bite")
-def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_bite(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     stcost = 20 + (ch.effective_maximum_power_level() // 500)
     arg, _ = take_arg(argument)
     vict = None
@@ -767,10 +768,10 @@ def do_bite(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_slam")
-def do_slam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_slam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, SLAM)
 
 
 @ported("do_tailwhip")
-def do_tailwhip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_tailwhip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, TAILWHIP)

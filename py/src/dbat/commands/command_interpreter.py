@@ -3,6 +3,7 @@ command a line names and running it, after the command triggers and the special 
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_IMPL,
@@ -25,7 +26,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, social_messg
+from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
@@ -88,7 +89,7 @@ def _obj_spec(g: GameWorld, obj: Object) -> object | None:
     return index.func if index is not None else None
 
 
-def special(g: GameWorld, ch: Character, cmd: int, arg: str) -> bool:
+def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
     """Whether a special procedure took the command: the room's, then those of what ch wears and carries, then the
     mobs' and objects' in the room."""
     in_a_room = ch.in_room is not None  # forced or scripted commands can come from between rooms
@@ -162,14 +163,11 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Huh!?!\r\n")
         return
     entry = match.entry
-    # the old number, for the disabled list and the specials (K2 removes it)
-    social = match.data
-    cmd: int = social.act_nr if isinstance(social, social_messg) else g.commands.legacy_index[entry.name]
 
     # immortals ignore their condition, so don't even test it (it has messages and a die roll)
     if ch.admlevel < 1 and not _command_pass(g, entry.name, ch):
         ch.send("It's unfortunate...\r\n")
-    elif check_disabled(g, g.complete_cmd_info[cmd]):  # is it disabled?
+    elif check_disabled(g, entry):  # is it disabled?
         ch.send("This command has been temporarily disabled.\r\n")
     elif not ch.is_npc() and has_flag(ch, PlayerFlag.GOOP) and ch.admlevel < ADMLVL_IMPL:
         ch.send("You only have your internal thoughts until your body has finished regenerating!\r\n")
@@ -183,5 +181,5 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
         pos = ch.position
         if 0 <= pos < len(TOO_LOW):
             ch.send(TOO_LOW[pos])
-    elif g.no_specials or not special(g, ch, cmd, line):
+    elif g.no_specials or not special(g, ch, match, line):
         match.command.run(ch, line, match)

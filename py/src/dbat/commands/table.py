@@ -6,7 +6,7 @@ The commands come sorted by priority (highest first), then by name; the socials 
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Iterator, Sequence
 from typing import TYPE_CHECKING
 
 from dbat.commands.base import Command, Entry, Match
@@ -22,7 +22,7 @@ __all__ = ["CommandTable", "Entry"]
 class CommandTable:
     """The commands and the socials, in matching order."""
 
-    __slots__ = ("_by_name", "entries", "legacy_index")
+    __slots__ = ("_by_name", "entries", "listing")
 
     def __init__(
         self,
@@ -45,15 +45,27 @@ class CommandTable:
         self._by_name: dict[str, Entry] = {}
         for e in self.entries:
             self._by_name.setdefault(e.name, e)
-        # each name's place in g.complete_cmd_info, for the commands that still take a number (K2 removes it)
-        self.legacy_index: dict[str, int] = {}
+        # the commands listing's order: by sort_as, ties in table order
+        self.listing: tuple[Entry, ...] = tuple(sorted(self.entries, key=lambda e: e.sort_as))
 
-    def find(self, ch: Character, word: str) -> Match | None:
-        """The command the word names for ch, or None."""
+    def find(self, ch: Character | None, word: str, *, socials: bool = True) -> Match | None:
+        """The command the word names for ch, or None. Without ch, the first whose name starts with the word, whatever
+        its limits."""
         for e in self.entries:
-            if e.name.startswith(word) and e.can_use(ch):
+            if e.data is not None and not socials:
+                break
+            if e.name.startswith(word) and (ch is None or e.can_use(ch)):
                 return Match(e, word)
         return None
+
+    def match(self, name: str) -> Match | None:
+        """A match for the entry of exactly that name, as code that runs a command by name makes one."""
+        e = self._by_name.get(name)
+        return Match(e, name) if e is not None else None
+
+    def commands(self) -> Iterator[Entry]:
+        """The commands' entries (not the socials'), in table order."""
+        return (e for e in self.entries if e.data is None)
 
     def named(self, name: str) -> Entry | None:
         """The entry of exactly that name (a command's before a social's)."""

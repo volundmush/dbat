@@ -253,7 +253,7 @@ class Driver:
         if beast is not None:
             from dbat.commands.command import acmd
 
-            acmd("do_" + attack.command)(g, att, str_format("{} {}", target, charge), 0, 0)
+            acmd("do_" + attack.command)(g, att, str_format("{} {}", target, charge), None, 0)
         else:
             th.th_type(g, att, line)
         th.th_pulses(g, 1)
@@ -291,7 +291,7 @@ class Driver:
         if sc.by_mob:
             from dbat.commands.command import acmd
 
-            acmd("do_attack")(g, att, sc.line, 0, 0)
+            acmd("do_attack")(g, att, sc.line, None, 0)
         else:
             th.th_type(g, att, sc.line)
         th.th_pulses(g, 1)

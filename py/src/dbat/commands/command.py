@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_GOD,
@@ -167,8 +168,9 @@ if TYPE_CHECKING:
 
 __all__ = ["ACMD", "CMD_INFO", "PORTED", "acmd", "ported"]
 
-# ACMD(name): void name(GameWorld *g, Character *ch, std::string_view argument, int cmd, int subcmd)
-type ACMD = Callable[[GameWorld, Character, str, int, int], None]
+# ACMD(name): void name(GameWorld *g, Character *ch, std::string_view argument, int cmd, int subcmd), where cmd is now
+# the Match that picked the command (None when code runs it)
+type ACMD = Callable[[GameWorld, Character, str, Match | None, int], None]
 
 _COMMANDS: dict[str, ACMD] = {}
 
@@ -195,7 +197,7 @@ def acmd(name: str) -> ACMD:
     found = _COMMANDS.get(name)
     if found is None:
 
-        def command(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+        def command(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
             from dbat.commands import ported as _ported
 
             del _ported

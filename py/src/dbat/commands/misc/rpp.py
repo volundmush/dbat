@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_carried, reject
 from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
@@ -122,7 +123,7 @@ def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
 
 
 @ported("do_preference")
-def do_preference(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_preference(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -184,7 +185,7 @@ def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
 
 
 @ported("do_instill")
-def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_instill(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -262,7 +263,7 @@ def do_instill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_arena")
-def do_arena(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_arena(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.in_arena():

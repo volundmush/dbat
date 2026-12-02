@@ -7,9 +7,11 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_carried, find_in_room, reject
 from dbat.commands.command import acmd, ported
 from dbat.commands.informative.look import find_exdesc
+from dbat.commands.legacy import name_of
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     ADMLVL_GRGOD,
@@ -391,7 +393,7 @@ def _fuel_capacity(controls: obj_vnum | None) -> int:
 
 
 @ported("do_refuel")
-def do_refuel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_refuel(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     controls = find_control(g, ch)
     if controls is None:
         ch.send("@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
@@ -788,7 +790,7 @@ _GARDEN_ACTIONS: tuple[tuple[str, Callable[[_tending], None]], ...] = (
 
 
 @ported("do_garden")
-def do_garden(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_garden(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -898,7 +900,7 @@ def _sell_house(g: GameWorld, ch: Character, house: Object) -> None:
 
 
 @ported("do_pack")
-def do_pack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_pack(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1003,7 +1005,7 @@ def _deploy_house(g: GameWorld, ch: Character, capsule: Object) -> None:
 
 
 @ported("do_deploy")
-def do_deploy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_deploy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     here = ch.in_room
 
@@ -1043,7 +1045,7 @@ def do_deploy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_twohand")
-def do_twohand(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_twohand(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.grappling is not None or ch.grappled is not None:
         ch.send("You are busy grappling with someone!\r\n")
         return
@@ -1227,7 +1229,7 @@ def stop_auction(g: GameWorld, type_: int, ch: Character | None) -> None:
 
 
 @ported("do_auction")
-def do_auction(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_auction(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1461,7 +1463,7 @@ def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
 
 
 @ported("do_bid")
-def do_bid(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_bid(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if ch.worn[WEAR_EYE] is None:
@@ -1587,7 +1589,7 @@ def _truffle_bonus(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_assemble")
-def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     text = skip_spaces(argument)
     tool: Object | None = None
 
@@ -1603,7 +1605,7 @@ def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
             "@C$n@W opens up $s toolkit and takes out the necessary tools.@n",
         )
 
-    verb = g.complete_cmd_info[cmd].command
+    verb = name_of(cmd)
     if not text:
         ch.send("What would you like to {}?\r\n", verb)
         return
@@ -1825,7 +1827,7 @@ def _put_all(g: GameWorld, ch: Character, what: str, dotmode: find_dots, cont: O
 
 
 @ported("do_put")
-def do_put(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_put(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """The put modes: put <object> <container>, put all.<object> <container>, put all <container>. The container must
     be carried or on the ground; what goes in it must be carried."""
     arg1, rest = take_arg(argument)
@@ -1942,7 +1944,7 @@ def _get_check_money(g: GameWorld, ch: Character, obj: Object) -> None:
         return
     ch.send("There were {:d} zenni.\r\n", value)
     if has_flag(ch, AffFlag.GROUP) and has_flag(ch, PrefFlag.AUTOSPLIT):
-        acmd("do_split")(g, ch, str_format("{:d}", value), 0, 0)
+        acmd("do_split")(g, ch, str_format("{:d}", value), None, 0)
 
 
 def _scorch(g: GameWorld, holder: Character, hurt: Character, obj: Object, floor: int) -> None:
@@ -2163,7 +2165,7 @@ def perform_get_from_room(g: GameWorld, ch: Character, obj: Object) -> bool:
 
 
 @ported("do_get")
-def do_get(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_get(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     arg3, rest = take_arg(rest)
@@ -2366,7 +2368,7 @@ _SAVE_ROOM_FULL = "Some of the items couldn't be dropped into this save room. It
 
 
 @ported("do_drop")
-def do_drop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_drop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.has_arms():
         ch.send("You have no arms!\r\n")
         return
@@ -2527,7 +2529,7 @@ def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> 
         return
     if vict.is_npc() and has_flag(obj, ExtraFlag.FORGED):
         act(g, "$n tries to hand $p to $N.", True, ch, obj, vict, act_target(act_to.notvict))
-        acmd("do_say")(g, vict, "I don't want that piece of junk.", 0, 0)
+        acmd("do_say")(g, vict, "I don't want that piece of junk.", None, 0)
         return
     if obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
         _cant_take(g, ch, vict, obj, "$E can't carry that much weight.")
@@ -2633,7 +2635,7 @@ def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
 
 
 @ported("do_give")
-def do_give(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_give(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
 
     if not ch.has_arms():
@@ -2779,7 +2781,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
 
 
 @ported("do_drink")
-def do_drink(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_drink(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():
@@ -2950,7 +2952,7 @@ def _nourished(g: GameWorld, ch: Character, food: Object, percent_eaten: float) 
 
 
 @ported("do_eat")
-def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_eat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():  # Cannot use GET_COND() on mobs.
@@ -2977,7 +2979,7 @@ def do_eat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
         ch.send("You need to drink first!\r\n")
         return
     if subcmd == SCMD_TASTE and food.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN):
-        do_drink(g, ch, argument, 0, SCMD_SIP)
+        do_drink(g, ch, argument, None, SCMD_SIP)
         return
     if food.type_flag not in (ITEM_FOOD, ITEM_YUM):
         ch.send("You can't eat THAT!\r\n")
@@ -3105,7 +3107,7 @@ def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Objec
 
 
 @ported("do_pour")
-def do_pour(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_pour(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
     from_obj: Object | None = None
@@ -3384,7 +3386,7 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
 
 
 @ported("do_wear")
-def do_wear(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_wear(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -3420,7 +3422,7 @@ def do_wear(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_wield")
-def do_wield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_wield(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -3456,7 +3458,7 @@ def do_wield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_grab")
-def do_grab(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_grab(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -3535,7 +3537,7 @@ def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
 
 
 @ported("do_remove")
-def do_remove(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_remove(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:

@@ -14,6 +14,7 @@ import dataclasses
 from dataclasses import dataclass
 
 from dbat.commands.act_movement import do_simple_move, handle_teleport
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.commands.misc.crafting import valid_silk
@@ -617,7 +618,7 @@ _WALL_SIDES = (
 
 
 @ported("do_spiritcontrol")
-def do_spiritcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spiritcontrol(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.skill(Skill.SPIRIT_CONTROL):
         ch.send("You do not know how to perform that technique.\r\n")
         return
@@ -644,7 +645,7 @@ def do_spiritcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcm
 
 
 @ported("do_tailhide")
-def do_tailhide(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_tailhide(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
@@ -661,7 +662,7 @@ def do_tailhide(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_nogrow")
-def do_nogrow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_nogrow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
@@ -676,7 +677,7 @@ def do_nogrow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_multiform")
-def do_multiform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_multiform(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.is_npc() and not ch.skill(Skill.MULTIFORM):
         ch.send("You do not know how to perform that technique.\r\n")
         return
@@ -764,7 +765,7 @@ def handle_multi_merge(g: GameWorld, form: Character) -> None:
 
 
 @ported("do_moondust")
-def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     cost = int(ch.maximum_stamina() * 0.02)
 
     if ch.race is not Race.ARLIAN or ch.sex != SEX_FEMALE:
@@ -847,7 +848,7 @@ def do_moondust(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_shell")
-def do_shell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_shell(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.ARLIAN:
         ch.send("You are not capable of doing that!\r\n")
         return
@@ -921,7 +922,7 @@ def do_shell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_liquefy")
-def do_liquefy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_liquefy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.MAJIN:
         ch.send("You are not capable of liquefying yourself right now. Try finding a giant blender maybe?\r\n")
         return
@@ -991,7 +992,7 @@ def do_liquefy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_lifeforce")
-def do_lifeforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_lifeforce(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
         ch.send("Syntax: life (0 - 99)\n0 is off.\r\n")
@@ -1012,7 +1013,7 @@ def do_lifeforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_defend")
-def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_defend(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -1078,7 +1079,7 @@ def do_defend(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_scry")
-def do_scry(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_scry(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     cost = 2000
 
     if not str_eq_nocase(ch.display_name(), "Galeos"):
@@ -1180,7 +1181,7 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
 
 
 @ported("do_ashcloud")
-def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.DEMON:
         ch.send("You are not trained in the use of ash and fire!\r\n")
         return
@@ -1269,7 +1270,7 @@ def do_ashcloud(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_healglow")
-def do_healglow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_healglow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.skill(Skill.HEALING_GLOW):
@@ -1345,7 +1346,7 @@ def do_healglow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_metamorph")
-def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Demon's lame skill"""
     if ch.is_npc():
         return
@@ -1413,7 +1414,7 @@ def do_metamorph(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_shimmer")
-def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
@@ -1526,7 +1527,7 @@ def do_shimmer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_channel")
-def do_channel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_channel(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.DEMON or ch.skill_base(Skill.FIGHTING_ARTS) < 40:
         ch.send("You are not a Demon!\r\n")
         return
@@ -1594,7 +1595,7 @@ def do_channel(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_hydromancy")
-def do_hydromancy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hydromancy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.sensei is not Sensei.TSUNA or ch.skill_base(Skill.FIGHTING_ARTS) <= 0:
         ch.send("You know nothing about hydromancy!\r\n")
         return
@@ -1635,7 +1636,7 @@ def do_hydromancy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_kanso")
-def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if not str_eq_nocase(ch.display_name(), "Levanthoth"):  # NOT the right player
@@ -1725,7 +1726,7 @@ def do_kanso(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_hayasa")
-def do_hayasa(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hayasa(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.is_npc() and not ch.skill(Skill.HAYASA):
         ch.send("You do not know how to perform this technique!\r\n")
         return
@@ -1793,7 +1794,7 @@ def do_hayasa(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_ensnare")
-def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.knows_skill(Skill.ENSNARE):
         return
 
@@ -1842,7 +1843,7 @@ def do_ensnare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_adrenaline")
-def do_adrenaline(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_adrenaline(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Let's an Arlian trade Stamina for either PL or Ki"""
     bio_arlian = ch.race is Race.BIO and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6)
     if ch.race is not Race.ARLIAN and not bio_arlian:
@@ -1906,7 +1907,7 @@ def do_adrenaline(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_fireshield")
-def do_fireshield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_fireshield(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This allows a player to cover their body in a shield of fire."""
     if not ch.knows_skill(Skill.FIRESHIELD):
         return
@@ -1971,7 +1972,7 @@ def do_fireshield(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_warppool")
-def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This allows a player to warp from one ocean/sea to another."""
     if ch.is_npc():
         return
@@ -2068,7 +2069,7 @@ def do_warppool(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_obstruct")
-def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This allows a player to block off the exit of a room"""
     if ch.is_npc():
         return
@@ -2208,7 +2209,7 @@ def do_obstruct(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_dimizu")
-def do_dimizu(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_dimizu(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This allows a player to flood a room."""
     if ch.is_npc():
         return
@@ -2296,7 +2297,7 @@ def do_dimizu(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_beacon")
-def do_beacon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_beacon(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Allows a player to place a "beacon" on a room they want to return to if they revive from death."""
     if ch.is_npc():
         return

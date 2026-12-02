@@ -1131,7 +1131,7 @@ def _lava_burns(g: GameWorld, i: Character) -> None:
     act(g, "@rYour legs are burned by the lava!@n", True, i, None, None, act_target(act_to.actor))
     act(g, "@R$n@r's legs are burned by the lava!@n", True, i, None, None, act_target(act_to.room))
     if i.is_npc() and i.is_humanoid() and rand_number(g, 1, 2) == 2:
-        acmd("do_fly")(g, i, "", 0, 0)
+        acmd("do_fly")(g, i, "", None, 0)
     i.lose_health_percent(0.05, 0)
     if i.current_power_level() < 0:
         act(g, "@rYou have burned to death!@n", True, i, None, None, act_target(act_to.actor))

@@ -12,8 +12,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.act_item import do_wear
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_carried, find_char, reject
 from dbat.commands.command import ported
+from dbat.commands.legacy import name_of
 from dbat.consts import (
     ADMLVL_NONE,
     APPLY_FEAT,
@@ -302,7 +304,7 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
         _boost_obj(g, obj, ch)
         vict.inventory.add(obj)
         obj.size = get_size(vict)
-    do_wear(g, vict, "all", 0, 0)
+    do_wear(g, vict, "all", None, 0)
     _created(g, ch, nn(obj), cost)
 
 
@@ -382,7 +384,7 @@ _FORMS = (
 
 
 @ported("do_form")
-def do_form(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_form(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_word(argument)
     arg2, rest = take_word(rest)
     arg3 = skip_spaces(rest)  # the rest of the line, as half_chop left it
@@ -410,7 +412,7 @@ def do_form(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_recharge")
-def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc() or ch.race is not Race.ANDROID:
         ch.send("Only androids can use recharge\r\n")
         return
@@ -449,7 +451,7 @@ def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_srepair")
-def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.ANDROID:
         ch.send("Only androids can use repair, maybe you want 'fix' instead?\r\n")
         return
@@ -571,7 +573,7 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
 
 
 @ported("do_upgrade")
-def do_upgrade(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_upgrade(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -671,7 +673,7 @@ def _takes_after(g: GameWorld, ch: Character, vict: Character) -> None:
 
 
 @ported("do_ingest")
-def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.MAJIN:
         ch.send("You are not a majin, you can not ingest.\r\n")
         return
@@ -764,7 +766,7 @@ def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_plant")
-def do_plant(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_plant(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
         ch.send("This room just has such a peaceful, easy feeling...\r\n")
         return
@@ -897,7 +899,7 @@ def _usable_kit(g: GameWorld, ch: Character, vnum: obj_vnum) -> Object | None:
 
 
 @ported("do_forgery")
-def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc() or not ch.knows_skill(Skill.FORGERY):
@@ -1026,7 +1028,7 @@ def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
 
 
 @ported("do_appraise")
-def do_appraise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_appraise(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc() or not ch.knows_skill(Skill.APPRAISE):
@@ -1077,7 +1079,7 @@ def do_appraise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_disguise")
-def do_disguise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_disguise(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("You forgot your disguise off in mobland.\r\n")
         return
@@ -1226,12 +1228,12 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
 
 
 @ported("do_use")
-def do_use(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_use(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_word(argument)
     buf = skip_spaces(rest)
 
     if not arg:
-        ch.send("What do you want to {}?\r\n", g.complete_cmd_info[cmd].command)
+        ch.send("What do you want to {}?\r\n", name_of(cmd))
         return
     if subcmd not in (SCMD_RECITE, SCMD_QUAFF, SCMD_USE):
         mud_log("SYSERR: Unknown subcmd {:d} passed to do_use.", subcmd)
@@ -1268,7 +1270,7 @@ def do_use(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_value")
-def do_value(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_value(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """wimpy, the only value it sets now"""
     arg, _ = take_arg(argument)
 
@@ -1310,7 +1312,7 @@ def _comparable_worth(obj: Object) -> int:
 
 
 @ported("do_compare")
-def do_compare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_compare(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1337,7 +1339,7 @@ def do_compare(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_break")
-def do_break(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_break(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -1427,7 +1429,7 @@ def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
 
 
 @ported("do_fix")
-def do_fix(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_fix(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.knows_skill(Skill.FIX):

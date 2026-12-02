@@ -3,17 +3,15 @@ insult."""
 
 from __future__ import annotations
 
-import copy
 from typing import Any
 
-from dbat.commands.base import Command, load
-from dbat.commands.command import CMD_INFO, acmd, ported
+from dbat.commands.base import Command, Match, load
+from dbat.commands.command import ported
 from dbat.commands.table import CommandTable
-from dbat.consts import ADMLVL_NONE
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, command_info, social_messg
+from dbat.structs import GameWorld, social_messg
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
@@ -26,42 +24,23 @@ class Social(Command):
     """A social: one class for them all, each social's entry in the table holding its messages."""
 
     def execute(self) -> None:
-        social = self.match.data if self.match is not None else None
-        do_action(self.g, self.ch, self.args, social.act_nr if isinstance(social, social_messg) else 0, 0)
+        do_action(self.g, self.ch, self.args, self.match, 0)
 
 
 def create_command_list(g: GameWorld) -> None:
-    """The command table, g.commands: the commands, then the socials. (And the old list, complete_cmd_info, with each
-    social's act_nr its place there, for the code that still takes a command's number.)"""
+    """The command table, g.commands: the commands, then the socials, each social's act_nr its number there (counting
+    from 1, as the old list counted with its RESERVED first)."""
     # re check the sort on the socials, ignoring case (stable, as glibc's qsort() sorted them)
     socials = g.soc_mess_list[: g.top_of_socialt + 1]
     socials.sort(key=lambda s: lower(s.sort_as))
     g.soc_mess_list[: g.top_of_socialt + 1] = socials
 
-    cmds = [copy.copy(c) for c in CMD_INFO[:-1]]  # all but the end marker
-    k = len(cmds)
-    for j in range(g.top_of_socialt + 1):
-        s = g.soc_mess_list[j]
-        s.act_nr = k
-        cmds.append(
-            command_info(
-                command=s.command,
-                sort_as=s.sort_as,
-                minimum_position=s.min_char_position,
-                command_pointer=acmd("do_action"),
-                minimum_level=s.min_level_char,
-                minimum_admlevel=ADMLVL_NONE,
-                subcmd=0,
-            )
-        )
-        k += 1
-    cmds.append(command_info(command="\n", sort_as="zzzzzzz"))
-    g.complete_cmd_info = cmds
-    table = CommandTable(load(), g.soc_mess_list[: g.top_of_socialt + 1], Social)
-    for i, info in enumerate(cmds):
-        table.legacy_index.setdefault(info.command, i)
+    table = CommandTable(load(), socials, Social)
+    for i, e in enumerate(table.entries):
+        if isinstance(e.data, social_messg):
+            e.data.act_nr = i + 1
     g.commands = table
-    mud_log("Command info rebuilt, {:d} total commands.", k)
+    mud_log("Command info rebuilt, {:d} total commands.", len(table.entries) + 1)  # (the old count had RESERVED)
 
 
 def _message_text(m: str | None) -> str:
@@ -69,19 +48,20 @@ def _message_text(m: str | None) -> str:
     return m if m is not None else ""
 
 
-def _find_action(g: GameWorld, cmd: int) -> int:
-    """The social whose command is cmd in complete_cmd_info, or -1."""
+def _find_action(g: GameWorld, cmd: Match | None) -> int:
+    """The place in soc_mess_list of the social the command was picked as, or -1."""
     import bisect
 
-    if g.top_of_socialt < 0:
+    social = cmd.data if cmd else None
+    if not isinstance(social, social_messg) or g.top_of_socialt < 0:
         return -1
     socials = g.soc_mess_list[: g.top_of_socialt + 1]
-    i = bisect.bisect_left(socials, cmd, key=lambda s: s.act_nr)
-    return i if i < len(socials) and socials[i].act_nr == cmd else -1
+    i = bisect.bisect_left(socials, social.act_nr, key=lambda s: s.act_nr)
+    return i if i < len(socials) and socials[i].act_nr == social.act_nr else -1
 
 
 @ported("do_action")
-def do_action(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_action(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat.consts import FindFlag, act_to
     from dbat.entities.room_utils import room_of
     from dbat.net.messages import act, act_target
@@ -161,7 +141,7 @@ _SEXED_INSULTS = (
 
 
 @ported("do_insult")
-def do_insult(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_insult(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """No command calls this any more: insult is out of the command table."""
     from dbat.consts import SEX_MALE, FindFlag, act_to
     from dbat.net.messages import act, act_target
@@ -188,7 +168,7 @@ def do_insult(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_gmote")
-def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat.consts import FindFlag, RoomFlag, act_to
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
@@ -198,12 +178,8 @@ def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
     arg = skip_spaces(rest)
     vict: Character | None = None
 
-    if subcmd:
-        cmd = 0
-        while g.complete_cmd_info[cmd].command != "\n":
-            if g.complete_cmd_info[cmd].command.startswith(buf):
-                break
-            cmd += 1
+    if subcmd:  # the first command or social the word starts, whatever its limits
+        cmd = g.commands.find(None, buf)
 
     act_nr = _find_action(g, cmd)
     if act_nr < 0:

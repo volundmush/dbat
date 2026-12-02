@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -608,22 +609,22 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
 
 
 @ported("do_geno")
-def do_geno(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_geno(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     form_charged_ball(g, ch, argument, GENOCIDE)
 
 
 @ported("do_genki")
-def do_genki(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_genki(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     form_charged_ball(g, ch, argument, GENKIDAMA)
 
 
 @ported("do_spiritball")
-def do_spiritball(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spiritball(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SPIRITBALL)
 
 
 @ported("do_deathball")
-def do_deathball(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_deathball(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DEATHBALL)
 
 
@@ -654,20 +655,20 @@ HELL_SPEAR = area_attack(
 
 
 @ported("do_hellspear")
-def do_hellspear(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hellspear(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_area_attack(g, ch, argument, HELL_SPEAR)
 
 
 @ported("do_crusher")
-def do_crusher(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_crusher(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, CRUSHER)
 
 
 @ported("do_blessedhammer")
-def do_blessedhammer(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_blessedhammer(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, BLESSED_HAMMER)
 
 
 @ported("do_kiball")
-def do_kiball(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kiball(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KIBALL)

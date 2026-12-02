@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.area import (
     area_attack,
@@ -451,12 +452,12 @@ TSUIHIDAN = ki_attack(
 
 
 @ported("do_pbarrage")
-def do_pbarrage(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_pbarrage(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, PSYCHIC_BARRAGE)
 
 
 @ported("do_scatter")
-def do_scatter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_scatter(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SCATTER_SHOT)
 
 
@@ -543,15 +544,15 @@ KAKUSANHA = area_attack(
 
 
 @ported("do_kakusanha")
-def do_kakusanha(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kakusanha(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_area_attack(g, ch, argument, KAKUSANHA)
 
 
 @ported("do_renzo")
-def do_renzo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_renzo(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, RENZOKOU)
 
 
 @ported("do_tsuihidan")
-def do_tsuihidan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_tsuihidan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, TSUIHIDAN)

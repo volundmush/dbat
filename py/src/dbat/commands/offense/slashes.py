@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import acmd, ported
 from dbat.commands.offense.ki_attack import ki_act, ki_attack, ki_outcome, ki_shot, perform_ki_attack
 from dbat.consts import (
@@ -45,9 +46,9 @@ def slay(s: ki_shot) -> None:
     else:
         solo_gain(g, ch, vict)
     if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOGOLD):
-        acmd("do_get")(g, ch, "all.zenni corpse", 0, 0)
+        acmd("do_get")(g, ch, "all.zenni corpse", None, 0)
     if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOLOOT):
-        acmd("do_get")(g, ch, "all corpse", 0, 0)
+        acmd("do_get")(g, ch, "all corpse", None, 0)
 
 
 @dataclass(slots=True, frozen=True, eq=False)
@@ -730,25 +731,25 @@ ZEN = ki_attack(
 
 
 @ported("do_tslash")
-def do_tslash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_tslash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, TWIN_SLASH)
 
 
 @ported("do_pslash")
-def do_pslash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_pslash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, PHOENIX_SLASH)
 
 
 @ported("do_ddslash")
-def do_ddslash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ddslash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DARKNESS_DRAGON_SLASH)
 
 
 @ported("do_kienzan")
-def do_kienzan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kienzan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KIENZAN)
 
 
 @ported("do_zen")
-def do_zen(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_zen(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, ZEN)

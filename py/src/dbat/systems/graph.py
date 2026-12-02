@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections import deque
 
+from dbat.commands.base import Match
 from dbat.consts import (
     BFS_ALREADY_THERE,
     BFS_ERROR,
@@ -136,7 +137,7 @@ def _launched(buoy: room_vnum | None) -> bool:
     return buoy is not None and buoy > room_vnum(0)
 
 
-def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_sradar(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     vehicle: Object | None = None
     noship = False
     arg, _ = take_arg(argument)
@@ -221,7 +222,7 @@ def _radar_report(g: GameWorld, ch: Character, dir_: int, fcount: int) -> None:
         ch.send("@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dirs[dir_])
 
 
-def do_radar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_radar(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     found2 = any(
         obj_get_vnum(g, o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
         for o in ch.inventory
@@ -357,7 +358,7 @@ _SENSE_PLANETS = (
 )
 
 
-def do_track(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_track(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     # The character must have the track skill.
     if ch.is_npc() or not ch.skill(Skill.SENSE):
         ch.send("You have no idea how.\r\n")

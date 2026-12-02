@@ -4,6 +4,7 @@ dg_objcmd.cpp and dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import acmd, ported
 from dbat.consts import UID_CHAR, FindFlag, PrefFlag
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed
@@ -69,13 +70,13 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
 
 
 @ported("do_mdamage")
-def do_mdamage(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mdamage(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if mob_cmd_allowed(g, ch, True):
         damage(MobRunner(ch), argument)
 
 
 @ported("do_mforce")
-def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Lets the mobile force someone to do something. Must be mortal level, and the all argument only affects those
     in the room with the mobile."""
     if not mob_cmd_allowed(g, ch, True):
@@ -114,7 +115,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_mkill")
-def do_mkill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mkill(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Lets the mobile kill any player or mobile without murder."""
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -141,11 +142,11 @@ def do_mkill(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         ]
     else:
         attack = "do_bite"
-    acmd(attack)(g, ch, buf, 0, 0)
+    acmd(attack)(g, ch, buf, None, 0)
 
 
 @ported("do_mheal")
-def do_mheal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mheal(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Heals a stat of the mob."""
     if not mob_cmd_allowed(g, ch, False):
         return
@@ -167,7 +168,7 @@ def do_mheal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mremember")
-def do_mremember(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mremember(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Places someone into the mob's memory list."""
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -191,7 +192,7 @@ def do_mremember(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_mforget")
-def do_mforget(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mforget(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Removes someone from the list."""
     if not mob_cmd_allowed(g, ch, True):
         return

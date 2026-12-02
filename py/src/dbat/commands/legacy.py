@@ -4,15 +4,16 @@ turns commands into real classes takes theirs out of here: a name a real class c
 
 from __future__ import annotations
 
+from functools import cache
 from typing import TYPE_CHECKING, ClassVar
 
-from dbat.commands.base import Command, Name
+from dbat.commands.base import Command, Match, Name
 from dbat.consts import SCMD_QUIT, SCMD_SHUTDOWN
 
 if TYPE_CHECKING:
     from dbat.structs import command_info
 
-__all__ = ["LegacyCommand", "fill"]
+__all__ = ["LegacyCommand", "disable_key", "fill", "name_of", "old_subcmd"]
 
 # The priorities that keep every abbreviation picking what the old table's order picked (K0): by family, in tens,
 # the cardinal directions, imotd and nomusic nudged up 5 within theirs. Names not here are 0.
@@ -54,14 +55,38 @@ _KEYS = {"i": "inventory", "'": "say", ":": "emote", ";": "wiznet", "qui": "quit
 
 class LegacyCommand(Command):
     """A command that is still a function: runs it as the old table did, with the row of the name it was matched
-    by (its function, its subcmd, and its place in g.complete_cmd_info as the cmd number)."""
+    by (its function and subcmd), and the Match as its cmd."""
 
     rows: ClassVar[dict[str, command_info]] = {}
 
     def execute(self) -> None:
         row = self.rows[self.name]
-        cmd = self.g.commands.legacy_index.get(self.name, 0) if self.match is not None else 0
-        row.command_pointer(self.g, self.ch, self.args, cmd, row.subcmd)  # type: ignore[misc]
+        row.command_pointer(self.g, self.ch, self.args, self.match, row.subcmd)  # type: ignore[misc]
+
+
+def name_of(cmd: Match | None) -> str:
+    """The name a command function was picked by; "RESERVED", the old table's first row, when code ran it."""
+    return cmd.name if cmd else "RESERVED"
+
+
+@cache
+def _old_row(name: str) -> command_info | None:
+    from dbat.commands.command import CMD_INFO
+
+    return next((r for r in CMD_INFO[1:-1] if r.command == name), None)
+
+
+def disable_key(name: str) -> tuple[object, int]:
+    """What disabling a command by this name turns off: every name whose old row had the same function and subcmd
+    (so disabling grab turns off hold, and quit not qui). The socials have none of their own."""
+    row = _old_row(name)
+    return (row.command_pointer, row.subcmd) if row is not None else (None, -1)
+
+
+def old_subcmd(name: str) -> int:
+    """The subcmd column disabled.cmds writes for a command."""
+    row = _old_row(name)
+    return row.subcmd if row is not None else 0
 
 
 def _class_name(key: str) -> str:

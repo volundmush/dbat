@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
@@ -188,7 +189,7 @@ def _dragon_ball_index(g: GameWorld, obj: Object) -> int | None:
 
 
 @ported("do_summon")
-def do_summon(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_summon(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
         ch.send("@wYou can not summon Shenron when you are not on earth.@n\r\n")
         return

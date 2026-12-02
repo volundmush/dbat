@@ -589,7 +589,7 @@ class zone_editor(olc_session):
             self.flag_menu(g, d)
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            acmd("do_wiznet")(g, ch, message, 0, 0)
+            acmd("do_wiznet")(g, ch, message, None, 0)
         else:
             self.menu(g, d)
 

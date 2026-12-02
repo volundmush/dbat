@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.commands.other.rp import log_imm_action
@@ -212,7 +213,7 @@ _SENIOR_IMMORTALS = ("Iovan", "Fahl", "Xyron", "Samael")
 
 
 @ported("do_approve")
-def do_approve(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_approve(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -229,7 +230,7 @@ def do_approve(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_reward")
-def do_reward(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_reward(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -304,7 +305,7 @@ def do_reward(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_permission")
-def do_permission(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_permission(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -329,7 +330,7 @@ def do_permission(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
 
 
 @ported("do_interest")
-def do_interest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_interest(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.admlevel < 5:
         ch.send("Huh!?\r\n")
         return
@@ -342,7 +343,7 @@ def do_interest(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_hell")
-def do_hell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hell(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -370,7 +371,7 @@ def do_hell(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_advance")
-def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_advance(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     name, rest = take_arg(argument)
     level, rest = take_arg(rest)
 
@@ -439,7 +440,7 @@ def do_advance(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_handout")
-def do_handout(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_handout(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.admlevel < 3:
         ch.send("You can't do that.\r\n")
         return
@@ -454,7 +455,7 @@ def do_handout(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_restore")
-def do_restore(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_restore(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if not buf:
@@ -485,7 +486,7 @@ def perform_immort_vis(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_invis")
-def do_invis(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_invis(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("You can't do that!\r\n")
         return
@@ -635,7 +636,7 @@ _WIZUTILS: dict[int, Callable[[GameWorld, Character, Character], bool]] = {
 
 
 @ported("do_wizutil")
-def do_wizutil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_wizutil(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """General fn for wizcommands of the sort: cmd <player>"""
     arg, _ = take_arg(argument)
 
@@ -1135,7 +1136,7 @@ def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, va
 
 
 @ported("do_set")
-def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_set(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     name, rest = take_word(argument)
     rest = skip_spaces(rest)
     is_file = is_player = False
@@ -1203,7 +1204,7 @@ def do_set(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_chown")
-def do_chown(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_chown(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf2, rest = take_arg(argument)
     buf3, rest = take_arg(rest)
 

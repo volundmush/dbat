@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.commands.informative.show import diag_char_to_char, list_obj_to_char, show_obj_to_char
@@ -141,7 +142,7 @@ def _evolution_cost(ch: Character, e: _evolution) -> int:
 
 
 @ported("do_evolve")
-def do_evolve(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_evolve(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.race is not Race.ARLIAN or ch.is_npc():
         ch.send("You are not an arlian!\r\n")
         return
@@ -219,7 +220,7 @@ _PERFECTIONS = (
 
 
 @ported("do_perf")
-def do_perf(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_perf(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -264,7 +265,7 @@ def do_perf(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_gold")
-def do_gold(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gold(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.gold == 0:
         ch.send("You're broke!\r\n")
     elif ch.gold == 1:
@@ -302,7 +303,7 @@ def _asks_for(view: str, arg: str) -> bool:
 
 
 @ported("do_score")
-def do_score(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_score(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -1065,7 +1066,7 @@ def _bonus_status(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_status")
-def do_status(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_status(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if arg:
@@ -1095,7 +1096,7 @@ def do_status(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_inventory")
-def do_inventory(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_inventory(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     ch.send("@w              @YInventory\r\n@D-------------------------------------@w\r\n")
     if not ch.is_npc() and has_flag(ch, PlayerFlag.STOLEN):
         set_flag(ch, PlayerFlag.STOLEN, False)
@@ -1108,7 +1109,7 @@ def do_inventory(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_equipment")
-def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     ch.send("        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
     for i in range(1, NUM_WEARS):
         obj = ch.worn[i]
@@ -1137,7 +1138,7 @@ def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_levels")
-def do_levels(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_levels(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("You ain't nothin' but a hound-dog.\r\n")
         return
@@ -1171,7 +1172,7 @@ def _pronoun(ch: Character) -> str:
 
 
 @ported("do_consider")
-def do_consider(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_consider(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
@@ -1186,7 +1187,7 @@ def do_consider(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_diagnose")
-def do_diagnose(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_diagnose(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     vict = ch.fighting

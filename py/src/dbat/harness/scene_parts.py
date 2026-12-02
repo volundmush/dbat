@@ -394,7 +394,7 @@ def rock(g: GameWorld, ch: Character, flags: list[ExtraFlag] | None = None) -> O
 def auction(g: GameWorld, ch: Character, what: str) -> None:
     from dbat.commands.command import acmd
 
-    acmd("do_auction")(g, ch, what, 0, 0)
+    acmd("do_auction")(g, ch, what, None, 0)
 
 
 def calls(g: GameWorld, times: int) -> None:

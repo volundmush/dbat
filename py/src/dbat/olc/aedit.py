@@ -7,7 +7,6 @@ from __future__ import annotations
 import copy
 
 from dbat.commands.act_social import create_command_list
-from dbat.commands.informative.help import sort_commands
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_IMPL,
@@ -84,14 +83,13 @@ _MESSAGES = (
 ) = range(10)
 
 
-def find_named_command(g: GameWorld, txt: str) -> int:
-    """The command (other than a social) the text names, by abbreviating what it's sorted as or being it; -1 for none"""
-    cmd = 1
-    while g.complete_cmd_info[cmd].command != "\n":
-        if g.complete_cmd_info[cmd].sort_as.startswith(txt) or g.complete_cmd_info[cmd].command == txt:
-            return cmd
-        cmd += 1
-    return -1
+def find_named_command(g: GameWorld, txt: str) -> str | None:
+    """The name of the first command or social, by name, that the text names by abbreviating what it's sorted as or
+    by being it; None for none."""
+    for e in sorted(g.commands.entries, key=lambda e: e.name):
+        if e.sort_as.startswith(txt) or e.name == txt:
+            return e.name
+    return None
 
 
 def _save_to_disk(g: GameWorld) -> None:
@@ -167,7 +165,6 @@ class social_editor(olc_session):
             g.soc_mess_list[self.index] = self.action
         self.action = social_messg()  # the table's now
         create_command_list(g)
-        sort_commands(g)
         add_to_save_list(g, AEDIT_PERMISSION, SL_ACT)
         _save_to_disk(g)  # autosave by Rumble
 
@@ -206,7 +203,7 @@ class social_editor(olc_session):
             elif answer in ("q", "Q"):
                 leave_olc(g, d)
             elif answer in ("n", "N"):
-                if not self.find_from(g, self.index + 1) and find_named_command(g, self.keyword) != -1:
+                if not self.find_from(g, self.index + 1) and find_named_command(g, self.keyword) is not None:
                     leave_olc(g, d)
                     return
                 self.ask(g, d)
@@ -302,9 +299,9 @@ def start_social_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
     editor = social_editor(arg)
     open_session(g, d, editor, "do_oasis")
     if not editor.find_from(g, 0):
-        i = find_named_command(g, arg)
-        if i != -1:
-            ch.send("The '{}' command already exists ({}).\r\n", arg, g.complete_cmd_info[i].command)
+        name = find_named_command(g, arg)
+        if name is not None:
+            ch.send("The '{}' command already exists ({}).\r\n", arg, name)
             leave_olc(g, d)
             return
     editor.ask(g, d)

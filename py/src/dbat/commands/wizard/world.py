@@ -4,6 +4,7 @@ snoop_check()."""
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_carried, find_char, find_player, reject
 from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
@@ -159,7 +160,7 @@ def _stop_snooping(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_transobj")
-def do_transobj(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_transobj(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -197,7 +198,7 @@ def do_transobj(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_recall")
-def do_recall(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_recall(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.admlevel < 1:
         ch.send("You are not an immortal!\r\n")
         return
@@ -212,7 +213,7 @@ def do_recall(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_at")
-def do_at(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_at(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, rest = take_word(argument)
     command = skip_spaces(rest)
 
@@ -236,7 +237,7 @@ def do_at(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> 
 
 
 @ported("do_goto")
-def do_goto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_goto(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     location = find_target_room(g, ch, argument)
     if location is None:
         return
@@ -269,7 +270,7 @@ def do_goto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_trans")
-def do_trans(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_trans(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if not buf:
@@ -306,7 +307,7 @@ def do_trans(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_teleport")
-def do_teleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_teleport(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -356,7 +357,7 @@ def snoop_check(ch: Character | None) -> None:
 
 
 @ported("do_snoop")
-def do_snoop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_snoop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     d = ch.desc
     if d is None:
         return
@@ -393,7 +394,7 @@ def do_snoop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_switch")
-def do_switch(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_switch(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     d = nn(ch.desc)
 
@@ -426,7 +427,7 @@ def do_switch(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_return")
-def do_return(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_return(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     d = ch.desc
     if d is None or d.original is None:
         return
@@ -445,7 +446,7 @@ def do_return(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_load")
-def do_load(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_load(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     kind, rest = take_arg(argument)
     number, rest = take_arg(rest)
     amount, rest = take_arg(rest)
@@ -495,7 +496,7 @@ def do_load(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_purge")
-def do_purge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_purge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """clean a room of all mobiles and objects"""
     buf, _ = take_arg(argument)
 
@@ -559,7 +560,7 @@ def do_purge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_force")
-def do_force(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_force(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_word(argument)
     to_force = skip_spaces(rest)
     forced = str_format("$n has forced you to '{}'.", to_force)
@@ -610,7 +611,7 @@ def do_force(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_zreset")
-def do_zreset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_zreset(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if arg[:1] == "*":
@@ -652,7 +653,7 @@ def do_zreset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_peace")
-def do_peace(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_peace(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     send_to_room(g, ch.in_room, "Everything is quite peaceful now.\r\n")
     for vict in room_people(g, ch.in_room):
         if vict.admlevel > ch.admlevel:
@@ -664,7 +665,7 @@ def do_peace(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_raise")
-def do_raise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_raise(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     name, _ = take_arg(argument)
 
     if ch.admlevel < ADMLVL_BUILDER and not ch.is_npc():
@@ -687,7 +688,7 @@ def do_raise(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_zpurge")
-def do_zpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_zpurge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     zone = nn(room_get_zone(g, ch.in_room)).number if not arg else zone_vnum(parse_int(arg))
     stored = find_zone(g, zone)

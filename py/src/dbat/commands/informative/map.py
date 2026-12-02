@@ -5,6 +5,7 @@ map beside the exits (gen_map), the area map, scan, and searching a room or a di
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import (
     DOWN,
@@ -180,7 +181,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
 
 
 @ported("do_map")
-def do_map(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_map(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     gen_map(g, ch, 1)
 
 
@@ -322,7 +323,7 @@ _DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "North
 
 
 @ported("do_scan")
-def do_scan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_scan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
     from dbat.entities.room_utils import room_is_dark
     from dbat.util.screen import C_BRI, CCCYN, CCMAG, CCNRM

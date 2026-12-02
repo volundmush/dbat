@@ -101,7 +101,7 @@ class Lifecycle:
         if not self.is_npc() and self.desc is None:
             for d in g.each_connection():
                 if d.original is self:
-                    do_return(g, nn(d.character), "", 0, 0)
+                    do_return(g, nn(d.character), "", None, 0)
                     break
 
         if self.desc is not None:
@@ -109,7 +109,7 @@ class Lifecycle:
             # so we need to put the switcher back to their own body. If this body is not possessed, the owner won't have
             # a body after the removal so dump them to the main menu.
             if self.desc.original is not None:
-                do_return(g, self, "", 0, 0)
+                do_return(g, self, "", None, 0)
             else:
                 # Now we boot anybody trying to log in with the same character, to help guard against duping.
                 # CON_DISCONNECT is used to close a descriptor without extracting the d.character associated with it, for

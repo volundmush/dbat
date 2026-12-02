@@ -500,7 +500,7 @@ class mob_editor(olc_session):
             self.asking = _CONFIRM_DELETE
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            acmd("do_wiznet")(g, nn(d.character), message, 0, 0)
+            acmd("do_wiznet")(g, nn(d.character), message, None, 0)
             self.done(g, d)  # quirk: as though something had changed
         else:
             self.menu(g, d)

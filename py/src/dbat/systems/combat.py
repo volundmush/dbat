@@ -223,7 +223,7 @@ attack_skills: tuple[Skill, ...] = (
 
 def _do(name: str, g: GameWorld, ch: Character, argument: str) -> None:
     """A command, as the C++ calls one: do_x(g, ch, argument, 0, 0)."""
-    acmd(name)(g, ch, argument, 0, 0)
+    acmd(name)(g, ch, argument, None, 0)
 
 
 # The PLs at which a victim's body ranks for breaking weapons, highest first

@@ -6,6 +6,7 @@ telepathy, eavesdrop, snet, scouter, and check_eq (the training commands' check 
 from __future__ import annotations
 
 from dbat.commands.act_item import perform_remove
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.commands.informative.help import add_history
@@ -279,7 +280,7 @@ def _telepathy_send(g: GameWorld, ch: Character, target: str, message: str, argu
 
 
 @ported("do_telepathy")
-def do_telepathy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_telepathy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
@@ -307,7 +308,7 @@ def do_telepathy(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_eavesdrop")
-def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if opt_gt(ch.listenroom, room_vnum(0)):
@@ -404,7 +405,7 @@ _BAND, _BROADCAST, _CALL = range(3)
 
 
 @ported("do_snet")
-def do_snet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_snet(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
@@ -636,7 +637,7 @@ _POINTED = act_msgs("", "$n points $s scouter at you.", "$n points $s scouter at
 
 
 @ported("do_scouter")
-def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.has_arms():

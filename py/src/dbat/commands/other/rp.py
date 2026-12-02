@@ -11,6 +11,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.misc.rpp import disp_rpp_store, handle_rpp_store, rpp_feature
 from dbat.consts import (
@@ -376,7 +377,7 @@ _REWARDS: tuple[_reward, ...] = (
 
 
 @ported("do_rpp")
-def do_rpp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_rpp(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Let's Reward Those Roleplayers! - Iovan"""
     arg, rest = take_word(argument)
     arg2 = skip_spaces(rest)
@@ -398,7 +399,7 @@ def do_rpp(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_commune")
-def do_commune(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_commune(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc() or not ch.knows_skill(Skill.COMMUNE):
         return
     if ch.current_stamina() >= ch.maximum_stamina():
@@ -476,7 +477,7 @@ _POSES = (
 
 
 @ported("do_pose")
-def do_pose(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_pose(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.knows_skill(Skill.SPECIAL_POSE):
         return
     refusal = ""
@@ -570,7 +571,7 @@ def hint_system(g: GameWorld, ch: Character, num: int) -> None:
 
 
 @ported("do_think")
-def do_think(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_think(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     argument = skip_spaces(argument)
 
     if ch.is_npc():

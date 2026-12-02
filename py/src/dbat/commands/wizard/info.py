@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.commands.act_item import check_insidebag
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, find_player, reject
 from dbat.commands.command import ported
 from dbat.consts import (
@@ -228,7 +229,7 @@ def _next_obj_in(g: GameWorld, lst: id_list, j: Object) -> bool:
 
 
 @ported("do_finddoor")
-def do_finddoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_finddoor(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """finds the door(s) that a key goes to"""
     num = 0
     vnum: obj_vnum | None = None
@@ -278,7 +279,7 @@ _VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, Character], int], str], 
 
 
 @ported("do_vnum")
-def do_vnum(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_vnum(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     kind, rest = take_word(argument)
     name = skip_spaces(rest)
 
@@ -722,7 +723,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
 
 @ported("do_varstat")
-def do_varstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_varstat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
@@ -846,7 +847,7 @@ _STAT_KINDS: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...]
 
 
 @ported("do_stat")
-def do_stat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_stat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     kind, rest = take_word(argument)
     name = skip_spaces(rest)
 
@@ -861,7 +862,7 @@ def do_stat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_vstat")
-def do_vstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_vstat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, rest = take_arg(argument)
     buf2, _ = take_arg(rest)
 
@@ -894,7 +895,7 @@ def do_vstat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_date")
-def do_date(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_date(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if subcmd == SCMD_DATE:
         ch.send("Current machine time: {}\r\n", asctime_text(game_now(g)))
         return
@@ -904,7 +905,7 @@ def do_date(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_last")
-def do_last(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_last(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
         ch.send("For whom do you wish to search?\r\n")
@@ -1145,7 +1146,7 @@ _SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, Character, str], None] 
 
 
 @ported("do_show")
-def do_show(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_show(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     rest = skip_spaces(argument)
 
     if not rest:
@@ -1175,7 +1176,7 @@ _PLIST_FORMAT = "players [minlev[-maxlev]] [-n name] [-d days] [-h hours] [-m]"
 
 
 @ported("do_plist")
-def do_plist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_plist(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     count = 0
     low, high, low_day, high_day, low_hr, high_hr = 0, 100, 0, 10000, 0, 24
 
@@ -1321,7 +1322,7 @@ def _unformatted(descs: list[extra_descr_data]) -> bool:
 
 
 @ported("do_zcheck")
-def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     mob: MobPrototype | None = None
     found = False  # found is used as a 'send now' flag
     buf = ""
@@ -1749,7 +1750,7 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
 
 
 @ported("do_checkloadstatus")
-def do_checkloadstatus(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_checkloadstatus(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     kind, rest = take_arg(argument)
     number, _ = take_arg(rest)
 
@@ -1769,7 +1770,7 @@ def do_checkloadstatus(g: GameWorld, ch: Character, argument: str, cmd: int, sub
 
 
 @ported("do_findkey")
-def do_findkey(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_findkey(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """finds where the key to a door loads to using do_checkloadstatus()"""
     arg, _ = take_word(argument)  # not take_arg(): "in" is a valid direction
 
@@ -1783,13 +1784,13 @@ def do_findkey(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             ch.send("There's no key for that exit.\r\n")
         else:
             buf = str_format("obj {:d}", key.value)
-            do_checkloadstatus(g, ch, buf, 0, 0)
+            do_checkloadstatus(g, ch, buf, None, 0)
     else:
         ch.send("What direction is that?!?\r\n")
 
 
 @ported("do_spells")
-def do_spells(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spells(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     ch.send("The following spells are in the game:\r\n")
 
     qend = 0
@@ -1805,7 +1806,7 @@ def do_spells(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_audit")
-def do_audit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_audit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     def report(problem: str) -> None:
         ch.send("{}\r\n", problem)
 

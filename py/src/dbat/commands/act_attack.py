@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -1450,7 +1451,7 @@ FANG_STRIKE = beast_attack(
 
 
 @ported("do_lightgrenade")
-def do_lightgrenade(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_lightgrenade(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     fail = act_msgs(
         "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Your concentration waivers however and the energy slips away from your control harmlessly!@n",
         "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
@@ -1554,7 +1555,7 @@ def do_lightgrenade(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd
 
 
 @ported("do_energize")
-def do_energize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_energize(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if ch.preference != PREFERENCE_THROWING:
@@ -1578,17 +1579,17 @@ def do_energize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_breath")
-def do_breath(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_breath(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_beast(g, ch, argument, BREATH)
 
 
 @ported("do_ram")
-def do_ram(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ram(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_beast(g, ch, argument, RAM)
 
 
 @ported("do_strike")
-def do_strike(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_strike(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_beast(g, ch, argument, FANG_STRIKE)
 
 
@@ -1609,7 +1610,7 @@ def tell_group(g: GameWorld, ch: Character, say: Callable[[Character], None]) ->
 
 
 @ported("do_combine")
-def do_combine(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_combine(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """A follower readies an attack, and the leader, aiming, makes it with the attacks readied"""
     arg, rest = take_arg(argument)
     arg2, _ = take_arg(rest)
@@ -1707,32 +1708,32 @@ def do_combine(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_sunder")
-def do_sunder(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_sunder(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SUNDER)
 
 
 @ported("do_malice")
-def do_malice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_malice(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, MALICE)
 
 
 @ported("do_nova")
-def do_nova(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_nova(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_area_attack(g, ch, argument, STAR_NOVA)
 
 
 @ported("do_head")
-def do_head(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_head(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, HEADBUTT)
 
 
 @ported("do_bash")
-def do_bash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_bash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, BASH)
 
 
 @ported("do_seishou")
-def do_seishou(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_seishou(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SEISHOU)
 
 
@@ -1890,7 +1891,7 @@ def throw_follow_up(
         perc += unarmed
     throws = ch.throws
     if perc + ch.aff_abils.cha >= needed and multithrow and vict.current_power_level() > 1 and throws >= 1:
-        do_throw(g, ch, argument, 0, 0)
+        do_throw(g, ch, argument, None, 0)
         ch.throws = ch.throws - 1 if throws > 1 else -1
     else:
         ch.throws = 0
@@ -2118,7 +2119,7 @@ def throw_character(g: GameWorld, ch: Character, tch: Character, vict: Character
 
 
 @ported("do_throw")
-def do_throw(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_throw(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Throws something carried, or someone in the room, at someone"""
     ch.throws = rand_number(g, 1, 3)  # (set by the interpreter before, for any "throw")
     arg, rest = take_word(argument)
@@ -2214,7 +2215,7 @@ SELFD_CAUGHT = act_msgs(
 
 
 @ported("do_selfd")
-def do_selfd(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_selfd(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """The first time, starts to glow; the next, calms down, unless primed (player_flag::selfd2), when it explodes on
     whoever is grappled, or else on everyone around"""
     if ch.is_npc():
@@ -2316,32 +2317,32 @@ def do_selfd(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_razor")
-def do_razor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_razor(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, WATER_RAZOR)
 
 
 @ported("do_spike")
-def do_spike(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spike(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, WATER_SPIKES)
 
 
 @ported("do_koteiru")
-def do_koteiru(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_koteiru(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KOTEIRU)
 
 
 @ported("do_hspiral")
-def do_hspiral(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hspiral(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, HELL_SPIRAL)
 
 
 @ported("do_breaker")
-def do_breaker(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_breaker(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, STAR_BREAKER)
 
 
 @ported("do_spiral")
-def do_spiral(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spiral(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.can_bear_gravity() or not ch.check_skill(Skill.SPIRAL_COMET) or not ch.limbs_usable(0):

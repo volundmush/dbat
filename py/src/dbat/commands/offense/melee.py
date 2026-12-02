@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
@@ -517,30 +518,30 @@ PUNCH = strike_attack(
 
 
 @ported("do_uppercut")
-def do_uppercut(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_uppercut(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, UPPERCUT)
 
 
 @ported("do_roundhouse")
-def do_roundhouse(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_roundhouse(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, ROUNDHOUSE)
 
 
 @ported("do_elbow")
-def do_elbow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_elbow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, ELBOW)
 
 
 @ported("do_kick")
-def do_kick(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kick(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, KICK)
 
 
 @ported("do_knee")
-def do_knee(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_knee(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, KNEE)
 
 
 @ported("do_punch")
-def do_punch(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_punch(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_strike(g, ch, argument, PUNCH)

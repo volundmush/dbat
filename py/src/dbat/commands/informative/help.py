@@ -8,8 +8,9 @@ from __future__ import annotations
 import time
 
 import dbat.consts as c
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import Rejected, find_char, reject
-from dbat.commands.command import acmd, ported
+from dbat.commands.command import ported
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_IMPL,
@@ -51,7 +52,6 @@ __all__ = [
     "do_toggle",
     "do_weather",
     "search_help",
-    "sort_commands",
 ]
 
 
@@ -63,7 +63,7 @@ def _ordinal_suffix(n: int) -> str:
 
 
 @ported("do_time")
-def do_time(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_time(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     t = g.time_info
     day = t.day + 1  # day in [1..30]
     weekday = day % 6  # 30 days in a month, 6 days a week
@@ -81,7 +81,7 @@ _SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
 
 
 @ported("do_weather")
-def do_weather(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_weather(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     w = g.weather_info
     if ch.is_outside():
         ch.send(
@@ -122,7 +122,7 @@ def search_help(g: GameWorld, argument: str, level: int) -> int | None:
 
 
 @ported("do_help")
-def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_help(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.desc is None:
         return
 
@@ -175,7 +175,7 @@ def do_help(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_gen_ps")
-def do_gen_ps(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_ps(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Shows one of the fixed text files (credits, news, motd, ...)"""
     match subcmd:
         case c.SCMD_CREDITS:
@@ -211,7 +211,7 @@ _CTYPES = name_table(("off", "on"))  # by C_OFF and C_ON
 
 
 @ported("do_color")
-def do_color(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_color(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_word(argument)
 
     tp = -1 if not arg else search_block(arg, _CTYPES.names, False)
@@ -231,7 +231,7 @@ def _yesno(a: bool) -> str:
 
 
 @ported("do_toggle")
-def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -286,17 +286,8 @@ def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         ch.send("    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
 
 
-def sort_commands(g: GameWorld) -> None:
-    """The order the commands are listed in, by their sort_as (RESERVED and the end marker left in place; stable, as
-    glibc's qsort() sorted them)."""
-    cmds = g.complete_cmd_info
-    num_of_cmds = next(i for i, info in enumerate(cmds) if info.command == "\n") + 1  # with the end marker
-    middle = sorted(range(1, num_of_cmds - 1), key=lambda a: cmds[a].sort_as)
-    g.cmd_sort_info = [0, *middle, num_of_cmds - 1]
-
-
 @ported("do_commands")
-def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_commands(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     vict = ch
 
@@ -321,26 +312,18 @@ def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         "you" if vict is ch else vict.display_name(),
     )
 
-    sort_info = g.cmd_sort_info
-    action = acmd("do_action")
-    insult = acmd("do_insult")
-    # in sorted order, from 1 to pass over 'RESERVED'
     no = 1
-    cmd_num = 1
-    while (g.complete_cmd_info[sort_info[cmd_num]].command[:1] or "\0") != "\n":
-        info = g.complete_cmd_info[sort_info[cmd_num]]
-        cmd_num += 1
-
-        if info.minimum_level < 0 or vict.total_level() < info.minimum_level:
+    for e in g.commands.listing:
+        if e.min_level < 0 or vict.total_level() < e.min_level:
             continue
-        if info.minimum_admlevel < 0 or vict.admlevel < info.minimum_admlevel:
+        if e.min_admin < 0 or vict.admlevel < e.min_admin:
             continue
-        if (info.minimum_admlevel >= ADMLVL_IMMORT) != wizhelp:
+        if (e.min_admin >= ADMLVL_IMMORT) != wizhelp:
             continue
-        if not wizhelp and socials != (info.command_pointer is action or info.command_pointer is insult):
+        if not wizhelp and socials != (e.data is not None):
             continue
 
-        label = str_format("({})", info.command) if check_disabled(g, info) else info.command
+        label = str_format("({})", e.name) if check_disabled(g, e) else e.name
         ch.send("{:<11}{}", label, "\r\n" if no % 7 == 0 else "")
         no += 1
 
@@ -349,7 +332,7 @@ def do_commands(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_history")
-def do_history(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_history(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     type_ = search_block(arg, history_types.names, False)

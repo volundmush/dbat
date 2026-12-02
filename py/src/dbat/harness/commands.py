@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import os
 import sys
+import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,12 +121,9 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
                 raise CaseExit(3)
             out.append(th.th_write_case_record(g, chars, False))
 
-        c = 1
-        while c < len(g.complete_cmd_info) and not g.complete_cmd_info[c].command.startswith("\n"):
-            command = g.complete_cmd_info[c].command.split("\0", 1)[0]  # the table's names end at a '\0'
-            index = c
-            c += 1
-            if command in gr.skipped or command == "RESERVED" or (only and only != command) or index % shards != shard:
+        for entry in g.commands.entries:  # every command and social, shared out by name (not by place, which moves)
+            command = entry.name
+            if command in gr.skipped or (only and only != command) or zlib.crc32(command.encode()) % shards != shard:
                 continue
             for p, ch in enumerate(players):
                 for s, state in enumerate(gr.states):

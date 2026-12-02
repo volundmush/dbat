@@ -8,6 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import (
     ADMLVL_GRGOD,
@@ -68,7 +69,7 @@ __all__ = ["do_finger", "do_toplist", "do_users", "do_where", "do_who", "do_whoi
 
 
 @ported("do_finger")
-def do_finger(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_finger(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not arg:
@@ -181,7 +182,7 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
 
 
 @ported("do_who")
-def do_who(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_who(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Written by Rhade"""
     tmstr = asctime_text(g.PCOUNTDATE)
 
@@ -243,7 +244,7 @@ _USERS_FORMAT = "format: users [-l minlevel[-maxlevel]] [-n name] [-h host] [-o]
 
 
 @ported("do_users")
-def do_users(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_users(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     name_search = ""
     host_search = ""
     low = 0
@@ -499,7 +500,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
 
 
 @ported("do_where")
-def do_where(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_where(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel > 4:
@@ -518,7 +519,7 @@ _TOPLIST_SECTIONS = (
 
 
 @ported("do_toplist")
-def do_toplist(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_toplist(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -556,7 +557,7 @@ _IMMLEVELS = (
 
 
 @ported("do_whois")
-def do_whois(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_whois(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument:
         ch.send("Who?\r\n")

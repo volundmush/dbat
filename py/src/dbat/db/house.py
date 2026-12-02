@@ -9,6 +9,7 @@ from __future__ import annotations
 import dataclasses
 import os
 
+from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_IMMORT,
     HCONTROL_FILE,
@@ -408,7 +409,7 @@ def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     ch.send("Payment recorded.\r\n")
 
 
-def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """The hcontrol command itself, used by imms to create/destroy houses."""
     arg1, rest = take_word(argument)
     arg2 = skip_spaces(rest)
@@ -425,7 +426,7 @@ def do_hcontrol(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
         ch.send(HCONTROL_FORMAT)
 
 
-def do_house(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_house(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not has_flag(room_of(g, ch.in_room), RoomFlag.HOUSE):

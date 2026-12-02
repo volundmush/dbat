@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import acmd, ported
 from dbat.consts import (
     BONUS_CLUMSY,
@@ -935,7 +936,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     vict.poisonby = ch
     if vict.charge > 0:
         vict.send("You lose your concentration and release your charged ki!\r\n")
-        acmd("do_charge")(g, vict, "release", 0, 0)
+        acmd("do_charge")(g, vict, "release", None, 0)
     duration = ch.aff_abils.intel // 20
     vict.assign_affect(AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
 
@@ -958,7 +959,7 @@ _FOCUSES: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = 
 
 
 @ported("do_focus")
-def do_focus(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_focus(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     name, rest = take_arg(rest)
 

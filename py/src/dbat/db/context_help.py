@@ -67,9 +67,9 @@ def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
     if context is not None and context < NUM_CONTEXTS and g.context_help_list[context]:
         help_ = g.context_help_list[context]
         if help_[0] == FIND_HELP_CHAR:
-            acmd("do_help")(g, nn(d.character), help_[1 : 1 + most], 0, 0)
+            acmd("do_help")(g, nn(d.character), help_[1 : 1 + most], None, 0)
         else:
             write_to_output(g, d, str_format("\r\n{}\r\n>  ", help_))
         return True
-    acmd("do_help")(g, nn(d.character), topic[:most], 0, 0)
+    acmd("do_help")(g, nn(d.character), topic[:most], None, 0)
     return True

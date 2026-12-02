@@ -310,7 +310,7 @@ def tables(g: GameWorld, out: TextIO) -> None:
         out.write(f"invalid {text(name)}\n")
     d = g.disabled_first
     while d is not None:
-        command = text(d.command.command) if d.command is not None else "(null)"
+        command = text(d.command.name) if d.command is not None else "(null)"
         out.write(f"disabled {command} sub {d.subcmd:d} by {text(d.disabled_by)} level {d.level:d}\n")
         d = d.next
     for i in range(g.g_lNumAssemblies):

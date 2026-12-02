@@ -78,7 +78,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                         continue
                     if ich.lastpl < g.NEWSUPDATE:
                         ich.send("\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n", ch.display_name(), g.TOP_OF_NEWS)  # fmt: skip
-                acmd("do_reboot")(g, ch, "news", 0, 0)
+                acmd("do_reboot")(g, ch, "news", None, 0)
     elif terminator == STRINGADD_ABORT:
         write_to_output(g, d, "Edit aborted.\r\n")
         act(g, "$n stops editing the news.", True, ch, None, None, act_target(act_to.room))
@@ -134,7 +134,7 @@ class text_file_editor(olc_session):
                     and ich.lastpl < g.NEWSUPDATE
                 ):
                     ich.send("\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
-            acmd("do_reboot")(g, ch, "all", 0, 0)
+            acmd("do_reboot")(g, ch, "all", None, 0)
         return True
 
     def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:

@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from dbat.commands.base import Match
 from dbat.commands.command import acmd, ported
+from dbat.commands.legacy import name_of
 from dbat.consts import (
     BONUS_MASOCHISTIC,
     MSG_TRAINER_DISLIKE_ALIGN,
@@ -69,12 +71,7 @@ __all__ = [
 
 
 def assign_the_guilds(g: GameWorld) -> None:
-    """Each guild's master runs guild, the guild keeping any procedure the master had; and the commands the masters use
-    are found."""
-    from dbat.systems.shop import find_command
-
-    g.cmd_say = find_command(g, "say")
-    g.cmd_tell = find_command(g, "tell")
+    """Each guild's master runs guild, the guild keeping any procedure the master had."""
     for gd in g.guilds.all():
         if gd.gm is None:
             continue
@@ -206,7 +203,7 @@ def handle_ingest_learn(g: GameWorld, ch: Character, vict: Character) -> None:
 
 
 @ported("do_teach")
-def do_teach(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_teach(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -345,20 +342,20 @@ def _trade_flagged(guild: Guild, flag: TradeFlag) -> bool:
 
 
 def _tell(g: GameWorld, keeper: Character, text: str) -> None:
-    acmd("do_tell")(g, keeper, text, g.cmd_tell, 0)
+    acmd("do_tell")(g, keeper, text, None, 0)
 
 
 def _is_guild_open(g: GameWorld, keeper: Character, guild: Guild, msg: bool) -> bool:
     if not (guild.open > g.time_info.hours and guild.close < g.time_info.hours):
         return True
     if msg:
-        acmd("do_say")(g, keeper, MSG_TRAINER_NOT_OPEN, g.cmd_tell, 0)
+        acmd("do_say")(g, keeper, MSG_TRAINER_NOT_OPEN, None, 0)
     return False
 
 
 def _is_guild_ok_char(g: GameWorld, keeper: Character, ch: Character, guild: Guild) -> bool:
     if not keeper.can_see(ch):
-        acmd("do_say")(g, keeper, MSG_TRAINER_NO_SEE_CH, g.cmd_say, 0)
+        acmd("do_say")(g, keeper, MSG_TRAINER_NO_SEE_CH, None, 0)
         return False
     if ch.total_level() < guild.minlvl:
         _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_MINLVL))
@@ -790,9 +787,11 @@ _GUILD_COMMANDS: dict[str, Callable[[GameWorld, Character, Guild, Character, str
 }
 
 
-def guild_command(g: GameWorld, ch: Character, keeper: Character, guild: Guild, cmd: int, argument: str) -> bool:
+def guild_command(
+    g: GameWorld, ch: Character, keeper: Character, guild: Guild, cmd: Match | None, argument: str
+) -> bool:
     """What guild() does with a command once the master is found awake: whether it took it."""
-    handle = _GUILD_COMMANDS.get(g.complete_cmd_info[cmd].command)
+    handle = _GUILD_COMMANDS.get(name_of(cmd))
     if handle is None:
         return False
     if not _is_guild_ok(g, keeper, ch, guild):

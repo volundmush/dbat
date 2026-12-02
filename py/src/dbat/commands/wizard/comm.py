@@ -7,6 +7,7 @@ Writing news opens the text editor, which raises until it is ported (P6)."""
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.commands.informative.help import add_history
@@ -219,7 +220,7 @@ _LOGTYPES = name_table(("off", "brief", "normal", "complete"))
 
 
 @ported("do_news")
-def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_news(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Read the news entry"""
     if ch.is_npc():
         return
@@ -258,7 +259,7 @@ def do_news(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_newsedit")
-def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Write the news entry"""
     if ch.admlevel < 1 or ch.is_npc():
         return
@@ -302,7 +303,7 @@ def do_newsedit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_echo")
-def do_echo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_echo(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     text = skip_spaces(argument)
     if not text:
         ch.send("Yes.. but what?\r\n")
@@ -343,7 +344,7 @@ def do_echo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_send")
-def do_send(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_send(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_word(argument)
     buf = skip_spaces(rest)
 
@@ -361,7 +362,7 @@ def do_send(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_syslog")
-def do_syslog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_syslog(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not arg:
         ch.send(
@@ -379,17 +380,17 @@ def do_syslog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_gecho")
-def do_gecho(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gecho(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     _announce(g, ch, argument, "", "")
 
 
 @ported("do_ginfo")
-def do_ginfo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ginfo(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     _announce(g, ch, argument, "@D[@GINFO@D] @g", "@n")
 
 
 @ported("do_poofset")
-def do_poofset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_poofset(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     specials = nn(ch.player_specials)
@@ -403,7 +404,7 @@ def do_poofset(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_wiznet")
-def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_wiznet(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     emote = False
     level = ADMLVL_IMMORT
 

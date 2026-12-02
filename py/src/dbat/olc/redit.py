@@ -447,7 +447,7 @@ class room_editor(olc_session):
             self.script.menu(g, d)
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            acmd("do_wiznet")(g, nn(d.character), message, 0, 0)
+            acmd("do_wiznet")(g, nn(d.character), message, None, 0)
         else:
             write_to_output(g, d, "Invalid choice!")
             self.menu(g, d)

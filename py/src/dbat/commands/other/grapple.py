@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.consts import (
@@ -222,7 +223,7 @@ def _cannot_grapple(g: GameWorld, ch: Character) -> str:
 
 
 @ported("do_grapple")
-def do_grapple(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_grapple(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.knows_skill(Skill.GRAPPLE) or ch.is_playing_song():
         return
     why = _cannot_grapple(g, ch)
@@ -326,7 +327,7 @@ _TRIP_ZANZOKEN = _zanzoken_msgs(
 
 
 @ported("do_trip")
-def do_trip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_trip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if not ch.check_skill(Skill.TRIP) and not ch.is_npc():
@@ -407,7 +408,7 @@ def do_trip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_rip")
-def do_rip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_rip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():
@@ -492,7 +493,7 @@ def do_rip(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_drag")
-def do_drag(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_drag(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():
@@ -584,7 +585,7 @@ def do_drag(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_stop")
-def do_stop(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_stop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if not ch.fighting:
@@ -644,7 +645,7 @@ def _fight_back(g: GameWorld, ch: Character, holder: Character) -> None:
 
 
 @ported("do_escape")
-def do_escape(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_escape(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.absorbby and not ch.grappled:
         ch.send("You are not in anyone's grasp!\r\n")
         return
@@ -722,7 +723,7 @@ def _stop_blocking(g: GameWorld, ch: Character, blocked: Character) -> None:
 
 
 @ported("do_block")
-def do_block(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_block(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():
@@ -955,7 +956,7 @@ def _steal_carried(g: GameWorld, ch: Character, vict: Character, obj: Object, pr
 
 
 @ported("do_steal")
-def do_steal(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_steal(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.skill(Skill.SLEIGHT_OF_HAND):
         if slot_count(ch) + 1 > ch.skill_slots:
             ch.send("You can't learn any more skills and thus can not steal right now!\r\n")

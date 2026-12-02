@@ -8,6 +8,7 @@ longer than MAX_STRING_LENGTH isn't read.
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.consts import (
     BACKGROUND_FILE,
     CREDITS_FILE,
@@ -123,7 +124,7 @@ def _reload_help(g: GameWorld) -> None:
     index_boot(g, DB_BOOT_HLP)
 
 
-def do_reboot(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_reboot(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if str_eq_nocase(arg, "all") or arg[:1] == "*":

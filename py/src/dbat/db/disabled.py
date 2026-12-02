@@ -7,13 +7,15 @@ from __future__ import annotations
 import contextlib
 import os
 
-from dbat.commands.command import CMD_INFO
+from dbat.commands.base import Entry, Match, all_commands
+from dbat.commands.legacy import disable_key, old_subcmd
+from dbat.commands.table import CommandTable
 from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
 from dbat.entities import Character
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, command_info, disabled_data
+from dbat.structs import GameWorld, disabled_data
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
@@ -29,6 +31,7 @@ def load_disabled(g: GameWorld) -> None:
         reader = text_reader.open(DISABLED_FILE)
     except load_error:
         return  # No disabled file.. no disabled commands.
+    commands = CommandTable(all_commands())  # (read before g.commands is made, at boot: the commands are fixed)
     # quirk: a line short of its name or who disabled it keeps the one before's, as sscanf() left them
     name = by = ""
     while (line := reader.line()) is not None:
@@ -42,30 +45,29 @@ def load_disabled(g: GameWorld) -> None:
         if f.count == 3:
             p.level = level
         by = f.word(by)
-        i = 0
-        while CMD_INFO[i].command != "\n" and not str_eq_nocase(CMD_INFO[i].command, name):
-            i += 1
-        if CMD_INFO[i].command == "\n":  # command does not exist?
+        entry = next((e for e in commands.commands() if str_eq_nocase(e.name, name)), None)
+        if entry is None:  # command does not exist?
             mud_log("WARNING: load_disabled(): Skipping unknown disabled command - '{}'!", name)
         else:  # add new disabled command
             p.disabled_by = by
-            p.command = CMD_INFO[i]
+            p.command = entry
             p.next = g.disabled_first
             g.disabled_first = p
 
 
-def check_disabled(g: GameWorld, command: command_info) -> bool:
-    """Whether command (its function and subcommand) is disabled."""
+def check_disabled(g: GameWorld, command: Entry) -> bool:
+    """Whether the command, by that name, is disabled: by its own name or one that goes with it
+    (dbat.commands.legacy.disable_key)."""
+    key = disable_key(command.name) if command.data is None else None  # a social is never disabled
     p = g.disabled_first
     while p is not None:
-        assert p.command is not None
-        if p.command.command_pointer is command.command_pointer and p.command.subcmd == command.subcmd:
+        if key is not None and disable_key(nn(p.command).name) == key:
             return True
         p = p.next
     return False
 
 
-def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_disable(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("Monsters can't disable commands, silly.\r\n")
         return
@@ -78,13 +80,13 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
             ch.send("Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   --------------  -------\r\n")  # fmt: skip
             p = g.disabled_first
             while p is not None:
-                ch.send(" {:<12}   {:<12}    {:>3d}\r\n", nn(p.command).command, p.disabled_by, p.level)
+                ch.send(" {:<12}   {:<12}    {:>3d}\r\n", nn(p.command).name, p.disabled_by, p.level)
                 p = p.next
         return
 
     # command given - first check if it is one of the disabled commands
     p = g.disabled_first
-    while p is not None and not nn(p.command).command.startswith(text):
+    while p is not None and not nn(p.command).name.startswith(text):
         p = p.next
 
     if p is not None:  # this command is disabled
@@ -100,42 +102,32 @@ def do_disable(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
                 before = before.next
             if before is not None:
                 before.next = p.next
-        ch.send("Command '{}' enabled.\r\n", nn(p.command).command)
+        ch.send("Command '{}' enabled.\r\n", nn(p.command).name)
         mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
-               nn(p.command).command)  # fmt: skip
+               nn(p.command).name)  # fmt: skip
         _save_disabled(g)  # save to disk
         return
 
     # not a disabled command, check if the command exists
-    i = 0
-    while CMD_INFO[i].command != "\n":
-        if (
-            CMD_INFO[i].command.startswith(text)
-            and ch.total_level() >= CMD_INFO[i].minimum_level
-            and ch.admlevel >= CMD_INFO[i].minimum_admlevel
-        ):
-            break
-        i += 1
-
-    # Found?
-    if CMD_INFO[i].command == "\n":
+    found = g.commands.find(ch, text, socials=False)
+    if found is None:
         ch.send("You don't know of any such command.\r\n")
         return
-    if CMD_INFO[i].command == "disable":
+    if found.name == "disable":
         ch.send("You cannot disable the disable command.\r\n")
         return
 
     # Disable the command
     p = disabled_data()
-    p.command = CMD_INFO[i]
+    p.command = found.entry
     p.disabled_by = ch.display_name()  # save name of disabler
     p.level = ch.admlevel  # save level of disabler
-    p.subcmd = CMD_INFO[i].subcmd  # the subcommand if any
+    p.subcmd = old_subcmd(found.name)  # the subcommand if any
     p.next = g.disabled_first
     g.disabled_first = p  # add before the current first element
-    ch.send("Command '{}' disabled.\r\n", p.command.command)
+    ch.send("Command '{}' disabled.\r\n", found.name)
     mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
-           p.command.command)  # fmt: skip
+           found.name)  # fmt: skip
     _save_disabled(g)  # save to disk
 
 
@@ -148,7 +140,7 @@ def _save_disabled(g: GameWorld) -> None:
     out = text_writer(DISABLED_FILE)
     p = g.disabled_first
     while p is not None:
-        out.print("{} {:d} {:d} {}\n", nn(p.command).command, p.subcmd, p.level, p.disabled_by)
+        out.print("{} {:d} {:d} {}\n", nn(p.command).name, p.subcmd, p.level, p.disabled_by)
         p = p.next
     out.print("{}\n", END_MARKER)
     out.commit()

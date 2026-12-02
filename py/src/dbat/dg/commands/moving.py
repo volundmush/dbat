@@ -4,6 +4,7 @@ dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import UID_CHAR, AffFlag, FindFlag
 from dbat.dg.commands.runner import MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed, search_again
@@ -111,7 +112,7 @@ def ogoto(r: ObjectRunner, argument: str) -> None:
 
 
 @ported("do_mteleport")
-def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Lets the mobile transfer people. The all argument transfers everyone in the current room to the specified
     location."""
     from dbat.commands.wizard.world import find_target_room
@@ -150,7 +151,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 
 
 @ported("do_mat")
-def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Lets the mobile do a command at another location. Very useful."""
     from dbat.commands.wizard.world import find_target_room
 
@@ -175,7 +176,7 @@ def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
 
 
 @ported("do_mgoto")
-def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Lets the mobile goto any location it wishes that is not private."""
     from dbat.commands.wizard.world import find_target_room
     from dbat.systems.fight import stop_fighting
@@ -199,7 +200,7 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mfollow")
-def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mfollow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not mob_cmd_allowed(g, ch, True):
         return
     r = MobRunner(ch)

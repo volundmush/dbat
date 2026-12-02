@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.commands.act_item import do_get
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_carried, find_char, find_in_room, reject
 from dbat.commands.command import ported
 from dbat.commands.misc.songs import grouped_with
@@ -234,7 +235,7 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
     pole.value[(0)] = 0
     obj_to_room(g, fish, ch.in_room)
     fish_weight = fish.weight  # before the get, whose triggers may take the fish
-    do_get(g, ch, "fish", 0, 0)
+    do_get(g, ch, "fish", None, 0)
     ch.send("@D[@cFish Weight@D: @G{:d}@D]@n\r\n", fish_weight)
     _stop_fishing(ch)
 
@@ -817,7 +818,7 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
         None,
         act_target(act_to.room),
     )
-    do_get(g, ch, keyword, 0, 0)
+    do_get(g, ch, keyword, None, 0)
     obj.extract()
     ch.wait = PULSE_4SEC
 
@@ -1008,7 +1009,7 @@ def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> 
 
 
 @ported("do_restring")
-def do_restring(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_restring(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     d = ch.desc
@@ -1034,7 +1035,7 @@ def do_restring(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_fish")
-def do_fish(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_fish(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
 
@@ -1066,7 +1067,7 @@ def fish_update(g: GameWorld) -> None:
 
 
 @ported("do_extract")
-def do_extract(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_extract(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.skill(Skill.EXTRACT):
         ch.send("You do not know how to extract!\r\n")
         return
@@ -1093,7 +1094,7 @@ def do_extract(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_runic")
-def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_runic(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.skill(Skill.RUNIC):
         ch.send("You do not know how to write down runes.\r\n")
         return
@@ -1222,7 +1223,7 @@ def do_runic(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_resize")
-def do_resize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_resize(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1266,7 +1267,7 @@ def do_resize(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
 
 
 @ported("do_bury")
-def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_bury(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This is the mortal dig command."""
     if not ch.has_arms():
         ch.send("You have no arms!\r\n")
@@ -1395,7 +1396,7 @@ def do_bury(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_silk")
-def do_silk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_silk(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.knows_skill(Skill.SILK):
         return
 
@@ -1412,7 +1413,7 @@ def do_silk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_cook")
-def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_cook(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if ch.is_npc():
@@ -1519,7 +1520,7 @@ def do_cook(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_feed")
-def do_feed(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_feed(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Feed senzu to someone you are grouped with. Why? TEAMWORK!"""
     if ch.is_npc():
         return
@@ -1569,7 +1570,7 @@ def do_feed(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_spoil")
-def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """This allows players to decapitate a corpse for a sick trophy."""
     if ch.is_npc():
         return

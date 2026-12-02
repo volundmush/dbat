@@ -6,6 +6,7 @@ exits and autoexit."""
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import (
     DOWN,
@@ -369,7 +370,7 @@ def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: Character) 
 
 
 @ported("do_exits")
-def do_exits(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_exits(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat.consts import EXIT_COMPLETE, PrefFlag
 
     if not has_flag(ch, PrefFlag.NODEC):
@@ -382,7 +383,7 @@ _exitlevels = name_table(("off", "normal", "n/a", "complete"))
 
 
 @ported("do_autoexit")
-def do_autoexit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_autoexit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, PrefFlag
     from dbat.util.args import take_arg
     from dbat.util.stringutils import search_block
@@ -1019,7 +1020,7 @@ def _direction_named(word: str) -> int:
 
 
 @ported("do_look")
-def do_look(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_look(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat import consts as c
     from dbat.commands.informative.map import search_in_direction, search_room
     from dbat.commands.informative.show import list_char_to_char
@@ -1101,7 +1102,7 @@ def do_look(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_examine")
-def do_examine(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_examine(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     from dbat import consts as c
     from dbat.systems.search import generic_find
     from dbat.util.args import take_arg

@@ -12,9 +12,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.act_item import auction_seller, stop_auction
+from dbat.commands.base import Match
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
+from dbat.commands.legacy import name_of
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
     ADMLVL_IMMORT,
@@ -147,7 +149,7 @@ __all__ = [
 
 
 @ported("do_spar")
-def do_spar(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_spar(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if has_flag(ch, PlayerFlag.SPAR):
@@ -188,7 +190,7 @@ def _remember_load_room(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_quit")
-def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_quit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc() or ch.desc is None:
         return
     why = _cannot_quit(g, ch)
@@ -244,7 +246,7 @@ def do_quit(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_save")
-def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_save(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc() or ch.desc is None:
         return
     # Only tell the char we're saving if they actually typed "save"
@@ -266,14 +268,14 @@ def do_save(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -
 
 
 @ported("do_not_here")
-def do_not_here(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_not_here(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """generic function for commands which are normally overridden by special procedures - i.e., shop commands, mail
     commands, etc."""
     ch.send("Sorry, but you cannot do that here!\r\n")
 
 
 @ported("do_practice")
-def do_practice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_practice(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if arg:
         ch.send("You can only practice skills with your trainer.\r\n")
@@ -282,7 +284,7 @@ def do_practice(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: in
 
 
 @ported("do_skills")
-def do_skills(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_skills(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
     if not ch.is_npc():
         list_skills(g, ch, arg)
@@ -300,7 +302,7 @@ def _appear(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_visible")
-def do_visible(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_visible(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.admlevel:
         ch.invis_level = 0  # perform_immort_vis()
     elif has_flag(ch, AffFlag.INVISIBLE):
@@ -311,7 +313,7 @@ def do_visible(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_title")
-def do_title(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_title(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     text = delete_doubledollar(skip_spaces(argument))
     if ch.is_npc():
         ch.send("Your title is fine... go away.\r\n")
@@ -403,7 +405,7 @@ def _print_group(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_group")
-def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_group(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if ch.bonuses[BONUS_LONER] > 0:
@@ -447,7 +449,7 @@ def do_group(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_ungroup")
-def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     buf, _ = take_arg(argument)
 
     if not buf:
@@ -483,7 +485,7 @@ def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int
 
 
 @ported("do_split")
-def do_split(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_split(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     buf, _ = take_arg(argument)
@@ -552,7 +554,7 @@ _PROMPT_PARTS: tuple[tuple[str, PrefFlag], ...] = (
 
 
 @ported("do_display")
-def do_display(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_display(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         ch.send("Mosters don't need displays.  Go away.\r\n")
         return
@@ -581,7 +583,7 @@ _FILED_IN = {SCMD_BUG: BUG_FILE, SCMD_TYPO: TYPO_FILE, SCMD_IDEA: IDEA_FILE}
 
 
 @ported("do_gen_write")
-def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     filename = _FILED_IN.get(subcmd)
     if filename is None:
         return
@@ -593,9 +595,7 @@ def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
     if not text:
         ch.send("That must be a mistake...\r\n")
         return
-    send_to_imm(
-        g, str_format("[A new {} has been filed by: {}]\r\n", g.complete_cmd_info[cmd].command, ch.display_name())
-    )
+    send_to_imm(g, str_format("[A new {} has been filed by: {}]\r\n", name_of(cmd), ch.display_name()))
 
     try:
         size = file_size(filename)
@@ -921,7 +921,7 @@ assert all(t.subcmd == i for i, t in enumerate(_GEN_TOGGLES)), "_GEN_TOGGLES is 
 
 
 @ported("do_gen_tog")
-def do_gen_tog(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_gen_tog(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if ch.is_npc():
         return
     if subcmd < 0 or subcmd >= len(_GEN_TOGGLES):
@@ -958,7 +958,7 @@ _FILES: tuple[tuple[str, int, str], ...] = (
 
 
 @ported("do_file")
-def do_file(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_file(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     argument = skip_spaces(argument)
     if not argument:
         buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"

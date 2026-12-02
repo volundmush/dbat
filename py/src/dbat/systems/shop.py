@@ -7,7 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from dbat.commands.base import Match
 from dbat.commands.command import acmd
+from dbat.commands.legacy import name_of
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     APPLY_FEAT,
@@ -146,12 +148,12 @@ def _trade_flagged(shop: Shop, flag: TradeFlag) -> bool:
 
 
 def _tell(g: GameWorld, keeper: Character, text: str) -> None:
-    acmd("do_tell")(g, keeper, text, g.cmd_tell, 0)
+    acmd("do_tell")(g, keeper, text, None, 0)
 
 
 def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> bool:
     if not keeper.can_see(ch):
-        acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, g.cmd_say, 0)
+        acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, None, 0)
         return False
     if has_flag(ch, AdminFlag.ALLSHOPS):
         return True
@@ -218,7 +220,7 @@ def _is_open(g: GameWorld, keeper: Character, shop: Shop, msg: bool) -> bool:
     if not buf:
         return True
     if msg:
-        acmd("do_say")(g, keeper, buf, g.cmd_tell, 0)
+        acmd("do_say")(g, keeper, buf, None, 0)
     return False
 
 
@@ -472,7 +474,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         return
     obj = _get_purchase_obj(g, ch, arg, keeper, shop, True)
     if obj is None:
-        acmd("do_appraise")(g, ch, arg, 0, 0)
+        acmd("do_appraise")(g, ch, arg, None, 0)
         return
 
     act(
@@ -582,9 +584,9 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     if _buy_price(g, obj, shop, keeper, ch) > ch.gold and not money:
         _tell(g, keeper, npc_message(shop.missing_cash2, ch.display_name()))
         if shop.temper1 == 0:
-            acmd("do_action")(g, keeper, ch.display_name(), g.cmd_puke, 0)
+            acmd("do_action")(g, keeper, ch.display_name(), g.commands.match("puke"), 0)
         elif shop.temper1 == 1:
-            acmd("do_echo")(g, keeper, "smokes on his joint.", g.cmd_emote, SCMD_EMOTE)
+            acmd("do_echo")(g, keeper, "smokes on his joint.", None, SCMD_EMOTE)
         return
     if ch.carry_items + 1 > ch.maximum_carried_items():
         ch.send("{}: You can't carry any more items.\r\n", fname(obj.name))
@@ -874,15 +876,15 @@ def ok_shop_room(g: GameWorld, shop: Shop, room: room_vnum | None) -> bool:
     return room in shop.in_room
 
 
-def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd: int, argument: str) -> bool:
+def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd: Match | None, argument: str) -> bool:
     """What shop_keeper() does with a command once the keeper is found awake in the shop: whether it took it."""
-    command = g.complete_cmd_info[cmd].command
+    command = name_of(cmd)
     if command == "steal":
         if ShopFlag.ALLOW_STEAL not in shop.bitvector:
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)
             act(g, argm, False, ch, None, keeper, act_target(act_to.actor))
             act(g, argm, False, ch, None, keeper, act_target(act_to.room))
-            acmd("do_action")(g, keeper, ch.display_name(), g.cmd_slap, 0)
+            acmd("do_action")(g, keeper, ch.display_name(), g.commands.match("slap"), 0)
             return True
         return False
     actions = {
@@ -900,15 +902,8 @@ def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd
 
 
 def assign_the_shopkeepers(g: GameWorld) -> None:
-    """Each shop's keeper runs shop_keeper, the shop keeping any procedure the keeper had; and the commands the keepers
-    use are found."""
+    """Each shop's keeper runs shop_keeper, the shop keeping any procedure the keeper had."""
     from dbat.systems.spec_procs import shop_keeper
-
-    g.cmd_say = find_command(g, "say")
-    g.cmd_tell = find_command(g, "tell")
-    g.cmd_emote = find_command(g, "emote")
-    g.cmd_slap = find_command(g, "slap")
-    g.cmd_puke = find_command(g, "puke")
 
     for shop in g.shops.all():
         if shop.keeper is None:
@@ -919,16 +914,6 @@ def assign_the_shopkeepers(g: GameWorld) -> None:
         if index.func is not None and index.func is not shop_keeper:
             shop.func = index.func
         index.func = shop_keeper
-
-
-def find_command(g: GameWorld, command: str) -> int:
-    """(command.cpp) The place of the command of that name in the table, or -1."""
-    for cmd, info in enumerate(g.complete_cmd_info):
-        if info.command == "\n":
-            break
-        if info.command == command:
-            return cmd
-    return -1
 
 
 def _customer_string(g: GameWorld, shop: Shop, detailed: bool) -> str:

@@ -6,10 +6,9 @@ must pick the same."""
 
 from __future__ import annotations
 
+from compression import zstd
 from dataclasses import dataclass
 from pathlib import Path
-
-from compression import zstd
 
 from dbat.commands.base import Command, all_commands
 from dbat.commands.table import CommandTable

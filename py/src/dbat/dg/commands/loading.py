@@ -3,6 +3,7 @@ otransform, mjunk and odupe (dg_mobcmd.cpp, dg_objcmd.cpp and dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import ITEM_CONTAINER, NUM_WEARS, ExtraFlag, WearFlag, find_dots
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, mob_cmd_allowed
@@ -137,20 +138,20 @@ def purge(r: AnyRunner, argument: str) -> None:
 
 
 @ported("do_mload")
-def do_mload(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mload(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """All objects are loaded into inventory, unless it is NO-TAKE."""
     if mob_cmd_allowed(g, ch, True):
         load(MobRunner(ch), argument)
 
 
 @ported("do_mpurge")
-def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mpurge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if mob_cmd_allowed(g, ch, True):
         purge(MobRunner(ch), argument)
 
 
 @ported("do_mjunk")
-def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Lets the mobile destroy an object in its inventory; it can also destroy a worn object, and items using
     all.xxxxx or just plain all of them."""
     from dbat.dg.commands.runner import search_again
@@ -184,7 +185,7 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
 
 
 @ported("do_mtransform")
-def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mtransform(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """Transforms into a different mobile."""
     from dbat.entities.characters import char_assign, read_mobile
     from dbat.entities.relocate import char_to_room

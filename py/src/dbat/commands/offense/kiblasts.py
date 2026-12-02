@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -668,22 +669,22 @@ KIBLAST = ki_attack(
 
 
 @ported("do_eraser")
-def do_eraser(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_eraser(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, ERASER)
 
 
 @ported("do_bigbang")
-def do_bigbang(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_bigbang(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, BIG_BANG)
 
 
 @ported("do_balefire")
-def do_balefire(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_balefire(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, BALEFIRE)
 
 
 @ported("do_hellflash")
-def do_hellflash(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_hellflash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, HELL_FLASH)
 
 
@@ -731,15 +732,15 @@ BAKUHATSUHA = area_attack(
 
 
 @ported("do_baku")
-def do_baku(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_baku(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_area_attack(g, ch, argument, BAKUHATSUHA)
 
 
 @ported("do_shogekiha")
-def do_shogekiha(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_shogekiha(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SHOGEKIHA)
 
 
 @ported("do_kiblast")
-def do_kiblast(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kiblast(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KIBLAST)

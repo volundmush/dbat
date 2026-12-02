@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_IMMORT,
     LOG_BRF,
@@ -77,7 +78,7 @@ class _listing:
         return self.bottom() <= n <= self.top()
 
 
-def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     smin, rest = take_arg(argument)
     smax, rest = take_arg(rest)
 
@@ -122,7 +123,7 @@ def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: 
     list_(g, ch, range_)
 
 
-def do_oasis_links(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_oasis_links(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     arg, _ = take_arg(argument)
 
     if arg == "." or not arg:

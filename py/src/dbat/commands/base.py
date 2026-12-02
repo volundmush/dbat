@@ -25,7 +25,7 @@ if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.structs import GameWorld
 
-__all__ = ["Command", "Entry", "Match", "Name", "all_commands", "load"]
+__all__ = ["Command", "Entry", "Match", "Name", "all_commands", "cmd_is", "load"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -142,6 +142,11 @@ class Command:
 
     def execute(self) -> None:
         raise NotImplementedError(f"{type(self).__qualname__} has no execute()")
+
+
+def cmd_is(match: Match | None, name: str) -> bool:
+    """Whether the command was picked by that name (the C++'s CMD_IS()); never, when code ran it without a match."""
+    return bool(match) and match.name == name  # type: ignore[union-attr]
 
 
 def load() -> tuple[type[Command], ...]:

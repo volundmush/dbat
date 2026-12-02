@@ -369,7 +369,7 @@ def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[Characte
             k.original = None
         elif k.character is not None and k.character.idnum == id_ and k.original is not None:
             # Character taking over their own body, while an immortal was switched to it.
-            acmd("do_return")(g, k.character, "", 0, 0)
+            acmd("do_return")(g, k.character, "", None, 0)
         elif k.character is not None and k.character.idnum == id_:
             # Character taking over their own body.
             if target is None and k.connected == CON_PLAYING:

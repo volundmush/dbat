@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.commands.offense.ki_attack import ki_absorb, ki_attack, ki_outcome, ki_shot, perform_ki_attack
 from dbat.consts import (
@@ -466,25 +467,25 @@ DEATHBEAM = ki_attack(
 
 
 @ported("do_honoo")
-def do_honoo(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_honoo(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, HONOO)
 
 
 @ported("do_psyblast")
-def do_psyblast(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_psyblast(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, PSYCHIC_BLAST)
 
 
 @ported("do_sbc")
-def do_sbc(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_sbc(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, SPECIAL_BEAM_CANNON)
 
 
 @ported("do_kousengan")
-def do_kousengan(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_kousengan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, KOUSENGAN)
 
 
 @ported("do_deathbeam")
-def do_deathbeam(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_deathbeam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     perform_ki_attack(g, ch, argument, DEATHBEAM)

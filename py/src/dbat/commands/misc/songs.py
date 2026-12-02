@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import (
     PULSE_2SEC,
@@ -368,7 +369,7 @@ def handle_songs(g: GameWorld) -> None:
 
 
 @ported("do_song")
-def do_song(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_song(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if not ch.skill(Skill.MYSTIC_MUSIC):
         ch.send("You do not know how to play mystical music.\r\n")
         return

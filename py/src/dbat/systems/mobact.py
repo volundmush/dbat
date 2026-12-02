@@ -68,7 +68,7 @@ _SCAVENGE_LINES = (
 
 
 def _do(g: GameWorld, ch: Character, command: str, arg: str) -> None:
-    acmd(command)(g, ch, arg, 0, 0)
+    acmd(command)(g, ch, arg, None, 0)
 
 
 def mobile_activity(g: GameWorld) -> None:
@@ -83,7 +83,7 @@ def mobile_activity(g: GameWorld) -> None:
                 mud_log(str_format("SYSERR: {} (#{:d}): Attempting to call non-existing mob function.",
                                    ch.display_name(), raw_or_none(ch.mob_vnum())))  # fmt: skip
                 set_flag(ch, MobFlag.SPEC, False)
-            elif index.func(g, ch, ch, 0, ""):  # type: ignore[operator]
+            elif index.func(g, ch, ch, None, ""):  # type: ignore[operator]
                 continue  # go to next char
 
         # If the mob has no specproc, do the default actions

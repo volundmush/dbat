@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import (
     BONUS_FIREPROOF,
@@ -620,7 +621,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
 
 
 @ported("do_attack")
-def do_attack(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_attack(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     """A blow with the main hand's weapon, or the off hand's if that's all there is, at a victim or an object"""
     arg, _ = take_arg(argument)
     stcost = ch.effective_maximum_power_level() // 150

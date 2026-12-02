@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+from dbat.commands.base import Match
 from dbat.commands.command import ported
 from dbat.consts import NUM_OBJ_VAL_POSITIONS, RoomFlag, dg_door_fields
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, mob_cmd_allowed
@@ -48,7 +49,7 @@ def door(r: AnyRunner, argument: str) -> None:
 
 
 @ported("do_mdoor")
-def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+def do_mdoor(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
     if mob_cmd_allowed(g, ch, True):
         door(MobRunner(ch), argument)
 

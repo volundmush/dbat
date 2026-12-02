@@ -21,6 +21,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
+from dbat.commands.base import Match
 from dbat.flags import GameFlag
 from dbat.harness.scenes import (
     Assign,
@@ -254,6 +255,8 @@ def convert(v: Any, a: Any, where: str) -> Any:
         if v is None and len(options) != len(typing.get_args(a)):
             return None
         if v == 0 and len(options) != len(typing.get_args(a)) and _skillish(options):  # the C++'s 0 for no skill
+            return None
+        if v == 0 and len(options) != len(typing.get_args(a)) and Match in options:  # the C++'s 0 for no command
             return None
         if len(options) == 1:
             return convert(v, options[0], where)
