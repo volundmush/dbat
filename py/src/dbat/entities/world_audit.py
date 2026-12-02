@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import CON_PLAYING, NUM_WEARS, Direction
+from dbat.consts import CON_PLAYING, Direction, WearSlot
 from dbat.entities import Character, Object
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
@@ -191,15 +191,15 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
     if missing:
         a.problem("{}: carries an object that isn't in the game", name)
 
-    for slot in range(NUM_WEARS):
-        obj = ch.worn[slot]
+    for slot in WearSlot:
+        obj = ch.equipment[slot]
         if obj is None:
             continue
         if not a.has_obj(obj):
             a.problem("{}: wears an object that isn't in the game", name)
         elif obj.worn_by is not ch or obj.worn_on != slot:
             a.problem("{}: wears object {:d} in slot {:d}, which doesn't say so", name,
-                      raw_or_none(obj_get_vnum(g, obj)), slot)  # fmt: skip
+                      raw_or_none(obj_get_vnum(g, obj)), slot.id)  # fmt: skip
 
     other = ch.fighting
     if other is not None and not a.has_char(other):
@@ -237,11 +237,7 @@ def _audit_object_is_listed(g: GameWorld, a: _audit, obj: Object) -> None:
             a.problem("object {:d}: says room {:d}, but isn't listed there", vnum, raw_or_none(room))
     if owner is not None and a.has_char(owner) and not _list_has_object(owner.carrying, obj):
         a.problem("object {:d}: says {} carries it, but isn't in the inventory", vnum, owner.display_name())
-    if (
-        wearer is not None
-        and a.has_char(wearer)
-        and (obj.worn_on < 0 or obj.worn_on >= NUM_WEARS or wearer.worn[obj.worn_on] is not obj)
-    ):
+    if wearer is not None and a.has_char(wearer) and (obj.worn_on is None or wearer.equipment[obj.worn_on] is not obj):
         a.problem("object {:d}: says {} wears it, but isn't in that slot", vnum, wearer.display_name())
     if outer is not None and a.has_obj(outer) and not _list_has_object(outer.contains, obj):
         a.problem("object {:d}: says it's inside object {:d}, but isn't listed there", vnum,

@@ -4,30 +4,13 @@ name, called from its kind's reader as the record loads."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ITEM_DRINKCON,
-    ITEM_FOUNTAIN,
-    ITEM_HATCH,
-    ITEM_PORTAL,
-    ITEM_WEAPON,
     VAL_DOOR_DCHIDE,
     VAL_DOOR_DCLOCK,
-    WEAPON_TYPE_AXE,
-    WEAPON_TYPE_DAGGER,
-    WEAPON_TYPE_FLAIL,
-    WEAPON_TYPE_GREATSWORD,
-    WEAPON_TYPE_HAMMER,
-    WEAPON_TYPE_LONGSWORD,
-    WEAPON_TYPE_MACE,
-    WEAPON_TYPE_POLEARM,
-    WEAPON_TYPE_SHORTSWORD,
-    WEAPON_TYPE_SPEAR,
-    WEAPON_TYPE_STAFF,
-    WEAPON_TYPE_UNARMED,
-    WEAPON_TYPE_UNDEFINED,
-    WEAPON_TYPE_WHIP,
     AffFlag,
+    ItemType,
     MobFlag,
     RoomFlag,
+    WeaponType,
 )
 from dbat.entities import Character, ObjectTemplate, Room
 from dbat.entities.flags import set_flag
@@ -140,7 +123,7 @@ def not_dead_yet_cleared(mob: Character, vnum: mob_vnum) -> None:
 
 def portal_and_hatch_dcs(obj: ObjectTemplate) -> None:
     """A portal or hatch with no lock or hide DC has 20 for both."""
-    if obj.type_flag in (ITEM_PORTAL, ITEM_HATCH) and (
+    if obj.type_flag in (ItemType.PORTAL, ItemType.HATCH) and (
         not obj.value[VAL_DOOR_DCLOCK] or not obj.value[VAL_DOOR_DCHIDE]
     ):
         obj.value[VAL_DOOR_DCLOCK] = 20
@@ -148,41 +131,41 @@ def portal_and_hatch_dcs(obj: ObjectTemplate) -> None:
 
 
 _SUNTZU = (
-    WEAPON_TYPE_DAGGER,
-    WEAPON_TYPE_SHORTSWORD,
-    WEAPON_TYPE_LONGSWORD,
-    WEAPON_TYPE_GREATSWORD,
-    WEAPON_TYPE_MACE,
-    WEAPON_TYPE_AXE,
-    WEAPON_TYPE_WHIP,
-    WEAPON_TYPE_SPEAR,
-    WEAPON_TYPE_POLEARM,
-    WEAPON_TYPE_UNARMED,
-    WEAPON_TYPE_FLAIL,
-    WEAPON_TYPE_STAFF,
-    WEAPON_TYPE_HAMMER,
+    WeaponType.DAGGER,
+    WeaponType.SHORTSWORD,
+    WeaponType.LONGSWORD,
+    WeaponType.GREATSWORD,
+    WeaponType.MACE,
+    WeaponType.AXE,
+    WeaponType.WHIP,
+    WeaponType.SPEAR,
+    WeaponType.POLEARM,
+    WeaponType.UNARMED,
+    WeaponType.FLAIL,
+    WeaponType.STAFF,
+    WeaponType.HAMMER,
 )  # 170 to 182
 
 
 def suntzu_weapon_types(obj: ObjectTemplate) -> None:
     """Weapons with CWG-SunTzu's weapon types (170-182) get today's."""
     old = obj.value[0]
-    if obj.type_flag != ITEM_WEAPON or old <= 169:
+    if obj.type_flag != ItemType.WEAPON or old <= 169:
         return
-    now = _SUNTZU[old - 170] if old - 170 < len(_SUNTZU) else WEAPON_TYPE_UNDEFINED
-    mud_log("Converted weapon from [{:d}] to [{:d}].", old, now)
-    obj.value[0] = now
+    now = _SUNTZU[old - 170] if old - 170 < len(_SUNTZU) else WeaponType.UNDEFINED
+    mud_log("Converted weapon from [{:d}] to [{:d}].", old, now.id)
+    obj.value[0] = now.id
 
 
 def drink_container_weight(obj: ObjectTemplate) -> None:
     """A drink container or fountain weighs more than what it holds."""
-    if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN) and obj.weight < obj.value[1]:
+    if obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN) and obj.weight < obj.value[1]:
         obj.weight = obj.value[1] + 5
 
 
 def portal_timer(obj: ObjectTemplate) -> None:
     """A portal never times out."""
-    if obj.type_flag == ITEM_PORTAL:
+    if obj.type_flag == ItemType.PORTAL:
         obj.timer = -1
 
 

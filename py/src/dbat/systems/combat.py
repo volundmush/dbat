@@ -30,29 +30,6 @@ from dbat.consts import (
     DTYPE_HEAD,
     DTYPE_PULP,
     DTYPE_VAPOR,
-    ITEM_DRINKCON,
-    ITEM_FOUNTAIN,
-    MATERIAL_BRASS,
-    MATERIAL_BURLAP,
-    MATERIAL_COPPER,
-    MATERIAL_COTTON,
-    MATERIAL_CRYSTAL,
-    MATERIAL_DIAMOND,
-    MATERIAL_HEMP,
-    MATERIAL_IRON,
-    MATERIAL_KACHIN,
-    MATERIAL_LEATHER,
-    MATERIAL_METAL,
-    MATERIAL_MITHRIL,
-    MATERIAL_PAPER,
-    MATERIAL_SATIN,
-    MATERIAL_SILK,
-    MATERIAL_SILVER,
-    MATERIAL_STEEL,
-    MATERIAL_STONE,
-    MATERIAL_VELVET,
-    MATERIAL_WAX,
-    NUM_WEARS,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
@@ -70,42 +47,19 @@ from dbat.consts import (
     PULSE_CD10,
     PULSE_CD11,
     PULSE_CD12,
-    SECT_FLYING,
-    SECT_INSIDE,
-    SECT_UNDERWATER,
-    SECT_WATER_NOSWIM,
-    SECT_WATER_SWIM,
     VAL_ALL_HEALTH,
-    VAL_ALL_MATERIAL,
     VAL_DRINKCON_HOWFULL,
-    WEAR_ABOUT,
-    WEAR_ARMS,
-    WEAR_BACKPACK,
-    WEAR_BODY,
-    WEAR_EAR_L,
-    WEAR_EAR_R,
-    WEAR_EYE,
-    WEAR_FEET,
-    WEAR_FINGER_L,
-    WEAR_FINGER_R,
-    WEAR_HANDS,
-    WEAR_HEAD,
-    WEAR_LEGS,
-    WEAR_NECK_1,
-    WEAR_NECK_2,
-    WEAR_SH,
-    WEAR_WAIST,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
-    WEAR_WRIST_L,
-    WEAR_WRIST_R,
     AffFlag,
     ExtraFlag,
+    ItemType,
+    Material,
     MobFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
+    WearSlot,
     act_to,
     attack_names_comp,
 )
@@ -230,10 +184,10 @@ _PL_RANKS = (
 )  # fmt: skip
 
 # How hard each material is, for breaking weapons (1 for the rest)
-_MATERIAL_HARDNESS = {
-    MATERIAL_STEEL: 4, MATERIAL_IRON: 2, MATERIAL_COPPER: 2, MATERIAL_BRASS: 2, MATERIAL_METAL: 2, MATERIAL_SILVER: 5,
-    MATERIAL_KACHIN: 9, MATERIAL_CRYSTAL: 7, MATERIAL_DIAMOND: 8, MATERIAL_PAPER: 0, MATERIAL_COTTON: 0,
-    MATERIAL_SATIN: 0, MATERIAL_SILK: 0, MATERIAL_BURLAP: 0, MATERIAL_VELVET: 0, MATERIAL_HEMP: 0, MATERIAL_WAX: 0,
+_MATERIAL_HARDNESS: dict[Material | None, int] = {
+    Material.STEEL: 4, Material.IRON: 2, Material.COPPER: 2, Material.BRASS: 2, Material.METAL: 2, Material.SILVER: 5,
+    Material.KACHIN: 9, Material.CRYSTAL: 7, Material.DIAMOND: 8, Material.PAPER: 0, Material.COTTON: 0,
+    Material.SATIN: 0, Material.SILK: 0, Material.BURLAP: 0, Material.VELVET: 0, Material.HEMP: 0, Material.WAX: 0,
 }  # fmt: skip
 
 
@@ -243,7 +197,7 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
 
     pl = vict.current_power_level()
     ranking = next((rank for least, rank in _PL_RANKS if pl >= least), 0)
-    material = _MATERIAL_HARDNESS.get(obj.value[VAL_ALL_MATERIAL], 1)
+    material = _MATERIAL_HARDNESS.get(obj.material(), 1)
 
     result = ranking - material
 
@@ -283,8 +237,8 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
             act(g, "@r$n's@R @C$p@R shatters on YOUR body!@n", True, ch, obj, vict, act_target(act_to.vict))
             act(g, "@r$n's@R @C$p@R shatters on @r$N's@R body!@n", True, ch, obj, vict, act_target(act_to.notvict))
             set_flag(obj, ExtraFlag.BROKEN, True)
-            perform_remove(g, vict, 16)
-            perform_remove(g, vict, 17)
+            perform_remove(g, vict, WearSlot.WIELD)
+            perform_remove(g, vict, WearSlot.OFFHAND)
         elif result >= 8:
             act(
                 g,
@@ -1140,12 +1094,12 @@ _ARMOR_SCALE = (
 )  # fmt: skip
 
 # What each material adds to armor: (0 physical, 1 ki, 2 both; the bonus)
-_MATERIAL_ARMOR = {
-    MATERIAL_STEEL: (0, 0.05), MATERIAL_IRON: (0, 0.025), MATERIAL_COPPER: (0, 0.01), MATERIAL_BRASS: (0, 0.01),
-    MATERIAL_METAL: (0, 0.01), MATERIAL_SILVER: (1, 0.1), MATERIAL_KACHIN: (2, 0.2), MATERIAL_CRYSTAL: (1, 0.05),
-    MATERIAL_DIAMOND: (2, 0.05), MATERIAL_PAPER: (2, -0.05), MATERIAL_COTTON: (2, -0.05), MATERIAL_SATIN: (2, -0.05),
-    MATERIAL_SILK: (2, -0.05), MATERIAL_BURLAP: (2, -0.05), MATERIAL_VELVET: (2, -0.05), MATERIAL_HEMP: (2, -0.05),
-    MATERIAL_WAX: (2, -0.05),
+_MATERIAL_ARMOR: dict[Material | None, tuple[int, float]] = {
+    Material.STEEL: (0, 0.05), Material.IRON: (0, 0.025), Material.COPPER: (0, 0.01), Material.BRASS: (0, 0.01),
+    Material.METAL: (0, 0.01), Material.SILVER: (1, 0.1), Material.KACHIN: (2, 0.2), Material.CRYSTAL: (1, 0.05),
+    Material.DIAMOND: (2, 0.05), Material.PAPER: (2, -0.05), Material.COTTON: (2, -0.05), Material.SATIN: (2, -0.05),
+    Material.SILK: (2, -0.05), Material.BURLAP: (2, -0.05), Material.VELVET: (2, -0.05), Material.HEMP: (2, -0.05),
+    Material.WAX: (2, -0.05),
 }  # fmt: skip
 
 
@@ -1161,10 +1115,9 @@ def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
     loc = -1
     bonus = 0.0
 
-    for i in range(NUM_WEARS):
-        obj = ch.worn[i]
+    for obj in ch.worn:
         if obj is not None:
-            found = _MATERIAL_ARMOR.get(obj.value[VAL_ALL_MATERIAL])
+            found = _MATERIAL_ARMOR.get(obj.material())
             if found is not None:
                 loc, bonus = found
 
@@ -1298,10 +1251,19 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
 
 # The worn places a hit on each area can damage, by roll from 1 (1 arms, 2 legs, 3 head, 4 body)
 _EQ_AREAS = {
-    1: (WEAR_FINGER_R, WEAR_FINGER_L, WEAR_ARMS, WEAR_WRIST_R, WEAR_WRIST_L, WEAR_HANDS, WEAR_HANDS, WEAR_HANDS),
-    2: (WEAR_LEGS, WEAR_FEET, WEAR_WAIST),
-    3: (WEAR_HEAD, WEAR_NECK_1, WEAR_NECK_2, WEAR_EAR_R, WEAR_EAR_L, WEAR_EYE),
-    4: (WEAR_BODY, WEAR_ABOUT, WEAR_BACKPACK, WEAR_SH),
+    1: (
+        WearSlot.FINGER_RIGHT,
+        WearSlot.FINGER_LEFT,
+        WearSlot.ARMS,
+        WearSlot.WRIST_RIGHT,
+        WearSlot.WRIST_LEFT,
+        WearSlot.HANDS,
+        WearSlot.HANDS,
+        WearSlot.HANDS,
+    ),
+    2: (WearSlot.LEGS, WearSlot.FEET, WearSlot.WAIST),
+    3: (WearSlot.HEAD, WearSlot.NECK_1, WearSlot.NECK_2, WearSlot.EAR_RIGHT, WearSlot.EAR_LEFT, WearSlot.EYE),
+    4: (WearSlot.BODY, WearSlot.ABOUT, WearSlot.BACKPACK, WearSlot.SHOULDERS),
 }
 
 
@@ -1312,7 +1274,7 @@ def dam_eq_loc(g: GameWorld, vict: Character | None, area: int) -> None:
         return
 
     places = _EQ_AREAS.get(area)
-    location = places[rand_number(g, 1, len(places)) - 1] if places is not None else WEAR_BODY
+    location = places[rand_number(g, 1, len(places)) - 1] if places is not None else WearSlot.BODY
     _damage_eq(g, vict, location)
 
 
@@ -1341,8 +1303,8 @@ def _eq_damage_aftermath(g: GameWorld, vict: Character) -> None:
         )
 
 
-def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
-    eq = vict.worn[location]
+def _damage_eq(g: GameWorld, vict: Character, location: WearSlot) -> None:
+    eq = vict.equipment[location]
     if eq is not None and rand_number(g, 1, 20) >= 19 and not has_flag(vict, AffFlag.SANCTUARY):
         if has_flag(eq, ExtraFlag.UNBREAKABLE):
             return
@@ -1368,7 +1330,7 @@ def _damage_eq(g: GameWorld, vict: Character, location: int) -> None:
             perform_remove(g, vict, location)
             if not vict.is_npc():
                 save_char(g, vict)
-        elif eq.value[VAL_ALL_MATERIAL] in (MATERIAL_LEATHER, MATERIAL_COTTON, MATERIAL_SILK):
+        elif eq.material() in (Material.LEATHER, Material.COTTON, Material.SILK):
             act(g, "@WYour $p@W rips a little!@n", False, None, eq, vict, act_target(act_to.vict))
             act(g, "@C$N's@W $p@W rips a little!@n", False, None, eq, vict, act_target(act_to.notvict))
             _eq_damage_aftermath(g, vict)
@@ -2517,7 +2479,7 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
         if vict.bonuses[BONUS_PUSHOVER]:
             blk = int(blk - vict.skill(Skill.BLOCK) * 0.20)
 
-        if vict.worn[WEAR_WIELD1] is None and vict.worn[WEAR_WIELD2] is None:
+        if vict.equipment[WearSlot.WIELD] is None and vict.equipment[WearSlot.OFFHAND] is None:
             blk += 4
 
         if blk > 110:
@@ -2725,7 +2687,7 @@ _WATER_SURFACE = (
 
 def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: int, skill: int, skill2: Skill) -> None:
     if type_ == 0 and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
-        if room_sect(g, ch.in_room) != SECT_INSIDE:
+        if room_sect(g, ch.in_room) != Sector.INSIDE:
             impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
             r = rand_number(g, 1, 8)
             if r == 2:
@@ -2739,7 +2701,7 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
                     )
             elif r <= 6:
                 _both(g, ch, vict, nn(_SCENERY_OUTSIDE[r - 1]))
-        if room_sect(g, vict.in_room) == SECT_UNDERWATER:
+        if room_sect(g, vict.in_room) == Sector.UNDERWATER:
             r = rand_number(g, 1, 3)
             if r == 1:
                 _both(g, ch, vict, "The water churns violently!")
@@ -2753,9 +2715,9 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
                     "The water collapses in on the hole created!",
                     "The water collapses in on the hole create!",
                 )
-        if room_sect(g, vict.in_room) in (SECT_WATER_SWIM, SECT_WATER_NOSWIM):
+        if room_sect(g, vict.in_room) in (Sector.SHALLOWS, Sector.WATER):
             _both(g, ch, vict, _WATER_SURFACE[rand_number(g, 1, 3) - 1])
-        if room_sect(g, ch.in_room) == SECT_INSIDE:
+        if room_sect(g, ch.in_room) == Sector.INSIDE:
             impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
             r = rand_number(g, 1, 8)
             if r <= 6:
@@ -3218,7 +3180,7 @@ def hurt(
     if type_ <= 0:
         if ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.STAIL):
             dmg = int(dmg + dmg * 0.15)
-        if ch.race is Race.NAMEK and not ch.worn[WEAR_HEAD]:
+        if ch.race is Race.NAMEK and not ch.equipment[WearSlot.HEAD]:
             dmg = int(dmg + dmg * 0.25)
         if group_bonus(g, ch, 2) == 4:
             dmg = int(dmg + dmg * 0.1)
@@ -4051,18 +4013,19 @@ def hurt(
                     ch.gain_ki(int(dmg * 0.05), True)
                 ch.send("@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                 vict.send("@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
-                if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
+                if ch.equipment[WearSlot.EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                     if (
                         vict.race is Race.ANDROID
                         or (
-                            has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER) and vict.current_power_level() >= 150000
+                            has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.BSCOUTER)
+                            and vict.current_power_level() >= 150000
                         )
                         or (
-                            has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                            has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.MSCOUTER)
                             and vict.current_power_level() >= 5000000
                         )
                         or (
-                            has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                            has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.ASCOUTER)
                             and vict.current_power_level() >= 15000000
                         )
                     ):
@@ -4075,19 +4038,19 @@ def hurt(
                 if dmg <= 1 and not suppresso and not has_flag(ch, PrefFlag.NODEC):
                     ch.send("@D[@GDamage@W: @BPitiful...@D]@n")
                     vict.send("@D[@rDamage@W: @BPitiful...@D]@n\r\n")
-                    if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
+                    if ch.equipment[WearSlot.EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.BSCOUTER)
                                 and vict.current_power_level() >= 150000
                             )
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.MSCOUTER)
                                 and vict.current_power_level() >= 5000000
                             )
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.ASCOUTER)
                                 and vict.current_power_level() >= 15000000
                             )
                         ):
@@ -4100,19 +4063,19 @@ def hurt(
                     ch.send("@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                     vict.send("@D[@rDamage@W: @R{} @c-Suppression-@D]@n\r\n", add_commas(dmg))
                     vict.send("@D[Suppression@W: @G{}@D]@n\r\n", add_commas(vict.suppressed()))
-                    if ch.worn[WEAR_EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
+                    if ch.equipment[WearSlot.EYE] and vict and not has_flag(ch, PrefFlag.NODEC):
                         if (
                             vict.race is Race.ANDROID
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.BSCOUTER)
                                 and vict.current_power_level() >= 150000
                             )
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.MSCOUTER)
                                 and vict.current_power_level() >= 5000000
                             )
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.ASCOUTER)
                                 and vict.current_power_level() >= 15000000
                             )
                         ):
@@ -4125,19 +4088,19 @@ def hurt(
                     ch.send("@D[@GDamage@W: @BPitiful...@D]@n")
                     vict.send("@D[@rDamage@W: @BPitiful... @c-Suppression-@D]@n\r\n")
                     vict.send("@D[Suppression@W: @G{}@D]@n\r\n", add_commas(vict.suppressed()))
-                    if ch.worn[WEAR_EYE] and vict:
+                    if ch.equipment[WearSlot.EYE] and vict:
                         if (
                             (vict.race is Race.ANDROID and not has_flag(ch, PrefFlag.NODEC))
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.BSCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.BSCOUTER)
                                 and vict.current_power_level() >= 150000
                             )
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.MSCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.MSCOUTER)
                                 and vict.current_power_level() >= 5000000
                             )
                             or (
-                                has_flag(nn(ch.worn[WEAR_EYE]), ExtraFlag.ASCOUTER)
+                                has_flag(nn(ch.equipment[WearSlot.EYE]), ExtraFlag.ASCOUTER)
                                 and vict.current_power_level() >= 15000000
                             )
                         ):
@@ -4177,16 +4140,16 @@ def hurt(
                     corp = "all corpse"
                     CmdGet.run(ch, corp)
     elif obj:
-        _sw28 = obj.value[VAL_ALL_MATERIAL]
-        if _sw28 == MATERIAL_STEEL:
+        _sw28 = obj.material()
+        if _sw28 == Material.STEEL:
             dmg = dmg // 4
-        elif _sw28 == MATERIAL_MITHRIL:
+        elif _sw28 == Material.MITHRIL:
             dmg = dmg // 6
-        elif _sw28 == MATERIAL_IRON:
+        elif _sw28 == Material.IRON:
             dmg = dmg // 3
-        elif _sw28 == MATERIAL_STONE:
+        elif _sw28 == Material.STONE:
             dmg = dmg // 2
-        elif _sw28 == MATERIAL_DIAMOND:
+        elif _sw28 == Material.DIAMOND:
             dmg = dmg // 10
         if dmg <= 0:
             dmg = 1
@@ -4258,7 +4221,7 @@ def hurt(
                 obj.value[VAL_ALL_HEALTH] = 0
                 set_flag(obj, ExtraFlag.BROKEN, True)
                 # quirk: one type can't be both, so this never empties it
-                if obj.type_flag == ITEM_DRINKCON and obj.type_flag == ITEM_FOUNTAIN:  # pyright: ignore[reportUnnecessaryComparison]
+                if obj.type_flag == ItemType.DRINK_CONTAINER and obj.type_flag == ItemType.FOUNTAIN:  # pyright: ignore[reportUnnecessaryComparison]
                     obj.value[VAL_DRINKCON_HOWFULL] = 0
             elif type_ != 0:
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.actor))
@@ -5086,10 +5049,10 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
     if type_ == 0:
         if (
             not room_sunken(g, vict.in_room)
-            and room_sect(g, vict.in_room) != SECT_WATER_SWIM
-            and room_sect(g, vict.in_room) != SECT_WATER_NOSWIM
+            and room_sect(g, vict.in_room) != Sector.SHALLOWS
+            and room_sect(g, vict.in_room) != Sector.WATER
             and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE)
-            and room_sect(g, vict.in_room) != SECT_FLYING
+            and room_sect(g, vict.in_room) != Sector.FLYING
         ):
             _sw37 = rand_number(g, 1, 5)
             if _sw37 == 1:
@@ -5198,7 +5161,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                 )
                 if vict.death_type != DTYPE_HEAD:
                     vict.death_type = DTYPE_PULP
-        elif room_sect(g, vict.in_room) == SECT_WATER_SWIM or room_sect(g, vict.in_room) == SECT_WATER_NOSWIM:
+        elif room_sect(g, vict.in_room) == Sector.SHALLOWS or room_sect(g, vict.in_room) == Sector.WATER:
             _sw38 = rand_number(g, 1, 5)
             if _sw38 == 1:
                 act(
@@ -5460,7 +5423,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                 )
                 if vict.death_type != DTYPE_HEAD:
                     vict.death_type = DTYPE_PULP
-        elif room_sect(g, vict.in_room) == SECT_FLYING:
+        elif room_sect(g, vict.in_room) == Sector.FLYING:
             _sw40 = rand_number(g, 1, 5)
             if _sw40 == 1:
                 act(
@@ -5727,10 +5690,10 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
     else:
         if (
             not room_sunken(g, vict.in_room)
-            and room_sect(g, vict.in_room) != SECT_WATER_SWIM
-            and room_sect(g, vict.in_room) != SECT_WATER_NOSWIM
+            and room_sect(g, vict.in_room) != Sector.SHALLOWS
+            and room_sect(g, vict.in_room) != Sector.WATER
             and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE)
-            and room_sect(g, vict.in_room) != SECT_FLYING
+            and room_sect(g, vict.in_room) != Sector.FLYING
         ):
             _sw42 = rand_number(g, 1, 5)
             if _sw42 == 1:
@@ -5846,7 +5809,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-        elif room_sect(g, vict.in_room) == SECT_WATER_SWIM or room_sect(g, vict.in_room) == SECT_WATER_NOSWIM:
+        elif room_sect(g, vict.in_room) == Sector.SHALLOWS or room_sect(g, vict.in_room) == Sector.WATER:
             _sw43 = rand_number(g, 1, 5)
             if _sw43 == 1:
                 act(
@@ -6082,7 +6045,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-        elif room_sect(g, vict.in_room) == SECT_FLYING:
+        elif room_sect(g, vict.in_room) == Sector.FLYING:
             _sw45 = rand_number(g, 1, 5)
             if _sw45 == 1:
                 act(
@@ -6441,7 +6404,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
         gravity = room_get_gravity(g, ch.in_room)
         gmult = ch.total_level() * (gravity // 5 + 6)
 
-        sh = ch.worn[WEAR_SH]
+        sh = ch.equipment[WearSlot.SHOULDERS]
         if sh is not None and obj_get_vnum(g, sh) == obj_vnum(1127):
             gmult *= 4
 
@@ -6666,8 +6629,8 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
         handled = True
 
     if roll1 < roll2:
-        wield1 = ch.worn[WEAR_WIELD1]
-        wield2 = ch.worn[WEAR_WIELD2]
+        wield1 = ch.equipment[WearSlot.WIELD]
+        wield2 = ch.equipment[WearSlot.OFFHAND]
         if wield1 is not None and not handled:
             obj = wield1
             act(
@@ -6697,7 +6660,7 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
                 vict,
                 act_target(act_to.vict),
             )
-            perform_remove(g, ch, 16)
+            perform_remove(g, ch, WearSlot.WIELD)
             if obj_get_vnum(g, obj) != obj_vnum(20098):
                 obj.leave()
                 obj_to_room(g, obj, ch.in_room)
@@ -6788,7 +6751,7 @@ def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:
                 vict,
                 act_target(act_to.vict),
             )
-            perform_remove(g, ch, 17)
+            perform_remove(g, ch, WearSlot.OFFHAND)
             if obj_get_vnum(g, obj) != obj_vnum(20098):
                 obj.leave()
                 obj_to_room(g, obj, ch.in_room)

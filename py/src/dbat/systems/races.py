@@ -6,12 +6,14 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.consts import (
-    NUM_WEARS,
     AdminLevel,
     ExtraFlag,
+    ItemType,
     PlayerFlag,
     Sex,
     Size,
+    WearSlot,
+    WieldEase,
     act_to,
 )
 from dbat.entities import Character, MobTemplate, Object
@@ -249,11 +251,13 @@ def invalid_race(ch: Character, obj: Object) -> bool:
 
 
 def racial_body_parts(ch: Character) -> None:
-    for i in range(1, NUM_WEARS):
-        if ch.race.body_parts[i]:
-            ch.set_body_part(i, True)
-        elif ch.has_body_part(i):
-            ch.set_body_part(i, False)
+    for slot in WearSlot:
+        if slot is WearSlot.LIGHT:
+            continue
+        if ch.race.body_parts[slot.id]:
+            ch.set_body_part(slot, True)
+        elif ch.has_body_part(slot):
+            ch.set_body_part(slot, False)
 
 
 _SOFT_CAP_FIXED = (500, 1500, 5000, 15000, 20000, 80000, 200000, 250000, 800000, 1500000)
@@ -288,15 +292,15 @@ def bring_to_cap(ch: Character) -> None:
             ch.gain_base_stamina(cap - ch.basest - 1, p_trans)
 
 
-def wield_type(chsize: Size, weap: Object) -> int:
+def wield_type(chsize: Size, weap: Object) -> WieldEase:
     """How one of chsize holds weap: light, one-handed or two-handed."""
     from dbat import consts as c
 
-    if weap.type_flag != c.ITEM_WEAPON:
-        return c.WIELD_TWOHAND if c.ExtraFlag.TWO_HANDED in weap.extra_flags else c.WIELD_ONEHAND
+    if weap.type_flag != ItemType.WEAPON:
+        return WieldEase.TWOHAND if c.ExtraFlag.TWO_HANDED in weap.extra_flags else WieldEase.ONEHAND
     if chsize > weap.size:
-        return c.WIELD_LIGHT
-    return c.WIELD_ONEHAND if chsize.id >= weap.size.id - 1 else c.WIELD_TWOHAND
+        return WieldEase.LIGHT
+    return WieldEase.ONEHAND if chsize.id >= weap.size.id - 1 else WieldEase.TWOHAND
 
 
 def race_check_can_transform(g: GameWorld, ch: Character) -> bool:

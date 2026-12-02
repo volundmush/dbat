@@ -9,14 +9,13 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel, Position
+from dbat.consts import AdminLevel, Position, WearSlot
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.consts import (
     CON_CLOSE,
     CON_MENU,
     NO_LAST_TELL,
-    NUM_WEARS,
     SKILL_LANG_COMMON,
     AffFlag,
     MobFlag,
@@ -81,8 +80,8 @@ class Lifecycle:
                     obj.leave()
                     self.inventory.add(obj)
                 # transfer equipment to char, if any
-                for i in range(NUM_WEARS):
-                    if fol.worn[i] is not None:
+                for i in WearSlot:
+                    if fol.equipment[i] is not None:
                         self.inventory.add(nn(fol.equipment.unequip(i)))
                 fol.extract()
 
@@ -208,8 +207,8 @@ class Lifecycle:
             obj_to_room(g, obj, self.in_room)
 
         # transfer equipment to room, if any
-        for i in range(NUM_WEARS):
-            if self.worn[i] is not None:
+        for i in WearSlot:
+            if self.equipment[i] is not None:
                 obj_to_room(g, self.equipment.unequip(i), self.in_room)
 
         if self.fighting is not None:
@@ -270,8 +269,7 @@ class Lifecycle:
     def reset(self: Character) -> None:
         """A character as it enters the game: nowhere, holding and following nothing, standing."""
         g = self.world
-        for i in range(NUM_WEARS):
-            self.worn[i] = None
+        self.worn[:] = [None] * len(WearSlot)
         self.follower_ids.clear()
         self.master_uid = 0
         self.in_room = None

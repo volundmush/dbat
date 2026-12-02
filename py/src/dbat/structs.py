@@ -17,8 +17,11 @@ from dbat.c_enum import c_enum
 from dbat.consts import (
     AdminLevel,
     AffFlag,
+    Apply,
+    AssemblyType,
     ExitFlag,
     HouseFlag,
+    ItemType,
     PindexFlag,
     PlayerFlag,
     Position,
@@ -211,7 +214,7 @@ class extra_descr_data:
 class obj_affected_type:
     """dbat/affected.hpp"""
 
-    location: int = 0
+    location: Apply = Apply.NONE
     specific: int = 0
     modifier: int = 0
 
@@ -223,7 +226,7 @@ class affected_type:
     type: Ability | None = None  # the skill or spell it comes from
     duration: int = 0
     modifier: int = 0
-    location: int = 0
+    location: Apply = Apply.NONE
     specific: int = 0
     bitvector: AffFlag = AffFlag.DONTUSE  # one flag (an affect's), bit 0 by default
 
@@ -234,7 +237,7 @@ class assembly_data:
 
     lVnum: obj_vnum = obj_vnum(0)
     lNumComponents: int = 0
-    uchAssemblyType: int = 0
+    uchAssemblyType: AssemblyType = AssemblyType.MAKE
     pComponents: list[component_data] = field(default_factory=lambda: [])
 
 
@@ -865,7 +868,7 @@ class obj_spellbook_spell:
 class shop_buy_data:
     """dbat/shop.hpp"""
 
-    type: int = 0
+    type: ItemType = ItemType.UNDEFINED
     keywords: str = ""
 
 

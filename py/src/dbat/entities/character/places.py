@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import Direction
+from dbat.consts import Direction, Sector
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -59,13 +59,13 @@ class Places:
     def is_outside(self: Character) -> bool:
         """Under the open sky: no roof by the room's flags, nor by its sector."""
         g = self.world
-        from dbat.consts import SECT_IMPORTANT, SECT_INSIDE, SECT_SHOP, SECT_SPACE, SECT_UNDERWATER, RoomFlag
+        from dbat.consts import RoomFlag
         from dbat.entities.room_utils import room_sect
 
         roomflag = (not has_flag(room_of(g, self.in_room), RoomFlag.INDOORS) and not has_flag(room_of(g, self.in_room), RoomFlag.UNDERGROUND)
                     and not has_flag(room_of(g, self.in_room), RoomFlag.SPACE))  # fmt: skip
         sect = room_sect(g, self.in_room)
-        return roomflag and sect not in (SECT_INSIDE, SECT_UNDERWATER, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE)
+        return roomflag and sect not in (Sector.INSIDE, Sector.UNDERWATER, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE)
 
     def in_arena(self: Character) -> bool:
         return self.in_room is not None and 17800 <= self.in_room.value <= 17874

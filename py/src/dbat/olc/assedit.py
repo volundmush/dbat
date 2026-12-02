@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from dbat.consts import CON_ASSEDIT, MAX_ASSM, AssemblyTypes
+from dbat.consts import CON_ASSEDIT, AssemblyType
 from dbat.entities.assemblies import (
     assemblyAddComponent,
     assemblyCreate,
@@ -16,7 +16,6 @@ from dbat.entities.assemblies import (
     assemblySaveAssemblies,
 )
 from dbat.entities.objects import obj_proto_of
-from dbat.name_table import type_name
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session
 from dbat.structs import GameWorld, component_data, descriptor_data, obj_vnum
 from dbat.util.asserts import nn
@@ -36,7 +35,7 @@ class assembly_editor(olc_session):
     def __init__(self) -> None:
         self.asking = _MAIN_MENU
         self.vnum = obj_vnum(0)  # the object assembled
-        self.type = 0  # ASSM_xxx
+        self.type = AssemblyType.MAKE
         self.components: list[component_data] = []
         self.editing = 0  # the component being edited
 
@@ -45,7 +44,7 @@ class assembly_editor(olc_session):
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)
-        ch.send("Assembly Number: @c{:d}@n\r\nAssembly Name  : @y{}@n\r\nAssembly Type  : @y{}@n\r\nComponents:\r\n", self.vnum, nn(obj_proto_of(g, self.vnum)).short_description, type_name(AssemblyTypes, self.type))  # fmt: skip
+        ch.send("Assembly Number: @c{:d}@n\r\nAssembly Name  : @y{}@n\r\nAssembly Type  : @y{}@n\r\nComponents:\r\n", self.vnum, nn(obj_proto_of(g, self.vnum)).short_description, self.type.label)  # fmt: skip
         if not self.components:
             ch.send("   < NONE > \r\n")
         for i, part in enumerate(self.components):
@@ -75,10 +74,8 @@ class assembly_editor(olc_session):
                 assemblySaveAssemblies(g)
                 leave_olc(g, d)
             elif answer in ("t", "T"):
-                for counter in range(MAX_ASSM):
-                    ch.send(
-                        "@g{:>2d}@n) {:<20.20} {}", counter + 1, AssemblyTypes[counter], "\r\n" if counter % 2 else ""
-                    )
+                for counter in AssemblyType:
+                    ch.send("@g{:>2d}@n) {:<20.20} {}", counter.id + 1, counter.label, "\r\n" if counter.id % 2 else "")
                 ch.send("Enter the assembly type : ")
                 self.asking = _EDIT_TYPES
             elif answer in ("a", "A"):
@@ -95,8 +92,8 @@ class assembly_editor(olc_session):
         elif a == _EDIT_TYPES:
             if not answer.isdigit():
                 self.menu(g, d)
-            elif 1 <= number <= MAX_ASSM:
-                self.type = number - 1
+            elif (kind := AssemblyType.by_id(number - 1)) is not None:
+                self.type = kind
                 self.menu(g, d)
             # quirk: any other number is ignored, and the type is asked for again without asking
         elif a == _ADD_COMPONENT:

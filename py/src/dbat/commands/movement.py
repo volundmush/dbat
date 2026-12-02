@@ -21,23 +21,12 @@ from dbat.consts import (
     BONUS_INSOMNIAC,
     BONUS_LATE,
     DRUNK,
-    ITEM_BED,
-    ITEM_CHAIR,
-    ITEM_CONTAINER,
-    ITEM_HATCH,
-    ITEM_PORTAL,
-    ITEM_VEHICLE,
-    ITEM_WINDOW,
-    NUM_WEARS,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
     PULSE_5SEC,
     PULSE_6SEC,
-    SECT_FLYING,
-    SECT_SPACE,
-    SECT_WATER_NOSWIM,
     VAL_DOOR_DCLOCK,
     VAL_HATCH_DEST,
     VAL_KEY_KEYCODE,
@@ -50,11 +39,14 @@ from dbat.consts import (
     ExitFlag,
     ExtraFlag,
     FindFlag,
+    ItemType,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
     WearFlag,
+    WearSlot,
     ZoneFlag,
     act_to,
 )
@@ -553,7 +545,7 @@ def _has_flight(g: GameWorld, ch: Character) -> bool:
         _handle_fall(g, ch)
         return False
     # non-wearable flying items in inventory will do it
-    return any(has_flag(obj, AffFlag.FLYING) and find_eq_pos(g, ch, obj, "") < 0 for obj in ch.inventory)
+    return any(has_flag(obj, AffFlag.FLYING) and find_eq_pos(g, ch, obj, "") is None for obj in ch.inventory)
 
 
 def has_o2(ch: Character) -> bool:
@@ -594,7 +586,9 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
 
     willfall = False
     # if this room or the one we're going to needs flight, check for it
-    if (room_sect(g, ch.in_room) == SECT_FLYING or room_sect(g, to_room()) == SECT_FLYING) and not _has_flight(g, ch):
+    if (room_sect(g, ch.in_room) == Sector.FLYING or room_sect(g, to_room()) == Sector.FLYING) and not _has_flight(
+        g, ch
+    ):
         if dir_ is not Direction.UP:
             willfall = True
         else:
@@ -602,7 +596,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
             return False
 
     if (
-        (room_sect(g, ch.in_room) == SECT_WATER_NOSWIM or room_sect(g, to_room()) == SECT_WATER_NOSWIM)
+        (room_sect(g, ch.in_room) == Sector.WATER or room_sect(g, to_room()) == Sector.WATER)
         and ch.is_humanoid()
         and not _has_flight(g, ch)
     ):
@@ -787,8 +781,8 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
     if fighting is not None:
         there = nn(room_get_dir_option(g, was_in, dir_)).to_room
         if (
-            room_sect(g, there) != SECT_FLYING
-            and room_sect(g, there) != SECT_WATER_NOSWIM
+            room_sect(g, there) != Sector.FLYING
+            and room_sect(g, there) != Sector.WATER
             and room_get_geffect(g, there) == 0
         ):
             roll_pursue(g, fighting, ch)
@@ -1340,7 +1334,7 @@ def _has_key(g: GameWorld, ch: Character, key: obj_vnum | None) -> bool:
         return True
     if any(obj_get_vnum(g, o) == key for o in ch.inventory):
         return True
-    return any((eq := ch.worn[i]) is not None and obj_get_vnum(g, eq) == key for i in range(NUM_WEARS))
+    return any((eq := ch.equipment[i]) is not None and obj_get_vnum(g, eq) == key for i in WearSlot)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1450,14 +1444,14 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: Direction
     vehicle: Object | None = None
 
     # A hatch's ship, or a ship's hatch, which ch goes in to find
-    if obj is not None and obj.type_flag == ITEM_HATCH:
+    if obj is not None and obj.type_flag == ItemType.HATCH:
         vehicle = find_vehicle_by_vnum(g, obj_vnum(obj.value[VAL_HATCH_DEST]))
-    elif obj is not None and obj.type_flag == ITEM_VEHICLE:
+    elif obj is not None and obj.type_flag == ItemType.VEHICLE:
         if room_of(g, room_vnum(obj.value[VAL_PORTAL_DEST])) is not None:
             num = ch.in_room
             ch.leave()
             char_to_room(g, ch, room_vnum(obj.value[VAL_PORTAL_DEST]))
-        hatch = _last_of(room_contents(g, ch.in_room), lambda item: item.type_flag == ITEM_HATCH)
+        hatch = _last_of(room_contents(g, ch.in_room), lambda item: item.type_flag == ItemType.HATCH)
 
     if not events.door(ch, scmd, door):
         return
@@ -1482,7 +1476,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: Direction
         def to(room: room_vnum | None, o: Object | None) -> None:
             _change_door(g, room, o, door, d.how, d.cont_bit, d.ex_bit)
 
-        if obj is not None and obj.type_flag == ITEM_HATCH and vehicle is not None:
+        if obj is not None and obj.type_flag == ItemType.HATCH and vehicle is not None:
             to(ch.in_room, vehicle)
             if not d.you:
                 pass  # locks are silent
@@ -1495,7 +1489,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: Direction
                 _tell_both(g, ch, d.you, d.they, obj)
                 _send_to_room_of(g, vehicle.in_room, d.inside_heard, vehicle)
             vehicle = None
-        if obj is not None and obj.type_flag == ITEM_VEHICLE and hatch is not None:
+        if obj is not None and obj.type_flag == ItemType.VEHICLE and hatch is not None:
             to(ch.in_room, hatch)
             ch.leave()
             char_to_room(g, ch, num)
@@ -1520,7 +1514,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: Direction
                 nn(ch.exit(nn(door))).keyword or "door",
                 nn(door).label,
             )
-        elif d.always_say_obj or (obj.type_flag != ITEM_VEHICLE and obj.type_flag != ITEM_HATCH):
+        elif d.always_say_obj or (obj.type_flag != ItemType.VEHICLE and obj.type_flag != ItemType.HATCH):
             ch.send("You {} {}.\r\n", _CMD_DOOR[scmd], obj.short_description)
 
     # Notify the room.
@@ -1585,7 +1579,7 @@ def _ok_pick(
     ):
         ch.send("You need a lock picking kit.\r\n")
         return False
-    if hatch is not None and hatch.type_flag in (ITEM_HATCH, ITEM_VEHICLE):
+    if hatch is not None and hatch.type_flag in (ItemType.HATCH, ItemType.VEHICLE):
         ch.send("No picking ship hatches.\r\n")
         return False
     skill_lvl = roll_skill(g, ch, Skill.OPEN_LOCK)
@@ -1622,11 +1616,11 @@ def _door_openable(g: GameWorld, ch: Character, obj: Object | None, door: Direct
     if obj is None:
         return has_flag(nn(ch.exit(nn(door))), ExitFlag.ISDOOR)
     return obj.type_flag in (
-        ITEM_CONTAINER,
-        ITEM_VEHICLE,
-        ITEM_HATCH,
-        ITEM_WINDOW,
-        ITEM_PORTAL,
+        ItemType.CONTAINER,
+        ItemType.VEHICLE,
+        ItemType.HATCH,
+        ItemType.WINDOW,
+        ItemType.PORTAL,
     ) and has_flag(obj, ContainerFlag.CLOSEABLE)
 
 
@@ -1650,7 +1644,7 @@ class DoorCommand(Command):
         found, _, obj = generic_find(g, type_, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM, ch)
         if found is None:
             door = _find_door(g, ch, type_, dir_, _CMD_DOOR[self.act])
-        if obj is not None and obj.type_flag not in (ITEM_CONTAINER, ITEM_VEHICLE, ITEM_HATCH):
+        if obj is not None and obj.type_flag not in (ItemType.CONTAINER, ItemType.VEHICLE, ItemType.HATCH):
             obj = None
             door = _find_door(g, ch, type_, dir_, _CMD_DOOR[self.act])
         if obj is None and door is None:
@@ -1811,7 +1805,7 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
         char_to_room(g, ch, was_in)
         return False
 
-    if obj.type_flag == ITEM_PORTAL:
+    if obj.type_flag == ItemType.PORTAL:
         act(g, "$n arrives from $p.", False, ch, obj, None, act_target(act_to.room, sneak_resist=True))
     else:
         act(g, "$n arrives from outside.", False, ch, None, None, act_target(act_to.room, sneak_resist=True))
@@ -1839,7 +1833,7 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
         ch.send("You are grappling with someone!\r\n")
         return False
 
-    if obj.type_flag in (ITEM_VEHICLE, ITEM_PORTAL):
+    if obj.type_flag in (ItemType.VEHICLE, ItemType.PORTAL):
         dest = obj.value[VAL_PORTAL_DEST]
         if has_flag(obj, ContainerFlag.CLOSED):
             ch.send("But it's closed!\r\n")
@@ -1915,13 +1909,13 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
     dest_room: room_vnum | None = None
     vehicle: Object | None = None
 
-    if obj.type_flag != ITEM_PORTAL:
+    if obj.type_flag != ItemType.PORTAL:
         vehicle = find_vehicle_by_vnum(g, obj_vnum(obj.value[VAL_HATCH_DEST]))
 
-    if vehicle is None and obj.type_flag != ITEM_PORTAL:
+    if vehicle is None and obj.type_flag != ItemType.PORTAL:
         ch.send("That doesn't appear to lead anywhere.\r\n")
         return False
-    if obj.type_flag == ITEM_PORTAL and has_flag(obj, ContainerFlag.CLOSED):
+    if obj.type_flag == ItemType.PORTAL and has_flag(obj, ContainerFlag.CLOSED):
         ch.send("But it's closed!\r\n")
         return False
     if vehicle is not None:
@@ -2016,7 +2010,7 @@ class CmdLeave(Command):
             return
 
         for obj in room_contents(g, ch.in_room):
-            if ch.can_see_object(obj) and obj.type_flag in (ITEM_HATCH, ITEM_PORTAL):
+            if ch.can_see_object(obj) and obj.type_flag in (ItemType.HATCH, ItemType.PORTAL):
                 _perform_leave_obj(g, ch, obj, False)
                 return
 
@@ -2038,7 +2032,7 @@ class CmdLeave(Command):
 
 def _handle_fall(g: GameWorld, ch: Character) -> None:
     """ch falling down through the sky to the ground below, and swimming or drowning if it's deep water."""
-    while (down := ch.exit(Direction.DOWN)) is not None and room_sect(g, ch.in_room) == SECT_FLYING:
+    while (down := ch.exit(Direction.DOWN)) is not None and room_sect(g, ch.in_room) == Sector.FLYING:
         room = down.to_room
         ch.leave()
         char_to_room(g, ch, room)
@@ -2046,7 +2040,7 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
         if carrying is not None:
             carrying.leave()
             char_to_room(g, carrying, room)
-        if ch.exit(Direction.DOWN) is None or room_sect(g, ch.in_room) != SECT_FLYING:
+        if ch.exit(Direction.DOWN) is None or room_sect(g, ch.in_room) != Sector.FLYING:
             act(g, "@r$n slams into the ground!@n", True, ch, None, None, act_target(act_to.room))
             ch.lose_health(ch.effective_maximum_power_level() // 20, 1)
             act(g, "@rYou slam into the ground!@n", True, ch, None, None, act_target(act_to.actor))
@@ -2054,7 +2048,7 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
         else:
             act(g, "@r$n pummets down toward the ground below!@n", True, ch, None, None, act_target(act_to.room))
     if (
-        room_sect(g, ch.in_room) == SECT_WATER_NOSWIM
+        room_sect(g, ch.in_room) == Sector.WATER
         and ch.carrier() is None
         and ch.race is not Race.KANASSAN
         and ch.current_stamina() >= ch.carried_weight()
@@ -2222,7 +2216,7 @@ class CmdFly(Command):
 
         if not arg:
             sect = room_sect(g, ch.in_room)
-            if has_flag(ch, AffFlag.FLYING) and sect == SECT_FLYING:
+            if has_flag(ch, AffFlag.FLYING) and sect == Sector.FLYING:
                 _tell_both(
                     g, ch, "@WYou begin to plummet to the ground!@n", "@W$n starts to pummet to the ground below!@n"
                 )
@@ -2230,7 +2224,7 @@ class CmdFly(Command):
                 _handle_fall(g, ch)
                 return
             if has_flag(ch, AffFlag.FLYING):
-                if sect == SECT_SPACE:
+                if sect == Sector.SPACE:
                     _tell_both(
                         g, ch, "@WYou let yourself drift aimlessly through space.@n", "@W$n starts to drift slowly.!@n"
                     )
@@ -2256,7 +2250,7 @@ def _leave_seat(g: GameWorld, ch: Character, but_chairs: bool) -> None:
         return
     if (
         has_flag(seat, WearFlag.TAKE)
-        and not (but_chairs and seat.type_flag == ITEM_CHAIR)
+        and not (but_chairs and seat.type_flag == ItemType.CHAIR)
         and ch.carry_weight + seat.weight <= ch.maximum_carry_weight()
     ):
         seat.leave()
@@ -2281,7 +2275,7 @@ def _seat_named(g: GameWorld, ch: Character, arg: str, chairs_too: bool, not_tha
     if seat.sitting is not None:
         ch.send("Someone is already on that one!\r\n")
         return None
-    if seat.type_flag != ITEM_BED and not (chairs_too and seat.type_flag == ITEM_CHAIR):
+    if seat.type_flag != ItemType.BED and not (chairs_too and seat.type_flag == ItemType.CHAIR):
         ch.send(not_that)
         return None
     if seat.size.id + 1 < get_size(ch).id:
@@ -2425,7 +2419,7 @@ class CmdRest(Command):
         if has_flag(ch, PlayerFlag.PILOTING):
             ch.send("You are busy piloting a ship!\r\n")
             return
-        if room_sect(g, ch.in_room) == SECT_WATER_NOSWIM:
+        if room_sect(g, ch.in_room) == Sector.WATER:
             ch.send("You can't rest here!\r\n")
             return
         if has_flag(ch, PlayerFlag.HEALT):
@@ -2450,7 +2444,7 @@ class CmdRest(Command):
         bed: Object | None = None
         if not arg:
             seat = ch.sits
-            if seat is not None and seat.type_flag != ITEM_BED:
+            if seat is not None and seat.type_flag != ItemType.BED:
                 ch.send("You can't lay on that!\r\n")
                 return
         else:
@@ -2501,7 +2495,7 @@ class CmdSleep(Command):
         if ch.bonuses[BONUS_INSOMNIAC]:
             ch.send("You don't feel the least bit tired.\r\n")
             return
-        if room_sect(g, ch.in_room) == SECT_WATER_NOSWIM:
+        if room_sect(g, ch.in_room) == Sector.WATER:
             ch.send("You can't rest here!\r\n")
             return
         if has_flag(ch, PlayerFlag.PILOTING):
@@ -2535,7 +2529,7 @@ class CmdSleep(Command):
         bed: Object | None = None
         if not arg:
             seat = ch.sits
-            if seat is not None and seat.type_flag != ITEM_BED:
+            if seat is not None and seat.type_flag != ItemType.BED:
                 ch.send("You can't sleep on {}.\r\n", seat.short_description)
                 return
         else:

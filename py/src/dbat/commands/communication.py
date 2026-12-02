@@ -20,25 +20,23 @@ from dbat.consts import (
     HIST_SAY,
     HIST_SHOUT,
     HIST_TELL,
-    ITEM_BOARD,
-    ITEM_NOTE,
-    ITEM_PEN,
     MAX_LANGUAGES,
     MAX_NOTE_LENGTH,
     MIN_LANGUAGES,
     NO_LAST_TELL,
     SKILL_LANG_DWARVEN,
     SKILL_LANG_ELVEN,
-    WEAR_WIELD2,
     AdminFlag,
     AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
+    ItemType,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    WearSlot,
     act_to,
 )
 from dbat.db.boards import board_respond, board_vnum_of, write_board_message
@@ -628,10 +626,10 @@ class CmdAsk(PrivateSay):
 
 
 def _board_at_hand(g: GameWorld, ch: Character) -> Object | None:
-    board = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
+    board = next((o for o in ch.inventory if o.type_flag == ItemType.BOARD), None)
     if board is not None:
         return board
-    return next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
+    return next((o for o in room_contents(g, ch.in_room) if o.type_flag == ItemType.BOARD), None)
 
 
 def _writing_things(
@@ -654,11 +652,11 @@ def _writing_things(
     if paper is None:
         ch.send("There is no {} in your inventory.\r\n", papername.name)
         return None
-    named_pen = paper.type_flag == ITEM_PEN
-    if not named_pen and paper.type_flag != ITEM_NOTE:
+    named_pen = paper.type_flag == ItemType.PEN
+    if not named_pen and paper.type_flag != ItemType.NOTE:
         ch.send("That thing has nothing to do with writing.\r\n")
         return None
-    held = ch.worn[WEAR_WIELD2]
+    held = ch.equipment[WearSlot.OFFHAND]
     if held is None:
         ch.send("You can't write with {} {} alone.\r\n", AN(papername.name), papername.name)
         return None
@@ -691,10 +689,10 @@ class CmdWrite(Command):
         if found is None:
             return
         paper, pen = found
-        if pen.type_flag != ITEM_PEN:
+        if pen.type_flag != ItemType.PEN:
             act(g, "$p is no good for writing with.", False, ch, pen, None, act_target(act_to.actor))
             return
-        if paper.type_flag != ITEM_NOTE:
+        if paper.type_flag != ItemType.NOTE:
             act(g, "You can't write on $p.", False, ch, paper, None, act_target(act_to.actor))
             return
         # Something on it, display it as that's in input buffer.

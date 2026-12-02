@@ -5,17 +5,14 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import Direction, ZoneFlag
+from dbat.consts import Direction, Sector, WearSlot, ZoneFlag
 from dbat.entities.entity import Entity
 from dbat.vnum import zone_vnum
 lazy from dbat.consts import (
     MOB_TRIGGER,
     NO_ARG,
-    NUM_WEARS,
     OBJ_TRIGGER,
     PERFORM_NORMAL_RESET,
-    SECT_LAVA,
-    SECT_UNDERWATER,
     WLD_TRIGGER,
     ExitFlag,
     RoomFlag,
@@ -226,7 +223,8 @@ class Zone(Entity):
                 oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
                 assert oindex is not None
                 if oindex.number < cmd.arg2 and mob_load and rand_number(g, 1, 100) >= cmd.arg5:
-                    if cmd.arg3 < 0 or cmd.arg3 >= NUM_WEARS:
+                    slot = WearSlot.by_id(cmd.arg3)
+                    if slot is None:
                         zone_error("invalid equipment pos number")
                     else:
                         obj = read_object(g, obj_vnum(cmd.arg1))
@@ -236,9 +234,9 @@ class Zone(Entity):
                         tobj = None
                         if events.load(obj):
                             obj_id = obj.id
-                            if events.wear(obj, mob, cmd.arg3):
+                            if events.wear(obj, mob, slot):
                                 obj.in_room = None
-                                mob.equipment.equip(obj, cmd.arg3)
+                                mob.equipment.equip(obj, slot)
                                 tobj = obj
                             elif (
                                 kept := object_by_id(g, obj_id)
@@ -333,7 +331,7 @@ class Zone(Entity):
             if RoomFlag.AURA in r.room_flags and rand_number(g, 1, 5) >= 4:
                 send_to_room(g, rrnum, "The aura of regeneration covering the surrounding area disappears.\r\n")
                 set_flag(r, RoomFlag.AURA, False)
-            if room_sect(g, rrnum) == SECT_LAVA:
+            if room_sect(g, rrnum) == Sector.LAVA:
                 r.geffect = 5
             if r.geffect < -1:
                 send_to_room(g, rrnum, "The area loses some of the water flooding it.\r\n")
@@ -353,11 +351,11 @@ class Zone(Entity):
             elif r.dmg > 0:
                 send_to_room(g, rrnum, "The area gets rebuilt a little.\r\n")
                 r.dmg = r.dmg - 1
-            sunken = r.geffect < 0 or room_sect(g, rrnum) == SECT_UNDERWATER
-            if r.geffect >= 1 and rand_number(g, 1, 4) == 4 and not sunken and room_sect(g, rrnum) != SECT_LAVA:
+            sunken = r.geffect < 0 or room_sect(g, rrnum) == Sector.UNDERWATER
+            if r.geffect >= 1 and rand_number(g, 1, 4) == 4 and not sunken and room_sect(g, rrnum) != Sector.LAVA:
                 send_to_room(g, rrnum, "The lava has cooled and become solid rock.\r\n")
                 r.geffect = 0
-            elif r.geffect >= 1 and rand_number(g, 1, 2) == 2 and sunken and room_sect(g, rrnum) != SECT_LAVA:
+            elif r.geffect >= 1 and rand_number(g, 1, 2) == 2 and sunken and room_sect(g, rrnum) != Sector.LAVA:
                 send_to_room(g, rrnum, "The water has cooled the lava and it has become solid rock.\r\n")
                 r.geffect = 0
 

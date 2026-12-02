@@ -20,10 +20,6 @@ from dbat.consts import (
     FISH_HOOKED,
     FISH_NOFISH,
     FISH_REELING,
-    ITEM_FISHBAIT,
-    ITEM_FISHPOLE,
-    ITEM_OTHER,
-    ITEM_POTION,
     MEAL_APPLEPLUM,
     MEAL_BEST_FISH,
     MEAL_BREAD,
@@ -75,11 +71,6 @@ from dbat.consts import (
     RCP_TOMATO,
     RCP_VALBISH,
     RCP_VOOSPIKE,
-    SECT_DESERT,
-    SECT_FIELD,
-    SECT_FOREST,
-    SECT_HILLS,
-    SECT_MOUNTAIN,
     TYPE_HIT,
     TYPE_PIERCE,
     TYPE_SLASH,
@@ -90,16 +81,18 @@ from dbat.consts import (
     VAL_MATURITY,
     VAL_MAXMATURE,
     VAL_WEAPON_DAMTYPE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AffFlag,
+    Apply,
     ExtraFlag,
     FindFlag,
+    ItemType,
     PlayerFlag,
     Position,
     RoomFlag,
+    Sector,
     Size,
     WearFlag,
+    WearSlot,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -149,8 +142,8 @@ _NOT_EVEN = "You are not even fishing!\r\n"
 
 
 def _has_pole(ch: Character) -> bool:
-    pole = ch.worn[WEAR_WIELD2]
-    return pole is not None and pole.type_flag == ITEM_FISHPOLE
+    pole = ch.equipment[WearSlot.OFFHAND]
+    return pole is not None and pole.type_flag == ItemType.FISHING_POLE
 
 
 def _stop_fishing(ch: Character) -> None:
@@ -209,7 +202,7 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
 
     if quality <= 0 and rand_number(g, 1, 20) >= 17:
         quality += rand_number(g, 2, 7)
-    pole = nn(ch.worn[WEAR_WIELD2])
+    pole = nn(ch.equipment[WearSlot.OFFHAND])
     if pole.value[(0)] * 2 >= axion_dice(g, 0):
         quality += 2
     elif pole.value[(0)] >= axion_dice(g, 0):
@@ -290,7 +283,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
         ch.fishstate = FISH_NOFISH
         set_flag(ch, PlayerFlag.FISHING, False)
         if state == FISH_REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
-            nn(ch.worn[WEAR_WIELD2]).value[(0)] = 0
+            nn(ch.equipment[WearSlot.OFFHAND]).value[(0)] = 0
     elif state == FISH_BITE and rand_number(g, 1, 20) >= 12:
         act(g, "@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
         ch.fishstate = FISH_NOFISH
@@ -323,11 +316,11 @@ def _fish_cast(g: GameWorld, ch: Character) -> None:
     if ch.fighting:
         ch.send("You can't fish while fighting!\r\n")
         return
-    pole = ch.worn[WEAR_WIELD2]
+    pole = ch.equipment[WearSlot.OFFHAND]
     if pole is None:
         ch.send(_NO_POLE)
         return
-    if pole.type_flag != ITEM_FISHPOLE:
+    if pole.type_flag != ItemType.FISHING_POLE:
         ch.send(_NOT_POLE)
         return
     if pole.value[(0)] == 0:
@@ -416,11 +409,11 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
 
 
 def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
-    pole = ch.worn[WEAR_WIELD2]
+    pole = ch.equipment[WearSlot.OFFHAND]
     if pole is None:
         ch.send(_NO_POLE)
         return
-    if pole.type_flag != ITEM_FISHPOLE:
+    if pole.type_flag != ItemType.FISHING_POLE:
         ch.send(_NOT_POLE)
         return
     if pole.value[(0)] != 0:
@@ -432,7 +425,7 @@ def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
     bait = find_carried(g, ch, search_target(what), "You don't have that bait.\r\n")
     if reject(bait, g, ch):
         return
-    if bait.type_flag != ITEM_FISHBAIT:
+    if bait.type_flag != ItemType.FISH_BAIT:
         ch.send("That isn't fishing bait!\r\n")
         return
     ch.reveal_hiding(0)
@@ -788,16 +781,16 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
     obj_to_room(g, weaved, ch.in_room)
     bundle = obj_get_vnum(g, obj)
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
-    weaved.affected[0].location = 17
+    weaved.affected[0].location = Apply.ARMOR
     weaved.affected[0].modifier = 500 * grade.armor_mult
     weaved.cost = int(weaved.cost * grade.price)
     weaved.value[(0)] = grade.level
     weaved.level = grade.level
     if grade.str_ > 0:
-        weaved.affected[1].location = 1
+        weaved.affected[1].location = Apply.STRENGTH
         weaved.affected[1].modifier = grade.str_
     if grade.intel > 0:
-        weaved.affected[2].location = 3
+        weaved.affected[2].location = Apply.INTELLIGENCE
         weaved.affected[2].modifier = grade.intel
     act(
         g,
@@ -1308,10 +1301,10 @@ class CmdDig(Command):
             return
 
         sect = room_sect(g, ch.in_room)
-        if sect not in (SECT_FIELD, SECT_HILLS, SECT_FOREST, SECT_DESERT, SECT_MOUNTAIN):
+        if sect not in (Sector.FIELD, Sector.HILLS, Sector.FOREST, Sector.DESERT, Sector.MOUNTAIN):
             ch.send("You are not in a room with enough available dirt or sand to dig.\r\n")
             return
-        sand = sect == SECT_DESERT
+        sand = sect == Sector.DESERT
 
         fobj: Object | None = None  # the last buried here
         for buried in room_contents(g, ch.in_room):
@@ -1575,7 +1568,7 @@ class CmdFeed(Command):
         obj = self.find_carried(search_target(arg2), "You need to give them a senzu.\r\n")
         if self.reject(obj):
             return
-        if obj.type_flag != ITEM_POTION:
+        if obj.type_flag != ItemType.SENSU:
             ch.send("You can only feed senzu beans.\r\n")
             return
         if has_flag(obj, ExtraFlag.FORGED):
@@ -1628,7 +1621,7 @@ class CmdDecapitate(Command):
             return
 
         # A blade cuts it off; the weapon in the first hand, if there is one, else the second
-        weapon = ch.worn[WEAR_WIELD1] or ch.worn[WEAR_WIELD2]
+        weapon = ch.equipment[WearSlot.WIELD] or ch.equipment[WearSlot.OFFHAND]
         damtype = weapon.value[VAL_WEAPON_DAMTYPE] if weapon is not None else -1
         if damtype in (TYPE_SLASH - TYPE_HIT, TYPE_PIERCE - TYPE_HIT, TYPE_STAB - TYPE_HIT):
             act(
@@ -1681,7 +1674,7 @@ class CmdDecapitate(Command):
         head.description = str_format("@wThe bloody head of {}@w is lying here@n", part)
         head.short_description = str_format("@wThe bloody head of {}@w@n", part)
 
-        head.type_flag = ITEM_OTHER
+        head.type_flag = ItemType.OTHER
         set_flag(head, WearFlag.TAKE, True)
         set_flag(head, ExtraFlag.UNIQUE_SAVE, True)
         head.value[(0)] = 0

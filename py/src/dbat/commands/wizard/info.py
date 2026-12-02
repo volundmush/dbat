@@ -12,35 +12,16 @@ from dbat.commands.cmdargs import find_char, find_player, reject
 from dbat.commands.objects import check_insidebag
 from dbat.consts import (
     AEDIT_PERMISSION,
-    APPLY_DAMAGE,
-    APPLY_FEAT,
-    APPLY_SKILL,
     C_BRI,
     C_NRM,
     CON_PLAYING,
     DRUNK,
     HEDIT_PERMISSION,
     HUNGER,
-    ITEM_ARMOR,
-    ITEM_CONTAINER,
-    ITEM_DRINKCON,
-    ITEM_FOOD,
-    ITEM_FOUNTAIN,
-    ITEM_KEY,
-    ITEM_LIGHT,
-    ITEM_MONEY,
-    ITEM_NOTE,
-    ITEM_POTION,
-    ITEM_SCROLL,
-    ITEM_STAFF,
-    ITEM_TRAP,
-    ITEM_WAND,
-    ITEM_WEAPON,
     MAX_OBJ_AFFECT,
     MAX_SPELLS,
     MOB_TRIGGER,
     NUM_ATTACK_TYPES,
-    NUM_WEARS,
     OBJ_TRIGGER,
     ROOM_ID_BASE,
     THIRST,
@@ -83,23 +64,23 @@ from dbat.consts import (
     WLD_TRIGGER,
     AdminLevel,
     AffFlag,
+    Apply,
     BodyPart,
     Direction,
     FindFlag,
+    ItemType,
+    Liquid,
+    Material,
     MobFlag,
     PindexFlag,
     Position,
     RoomFlag,
+    WeaponType,
     WearFlag,
-    apply_types,
+    WearSlot,
     armor_type,
     connected_types,
     crit_type,
-    drinks,
-    item_types,
-    material_names,
-    sector_types,
-    weapon_type,
 )
 from dbat.db.house import hcontrol_list_houses
 from dbat.db.objsave import Crash_listrent
@@ -351,7 +332,7 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
 
     ch.send("Room name: @c{}@n\r\n", rm.name)
 
-    buf2 = type_name(sector_types, rm.sector_type)
+    buf2 = rm.sector_type.label
     ch.send("Zone: [{:>3d}], VNum: [@g{:>5d}@n], RNum: [{:>5d}], IDNum: [{:>5d}], Type: {}\r\n", nn(rm.zone).number.value, rm.number.value, raw_or_none(ch.in_room), rm.number.value + ROOM_ID_BASE, buf2)  # fmt: skip
 
     buf2 = rm.room_flags.label_list() or "None "
@@ -422,7 +403,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
         ch.send("Healing Tank Charge Level: [{:d}]\r\n", j.healcharge)
     ch.send("Name: '{}', Keywords: {}, Size: {}\r\n", j.short_description or "<None>", j.name, j.size.label)  # fmt: skip
 
-    buf = type_name(item_types, j.type_flag)
+    buf = j.type_flag.label
     ch.send("VNum: [@g{:>5d}@n], RNum: [{:>5d}], Idnum: [{:>5d}], Type: {}, SpecProc: {}\r\n", vnum, raw_or_none(j.item_number), j.id, buf, "Exists" if j.special_procedure() else "None")  # fmt: skip
 
     generation = j.generation
@@ -432,7 +413,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
 
     ch.send("Object loaded in room: @y{:d}@n\r\n", raw_or_none(j.room_loaded))
 
-    ch.send("Object Material: @y{}@n\r\n", material_names[j.value[(7)]])
+    ch.send("Object Material: @y{}@n\r\n", Material.label_of(j.value[(7)]))
 
     sitter = j.sitting
     if sitter is not None:
@@ -464,44 +445,44 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
     ch.send("Worn by: {}\r\n", j.worn_by.display_name() if j.worn_by is not None else "Nobody")
 
     t = j.type_flag
-    if t == ITEM_LIGHT:
+    if t == ItemType.LIGHT:
         if j.value[VAL_LIGHT_HOURS] == -1:
             ch.send("Hours left: Infinite\r\n")
         else:
             ch.send("Hours left: [{:d}]\r\n", j.value[VAL_LIGHT_HOURS])
-    elif t == ITEM_SCROLL:
+    elif t == ItemType.SCROLL:
         ch.send("Spell: (Level {:d}) {}\r\n", j.value[VAL_SCROLL_LEVEL], skill_name(j.value[VAL_SCROLL_SPELL1]))  # fmt: skip
-    elif t == ITEM_POTION:
+    elif t == ItemType.SENSU:
         ch.send("Spells: (Level {:d}) {}, {}, {}\r\n", j.value[VAL_POTION_LEVEL], skill_name(j.value[VAL_POTION_SPELL1]), skill_name(j.value[VAL_POTION_SPELL2]), skill_name(j.value[VAL_POTION_SPELL3]))  # fmt: skip
-    elif t in (ITEM_WAND, ITEM_STAFF):
+    elif t in (ItemType.WAND, ItemType.STAFF):
         ch.send("Spell: {} at level {:d}, {:d} (of {:d}) charges remaining\r\n", skill_name(j.value[VAL_STAFF_SPELL]), j.value[VAL_STAFF_LEVEL], j.value[VAL_STAFF_CHARGES], j.value[VAL_STAFF_MAXCHARGES])  # fmt: skip
-    elif t == ITEM_WEAPON:
-        ch.send("Weapon Type: {}, Todam: {:d}d{:d}, Message type: {:d}\r\n", weapon_type[j.value[VAL_WEAPON_SKILL]], j.value[VAL_WEAPON_DAMDICE], j.value[VAL_WEAPON_DAMSIZE], j.value[VAL_WEAPON_DAMTYPE])  # fmt: skip
+    elif t == ItemType.WEAPON:
+        ch.send("Weapon Type: {}, Todam: {:d}d{:d}, Message type: {:d}\r\n", WeaponType.label_of(j.value[VAL_WEAPON_SKILL]), j.value[VAL_WEAPON_DAMDICE], j.value[VAL_WEAPON_DAMSIZE], j.value[VAL_WEAPON_DAMTYPE])  # fmt: skip
         ch.send(
             "Average damage per round {:.1f}\r\n",
             ((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE],
         )
         ch.send("Crit type: {}, Crit range: {:d}-20\r\n", crit_type[j.value[(6)]], 20 - j.value[(8)])
-    elif t == ITEM_ARMOR:
+    elif t == ItemType.ARMOR:
         ch.send(
             "Armor Type: {}, AC-apply: [{:d}]\r\n", armor_type[j.value[VAL_ARMOR_SKILL]], j.value[VAL_ARMOR_APPLYAC]
         )
         ch.send("Max dex bonus: {:d}, Armor penalty: {:d}, Spell failure: {:d}\r\n", j.value[VAL_ARMOR_MAXDEXMOD], j.value[VAL_ARMOR_CHECK], j.value[VAL_ARMOR_SPELLFAIL])  # fmt: skip
-    elif t == ITEM_TRAP:
+    elif t == ItemType.TRAP:
         ch.send("Spell: {:d}, - Hitpoints: {:d}\r\n", j.value[VAL_TRAP_SPELL], j.value[VAL_TRAP_HITPOINTS])
-    elif t == ITEM_CONTAINER:
+    elif t == ItemType.CONTAINER:
         buf = j.container_flags().mask_label_list() or "None "
         ch.send("Weight capacity: {:d}, Lock Type: {}, Key Num: {:d}, Corpse: {}\r\n", j.value[VAL_CONTAINER_CAPACITY], buf, j.value[VAL_CONTAINER_KEY], _yesno(j.value[VAL_CONTAINER_CORPSE]))  # fmt: skip
-    elif t in (ITEM_DRINKCON, ITEM_FOUNTAIN):
-        buf = type_name(drinks, j.value[VAL_DRINKCON_LIQUID])
+    elif t in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
+        buf = type_name(Liquid.labels(), j.value[VAL_DRINKCON_LIQUID])
         ch.send("Capacity: {:d}, Contains: {:d}, Poisoned: {}, Liquid: {}\r\n", j.value[VAL_DRINKCON_CAPACITY], j.value[VAL_DRINKCON_HOWFULL], _yesno(j.value[VAL_DRINKCON_POISON]), buf)  # fmt: skip
-    elif t == ITEM_NOTE:
+    elif t == ItemType.NOTE:
         ch.send("Tongue: {:d}\r\n", j.value[VAL_NOTE_LANGUAGE])
-    elif t == ITEM_KEY:
+    elif t == ItemType.KEY:
         pass  # Nothing
-    elif t == ITEM_FOOD:
+    elif t == ItemType.FOOD:
         ch.send("Makes full: {:d}, Poisoned: {}\r\n", j.value[VAL_FOOD_FOODVAL], _yesno(j.value[VAL_FOOD_POISON]))
-    elif t == ITEM_MONEY:
+    elif t == ItemType.MONEY:
         ch.send("Coins: {:d}\r\n", j.value[VAL_MONEY_SIZE])
     else:
         ch.send("Values 0-12: [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}]\r\n", *(j.value[n] for n in range(12)))  # fmt: skip
@@ -528,12 +509,12 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
     for i in range(MAX_OBJ_AFFECT):
         aff = j.affected[i]
         if aff.modifier:
-            buf = type_name(apply_types, aff.location)
+            buf = aff.location.label
             ch.send("{} {:+d} to {}", "," if found else "", aff.modifier, buf)
             found += 1
-            if aff.location == APPLY_FEAT:
+            if aff.location == Apply.FEAT:
                 ch.send(" ({})", g.feat_list[aff.specific].name)
-            elif aff.location == APPLY_SKILL:
+            elif aff.location == Apply.SKILL:
                 ch.send(" ({})", label_of(aff.specific))
     if not found:
         ch.send(" None")
@@ -644,8 +625,8 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     total = counts
     total += i
     i2 = 0
-    for i in range(NUM_WEARS):
-        eq = k.worn[i]
+    for i in WearSlot:
+        eq = k.equipment[i]
         if eq is not None:
             i2 += 1
             total += check_insidebag(g, eq, 0.5) + 1
@@ -683,7 +664,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         ch.send("SPL: ({:>3d}hr) @c{:<21}@n ", aff.duration + 1, skill_name(aff.type))
 
         if aff.modifier:
-            ch.send("{:+d} to {}", aff.modifier, apply_types[aff.location])
+            ch.send("{:+d} to {}", aff.modifier, aff.location.label)
 
         if aff.bitvector != AffFlag.DONTUSE:
             if aff.modifier:
@@ -1137,7 +1118,7 @@ def _show_affects(unit: str) -> Callable[[GameWorld, Character, str], None]:
             for aff in who.affected:
                 text += str_format("SPL: ({:>3d}{}) @c{:<21}@n ", aff.duration + 1, unit, skill_name(aff.type))
                 if aff.modifier:
-                    text += str_format("{:+d} to {}", aff.modifier, apply_types[aff.location])
+                    text += str_format("{:+d} to {}", aff.modifier, aff.location.label)
                 if aff.bitvector != AffFlag.DONTUSE:
                     if aff.modifier:
                         text += ", "
@@ -1459,14 +1440,14 @@ class CmdZcheck(Command):
             if find_zone_by_thing(g, nn(obj_proto_of(g, ovnum)).vnum) is zrnum:  # is object in this zone?
                 obj = nn(obj_proto_of(g, ovnum))
                 t = obj.type_flag
-                if t == ITEM_MONEY:
+                if t == ItemType.MONEY:
                     value = obj.value[(1)]
                     if value > _max_gold_allowed(nn(mob)):  # quirk: the last mob checked's limit (none crashes the C++)
                         found = True
                         buf += str_format(
                             "- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(mob))
                         )
-                elif t == ITEM_WEAPON:
+                elif t == ItemType.WEAPON:
                     if obj.value[(3)] >= NUM_ATTACK_TYPES:
                         found = True
                         buf += str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)])
@@ -1474,7 +1455,7 @@ class CmdZcheck(Command):
                     if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
                         found = True
                         buf += str_format("- Damroll is {:>2.1f} (limit {:d})\r\n", _obj_avg_dam(obj), _MAX_DAM_ALLOWED)
-                elif t == ITEM_ARMOR:
+                elif t == ItemType.ARMOR:
                     ac = obj.value[(0)]
                     for j in range(_TOTAL_WEAR_CHECKS):
                         bit, ac_allowed, message = _ZARMOR[j]
@@ -1483,7 +1464,7 @@ class CmdZcheck(Command):
                             buf += str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed)
 
                 if not has_flag(obj, WearFlag.TAKE):
-                    if obj.cost or (obj.weight and obj.type_flag != ITEM_FOUNTAIN) or obj.cost_per_day:
+                    if obj.cost or (obj.weight and obj.type_flag != ItemType.FOUNTAIN) or obj.cost_per_day:
                         found = True
                         buf += str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
                                           obj.cost, obj.weight, obj.cost_per_day)  # fmt: skip
@@ -1508,7 +1489,12 @@ class CmdZcheck(Command):
                     found = True
                     buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, AdminLevel.IMMORTAL - 1)
 
-                if obj.action_description and obj.type_flag not in (ITEM_STAFF, ITEM_WAND, ITEM_SCROLL, ITEM_NOTE):
+                if obj.action_description and obj.type_flag not in (
+                    ItemType.STAFF,
+                    ItemType.WAND,
+                    ItemType.SCROLL,
+                    ItemType.NOTE,
+                ):
                     found = True
                     buf += "- has action_description set, but is inappropriate type.\r\n"
 
@@ -1522,7 +1508,7 @@ class CmdZcheck(Command):
                 # check for out of range affections.
                 for j in range(MAX_OBJ_AFFECT):
                     aff = obj.affected[j]
-                    min_aff, max_aff, message = _ZAFFS[aff.location]
+                    min_aff, max_aff, message = _ZAFFS[aff.location.id]
                     if max_aff != -99 and (
                         aff.modifier > max_aff or aff.modifier < min_aff or min_aff == max_aff
                     ):  # only care if a range is set
@@ -1535,7 +1521,7 @@ class CmdZcheck(Command):
                 todam = 0
                 tohit = 0
                 for j in range(MAX_OBJ_AFFECT):
-                    if obj.affected[j].location == APPLY_DAMAGE:
+                    if obj.affected[j].location == Apply.DAMAGE:
                         todam += obj.affected[j].modifier
                 if abs(todam) > _MAX_APPLY_DAMAGE_MOD_TOTAL:
                     found = True

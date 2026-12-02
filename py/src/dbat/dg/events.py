@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import Direction
+from dbat.consts import Direction, WearSlot
 from dbat.dg import dispatch as d
 from dbat.entities import Character, Object
 from dbat.entities.room_utils import room_of
@@ -194,7 +194,7 @@ def bribe(mob: Character, actor: Character, amount: int) -> None:
     d.mob_bribe(mob.world, mob, actor, amount)
 
 
-def wear(obj: Object, actor: Character, where: int) -> bool:
+def wear(obj: Object, actor: Character, where: WearSlot) -> bool:
     """actor putting obj on: its wear triggers, which can stop them."""
     return d.object_wear(actor.world, obj, actor, where)
 

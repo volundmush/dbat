@@ -6,11 +6,11 @@ PYTHON_PORT.md §8.8): money, and the broken-object update."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ITEM_MONEY,
-    MATERIAL_GOLD,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
     VAL_MONEY_SIZE,
+    ItemType,
+    Material,
     WearFlag,
 )
 from dbat.entities import Object
@@ -93,8 +93,8 @@ def create_money(g: GameWorld, amount: int) -> Object | None:
             descr.description = "There are is LOT of zenni."
 
     obj.ex_description = [descr]
-    obj.type_flag = ITEM_MONEY
-    obj.value[(7)] = MATERIAL_GOLD
+    obj.type_flag = ItemType.MONEY
+    obj.value[(7)] = Material.GOLD.id
     obj.value[VAL_ALL_MAXHEALTH] = 100
     obj.value[VAL_ALL_HEALTH] = 100
     obj.wear_flags = WearFlag(0)

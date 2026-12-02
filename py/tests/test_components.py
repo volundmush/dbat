@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CAPACITY
+from dbat.consts import VAL_CONTAINER_CAPACITY, ItemType, WearSlot
 from dbat.dg.registry import register_character
 from dbat.entities import Character, Object
 from dbat.entities.game_world import game_world_create
@@ -64,7 +64,7 @@ def test_containers_carry_weight() -> None:
     g = _world()
     ch = _char(g, 1)
     bag, coin = _thing(g, 2), _thing(g, 5)
-    bag.type_flag, bag.value[VAL_CONTAINER_CAPACITY] = ITEM_CONTAINER, 50
+    bag.type_flag, bag.value[VAL_CONTAINER_CAPACITY] = ItemType.CONTAINER, 50
     ch.inventory.add(bag)
     bag.inventory.add(coin)
     assert list(bag.inventory) == [coin] and coin.in_obj is bag
@@ -95,7 +95,9 @@ def test_equipment() -> None:
     assert here is not None
     here.occupants.add(ch)
     hat = _thing(g, 1)
-    ch.equipment.equip(hat, 3)
-    assert ch.equipment[3] is hat and list(ch.equipment) == [hat] and len(ch.equipment) == 23
+    ch.equipment.equip(hat, WearSlot.NECK_1)
+    assert ch.equipment[WearSlot.NECK_1] is hat and list(ch.equipment) == [hat] and len(ch.equipment) == 23
     assert hat.worn_by is ch and hat.room is here
-    assert ch.equipment.unequip(3) is hat and ch.equipment[3] is None and hat.worn_on == -1
+    assert (
+        ch.equipment.unequip(WearSlot.NECK_1) is hat and ch.equipment[WearSlot.NECK_1] is None and hat.worn_on is None
+    )

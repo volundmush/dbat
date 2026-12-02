@@ -5,12 +5,11 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import (
-    ITEM_CONTAINER,
     VAL_ALL_HEALTH,
     AffFlag,
     ExtraFlag,
+    ItemType,
     Size,
-    item_types,
 )
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.fields import FieldQuery, FieldTable
@@ -19,7 +18,6 @@ from dbat.dg.uids import count_items, object_uid, room_uid, uid_text
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.flags import GameFlag
-from dbat.name_table import type_name
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
@@ -162,9 +160,9 @@ fields("carried_by", lambda q, o: uid_text(o.carried_by) if o.carried_by is not 
 fields("contents", lambda q, o: object_uid(o.contains.newest()) if o.contains else "")
 fields("cost", _cost)
 fields("cost_per_day", _cost_per_day)
-fields("count", lambda q, o: _number(_count_in(q, o)) if o.type_flag == ITEM_CONTAINER else "0")
+fields("count", lambda q, o: _number(_count_in(q, o)) if o.type_flag == ItemType.CONTAINER else "0")
 fields("extra", lambda q, o: _has_flag(q, ExtraFlag, o.extra_flags))
-fields("has_in", lambda q, o: "1" if o.type_flag == ITEM_CONTAINER and _count_in(q, o) else "0")
+fields("has_in", lambda q, o: "1" if o.type_flag == ItemType.CONTAINER and _count_in(q, o) else "0")
 fields("health", _health)
 fields.path("id", "id")
 fields("is_inroom", lambda q, o: room_uid(o.in_room) if o.in_room is not None else "")
@@ -179,7 +177,7 @@ fields("setextra", lambda q, o: _toggle_flag(q, ExtraFlag, o, "extra_flags"))
 fields("shortdesc", _shortdesc)
 fields("size", _size_obj)
 fields.path("timer", "timer")
-fields("type", lambda q, o: type_name(item_types, o.type_flag))
+fields("type", lambda q, o: o.type_flag.label)
 for _n in range(8):
     fields(f"val{_n}", _value(_n))
 fields("vnum", _vnum_obj)

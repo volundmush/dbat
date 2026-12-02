@@ -10,7 +10,6 @@ from collections import deque
 from dbat.consts import (
     CON_PLAYING,
     PULSE_2SEC,
-    SECT_SPACE,
     AdminLevel,
     AffFlag,
     Direction,
@@ -20,6 +19,7 @@ from dbat.consts import (
     PlayerFlag,
     RoomFlag,
     SearchResult,
+    Sector,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -153,10 +153,10 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
             ch.send("@wYou can't find anything to pilot.\r\n")
             return
 
-    if not noship and room_sect(g, nn(vehicle).in_room) != SECT_SPACE:
+    if not noship and room_sect(g, nn(vehicle).in_room) != Sector.SPACE:
         ch.send("@wYour ship is not in space!\r\n")
         return
-    if noship and room_sect(g, ch.in_room) != SECT_SPACE:
+    if noship and room_sect(g, ch.in_room) != Sector.SPACE:
         ch.send("@wYou are not even in space!\r\n")
         return
 

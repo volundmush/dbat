@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import LOG_BRF, AffFlag, Direction, Position
+from dbat.consts import LOG_BRF, AffFlag, Apply, Direction, Position
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
@@ -142,14 +142,9 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         call_magic(g, caster, tch, tobj, sinfo, caster.total_level(), CAST_SPELL, arg)
 
 
-_APPLY_TYPE = 1
-_AFFECT_TYPE = 2
-
-
 def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
-    from dbat.consts import NUM_APPLIES, apply_types
     from dbat.dg.diagnostics import script_log
     from dbat.dg.uids import find_character_anywhere
     from dbat.structs import affected_type
@@ -176,21 +171,11 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
         return
 
     # find the property -- first search apply_types
-    type_ = 0
-    i = 0
-    while i < NUM_APPLIES:
-        if str_eq_nocase(apply_types[i], property_):
-            type_ = _APPLY_TYPE
-            break
-        i += 1
-    if not type_:  # search affect_types now
-        i = 0
-        while i < AffFlag.count():
-            if str_eq_nocase(AffFlag.labels()[i], property_):
-                type_ = _AFFECT_TYPE
-                break
-            i += 1
-    if not type_:  # property not found
+    apply = next((a for a in Apply if str_eq_nocase(a.label, property_)), None)
+    flag = None
+    if apply is None:  # search affect_types now
+        flag = next((f for f in AffFlag if str_eq_nocase(AffFlag.labels()[f.bit], property_)), None)
+    if apply is None and flag is None:  # property not found
         script_log(g, "Trigger: {}, VNum {:d}. dg_affect: unknown property '{}'!", trig.name, trig.vnum(),
                    property_)  # fmt: skip
         return
@@ -210,14 +195,8 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
     af.type = Spell.SCRIPT_INFLICTED
     af.duration = duration - 1
     af.modifier = value
-    if type_ == _APPLY_TYPE:
-        af.location = i
-        af.bitvector = AffFlag.DONTUSE
-    else:
-        af.location = 0
-        found = AffFlag.from_bit(i)  # found among the affects' names above
-        assert found is not None
-        af.bitvector = found
+    af.location = apply if apply is not None else Apply.NONE
+    af.bitvector = flag if flag is not None else AffFlag.DONTUSE
     ch.add_affect(af)
 
 

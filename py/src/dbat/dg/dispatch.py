@@ -9,7 +9,6 @@ from collections.abc import Callable
 from enum import IntEnum
 
 from dbat.consts import (
-    NUM_WEARS,
     SCRIPT_ERROR_CODE,
     TRIG_NEW,
     AdminLevel,
@@ -20,6 +19,7 @@ from dbat.consts import (
     ObjTrig,
     OcmdWhere,
     PrefFlag,
+    WearSlot,
     WldTrig,
     cmd_door,
     consume_cmd,
@@ -759,8 +759,8 @@ def object_command(g: GameWorld, actor: Character, cmd: str, argument: str) -> b
     # prevent people we like from becoming trapped :P
     if not is_valid_target(g, actor, Gods.refuse):
         return False
-    for i in range(NUM_WEARS):
-        obj = actor.worn[i]
+    for i in WearSlot:
+        obj = actor.equipment[i]
         if obj is not None:
             forged = ExtraFlag.FORGED in obj.extra_flags
             if (_cmd_otrig(g, obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or actor.is_dead():
@@ -779,7 +779,7 @@ def _run_unless_purged(r: RunResult | None) -> bool:
     return not r.owner_gone and r.value != 0
 
 
-def object_wear(g: GameWorld, obj: Object, actor: Character, where: int) -> bool:
+def object_wear(g: GameWorld, obj: Object, actor: Character, where: WearSlot) -> bool:
     return _run_unless_purged(
         _fire(
             g,

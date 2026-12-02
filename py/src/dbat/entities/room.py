@@ -6,18 +6,13 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from dbat.consts import (
-    ITEM_CAMPFIRE,
     ROOM_ID_BASE,
-    SECT_CITY,
-    SECT_IMPORTANT,
-    SECT_INSIDE,
-    SECT_SHOP,
-    SECT_SPACE,
-    SECT_UNDERWATER,
     SUN_DARK,
     SUN_SET,
     Direction,
+    ItemType,
     RoomFlag,
+    Sector,
 )
 from dbat.dg.owners import RoomOwner
 from dbat.entities.components import Occupants, RoomInventory
@@ -38,7 +33,7 @@ class Room(Entity, RoomOwner):
 
     number: room_vnum = room_vnum(0)
     zone: Zone | None = None
-    sector_type: int = 0
+    sector_type: Sector = Sector.INSIDE
     name: str = ""
     description: str = ""
     ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
@@ -83,7 +78,7 @@ class Room(Entity, RoomOwner):
             obj = self.world.objects.find(id_)
             if obj is None:
                 continue
-            if obj.type_flag == ITEM_CAMPFIRE:
+            if obj.type_flag == ItemType.CAMPFIRE:
                 found = 1
             elif obj.item_number == obj_vnum(19093):
                 found = 2
@@ -101,7 +96,7 @@ class Room(Entity, RoomOwner):
             return True
         if RoomFlag.INDOORS in flags:
             return False
-        if self.sector_type in (SECT_INSIDE, SECT_CITY, SECT_IMPORTANT, SECT_SHOP, SECT_SPACE):
+        if self.sector_type in (Sector.INSIDE, Sector.CITY, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE):
             return False
         return self.world.weather_info.sunlight in (SUN_SET, SUN_DARK)
 
@@ -110,7 +105,7 @@ class Room(Entity, RoomOwner):
 
     def is_sunken(self) -> bool:
         """Under water: a mystical cube of it, or the sector."""
-        return self.geffect < 0 or self.sector_type == SECT_UNDERWATER
+        return self.geffect < 0 or self.sector_type == Sector.UNDERWATER
 
     def player_count(self) -> int:
         """How many players are here."""

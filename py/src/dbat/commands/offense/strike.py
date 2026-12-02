@@ -14,10 +14,9 @@ from typing import ClassVar
 from dbat.commands.base import Command
 from dbat.consts import (
     BONUS_SOFT,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     MobFlag,
     PlayerFlag,
+    WearSlot,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -333,7 +332,7 @@ def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_at
     if attack.needs == strike_needs.hands:
         if not ch.limbs_usable(0):
             return
-        if ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None:
+        if ch.equipment[WearSlot.WIELD] is not None and ch.equipment[WearSlot.OFFHAND] is not None:
             ch.send("Your hands are full!\r\n")
             return
     elif attack.needs == strike_needs.legs:

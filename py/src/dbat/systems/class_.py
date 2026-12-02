@@ -24,8 +24,10 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     ExtraFlag,
+    ItemType,
     PlayerFlag,
     PrefFlag,
+    WearSlot,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -697,11 +699,11 @@ def level_exp(ch: Character, level: int) -> int:
 
 def dex_mod_capped(ch: Character) -> int:
     """ch's dexterity bonus, held to what their body armour allows."""
-    from dbat.consts import ITEM_ARMOR, VAL_ARMOR_MAXDEXMOD, WEAR_BODY
+    from dbat.consts import VAL_ARMOR_MAXDEXMOD
 
     mod = ability_mod_value(ch.aff_abils.dex)
-    armor = ch.worn[WEAR_BODY]
-    if armor is not None and armor.type_flag == ITEM_ARMOR:
+    armor = ch.equipment[WearSlot.BODY]
+    if armor is not None and armor.type_flag == ItemType.ARMOR:
         mod = min(mod, armor.value[VAL_ARMOR_MAXDEXMOD])
     return mod
 

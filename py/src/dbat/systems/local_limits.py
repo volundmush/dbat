@@ -18,31 +18,28 @@ from dbat.consts import (
     DRUNK,
     HUNGER,
     IMMLIST_FILE,
-    ITEM_HATCH,
-    ITEM_LIGHT,
-    ITEM_PORTAL,
     LOG_BRF,
     LOG_CMP,
-    NUM_WEARS,
     PREFERENCE_KI,
-    SECT_WATER_NOSWIM,
     SKY_RAINING,
     THIRST,
     VAL_HATCH_DEST,
     VAL_LIGHT_HOURS,
     VAL_LIGHT_TIME,
-    WEAR_SH,
     WIZLIST_FILE,
     AdminLevel,
     AffFlag,
     Direction,
     ExtraFlag,
+    ItemType,
     MobFlag,
     ObjTrig,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
+    WearSlot,
     act_to,
 )
 from dbat.db.players.aliases import write_aliases
@@ -198,7 +195,7 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
 
     if gain > 0:
         gain = min(g.config_info.play.max_exp_gain, gain)  # put a cap on the max gain per kill
-        obj = ch.worn[WEAR_SH]
+        obj = ch.equipment[WearSlot.SHOULDERS]
         if obj is not None and obj_get_vnum(g, obj) == obj_vnum(1127):
             spar = gain
             gain = int(gain + gain * 2.5)
@@ -420,13 +417,8 @@ def _healthy_check(g: GameWorld, ch: Character) -> None:
 
 
 def _wearing_stardust(g: GameWorld, ch: Character) -> bool:
-    """quirk: 26 pieces of stardust armour, with only NUM_WEARS - 1 places to wear them: never"""
-    count = 0
-    for i in range(1, NUM_WEARS):
-        obj = ch.worn[i]
-        if obj is not None and raw_or_none(obj_get_vnum(g, obj)) in range(1110, 1120):
-            count += 1
-    return count == 26
+    """quirk: 26 pieces of stardust armour, with only 22 places to wear them: never"""
+    return sum(raw_or_none(obj_get_vnum(g, obj)) in range(1110, 1120) for obj in ch.equipment) == 26
 
 
 def _in_regen_room(g: GameWorld, ch: Character) -> bool:
@@ -1008,11 +1000,11 @@ def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
 
 def _update_char_objects(g: GameWorld, ch: Character) -> None:
     """(handler.cpp) Lights burning down, and the timers of everything ch wears and carries."""
-    for i in range(NUM_WEARS):
-        eq = ch.worn[i]
+    for i in WearSlot:
+        eq = ch.equipment[i]
         if eq is None:
             continue
-        if eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS] > 0 and eq.value[VAL_LIGHT_TIME] <= 0:
+        if eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS] > 0 and eq.value[VAL_LIGHT_TIME] <= 0:
             eq.value[VAL_LIGHT_HOURS] = eq.value[VAL_LIGHT_HOURS] - 1
             j = eq.value[VAL_LIGHT_HOURS]
             eq.value[VAL_LIGHT_TIME] = 3
@@ -1023,7 +1015,7 @@ def _update_char_objects(g: GameWorld, ch: Character) -> None:
                 ch.send("Your light sputters out and dies.\r\n")
                 act(g, "$n's light sputters out and dies.", False, ch, None, None, act_target(act_to.room))
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
-        elif eq.type_flag == ITEM_LIGHT and eq.value[VAL_LIGHT_HOURS] > 0:
+        elif eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS] > 0:
             eq.value[VAL_LIGHT_TIME] = eq.value[VAL_LIGHT_TIME] - 1
         _update_object(g, eq, 2)
     if ch.carrying:
@@ -1218,7 +1210,7 @@ def _awake_update(g: GameWorld, i: Character) -> None:
     if not i.is_npc():
         _heal_limb(g, i)
 
-    if room_sect(g, i.in_room) == SECT_WATER_NOSWIM and i.carrier() is None and i.race is not Race.KANASSAN:
+    if room_sect(g, i.in_room) == Sector.WATER and i.carrier() is None and i.race is not Race.KANASSAN:
         _swim(g, i)
     if not has_o2(i) and room_sunken(g, i.in_room) and not has_flag(room_of(g, i.in_room), RoomFlag.SPACE):
         _breathe(g, i, False)
@@ -1417,7 +1409,7 @@ def _point_update_objects(g: GameWorld) -> None:
                 j.extract()
                 continue
 
-        if j.type_flag == ITEM_HATCH:
+        if j.type_flag == ItemType.HATCH:
             vehicle = find_vehicle_by_vnum(g, obj_vnum(j.value[VAL_HATCH_DEST]))
             if vehicle is not None:
                 j.value[(3)] = raw_or_none(vehicle.in_room)
@@ -1427,7 +1419,7 @@ def _point_update_objects(g: GameWorld) -> None:
 
         if obj_get_vnum(g, j) == obj_vnum(65) and j.healcharge < 20 and j.sitting is None:
             j.healcharge = j.healcharge + rand_number(g, 0, 1)
-        if j.type_flag == ITEM_PORTAL:
+        if j.type_flag == ItemType.PORTAL:
             if _burns_out(g, j, "A glowing portal fades from existence.", "A glowing portal fades from existence."):
                 continue
         elif obj_get_vnum(g, j) == obj_vnum(1306):

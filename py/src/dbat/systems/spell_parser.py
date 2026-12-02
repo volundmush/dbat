@@ -11,10 +11,6 @@ from dbat.consts import (
     CAST_WAND,
     DEFAULT_STAFF_LVL,
     DEFAULT_WAND_LVL,
-    ITEM_POTION,
-    ITEM_SCROLL,
-    ITEM_STAFF,
-    ITEM_WAND,
     SKILL_TABLE_SIZE,
     VAL_POTION_LEVEL,
     VAL_SCROLL_LEVEL,
@@ -27,6 +23,7 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     FindFlag,
+    ItemType,
     MagRoutine,
     RoomFlag,
     act_to,
@@ -156,7 +153,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
     )
     kind = obj.type_flag
 
-    if kind == ITEM_STAFF:
+    if kind == ItemType.STAFF:
         act(g, "You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
         if obj.action_description:
             act(g, obj.action_description, False, ch, obj, None, act_target(act_to.room))
@@ -185,7 +182,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                 for vict in room_people(g, ch.in_room):
                     if ch is not vict:
                         call_magic(g, ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CAST_STAFF)
-    elif kind == ITEM_WAND:
+    elif kind == ItemType.WAND:
         if k == FindFlag.CHAR_ROOM:
             if tch is ch:
                 act(g, "You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
@@ -223,7 +220,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                        CAST_WAND)  # fmt: skip
         else:
             call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CAST_WAND)
-    elif kind == ITEM_SCROLL:
+    elif kind == ItemType.SCROLL:
         if arg:
             if k is None:
                 act(g, "There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
@@ -243,7 +240,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                           CAST_SCROLL) <= 0:  # fmt: skip
                 break
         obj.extract()
-    elif kind == ITEM_POTION:
+    elif kind == ItemType.SENSU:
         if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
             return
 
@@ -260,7 +257,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                 break
         obj.extract()
     else:
-        mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind))
+        mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind.id))
 
 
 def spell_has_routine(spell: Spell, routines: MagRoutine) -> bool:

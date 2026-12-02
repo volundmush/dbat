@@ -7,9 +7,6 @@ import dataclasses
 from collections.abc import Callable
 
 from dbat.consts import (
-    ITEM_ARMOR,
-    ITEM_FOOD,
-    ITEM_WEAPON,
     LOG_BRF,
     VAL_ALL_MATERIAL,
     VAL_ARMOR_SKILL,
@@ -17,9 +14,10 @@ from dbat.consts import (
     VAL_WEAPON_SKILL,
     AdminLevel,
     ExtraFlag,
+    ItemType,
+    Material,
+    WeaponType,
     armor_type,
-    material_names,
-    weapon_type,
 )
 from dbat.dg.registry import new_object_id, register_object
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
@@ -193,7 +191,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     obj.scripts.assign_from_prototype(proto)
     if obj_get_vnum(g, obj) == obj_vnum(65):
         obj.healcharge = 20
-    if obj.type_flag == ITEM_FOOD:
+    if obj.type_flag == ItemType.FOOD:
         if obj.value[(1)] == 0:
             obj.value[(1)] = obj.value[VAL_FOOD_FOODVAL]
         obj.foob = obj.value[(1)]
@@ -236,14 +234,16 @@ def vnum_object(g: GameWorld, searchname: str, ch: Character) -> int:
 def vnum_material(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
-    return _vnum_listing(g, ch, lambda o: isname(searchname, material_names[o.value[VAL_ALL_MATERIAL]]))
+    return _vnum_listing(g, ch, lambda o: isname(searchname, Material.label_of(o.value[VAL_ALL_MATERIAL])))
 
 
 def vnum_weapontype(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(
-        g, ch, lambda o: o.type_flag == ITEM_WEAPON and isname(searchname, weapon_type[o.value[VAL_WEAPON_SKILL]])
+        g,
+        ch,
+        lambda o: o.type_flag == ItemType.WEAPON and isname(searchname, WeaponType.label_of(o.value[VAL_WEAPON_SKILL])),
     )
 
 
@@ -251,7 +251,7 @@ def vnum_armortype(g: GameWorld, searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(
-        g, ch, lambda o: o.type_flag == ITEM_ARMOR and isname(searchname, armor_type[o.value[VAL_ARMOR_SKILL]])
+        g, ch, lambda o: o.type_flag == ItemType.ARMOR and isname(searchname, armor_type[o.value[VAL_ARMOR_SKILL]])
     )
 
 

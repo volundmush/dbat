@@ -19,11 +19,12 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import SL_WLD, STRING_TERMINATOR, WLD_PREFIX, Direction, ExitFlag
+from dbat.consts import SL_WLD, STRING_TERMINATOR, WLD_PREFIX, Direction, ExitFlag, Sector
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.dg.triggers import read_trigger_line
 from dbat.entities import Room, Zone
+from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -114,7 +115,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
         raise reader.fail(f"room #{vnum.value:d}: expected its zone, 4 flags and its sector, got '{line}'")
     for i in range(4):
         room.room_flags = room.room_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
-    room.sector_type = sector
+    room.sector_type = member_or(Sector, sector, Sector.INSIDE, f"room #{vnum.value:d}")
 
     room.func = None
     room.light = 0
@@ -181,7 +182,7 @@ def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
             f"{room.name or 'Untitled'}{_TERMINATOR}\n"
             f"{description}{_TERMINATOR}\n"
             f"{room.zone.number.value:d} {flag_letters(words[0])} {flag_letters(words[1])} "
-            f"{flag_letters(words[2])} {flag_letters(words[3])} {room.sector_type:d}\n"
+            f"{flag_letters(words[2])} {flag_letters(words[3])} {room.sector_type.id:d}\n"
         )
         for j in Direction:
             exit_ = room.exit(j)

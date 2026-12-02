@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import ITEM_LIGHT, NUM_WEARS, AdminLevel, FindFlag, find_dots
+from dbat.consts import AdminLevel, FindFlag, ItemType, WearSlot, find_dots
 from dbat.entities import Character, Object
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
@@ -260,7 +260,7 @@ def get_char_vis(g: GameWorld, ch: Character, t: search_target, where: FindFlag)
 
 
 def obj_named_and_visible(g: GameWorld, ch: Character, name: str, obj: Object) -> bool:
-    return isname(name, obj.name) and (ch.can_see_object(obj) or obj.type_flag == ITEM_LIGHT)
+    return isname(name, obj.name) and (ch.can_see_object(obj) or obj.type_flag == ItemType.LIGHT)
 
 
 def get_obj_in_list_vis(g: GameWorld, ch: Character, t: search_target, list_: id_list) -> Object | None:
@@ -305,25 +305,27 @@ def get_obj_vis(g: GameWorld, ch: Character, t: search_target) -> Object | None:
     return None
 
 
-def get_obj_pos_in_equip_vis(g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]) -> int:
+def get_obj_pos_in_equip_vis(
+    g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]
+) -> WearSlot | None:
     _count(t)
     assert t.number is not None
     if t.number == 0:
-        return -1
-    for j in range(NUM_WEARS):
-        eq = equipment[j]
+        return None
+    for j in WearSlot:
+        eq = equipment[j.id]
         if eq is not None and ch.can_see_object(eq) and isname(t.name, eq.name):
             t.number -= 1
             if t.number == 0:
                 return j
-    return -1
+    return None
 
 
 def get_obj_in_equip_vis(
     g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]
 ) -> Object | None:
     pos = get_obj_pos_in_equip_vis(g, ch, t, equipment)
-    return None if pos < 0 else equipment[pos]
+    return equipment[pos.id] if pos is not None else None
 
 
 def _char_at(s: str, i: int) -> str:
@@ -391,8 +393,8 @@ def generic_find(g: GameWorld, arg: str, where: FindFlag, ch: Character
         if found is not None:
             return FindFlag.CHAR_WORLD, found, None
     if FindFlag.OBJ_EQUIP in where:
-        for i in range(NUM_WEARS):
-            eq = ch.worn[i]
+        for i in WearSlot:
+            eq = ch.equipment[i]
             if eq is not None and isname(t.name, eq.name):
                 t.number -= 1
                 if t.number == 0:

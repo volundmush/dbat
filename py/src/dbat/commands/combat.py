@@ -27,14 +27,6 @@ from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_at
 from dbat.consts import (
     BONUS_FIREPROOF,
     BONUS_SOFT,
-    ITEM_WEAPON,
-    MATERIAL_DIAMOND,
-    MATERIAL_ENERGY,
-    MATERIAL_IRON,
-    MATERIAL_KACHIN,
-    MATERIAL_MITHRIL,
-    MATERIAL_STEEL,
-    MATERIAL_STONE,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PULSE_3SEC,
@@ -45,18 +37,18 @@ from dbat.consts import (
     TYPE_SLASH,
     TYPE_STAB,
     VAL_ALL_HEALTH,
-    VAL_ALL_MATERIAL,
     VAL_WEAPON_DAMTYPE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AffFlag,
     ExtraFlag,
     FindFlag,
+    ItemType,
+    Material,
     MobFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    WearSlot,
     act_to,
     attack_names,
 )
@@ -1659,7 +1651,7 @@ class CmdCombine(Command):
             combine_syntax(g, ch, "Follower Cancel")
             return
         if attack == 5:  # twin slash
-            weapon = ch.worn[WEAR_WIELD1]
+            weapon = ch.equipment[WearSlot.WIELD]
             if weapon is None:
                 ch.send("You need to wield a sword to use this technique.\r\n")
                 return
@@ -1794,7 +1786,7 @@ THROWN_DAMTYPES = (TYPE_PIERCE, TYPE_SLASH, TYPE_CRUSH, TYPE_STAB, TYPE_BLAST)
 
 
 def thrown_kind(obj: Object) -> int:
-    if obj.type_flag != ITEM_WEAPON:
+    if obj.type_flag != ItemType.WEAPON:
         return THROWN_THING
     damtype = obj.value[VAL_WEAPON_DAMTYPE] + TYPE_HIT
     return 1 + THROWN_DAMTYPES.index(damtype) if damtype in THROWN_DAMTYPES else THROWN_OTHER
@@ -1802,21 +1794,21 @@ def thrown_kind(obj: Object) -> int:
 
 # How much a throw wears it, by what it is made of: (low, high)
 THROW_WEAR = {
-    MATERIAL_STEEL: (5, 30),
-    MATERIAL_IRON: (18, 50),
-    MATERIAL_MITHRIL: (5, 15),
-    MATERIAL_KACHIN: (5, 15),
-    MATERIAL_STONE: (20, 50),
-    MATERIAL_DIAMOND: (5, 20),
+    Material.STEEL: (5, 30),
+    Material.IRON: (18, 50),
+    Material.MITHRIL: (5, 15),
+    Material.KACHIN: (5, 15),
+    Material.STONE: (20, 50),
+    Material.DIAMOND: (5, 20),
 }
 
 
 def throw_wear(g: GameWorld, obj: Object) -> int:
-    material = obj.value[VAL_ALL_MATERIAL]
+    material = obj.material()
 
-    if material == MATERIAL_ENERGY:
+    if material is Material.ENERGY:
         return 0 if rand_number(g, 1, 2) == 2 else rand_number(g, 1, 3)
-    wear = THROW_WEAR.get(material)
+    wear = THROW_WEAR.get(material) if material is not None else None
     return rand_number(g, 90, 100) if wear is None else rand_number(g, wear[0], wear[1])
 
 
@@ -1926,7 +1918,7 @@ def throw_follow_up(
     """After a throw that didn't vanish: it tires, and if it was thrown well enough (better unarmed), it is thrown
     again, at most the times rolled, by CmdThrow as typed"""
     ch.lose_stamina(ch.effective_maximum_power_level() // 200 + weight, 0)
-    if ch.worn[WEAR_WIELD1] is None and ch.worn[WEAR_WIELD2] is None:
+    if ch.equipment[WearSlot.WIELD] is None and ch.equipment[WearSlot.OFFHAND] is None:
         perc += unarmed
     throws = ch.throws
     if perc + ch.aff_abils.cha >= needed and multithrow and vict.current_power_level() > 1 and throws >= 1:

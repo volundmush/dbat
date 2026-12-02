@@ -30,13 +30,12 @@ from dbat.consts import (
     LOG_BRF,
     LOG_CMP,
     MOB_TRIGGER,
-    NUM_WEARS,
     OBJ_TRIGGER,
     SL_ZON,
     WLD_TRIGGER,
     AdminLevel,
-    BodyPart,
     Direction,
+    WearSlot,
     ZoneFlag,
 )
 from dbat.db.world.zones import save_zone
@@ -115,17 +114,18 @@ def _ask_door(g: GameWorld, d: descriptor_data) -> None:
 
 
 def _ask_wear(g: GameWorld, d: descriptor_data) -> None:
-    for i in range(0, NUM_WEARS, 2):
-        pair = i + 1 < NUM_WEARS
+    labels = WearSlot.labels()
+    for i in range(0, len(labels), 2):
+        pair = i + 1 < len(labels)
         write_to_output(
             g,
             d,
             str_format(
                 "{:>2d}) {:>26.26} {:>2d}) {:>26.26}\r\n",
                 i,
-                BodyPart.labels()[i],
+                labels[i],
                 i + 1,
-                BodyPart.labels()[i + 1] if pair else "",
+                labels[i + 1] if pair else "",
             ),
         )
         if not pair:
@@ -161,7 +161,7 @@ _TRIGGER_VNUM = _arg_kind(
 )
 _CONTEXT = _arg_kind(_say("Global's context (0 for none) : "))
 _WEAR_POSITION = _arg_kind(
-    _ask_wear, lambda g, n: "Try again : " if n < 0 or n > NUM_WEARS else ""
+    _ask_wear, lambda g, n: "Try again : " if n < 0 or n > len(WearSlot) else ""
 )  # quirk: one past the last
 _CONTAINER = _arg_kind(_say("Virtual number of the container : "), _obj_exists)
 _DOOR_STATE = _arg_kind(
@@ -256,7 +256,7 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
         )
     elif k == "E":
         text = str_format("{}Equip with {}@y [@c{:d}@n], {}, Max : {:d}, Chance {:d}", then, obj_name(c.arg1), obj_num(c.arg1),
-                          BodyPart.labels()[c.arg3], c.arg2, c.arg5)  # fmt: skip
+                          WearSlot.label_of(c.arg3), c.arg2, c.arg5)  # fmt: skip
     elif k == "P":
         text = str_format("{}Put {}@y [@c{:d}@n] in {} [@c{:d}@n], Max : {:d}, % Chance {:d}", then, obj_name(c.arg1), obj_num(c.arg1),
                           obj_name(c.arg3), obj_num(c.arg3), c.arg2, c.arg5)  # fmt: skip

@@ -13,11 +13,11 @@ from dbat.consts import (
     BONUS_FIREPROOF,
     BONUS_SOFT,
     DTYPE_HEAD,
-    WEAR_WIELD1,
     AffFlag,
     ExtraFlag,
     Position,
     PrefFlag,
+    WearSlot,
     act_to,
 )
 from dbat.entities.flags import has_flag, set_flag
@@ -121,7 +121,7 @@ def cut_tail(s: ki_shot, m: act_msgs) -> None:
 
 
 def twin_slash_weapon(s: ki_shot) -> None:
-    wobj = nn(s.ch.worn[WEAR_WIELD1])
+    wobj = nn(s.ch.equipment[WearSlot.WIELD])
     wlvl = 0
     if has_flag(wobj, ExtraFlag.WEAPLVL1):
         wlvl = 1

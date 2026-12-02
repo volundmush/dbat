@@ -4,7 +4,7 @@ who sense a power, and scouters picking one up."""
 from __future__ import annotations
 
 from dbat.commands.informative.rp import readIntro
-from dbat.consts import CON_PLAYING, WEAR_EYE, ExtraFlag, PlayerFlag, RoomFlag
+from dbat.consts import CON_PLAYING, ExtraFlag, PlayerFlag, RoomFlag, WearSlot
 from dbat.entities import Character, Object, Zone
 from dbat.entities.character_utils import (
     planet_check,
@@ -102,7 +102,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        obj = tch.worn[WEAR_EYE]
+        obj = tch.equipment[WearSlot.EYE]
         if tch is ch:
             continue
         if not tch.skill(Skill.SENSE):
@@ -205,7 +205,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
         if i.connected != CON_PLAYING:
             continue
         tch = nn(i.character)
-        obj = tch.worn[WEAR_EYE]
+        obj = tch.equipment[WearSlot.EYE]
         if tch is ch:
             continue
         if (room_get_zone(g, ch.in_room) is not room_get_zone(g, tch.in_room) and type_ == 0) or not tch.is_awake():

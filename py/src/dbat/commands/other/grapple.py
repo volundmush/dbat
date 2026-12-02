@@ -12,21 +12,19 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ITEM_KEY,
     LOG_NRM,
-    NUM_WEARS,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
-    SECT_WATER_NOSWIM,
-    SECT_WATER_SWIM,
     AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
+    ItemType,
     MobFlag,
     PlayerFlag,
     Position,
+    Sector,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -523,7 +521,7 @@ class CmdDrag(Command):
             refusal = "Who do you want to drag?\r\n"
         elif ch.fighting:
             refusal = "You are a bit busy fighting right now!\r\n"
-        elif room_sect(g, ch.in_room) in (SECT_WATER_NOSWIM, SECT_WATER_SWIM):
+        elif room_sect(g, ch.in_room) in (Sector.WATER, Sector.SHALLOWS):
             refusal = "You decide to not be a tugboat instead.\r\n"
         if refusal:
             ch.send(refusal)
@@ -810,11 +808,11 @@ def _unstealable(g: GameWorld, obj: Object, worn: bool) -> str:
     if opt_ge(vnum, obj_vnum(20000)) or (worn and (_between(vnum, 18800, 18999) or _between(vnum, 19100, 19199))):
         return cant
     # quirk: a worn key is called a key, a carried one that can't be stolen isn't
-    if worn and obj.type_flag == ITEM_KEY:
+    if worn and obj.type_flag == ItemType.KEY:
         return keys
     if has_flag(obj, ExtraFlag.NOSTEAL):
         return cant
-    if obj.type_flag == ITEM_KEY:
+    if obj.type_flag == ItemType.KEY:
         return keys
     return ""
 
@@ -904,16 +902,10 @@ def _steal_zenni(g: GameWorld, ch: Character, vict: Character, prob: int, perc: 
 
 def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: int, perc: int) -> None:
     """Something vict wears, which can only be taken while they sleep"""
-    eq_pos = 0
-    while eq_pos < NUM_WEARS:
-        worn = vict.worn[eq_pos]
-        if worn is not None and isname(arg, worn.name) and ch.can_see_object(worn):
-            break
-        eq_pos += 1
-    if eq_pos == NUM_WEARS:
+    obj = next((worn for worn in vict.equipment if isname(arg, worn.name) and ch.can_see_object(worn)), None)
+    if obj is None:
         act(g, "$E isn't wearing that item.", False, ch, None, vict, act_target(act_to.actor))
         return
-    obj = nn(vict.worn[eq_pos])
     if vict.position > Position.SLEEPING:
         ch.send("Steal worn equipment from them while they are awake? That's a stupid idea...\r\n")
         return
@@ -946,7 +938,7 @@ def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: in
         vict.send("You feel your body being disturbed.\r\n")
         vict.improve_skill(Skill.SPOT, 1)
     # quirk: unlike anything else stolen, this isn't logged and doesn't mark the victim
-    ch.inventory.add(vict.equipment.unequip(eq_pos))
+    ch.inventory.add(vict.equipment.unequip(nn(obj.worn_on)))
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 1)
 
 

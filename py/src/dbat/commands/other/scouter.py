@@ -15,10 +15,6 @@ from dbat.consts import (
     BONUS_MUTE,
     CON_PLAYING,
     HIST_SNET,
-    NUM_WEARS,
-    WEAR_EYE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AdminLevel,
     AffFlag,
     Direction,
@@ -29,6 +25,7 @@ from dbat.consts import (
     Position,
     RoomFlag,
     SearchResult,
+    WearSlot,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -343,17 +340,17 @@ class CmdEavesdrop(Command):
 
 def check_eq(g: GameWorld, ch: Character) -> None:
     """Takes off the first thing ch can no longer wear: broken, or held by an arm they've lost"""
-    for i in range(NUM_WEARS):
-        obj = ch.worn[i]
+    for i in WearSlot:
+        obj = ch.equipment[i]
         if obj is None:
             continue
         if has_flag(obj, ExtraFlag.BROKEN):
             to_char = "@W$p@W falls apart and you remove it.@n"
             to_room = "@W$p@W falls apart and @C$n@W remove it.@n"
-        elif obj is ch.worn[WEAR_WIELD1] and ch.limb_condition[(0)] <= 0:
+        elif obj is ch.equipment[WearSlot.WIELD] and ch.limb_condition[(0)] <= 0:
             to_char = "@WWithout your right arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
-        elif obj is ch.worn[WEAR_WIELD2] and ch.limb_condition[(1)] <= 0:
+        elif obj is ch.equipment[WearSlot.OFFHAND] and ch.limb_condition[(1)] <= 0:
             to_char = "@WWithout your left arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
         else:
@@ -423,7 +420,7 @@ class CmdSnet(Command):
         if blocked:
             ch.send(blocked)
             return
-        obj = ch.worn[WEAR_EYE]
+        obj = ch.equipment[WearSlot.EYE]
         if obj is None:
             ch.send("You do not have a scouter on.\r\n")
             return
@@ -507,7 +504,7 @@ class CmdSnet(Command):
                 continue
             if not _snet_reaches(g, ch, d):
                 continue
-            theirs = who.worn[WEAR_EYE]
+            theirs = who.equipment[WearSlot.EYE]
             if theirs is None:
                 continue
             if theirs.scoutfreq == 0:
@@ -667,7 +664,7 @@ class CmdScouter(Command):
         if not ch.has_arms():
             ch.send("You have no available arms!\r\n")
             return
-        obj = ch.worn[WEAR_EYE]
+        obj = ch.equipment[WearSlot.EYE]
         if obj is None:
             ch.send("You do not even have a scouter!")
             return
@@ -695,7 +692,7 @@ class CmdScouter(Command):
             return
         if _beyond_scouter(g, obj, vict):
             act_triple(g, _POINTED, ch, None, vict)
-            perform_remove(g, ch, WEAR_EYE)
+            perform_remove(g, ch, WearSlot.EYE)
             ch.send("Your scouter overloads and explodes!\r\n")
             act(g, "$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
             obj.extract()

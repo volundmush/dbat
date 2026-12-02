@@ -31,7 +31,6 @@ from dbat.consts import (
     LIST_TRADE,
     LOG_BRF,
     MAX_SHOP_OBJ,
-    NUM_ITEM_TYPES,
     NUM_SHOP_MSGS,
     SHOP_MSG_BUY,
     SHOP_MSG_SELL,
@@ -39,7 +38,7 @@ from dbat.consts import (
     SL_SHP,
     VERSION3_TAG,
     AdminLevel,
-    item_types,
+    ItemType,
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
@@ -81,13 +80,13 @@ def _read_real(reader: text_reader, vnum: shop_vnum, x: float, what: str) -> flo
     return x
 
 
-def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[shop_buy_data], type_: int, val: int) -> tuple[bool, int]:
+def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[int], type_: int, val: int) -> tuple[bool, int]:
     """Adds an entry to one of a shop's lists, as the lists have always taken them: a negative one is passed over, a
     product with no prototype is dropped (val made -1, as the caller sees), and an item type there isn't is logged
     and dropped. Returns whether the list was full, and val."""
     if val < 0:
         return False, val
-    if type_ == LIST_TRADE and val >= NUM_ITEM_TYPES:
+    if type_ == LIST_TRADE and ItemType.by_id(val) is None:
         mud_log("SYSERR: Shop #{:d} buys item type {:d}, which doesn't exist; ignoring it.", vnum, val)
         return False, val
     if len(items) >= MAX_SHOP_OBJ:
@@ -95,18 +94,18 @@ def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[shop_buy_data], type
     if type_ == LIST_PRODUCE and g.object_prototypes.find(obj_vnum(val)) is None:
         val = -1
     if val != -1:
-        items.append(shop_buy_data(type=val))
+        items.append(val)
     return False, val
 
 
-def _log_full_list(items: list[shop_buy_data], dropped: int) -> None:
+def _log_full_list(items: list[int], dropped: int) -> None:
     if dropped:  # the count includes the -1 that ended the old lists
         mud_log("SYSERR: Raise MAX_SHOP_OBJ constant in shop.hpp to {:d}", len(items) + 1 + dropped)
 
 
-def _read_list(g: GameWorld, reader: text_reader, vnum: shop_vnum, type_: int, what: str) -> list[shop_buy_data]:
+def _read_list(g: GameWorld, reader: text_reader, vnum: shop_vnum, type_: int, what: str) -> list[int]:
     """A list of numbers, one to a line, up to a negative one."""
-    items: list[shop_buy_data] = []
+    items: list[int] = []
     dropped = 0
     n = -1  # quirk: a line of spaces reads as the number before it
     while True:
@@ -123,6 +122,7 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
     """What a shop buys: "<type>[<keywords>]", the type a number or the start of an item type's name, each on its own
     raw line (quirk: comments and blank lines aren't passed over here), with anything after a ";" left out; up to a
     negative type, or the end of the file."""
+    types: list[int] = []
     items: list[shop_buy_data] = []
     dropped = 0
     while True:
@@ -138,10 +138,10 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
 
         num = -1
         if not buf.startswith("-1"):
-            for i in range(NUM_ITEM_TYPES):
-                name = item_types[i]
+            for i in ItemType:
+                name = i.label
                 if len(buf) >= len(name) and str_eq_nocase(buf[: len(name)], name):
-                    num = i
+                    num = i.id
                     buf = buf[len(name) :]
                     break
         at = 0
@@ -161,14 +161,13 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
             end -= 1
         keywords = keywords[:end]
 
-        before = len(items)
-        full, num = _add_to_list(g, vnum, items, LIST_TRADE, num)
+        full, num = _add_to_list(g, vnum, types, LIST_TRADE, num)
         dropped += full
-        if keywords and len(items) > before:
-            items[-1].keywords = keywords
+        if len(types) > len(items) and (kind := ItemType.by_id(num)) is not None:
+            items.append(shop_buy_data(type=kind, keywords=keywords))
         if num < 0:
             break
-    _log_full_list(items, dropped)
+    _log_full_list(types, dropped)
     return items
 
 
@@ -209,7 +208,7 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     shop = Shop(g)
     shop.vnum = vnum
 
-    shop.producing = [obj_vnum(p.type) for p in _read_list(g, reader, vnum, LIST_PRODUCE, "an object it makes")]
+    shop.producing = [obj_vnum(p) for p in _read_list(g, reader, vnum, LIST_PRODUCE, "an object it makes")]
     shop.profit_buy = _read_real(reader, vnum, shop.profit_buy, "its buy profit")
     shop.profit_sell = _read_real(reader, vnum, shop.profit_sell, "its sell profit")
     shop.type = _read_buy_types(g, reader, vnum)
@@ -244,7 +243,7 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     for i, w in enumerate(_with_whom(reader.line() or "", 0, context, "TRADE_WITH")):
         shop.with_who = shop.with_who.with_word(i, w)
 
-    shop.in_room = [room_vnum(r.type) for r in _read_list(g, reader, vnum, LIST_ROOM, "a room it is in")]
+    shop.in_room = [room_vnum(r) for r in _read_list(g, reader, vnum, LIST_ROOM, "a room it is in")]
     shop.open1 = _read_number(reader, vnum, shop.open1, "the hour it first opens")
     shop.close1 = _read_number(reader, vnum, shop.close1, "the hour it first closes")
     shop.open2 = _read_number(reader, vnum, shop.open2, "the hour it opens again")
@@ -301,7 +300,7 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
             out.write(f"{product.value:d}\n")
         out.write(f"-1\n{shop.profit_buy:>1.2f}\n{shop.profit_sell:>1.2f}\n")
         for buy in shop.type:
-            out.write(f"{buy.type:d}{buy.keywords}\n")
+            out.write(f"{buy.type.id:d}{buy.keywords}\n")
         out.write("-1\n")
         keeper = -1
         if shop.keeper is not None:

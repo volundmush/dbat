@@ -25,15 +25,6 @@ A record has no end marker: it runs to the next "#<vnum>", or the "$" that ends 
 from __future__ import annotations
 
 from dbat.consts import (
-    APPLY_NONE,
-    APPLY_UNUSED3,
-    APPLY_UNUSED4,
-    ITEM_DRINKCON,
-    ITEM_FOUNTAIN,
-    ITEM_POTION,
-    ITEM_SCROLL,
-    ITEM_STAFF,
-    ITEM_WAND,
     LOG_BRF,
     MAX_OBJ_AFFECT,
     NUM_OBJ_VAL_POSITIONS,
@@ -42,6 +33,8 @@ from dbat.consts import (
     SL_OBJ,
     SPELLBOOK_SIZE,
     AdminLevel,
+    Apply,
+    ItemType,
     Size,
 )
 from dbat.db.world.boot import read_records
@@ -90,13 +83,13 @@ def _check_object(obj: ObjectTemplate) -> None:
         mud_log("SYSERR: Object #{:d} ({}) has negative cost/day ({:d}).", vnum, obj.short_description,
                 obj.cost_per_day)  # fmt: skip
     t = obj.type_flag
-    if t in (ITEM_DRINKCON, ITEM_FOUNTAIN):
+    if t in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
         if obj.value[0] > 0 and obj.value[1] > obj.value[0]:
             mud_log("SYSERR: Object #{:d} ({}) contains ({:d}) more than maximum ({:d}).", vnum,
                     obj.short_description, obj.value[1], obj.value[0])  # fmt: skip
-    elif t in (ITEM_SCROLL, ITEM_POTION):
+    elif t in (ItemType.SCROLL, ItemType.SENSU):
         _check_object_level(obj, 0)
-    elif t in (ITEM_WAND, ITEM_STAFF):
+    elif t in (ItemType.WAND, ItemType.STAFF):
         _check_object_level(obj, 0)
         if obj.value[2] > obj.value[1]:
             mud_log("SYSERR: Object #{:d} ({}) has more charges ({:d}) than maximum ({:d}).", vnum,
@@ -154,7 +147,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
         obj.extra_flags = obj.extra_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
         obj.wear_flags = obj.wear_flags.with_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
         obj.bitvector = obj.bitvector.with_word(i, ascii_flags(flags[i + 8], 0, "asciiflag_conv"))
-    obj.type_flag = type_
+    obj.type_flag = member_or(ItemType, type_, ItemType.UNDEFINED, f"object #{vnum.value:d}")
 
     # its values: as many as the line has, which may be none (quirk)
     if (line := reader.line()) is None:
@@ -174,7 +167,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
     drink_container_weight(obj)
     portal_timer(obj)
 
-    obj.affected = [obj_affected_type(location=APPLY_NONE, specific=0, modifier=0) for _ in range(MAX_OBJ_AFFECT)]
+    obj.affected = [obj_affected_type(location=Apply.NONE, specific=0, modifier=0) for _ in range(MAX_OBJ_AFFECT)]
 
     specific = t[2]  # quirk: an A line with no specific has the one before it, or the rent if there is none before
     slot = 0  # quirk: the affects and the spellbook's spells count together
@@ -195,11 +188,12 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
                 a = [0, 0, specific]
                 _read_after(reader, vnum, "A", a, 2, "its location, modifier and specific")
                 specific = a[2]
-                if APPLY_UNUSED3 <= a[0] <= APPLY_UNUSED4:
+                apply = member_or(Apply, a[0], Apply.NONE, f"object #{vnum.value:d}")
+                if apply in (Apply.UNUSED3, Apply.UNUSED4):
                     mud_log("Warning: object #{:d} ({}) uses deprecated saving throw applies", vnum,
                             obj.short_description)  # fmt: skip
                 obj.affected[slot] = obj_affected_type(
-                    location=a[0], specific=affect_checked_specific(a[0], a[2]), modifier=a[1]
+                    location=apply, specific=affect_checked_specific(apply, a[2]), modifier=a[1]
                 )
                 slot += 1
             case "S":
@@ -242,7 +236,7 @@ def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
         + [flag_letters(obj.wear_flags.word(i)) for i in range(4)]
         + [flag_letters(obj.bitvector.word(i)) for i in range(4)]
     )
-    out.write(f"{obj.type_flag:d} {' '.join(flags)}\n")
+    out.write(f"{obj.type_flag.id:d} {' '.join(flags)}\n")
     out.write(" ".join(f"{obj.value[i]:d}" for i in range(NUM_OBJ_VAL_POSITIONS)))
     out.write(f"\n{obj.weight:d} {obj.cost:d} {obj.cost_per_day:d} {obj.level:d}\n")
     for trigger in obj.proto_script:
@@ -255,7 +249,7 @@ def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
         out.write(f"E\n{descr.keyword}~\n{descr.description.replace(chr(13), '')}~\n")
     for af in obj.affected:
         if af.modifier:
-            out.write(f"A\n{af.location:d} {af.modifier:d} {af.specific:d}\n")
+            out.write(f"A\n{af.location.id:d} {af.modifier:d} {af.specific:d}\n")
     if obj.sbinfo is not None:
         # quirk: the C++ reads up to SKILL_TABLE_SIZE, past the spellbook's SPELLBOOK_SIZE, while spellname isn't 0
         for i in range(min(SKILL_TABLE_SIZE, len(obj.sbinfo))):

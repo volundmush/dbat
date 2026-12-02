@@ -10,14 +10,8 @@ from dataclasses import dataclass, field
 from dbat.commands.base import Match
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    APPLY_FEAT,
-    APPLY_SKILL,
     BONUS_IMPULSE,
     BONUS_THRIFTY,
-    ITEM_PLANT,
-    ITEM_STAFF,
-    ITEM_WAND,
-    ITEM_WEAPON,
     MAX_OBJ_AFFECT,
     MAX_OPER,
     MAX_OUTSIDE_BANK,
@@ -49,12 +43,12 @@ from dbat.consts import (
     VAL_WAND_MAXCHARGES,
     VAL_WATERLEVEL,
     AdminFlag,
+    Apply,
     ExtraFlag,
+    ItemType,
     ShopFlag,
     TradeFlag,
     act_to,
-    apply_types,
-    item_types,
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.character_utils import (
@@ -65,7 +59,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.iterate import obj_list
 from dbat.entities.objects import obj_get_vnum, obj_proto_of, read_object
 from dbat.entities.room_utils import room_get_name, room_of
-from dbat.name_table import name_table, type_name
+from dbat.name_table import name_table
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -318,7 +312,7 @@ def _trade_with(g: GameWorld, item: Object, shop: Shop) -> int:
         return OBJECT_NOTOK
     for buy in shop.type:
         if buy.type == item.type_flag:
-            if item.value[VAL_WAND_CHARGES] == 0 and item.type_flag in (ITEM_WAND, ITEM_STAFF):
+            if item.value[VAL_WAND_CHARGES] == 0 and item.type_flag in (ItemType.WAND, ItemType.STAFF):
                 return OBJECT_DEAD
             if _evaluate_expression(item, buy.keywords):
                 return OBJECT_OK
@@ -505,7 +499,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         ch.wait = PULSE_2SEC
         return
     displevel = obj.level
-    if obj.type_flag == ITEM_WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
+    if obj.type_flag == ItemType.WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
         displevel = 20
 
     health = obj.value[VAL_ALL_HEALTH]
@@ -530,7 +524,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     elif slot2 and not filled:
         ch.send("GToken Slots  @W: @m2/2@n\n")
     ch.send("@GWear Loc.   @W:@w{}\n", search_replace((obj.wear_flags.label_list() or "None "), "TAKE", ""))
-    if obj.type_flag == ITEM_WEAPON:
+    if obj.type_flag == ItemType.WEAPON:
         grades = (
             (ExtraFlag.WEAPLVL1, 1, 5),
             (ExtraFlag.WEAPLVL2, 2, 10),
@@ -549,11 +543,11 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     found = 0
     for aff in obj.affected[:MAX_OBJ_AFFECT]:
         if aff.modifier:
-            ch.send("{} {:+d} to {}", "," if found else "", aff.modifier, type_name(apply_types.names, aff.location))
+            ch.send("{} {:+d} to {}", "," if found else "", aff.modifier, aff.location.label)
             found += 1
-            if aff.location == APPLY_FEAT:
+            if aff.location == Apply.FEAT:
                 ch.send(" ({})", g.feat_list[aff.specific].name)
-            elif aff.location == APPLY_SKILL:
+            elif aff.location == Apply.SKILL:
                 ch.send(" ({})", label_of(aff.specific))
     ch.send(" None@n" if not found else "@n")
     ch.send("\n@GSpecial     @W:@w {}", obj.bitvector.label_list() or "None ")
@@ -734,7 +728,7 @@ def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
     if obj is None:
         return
 
-    if obj.type_flag == ITEM_PLANT and obj.value[VAL_WATERLEVEL] <= -10:
+    if obj.type_flag == ItemType.PLANT and obj.value[VAL_WATERLEVEL] <= -10:
         _tell(g, keeper, str_format("{} That thing is dead!", ch.display_name()))
         return
     if not _is_ok_obj(g, keeper, ch, obj, shop):
@@ -808,7 +802,7 @@ def _shopping_value(g: GameWorld, arg: str, ch: Character, keeper: Character, sh
 
 def _list_object(g: GameWorld, obj: Object, cnt: int, aindex: int, shop: Shop, keeper: Character, ch: Character) -> str:
     quantity = "Unlimited" if shop_producing(g, obj, shop) else str_format("{:d}", cnt)
-    if obj.type_flag in (ITEM_WAND, ITEM_STAFF):
+    if obj.type_flag in (ItemType.WAND, ItemType.STAFF):
         itemname = str_format(
             "{}{}",
             obj.short_description,
@@ -821,7 +815,7 @@ def _list_object(g: GameWorld, obj: Object, cnt: int, aindex: int, shop: Shop, k
     itemname = CAP(itemname)
 
     displevel = obj.level
-    if obj.type_flag == ITEM_WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
+    if obj.type_flag == ItemType.WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
         displevel = 20
     return str_format(
         " {:>2d})  {:>9} {} {:>3d} {:>13}\r\n",
@@ -1019,7 +1013,7 @@ def _list_detailed_shop(g: GameWorld, ch: Character, shop: Shop) -> None:
         ch.send("Produces:   Nothing!")
 
     ch.send("\r\nBuys:       ")
-    buys = [str_format("{} (#{:d}) [{}]", item_types[b.type], b.type, b.keywords or "all") for b in shop.type]
+    buys = [str_format("{} (#{:d}) [{}]", b.type.label, b.type.id, b.keywords or "all") for b in shop.type]
     if not _wrapped(g, ch, buys, 12):
         return
     if not buys:

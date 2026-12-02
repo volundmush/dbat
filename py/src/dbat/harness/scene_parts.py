@@ -13,21 +13,8 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dbat.consts import (
-    APPLY_STR,
-    ASSM_BREW,
     DRUNK,
     HUNGER,
-    ITEM_CAMPFIRE,
-    ITEM_CONTAINER,
-    ITEM_DRINKCON,
-    ITEM_FISHPOLE,
-    ITEM_FOOD,
-    ITEM_HATCH,
-    ITEM_OTHER,
-    ITEM_VEHICLE,
-    LIQ_WATER,
-    SECT_FIELD,
-    SECT_WATER_SWIM,
     THIRST,
     VAL_ALL_HEALTH,
     VAL_CONTAINER_FLAGS,
@@ -38,20 +25,24 @@ from dbat.consts import (
     VAL_MAXMATURE,
     VAL_PORTAL_DEST,
     VAL_SOILQ,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AdminLevel,
     AffFlag,
+    Apply,
+    AssemblyType,
     ContainerFlag,
     Direction,
     ExitFlag,
     ExtraFlag,
+    ItemType,
+    Liquid,
     MobFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
     Sex,
     WearFlag,
+    WearSlot,
     ZoneFlag,
 )
 from dbat.entities import Character, Object, Room
@@ -138,7 +129,7 @@ def listeners(victim: Character, skill: int) -> None:
     _skill(cast.helper, Skill.LISTEN, skill)
 
 
-def thing(g: GameWorld, ch: Character, name: str, type_: int) -> Object:
+def thing(g: GameWorld, ch: Character, name: str, type_: ItemType) -> Object:
 
     obj = _obj(g, 70)
     obj.name = name
@@ -147,22 +138,21 @@ def thing(g: GameWorld, ch: Character, name: str, type_: int) -> Object:
     return obj
 
 
-def held(g: GameWorld, ch: Character, name: str, type_: int) -> Object:
+def held(g: GameWorld, ch: Character, name: str, type_: ItemType) -> Object:
 
     obj = _obj(g, 70)
     obj.name = name
     obj.type_flag = type_
-    ch.equipment.equip(obj, WEAR_WIELD2)
+    ch.equipment.equip(obj, WearSlot.OFFHAND)
     return obj
 
 
 def board_here(g: GameWorld) -> None:
-    from dbat.consts import ITEM_BOARD
     from dbat.entities.relocate import obj_to_room
 
     obj = _obj(g, 70)
     obj.name = "board"
-    obj.type_flag = ITEM_BOARD
+    obj.type_flag = ItemType.BOARD
     obj_to_room(g, obj, ARENA)
 
 
@@ -183,7 +173,7 @@ class made:
 
     name: str = "pebble"
     vnum: obj_vnum = field(default_factory=lambda: obj_vnum(70))
-    type: int = -1
+    type: ItemType | None = None
     weight: int = 1
     values: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
     flags: list[ExtraFlag] = field(default_factory=list[ExtraFlag])  # extra flags
@@ -197,7 +187,7 @@ def make(g: GameWorld, m: made) -> Object:
         kit.renumber(g, obj, m.vnum)
     obj.name = m.name
     obj.weight = m.weight
-    if m.type >= 0:
+    if m.type is not None:
         obj.type_flag = m.type
     for i, v in m.values:
         obj.value[i] = v
@@ -233,7 +223,7 @@ def inside(g: GameWorld, cont: Object, m: made) -> Object:
     return obj
 
 
-def worn(g: GameWorld, ch: Character, m: made, where: int) -> Object:
+def worn(g: GameWorld, ch: Character, m: made, where: WearSlot) -> Object:
     """... wearing it there."""
 
     obj = make(g, m)
@@ -303,8 +293,8 @@ def armless(ch: Character) -> None:
 
 def unarmed(g: GameWorld, ch: Character) -> None:
 
-    if ch.worn[WEAR_WIELD1] is not None:
-        ch.equipment.unequip(WEAR_WIELD1).extract()
+    if ch.equipment[WearSlot.WIELD] is not None:
+        ch.equipment.unequip(WearSlot.WIELD).extract()
 
 
 def conditions(g: GameWorld, ch: Character, hunger: int, thirst: int, drunk: int = 0) -> None:
@@ -332,14 +322,13 @@ def ripe(g: GameWorld, att: Character, skill: int, plant: obj_vnum, soil: int, s
 
 def ship(g: GameWorld, att: Character, controls: obj_vnum, fuel: int, canisters: list[int] | None = None) -> None:
     """refuel: a ship's controls of this vnum, with this much fuel, and canisters of these weights."""
-    from dbat.consts import ITEM_CONTROL
 
-    here(g, made(name="controls", vnum=controls, type=ITEM_CONTROL, values=[(2, fuel)]))
+    here(g, made(name="controls", vnum=controls, type=ItemType.CONTROL, values=[(2, fuel)]))
     for weight in canisters or []:
         carry(g, att, made(name="canister", vnum=obj_vnum(17290), weight=weight))
 
 
-def house(g: GameWorld, att: Character, vnum: obj_vnum, keyed: bool, type_: int = ITEM_VEHICLE) -> Object:
+def house(g: GameWorld, att: Character, vnum: obj_vnum, keyed: bool, type_: ItemType = ItemType.VEHICLE) -> Object:
     """pack: a house of this vnum, its rooms with something in each, and its key if asked."""
     home = here(g, made(name="house", vnum=vnum, type=type_))
     key = obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(vnum.value - 1)
@@ -352,7 +341,7 @@ def house(g: GameWorld, att: Character, vnum: obj_vnum, keyed: bool, type_: int 
     return home
 
 
-def capsule(g: GameWorld, att: Character, vnum: obj_vnum, rpp: int = 10, sect: int = SECT_FIELD) -> None:
+def capsule(g: GameWorld, att: Character, vnum: obj_vnum, rpp: int = 10, sect: Sector = Sector.FIELD) -> None:
     """deploy: a capsule of this vnum, a place for a house, and the house sites from `first`, `taken` of them
     taken."""
     from dbat.entities.room_utils import room_of
@@ -456,7 +445,7 @@ def named_proto(g: GameWorld, vnum: obj_vnum, name: str) -> None:
 def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
 
     named_proto(g, obj_vnum(1611), "campfire")
-    _game("assemblyCreate")(g, obj_vnum(1611), ASSM_BREW)
+    _game("assemblyCreate")(g, obj_vnum(1611), AssemblyType.BREW)
     _game("assemblyAddComponent")(g, obj_vnum(1611), obj_vnum(302), True, False)
     att.inventory.add(_obj(g, 302))
     _skill(att, Skill.SURVIVAL, survival)
@@ -465,7 +454,7 @@ def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
 def beacon(g: GameWorld, att: Character, build: int) -> None:
 
     named_proto(g, obj_vnum(5001), "signal beacon")
-    _game("assemblyCreate")(g, obj_vnum(5001), ASSM_BREW)
+    _game("assemblyCreate")(g, obj_vnum(5001), AssemblyType.BREW)
     _game("assemblyAddComponent")(g, obj_vnum(5001), obj_vnum(301), True, False)
     att.inventory.add(_obj(g, 301))
     _skill(att, Skill.BUILD, build)
@@ -480,31 +469,35 @@ def truffle(g: GameWorld, att: Character, cost: int, bonuses: int) -> None:
     assert proto is not None
     proto.cost = cost
     for i in range(bonuses):
-        proto.affected[i].location = APPLY_STR
+        proto.affected[i].location = Apply.STRENGTH
         proto.affected[i].modifier = 1
 
 
 def bag(g: GameWorld, att: Character, capacity: int = 100, flags: list[ExtraFlag] | None = None,
         closed: int = 0) -> Object:  # fmt: skip
     """put and get: a bag, of this capacity, flagged so."""
-    return carry(g, att, made(name="bag", type=ITEM_CONTAINER, values=[(0, capacity), (1, closed)],
+    return carry(g, att, made(name="bag", type=ItemType.CONTAINER, values=[(0, capacity), (1, closed)],
                               flags=list(flags or [])))  # fmt: skip
 
 
 def sheath(g: GameWorld, att: Character, holds: int, swords: int) -> Object:
 
-    obj = make(g, made(name="sheath", type=ITEM_CONTAINER, weight=holds, values=[(0, 100)], flags=[ExtraFlag.SHEATH]))
+    obj = make(
+        g, made(name="sheath", type=ItemType.CONTAINER, weight=holds, values=[(0, 100)], flags=[ExtraFlag.SHEATH])
+    )
     for _ in range(swords):
         obj.inventory.add(_obj(g, 301))
     att.inventory.add(obj)
     return obj
 
 
-def flask(g: GameWorld, att: Character, liquid: int = LIQ_WATER, full: int = 10, capacity: int = 10,
+def flask(g: GameWorld, att: Character, liquid: int = Liquid.WATER.id, full: int = 10, capacity: int = 10,
           flags: list[ExtraFlag] | None = None, poison: int = 0, name: str = "flask") -> Object:  # fmt: skip
     """drink: a flask of this liquid, so full of so much."""
     values = [(0, capacity), (1, full), (2, liquid), (3, poison)]
-    return carry(g, att, made(name=name, type=ITEM_DRINKCON, weight=12, values=values, flags=list(flags or [])))
+    return carry(
+        g, att, made(name=name, type=ItemType.DRINK_CONTAINER, weight=12, values=values, flags=list(flags or []))
+    )
 
 
 def thirsty(g: GameWorld, att: Character, thirst: int = 10, hunger: int = 20, drunk: int = 0) -> None:
@@ -525,14 +518,14 @@ def wellspring(g: GameWorld, att: Character, drained_all: bool = True, deep: boo
 
 
 def bread(g: GameWorld, att: Character, food: int = 10, flags: list[ExtraFlag] | None = None, poison: int = 0,
-          type_: int = ITEM_FOOD, weight: int = 2) -> Object:  # fmt: skip
+          type_: ItemType = ItemType.FOOD, weight: int = 2) -> Object:  # fmt: skip
     """eat: food, so nourishing."""
     values = [(0, food), (1, 10), (2, 5), (3, poison), (6, 10)]
     return carry(g, att, made(name="bread", type=type_, weight=weight, values=values, flags=list(flags or [])))
 
 
 def wearable(g: GameWorld, att: Character, name: str, wear: WearFlag, flags: list[ExtraFlag] | None = None,
-             level: int = 0, type_: int = -1) -> Object:  # fmt: skip
+             level: int = 0, type_: ItemType | None = None) -> Object:  # fmt: skip
     """wear: something that goes there."""
 
     obj = make(g, made(name=name, type=type_, flags=list(flags or []), wear=[wear]))
@@ -576,7 +569,9 @@ def limbs_hurt(victim: Character, right_arm: int = 95) -> None:
     victim.limb_condition[3] = 95
 
 
-def token(g: GameWorld, att: Character, stat: int = APPLY_STR, flag: ExtraFlag | None = ExtraFlag.TOKEN) -> Object:
+def token(
+    g: GameWorld, att: Character, stat: Apply = Apply.STRENGTH, flag: ExtraFlag | None = ExtraFlag.TOKEN
+) -> Object:
     """... a token of this stat, flagged as asked."""
 
     obj = kit.holding(g, att, "token")
@@ -587,7 +582,7 @@ def token(g: GameWorld, att: Character, stat: int = APPLY_STR, flag: ExtraFlag |
     return obj
 
 
-def ring(g: GameWorld, att: Character, slots: list[ExtraFlag], stats: list[int] | None = None) -> Object:
+def ring(g: GameWorld, att: Character, slots: list[ExtraFlag], stats: list[Apply] | None = None) -> Object:
     """... a ring with slots so, and its affects at these locations."""
 
     obj = kit.holding(g, att, "ring")
@@ -642,7 +637,7 @@ def angler(g: GameWorld, att: Character, bait: int = 5, fresh: bool = True,
         room_set_flag(g, ARENA, RoomFlag.FISHFRESH, True)
     if planet is not None:
         room_set_flag(g, ARENA, planet, True)
-    pole = kit.wearing(g, att, "pole", WEAR_WIELD2, ITEM_FISHPOLE)
+    pole = kit.wearing(g, att, "pole", WearSlot.OFFHAND, ItemType.FISHING_POLE)
     pole.value[0] = bait
     kit.stock(g, [obj_vnum(v) for v in range(1000, 1016)])
     return pole
@@ -680,7 +675,7 @@ def cook(g: GameWorld, att: Character, ingredients: list[obj_vnum], stove: bool 
         kit.renumber(g, fire, obj_vnum(19093))
         obj_to_room(g, fire, ARENA)
     else:
-        kit.thing_here(g, "campfire", ITEM_CAMPFIRE)
+        kit.thing_here(g, "campfire", ItemType.CAMPFIRE)
     for vnum in ingredients:
         kit.carries_as(g, att, vnum, "ingredient")
     kit.stock(g, [obj_vnum(v) for v in _COOK_STOCK])
@@ -705,7 +700,7 @@ def tsuna(g: GameWorld, att: Character, style: int = 100) -> None:
     _skill(att, Skill.FIGHTING_ARTS, style)
     r = room_of(g, ARENA)
     if r is not None:
-        r.sector_type = SECT_WATER_SWIM
+        r.sector_type = Sector.SHALLOWS
     kit.stock(g, [obj_vnum(19056), obj_vnum(19057), obj_vnum(19058)])
 
 
@@ -744,14 +739,14 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
     return exit_
 
 
-def room_to(g: GameWorld, dir_: Direction, to: room_vnum, sect: int = -1) -> Room | None:
+def room_to(g: GameWorld, dir_: Direction, to: room_vnum, sect: Sector | None = None) -> Room | None:
     """... a room this way, of its own, stocked if it isn't there."""
     from dbat.entities.room_utils import room_of
 
     kit.room_stock(g, to)
     kit.exit_to(g, dir_, to)
     r = room_of(g, to)
-    if sect >= 0 and r is not None:
+    if sect is not None and r is not None:
         r.sector_type = sect
     return r
 
@@ -778,7 +773,7 @@ def dragging(att: Character, victim: Character) -> None:
     victim.dragged = att
 
 
-def thing_named(g: GameWorld, name: str, type_: int, values: list[tuple[int, int]] | None = None,
+def thing_named(g: GameWorld, name: str, type_: ItemType, values: list[tuple[int, int]] | None = None,
                 vnum: obj_vnum = obj_vnum(70)) -> Object:  # fmt: skip
     obj = kit.thing_here(g, name, type_, values)
     if vnum != obj_vnum(70):
@@ -786,7 +781,7 @@ def thing_named(g: GameWorld, name: str, type_: int, values: list[tuple[int, int
     return obj
 
 
-def _movement_seated_on(g: GameWorld, ch: Character, type_: int, position: Position = Position.SITTING,
+def _movement_seated_on(g: GameWorld, ch: Character, type_: ItemType, position: Position = Position.SITTING,
                         name: str = "seat") -> Object:  # fmt: skip
     """... sitting on a seat of this type."""
 
@@ -827,11 +822,12 @@ def ship_at(g: GameWorld, att: Character, vnum: obj_vnum, aboard: bool, in_space
     flags = (kit.cont_value(ContainerFlag.CLOSEABLE) | (kit.cont_value(ContainerFlag.CLOSED) if closed else 0)
              | (kit.cont_value(ContainerFlag.LOCKED) if locked else 0))  # fmt: skip
     kit.room_stock(g, room_vnum(81))
-    thing_named(g, "ship", ITEM_VEHICLE, [(VAL_PORTAL_DEST, 81), (VAL_CONTAINER_FLAGS, flags), (VAL_KEY_KEYCODE, 1)],
-                vnum)  # fmt: skip
+    thing_named(
+        g, "ship", ItemType.VEHICLE, [(VAL_PORTAL_DEST, 81), (VAL_CONTAINER_FLAGS, flags), (VAL_KEY_KEYCODE, 1)], vnum
+    )
     hatch = _obj(g, 70)
     hatch.name = "hatch"
-    hatch.type_flag = ITEM_HATCH
+    hatch.type_flag = ItemType.HATCH
     hatch.value[VAL_HATCH_DEST] = vnum.value
     hatch.value[VAL_HATCH_FLAGS] = flags
     hatch.value[VAL_KEY_KEYCODE] = 1
@@ -940,14 +936,14 @@ def one_of_a_kind(g: GameWorld, att: Character) -> Object:
     obj.in_room = None
     obj.name = "head"
     obj.short_description = "a bloody head"
-    obj.type_flag = ITEM_OTHER
+    obj.type_flag = ItemType.OTHER
     obj.wear_flags = obj.wear_flags.with_flag(WearFlag.TAKE, True)
     obj.add_unique_id()
     att.inventory.add(obj)
     return obj
 
 
-def typed(g: GameWorld, att: Character, type_: int) -> Object:
+def typed(g: GameWorld, att: Character, type_: ItemType) -> Object:
     """... a thing here of this type, for stat to show."""
     obj = kit.holding(g, att, "thing", type_)
     for i in range(12):

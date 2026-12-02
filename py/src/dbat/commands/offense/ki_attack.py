@@ -18,10 +18,9 @@ from dbat.consts import (
     TYPE_HIT,
     TYPE_SLASH,
     VAL_WEAPON_DAMTYPE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AffFlag,
     MobFlag,
+    WearSlot,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -226,7 +225,7 @@ def _hit_msgs(atk: ki_attack, where: int) -> act_msgs:
 
 def _holds_sword(g: GameWorld, ch: Character) -> bool:
     """A sword technique needs a sword: false, saying so, if ch isn't wielding one"""
-    weapon = ch.worn[WEAR_WIELD1]
+    weapon = ch.equipment[WearSlot.WIELD]
     if weapon is None:
         ch.send("You need to wield a sword to use this.\r\n")
         return False
@@ -527,7 +526,11 @@ def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_att
         return
     if (not tech_handle_arms(g, ch)) if attack.sword else (attack.needs_arms and not ch.limbs_usable(0)):
         return
-    if attack.needs_free_hand and ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None:
+    if (
+        attack.needs_free_hand
+        and ch.equipment[WearSlot.WIELD] is not None
+        and ch.equipment[WearSlot.OFFHAND] is not None
+    ):
         ch.send("Your hands are full!\r\n")
         return
     if not arg and ch.fighting is None:

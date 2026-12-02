@@ -9,13 +9,10 @@ from __future__ import annotations
 from dbat.consts import (
     BONUS_FIREPRONE,
     BONUS_FIREPROOF,
-    SECT_INSIDE,
-    SECT_UNDERWATER,
-    SECT_WATER_NOSWIM,
-    SECT_WATER_SWIM,
     AffFlag,
     FindFlag,
     Position,
+    Sector,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -223,7 +220,7 @@ def tech_impact_scenery(
 
     sect = room_sect(g, where)
 
-    if sect != SECT_INSIDE and (water_too or sect not in (SECT_UNDERWATER, SECT_WATER_SWIM, SECT_WATER_NOSWIM)):
+    if sect != Sector.INSIDE and (water_too or sect not in (Sector.UNDERWATER, Sector.SHALLOWS, Sector.WATER)):
         impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
         roll = rand_number(g, 1, 8)
         if roll != 2:
@@ -231,11 +228,11 @@ def tech_impact_scenery(
         elif rand_number(g, 1, 4) == 4 and room_get_geffect(g, where) == 0:
             room_set_geffect(g, where, lava)
             show(_OUTDOORS[1])
-    if sect == SECT_UNDERWATER:
+    if sect == Sector.UNDERWATER:
         show(_UNDERWATER[rand_number(g, 1, 3) - 1])
-    if sect in (SECT_WATER_SWIM, SECT_WATER_NOSWIM):
+    if sect in (Sector.SHALLOWS, Sector.WATER):
         show(_WATER[rand_number(g, 1, 3) - 1])
-    if sect == SECT_INSIDE:
+    if sect == Sector.INSIDE:
         impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
         show(_INSIDE[rand_number(g, 1, 8) - 1])
 

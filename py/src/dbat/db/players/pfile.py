@@ -21,7 +21,6 @@ from dbat.consts import (
     MAX_AFFECT,
     NUM_CLASSES,
     NUM_COLOR,
-    NUM_WEARS,
     PFDEF_AC,
     PFDEF_ACCURACY,
     PFDEF_ALIGNMENT,
@@ -76,17 +75,19 @@ from dbat.consts import (
     AdminFlag,
     AdminLevel,
     AffFlag,
+    Apply,
     PindexFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     Sex,
     Size,
+    WearSlot,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.index import get_ptable_by_name, save_player_index
 from dbat.db.players.script_vars import save_char_vars
-from dbat.entities import Character, Object
+from dbat.entities import Character
 from dbat.entities.affect import (
     affect_checked_specific,
     affect_is_loadable,
@@ -314,15 +315,16 @@ def read_affects(r: pfile_reader) -> None:
         if num != 0:
             bit = AffFlag.from_bit(n[4])  # a number past the affects isn't loaded
             kind = ability_by_id(num)  # one that is no skill or spell isn't either
+            apply = Apply.by_id(n[3])  # nor one whose location isn't
             af = affected_type(
                 type=kind,
                 duration=n[1],
                 modifier=n[2],
-                location=n[3],
+                location=apply if apply is not None else Apply.NONE,
                 bitvector=bit if bit is not None else AffFlag.DONTUSE,
-                specific=affect_checked_specific(n[3], n[5]),
+                specific=affect_checked_specific(apply, n[5]) if apply is not None else 0,
             )
-            if bit is not None and kind is not None and affect_is_loadable(af):
+            if bit is not None and kind is not None and apply is not None and affect_is_loadable(af):
                 r.ch.add_affect(af)
             else:
                 mud_log("SYSERR: {} has an impossible saved affect: {}", r.ch.display_name(), line)
@@ -395,8 +397,8 @@ def _write_Affs(w: pfile_writer, t: str) -> None:
     for saved in w.affects:
         if saved.type:
             w.out.write(
-                f"{saved.type.id:d} {saved.duration:d} {saved.modifier:d} {saved.location:d} {saved.bitvector.bit:d} "
-                f"{saved.specific:d}\n"
+                f"{saved.type.id:d} {saved.duration:d} {saved.modifier:d} {saved.location.id:d} "
+                f"{saved.bitvector.bit:d} {saved.specific:d}\n"
             )
     w.out.write("0 0 0 0 0 0\n")
 
@@ -948,9 +950,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
         save_account(d)
 
     # remove affects from eq and spells (from char_to_store)
-    char_eq: list[Object | None] = []
-    for i in range(NUM_WEARS):
-        char_eq.append(ch.equipment.unequip(i) if ch.worn[i] is not None else None)
+    char_eq = [(slot, ch.equipment.unequip(slot)) for slot in WearSlot if ch.equipment[slot] is not None]
 
     tmp_aff: list[affected_type] = []
     for i in range(MAX_AFFECT):
@@ -978,10 +978,8 @@ def save_char(g: GameWorld, ch: Character) -> None:
     for af in tmp_aff:
         if af.type:
             ch.add_affect(af)
-    for i in range(NUM_WEARS):
-        obj = char_eq[i]
-        if obj is not None:
-            ch.equipment.equip(obj, i)
+    for slot, obj in char_eq:
+        ch.equipment.equip(obj, slot)
 
     id_ = get_ptable_by_name(g, ch.display_name())
     if id_ < 0:

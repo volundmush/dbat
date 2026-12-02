@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-lazy from dbat.consts import PULSE_1SEC, WEAR_WIELD1, WEAR_WIELD2, AffFlag, BodyPart, MobFlag, PlayerFlag, act_to
+from dbat.consts import WearSlot
+lazy from dbat.consts import PULSE_1SEC, AffFlag, MobFlag, PlayerFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import LIMB_NAMES
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -24,14 +25,11 @@ __all__ = ["Body"]
 class Body:
     __slots__ = ()
 
-    def set_body_part(self: Character, where: int, on: bool) -> None:
-        part = BodyPart.from_bit(where)
-        if part is not None:
-            self.bodyparts = self.bodyparts.with_flag(part, on)
+    def set_body_part(self: Character, where: WearSlot, on: bool) -> None:
+        self.bodyparts = self.bodyparts.with_bit(where.id, on)
 
-    def has_body_part(self: Character, where: int) -> bool:
-        part = BodyPart.from_bit(where)
-        return part is not None and part in self.bodyparts
+    def has_body_part(self: Character, where: WearSlot) -> bool:
+        return self.bodyparts.has_bit(where.id)
 
     def has_genome(self: Character, i: int) -> bool:
         return self.genome[0] == i or self.genome[1] == i
@@ -153,7 +151,7 @@ class Body:
                     act_target(act_to.room),
                 )
                 set_flag(self, AffFlag.ENSNARED, False)
-            if self.worn[WEAR_WIELD1] and self.worn[WEAR_WIELD2]:
+            if self.equipment[WearSlot.WIELD] and self.equipment[WearSlot.OFFHAND]:
                 self.send("Your hands are full!\r\n")
                 return False
         elif type_ > 0 and not self._has_legs():

@@ -8,10 +8,10 @@ from __future__ import annotations
 from dbat.commands.movement import perform_move
 from dbat.commands.objects import perform_get_from_room
 from dbat.consts import (
-    ITEM_BED,
     AffFlag,
     Direction,
     ExtraFlag,
+    ItemType,
     MobFlag,
     PlayerFlag,
     Position,
@@ -108,7 +108,7 @@ def mobile_activity(g: GameWorld) -> None:
             if (
                 best_obj is not None
                 and ch.can_get_object(best_obj)
-                and best_obj.type_flag != ITEM_BED
+                and best_obj.type_flag != ItemType.BED
                 and not best_obj.posted_to
                 and not has_flag(best_obj, ExtraFlag.NOPICKUP)
             ):

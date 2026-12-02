@@ -1,51 +1,23 @@
-"""Generated from dbat/consts/assemblytypes.hpp by tools/gen_py_consts.py: don't edit."""
+"""The ways of putting things together."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-from dbat.name_table import name_table
+__all__ = ["AssemblyType"]
 
-__all__ = [
-    "ASSM_ASSEMBLE",
-    "ASSM_BAKE",
-    "ASSM_BREW",
-    "ASSM_CRAFT",
-    "ASSM_FLETCH",
-    "ASSM_FORGE",
-    "ASSM_KNIT",
-    "ASSM_MAKE",
-    "ASSM_MIX",
-    "ASSM_THATCH",
-    "ASSM_WEAVE",
-    "MAX_ASSM",
-    "AssemblyTypes",
-]
 
-ASSM_MAKE: Final = 0
-ASSM_BAKE: Final = 1
-ASSM_BREW: Final = 2
-ASSM_ASSEMBLE: Final = 3
-ASSM_CRAFT: Final = 4
-ASSM_FLETCH: Final = 5
-ASSM_KNIT: Final = 6
-ASSM_MIX: Final = 7
-ASSM_THATCH: Final = 8
-ASSM_WEAVE: Final = 9
-ASSM_FORGE: Final = 10
-MAX_ASSM: Final = 11
-AssemblyTypes: Final = name_table(
-    (
-        "Don't Use",
-        "Don't Use",
-        "build",
-        "Don't Use",
-        "Don't Use",
-        "Don't Use",
-        "Don't Use",
-        "Don't Use",
-        "Don't Use",
-        "Don't Use",
-        "Don't Use",
-    )
-)
+class AssemblyType(GameEnum):
+    """How a thing is put together. A member is `NAME = id, label`."""
+
+    MAKE = 0, "Don't Use"
+    BAKE = 1, "Don't Use"
+    BREW = 2, "build"
+    ASSEMBLE = 3, "Don't Use"
+    CRAFT = 4, "Don't Use"
+    FLETCH = 5, "Don't Use"
+    KNIT = 6, "Don't Use"
+    MIX = 7, "Don't Use"
+    THATCH = 8, "Don't Use"
+    WEAVE = 9, "Don't Use"
+    FORGE = 10, "Don't Use"

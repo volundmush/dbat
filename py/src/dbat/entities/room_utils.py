@@ -4,8 +4,8 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    SECT_INSIDE,
     Direction,
+    Sector,
 )
 from dbat.entities import Room, Zone
 from dbat.registry import id_list
@@ -45,9 +45,9 @@ def room_of(g: GameWorld, vnum: room_vnum | None) -> Room | None:
     return g.rooms.find(vnum) if vnum is not None else None
 
 
-def room_sect(g: GameWorld, room: room_vnum | None) -> int:
+def room_sect(g: GameWorld, room: room_vnum | None) -> Sector:
     r = room_of(g, room)
-    return r.sector_type if r is not None else SECT_INSIDE
+    return r.sector_type if r is not None else Sector.INSIDE
 
 
 def room_contents_slot(g: GameWorld, room: room_vnum | None) -> id_list | None:
@@ -111,7 +111,7 @@ def room_set_dir_option(g: GameWorld, room: room_vnum | None, d: Direction, v: r
         r.set_exit(d, v)
 
 
-def room_set_sector_type(g: GameWorld, room: room_vnum | None, v: int) -> None:
+def room_set_sector_type(g: GameWorld, room: room_vnum | None, v: Sector) -> None:
     r = room_of(g, room)
     if r is not None:
         r.sector_type = v

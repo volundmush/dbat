@@ -14,41 +14,29 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.objects import CmdWear
 from dbat.consts import (
-    APPLY_FEAT,
-    APPLY_LIFEMAX,
-    APPLY_REGEN,
-    APPLY_SKILL,
-    APPLY_TRAIN,
     BONUS_HEALER,
-    ITEM_ARMOR,
-    ITEM_POTION,
-    ITEM_WEAPON,
-    MATERIAL_FOOD,
-    MATERIAL_LIQUID,
-    MATERIAL_ORGANIC,
-    MATERIAL_PAPER,
     MAX_OBJ_AFFECT,
-    NUM_WEARS,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_5SEC,
     VAL_ALL_HEALTH,
-    VAL_ALL_MATERIAL,
     VAL_ARMOR_APPLYAC,
     VAL_WEAPON_DAMDICE,
     VAL_WEAPON_DAMSIZE,
-    WEAR_HEAD,
     AdminFlag,
     AdminLevel,
     AffFlag,
+    Apply,
     ExtraFlag,
     FindFlag,
+    ItemType,
+    Material,
     MobFlag,
     PlayerFlag,
     Position,
     RoomFlag,
+    WearSlot,
     act_to,
-    apply_types,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -58,7 +46,6 @@ from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.objects import obj_get_vnum, read_object
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_of
-from dbat.name_table import type_name
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, label_of
@@ -109,9 +96,11 @@ def _boost_obj(g: GameWorld, obj: Object, ch: Character) -> None:
 
     boost = min(level, 100) // 10 * 10
     obj.level = boost
-    obj.affected[0].location = 17
+    obj.affected[0].location = Apply.ARMOR
     obj.affected[0].modifier += boost * level
-    obj.affected[1].location = 1 if obj_get_vnum(g, obj) == obj_vnum(91) else 3  # pants
+    obj.affected[1].location = (  # pants
+        Apply.STRENGTH if obj_get_vnum(g, obj) == obj_vnum(91) else Apply.INTELLIGENCE
+    )
     obj.affected[1].modifier = boost // 20
 
 
@@ -497,10 +486,10 @@ class CmdRepair(Command):
 
         # and a fifth of the wear off everything worn
         repaired = False
-        for i in range(NUM_WEARS):
+        for i in WearSlot:
             if ch.is_npc():
                 break
-            obj = ch.worn[i]
+            obj = ch.equipment[i]
             if obj is None or obj.value[VAL_ALL_HEALTH] >= 100:
                 continue
             obj.value[VAL_ALL_HEALTH] = min(obj.value[VAL_ALL_HEALTH] + 20, 100)
@@ -1041,18 +1030,18 @@ def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
         aff = obj.affected[i]
         if not aff.modifier:
             continue
-        percent = aff.location in (APPLY_REGEN, APPLY_TRAIN, APPLY_LIFEMAX)
+        percent = aff.location in (Apply.REGENERATION, Apply.AUTO_TRAIN, Apply.LIFEFORCE)
         ch.send(
             "{} {:+d}{} to {}",
             "," if found else "",
             aff.modifier,
             "%" if percent else "",
-            type_name(apply_types, aff.location),
+            aff.location.label,
         )
         found = True
-        if aff.location == APPLY_FEAT:
+        if aff.location == Apply.FEAT:
             ch.send(" ({})", g.feat_list[aff.specific].name)
-        elif aff.location == APPLY_SKILL:
+        elif aff.location == Apply.SKILL:
             ch.send(" ({})", label_of(aff.specific))
     if not found:
         ch.send(" None")
@@ -1097,7 +1086,7 @@ class CmdAppraise(Command):
             ch.wait = PULSE_2SEC
             return
 
-        weapon = obj.type_flag == ITEM_WEAPON
+        weapon = obj.type_flag == ItemType.WEAPON
         displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj.level
         ch.send("{} is worth: {}\r\nMin Lvl: {:d}\r\n", obj.short_description, add_commas(obj.cost), displevel)
         if weapon:
@@ -1137,7 +1126,7 @@ class CmdDisguise(Command):
             return
         if not ch.knows_skill(Skill.DISGUISE):
             return
-        if ch.worn[WEAR_HEAD] is None:
+        if ch.equipment[WearSlot.HEAD] is None:
             ch.send("You can't disguise your identity without anything on your head.\r\n")
             return
         if ch.current_stamina() < ch.current_stamina() // 50:  # quirk: never so, as it's measured against itself
@@ -1316,7 +1305,7 @@ class CmdSwallow(UseBase):
     def use(self, item: Object, rest: str) -> None:
         ch = self.ch
         refusal = ""
-        if item.type_flag != ITEM_POTION:
+        if item.type_flag != ItemType.SENSU:
             refusal = "You can only swallow beans.\r\n"
         elif ch.race is Race.ANDROID:
             refusal = "You can't swallow beans, you are an android.\r\n"
@@ -1368,7 +1357,7 @@ class CmdWimpy(Command):
 
 def _comparable_worth(obj: Object) -> int:
     """What compare goes by, for the kinds of things it can compare"""
-    if obj.type_flag == ITEM_ARMOR:
+    if obj.type_flag == ItemType.ARMOR:
         return obj.value[VAL_ARMOR_APPLYAC]
     return (1 + obj.value[VAL_WEAPON_DAMSIZE]) * obj.value[VAL_WEAPON_DAMDICE]
 
@@ -1394,7 +1383,7 @@ class CmdCompare(Command):
         obj1, obj2 = nn(obj1), nn(obj2)
         if obj1 is obj2:
             msg = "You compare $p to itself.  It looks about the same."
-        elif obj1.type_flag != obj2.type_flag or obj1.type_flag not in (ITEM_ARMOR, ITEM_WEAPON):
+        elif obj1.type_flag != obj2.type_flag or obj1.type_flag not in (ItemType.ARMOR, ItemType.WEAPON):
             msg = "You can't compare $p and $P."
         else:
             value1, value2 = _comparable_worth(obj1), _comparable_worth(obj2)
@@ -1437,7 +1426,7 @@ def _unfixable(obj: Object) -> str:
         return "But it isn't even damaged!\r\n"
     if has_flag(obj, ExtraFlag.FORGED):
         return "That is fake, why bother fixing it?\r\n"
-    if obj.value[VAL_ALL_MATERIAL] in (MATERIAL_ORGANIC, MATERIAL_FOOD, MATERIAL_PAPER, MATERIAL_LIQUID):
+    if obj.material() in (Material.ORGANIC, Material.FOOD, Material.PAPER, Material.LIQUID):
         return "You can't repair that.\r\n"
     return ""
 

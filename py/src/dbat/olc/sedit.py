@@ -39,7 +39,6 @@ from dbat.consts import (
     CONTEXT_SEDIT_TYPE_MENU,
     LOG_BRF,
     LOG_CMP,
-    NUM_ITEM_TYPES,
     NUM_SHOP_FLAGS,
     NUM_TRADERS,
     SHOP_MSG_BUY,
@@ -50,9 +49,9 @@ from dbat.consts import (
     SHOP_MSG_NOITEM2,
     SHOP_MSG_SELL,
     AdminLevel,
+    ItemType,
     ShopFlag,
     TradeFlag,
-    item_types,
     shop_default_msgs,
 )
 from dbat.db.world.shops import save_shops
@@ -144,7 +143,7 @@ class shop_editor(olc_session):
         self.zone: Zone | None = None
         self.number = shop_vnum(0)  # set before the editor is shown
         self.shop = Shop(g)
-        self.new_type = 0  # the item type of the namelist being added
+        self.new_type = ItemType.UNDEFINED  # the item type of the namelist being added
         self.changed = False
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
@@ -224,7 +223,7 @@ class shop_editor(olc_session):
         write_to_output(g, d, "##              Type   Namelist\r\n\r\n")
         for i, t in enumerate(self.shop.type):
             write_to_output(
-                g, d, str_format("{:>2d} - @c{:>15}@n - @y{}@n\r\n", i, item_types[t.type], t.keywords or "<None>")
+                g, d, str_format("{:>2d} - @c{:>15}@n - @y{}@n\r\n", i, t.type.label, t.keywords or "<None>")
             )
         write_to_output(
             g, d, "\r\n@gA@n) Add a new entry.\r\n@gD@n) Delete an entry.\r\n@gQ@n) Quit\r\nEnter choice : "
@@ -268,9 +267,9 @@ class shop_editor(olc_session):
 
     def types_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        for i in range(NUM_ITEM_TYPES):
+        for i in ItemType:
             write_to_output(
-                g, d, str_format("@g{:>2d}@n) @c{:<20}@n  {}", i, item_types[i], "" if (i + 1) % 3 else "\r\n")
+                g, d, str_format("@g{:>2d}@n) @c{:<20}@n  {}", i.id, i.label, "" if (i.id + 1) % 3 else "\r\n")
             )
         write_to_output(g, d, "@nEnter choice : ")
         self.asking = _TYPE_MENU
@@ -416,7 +415,7 @@ class shop_editor(olc_session):
                 shop.func = index.func if index.func is not shop_keeper else None
                 index.func = shop_keeper
         elif a == _TYPE_MENU:
-            self.new_type = _limit(n, 0, NUM_ITEM_TYPES - 1)
+            self.new_type = nn(ItemType.by_id(_limit(n, 0, len(ItemType) - 1)))
             write_to_output(g, d, "Enter namelist (return for none) :-\r\n] ")
             self.asking = _NAMELIST
             return

@@ -4,9 +4,9 @@ inventories, and on and off characters; characters into and out of rooms."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ITEM_VEHICLE,
     VAL_CONTAINER_FLAGS,
     ContainerFlag,
+    ItemType,
 )
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.components import character_to_room, object_to_room
@@ -28,7 +28,7 @@ def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
 def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> Object | None:
     """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
     for _, i in g.objects.visit():
-        if i.type_flag == ITEM_VEHICLE and i.in_room is not None and obj_get_vnum(g, i) == vnum:
+        if i.type_flag == ItemType.VEHICLE and i.in_room is not None and obj_get_vnum(g, i) == vnum:
             return i
     return None
 

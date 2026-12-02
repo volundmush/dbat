@@ -21,16 +21,12 @@ from dbat.consts import (
     DISTFEA_WEIGHT,
     DRUNK,
     HUNGER,
-    NUM_WEARS,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PREFERENCE_WEAPON,
     SHOW_OBJ_SHORT,
     THIRST,
-    WEAR_EYE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AdminLevel,
     AffFlag,
     ExtraFlag,
@@ -39,9 +35,9 @@ from dbat.consts import (
     Position,
     PrefFlag,
     Sex,
+    WearSlot,
     aura_types,
     song_types,
-    wear_where,
 )
 from dbat.db.etc.mail_file import has_mail
 from dbat.entities import Character
@@ -768,7 +764,7 @@ def _info_status(g: GameWorld, ch: Character) -> None:
     if feature == DISTFEA_WEIGHT:
         ch.send("         Your weight is your most distinctive feature.\r\n")
 
-    scouter = ch.worn[WEAR_EYE]
+    scouter = ch.equipment[WearSlot.EYE]
     if scouter is not None:
         if scouter.scoutfreq == 0:
             scouter.scoutfreq = 1
@@ -1126,23 +1122,25 @@ class CmdEquipment(Command):
     def execute(self) -> None:
         g, ch = self.g, self.ch
         ch.send("        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
-        for i in range(1, NUM_WEARS):
-            obj = ch.worn[i]
-            wielded = i in (WEAR_WIELD1, WEAR_WIELD2)
+        for i in WearSlot:
+            if i is WearSlot.LIGHT:
+                continue
+            obj = ch.equipment[i]
+            wielded = i in (WearSlot.WIELD, WearSlot.OFFHAND)
 
             if obj is None:
-                if ch.has_body_part(i) and (i != WEAR_WIELD2 or not has_flag(ch, PlayerFlag.THANDW)):
-                    ch.send("{}@wNothing.@n\r\n", wear_where[i])
+                if ch.has_body_part(i) and (i != WearSlot.OFFHAND or not has_flag(ch, PlayerFlag.THANDW)):
+                    ch.send("{}@wNothing.@n\r\n", i.shown)
                 continue
             if not ch.can_see_object(obj):
-                ch.send("{}", wear_where[i])
+                ch.send("{}", i.shown)
                 ch.send("Something.\r\n")
                 continue
             if wielded and has_flag(ch, PlayerFlag.THANDW):
                 ch.send("@c<@CWielded by B. Hands@c>@n ")
                 show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
                 continue
-            ch.send("{}", wear_where[i])
+            ch.send("{}", i.shown)
             show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
             if not has_flag(obj, ExtraFlag.SHEATH):
                 continue

@@ -7,8 +7,25 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 from dbat.commands.base import Command
-from dbat.consts import AdminLevel, AffFlag, Direction, Position, Sex, Size
+from dbat.consts import (
+    AdminLevel,
+    AffFlag,
+    Apply,
+    AssemblyType,
+    Direction,
+    ItemType,
+    Liquid,
+    Material,
+    Position,
+    Sector,
+    Sex,
+    Size,
+    WeaponType,
+    WearSlot,
+    WieldEase,
+)
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
+from dbat.game_enum import GameEnum
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
@@ -123,8 +140,8 @@ def char_set_eavesdir(ch: Character, v: int) -> None:
     ch.eavesdir = Direction.by_id(v)
 
 
-def char_get_equipment(ch: Character, i: int) -> Object | None:
-    return ch.worn[i]
+def char_get_equipment(ch: Character, i: WearSlot) -> Object | None:
+    return ch.equipment[i]
 
 
 def char_set_arenawatch(ch: Character, v: int) -> None:
@@ -171,7 +188,7 @@ def obj_set_level(obj: ObjectTemplate, v: int) -> None:
     obj.level = v
 
 
-def obj_set_type_flag(obj: ObjectTemplate, v: int) -> None:
+def obj_set_type_flag(obj: ObjectTemplate, v: ItemType) -> None:
     obj.type_flag = v
 
 
@@ -215,7 +232,7 @@ def obj_set_short_description(obj: ObjectTemplate, v: str) -> None:
     obj.short_description = v
 
 
-def room_set_sector_type(room: Room, v: int) -> None:
+def room_set_sector_type(room: Room, v: Sector) -> None:
     room.sector_type = v
 
 
@@ -300,7 +317,7 @@ def obj_from_char(g: GameWorld, object_: Object | None) -> None:
     object_.leave()
 
 
-def equip_char(g: GameWorld, ch: Character, obj: Object, pos: int) -> None:
+def equip_char(g: GameWorld, ch: Character, obj: Object, pos: WearSlot) -> None:
     ch.equipment.equip(obj, pos)
 
 
@@ -425,7 +442,7 @@ def char_get_name(ch: MobTemplate) -> str:
     return ch.display_name()
 
 
-def char_body_set(ch: Character, where: int, on: bool) -> None:
+def char_body_set(ch: Character, where: WearSlot, on: bool) -> None:
     ch.set_body_part(where, on)
 
 
@@ -872,6 +889,87 @@ SCENE_CONSTANTS.update(
         "NUM_POSITIONS": len(Position),
         "NUM_SEX": len(Sex),
         "NUM_SIZES": len(Size),
+    }
+)
+
+# The C++ names that aren't their family's prefix and the member's name
+_C_NAMES: dict[type[GameEnum], tuple[str, dict[str, str]]] = {
+    Sector: ("SECT", {"SHALLOWS": "WATER_SWIM", "WATER": "WATER_NOSWIM"}),
+    ItemType: (
+        "ITEM",
+        {
+            "FIRE_WEAPON": "FIREWEAPON",
+            "SENSU": "POTION",
+            "DRINK_CONTAINER": "DRINKCON",
+            "FISHING_POLE": "FISHPOLE",
+            "FISH_BAIT": "FISHBAIT",
+        },
+    ),
+    WearSlot: (
+        "WEAR",
+        {
+            "LIGHT": "UNUSED0",
+            "FINGER_RIGHT": "FINGER_R",
+            "FINGER_LEFT": "FINGER_L",
+            "SHIELD": "UNUSED1",
+            "WRIST_RIGHT": "WRIST_R",
+            "WRIST_LEFT": "WRIST_L",
+            "WIELD": "WIELD1",
+            "OFFHAND": "WIELD2",
+            "EAR_RIGHT": "EAR_R",
+            "EAR_LEFT": "EAR_L",
+            "SHOULDERS": "SH",
+        },
+    ),
+    Apply: (
+        "APPLY",
+        {
+            "STRENGTH": "STR",
+            "AGILITY": "DEX",
+            "INTELLIGENCE": "INT",
+            "WISDOM": "WIS",
+            "CONSTITUTION": "CON",
+            "SPEED": "CHA",
+            "MAX_KI": "MANA",
+            "MAX_POWERLEVEL": "HIT",
+            "MAX_STAMINA": "MOVE",
+            "ARMOR": "AC",
+            "FISHING": "ACCURACY",
+            "REGENERATION": "REGEN",
+            "AUTO_TRAIN": "TRAIN",
+            "LIFEFORCE": "LIFEMAX",
+            "ALL_SAVES": "ALLSAVES",
+        },
+    ),
+    Material: ("MATERIAL", {}),
+    Liquid: (
+        "LIQ",
+        {
+            "DARK_ALE": "DARKALE",
+            "FIREBREATHER": "FIREBRT",
+            "LOCAL_SPECIALITY": "LOCALSPC",
+            "JUICE": "SLIME",
+            "COFFEE": "COFFE",
+            "SALT_WATER": "SALTWATER",
+            "CLEAR_WATER": "CLEARWATER",
+        },
+    ),
+    WeaponType: ("WEAPON_TYPE", {}),
+    AssemblyType: ("ASSM", {}),
+    WieldEase: ("WIELD", {}),
+}
+for _family, (_prefix, _others) in _C_NAMES.items():
+    SCENE_CONSTANTS.update({f"{_prefix}_{_others.get(m.name, m.name)}": m.id for m in _family})
+SCENE_CONSTANTS.update(
+    {
+        "NUM_ROOM_SECTORS": len(Sector),
+        "NUM_ITEM_TYPES": len(ItemType),
+        "NUM_WEARS": len(WearSlot),
+        "NUM_APPLIES": len(Apply),
+        "NUM_MATERIALS": len(Material),
+        "NUM_LIQ_TYPES": len(Liquid),
+        "MAX_ASSM": len(AssemblyType),
+        "MAX_WEAPON_TYPES": len(WeaponType) - 1,
     }
 )
 

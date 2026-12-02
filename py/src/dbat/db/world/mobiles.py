@@ -29,6 +29,7 @@ from dbat.consts import (
     SL_MOB,
     AdminLevel,
     AffFlag,
+    Apply,
     MobFlag,
     Position,
     Sex,
@@ -80,11 +81,14 @@ def _affect(g: GameWorld, mob: Character, value: str, number: int) -> None:
     scan_ints(value, n)
     if n[0] <= 0:
         return
-    af = affected_type(type=ability_by_id(n[0]), duration=n[1], modifier=n[2], location=n[3])
+    apply = Apply.by_id(n[3])  # a location there isn't, isn't either
+    af = affected_type(type=ability_by_id(n[0]), duration=n[1], modifier=n[2])
+    if apply is not None:
+        af.location = apply
+        af.specific = affect_checked_specific(apply, n[5])
     bit = AffFlag.from_bit(n[4])  # a number past the affects isn't loaded
     af.bitvector = bit if bit is not None else AffFlag.DONTUSE
-    af.specific = affect_checked_specific(n[3], n[5])
-    if bit is not None and affect_is_loadable(af):
+    if bit is not None and apply is not None and affect_is_loadable(af):
         mob.add_affect(af)
     else:
         mud_log("SYSERR: mob {} has an impossible affect: {}", mob.display_name(), value)

@@ -13,7 +13,6 @@ from dbat.consts import (
     CON_PLAYING,
     LOG_BRF,
     LOG_NRM,
-    NUM_WEARS,
     AdminFlag,
     AdminLevel,
     AffFlag,
@@ -21,6 +20,7 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     RoomFlag,
+    WearSlot,
     ZoneFlag,
     act_to,
 )
@@ -570,8 +570,8 @@ class CmdPurge(Command):
                 delete_inv_backup(tch)
                 while inventory := tch.carrying:
                     nn(first_obj(g, inventory)).extract()
-                for i in range(NUM_WEARS):
-                    worn = tch.worn[i]
+                for i in WearSlot:
+                    worn = tch.equipment[i]
                     if worn is not None:
                         worn.extract()
                 tch.extract()

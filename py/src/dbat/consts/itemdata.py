@@ -6,49 +6,11 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
+from dbat.game_enum import GameEnum
 
 __all__ = [
-    "ITEM_ARMOR",
-    "ITEM_BED",
-    "ITEM_BOARD",
-    "ITEM_BOAT",
-    "ITEM_CAMPFIRE",
-    "ITEM_CHAIR",
-    "ITEM_CONTAINER",
-    "ITEM_CONTROL",
-    "ITEM_DRINKCON",
-    "ITEM_FIREWEAPON",
-    "ITEM_FISHBAIT",
-    "ITEM_FISHPOLE",
-    "ITEM_FOOD",
-    "ITEM_FOUNTAIN",
-    "ITEM_HATCH",
-    "ITEM_KEY",
-    "ITEM_LIGHT",
-    "ITEM_MONEY",
-    "ITEM_NOTE",
-    "ITEM_OTHER",
-    "ITEM_PEN",
-    "ITEM_PLANT",
-    "ITEM_PORTAL",
-    "ITEM_POTION",
-    "ITEM_SCROLL",
-    "ITEM_SPELLBOOK",
-    "ITEM_STAFF",
-    "ITEM_TRAP",
-    "ITEM_TRASH",
-    "ITEM_TREASURE",
-    "ITEM_VEHICLE",
-    "ITEM_WAND",
-    "ITEM_WEAPON",
-    "ITEM_WINDOW",
-    "ITEM_WORN",
-    "ITEM_YUM",
     "NUM_FULLNESS",
-    "NUM_ITEM_TYPES",
     "NUM_OBJ_VAL_POSITIONS",
-    "NUM_WEARS",
     "VAL_ALL_HEALTH",
     "VAL_ALL_MATERIAL",
     "VAL_ALL_MAXHEALTH",
@@ -303,105 +265,13 @@ __all__ = [
     "VAL_WORN_UNUSED3",
     "VAL_WORN_UNUSED4",
     "VAL_WORN_UNUSED7",
-    "WEAR_ABOUT",
-    "WEAR_ARMS",
-    "WEAR_BACKPACK",
-    "WEAR_BODY",
-    "WEAR_EAR_L",
-    "WEAR_EAR_R",
-    "WEAR_EYE",
-    "WEAR_FEET",
-    "WEAR_FINGER_L",
-    "WEAR_FINGER_R",
-    "WEAR_HANDS",
-    "WEAR_HEAD",
-    "WEAR_LEGS",
-    "WEAR_NECK_1",
-    "WEAR_NECK_2",
-    "WEAR_SH",
-    "WEAR_UNUSED0",
-    "WEAR_UNUSED1",
-    "WEAR_WAIST",
-    "WEAR_WIELD1",
-    "WEAR_WIELD2",
-    "WEAR_WRIST_L",
-    "WEAR_WRIST_R",
     "BodyPart",
     "ContainerFlag",
     "ExtraFlag",
+    "ItemType",
     "WearFlag",
-    "color_liquid",
-    "drink_aff",
-    "drinknames",
-    "drinks",
-    "item_types",
-    "material_names",
-    "wear_where",
+    "WearSlot",
 ]
-
-WEAR_UNUSED0: Final = 0
-WEAR_FINGER_R: Final = 1
-WEAR_FINGER_L: Final = 2
-WEAR_NECK_1: Final = 3
-WEAR_NECK_2: Final = 4
-WEAR_BODY: Final = 5
-WEAR_HEAD: Final = 6
-WEAR_LEGS: Final = 7
-WEAR_FEET: Final = 8
-WEAR_HANDS: Final = 9
-WEAR_ARMS: Final = 10
-WEAR_UNUSED1: Final = 11
-WEAR_ABOUT: Final = 12
-WEAR_WAIST: Final = 13
-WEAR_WRIST_R: Final = 14
-WEAR_WRIST_L: Final = 15
-WEAR_WIELD1: Final = 16
-WEAR_WIELD2: Final = 17
-WEAR_BACKPACK: Final = 18
-WEAR_EAR_R: Final = 19
-WEAR_EAR_L: Final = 20
-WEAR_SH: Final = 21
-WEAR_EYE: Final = 22
-NUM_WEARS: Final = 23
-
-
-ITEM_LIGHT: Final = 1
-ITEM_SCROLL: Final = 2
-ITEM_WAND: Final = 3
-ITEM_STAFF: Final = 4
-ITEM_WEAPON: Final = 5
-ITEM_FIREWEAPON: Final = 6
-ITEM_CAMPFIRE: Final = 7
-ITEM_TREASURE: Final = 8
-ITEM_ARMOR: Final = 9
-ITEM_POTION: Final = 10
-ITEM_WORN: Final = 11
-ITEM_OTHER: Final = 12
-ITEM_TRASH: Final = 13
-ITEM_TRAP: Final = 14
-ITEM_CONTAINER: Final = 15
-ITEM_NOTE: Final = 16
-ITEM_DRINKCON: Final = 17
-ITEM_KEY: Final = 18
-ITEM_FOOD: Final = 19
-ITEM_MONEY: Final = 20
-ITEM_PEN: Final = 21
-ITEM_BOAT: Final = 22
-ITEM_FOUNTAIN: Final = 23
-ITEM_VEHICLE: Final = 24
-ITEM_HATCH: Final = 25
-ITEM_WINDOW: Final = 26
-ITEM_CONTROL: Final = 27
-ITEM_PORTAL: Final = 28
-ITEM_SPELLBOOK: Final = 29
-ITEM_BOARD: Final = 30
-ITEM_CHAIR: Final = 31
-ITEM_BED: Final = 32
-ITEM_YUM: Final = 33
-ITEM_PLANT: Final = 34
-ITEM_FISHPOLE: Final = 35
-ITEM_FISHBAIT: Final = 36
-NUM_ITEM_TYPES: Final = 37
 
 
 NUM_OBJ_VAL_POSITIONS: Final = 16
@@ -660,203 +530,6 @@ VAL_MAXMATURE: Final = 3
 VAL_WATERLEVEL: Final = 6
 VAL_SOILQ: Final = 8
 NUM_FULLNESS: Final = 5
-wear_where: Final = name_table(
-    (
-        "@c<@CUsed Somewhere     @c>@n ",
-        "@c<@CWorn On Finger     @c>@n ",
-        "@c<@CWorn On Finger     @c>@n ",
-        "@c<@CWorn Around Neck   @c>@n ",
-        "@c<@CWorn Around Neck   @c>@n ",
-        "@c<@CWorn On Body       @c>@n ",
-        "@c<@CWorn On Head       @c>@n ",
-        "@c<@CWorn On Legs       @c>@n ",
-        "@c<@CWorn On Feet       @c>@n ",
-        "@c<@CWorn On Hands      @c>@n ",
-        "@c<@CWorn On Arms       @c>@n ",
-        "@c<@CWorn Somewhere     @c>@n ",
-        "@c<@CWorn About Body    @c>@n ",
-        "@c<@CWorn About Waist   @c>@n ",
-        "@c<@CWorn Around Wrist  @c>@n ",
-        "@c<@CWorn Around Wrist  @c>@n ",
-        "@c<@CWielded            @c>@n ",
-        "@c<@COffhand            @c>@n ",
-        "@c<@CWorn On Back       @c>@n ",
-        "@c<@CWorn In Ear        @c>@n ",
-        "@c<@CWorn In Ear        @c>@n ",
-        "@c<@CWorn On Shoulders  @c>@n ",
-        "@c<@CWorn On Eye        @c>@n ",
-    )
-)
-item_types: Final = name_table(
-    (
-        "UNDEFINED",
-        "LIGHT",
-        "SCROLL",
-        "WAND",
-        "STAFF",
-        "WEAPON",
-        "FIRE WEAPON",
-        "CAMPFIRE",
-        "TREASURE",
-        "ARMOR",
-        "SENSU",
-        "WORN",
-        "OTHER",
-        "TRASH",
-        "TRAP",
-        "CONTAINER",
-        "NOTE",
-        "LIQCONTAINER",
-        "KEY",
-        "FOOD",
-        "MONEY",
-        "PEN",
-        "BOAT",
-        "FOUNTAIN",
-        "VEHICLE",
-        "HATCH",
-        "WINDOW",
-        "CONTROL",
-        "PORTAL",
-        "SPELLBOOK",
-        "BOARD",
-        "CHAIR",
-        "BED",
-        "YUM",
-        "PLANT",
-        "FISHINGPOLE",
-        "FISHBAIT",
-    )
-)
-drinks: Final = name_table(
-    (
-        "water",
-        "beer",
-        "wine",
-        "ale",
-        "dark ale",
-        "whisky",
-        "lemonade",
-        "firebreather",
-        "local speciality",
-        "juice",
-        "milk",
-        "tea",
-        "coffee",
-        "blood",
-        "salt water",
-        "clear water",
-    )
-)
-drinknames: Final = name_table(
-    (
-        "water",
-        "beer",
-        "wine",
-        "ale",
-        "ale",
-        "whisky",
-        "lemonade",
-        "firebreather",
-        "local",
-        "juice",
-        "milk",
-        "tea",
-        "coffee",
-        "blood",
-        "salt",
-        "water",
-    )
-)
-color_liquid: Final = name_table(
-    (
-        "clear",
-        "brown",
-        "clear",
-        "brown",
-        "dark",
-        "golden",
-        "red",
-        "green",
-        "brown",
-        "light green",
-        "white",
-        "brown",
-        "black",
-        "red",
-        "clear",
-        "crystal clear",
-    )
-)
-drink_aff: Final = (
-    (0, 0, 5),
-    (3, 1, 1),
-    (3, 1, 1),
-    (3, 0, 2),
-    (4, 0, 2),
-    (6, 0, 0),
-    (0, 0, 4),
-    (6, 0, 0),
-    (0, 0, 3),
-    (0, 0, 4),
-    (0, 1, 3),
-    (0, 0, 3),
-    (0, 0, 3),
-    (0, 0, 2),
-    (0, 0, 1),
-    (0, 0, 8),
-)
-material_names: Final = name_table(
-    (
-        "bone",
-        "ceramic",
-        "copper",
-        "diamond",
-        "gold",
-        "iron",
-        "leather",
-        "mithril",
-        "obsidian",
-        "steel",
-        "stone",
-        "silver",
-        "wood",
-        "glass",
-        "organic material",
-        "currency",
-        "paper",
-        "cotton",
-        "satin",
-        "silk",
-        "burlap",
-        "velvet",
-        "platinum",
-        "adamantine",
-        "wool",
-        "onyx",
-        "ivory",
-        "brass",
-        "marble",
-        "bronze",
-        "kachin",
-        "ruby",
-        "sapphire",
-        "emerald",
-        "gemstone",
-        "granite",
-        "energy",
-        "hemp",
-        "crystal",
-        "earth",
-        "liquid",
-        "cloth",
-        "metal",
-        "wax",
-        "other",
-        "food material",
-        "oil",
-    )
-)
 
 
 class BodyPart(GameFlag):
@@ -1018,3 +691,79 @@ class ContainerFlag(GameFlag):
     PICKPROOF = 1, "PICKPROOF", "Container is pickproof"
     CLOSED = 2, "CLOSED", "Container is closed"
     LOCKED = 3, "LOCKED", "Container is locked"
+
+
+class ItemType(GameEnum):
+    """What an object is, which says what its values mean. A member is `NAME = id, label`."""
+
+    UNDEFINED = 0, "UNDEFINED"
+    LIGHT = 1, "LIGHT"
+    SCROLL = 2, "SCROLL"
+    WAND = 3, "WAND"
+    STAFF = 4, "STAFF"
+    WEAPON = 5, "WEAPON"
+    FIRE_WEAPON = 6, "FIRE WEAPON"
+    CAMPFIRE = 7, "CAMPFIRE"
+    TREASURE = 8, "TREASURE"
+    ARMOR = 9, "ARMOR"
+    SENSU = 10, "SENSU"
+    WORN = 11, "WORN"
+    OTHER = 12, "OTHER"
+    TRASH = 13, "TRASH"
+    TRAP = 14, "TRAP"
+    CONTAINER = 15, "CONTAINER"
+    NOTE = 16, "NOTE"
+    DRINK_CONTAINER = 17, "LIQCONTAINER"
+    KEY = 18, "KEY"
+    FOOD = 19, "FOOD"
+    MONEY = 20, "MONEY"
+    PEN = 21, "PEN"
+    BOAT = 22, "BOAT"
+    FOUNTAIN = 23, "FOUNTAIN"
+    VEHICLE = 24, "VEHICLE"
+    HATCH = 25, "HATCH"
+    WINDOW = 26, "WINDOW"
+    CONTROL = 27, "CONTROL"
+    PORTAL = 28, "PORTAL"
+    SPELLBOOK = 29, "SPELLBOOK"
+    BOARD = 30, "BOARD"
+    CHAIR = 31, "CHAIR"
+    BED = 32, "BED"
+    YUM = 33, "YUM"
+    PLANT = 34, "PLANT"
+    FISHING_POLE = 35, "FISHINGPOLE"
+    FISH_BAIT = 36, "FISHBAIT"
+
+
+class WearSlot(GameEnum):
+    """Where a thing is worn. A member is `NAME = id, label, shown`: shown is the column
+    before it in a list of equipment."""
+
+    shown: str
+
+    def __init__(self, id: int, label: str, shown: str) -> None:
+        self.shown = shown
+
+    LIGHT = 0, "Used as light", "@c<@CUsed Somewhere     @c>@n "
+    FINGER_RIGHT = 1, "Worn on right finger", "@c<@CWorn On Finger     @c>@n "
+    FINGER_LEFT = 2, "Worn on left finger", "@c<@CWorn On Finger     @c>@n "
+    NECK_1 = 3, "First worn around Neck", "@c<@CWorn Around Neck   @c>@n "
+    NECK_2 = 4, "Second worn around Neck", "@c<@CWorn Around Neck   @c>@n "
+    BODY = 5, "Worn on body", "@c<@CWorn On Body       @c>@n "
+    HEAD = 6, "Worn on head", "@c<@CWorn On Head       @c>@n "
+    LEGS = 7, "Worn on legs", "@c<@CWorn On Legs       @c>@n "
+    FEET = 8, "Worn on feet", "@c<@CWorn On Feet       @c>@n "
+    HANDS = 9, "Worn on hands", "@c<@CWorn On Hands      @c>@n "
+    ARMS = 10, "Worn on arms", "@c<@CWorn On Arms       @c>@n "
+    SHIELD = 11, "Worn as shield", "@c<@CWorn Somewhere     @c>@n "
+    ABOUT = 12, "Worn about body", "@c<@CWorn About Body    @c>@n "
+    WAIST = 13, "Worn around waist", "@c<@CWorn About Waist   @c>@n "
+    WRIST_RIGHT = 14, "Worn around right wrist", "@c<@CWorn Around Wrist  @c>@n "
+    WRIST_LEFT = 15, "Worn around left wrist", "@c<@CWorn Around Wrist  @c>@n "
+    WIELD = 16, "Wielded", "@c<@CWielded            @c>@n "
+    OFFHAND = 17, "Held", "@c<@COffhand            @c>@n "
+    BACKPACK = 18, "Worn on back", "@c<@CWorn On Back       @c>@n "
+    EAR_RIGHT = 19, "Worn in ear", "@c<@CWorn In Ear        @c>@n "
+    EAR_LEFT = 20, "Worn in ear", "@c<@CWorn In Ear        @c>@n "
+    SHOULDERS = 21, "Worn on shoulders", "@c<@CWorn On Shoulders  @c>@n "
+    EYE = 22, "Worn on eye", "@c<@CWorn On Eye        @c>@n "

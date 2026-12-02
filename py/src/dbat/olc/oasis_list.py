@@ -12,7 +12,6 @@ from dbat.consts import (
     OBJ_TRIGGER,
     WLD_TRIGGER,
     Direction,
-    item_types,
 )
 from dbat.dg.wizard import type_names
 from dbat.entities import Character, Zone, room_utils
@@ -193,7 +192,7 @@ def list_objects(g: GameWorld, ch: Character, range_: _listing) -> None:
             continue
         obj = nn(obj_proto_of(g, i))
         counter += 1
-        ch.send("@g{:>4d}@n) [@g{:<5d}@n] @[2]{} @y[{}]@n{}\r\n", counter, i, printf_width(obj.short_description, count_color_chars(obj.short_description) + 44, True), item_types[obj.type_flag], " [TRIG]" if obj.proto_script else "")  # fmt: skip
+        ch.send("@g{:>4d}@n) [@g{:<5d}@n] @[2]{} @y[{}]@n{}\r\n", counter, i, printf_width(obj.short_description, count_color_chars(obj.short_description) + 44, True), obj.type_flag.label, " [TRIG]" if obj.proto_script else "")  # fmt: skip
     if counter == 0:
         ch.send("None found.\r\n")
 

@@ -7,12 +7,45 @@ from pathlib import Path
 
 import pytest
 
-from dbat.consts import AdminLevel, Direction, Position, SearchResult, Sex, Size
+from dbat.consts import (
+    AdminLevel,
+    Apply,
+    AssemblyType,
+    BodyPart,
+    Direction,
+    ItemType,
+    Liquid,
+    Material,
+    Position,
+    SearchResult,
+    Sector,
+    Sex,
+    Size,
+    WeaponType,
+    WearSlot,
+    WieldEase,
+)
 from dbat.game_enum import GameEnum, OrderedEnum, member_or
 from dbat.util.stringutils import search_block
 
 FROZEN = json.loads((Path(__file__).parent / "reference" / "enums.json").read_text())
-FAMILIES: list[type[GameEnum]] = [Direction, SearchResult, Position, Sex, Size]
+FAMILIES: list[type[GameEnum]] = [
+    Direction,
+    SearchResult,
+    Position,
+    Sex,
+    Size,
+    Sector,
+    ItemType,
+    WearSlot,
+    Apply,
+    Material,
+    Liquid,
+    WeaponType,
+    AssemblyType,
+    WieldEase,
+]
+_OLD_LABEL: dict[str, str] = {"WearSlot": "shown"}  # what the C++'s table was, where it isn't the label
 
 
 class _Rank(OrderedEnum):
@@ -23,9 +56,10 @@ class _Rank(OrderedEnum):
 @pytest.mark.parametrize("family", FAMILIES, ids=lambda f: f.__name__)
 def test_each_member_has_its_old_number_and_label(family: type[GameEnum]) -> None:
     was = FROZEN[family.__name__]
-    assert {m.name: m.id for m in family} == was["members"]
+    new = {"UNDEFINED": 0} if family is ItemType else {}  # the one without a C++ name
+    assert {m.name: m.id for m in family} == was["members"] | new
     if was["labels"] is not None:
-        assert [family.label_of(i) for i in range(len(was["labels"]))] == was["labels"]
+        assert [getattr(m, _OLD_LABEL.get(family.__name__, "label")) for m in family] == was["labels"]
     for m in family:
         assert family.by_id(m.id) is m
     assert family.by_id(99999) is None
@@ -79,3 +113,17 @@ def test_a_files_number_without_a_member_is_the_fallback() -> None:
     assert member_or(Size, 3, Size.MEDIUM, "x") is Size.SMALL
     assert member_or(Size, 77, Size.MEDIUM, "x") is Size.MEDIUM
     assert member_or(AdminLevel, -1, AdminLevel.MORTAL, "x") is AdminLevel.MORTAL
+
+
+def test_liquids() -> None:
+    """drinknames, color_liquid and drink_aff, as they were."""
+    words = "water beer wine ale ale whisky lemonade firebreather local juice milk tea coffee blood salt water"
+    assert " ".join(q.word for q in Liquid) == words
+    colors = "clear|brown|clear|brown|dark|golden|red|green|brown|light green|white|brown|black|red|clear|crystal clear"
+    assert "|".join(q.color for q in Liquid) == colors
+    effects = "005 311 311 302 402 600 004 600 003 004 013 003 003 002 001 008"
+    assert " ".join(f"{q.drunk}{q.hunger}{q.thirst}" for q in Liquid) == effects
+
+
+def test_wear_slots_are_the_body_parts() -> None:
+    assert [(s.id, s.label) for s in WearSlot] == [(p.bit, BodyPart.labels()[p.bit]) for p in BodyPart]

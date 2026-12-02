@@ -13,29 +13,7 @@ from dbat.consts import (
     DISTFEA_HEIGHT,
     DISTFEA_SKIN,
     DISTFEA_WEIGHT,
-    ITEM_BOARD,
-    ITEM_CONTAINER,
-    ITEM_CONTROL,
-    ITEM_DRINKCON,
-    ITEM_FOOD,
-    ITEM_HATCH,
-    ITEM_LIGHT,
-    ITEM_NOTE,
-    ITEM_PLANT,
-    ITEM_SCROLL,
-    ITEM_SPELLBOOK,
-    ITEM_VEHICLE,
-    ITEM_WEAPON,
-    ITEM_WINDOW,
-    MATERIAL_GLASS,
-    MATERIAL_METAL,
-    MATERIAL_MITHRIL,
-    MATERIAL_STEEL,
-    MATERIAL_STONE,
-    MATERIAL_WOOD,
     MAX_SPELLS,
-    NUM_WEARS,
-    SECT_DESERT,
     SHOW_OBJ_ACTION,
     SHOW_OBJ_LONG,
     SHOW_OBJ_SHORT,
@@ -47,7 +25,6 @@ from dbat.consts import (
     TYPE_SLASH,
     TYPE_STAB,
     VAL_ALL_HEALTH,
-    VAL_ALL_MATERIAL,
     VAL_ALL_MAXHEALTH,
     VAL_CORPSE_HEAD,
     VAL_CORPSE_LARM,
@@ -60,8 +37,6 @@ from dbat.consts import (
     VAL_SCROLL_SPELL1,
     VAL_WATERLEVEL,
     VAL_WEAPON_DAMTYPE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AdminFlag,
     AdminLevel,
     AffFlag,
@@ -69,22 +44,23 @@ from dbat.consts import (
     Direction,
     ExtraFlag,
     FHA_types,
+    ItemType,
+    Material,
     MobFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
     Sex,
+    WearSlot,
     act_to,
     aura_types,
     eye_types,
     hairc_types,
     hairl_types,
     hairs_types,
-    material_names,
     skin_types,
-    wear_where,
-    wield_names,
 )
 from dbat.db.boards import board_vnum_of, show_board
 from dbat.entities import Character, Object
@@ -212,13 +188,13 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
     if _sw2 == SHOW_OBJ_LONG:
         if obj.description.startswith(".") and (ch.is_npc() or not has_flag(ch, PrefFlag.HOLYLIGHT)):
             return
-        if obj.type_flag == ITEM_VEHICLE and ch.in_room == room_vnum(obj.value[(0)]):
+        if obj.type_flag == ItemType.VEHICLE and ch.in_room == room_vnum(obj.value[(0)]):
             return
         if obj.sitting and ch.admlevel < AdminLevel.IMMORTAL:
             return
         if obj.sitting and ch.admlevel >= AdminLevel.IMMORTAL:
             ch.send("@D(@YBeing Used@D)@w")
-        if obj.type_flag == ITEM_PLANT and (
+        if obj.type_flag == ItemType.PLANT and (
             has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN2)
         ):
             _see_plant(g, obj, ch)
@@ -236,10 +212,10 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                     bury = "gigantic mound of"
             else:
                 bury = "recent grave covered by"
-            if spotted and room_sect(g, obj.in_room) != SECT_DESERT:
+            if spotted and room_sect(g, obj.in_room) != Sector.DESERT:
                 ch.send("@yA {} soft dirt is here.@n\r\n", bury)
                 return
-            if spotted and room_sect(g, obj.in_room) == SECT_DESERT:
+            if spotted and room_sect(g, obj.in_room) == Sector.DESERT:
                 ch.send("@YA {} soft sand is here.@n\r\n", bury)
                 return
             return
@@ -270,17 +246,17 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             else:
                 if not has_flag(obj, ExtraFlag.BURIED):
                     ch.send("{}@n", obj.description)
-            if obj.type_flag == ITEM_VEHICLE:
+            if obj.type_flag == ItemType.VEHICLE:
                 if not has_flag(obj, ContainerFlag.CLOSED) and opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
                     ch.send("\r\n@c...its outer hatch is open@n")
                 elif not has_flag(obj, ContainerFlag.CLOSED) and opt_le(obj_get_vnum(g, obj), obj_vnum(19199)):
                     ch.send("\r\n@c...its door is open@n")
-            if obj.type_flag == ITEM_CONTAINER and not obj.is_corpse():
+            if obj.type_flag == ItemType.CONTAINER and not obj.is_corpse():
                 if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
                     ch.send(". @D[@G-open-@D]@n")
                 elif not has_flag(obj, ExtraFlag.SHEATH):
                     ch.send(". @D[@rclosed@D]@n")
-            if obj.type_flag == ITEM_HATCH:
+            if obj.type_flag == ItemType.HATCH:
                 if not has_flag(obj, ContainerFlag.CLOSED):
                     ch.send(", it is open")
                 elif has_flag(obj, ContainerFlag.CLOSED):
@@ -289,7 +265,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                     ch.send(" and locked@n")
                 else:
                     ch.send("@n")
-            if obj.type_flag == ITEM_FOOD:
+            if obj.type_flag == ItemType.FOOD:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
                     ch.send(", and it has been ate on@n")
     elif _sw2 == SHOW_OBJ_SHORT:
@@ -301,7 +277,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             ch.send("@D<@gH@D: @C{:d}@D>@w {}", obj.value[VAL_ALL_HEALTH], obj.short_description)
         else:
             ch.send("{}", obj.short_description)
-        if obj.type_flag == ITEM_FOOD:
+        if obj.type_flag == ItemType.FOOD:
             if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
                 ch.send(", and it has been ate on.@n")
         if obj_get_vnum(g, obj) == obj_vnum(255):
@@ -328,7 +304,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             ch.send(" @D[@B{:d}@D/@B24 Inks@D]@n", obj.value[(6)])
         if has_flag(obj, ExtraFlag.THROW):
             ch.send(" @D[@RThrow Only@D]@n")
-        if obj.type_flag == ITEM_PLANT and not has_flag(obj, ExtraFlag.MATURE):
+        if obj.type_flag == ItemType.PLANT and not has_flag(obj, ExtraFlag.MATURE):
             if obj.value[VAL_WATERLEVEL] < -9:
                 ch.send("@D[@RDead@D]@n")
             else:
@@ -347,7 +323,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                     ch.send("@D[@GClose Harvest@D]@n")
                 elif _sw4 == 6:
                     ch.send("@D[@gHarvest@D]@n")
-        if obj.type_flag == ITEM_CONTAINER and not obj.is_corpse():
+        if obj.type_flag == ItemType.CONTAINER and not obj.is_corpse():
             if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
                 ch.send(" @D[@G-open-@D]@n")
             elif not has_flag(obj, ExtraFlag.SHEATH):
@@ -356,29 +332,29 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             ch.send(" @D[@YDuplicate@D]@n")
     elif _sw2 == SHOW_OBJ_ACTION:
         _sw5 = obj.type_flag
-        if _sw5 == ITEM_NOTE:
+        if _sw5 == ItemType.NOTE:
             if obj.action_description:
                 notebuf = str_format("There is something written on it:\r\n\r\n{}", obj.action_description)
                 ch.send(notebuf)
             else:
                 ch.send("There appears to be nothing written on it.\r\n")
             return
-        elif _sw5 == ITEM_BOARD:
+        elif _sw5 == ItemType.BOARD:
             show_board(g, board_vnum_of(g, obj), ch)
-        elif _sw5 == ITEM_CONTROL:
+        elif _sw5 == ItemType.CONTROL:
             ch.send(
                 "@RFUEL@D: {}{}@n\r\n",
                 "@G" if obj.value[(2)] >= 200 else ("@Y" if obj.value[(2)] >= 100 else "@r"),
                 add_commas(obj.value[(2)]),
             )
-        elif _sw5 == ITEM_DRINKCON:
+        elif _sw5 == ItemType.DRINK_CONTAINER:
             ch.send("It looks like a drink container.\r\n")
-        elif _sw5 == ITEM_LIGHT:
+        elif _sw5 == ItemType.LIGHT:
             if obj.value[VAL_LIGHT_HOURS] == -1:
                 ch.send("Light Cycles left: Infinite\r\n")
             else:
                 ch.send("Light Cycles left: [{:d}]\r\n", obj.value[VAL_LIGHT_HOURS])
-        elif _sw5 == ITEM_FOOD:
+        elif _sw5 == ItemType.FOOD:
             if obj.foob >= 4:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob / 4:
                     ch.send("Condition of the food: Almost gone.\r\n")
@@ -395,13 +371,13 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                     ch.send("Condition of the food: Whole.")
             else:
                 ch.send("Condition of the food: Insignificant.")
-        elif _sw5 == ITEM_SPELLBOOK:
+        elif _sw5 == ItemType.SPELLBOOK:
             ch.send("It looks like an arcane tome.\r\n")
             display_spells(g, ch, obj)
-        elif _sw5 == ITEM_SCROLL:
+        elif _sw5 == ItemType.SCROLL:
             ch.send("It looks like an arcane scroll.\r\n")
             display_scroll(g, ch, obj)
-        elif _sw5 == ITEM_VEHICLE:
+        elif _sw5 == ItemType.VEHICLE:
             if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
                 ch.send("@YSyntax@D: @COpen hatch\r\n")
@@ -412,7 +388,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                 ch.send("@YSyntax@D: @COpen door\r\n")
                 ch.send("@YSyntax@D: @CClose door\r\n")
                 ch.send("@YSyntax@D: @CEnter door\r\n")
-        elif _sw5 == ITEM_HATCH:
+        elif _sw5 == ItemType.HATCH:
             if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
                 ch.send("@YSyntax@D: @COpen hatch\r\n")
@@ -423,7 +399,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                 ch.send("@YSyntax@D: @COpen door\r\n")
                 ch.send("@YSyntax@D: @CClose door\r\n")
                 ch.send("@YSyntax@D: @CEnter door\r\n")
-        elif _sw5 == ITEM_WINDOW:
+        elif _sw5 == ItemType.WINDOW:
             from dbat.commands.informative.look import look_out_window
 
             look_out_window(g, ch, obj.name)
@@ -466,7 +442,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                 else:
                     ch.send("and is dead.")
                 ch.send("\r\n")
-        if obj.type_flag == ITEM_WEAPON:
+        if obj.type_flag == ItemType.WEAPON:
             num = 0
             if obj.value[VAL_WEAPON_DAMTYPE] == TYPE_PIERCE - TYPE_HIT:
                 num = 1
@@ -481,9 +457,9 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             else:
                 num = 5
             ch.send("The weapon type of {}@n is '{}'.\r\n", obj.short_description, _weapon_disp[num])
-            ch.send("You could wield it {}.\r\n", wield_names[wield_type(get_size(ch), obj)])
+            ch.send("You could wield it {}.\r\n", wield_type(get_size(ch), obj).label)
         diag_obj_to_char(g, obj, ch)
-        ch.send("It appears to be made of {}, and weighs {}", material_names[obj.value[(7)]], add_commas(obj.weight))
+        ch.send("It appears to be made of {}, and weighs {}", Material.label_of(obj.value[(7)]), add_commas(obj.weight))
     else:
         mud_log("SYSERR: Bad display mode ({:d}) in show_obj_to_char().", mode)
         return
@@ -534,24 +510,20 @@ def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
     if has_flag(obj, ExtraFlag.RESTRING):
         ch.send(" @D(@R{}@D)@n", obj.name if ch.admlevel >= AdminLevel.IMMORTAL else "*")
     if has_flag(obj, ExtraFlag.BROKEN):
-        if (
-            obj.value[VAL_ALL_MATERIAL] == MATERIAL_STEEL
-            or obj.value[VAL_ALL_MATERIAL] == MATERIAL_MITHRIL
-            or obj.value[VAL_ALL_MATERIAL] == MATERIAL_METAL
-        ):
+        if obj.material() is Material.STEEL or obj.material() is Material.MITHRIL or obj.material() is Material.METAL:
             ch.send(", and appears to be twisted and broken.")
-        elif obj.value[VAL_ALL_MATERIAL] == MATERIAL_WOOD:
+        elif obj.material() is Material.WOOD:
             ch.send(", and is broken into hundreds of splinters.")
-        elif obj.value[VAL_ALL_MATERIAL] == MATERIAL_GLASS:
+        elif obj.material() is Material.GLASS:
             ch.send(", and is shattered on the ground.")
-        elif obj.value[VAL_ALL_MATERIAL] == MATERIAL_STONE:
+        elif obj.material() is Material.STONE:
             ch.send(", and is a pile of rubble.")
         else:
             ch.send(", and is broken.")
         found = True
     else:
-        if obj.type_flag != ITEM_BOARD:
-            if obj.type_flag != ITEM_CONTAINER:
+        if obj.type_flag != ItemType.BOARD:
+            if obj.type_flag != ItemType.CONTAINER:
                 ch.send(".")
             if not ch.is_npc() and obj.posted_to and obj.posttype <= 0:
                 obj2 = obj.posted_to
@@ -587,8 +559,8 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: int, sho
                          or (not has_flag(j, ExtraFlag.BROKEN) and not has_flag(i, ExtraFlag.BROKEN)))
                     and (j.sitting is None and i.sitting is None)
                     and j.value[(6)] == i.value[(6)]
-                    and ((j.type_flag != ITEM_PLANT and i.type_flag != ITEM_PLANT)
-                         or (j.type_flag == ITEM_PLANT and i.type_flag == ITEM_PLANT
+                    and ((j.type_flag != ItemType.PLANT and i.type_flag != ItemType.PLANT)
+                         or (j.type_flag == ItemType.PLANT and i.type_flag == ItemType.PLANT
                              and j.value[VAL_MATURITY] == i.value[VAL_MATURITY]
                              and j.value[VAL_WATERLEVEL] == i.value[VAL_WATERLEVEL]))
                     and ((not has_flag(j, ExtraFlag.DUPLICATE) and not has_flag(i, ExtraFlag.DUPLICATE))
@@ -610,7 +582,7 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: int, sho
                         d = j
         if (ch.can_see_object(d) and ((not d.description.startswith(".")
                                              and not d.short_description.startswith("."))
-                                            or has_flag(ch, PrefFlag.HOLYLIGHT))) or d.type_flag == ITEM_LIGHT:  # fmt: skip
+                                            or has_flag(ch, PrefFlag.HOLYLIGHT))) or d.type_flag == ItemType.LIGHT:  # fmt: skip
             if num > 1:
                 ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
             show_obj_to_char(g, d, ch, mode)
@@ -904,23 +876,17 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         elif i.age_years() > ch.age_years():
             ch.send(" appears to be slightly older than you, and ")
     diag_char_to_char(g, i, ch)
-    found = False
-    j = 0
-    while not found and j < NUM_WEARS:
-        eq = i.worn[j]
-        if eq is not None and ch.can_see_object(eq):
-            found = True
-        j += 1
+    found = any(ch.can_see_object(eq) for eq in i.equipment)
     if found and (not ch.is_npc() and not has_flag(ch, PrefFlag.NOEQSEE)):
         ch.send("\r\n")
         if not has_flag(i, PlayerFlag.DISGUISED):
             act(g, "$n is using:", False, i, None, ch, act_target(act_to.vict))
         else:
             act(g, "The disguised person is using:", False, i, None, ch, act_target(act_to.vict))
-        for j in range(NUM_WEARS):
-            eq = i.worn[j]
-            if eq is not None and ch.can_see_object(eq) and (j != WEAR_WIELD1 and j != WEAR_WIELD2):
-                ch.send("{}", wear_where[j])
+        for j in WearSlot:
+            eq = i.equipment[j]
+            if eq is not None and ch.can_see_object(eq) and (j != WearSlot.WIELD and j != WearSlot.OFFHAND):
+                ch.send("{}", j.shown)
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
@@ -929,7 +895,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                             ch.send("@D  ---- @YSheathed@D ----@c> @n")
                             show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
             elif eq is not None and ch.can_see_object(eq) and (not has_flag(i, PlayerFlag.THANDW)):
-                ch.send("{}", wear_where[j])
+                ch.send("{}", j.shown)
                 show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq

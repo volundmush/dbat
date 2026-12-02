@@ -32,6 +32,7 @@ from dbat.consts import (
     SL_ACT,
     SL_HLP,
     AdminLevel,
+    AssemblyType,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -690,7 +691,7 @@ def do_assedit(g: GameWorld, ch: Character, argument: str) -> None:
             elif obj_proto_of(g, obj_vnum(parse_int(buf2))) is None:
                 actor.send("You need to create the assembly object before you can create the new assembly.\r\n")  # fmt: skip
             else:
-                assemblyCreate(g, obj_vnum(parse_int(buf2)), 0)
+                assemblyCreate(g, obj_vnum(parse_int(buf2)), AssemblyType.MAKE)
                 actor.send("Assembly Created.\r\n")
                 assemblySaveAssemblies(g)
         elif compare_nocase_n("delete", buf, 6) == 0 and buf and buf2[:1].isdigit():

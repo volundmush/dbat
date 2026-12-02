@@ -15,6 +15,7 @@ from dbat.consts import (
     SAVING_WILL,
     SKILL_LANG_COMMON,
     SPELLBOOK_SIZE,
+    Apply,
 )
 from dbat.db.etc.hcontrol import house_flags_number
 from dbat.dg.program import Program
@@ -98,7 +99,7 @@ def rooms(g: GameWorld, out: TextIO) -> None:
                 "func {:d}\n",
                 vnum,
                 r.zone.number.value if r.zone is not None else -1,
-                r.sector_type,
+                r.sector_type.id,
                 bits(r.room_flags),  # pyright: ignore[reportArgumentType]
                 r.light,
                 r.timed,
@@ -205,7 +206,7 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
         out.write(f"  act {bits(m.mob_flags)} affected {bits(m.affected_by)}\n")  # pyright: ignore[reportArgumentType]
         # (no skills line: a prototype has no player data, which is where skills are kept)
         for af in m.affected:
-            out.write(f"  affect {af.type.id if af.type else 0:d} {af.duration:d} {af.modifier:d} {af.location:d}\n")
+            out.write(f"  affect {af.type.id if af.type else 0:d} {af.duration:d} {af.modifier:d} {af.location.id:d}\n")
         scripts(m.proto_script, out)
 
 
@@ -218,7 +219,7 @@ def objects(g: GameWorld, out: TextIO) -> None:
                 vnum,
                 int(o.func is not None),
                 text(o.short_description),
-                o.type_flag,
+                o.type_flag.id,
                 o.weight,
                 o.cost,
                 o.cost_per_day,
@@ -230,8 +231,8 @@ def objects(g: GameWorld, out: TextIO) -> None:
         )
         out.write(f"  extra {bits(o.extra_flags)} wear {bits(o.wear_flags)} affects {bits(o.bitvector)}\n")  # pyright: ignore[reportArgumentType]
         for af in o.affected[:MAX_OBJ_AFFECT]:
-            if af.location or af.modifier:
-                out.write(f"  apply {af.location:d} {af.modifier:d} {af.specific:d}\n")
+            if af.location is not Apply.NONE or af.modifier:
+                out.write(f"  apply {af.location.id:d} {af.modifier:d} {af.specific:d}\n")
         if o.sbinfo is not None:
             for i, spell in enumerate(o.sbinfo[:SPELLBOOK_SIZE]):
                 if spell.spellname:
@@ -315,7 +316,7 @@ def tables(g: GameWorld, out: TextIO) -> None:
         d = d.next
     for i in range(g.g_lNumAssemblies):
         a = g.g_pAssemblyTable[i]
-        out.write(f"assembly {a.lVnum.value:d} type {a.uchAssemblyType:d} components {a.lNumComponents:d}\n")
+        out.write(f"assembly {a.lVnum.value:d} type {a.uchAssemblyType.id:d} components {a.lNumComponents:d}\n")
     for i in range(25):
         if g.topname[i]:  # none before the toplist loads, which is after the dump
             out.write(f"top {i:d} {text(g.topname[i])} {g.toppoint[i]:d}\n")
@@ -444,7 +445,7 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
                 o.in_obj.id if o.in_obj is not None else 0,
                 o.carried_by.id if o.carried_by is not None else 0,
                 o.worn_by.id if o.worn_by is not None else 0,
-                o.worn_on,
+                o.worn_on.id if o.worn_on is not None else -1,
                 raw_or_none(o.room_loaded),
                 text(o.short_description),
             )
@@ -453,7 +454,7 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
             str_format(
                 "  type {:d} level {:d} weight {:d} cost {:d}/{:d} timer {:d} size {:d} unique {:d} generation {:d} "
                 "lload {:d} values{}\n",
-                o.type_flag,
+                o.type_flag.id,
                 o.level,
                 o.weight,
                 o.cost,
@@ -481,8 +482,8 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
             )
         )
         for a in o.affected:
-            if a.location or a.modifier:
-                out.write(str_format("  apply {:d} {:d} {:d}\n", a.location, a.modifier, a.specific))
+            if a.location is not Apply.NONE or a.modifier:
+                out.write(str_format("  apply {:d} {:d} {:d}\n", a.location.id, a.modifier, a.specific))
         if o.contains:
             out.write(f"  contains{_ids(o.contains.ids())}\n")
         scripts(o.proto_script, out)
@@ -593,7 +594,7 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
                     af.type.id if af.type else 0,
                     af.duration,
                     af.modifier,
-                    af.location,
+                    af.location.id,
                 )
             )
         scripts(c.proto_script, out)

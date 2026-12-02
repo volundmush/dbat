@@ -16,7 +16,6 @@ from dbat.commands.base import Command
 from dbat.consts import (
     BONUS_FIREPROOF,
     BONUS_SOFT,
-    ITEM_LIGHT,
     PREFERENCE_H2H,
     TYPE_BLAST,
     TYPE_CRUSH,
@@ -25,13 +24,13 @@ from dbat.consts import (
     TYPE_SLASH,
     TYPE_STAB,
     VAL_WEAPON_DAMTYPE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AffFlag,
     ExtraFlag,
+    ItemType,
     MobFlag,
     PlayerFlag,
     Position,
+    WearSlot,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -252,7 +251,7 @@ def _off_hand_follows(g: GameWorld, ch: Character, vict: Character | None) -> No
     """A second weapon follows up a blow, as often as dual wielding allows"""
     if (
         vict is not None and vict.current_power_level() > 1 and axion_dice(g, 0) < ch.skill(Skill.DUAL_WIELD)
-        and ch.worn[WEAR_WIELD1] is not None and ch.worn[WEAR_WIELD2] is not None
+        and ch.equipment[WearSlot.WIELD] is not None and ch.equipment[WearSlot.OFFHAND] is not None
     ):  # fmt: skip
         _off_hand_attack(g, ch)
 
@@ -537,7 +536,7 @@ MOB_OFF_HAND_SKILL = (
 
 def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     """The off hand's follow-up, at whoever ch is fighting here"""
-    weapon = ch.worn[WEAR_WIELD2]
+    weapon = ch.equipment[WearSlot.OFFHAND]
     if weapon is None:
         return
     stcost = ch.effective_maximum_power_level() // 150 + weapon.weight
@@ -616,7 +615,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     _aim(s, roll)
     _weapon_lands(s)
     if not style.gun:
-        _fireshield_burns(g, ch, vict, ch.worn[WEAR_WIELD2], True)
+        _fireshield_burns(g, ch, vict, ch.equipment[WearSlot.OFFHAND], True)
         ch.pay_points(0, stcost)
 
 
@@ -636,10 +635,10 @@ class CmdAttack(Command):
             stcost = int(stcost * 0.25)
         if ch.is_playing_song():
             return
-        weapon = ch.worn[WEAR_WIELD1]
+        weapon = ch.equipment[WearSlot.WIELD]
         in_main = weapon is not None
         if not in_main:
-            weapon = ch.worn[WEAR_WIELD2]
+            weapon = ch.equipment[WearSlot.OFFHAND]
         if weapon is None:
             ch.send(
                 "You need to wield a weapon to use this, without one try punch, kick, or other no weapon attacks.\r\n"
@@ -742,24 +741,24 @@ class CmdAttack(Command):
             return
 
         if not style.gun:
-            wield1 = ch.worn[WEAR_WIELD1]
+            wield1 = ch.equipment[WearSlot.WIELD]
             if wield1 is not None:
                 _fireshield_burns(g, ch, vict, wield1, True)
             else:  # quirk: the victim isn't told when an off hand alone is fireproof
-                _fireshield_burns(g, ch, vict, ch.worn[WEAR_WIELD2], False)
+                _fireshield_burns(g, ch, vict, ch.equipment[WearSlot.OFFHAND], False)
             ch.pay_points(0, stcost)
             damage_weapon(g, ch, weapon, vict)
         if not ch.is_npc() and has_flag(ch, PlayerFlag.THANDW):
             _learn_or_practise(
                 g, ch, Skill.TWOHAND, True, "@GYou learn the very basics of two-handing your weapon!@n\r\n"
             )
-        off = ch.worn[WEAR_WIELD2]
+        off = ch.equipment[WearSlot.OFFHAND]
         if off is not None:
             _learn_or_practise(
                 g,
                 ch,
                 Skill.DUAL_WIELD,
-                off.type_flag != ITEM_LIGHT,
+                off.type_flag != ItemType.LIGHT,
                 "@GYou learn the very basics of dual-wielding!@n\r\n",
             )
             _off_hand_follows(g, ch, vict)

@@ -15,6 +15,7 @@ from dbat.consts import (
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PREFERENCE_WEAPON,
+    Apply,
     ExtraFlag,
     Position,
     PrefFlag,
@@ -226,7 +227,7 @@ class CmdInstill(Command):
         affects = obj.affected
         stat = token.affected[0].location
         same = next((a for a in affects if a.location == stat), None)
-        empty = next((a for a in affects if a.location == 0), None)
+        empty = next((a for a in affects if a.location is Apply.NONE), None)
         if same is None and empty is None:
             ch.send("This already has as many different stats as it can hold.\r\n")
             return

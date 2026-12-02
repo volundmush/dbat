@@ -14,34 +14,13 @@ from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 
 from dbat.consts import (
-    ITEM_CONTAINER,
-    NUM_WEARS,
     OBJ_ID_BASE,
     OBJ_ID_MAX,
     ROOM_ID_BASE,
     UID_CHAR,
-    WEAR_ABOUT,
-    WEAR_ARMS,
-    WEAR_BACKPACK,
-    WEAR_BODY,
-    WEAR_EAR_L,
-    WEAR_EAR_R,
-    WEAR_EYE,
-    WEAR_FEET,
-    WEAR_FINGER_L,
-    WEAR_FINGER_R,
-    WEAR_HANDS,
-    WEAR_HEAD,
-    WEAR_LEGS,
-    WEAR_NECK_1,
-    WEAR_NECK_2,
-    WEAR_SH,
-    WEAR_WAIST,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
-    WEAR_WRIST_L,
-    WEAR_WRIST_R,
+    ItemType,
     WearFlag,
+    WearSlot,
 )
 from dbat.dg.diagnostics import context_text, obj_room
 from dbat.dg.dispatch import Gods, is_valid_target
@@ -282,7 +261,7 @@ def count_items(g: GameWorld, item: str, list_: id_list) -> int:
                 count += 1
         elif isname(item, i.name):
             count += 1
-        if i.type_flag == ITEM_CONTAINER:
+        if i.type_flag == ItemType.CONTAINER:
             count += count_items(g, item, i.contains)
     return count
 
@@ -304,10 +283,10 @@ def get_object_in_equip(g: GameWorld, ch: Character, name: str) -> Object | None
     if not number:
         return None
     n = 0
-    for j in range(NUM_WEARS):
+    for j in WearSlot:
         if n > number:
             break
-        o = ch.worn[j]
+        o = ch.equipment[j]
         if o is not None and isname(t.name, o.name):
             n += 1
             if n == number:
@@ -315,33 +294,67 @@ def get_object_in_equip(g: GameWorld, ch: Character, name: str) -> Object | None
     return None
 
 
-_EQ_POS = (("hold", WEAR_WIELD2), ("held", WEAR_WIELD2), ("light", WEAR_WIELD2), ("wield", WEAR_WIELD1),
-           ("rfinger", WEAR_FINGER_R), ("lfinger", WEAR_FINGER_L), ("neck1", WEAR_NECK_1), ("neck2", WEAR_NECK_2),
-           ("body", WEAR_BODY), ("head", WEAR_HEAD), ("legs", WEAR_LEGS), ("feet", WEAR_FEET), ("hands", WEAR_HANDS),
-           ("arms", WEAR_ARMS), ("shield", WEAR_WIELD2), ("about", WEAR_ABOUT), ("waist", WEAR_WAIST),
-           ("rwrist", WEAR_WRIST_R), ("lwrist", WEAR_WRIST_L), ("backpack", WEAR_BACKPACK), ("rear", WEAR_EAR_R),
-           ("lear", WEAR_EAR_L), ("shoulders", WEAR_SH), ("scouter", WEAR_EYE))  # fmt: skip
+_EQ_POS = (
+    ("hold", WearSlot.OFFHAND),
+    ("held", WearSlot.OFFHAND),
+    ("light", WearSlot.OFFHAND),
+    ("wield", WearSlot.WIELD),
+    ("rfinger", WearSlot.FINGER_RIGHT),
+    ("lfinger", WearSlot.FINGER_LEFT),
+    ("neck1", WearSlot.NECK_1),
+    ("neck2", WearSlot.NECK_2),
+    ("body", WearSlot.BODY),
+    ("head", WearSlot.HEAD),
+    ("legs", WearSlot.LEGS),
+    ("feet", WearSlot.FEET),
+    ("hands", WearSlot.HANDS),
+    ("arms", WearSlot.ARMS),
+    ("shield", WearSlot.OFFHAND),
+    ("about", WearSlot.ABOUT),
+    ("waist", WearSlot.WAIST),
+    ("rwrist", WearSlot.WRIST_RIGHT),
+    ("lwrist", WearSlot.WRIST_LEFT),
+    ("backpack", WearSlot.BACKPACK),
+    ("rear", WearSlot.EAR_RIGHT),
+    ("lear", WearSlot.EAR_LEFT),
+    ("shoulders", WearSlot.SHOULDERS),
+    ("scouter", WearSlot.EYE),
+)
 
 
-def wear_position(arg: str) -> int:
-    """A wear position by its number or name ('held', 'light' and 'wield' too - Welcor), or -1."""
-    if is_number(arg):
-        i = parse_int(arg)
-        if 0 <= i < NUM_WEARS:
-            return i
-    return next((where for pos, where in _EQ_POS if str_eq_nocase(pos, arg)), -1)
+def wear_position(arg: str) -> WearSlot | None:
+    """A wear position by its number or name ('held', 'light' and 'wield' too - Welcor), or None."""
+    if is_number(arg) and (slot := WearSlot.by_id(parse_int(arg))) is not None:
+        return slot
+    return next((where for pos, where in _EQ_POS if str_eq_nocase(pos, arg)), None)
 
 
-_WEAR_ON = {WEAR_WIELD1: WearFlag.WIELD, WEAR_WIELD2: WearFlag.TAKE, WEAR_FINGER_R: WearFlag.FINGER,
-            WEAR_FINGER_L: WearFlag.FINGER, WEAR_NECK_1: WearFlag.NECK, WEAR_NECK_2: WearFlag.NECK,
-            WEAR_BODY: WearFlag.BODY, WEAR_HEAD: WearFlag.HEAD, WEAR_LEGS: WearFlag.LEGS, WEAR_FEET: WearFlag.FEET,
-            WEAR_HANDS: WearFlag.HANDS, WEAR_ARMS: WearFlag.ARMS, WEAR_ABOUT: WearFlag.ABOUT,
-            WEAR_WAIST: WearFlag.WAIST, WEAR_WRIST_R: WearFlag.WRIST, WEAR_WRIST_L: WearFlag.WRIST,
-            WEAR_BACKPACK: WearFlag.PACK, WEAR_EAR_R: WearFlag.EAR, WEAR_EAR_L: WearFlag.EAR,
-            WEAR_SH: WearFlag.SH, WEAR_EYE: WearFlag.EYE}  # fmt: skip
+_WEAR_ON = {
+    WearSlot.WIELD: WearFlag.WIELD,
+    WearSlot.OFFHAND: WearFlag.TAKE,
+    WearSlot.FINGER_RIGHT: WearFlag.FINGER,
+    WearSlot.FINGER_LEFT: WearFlag.FINGER,
+    WearSlot.NECK_1: WearFlag.NECK,
+    WearSlot.NECK_2: WearFlag.NECK,
+    WearSlot.BODY: WearFlag.BODY,
+    WearSlot.HEAD: WearFlag.HEAD,
+    WearSlot.LEGS: WearFlag.LEGS,
+    WearSlot.FEET: WearFlag.FEET,
+    WearSlot.HANDS: WearFlag.HANDS,
+    WearSlot.ARMS: WearFlag.ARMS,
+    WearSlot.ABOUT: WearFlag.ABOUT,
+    WearSlot.WAIST: WearFlag.WAIST,
+    WearSlot.WRIST_RIGHT: WearFlag.WRIST,
+    WearSlot.WRIST_LEFT: WearFlag.WRIST,
+    WearSlot.BACKPACK: WearFlag.PACK,
+    WearSlot.EAR_RIGHT: WearFlag.EAR,
+    WearSlot.EAR_LEFT: WearFlag.EAR,
+    WearSlot.SHOULDERS: WearFlag.SH,
+    WearSlot.EYE: WearFlag.EYE,
+}
 
 
-def can_wear_on_pos(obj: Object, pos: int) -> bool:
+def can_wear_on_pos(obj: Object, pos: WearSlot) -> bool:
     flag = _WEAR_ON.get(pos)
     return flag is not None and flag in obj.wear_flags
 

@@ -14,7 +14,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.movement import handle_teleport
 from dbat.consts import (
-    APPLY_NONE,
     BONUS_ARROGANT,
     BONUS_DULL,
     BONUS_HEALER,
@@ -26,6 +25,7 @@ from dbat.consts import (
     PULSE_4SEC,
     AdminLevel,
     AffFlag,
+    Apply,
     ExtraFlag,
     FindFlag,
     MobFlag,
@@ -1011,7 +1011,7 @@ class CmdSpit(Command):
         af = affected_type()
         af.type = Spell.STONE
         af.duration = rand_number(g, 1, 2)
-        af.location = APPLY_NONE
+        af.location = Apply.NONE
         af.bitvector = AffFlag.PARALYZE
         vict.join_affect(af, False, False, False, False)
         ch.lose_ki(cost, 0)

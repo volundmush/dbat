@@ -312,187 +312,10 @@ from dbat.consts.appearance import (
     skin_types as skin_types,
 )
 from dbat.consts.applies import (
-    APPLY_AC as APPLY_AC,
-)
-from dbat.consts.applies import (
-    APPLY_ACCURACY as APPLY_ACCURACY,
-)
-from dbat.consts.applies import (
-    APPLY_AGE as APPLY_AGE,
-)
-from dbat.consts.applies import (
-    APPLY_ALL_STATS as APPLY_ALL_STATS,
-)
-from dbat.consts.applies import (
-    APPLY_ALLSAVES as APPLY_ALLSAVES,
-)
-from dbat.consts.applies import (
-    APPLY_CHA as APPLY_CHA,
-)
-from dbat.consts.applies import (
-    APPLY_CHAR_HEIGHT as APPLY_CHAR_HEIGHT,
-)
-from dbat.consts.applies import (
-    APPLY_CHAR_WEIGHT as APPLY_CHAR_WEIGHT,
-)
-from dbat.consts.applies import (
-    APPLY_CLASS as APPLY_CLASS,
-)
-from dbat.consts.applies import (
-    APPLY_CON as APPLY_CON,
-)
-from dbat.consts.applies import (
-    APPLY_DAMAGE as APPLY_DAMAGE,
-)
-from dbat.consts.applies import (
-    APPLY_DEX as APPLY_DEX,
-)
-from dbat.consts.applies import (
-    APPLY_EXP as APPLY_EXP,
-)
-from dbat.consts.applies import (
-    APPLY_FEAT as APPLY_FEAT,
-)
-from dbat.consts.applies import (
-    APPLY_FORTITUDE as APPLY_FORTITUDE,
-)
-from dbat.consts.applies import (
-    APPLY_GOLD as APPLY_GOLD,
-)
-from dbat.consts.applies import (
-    APPLY_HIT as APPLY_HIT,
-)
-from dbat.consts.applies import (
-    APPLY_INT as APPLY_INT,
-)
-from dbat.consts.applies import (
-    APPLY_KI as APPLY_KI,
-)
-from dbat.consts.applies import (
-    APPLY_LEVEL as APPLY_LEVEL,
-)
-from dbat.consts.applies import (
-    APPLY_LIFEMAX as APPLY_LIFEMAX,
-)
-from dbat.consts.applies import (
-    APPLY_MANA as APPLY_MANA,
-)
-from dbat.consts.applies import (
-    APPLY_MOVE as APPLY_MOVE,
-)
-from dbat.consts.applies import (
-    APPLY_NONE as APPLY_NONE,
-)
-from dbat.consts.applies import (
-    APPLY_RACE as APPLY_RACE,
-)
-from dbat.consts.applies import (
-    APPLY_REFLEX as APPLY_REFLEX,
-)
-from dbat.consts.applies import (
-    APPLY_REGEN as APPLY_REGEN,
-)
-from dbat.consts.applies import (
-    APPLY_RESISTANCE as APPLY_RESISTANCE,
-)
-from dbat.consts.applies import (
-    APPLY_SKILL as APPLY_SKILL,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_0 as APPLY_SPELL_LVL_0,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_1 as APPLY_SPELL_LVL_1,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_2 as APPLY_SPELL_LVL_2,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_3 as APPLY_SPELL_LVL_3,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_4 as APPLY_SPELL_LVL_4,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_5 as APPLY_SPELL_LVL_5,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_6 as APPLY_SPELL_LVL_6,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_7 as APPLY_SPELL_LVL_7,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_8 as APPLY_SPELL_LVL_8,
-)
-from dbat.consts.applies import (
-    APPLY_SPELL_LVL_9 as APPLY_SPELL_LVL_9,
-)
-from dbat.consts.applies import (
-    APPLY_STR as APPLY_STR,
-)
-from dbat.consts.applies import (
-    APPLY_TRAIN as APPLY_TRAIN,
-)
-from dbat.consts.applies import (
-    APPLY_TURN_LEVEL as APPLY_TURN_LEVEL,
-)
-from dbat.consts.applies import (
-    APPLY_UNUSED3 as APPLY_UNUSED3,
-)
-from dbat.consts.applies import (
-    APPLY_UNUSED4 as APPLY_UNUSED4,
-)
-from dbat.consts.applies import (
-    APPLY_WILL as APPLY_WILL,
-)
-from dbat.consts.applies import (
-    APPLY_WIS as APPLY_WIS,
-)
-from dbat.consts.applies import (
-    NUM_APPLIES as NUM_APPLIES,
-)
-from dbat.consts.applies import (
-    apply_types as apply_types,
+    Apply as Apply,
 )
 from dbat.consts.assemblytypes import (
-    ASSM_ASSEMBLE as ASSM_ASSEMBLE,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_BAKE as ASSM_BAKE,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_BREW as ASSM_BREW,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_CRAFT as ASSM_CRAFT,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_FLETCH as ASSM_FLETCH,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_FORGE as ASSM_FORGE,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_KNIT as ASSM_KNIT,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_MAKE as ASSM_MAKE,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_MIX as ASSM_MIX,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_THATCH as ASSM_THATCH,
-)
-from dbat.consts.assemblytypes import (
-    ASSM_WEAVE as ASSM_WEAVE,
-)
-from dbat.consts.assemblytypes import (
-    MAX_ASSM as MAX_ASSM,
-)
-from dbat.consts.assemblytypes import (
-    AssemblyTypes as AssemblyTypes,
+    AssemblyType as AssemblyType,
 )
 from dbat.consts.attacks import (
     NUM_ATTACK_NAMES as NUM_ATTACK_NAMES,
@@ -1173,124 +996,10 @@ from dbat.consts.history import (
     history_types as history_types,
 )
 from dbat.consts.itemdata import (
-    ITEM_ARMOR as ITEM_ARMOR,
-)
-from dbat.consts.itemdata import (
-    ITEM_BED as ITEM_BED,
-)
-from dbat.consts.itemdata import (
-    ITEM_BOARD as ITEM_BOARD,
-)
-from dbat.consts.itemdata import (
-    ITEM_BOAT as ITEM_BOAT,
-)
-from dbat.consts.itemdata import (
-    ITEM_CAMPFIRE as ITEM_CAMPFIRE,
-)
-from dbat.consts.itemdata import (
-    ITEM_CHAIR as ITEM_CHAIR,
-)
-from dbat.consts.itemdata import (
-    ITEM_CONTAINER as ITEM_CONTAINER,
-)
-from dbat.consts.itemdata import (
-    ITEM_CONTROL as ITEM_CONTROL,
-)
-from dbat.consts.itemdata import (
-    ITEM_DRINKCON as ITEM_DRINKCON,
-)
-from dbat.consts.itemdata import (
-    ITEM_FIREWEAPON as ITEM_FIREWEAPON,
-)
-from dbat.consts.itemdata import (
-    ITEM_FISHBAIT as ITEM_FISHBAIT,
-)
-from dbat.consts.itemdata import (
-    ITEM_FISHPOLE as ITEM_FISHPOLE,
-)
-from dbat.consts.itemdata import (
-    ITEM_FOOD as ITEM_FOOD,
-)
-from dbat.consts.itemdata import (
-    ITEM_FOUNTAIN as ITEM_FOUNTAIN,
-)
-from dbat.consts.itemdata import (
-    ITEM_HATCH as ITEM_HATCH,
-)
-from dbat.consts.itemdata import (
-    ITEM_KEY as ITEM_KEY,
-)
-from dbat.consts.itemdata import (
-    ITEM_LIGHT as ITEM_LIGHT,
-)
-from dbat.consts.itemdata import (
-    ITEM_MONEY as ITEM_MONEY,
-)
-from dbat.consts.itemdata import (
-    ITEM_NOTE as ITEM_NOTE,
-)
-from dbat.consts.itemdata import (
-    ITEM_OTHER as ITEM_OTHER,
-)
-from dbat.consts.itemdata import (
-    ITEM_PEN as ITEM_PEN,
-)
-from dbat.consts.itemdata import (
-    ITEM_PLANT as ITEM_PLANT,
-)
-from dbat.consts.itemdata import (
-    ITEM_PORTAL as ITEM_PORTAL,
-)
-from dbat.consts.itemdata import (
-    ITEM_POTION as ITEM_POTION,
-)
-from dbat.consts.itemdata import (
-    ITEM_SCROLL as ITEM_SCROLL,
-)
-from dbat.consts.itemdata import (
-    ITEM_SPELLBOOK as ITEM_SPELLBOOK,
-)
-from dbat.consts.itemdata import (
-    ITEM_STAFF as ITEM_STAFF,
-)
-from dbat.consts.itemdata import (
-    ITEM_TRAP as ITEM_TRAP,
-)
-from dbat.consts.itemdata import (
-    ITEM_TRASH as ITEM_TRASH,
-)
-from dbat.consts.itemdata import (
-    ITEM_TREASURE as ITEM_TREASURE,
-)
-from dbat.consts.itemdata import (
-    ITEM_VEHICLE as ITEM_VEHICLE,
-)
-from dbat.consts.itemdata import (
-    ITEM_WAND as ITEM_WAND,
-)
-from dbat.consts.itemdata import (
-    ITEM_WEAPON as ITEM_WEAPON,
-)
-from dbat.consts.itemdata import (
-    ITEM_WINDOW as ITEM_WINDOW,
-)
-from dbat.consts.itemdata import (
-    ITEM_WORN as ITEM_WORN,
-)
-from dbat.consts.itemdata import (
-    ITEM_YUM as ITEM_YUM,
-)
-from dbat.consts.itemdata import (
     NUM_FULLNESS as NUM_FULLNESS,
 )
 from dbat.consts.itemdata import (
-    NUM_ITEM_TYPES as NUM_ITEM_TYPES,
-)
-from dbat.consts.itemdata import (
     NUM_OBJ_VAL_POSITIONS as NUM_OBJ_VAL_POSITIONS,
-)
-from dbat.consts.itemdata import (
-    NUM_WEARS as NUM_WEARS,
 )
 from dbat.consts.itemdata import (
     VAL_ALL_HEALTH as VAL_ALL_HEALTH,
@@ -2055,75 +1764,6 @@ from dbat.consts.itemdata import (
     VAL_WORN_UNUSED7 as VAL_WORN_UNUSED7,
 )
 from dbat.consts.itemdata import (
-    WEAR_ABOUT as WEAR_ABOUT,
-)
-from dbat.consts.itemdata import (
-    WEAR_ARMS as WEAR_ARMS,
-)
-from dbat.consts.itemdata import (
-    WEAR_BACKPACK as WEAR_BACKPACK,
-)
-from dbat.consts.itemdata import (
-    WEAR_BODY as WEAR_BODY,
-)
-from dbat.consts.itemdata import (
-    WEAR_EAR_L as WEAR_EAR_L,
-)
-from dbat.consts.itemdata import (
-    WEAR_EAR_R as WEAR_EAR_R,
-)
-from dbat.consts.itemdata import (
-    WEAR_EYE as WEAR_EYE,
-)
-from dbat.consts.itemdata import (
-    WEAR_FEET as WEAR_FEET,
-)
-from dbat.consts.itemdata import (
-    WEAR_FINGER_L as WEAR_FINGER_L,
-)
-from dbat.consts.itemdata import (
-    WEAR_FINGER_R as WEAR_FINGER_R,
-)
-from dbat.consts.itemdata import (
-    WEAR_HANDS as WEAR_HANDS,
-)
-from dbat.consts.itemdata import (
-    WEAR_HEAD as WEAR_HEAD,
-)
-from dbat.consts.itemdata import (
-    WEAR_LEGS as WEAR_LEGS,
-)
-from dbat.consts.itemdata import (
-    WEAR_NECK_1 as WEAR_NECK_1,
-)
-from dbat.consts.itemdata import (
-    WEAR_NECK_2 as WEAR_NECK_2,
-)
-from dbat.consts.itemdata import (
-    WEAR_SH as WEAR_SH,
-)
-from dbat.consts.itemdata import (
-    WEAR_UNUSED0 as WEAR_UNUSED0,
-)
-from dbat.consts.itemdata import (
-    WEAR_UNUSED1 as WEAR_UNUSED1,
-)
-from dbat.consts.itemdata import (
-    WEAR_WAIST as WEAR_WAIST,
-)
-from dbat.consts.itemdata import (
-    WEAR_WIELD1 as WEAR_WIELD1,
-)
-from dbat.consts.itemdata import (
-    WEAR_WIELD2 as WEAR_WIELD2,
-)
-from dbat.consts.itemdata import (
-    WEAR_WRIST_L as WEAR_WRIST_L,
-)
-from dbat.consts.itemdata import (
-    WEAR_WRIST_R as WEAR_WRIST_R,
-)
-from dbat.consts.itemdata import (
     BodyPart as BodyPart,
 )
 from dbat.consts.itemdata import (
@@ -2133,28 +1773,13 @@ from dbat.consts.itemdata import (
     ExtraFlag as ExtraFlag,
 )
 from dbat.consts.itemdata import (
+    ItemType as ItemType,
+)
+from dbat.consts.itemdata import (
     WearFlag as WearFlag,
 )
 from dbat.consts.itemdata import (
-    color_liquid as color_liquid,
-)
-from dbat.consts.itemdata import (
-    drink_aff as drink_aff,
-)
-from dbat.consts.itemdata import (
-    drinknames as drinknames,
-)
-from dbat.consts.itemdata import (
-    drinks as drinks,
-)
-from dbat.consts.itemdata import (
-    item_types as item_types,
-)
-from dbat.consts.itemdata import (
-    material_names as material_names,
-)
-from dbat.consts.itemdata import (
-    wear_where as wear_where,
+    WearSlot as WearSlot,
 )
 from dbat.consts.magic import (
     CFEAT_GREATER_SPELL_FOCUS as CFEAT_GREATER_SPELL_FOCUS,
@@ -2355,199 +1980,10 @@ from dbat.consts.magic import (
     SPELL_LEVEL_9 as SPELL_LEVEL_9,
 )
 from dbat.consts.materials import (
-    LIQ_ALE as LIQ_ALE,
+    Liquid as Liquid,
 )
 from dbat.consts.materials import (
-    LIQ_BEER as LIQ_BEER,
-)
-from dbat.consts.materials import (
-    LIQ_BLOOD as LIQ_BLOOD,
-)
-from dbat.consts.materials import (
-    LIQ_CLEARWATER as LIQ_CLEARWATER,
-)
-from dbat.consts.materials import (
-    LIQ_COFFE as LIQ_COFFE,
-)
-from dbat.consts.materials import (
-    LIQ_DARKALE as LIQ_DARKALE,
-)
-from dbat.consts.materials import (
-    LIQ_FIREBRT as LIQ_FIREBRT,
-)
-from dbat.consts.materials import (
-    LIQ_LEMONADE as LIQ_LEMONADE,
-)
-from dbat.consts.materials import (
-    LIQ_LOCALSPC as LIQ_LOCALSPC,
-)
-from dbat.consts.materials import (
-    LIQ_MILK as LIQ_MILK,
-)
-from dbat.consts.materials import (
-    LIQ_SALTWATER as LIQ_SALTWATER,
-)
-from dbat.consts.materials import (
-    LIQ_SLIME as LIQ_SLIME,
-)
-from dbat.consts.materials import (
-    LIQ_TEA as LIQ_TEA,
-)
-from dbat.consts.materials import (
-    LIQ_WATER as LIQ_WATER,
-)
-from dbat.consts.materials import (
-    LIQ_WHISKY as LIQ_WHISKY,
-)
-from dbat.consts.materials import (
-    LIQ_WINE as LIQ_WINE,
-)
-from dbat.consts.materials import (
-    MATERIAL_ADAMANTINE as MATERIAL_ADAMANTINE,
-)
-from dbat.consts.materials import (
-    MATERIAL_BONE as MATERIAL_BONE,
-)
-from dbat.consts.materials import (
-    MATERIAL_BRASS as MATERIAL_BRASS,
-)
-from dbat.consts.materials import (
-    MATERIAL_BRONZE as MATERIAL_BRONZE,
-)
-from dbat.consts.materials import (
-    MATERIAL_BURLAP as MATERIAL_BURLAP,
-)
-from dbat.consts.materials import (
-    MATERIAL_CERAMIC as MATERIAL_CERAMIC,
-)
-from dbat.consts.materials import (
-    MATERIAL_CLOTH as MATERIAL_CLOTH,
-)
-from dbat.consts.materials import (
-    MATERIAL_COPPER as MATERIAL_COPPER,
-)
-from dbat.consts.materials import (
-    MATERIAL_COTTON as MATERIAL_COTTON,
-)
-from dbat.consts.materials import (
-    MATERIAL_CRYSTAL as MATERIAL_CRYSTAL,
-)
-from dbat.consts.materials import (
-    MATERIAL_CURRENCY as MATERIAL_CURRENCY,
-)
-from dbat.consts.materials import (
-    MATERIAL_DIAMOND as MATERIAL_DIAMOND,
-)
-from dbat.consts.materials import (
-    MATERIAL_EARTH as MATERIAL_EARTH,
-)
-from dbat.consts.materials import (
-    MATERIAL_EMERALD as MATERIAL_EMERALD,
-)
-from dbat.consts.materials import (
-    MATERIAL_ENERGY as MATERIAL_ENERGY,
-)
-from dbat.consts.materials import (
-    MATERIAL_FOOD as MATERIAL_FOOD,
-)
-from dbat.consts.materials import (
-    MATERIAL_GEMSTONE as MATERIAL_GEMSTONE,
-)
-from dbat.consts.materials import (
-    MATERIAL_GLASS as MATERIAL_GLASS,
-)
-from dbat.consts.materials import (
-    MATERIAL_GOLD as MATERIAL_GOLD,
-)
-from dbat.consts.materials import (
-    MATERIAL_GRANITE as MATERIAL_GRANITE,
-)
-from dbat.consts.materials import (
-    MATERIAL_HEMP as MATERIAL_HEMP,
-)
-from dbat.consts.materials import (
-    MATERIAL_IRON as MATERIAL_IRON,
-)
-from dbat.consts.materials import (
-    MATERIAL_IVORY as MATERIAL_IVORY,
-)
-from dbat.consts.materials import (
-    MATERIAL_KACHIN as MATERIAL_KACHIN,
-)
-from dbat.consts.materials import (
-    MATERIAL_LEATHER as MATERIAL_LEATHER,
-)
-from dbat.consts.materials import (
-    MATERIAL_LIQUID as MATERIAL_LIQUID,
-)
-from dbat.consts.materials import (
-    MATERIAL_MARBLE as MATERIAL_MARBLE,
-)
-from dbat.consts.materials import (
-    MATERIAL_METAL as MATERIAL_METAL,
-)
-from dbat.consts.materials import (
-    MATERIAL_MITHRIL as MATERIAL_MITHRIL,
-)
-from dbat.consts.materials import (
-    MATERIAL_OBSIDIAN as MATERIAL_OBSIDIAN,
-)
-from dbat.consts.materials import (
-    MATERIAL_OIL as MATERIAL_OIL,
-)
-from dbat.consts.materials import (
-    MATERIAL_ONYX as MATERIAL_ONYX,
-)
-from dbat.consts.materials import (
-    MATERIAL_ORGANIC as MATERIAL_ORGANIC,
-)
-from dbat.consts.materials import (
-    MATERIAL_OTHER as MATERIAL_OTHER,
-)
-from dbat.consts.materials import (
-    MATERIAL_PAPER as MATERIAL_PAPER,
-)
-from dbat.consts.materials import (
-    MATERIAL_PLATINUM as MATERIAL_PLATINUM,
-)
-from dbat.consts.materials import (
-    MATERIAL_RUBY as MATERIAL_RUBY,
-)
-from dbat.consts.materials import (
-    MATERIAL_SAPPHIRE as MATERIAL_SAPPHIRE,
-)
-from dbat.consts.materials import (
-    MATERIAL_SATIN as MATERIAL_SATIN,
-)
-from dbat.consts.materials import (
-    MATERIAL_SILK as MATERIAL_SILK,
-)
-from dbat.consts.materials import (
-    MATERIAL_SILVER as MATERIAL_SILVER,
-)
-from dbat.consts.materials import (
-    MATERIAL_STEEL as MATERIAL_STEEL,
-)
-from dbat.consts.materials import (
-    MATERIAL_STONE as MATERIAL_STONE,
-)
-from dbat.consts.materials import (
-    MATERIAL_VELVET as MATERIAL_VELVET,
-)
-from dbat.consts.materials import (
-    MATERIAL_WAX as MATERIAL_WAX,
-)
-from dbat.consts.materials import (
-    MATERIAL_WOOD as MATERIAL_WOOD,
-)
-from dbat.consts.materials import (
-    MATERIAL_WOOL as MATERIAL_WOOL,
-)
-from dbat.consts.materials import (
-    NUM_LIQ_TYPES as NUM_LIQ_TYPES,
-)
-from dbat.consts.materials import (
-    NUM_MATERIALS as NUM_MATERIALS,
+    Material as Material,
 )
 from dbat.consts.maximums import (
     EXDSCR_LENGTH as EXDSCR_LENGTH,
@@ -4082,87 +3518,6 @@ from dbat.consts.other.feats import (
 from dbat.consts.other.feats import (
     HRANK_DIVINE as HRANK_DIVINE,
 )
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_AXE as WEAPON_TYPE_AXE,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_BASTARD_SWORD as WEAPON_TYPE_BASTARD_SWORD,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_CLUB as WEAPON_TYPE_CLUB,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_CROSSBOW as WEAPON_TYPE_CROSSBOW,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_DAGGER as WEAPON_TYPE_DAGGER,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_DOUBLE_WEAPON as WEAPON_TYPE_DOUBLE_WEAPON,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_FLAIL as WEAPON_TYPE_FLAIL,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_GREATSWORD as WEAPON_TYPE_GREATSWORD,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_HAMMER as WEAPON_TYPE_HAMMER,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_LANCE as WEAPON_TYPE_LANCE,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_LONGBOW as WEAPON_TYPE_LONGBOW,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_LONGSWORD as WEAPON_TYPE_LONGSWORD,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_MACE as WEAPON_TYPE_MACE,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_MONK_WEAPON as WEAPON_TYPE_MONK_WEAPON,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_POLEARM as WEAPON_TYPE_POLEARM,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_RAPIER as WEAPON_TYPE_RAPIER,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_SCIMITAR as WEAPON_TYPE_SCIMITAR,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_SHORTBOW as WEAPON_TYPE_SHORTBOW,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_SHORTSWORD as WEAPON_TYPE_SHORTSWORD,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_SICKLE as WEAPON_TYPE_SICKLE,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_SLING as WEAPON_TYPE_SLING,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_SPEAR as WEAPON_TYPE_SPEAR,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_STAFF as WEAPON_TYPE_STAFF,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_THROWN as WEAPON_TYPE_THROWN,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_UNARMED as WEAPON_TYPE_UNARMED,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_UNDEFINED as WEAPON_TYPE_UNDEFINED,
-)
-from dbat.consts.other.feats import (
-    WEAPON_TYPE_WHIP as WEAPON_TYPE_WHIP,
-)
 from dbat.consts.other.fileop import (
     ALIAS_FILE as ALIAS_FILE,
 )
@@ -5364,55 +4719,7 @@ from dbat.consts.roomflags import (
     RoomFlag as RoomFlag,
 )
 from dbat.consts.sectortypes import (
-    NUM_ROOM_SECTORS as NUM_ROOM_SECTORS,
-)
-from dbat.consts.sectortypes import (
-    SECT_CITY as SECT_CITY,
-)
-from dbat.consts.sectortypes import (
-    SECT_DESERT as SECT_DESERT,
-)
-from dbat.consts.sectortypes import (
-    SECT_FIELD as SECT_FIELD,
-)
-from dbat.consts.sectortypes import (
-    SECT_FLYING as SECT_FLYING,
-)
-from dbat.consts.sectortypes import (
-    SECT_FOREST as SECT_FOREST,
-)
-from dbat.consts.sectortypes import (
-    SECT_HILLS as SECT_HILLS,
-)
-from dbat.consts.sectortypes import (
-    SECT_IMPORTANT as SECT_IMPORTANT,
-)
-from dbat.consts.sectortypes import (
-    SECT_INSIDE as SECT_INSIDE,
-)
-from dbat.consts.sectortypes import (
-    SECT_LAVA as SECT_LAVA,
-)
-from dbat.consts.sectortypes import (
-    SECT_MOUNTAIN as SECT_MOUNTAIN,
-)
-from dbat.consts.sectortypes import (
-    SECT_SHOP as SECT_SHOP,
-)
-from dbat.consts.sectortypes import (
-    SECT_SPACE as SECT_SPACE,
-)
-from dbat.consts.sectortypes import (
-    SECT_UNDERWATER as SECT_UNDERWATER,
-)
-from dbat.consts.sectortypes import (
-    SECT_WATER_NOSWIM as SECT_WATER_NOSWIM,
-)
-from dbat.consts.sectortypes import (
-    SECT_WATER_SWIM as SECT_WATER_SWIM,
-)
-from dbat.consts.sectortypes import (
-    sector_types as sector_types,
+    Sector as Sector,
 )
 from dbat.consts.senseis import (
     NUM_CLASSES as NUM_CLASSES,
@@ -5598,37 +4905,19 @@ from dbat.consts.weapons import (
     MAX_CRIT_TYPE as MAX_CRIT_TYPE,
 )
 from dbat.consts.weapons import (
-    MAX_WEAPON_TYPES as MAX_WEAPON_TYPES,
-)
-from dbat.consts.weapons import (
     NUM_CRIT_TYPES as NUM_CRIT_TYPES,
 )
 from dbat.consts.weapons import (
-    NUM_WIELD_NAMES as NUM_WIELD_NAMES,
+    WeaponType as WeaponType,
 )
 from dbat.consts.weapons import (
-    WIELD_LIGHT as WIELD_LIGHT,
-)
-from dbat.consts.weapons import (
-    WIELD_NONE as WIELD_NONE,
-)
-from dbat.consts.weapons import (
-    WIELD_ONEHAND as WIELD_ONEHAND,
-)
-from dbat.consts.weapons import (
-    WIELD_TWOHAND as WIELD_TWOHAND,
+    WieldEase as WieldEase,
 )
 from dbat.consts.weapons import (
     armor_type as armor_type,
 )
 from dbat.consts.weapons import (
     crit_type as crit_type,
-)
-from dbat.consts.weapons import (
-    weapon_type as weapon_type,
-)
-from dbat.consts.weapons import (
-    wield_names as wield_names,
 )
 from dbat.consts.weather import (
     SKY_CLOUDLESS as SKY_CLOUDLESS,

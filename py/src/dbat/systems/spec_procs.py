@@ -16,7 +16,6 @@ from dbat.commands.base import Match, cmd_is
 from dbat.consts import (
     CON_PLAYING,
     LOG_NRM,
-    WEAR_EYE,
     AdminFlag,
     AdminLevel,
     AffFlag,
@@ -25,6 +24,7 @@ from dbat.consts import (
     PlayerFlag,
     PrefFlag,
     RoomFlag,
+    WearSlot,
     act_to,
 )
 from dbat.entities import Object
@@ -209,7 +209,7 @@ def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
             continue
         if d.character is ch:
             continue
-        if nn(d.character).worn[WEAR_EYE] is not None:
+        if nn(d.character).equipment[WearSlot.EYE] is not None:
             nn(d.character).send(text)
 
 
@@ -277,9 +277,9 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
                 if other.idnum == obj.aucter:
                     founded = True
                     other.bank_gold = other.bank_gold + obj.bid
-                    if other.worn[WEAR_EYE] is not None:
+                    if other.equipment[WearSlot.EYE] is not None:
                         other.send("@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n", obj.short_description)  # fmt: skip
-                elif other.worn[WEAR_EYE] is not None:
+                elif other.equipment[WearSlot.EYE] is not None:
                     other.send("@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n", obj.short_description)  # fmt: skip
 
             if not founded:

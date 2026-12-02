@@ -3,22 +3,6 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    APPLY_ACCURACY,
-    APPLY_DAMAGE,
-    APPLY_FEAT,
-    APPLY_NONE,
-    APPLY_SKILL,
-    ITEM_ARMOR,
-    ITEM_DRINKCON,
-    ITEM_FOOD,
-    ITEM_FOUNTAIN,
-    ITEM_POTION,
-    ITEM_SCROLL,
-    ITEM_STAFF,
-    ITEM_WAND,
-    ITEM_WEAPON,
-    LIQ_SLIME,
-    LIQ_WATER,
     LOG_BRF,
     MAX_OBJ_AFFECT,
     VAL_ARMOR_APPLYAC,
@@ -39,7 +23,10 @@ from dbat.consts import (
     VAL_WEAPON_DAMSIZE,
     AdminLevel,
     AffFlag,
+    Apply,
     ExtraFlag,
+    ItemType,
+    Liquid,
     MobFlag,
     PlayerFlag,
     PrefFlag,
@@ -48,14 +35,11 @@ from dbat.consts import (
     SkillFlag,
     ZoneFlag,
     act_to,
-    apply_types,
-    item_types,
     portal_object,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
-from dbat.name_table import type_name
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.structs import GameWorld, affected_type
@@ -149,19 +133,19 @@ def spell_create_water(
 ) -> None:
     if obj is None:
         return
-    if obj.type_flag == ITEM_DRINKCON:
-        if obj.value[VAL_DRINKCON_LIQUID] != LIQ_WATER and obj.value[VAL_DRINKCON_HOWFULL] != 0:
+    if obj.type_flag == ItemType.DRINK_CONTAINER:
+        if obj.liquid() is not Liquid.WATER and obj.value[VAL_DRINKCON_HOWFULL] != 0:
             name_from_drinkcon(g, obj)
-            obj.value[VAL_DRINKCON_LIQUID] = LIQ_SLIME
-            name_to_drinkcon(g, obj, LIQ_SLIME)
+            obj.value[VAL_DRINKCON_LIQUID] = Liquid.JUICE.id
+            name_to_drinkcon(g, obj, Liquid.JUICE)
         else:
             water = max(obj.value[VAL_DRINKCON_CAPACITY] - obj.value[VAL_DRINKCON_HOWFULL], 0)
             if water > 0:
                 if obj.value[VAL_DRINKCON_HOWFULL] >= 0:
                     name_from_drinkcon(g, obj)
-                obj.value[VAL_DRINKCON_LIQUID] = LIQ_WATER
+                obj.value[VAL_DRINKCON_LIQUID] = Liquid.WATER.id
                 obj.value[VAL_DRINKCON_HOWFULL] = obj.value[VAL_DRINKCON_HOWFULL] + water
-                name_to_drinkcon(g, obj, LIQ_WATER)
+                name_to_drinkcon(g, obj, Liquid.WATER)
                 weight_change_object(g, obj, water)
                 act(g, "$p is filled.", False, ch, obj, None, act_target(act_to.actor))
 
@@ -330,7 +314,7 @@ def spell_charm(
         if victim.aff_abils.intel:
             af.duration = af.duration // victim.aff_abils.intel
         af.modifier = 0
-        af.location = 0
+        af.location = Apply.NONE
         af.bitvector = AffFlag.CHARM
         victim.add_affect(af)
 
@@ -345,7 +329,7 @@ def spell_identify(
     if obj is None:
         return
     kind = obj.type_flag
-    bitbuf = type_name(item_types, kind)
+    bitbuf = kind.label
     ch.send(str_format("You feel informed:\r\nObject '{}', Item type: {}\r\n",
                                    obj.short_description, bitbuf))  # fmt: skip
 
@@ -359,37 +343,37 @@ def spell_identify(
     ch.send(str_format("Weight: {:d}, Value: {:d}, Rent: {:d}, Min Level: {:d}\r\n", obj.weight,
                                    obj.cost, obj.cost_per_day, obj.level))  # fmt: skip
 
-    if kind in (ITEM_SCROLL, ITEM_POTION):
+    if kind in (ItemType.SCROLL, ItemType.SENSU):
         bitbuf = ""  # the spells, each after a space
         for val in (VAL_SCROLL_SPELL1, VAL_SCROLL_SPELL2, VAL_SCROLL_SPELL3):
             if obj.value[val] >= 1:
                 bitbuf += str_format(" {}", skill_name(obj.value[val]))
-        ch.send(str_format("This {} casts: {}\r\n", item_types[kind], bitbuf))
-    elif kind in (ITEM_WAND, ITEM_STAFF):
+        ch.send(str_format("This {} casts: {}\r\n", kind.label, bitbuf))
+    elif kind in (ItemType.WAND, ItemType.STAFF):
         ch.send(str_format(
-            "This {} casts: {}\r\nIt has {:d} maximum charge{} and {:d} remaining.\r\n", item_types[kind],
+            "This {} casts: {}\r\nIt has {:d} maximum charge{} and {:d} remaining.\r\n", kind.label,
             skill_name(obj.value[VAL_WAND_SPELL]), obj.value[VAL_WAND_MAXCHARGES],
             "" if obj.value[VAL_WAND_MAXCHARGES] == 1 else "s", obj.value[VAL_WAND_CHARGES]))  # fmt: skip
-    elif kind == ITEM_WEAPON:
+    elif kind == ItemType.WEAPON:
         ch.send(str_format(
             "Damage Dice is '{:d}D{:d}' for an average per-round damage of {:.1f}.\r\n",
             obj.value[VAL_WEAPON_DAMDICE], obj.value[VAL_WEAPON_DAMSIZE],
             ((obj.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * obj.value[VAL_WEAPON_DAMDICE]))  # fmt: skip
-    elif kind == ITEM_ARMOR:
+    elif kind == ItemType.ARMOR:
         ch.send(str_format("AC-apply is {:.1f}\r\n",
                                        obj.value[VAL_ARMOR_APPLYAC] / 10))  # fmt: skip
 
     found = False
     for i in range(MAX_OBJ_AFFECT):
         aff = obj.affected[i]
-        if aff.location != APPLY_NONE and aff.modifier != 0:
+        if aff.location != Apply.NONE and aff.modifier != 0:
             if not found:
                 ch.send("Can affect you as :\r\n")
                 found = True
-            bitbuf = type_name(apply_types, aff.location)
-            if aff.location == APPLY_FEAT:
+            bitbuf = aff.location.label
+            if aff.location == Apply.FEAT:
                 buf2 = str_format(" ({})", g.feat_list[aff.specific].name)
-            elif aff.location == APPLY_SKILL:
+            elif aff.location == Apply.SKILL:
                 buf2 = str_format(" ({})", label_of(aff.specific))
             else:
                 buf2 = ""
@@ -403,22 +387,22 @@ def spell_enchant_weapon(
     if obj is None:
         return
     # Either already enchanted or not a weapon.
-    if obj.type_flag != ITEM_WEAPON or has_flag(obj, ExtraFlag.MAGIC):
+    if obj.type_flag != ItemType.WEAPON or has_flag(obj, ExtraFlag.MAGIC):
         return
     # Make sure no other affections.
     for i in range(MAX_OBJ_AFFECT):
-        if obj.affected[i].location != APPLY_NONE:
+        if obj.affected[i].location != Apply.NONE:
             return
 
     set_flag(obj, ExtraFlag.MAGIC, True)
     for i in range(MAX_OBJ_AFFECT):
-        if obj.affected[i].location == APPLY_NONE:
-            obj.affected[i].location = APPLY_ACCURACY
+        if obj.affected[i].location == Apply.NONE:
+            obj.affected[i].location = Apply.FISHING
             obj.affected[i].modifier = 1 + int(level >= 18)
             break
     for i in range(MAX_OBJ_AFFECT):
-        if obj.affected[i].location == APPLY_NONE:
-            obj.affected[i].location = APPLY_DAMAGE
+        if obj.affected[i].location == Apply.NONE:
+            obj.affected[i].location = Apply.DAMAGE
             obj.affected[i].modifier = 1 + int(level >= 20)
             break
 
@@ -447,7 +431,7 @@ def spell_detect_poison(
             act(g, "You sense that $E is healthy.", False, ch, None, victim, act_target(act_to.actor))
 
     if obj is not None:
-        if obj.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN, ITEM_FOOD):
+        if obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN, ItemType.FOOD):
             if obj.value[VAL_FOOD_POISON]:
                 act(g, "You sense that $p has been contaminated.", False, ch, obj, None, act_target(act_to.actor))
             else:

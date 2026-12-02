@@ -21,7 +21,6 @@ from dbat.consts import (
     INTRO_FILE,
     LOG_BRF,
     LOG_NRM,
-    NUM_WEARS,
     SECS_PER_MUD_YEAR,
     AdminLevel,
     AffFlag,
@@ -30,6 +29,7 @@ from dbat.consts import (
     Position,
     PrefFlag,
     Sex,
+    WearSlot,
     act_to,
 )
 from dbat.db.fileop import player_path
@@ -1324,8 +1324,8 @@ class CmdChown(Command):
 
         # What they wear by that name comes off first
         taken_off = False
-        for i in range(NUM_WEARS):
-            worn = victim.worn[i]
+        for i in WearSlot:
+            worn = victim.equipment[i]
             if worn is not None and ch.can_see_object(worn) and isname(buf2, worn.name):
                 victim.inventory.add(victim.equipment.unequip(i))
                 taken_off = True

@@ -5,7 +5,7 @@ and the ships it pings."""
 
 from __future__ import annotations
 
-from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, Direction, RoomFlag
+from dbat.consts import MAP_COLS, MAP_ROWS, Direction, ItemType, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of
@@ -47,7 +47,7 @@ def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> b
     there = False
     for item in room_contents(g, rnum):
         if not has_flag(room_of(g, rnum), RoomFlag.NEBULA):
-            if item.type_flag == ITEM_VEHICLE and not there:
+            if item.type_flag == ItemType.VEHICLE and not there:
                 there = True
                 _ping_ship(g, obj_get_vnum(g, item), vnum)
     return there

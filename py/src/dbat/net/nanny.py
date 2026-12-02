@@ -49,12 +49,12 @@ from dbat.consts import (
     MAX_INPUT_LENGTH,
     MAX_NAME_LENGTH,
     MAX_PWD_LENGTH,
-    WEAR_WIELD1,
     AdminLevel,
     AffFlag,
     PindexFlag,
     PlayerFlag,
     PrefFlag,
+    WearSlot,
     act_to,
     selfdelete_fastwipe,
 )
@@ -964,7 +964,7 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
     d.has_prompt = False
     # We've updated to 3.1 - some bits might be set wrongly:
     set_flag(ch, PrefFlag.BUILDWALK, False)
-    if ch.worn[WEAR_WIELD1] is None and has_flag(ch, PlayerFlag.THANDW):
+    if ch.equipment[WearSlot.WIELD] is None and has_flag(ch, PlayerFlag.THANDW):
         set_flag(ch, PlayerFlag.THANDW, False)
 
 

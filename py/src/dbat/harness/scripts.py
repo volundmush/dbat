@@ -44,6 +44,7 @@ from dbat.consts import (
     MobTrig,
     ObjTrig,
     OcmdWhere,
+    WearSlot,
     WldTrig,
 )
 from dbat.db.fileop import player_path
@@ -391,7 +392,7 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(ObjTrig.GIVE):
         return str_format("{:d}", int(T.object_give(g, obj, s.actor, s.witness)))
     if type_ == _bit(ObjTrig.WEAR):
-        return str_format("{:d}", int(T.object_wear(g, obj, s.actor, 0)))
+        return str_format("{:d}", int(T.object_wear(g, obj, s.actor, WearSlot.LIGHT)))
     if type_ == _bit(ObjTrig.REMOVE):
         return str_format("{:d}", int(T.object_remove(g, obj, s.actor)))
     if type_ == _bit(ObjTrig.LOAD):
@@ -505,10 +506,10 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         commanded = bool(t.types & _bit(ObjTrig.COMMAND)) and not (
             t.narg & (_bit(OcmdWhere.INVEN) | _bit(OcmdWhere.ROOM))
         )
-        pos = -1
+        pos = None
         if commanded:
             pos = find_eq_pos(g, s.actor, obj, "")
-        if pos >= 0:
+        if pos is not None:
             s.actor.equipment.equip(obj, pos)
         elif carried:
             s.actor.inventory.add(obj)

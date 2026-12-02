@@ -20,9 +20,6 @@ from dbat.consts import (
     DTYPE_PULP,
     DTYPE_VAPOR,
     HUNGER,
-    ITEM_CONTAINER,
-    ITEM_OTHER,
-    NUM_WEARS,
     PASSES_PER_SEC,
     PREFERENCE_H2H,
     PREFERENCE_KI,
@@ -35,16 +32,18 @@ from dbat.consts import (
     VAL_CORPSE_LLEG,
     VAL_CORPSE_RARM,
     VAL_CORPSE_RLEG,
-    WEAR_WIELD1,
     AffFlag,
     Direction,
     ExtraFlag,
+    ItemType,
+    Material,
     MobFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
     WearFlag,
+    WearSlot,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -337,7 +336,7 @@ def remove_limb(g: GameWorld, vict: Character, num: int) -> None:
     buf2 = str_format("@wA {} is lying here@n", part) if num > 0 else str_format("{}@w is lying here@n", part)
     BodyPart.description = buf2
     BodyPart.short_description = part
-    BodyPart.type_flag = ITEM_OTHER
+    BodyPart.type_flag = ItemType.OTHER
     set_flag(BodyPart, WearFlag.TAKE, True)
     set_flag(BodyPart, ExtraFlag.UNIQUE_SAVE, True)
     BodyPart.value[(0)] = 0
@@ -603,7 +602,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 else:
                     CmdKaioken.run(ch, "5")
             elif power <= 5:
-                if ch.worn[WEAR_WIELD1] is not None:
+                if ch.equipment[WearSlot.WIELD] is not None:
                     CmdAttack.run(ch, buf)
                 elif rand_number(g, 1, 5) == 5:
                     CmdKick.run(ch, buf)
@@ -612,7 +611,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 else:
                     CmdPunch.run(ch, buf)
             elif power <= 8:
-                if ch.worn[WEAR_WIELD1] is not None:
+                if ch.equipment[WearSlot.WIELD] is not None:
                     CmdAttack.run(ch, buf)
                 elif rand_number(g, 1, 5) == 5:
                     CmdPunch.run(ch, buf)
@@ -1430,7 +1429,7 @@ def _corpse_ashes(g: GameWorld, ch: Character) -> None:
 
 def _corpse_basics(g: GameWorld, corpse: Object, ch: Character) -> None:
     """What every corpse is: a container that can't hold anything, owned by the dead."""
-    corpse.type_flag = ITEM_CONTAINER
+    corpse.type_flag = ItemType.CONTAINER
     corpse.size = get_size(ch)
     corpse.extra_flags = ExtraFlag(0)
     corpse.wear_flags = WearFlag(0)
@@ -1555,7 +1554,7 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
                 meat.short_description = str_format("@RRaw {}@R Steak@n", ch.display_name())
                 meat.name = str_format("Raw {} Steak", ch.name)
                 meat.description = str_format("@wA @Rraw {}@R steak@w is lying here@n", ch.display_name())
-                meat.value[(7)] = 14
+                meat.value[(7)] = Material.ORGANIC.id
 
     _corpse_basics(g, corpse, ch)
     if ch.is_npc():
@@ -1578,10 +1577,10 @@ def _make_corpse(g: GameWorld, ch: Character, tch: Character | None) -> None:
         corpse.carried_by = None
 
         # transfer character's equipment to the corpse
-        for i in range(NUM_WEARS):
-            if ch.worn[i] is not None:
-                events.remove(nn(ch.worn[i]), ch)
-                if ch.worn[i] is not None:  # its script can purge it
+        for i in WearSlot:
+            if ch.equipment[i] is not None:
+                events.remove(nn(ch.equipment[i]), ch)
+                if ch.equipment[i] is not None:  # its script can purge it
                     corpse.inventory.add(nn(ch.equipment.unequip(i)))
     # transfer gold
     if ch.gold > 0 and not has_flag(ch, MobFlag.HUSK):

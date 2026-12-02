@@ -3,7 +3,7 @@ otransform, mjunk and odupe (dg_mobcmd.cpp, dg_objcmd.cpp and dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
-from dbat.consts import ITEM_CONTAINER, NUM_WEARS, ExtraFlag, WearFlag, find_dots
+from dbat.consts import ExtraFlag, ItemType, WearFlag, WearSlot, find_dots
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, mob_cmd_allowed
 from dbat.dg.uids import can_wear_on_pos, wear_position
 from dbat.entities import Character, Object
@@ -13,6 +13,7 @@ from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld
 from dbat.systems.search import get_obj_in_list_vis, get_obj_pos_in_equip_vis, isname, search_target
 from dbat.util.args import skip_spaces, take_arg
+from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_abbrev, is_number, parse_int
@@ -87,14 +88,14 @@ def load(r: AnyRunner, argument: str) -> None:
     if isinstance(found, Character):
         if where:
             pos = wear_position(where)
-            if pos >= 0 and found.worn[pos] is None and can_wear_on_pos(object_, pos):
+            if pos is not None and found.equipment[pos] is None and can_wear_on_pos(object_, pos):
                 found.equipment.equip(object_, pos)
                 events.load(object_)
                 return
         found.inventory.add(object_)
         events.load(object_)
         return
-    if found is not None and found.type_flag == ITEM_CONTAINER:
+    if found is not None and found.type_flag == ItemType.CONTAINER:
         found.inventory.add(object_)
         events.load(object_)
         return
@@ -164,7 +165,7 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str) -> None:
     if dotmode == find_dots.indiv:
         # Thanks to Carlos Myers for fixing the line below
         pos = get_obj_pos_in_equip_vis(g, ch, search_again(t), ch.worn)
-        if pos >= 0:
+        if pos is not None:
             ch.equipment.unequip(pos).extract()
             return
         obj = get_obj_in_list_vis(g, ch, search_again(t), ch.carrying)
@@ -175,7 +176,7 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str) -> None:
         if dotmode == find_dots.all or isname(t.name, item.name):
             item.extract()
     # Thanks to Carlos Myers for fixing the line below
-    while (pos := get_obj_pos_in_equip_vis(g, ch, search_again(t), ch.worn)) >= 0:
+    while (pos := get_obj_pos_in_equip_vis(g, ch, search_again(t), ch.worn)) is not None:
         ch.equipment.unequip(pos).extract()
 
 
@@ -204,10 +205,7 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     # move new obj info over to old object and delete new obj
-    obj: list[Object | None] = [None] * NUM_WEARS
-    for pos in range(NUM_WEARS):
-        if ch.worn[pos] is not None:
-            obj[pos] = ch.equipment.unequip(pos)
+    was_worn = [(pos, ch.equipment.unequip(pos)) for pos in WearSlot if ch.equipment[pos] is not None]
 
     # put the mob in the same room as ch so extract will work
     char_to_room(g, m, ch.in_room)
@@ -233,10 +231,8 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str) -> None:
     tmpmob.fighting_uid = fighting.id if fighting is not None else 0
     char_assign(ch, tmpmob)
 
-    for pos in range(NUM_WEARS):
-        o = obj[pos]
-        if o is not None:
-            ch.equipment.equip(o, pos)
+    for pos, o in was_worn:
+        ch.equipment.equip(o, pos)
     ch.nr = this_rnum
     m.extract()
 
@@ -262,12 +258,9 @@ def otransform(r: ObjectRunner, argument: str) -> None:
         r.log("otransform: bad object vnum")
         return
 
-    wearer = None
-    pos = 0
-    if obj.worn_by is not None:
-        pos = obj.worn_on
-        wearer = obj.worn_by
-        obj.worn_by.equipment.unequip(pos)
+    wearer, pos = obj.worn_by, obj.worn_on
+    if wearer is not None:
+        wearer.equipment.unequip(nn(pos))
 
     # move new obj info over to old object and delete new obj
     tmpobj = Object(g)
@@ -284,7 +277,7 @@ def otransform(r: ObjectRunner, argument: str) -> None:
     obj_assign(obj, tmpobj)
 
     if wearer is not None:
-        wearer.equipment.equip(obj, pos)
+        wearer.equipment.equip(obj, nn(pos))
     o.extract()
 
 

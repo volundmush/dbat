@@ -7,23 +7,11 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    SECT_CITY,
-    SECT_DESERT,
-    SECT_FIELD,
-    SECT_FLYING,
-    SECT_FOREST,
-    SECT_HILLS,
-    SECT_IMPORTANT,
-    SECT_INSIDE,
-    SECT_MOUNTAIN,
-    SECT_SHOP,
-    SECT_SPACE,
-    SECT_WATER_NOSWIM,
-    SECT_WATER_SWIM,
     AdminLevel,
     Direction,
     ExitFlag,
     Position,
+    Sector,
     act_to,
 )
 from dbat.entities import Character
@@ -45,13 +33,13 @@ def _terrain_bonus(g: GameWorld, ch: Character) -> float:
 
     bonus = 0.0
     sect = room_sect(g, ch.in_room)
-    if sect == SECT_FOREST:
+    if sect == Sector.FOREST:
         bonus += 0.5
-    elif sect == SECT_SPACE:
+    elif sect == Sector.SPACE:
         bonus += -0.5
-    elif sect == SECT_WATER_NOSWIM:
+    elif sect == Sector.WATER:
         bonus += 0.25
-    elif sect == SECT_MOUNTAIN:
+    elif sect == Sector.MOUNTAIN:
         bonus += 0.1
     else:
         bonus += 0.0
@@ -125,18 +113,18 @@ _MAP_STEPS: tuple[tuple[int, int] | None, ...] = (
 
 # A room's glyph by its sector; lava (any ground effect) marks some as their lava glyph. Failing all, '-'.
 _SECTOR_GLYPHS = (
-    (SECT_INSIDE, "i", "2"),  # quirk: lava inside is drawn as lava on a plain
-    (SECT_FIELD, "p", "2"),
-    (SECT_DESERT, "!", "7"),
-    (SECT_CITY, "(", "1"),
-    (SECT_FOREST, "f", "6"),
-    (SECT_MOUNTAIN, "^", "5"),
-    (SECT_HILLS, "h", "3"),
-    (SECT_FLYING, "s", "s"),
-    (SECT_WATER_NOSWIM, "`", "`"),
-    (SECT_WATER_SWIM, "+", "+"),
-    (SECT_SHOP, "&", "&"),
-    (SECT_IMPORTANT, "*", "*"),
+    (Sector.INSIDE, "i", "2"),  # quirk: lava inside is drawn as lava on a plain
+    (Sector.FIELD, "p", "2"),
+    (Sector.DESERT, "!", "7"),
+    (Sector.CITY, "(", "1"),
+    (Sector.FOREST, "f", "6"),
+    (Sector.MOUNTAIN, "^", "5"),
+    (Sector.HILLS, "h", "3"),
+    (Sector.FLYING, "s", "s"),
+    (Sector.WATER, "`", "`"),
+    (Sector.SHALLOWS, "+", "+"),
+    (Sector.SHOP, "&", "&"),
+    (Sector.IMPORTANT, "*", "*"),
 )
 
 
@@ -164,7 +152,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
                 area[row][column] = "8"
             continue
         glyph = _room_glyph(g, exit_.to_room)
-        if door == Direction.WEST and glyph == "2" and room_sect(g, exit_.to_room) == SECT_INSIDE:
+        if door == Direction.WEST and glyph == "2" and room_sect(g, exit_.to_room) == Sector.INSIDE:
             row, column = y + 1, x  # quirk: lava inside, to the west, is drawn to the south
         area[row][column] = glyph
 

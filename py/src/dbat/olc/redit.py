@@ -28,21 +28,19 @@ from dbat.consts import (
     CONTEXT_REDIT_SECTOR,
     LOG_BRF,
     LOG_CMP,
-    NUM_ROOM_SECTORS,
     WLD_TRIGGER,
     AdminLevel,
     Direction,
     ExitFlag,
     RoomFlag,
+    Sector,
     act_to,
-    sector_types,
 )
 from dbat.db.world.rooms import save_rooms
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.entities.objects import read_object
 from dbat.entities.room_utils import room_of
-from dbat.name_table import type_name
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.extra_desc import extra_desc_editor, extra_desc_style
@@ -209,7 +207,7 @@ class room_editor(olc_session):
                                     raw_or_none(to(left)), right.key.upper(), right.label, raw_or_none(to(right)))  # fmt: skip
             write_to_output(g, d, str_format(
                 "-- Room number : [@c{:d}@n]  \tRoom zone: [@c{:d}@n]\r\n@g1@n) Name        : @y{}\r\n@g2@n) Description :\r\n@y{}@g3@n) Room flags  : @c{}\r\n@g4@n) Sector type : @c{}\r\n{}@gH@n) Extra descriptions menu\r\n@gW@n) Copy Room\r\n@gX@n) Delete Room\r\n@gS@n) Script      : @c{}\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
-                self.vnum, zone.number, room.name, room.description, (room.room_flags.label_list() or "None "), type_name(sector_types, room.sector_type),
+                self.vnum, zone.number, room.name, room.description, (room.room_flags.label_list() or "None "), room.sector_type.label,
                 exits, "Set." if self.script.triggers else "Not Set."))  # fmt: skip
         self.asking = _MAIN_MENU
 
@@ -228,7 +226,7 @@ class room_editor(olc_session):
 
     def sector_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        olc_list_columns(g, d, sector_types, NUM_ROOM_SECTORS, 0, "", 3)
+        olc_list_columns(g, d, Sector.labels(), len(Sector), 0, "", 3)
         write_to_output(g, d, "\r\nEnter sector type : ")
         self.asking = _SECTOR
 
@@ -288,11 +286,12 @@ class room_editor(olc_session):
                     toggle_flag(self.room, flag)
                 self.flag_menu(g, d)
         elif a == _SECTOR:
-            if number < 0 or number >= NUM_ROOM_SECTORS:
+            sector = Sector.by_id(number)
+            if sector is None:
                 write_to_output(g, d, "Invalid choice!")
                 self.sector_menu(g, d)
                 return
-            self.room.sector_type = number
+            self.room.sector_type = sector
             self.done(g, d)
         elif a == _EXIT_MENU:
             self.exit_menu_choice(g, d, line)

@@ -6,9 +6,7 @@ from __future__ import annotations
 
 from dbat.commands.base import Match, cmd_is
 from dbat.consts import (
-    ITEM_NOTE,
     MAIL_FILE,
-    MATERIAL_PAPER,
     MAX_MAIL_SIZE,
     MIN_MAIL_LEVEL,
     STAMP_PRICE,
@@ -17,6 +15,8 @@ from dbat.consts import (
     AdminFlag,
     AdminLevel,
     ExtraFlag,
+    ItemType,
+    Material,
     PindexFlag,
     PlayerFlag,
     WearFlag,
@@ -170,7 +170,7 @@ def _postmaster_receive_mail(
         obj = create_obj(g)
         obj.item_number = None
 
-        obj.type_flag = ITEM_NOTE
+        obj.type_flag = ItemType.NOTE
         obj.wear_flags = WearFlag(0)
         set_flag(obj, WearFlag.TAKE, True)
         set_flag(obj, WearFlag.HOLD, True)
@@ -183,7 +183,7 @@ def _postmaster_receive_mail(
         obj.name = "mail paper letter"
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
         obj.add_unique_id()
-        obj.value[(7)] = MATERIAL_PAPER
+        obj.value[(7)] = Material.PAPER.id
         obj.value[VAL_NOTE_HEALTH] = 100
         obj.value[VAL_NOTE_MAXHEALTH] = 100
 

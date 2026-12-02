@@ -6,7 +6,22 @@ from __future__ import annotations
 import pytest
 
 import dbat.consts
-from dbat.consts import AdminLevel, Direction, Position, Sex, Size
+from dbat.consts import (
+    AdminLevel,
+    Apply,
+    AssemblyType,
+    Direction,
+    ItemType,
+    Liquid,
+    Material,
+    Position,
+    Sector,
+    Sex,
+    Size,
+    WeaponType,
+    WearSlot,
+    WieldEase,
+)
 from dbat.flags import GameFlag
 from dbat.name_table import name_table, type_name
 from golden import Case, cases, fixture, text
@@ -27,6 +42,17 @@ ENUM_TABLES = {
     "position_types": Position.labels(),
     "genders": Sex.labels(),
     "size_names": Size.labels(),
+    "sector_types": Sector.labels(),
+    "item_types": ItemType.labels(),
+    "wear_where": name_table([w.shown for w in WearSlot]),
+    "apply_types": Apply.labels(),
+    "material_names": Material.labels(),
+    "drinks": Liquid.labels(),
+    "drinknames": name_table([q.word for q in Liquid]),
+    "color_liquid": name_table([q.color for q in Liquid]),
+    "weapon_type": WeaponType.labels(),
+    "AssemblyTypes": AssemblyType.labels(),
+    "wield_names": WieldEase.labels(),
     "admin_level_names": name_table([a.label for a in AdminLevel]),
 }  # the C++'s tables, now a GameEnum family's data
 

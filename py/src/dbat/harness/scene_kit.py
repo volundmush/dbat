@@ -9,27 +9,27 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ITEM_PLANT,
-    MATERIAL_STEEL,
     TYPE_HIT,
     TYPE_SLASH,
     VAL_ALL_MATERIAL,
     VAL_WEAPON_DAMTYPE,
-    WEAR_EYE,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
     AdminFlag,
     AffFlag,
+    Apply,
     ContainerFlag,
     Direction,
     ExitFlag,
     ExtraFlag,
+    ItemType,
+    Material,
     MobFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
     WearFlag,
+    WearSlot,
     ZoneFlag,
 )
 from dbat.entities import Character, Object, Zone
@@ -87,7 +87,7 @@ def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Chara
             char_to_room(g, who, room_vnum(300))
 
 
-def missile(g: GameWorld, att: Character, damtype: int = TYPE_SLASH - TYPE_HIT, material: int = MATERIAL_STEEL,
+def missile(g: GameWorld, att: Character, damtype: int = TYPE_SLASH - TYPE_HIT, material: int = Material.STEEL.id,
             flag: ExtraFlag | None = None) -> Object:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
@@ -113,10 +113,12 @@ def group(g: GameWorld, leader: Character, follower: Character) -> None:
     set_flag(follower, AffFlag.GROUP, True)
 
 
-def wield(g: GameWorld, att: Character, damtype: int, pos: int = WEAR_WIELD1, flag: ExtraFlag | None = None) -> Object:
+def wield(
+    g: GameWorld, att: Character, damtype: int, pos: WearSlot = WearSlot.WIELD, flag: ExtraFlag | None = None
+) -> Object:
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
 
-    if att.worn[pos] is not None:
+    if att.equipment[pos] is not None:
         att.equipment.unequip(pos).extract()
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
@@ -131,16 +133,16 @@ def wield(g: GameWorld, att: Character, damtype: int, pos: int = WEAR_WIELD1, fl
 def off_hand(g: GameWorld, att: Character, damtype: int) -> None:
     """... in the off hand alone."""
 
-    if att.worn[WEAR_WIELD1] is not None:
-        att.equipment.unequip(WEAR_WIELD1).extract()
-    wield(g, att, damtype, WEAR_WIELD2)
+    if att.equipment[WearSlot.WIELD] is not None:
+        att.equipment.unequip(WearSlot.WIELD).extract()
+    wield(g, att, damtype, WearSlot.OFFHAND)
 
 
 def dual(g: GameWorld, att: Character, damtype: int, mastery: int = 100) -> None:
     """... and a sword in the main hand, and a mastery of the two."""
 
     wield(g, att, TYPE_SLASH - TYPE_HIT)
-    wield(g, att, damtype, WEAR_WIELD2)
+    wield(g, att, damtype, WearSlot.OFFHAND)
     att.set_skill_base(Skill.DUAL_WIELD, mastery)
 
 
@@ -317,7 +319,7 @@ def gardening(g: GameWorld, att: Character, skill: int, seedling: obj_vnum = obj
     plant = _obj(g, 70)
     renumber(g, plant, seedling)
     plant.name = "seedling"
-    plant.type_flag = ITEM_PLANT
+    plant.type_flag = ItemType.PLANT
     obj_to_room(g, plant, ARENA)
     return plant
 
@@ -328,7 +330,7 @@ def planters(g: GameWorld, count: int) -> None:
 
     for _ in range(count):
         plant = _obj(g, 70)
-        plant.type_flag = ITEM_PLANT
+        plant.type_flag = ItemType.PLANT
         obj_to_room(g, plant, ARENA)
 
 
@@ -355,13 +357,13 @@ def player_named(g: GameWorld, att: Character, name: str) -> Character | None:
     return None
 
 
-def holding(g: GameWorld, att: Character, name: str, type_: int = -1) -> Object:
+def holding(g: GameWorld, att: Character, name: str, type_: ItemType | None = None) -> Object:
     """... holding item70 under another name, of another type."""
 
     obj = _obj(g, 70)
     obj.name = name
     obj.weight = 1
-    if type_ >= 0:
+    if type_ is not None:
         obj.type_flag = type_
     att.inventory.add(obj)
     return obj
@@ -414,7 +416,7 @@ def cont_value(*flags: ContainerFlag) -> int:
 _AROUND = (51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86)
 
 
-def surrounded(g: GameWorld, sect: int, geffect: int = 0, exit_info: ExitFlag | None = None,
+def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag | None = None,
                keyword: str = "door") -> None:  # fmt: skip
     """... with a room in every direction from the arena, of this sector and ground effect, through exits like so."""
     from dbat.entities.room_utils import room_get_dir_option, room_of, room_set_dir_option, room_set_geffect
@@ -437,7 +439,7 @@ def surrounded(g: GameWorld, sect: int, geffect: int = 0, exit_info: ExitFlag | 
         room_set_dir_option(g, around, dir_, far)
 
 
-def thing_here(g: GameWorld, name: str, type_: int, values: list[tuple[int, int]] | None = None) -> Object:
+def thing_here(g: GameWorld, name: str, type_: ItemType, values: list[tuple[int, int]] | None = None) -> Object:
     """... and a thing in the room by that name, of this type, with these values."""
     from dbat.entities.relocate import obj_to_room
 
@@ -462,7 +464,7 @@ def scouter_on(g: GameWorld, ch: Character, flag: ExtraFlag | None = None, freq:
     if flag is not None:
         set_flag(obj, flag, True)
     obj.scoutfreq = freq
-    ch.equipment.equip(obj, WEAR_EYE)
+    ch.equipment.equip(obj, WearSlot.EYE)
     return obj
 
 
@@ -521,19 +523,19 @@ def repair_model(att: Character) -> None:
     set_flag(att, PlayerFlag.REPAIR, True)
 
 
-def holding_as(g: GameWorld, att: Character, name: str, vnum: obj_vnum, type_: int = -1) -> Object:
+def holding_as(g: GameWorld, att: Character, name: str, vnum: obj_vnum, type_: ItemType | None = None) -> Object:
     """... carrying item70 as an item of another number, named so."""
     obj = holding(g, att, name, type_)
     renumber(g, obj, vnum)
     return obj
 
 
-def wearing(g: GameWorld, att: Character, name: str, where: int, type_: int = -1) -> Object:
+def wearing(g: GameWorld, att: Character, name: str, where: WearSlot, type_: ItemType | None = None) -> Object:
     """... wearing item70, named so, where asked."""
 
     obj = _obj(g, 70)
     obj.name = name
-    if type_ >= 0:
+    if type_ is not None:
         obj.type_flag = type_
     att.equipment.equip(obj, where)
     return obj
@@ -541,10 +543,9 @@ def wearing(g: GameWorld, att: Character, name: str, where: int, type_: int = -1
 
 def enchanted(obj: Object) -> None:
     """... and enchanted, with affects of every kind appraise names differently."""
-    from dbat.consts import APPLY_FEAT, APPLY_LIFEMAX, APPLY_REGEN, APPLY_SKILL, APPLY_STR, APPLY_TRAIN
 
-    affects = ((APPLY_STR, 2), (APPLY_REGEN, 5), (APPLY_SKILL, 3), (APPLY_FEAT, 1), (APPLY_TRAIN, -2),
-               (APPLY_LIFEMAX, 4))  # fmt: skip
+    affects = ((Apply.STRENGTH, 2), (Apply.REGENERATION, 5), (Apply.SKILL, 3), (Apply.FEAT, 1), (Apply.AUTO_TRAIN, -2),
+               (Apply.LIFEFORCE, 4))  # fmt: skip
     for i in range(6):
         obj.affected[i].location = affects[i][0]
         obj.affected[i].modifier = affects[i][1]

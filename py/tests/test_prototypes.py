@@ -36,7 +36,9 @@ def test_object_spawn() -> None:
     assert isinstance(obj, Object) and obj.world is g and g.objects.find(obj.id) is obj
     assert (obj.name, obj.short_description, obj.weight, obj.value[0]) == ("sword", "a sword", 12, 5)
     assert obj.value is not proto.value  # its own copy
-    assert obj.in_room is None and obj.worn_on == -1 and obj.carried_by is None  # nowhere, as clear_object() leaves it
+    assert (
+        obj.in_room is None and obj.worn_on is None and obj.carried_by is None
+    )  # nowhere, as clear_object() leaves it
     assert proto.number == 1 and proto.vnum == obj_vnum(70)
 
 
@@ -60,7 +62,7 @@ def test_copies_go_by_kind() -> None:
     work.in_room = None
     work.foob = 9  # a live field the editor's copy happens to have
     copy_object(g, work, proto)  # from a prototype: a fresh object's own fields
-    assert work.name == "sword" and work.foob == 0 and work.worn_on == -1
+    assert work.name == "sword" and work.foob == 0 and work.worn_on is None
     work.name = "blade"
     copy_object(g, proto, work)  # into a prototype: the template part
     assert proto.name == "blade"

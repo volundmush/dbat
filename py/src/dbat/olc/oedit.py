@@ -10,8 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    APPLY_FEAT,
-    APPLY_SKILL,
     CON_IEDIT,
     CON_OEDIT,
     CON_PLAYING,
@@ -40,41 +38,14 @@ from dbat.consts import (
     CONTEXT_OEDIT_VALUE_4,
     CONTEXT_OEDIT_WEAR,
     CONTEXT_OEDIT_WEIGHT,
-    ITEM_ARMOR,
-    ITEM_BOARD,
-    ITEM_CONTAINER,
-    ITEM_CONTROL,
-    ITEM_DRINKCON,
-    ITEM_FOOD,
-    ITEM_FOUNTAIN,
-    ITEM_HATCH,
-    ITEM_KEY,
-    ITEM_LIGHT,
-    ITEM_MONEY,
-    ITEM_NOTE,
-    ITEM_PORTAL,
-    ITEM_POTION,
-    ITEM_SCROLL,
-    ITEM_STAFF,
-    ITEM_VEHICLE,
-    ITEM_WAND,
-    ITEM_WEAPON,
-    ITEM_WINDOW,
-    ITEM_WORN,
     LOG_BRF,
     LOG_CMP,
-    MATERIAL_STEEL,
     MAX_ARMOR_TYPES,
     MAX_CRIT_TYPE,
     MAX_MESSAGE_LENGTH,
     MAX_OBJ_AFFECT,
     MAX_SPELLS,
-    MAX_WEAPON_TYPES,
-    NUM_APPLIES,
     NUM_ATTACK_TYPES,
-    NUM_ITEM_TYPES,
-    NUM_LIQ_TYPES,
-    NUM_MATERIALS,
     NUM_OBJ_VAL_POSITIONS,
     OBJ_TRIGGER,
     SKILL_TABLE_SIZE,
@@ -82,21 +53,20 @@ from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
     VAL_ALL_MAXHEALTH,
-    WEAPON_TYPE_UNARMED,
     AdminLevel,
     AffFlag,
+    Apply,
     ExtraFlag,
+    ItemType,
+    Liquid,
+    Material,
     PlayerFlag,
     Size,
+    WeaponType,
     WearFlag,
     act_to,
-    apply_types,
     armor_type,
     crit_type,
-    drinks,
-    item_types,
-    material_names,
-    weapon_type,
 )
 from dbat.db.boards import create_new_board, locate_board, save_board
 from dbat.db.world.objects import save_objects
@@ -104,7 +74,6 @@ from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_proto_of
-from dbat.name_table import type_name
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.extra_desc import extra_desc_editor, extra_desc_style
@@ -156,7 +125,7 @@ class _number_field:
 
 
 def _set_timer(o: Object, n: int) -> None:
-    o.timer = _limit(n, -1 if o.type_flag == ITEM_PORTAL else 0, MAX_OBJ_TIMER)
+    o.timer = _limit(n, -1 if o.type_flag == ItemType.PORTAL else 0, MAX_OBJ_TIMER)
 
 
 _NUMBERS = (
@@ -223,7 +192,7 @@ type _list_menu = Callable[[GameWorld, descriptor_data, object_editor], None]
 
 def _type_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, item_types, NUM_ITEM_TYPES, 0, " ", 3)
+    olc_list_columns(g, d, ItemType.labels(), len(ItemType), 0, " ", 3)
     write_to_output(g, d, "\r\nEnter object type : ")
 
 
@@ -254,7 +223,7 @@ def _wear_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 def _material_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, material_names, NUM_MATERIALS, 0, "", 3)
+    olc_list_columns(g, d, Material.labels(), len(Material), 0, "", 3)
     write_to_output(g, d, "\r\n@nEnter material type : ")
 
 
@@ -331,12 +300,15 @@ def _container_flags_menu(g: GameWorld, d: descriptor_data, e: object_editor) ->
 
 def _liquid_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    for counter in range(NUM_LIQ_TYPES):
+    for counter in Liquid:
         write_to_output(
             g,
             d,
             str_format(
-                " @g{:>2d}@n) @y{:<20.20}@n{}", counter, drinks[counter], "\r\n" if not (counter + 1) % 3 else ""
+                " @g{:>2d}@n) @y{:<20.20}@n{}",
+                counter.id,
+                counter.label,
+                "\r\n" if not (counter.id + 1) % 3 else "",
             ),
         )
     write_to_output(g, d, "\r\n@nEnter drink type : ")
@@ -359,7 +331,7 @@ def _attack_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 
 def _weapon_type_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
-    olc_list_columns(g, d, weapon_type, MAX_WEAPON_TYPES + 1, 0, " ", 3)
+    olc_list_columns(g, d, WeaponType.labels(), len(WeaponType), 0, " ", 3)
     write_to_output(g, d, "\r\nEnter the weapon type for determining proficiencies: \r\n")
 
 
@@ -379,14 +351,14 @@ def _window_viewport(g: GameWorld, d: descriptor_data, e: object_editor) -> None
 
 # ---- the values, as each item type has them ----
 
-ANY_TYPE = -1  # a question or range for every item type
+ANY_TYPE = None  # a question or range for every item type
 
 
 @dataclass(frozen=True, slots=True)
 class _value_question:
     """What a value asks of an item type: a prompt, a list to choose from, or another value instead"""
 
-    type: int
+    type: ItemType | None
     prompt: str = ""
     show: _list_menu | None = None
     instead: int = 0  # the value asked instead of this one
@@ -395,8 +367,8 @@ class _value_question:
 @dataclass(frozen=True, slots=True)
 class _value_step:
     questions: tuple[_value_question, ...] = ()
-    ranges: tuple[tuple[int, int, int], ...] = ()  # (type, min, max): what a value of an item type may be
-    otherwise: tuple[int, int, int] = (0, 0, 0)  # the range of the types without one
+    ranges: tuple[tuple[ItemType, int, int], ...] = ()  # (type, min, max): what a value of an item type may be
+    otherwise: tuple[int, int] = (0, 0)  # the range of the types without one
     others: int = 0  # the value the types without a question go on to; 0 for the main menu
     next: int = 0  # the value asked after this one; 0 for the main menu
     context: int | None = 0  # its help, if it has one (the unused steps' 0, as the int was)
@@ -404,77 +376,80 @@ class _value_step:
 
 _Q = _value_question
 _VALUE_1 = (
-    _Q(ITEM_LIGHT, instead=3), _Q(ITEM_SCROLL, "Spell level : "), _Q(ITEM_WAND, "Spell level : "),
-    _Q(ITEM_STAFF, "Spell level : "), _Q(ITEM_POTION, "Spell level : "), _Q(ITEM_WEAPON, show=_weapon_type_menu),
-    _Q(ITEM_ARMOR, "Apply to AC : "), _Q(ITEM_CONTAINER, "Max weight to contain (-1 for unlimited) : "),
-    _Q(ITEM_DRINKCON, "Max drink units (-1 for unlimited) : "), _Q(ITEM_FOUNTAIN, "Max drink units (-1 for unlimited) : "),
-    _Q(ITEM_FOOD, "Hours to fill stomach : "), _Q(ITEM_MONEY, "Number of zenni : "),
-    _Q(ITEM_NOTE),  # quirk: meant for a language, it asks nothing, and waits for the value all the same
-    _Q(ITEM_VEHICLE, "Enter room vnum of vehicle interior : "),
-    _Q(ITEM_HATCH, "Enter vnum of the vehicle this hatch belongs to : "),
-    _Q(ITEM_WINDOW, "Enter vnum of the vehicle this window belongs to, or -1 to specify the viewport room : "),
-    _Q(ITEM_CONTROL, "Enter vnum of the vehicle these controls belong to : "),
-    _Q(ITEM_PORTAL, "Which room number is the destination? : "),
-    _Q(ITEM_BOARD, "Enter the minimum admin level to read this board (0 for mortals) : "),
+    _Q(ItemType.LIGHT, instead=3), _Q(ItemType.SCROLL, "Spell level : "), _Q(ItemType.WAND, "Spell level : "),
+    _Q(ItemType.STAFF, "Spell level : "), _Q(ItemType.SENSU, "Spell level : "), _Q(ItemType.WEAPON, show=_weapon_type_menu),
+    _Q(ItemType.ARMOR, "Apply to AC : "), _Q(ItemType.CONTAINER, "Max weight to contain (-1 for unlimited) : "),
+    _Q(ItemType.DRINK_CONTAINER, "Max drink units (-1 for unlimited) : "), _Q(ItemType.FOUNTAIN, "Max drink units (-1 for unlimited) : "),
+    _Q(ItemType.FOOD, "Hours to fill stomach : "), _Q(ItemType.MONEY, "Number of zenni : "),
+    _Q(ItemType.NOTE),  # quirk: meant for a language, it asks nothing, and waits for the value all the same
+    _Q(ItemType.VEHICLE, "Enter room vnum of vehicle interior : "),
+    _Q(ItemType.HATCH, "Enter vnum of the vehicle this hatch belongs to : "),
+    _Q(ItemType.WINDOW, "Enter vnum of the vehicle this window belongs to, or -1 to specify the viewport room : "),
+    _Q(ItemType.CONTROL, "Enter vnum of the vehicle these controls belong to : "),
+    _Q(ItemType.PORTAL, "Which room number is the destination? : "),
+    _Q(ItemType.BOARD, "Enter the minimum admin level to read this board (0 for mortals) : "),
 )  # fmt: skip
-_RANGES_1 = ((ITEM_WEAPON, WEAPON_TYPE_UNARMED, MAX_WEAPON_TYPES), (ITEM_CONTAINER, -1, MAX_CONTAINER_SIZE))
+_RANGES_1 = (
+    (ItemType.WEAPON, WeaponType.UNARMED.id, len(WeaponType) - 1),
+    (ItemType.CONTAINER, -1, MAX_CONTAINER_SIZE),
+)
 
 _VALUE_2 = (
-    _Q(ITEM_SCROLL, show=_spells_menu), _Q(ITEM_POTION, show=_spells_menu), _Q(ITEM_WAND, "Max number of charges : "),
-    _Q(ITEM_STAFF, "Max number of charges : "), _Q(ITEM_WEAPON, "Number of damage dice : "), _Q(ITEM_ARMOR, show=_armor_menu),
-    _Q(ITEM_FOOD, instead=4), _Q(ITEM_CONTROL, "Enter Engine Type ( 1, 2, 3) : "),
-    _Q(ITEM_CONTAINER, show=_container_flags_menu), _Q(ITEM_VEHICLE, show=_container_flags_menu),
-    _Q(ITEM_HATCH, show=_container_flags_menu), _Q(ITEM_WINDOW, show=_container_flags_menu),
-    _Q(ITEM_PORTAL, show=_container_flags_menu), _Q(ITEM_DRINKCON, "Initial drink units : "),
-    _Q(ITEM_FOUNTAIN, "Initial drink units : "), _Q(ITEM_BOARD, "Minimum admin level to write (0 for mortals) : "),
+    _Q(ItemType.SCROLL, show=_spells_menu), _Q(ItemType.SENSU, show=_spells_menu), _Q(ItemType.WAND, "Max number of charges : "),
+    _Q(ItemType.STAFF, "Max number of charges : "), _Q(ItemType.WEAPON, "Number of damage dice : "), _Q(ItemType.ARMOR, show=_armor_menu),
+    _Q(ItemType.FOOD, instead=4), _Q(ItemType.CONTROL, "Enter Engine Type ( 1, 2, 3) : "),
+    _Q(ItemType.CONTAINER, show=_container_flags_menu), _Q(ItemType.VEHICLE, show=_container_flags_menu),
+    _Q(ItemType.HATCH, show=_container_flags_menu), _Q(ItemType.WINDOW, show=_container_flags_menu),
+    _Q(ItemType.PORTAL, show=_container_flags_menu), _Q(ItemType.DRINK_CONTAINER, "Initial drink units : "),
+    _Q(ItemType.FOUNTAIN, "Initial drink units : "), _Q(ItemType.BOARD, "Minimum admin level to write (0 for mortals) : "),
 )  # fmt: skip
 
 _VALUE_3 = (
-    _Q(ITEM_LIGHT, "Number of hours (0 = burnt, -1 is infinite) : "), _Q(ITEM_WAND, "Number of charges remaining : "),
-    _Q(ITEM_STAFF, "Number of charges remaining : "), _Q(ITEM_WEAPON, "Size of damage dice : "),
-    _Q(ITEM_ARMOR, "Max dex bonus : "), _Q(ITEM_CONTAINER, "Vnum of key to open container (-1 for no key) : "),
-    _Q(ITEM_DRINKCON, show=_liquid_menu), _Q(ITEM_FOUNTAIN, show=_liquid_menu),
-    _Q(ITEM_VEHICLE, "Vnum of key to unlock vehicle (-1 for no key) : "),
-    _Q(ITEM_HATCH, "Vnum of key to unlock hatch (-1 for no key) : "),
-    _Q(ITEM_WINDOW, "Vnum of key to unlock window (-1 for no key) : "),
-    _Q(ITEM_PORTAL, "Vnum of the key to unlock portal (-1 for no key) : "),
-    _Q(ITEM_BOARD, "Minimum admin level to remove messages (0 for mortals) : "),
+    _Q(ItemType.LIGHT, "Number of hours (0 = burnt, -1 is infinite) : "), _Q(ItemType.WAND, "Number of charges remaining : "),
+    _Q(ItemType.STAFF, "Number of charges remaining : "), _Q(ItemType.WEAPON, "Size of damage dice : "),
+    _Q(ItemType.ARMOR, "Max dex bonus : "), _Q(ItemType.CONTAINER, "Vnum of key to open container (-1 for no key) : "),
+    _Q(ItemType.DRINK_CONTAINER, show=_liquid_menu), _Q(ItemType.FOUNTAIN, show=_liquid_menu),
+    _Q(ItemType.VEHICLE, "Vnum of key to unlock vehicle (-1 for no key) : "),
+    _Q(ItemType.HATCH, "Vnum of key to unlock hatch (-1 for no key) : "),
+    _Q(ItemType.WINDOW, "Vnum of key to unlock window (-1 for no key) : "),
+    _Q(ItemType.PORTAL, "Vnum of the key to unlock portal (-1 for no key) : "),
+    _Q(ItemType.BOARD, "Minimum admin level to remove messages (0 for mortals) : "),
 )  # fmt: skip
-_RANGES_3 = ((ITEM_WEAPON, 1, MAX_WEAPON_SDICE), (ITEM_ARMOR, 0, 100), (ITEM_WAND, 0, 20), (ITEM_STAFF, 0, 20),
-             (ITEM_DRINKCON, 0, NUM_LIQ_TYPES - 1), (ITEM_FOUNTAIN, 0, NUM_LIQ_TYPES - 1), (ITEM_KEY, 0, 60000))  # fmt: skip
+_RANGES_3 = ((ItemType.WEAPON, 1, MAX_WEAPON_SDICE), (ItemType.ARMOR, 0, 100), (ItemType.WAND, 0, 20), (ItemType.STAFF, 0, 20),
+             (ItemType.DRINK_CONTAINER, 0, len(Liquid) - 1), (ItemType.FOUNTAIN, 0, len(Liquid) - 1), (ItemType.KEY, 0, 60000))  # fmt: skip
 
 _VALUE_4 = (
-    _Q(ITEM_WAND, show=_spells_menu), _Q(ITEM_STAFF, show=_spells_menu), _Q(ITEM_WEAPON, show=_attack_menu),
-    _Q(ITEM_ARMOR, "Armor check penalty : "), _Q(ITEM_DRINKCON, "Poisoned (0 = not poison) : "),
-    _Q(ITEM_FOUNTAIN, "Poisoned (0 = not poison) : "), _Q(ITEM_FOOD, "Poisoned (0 = not poison) : "),
-    _Q(ITEM_VEHICLE, "What is the vehicle's appearance? (-1 for transparent) : "),
-    _Q(ITEM_HATCH, "Enter default vehicle load room : "),
-    _Q(ITEM_PORTAL, "What is the portal's appearance? (-1 for transparent) : "), _Q(ITEM_WINDOW, show=_window_viewport),
+    _Q(ItemType.WAND, show=_spells_menu), _Q(ItemType.STAFF, show=_spells_menu), _Q(ItemType.WEAPON, show=_attack_menu),
+    _Q(ItemType.ARMOR, "Armor check penalty : "), _Q(ItemType.DRINK_CONTAINER, "Poisoned (0 = not poison) : "),
+    _Q(ItemType.FOUNTAIN, "Poisoned (0 = not poison) : "), _Q(ItemType.FOOD, "Poisoned (0 = not poison) : "),
+    _Q(ItemType.VEHICLE, "What is the vehicle's appearance? (-1 for transparent) : "),
+    _Q(ItemType.HATCH, "Enter default vehicle load room : "),
+    _Q(ItemType.PORTAL, "What is the portal's appearance? (-1 for transparent) : "), _Q(ItemType.WINDOW, show=_window_viewport),
 )  # fmt: skip
-_RANGES_4 = ((ITEM_HATCH, 1, 60000), (ITEM_WAND, 1, SKILL_TABLE_SIZE - 1), (ITEM_STAFF, 1, SKILL_TABLE_SIZE - 1),
-             (ITEM_WEAPON, 0, NUM_ATTACK_TYPES - 1), (ITEM_ARMOR, 0, 20))  # fmt: skip  # a penalty, kept positive
+_RANGES_4 = ((ItemType.HATCH, 1, 60000), (ItemType.WAND, 1, SKILL_TABLE_SIZE - 1), (ItemType.STAFF, 1, SKILL_TABLE_SIZE - 1),
+             (ItemType.WEAPON, 0, NUM_ATTACK_TYPES - 1), (ItemType.ARMOR, 0, 20))  # fmt: skip  # a penalty, kept positive
 
-_VALUE_7 = (_Q(ITEM_WEAPON, show=_crit_menu), _Q(ITEM_ARMOR, "Arcane spell failure % : "))
+_VALUE_7 = (_Q(ItemType.WEAPON, show=_crit_menu), _Q(ItemType.ARMOR, "Arcane spell failure % : "))
 _RANGES_7 = (
-    (ITEM_WEAPON, 0, MAX_CRIT_TYPE),
-    (ITEM_ARMOR, -100, 100),
+    (ItemType.WEAPON, 0, MAX_CRIT_TYPE),
+    (ItemType.ARMOR, -100, 100),
 )  # Want to allow weird armor that improves casting
-_VALUE_9 = (_Q(ITEM_WEAPON, "Default crit is only on natural 20. Extend this range by: "),)
-_RANGES_9 = ((ITEM_WEAPON, 0, 19),)
+_VALUE_9 = (_Q(ItemType.WEAPON, "Default crit is only on natural 20. Extend this range by: "),)
+_RANGES_9 = ((ItemType.WEAPON, 0, 19),)
 _VALUE_5 = (_Q(ANY_TYPE, "Enter object default quality percentage (100% MAX): "),)
 
 # The values asked for in turn: 1 to 4, the quality (5), 7 and 9. Value 2's answers are read by hand.
 _STEPS = (
     _value_step(),
-    _value_step(_VALUE_1, _RANGES_1, (ANY_TYPE, _INT_MIN, _INT_MAX), 5, 2, CONTEXT_OEDIT_VALUE_1),
-    _value_step(_VALUE_2, (), (0, 0, 0), 5, 3, CONTEXT_OEDIT_VALUE_2),
-    _value_step(_VALUE_3, _RANGES_3, (ANY_TYPE, -32000, 60000), 5, 4, CONTEXT_OEDIT_VALUE_3),
-    _value_step(_VALUE_4, _RANGES_4, (ANY_TYPE, -32000, 32000), 5, 5, CONTEXT_OEDIT_VALUE_4),
-    _value_step(_VALUE_5, (), (ANY_TYPE, 1, 100), 0, 7, None),
+    _value_step(_VALUE_1, _RANGES_1, (_INT_MIN, _INT_MAX), 5, 2, CONTEXT_OEDIT_VALUE_1),
+    _value_step(_VALUE_2, (), (0, 0), 5, 3, CONTEXT_OEDIT_VALUE_2),
+    _value_step(_VALUE_3, _RANGES_3, (-32000, 60000), 5, 4, CONTEXT_OEDIT_VALUE_3),
+    _value_step(_VALUE_4, _RANGES_4, (-32000, 32000), 5, 5, CONTEXT_OEDIT_VALUE_4),
+    _value_step(_VALUE_5, (), (1, 100), 0, 7, None),
     _value_step(),
-    _value_step(_VALUE_7, _RANGES_7, (ANY_TYPE, -32000, 32000), 9, 9, None),
+    _value_step(_VALUE_7, _RANGES_7, (-32000, 32000), 9, 9, None),
     _value_step(),
-    _value_step(_VALUE_9, _RANGES_9, (ANY_TYPE, -32000, 32000), 0, 0, None),
+    _value_step(_VALUE_9, _RANGES_9, (-32000, 32000), 0, 0, None),
 )
 
 _CONTEXTS = {
@@ -516,10 +491,10 @@ class object_editor(olc_session):
         obj.description = "An unfinished object is lying here."
         obj.short_description = "an unfinished object"
         set_flag(obj, WearFlag.TAKE, True)
-        obj.type_flag = ITEM_WORN
+        obj.type_flag = ItemType.WORN
         obj.value[VAL_ALL_HEALTH] = 100
         obj.value[VAL_ALL_MAXHEALTH] = 100
-        obj.value[VAL_ALL_MATERIAL] = MATERIAL_STEEL
+        obj.value[VAL_ALL_MATERIAL] = Material.STEEL.id
         obj.size = Size.MEDIUM
         self.script.triggers.clear()
         self.changed = False
@@ -543,13 +518,13 @@ class object_editor(olc_session):
         write_to_output(g, d, str_format(
             "-- Item number : [@c{:d}@n]\r\n@g1@n) Namelist : @y{}@n\r\n@g2@n) S-Desc   : @y{}@n\r\n@g3@n) L-Desc   :-\r\n@y{}@n\r\n@g4@n) A-Desc   :-\r\n@y{}@n@g5@n) Type        : @c{}@n\r\n@g6@n) Extra flags : @c{}@n\r\n",
             self.vnum, obj.name or "undefined", obj.short_description or "undefined", obj.description or "undefined",
-            obj.action_description or "Not Set.\r\n", type_name(item_types, obj.type_flag), (obj.extra_flags.label_list() or "None ")))  # fmt: skip
+            obj.action_description or "Not Set.\r\n", obj.type_flag.label, (obj.extra_flags.label_list() or "None ")))  # fmt: skip
         values = " ".join(str_format("{:d}", obj.value[i]) for i in range(NUM_OBJ_VAL_POSITIONS))
         write_to_output(g, d, str_format(
             "@g7@n) Wear flags  : @c{}@n\r\n@g8@n) Weight      : @c{:<4d}@n, \t@g9@n) Cost        : @c{:<4d}@n\r\n@gA@n) Cost/Day    : @c{:<4d}@n, \t@gB@n) Timer       : @c{:<4d}@n\r\n@gC@n) Values      : @c{}@n\r\n@gD@n) Applies menu@n\r\n@gE@n) Extra descriptions menu {}\r\n@gM@n) Min Level   : @c{:d}@n\r\n@gN@n) Material    : @c{}@n\r\n@gP@n) Perm Affects: @c{}@n\r\n@gS@n) Script      : @c{}@n\r\n@gT@n) Spellbook menu\r\n@gW@n) Copy object        ,\t@gX@n) Delete object\r\n@gY@n) Size        : @c{}@n\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
             (obj.wear_flags.label_list() or "None "), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
             "Set.",  # quirk: always; it once asked whether the extra flags (an array) were there
-            obj.level, material_names[obj.value[7]], (obj.bitvector.label_list() or "None "), "Set." if self.script.triggers else "Not Set.",
+            obj.level, Material.label_of(obj.value[7]), (obj.bitvector.label_list() or "None "), "Set." if self.script.triggers else "Not Set.",
             obj.size.label))  # fmt: skip
         self.asking = _MAIN_MENU
 
@@ -604,10 +579,11 @@ class object_editor(olc_session):
         elif a == _ACTION_DESC:  # the text editor has the lines
             self.done(g, d)
         elif a == _TYPE:
-            if n < 1 or n >= NUM_ITEM_TYPES:
+            kind = ItemType.by_id(n)
+            if kind is None or kind is ItemType.UNDEFINED:
                 write_to_output(g, d, "Invalid choice, try again : ")
                 return
-            obj.type_flag = n
+            obj.type_flag = kind
             for i in range(3, -1, -1):  # what's the boundschecking worth if we don't do this ? -- Welcor
                 obj.value[i] = 0
             self.done(g, d)
@@ -629,7 +605,7 @@ class object_editor(olc_session):
                     toggle_flag(obj, wflag)
                 _wear_menu(g, d, self)
         elif a == _MATERIAL:
-            obj.value[7] = _limit(n, 0, NUM_MATERIALS)
+            obj.value[7] = _limit(n, 0, len(Material))  # quirk: one past the last
             self.done(g, d)
         elif a == _PERM:
             if n == 0:
@@ -661,14 +637,14 @@ class object_editor(olc_session):
         elif a == _APPLY_MOD:
             apply = obj.affected[self.slot]
             apply.modifier = n
-            if apply.location in (APPLY_FEAT, APPLY_SKILL):
+            if apply.location in (Apply.FEAT, Apply.SKILL):
                 write_to_output(
                     g,
                     d,
                     str_format(
                         "\r\n{}",
                         "What feat should be modified : "
-                        if apply.location == APPLY_FEAT
+                        if apply.location == Apply.FEAT
                         else "What skill should be modified : ",
                     ),
                 )
@@ -716,7 +692,7 @@ class object_editor(olc_session):
                 write_to_output(g, d, "Object saved to disk.\r\n")
             else:
                 write_to_output(g, d, "Object saved to memory.\r\n")
-            if self.obj.type_flag == ITEM_BOARD:
+            if self.obj.type_flag == ItemType.BOARD:
                 board = locate_board(g, self.vnum)  # add_object gave the object this vnum
                 if board is not None:
                     save_board(g, board)
@@ -860,8 +836,10 @@ class object_editor(olc_session):
     def value_answer(self, g: GameWorld, d: descriptor_data, n: int) -> None:
         st = _STEPS[self.value_number]
         type_ = self.obj.type_flag
-        _, lo, hi = next((r for r in st.ranges if r[0] == type_), st.otherwise)
-        if self.value_number == 4 and type_ == ITEM_ARMOR and n < 0:  # We're storing armor checks as positive numbers
+        lo, hi = next(((lo, hi) for t, lo, hi in st.ranges if t is type_), st.otherwise)
+        if (
+            self.value_number == 4 and type_ == ItemType.ARMOR and n < 0
+        ):  # We're storing armor checks as positive numbers
             n = -n
         self.obj.value[self.value_number - 1] = _limit(n, lo, hi)
         if self.value_number == 5:
@@ -875,13 +853,19 @@ class object_editor(olc_session):
         """The second value, whose answers differ more by type than a range"""
         obj = self.obj
         t = obj.type_flag
-        if t in (ITEM_SCROLL, ITEM_POTION):
+        if t in (ItemType.SCROLL, ItemType.SENSU):
             obj.value[1] = -1 if n in (0, -1) else _limit(n, 1, SKILL_TABLE_SIZE - 1)
             self.ask_value(g, d, 3)
-        elif t == ITEM_CONTROL:
+        elif t == ItemType.CONTROL:
             obj.value[1] = _limit(n, 1, 3)
             self.ask_value(g, d, 5)
-        elif t in (ITEM_CONTAINER, ITEM_VEHICLE, ITEM_WINDOW, ITEM_HATCH, ITEM_PORTAL):  # flags, toggled until 0
+        elif t in (
+            ItemType.CONTAINER,
+            ItemType.VEHICLE,
+            ItemType.WINDOW,
+            ItemType.HATCH,
+            ItemType.PORTAL,
+        ):  # flags, toggled until 0
             if n < 0 or n > 4:
                 _container_flags_menu(g, d, self)
             elif n != 0:
@@ -890,7 +874,7 @@ class object_editor(olc_session):
                 self.ask_value(g, d, 2)
             else:
                 self.ask_value(g, d, 3)
-        elif t == ITEM_WEAPON:
+        elif t == ItemType.WEAPON:
             obj.value[1] = _limit(n, 1, MAX_WEAPON_NDICE)
             self.ask_value(g, d, 3)
         else:
@@ -909,13 +893,11 @@ class object_editor(olc_session):
             write_to_output(
                 g,
                 d,
-                str_format(
-                    " @g{:d}@n) {:+d} to @b{}@n", counter + 1, apply.modifier, type_name(apply_types, apply.location)
-                ),
+                str_format(" @g{:d}@n) {:+d} to @b{}@n", counter + 1, apply.modifier, apply.location.label),
             )
-            if apply.location == APPLY_FEAT:
+            if apply.location == Apply.FEAT:
                 write_to_output(g, d, str_format(" ({})", g.feat_list[apply.specific].name))
-            elif apply.location == APPLY_SKILL:
+            elif apply.location == Apply.SKILL:
                 write_to_output(g, d, str_format(" ({})", label_of(apply.specific)))
             write_to_output(g, d, "\r\n")
         write_to_output(g, d, "\r\nEnter affection to modify (0 to quit) : ")
@@ -924,24 +906,25 @@ class object_editor(olc_session):
     def apply_list(self, g: GameWorld, d: descriptor_data) -> None:
         """The applies one can be"""
         clear_screen(g, d)
-        olc_list_columns(g, d, apply_types, NUM_APPLIES, 0, " ", 3)
+        olc_list_columns(g, d, Apply.labels(), len(Apply), 0, " ", 3)
         write_to_output(g, d, "\r\nEnter apply type (0 is no apply) : ")
         self.asking = _APPLY
 
     def apply_answer(self, g: GameWorld, d: descriptor_data, n: int) -> None:
         applies = self.obj.affected
-        if n == 0:
-            applies[self.slot].location = 0
+        apply = Apply.by_id(n)
+        if apply is Apply.NONE:
+            applies[self.slot].location = apply
             applies[self.slot].modifier = 0
             self.prompt_apply_menu(g, d)
-        elif n < 0 or n >= NUM_APPLIES:
+        elif apply is None:
             self.apply_list(g, d)
         else:
             # deny builders another of an apply already there
-            if nn(d.character).admlevel < AdminLevel.GREATER_GOD and any(a.location == n for a in applies):
+            if nn(d.character).admlevel < AdminLevel.GREATER_GOD and any(a.location is apply for a in applies):
                 write_to_output(g, d, "Object already has that apply.")
                 return
-            applies[self.slot].location = n
+            applies[self.slot].location = apply
             write_to_output(g, d, "Modifier : ")
             self.asking = _APPLY_MOD
 
@@ -949,11 +932,11 @@ class object_editor(olc_session):
         apply = self.obj.affected[self.slot]
         if line[:1].isdigit():
             apply.specific = affect_checked_specific(apply.location, parse_int(line))
-        elif apply.location == APPLY_SKILL:
+        elif apply.location == Apply.SKILL:
             skill = Skill.find(line)
             if skill is not None:
                 apply.specific = skill.id  # (an apply's specific is a number: a skill's, or a feat's)
-        elif apply.location == APPLY_FEAT:
+        elif apply.location == Apply.FEAT:
             feat = find_feat_num(g, line)
             if feat > -1:
                 apply.specific = feat

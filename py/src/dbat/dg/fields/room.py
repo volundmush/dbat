@@ -8,14 +8,12 @@ from dbat.consts import (
     ROOM_ID_BASE,
     Direction,
     RoomFlag,
-    sector_types,
 )
 from dbat.dg.diagnostics import script_log
 from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
 from dbat.dg.uids import character_uid, object_uid, room_uid, uid_text
 from dbat.entities import Room
-from dbat.name_table import type_name
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none, room_vnum
 
@@ -112,7 +110,7 @@ fields("id", lambda q, r: _number(r.number.value + ROOM_ID_BASE) if q.g.rooms.fi
 fields.path("name", "name")
 fields("people", lambda q, r: character_uid(r.people.newest()) if r.people else "")
 fields("roomflag", _roomflag)
-fields("sector", lambda q, r: type_name(sector_types, r.sector_type))
+fields("sector", lambda q, r: r.sector_type.label)
 fields("vnum", _vnum_room)
 fields("weather", _weather)
 fields("zonename", lambda q, r: _zone(r).name)

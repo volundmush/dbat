@@ -14,45 +14,22 @@ from dataclasses import dataclass
 from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
     CON_PLAYING,
-    ITEM_DRINKCON,
     LOC_INVENTORY,
     LOG_BRF,
     LOG_NRM,
     NEW_OBJ_FILES,
-    NUM_WEARS,
     RENT_CRASH,
     RENT_CRYO,
     RENT_FORCED,
     RENT_RENTED,
     RENT_TIMEDOUT,
     SECS_PER_REAL_DAY,
-    WEAR_ABOUT,
-    WEAR_ARMS,
-    WEAR_BACKPACK,
-    WEAR_BODY,
-    WEAR_EAR_L,
-    WEAR_EAR_R,
-    WEAR_EYE,
-    WEAR_FEET,
-    WEAR_FINGER_L,
-    WEAR_FINGER_R,
-    WEAR_HANDS,
-    WEAR_HEAD,
-    WEAR_LEGS,
-    WEAR_NECK_1,
-    WEAR_NECK_2,
-    WEAR_SH,
-    WEAR_UNUSED0,
-    WEAR_UNUSED1,
-    WEAR_WAIST,
-    WEAR_WIELD1,
-    WEAR_WIELD2,
-    WEAR_WRIST_L,
-    WEAR_WRIST_R,
     AdminLevel,
     ExtraFlag,
+    ItemType,
     PlayerFlag,
     WearFlag,
+    WearSlot,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
@@ -147,10 +124,10 @@ def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: int, cost: int,
         ch.bank_gold,
         0,
     )
-    for j in range(NUM_WEARS):
-        eq = ch.worn[j]
+    for j in WearSlot:
+        eq = ch.equipment[j]
         if eq is not None:
-            Crash_save(g, eq, out, j + 1)
+            Crash_save(g, eq, out, j.id + 1)
             Crash_restore_weight(g, eq)
     Crash_save_list(g, ch.carrying, out, 0)
     Crash_restore_weight_list(g, ch.carrying)
@@ -171,41 +148,41 @@ def delete_inv_backup(ch: Character) -> None:
 
 # AutoEQ by Burkhard Knopf <burkhard.knopf@informatik.tu-clausthal.de>: each worn position, and the wear flag an
 # object needs to go back on there (None: it goes on whatever it is)
-_WEAR_FITS: dict[int, WearFlag | None] = {
-    WEAR_FINGER_R: WearFlag.FINGER,
-    WEAR_FINGER_L: WearFlag.FINGER,
-    WEAR_NECK_1: WearFlag.NECK,
-    WEAR_NECK_2: WearFlag.NECK,
-    WEAR_BODY: WearFlag.BODY,
-    WEAR_HEAD: WearFlag.HEAD,
-    WEAR_LEGS: WearFlag.LEGS,
-    WEAR_FEET: WearFlag.FEET,
-    WEAR_HANDS: WearFlag.HANDS,
-    WEAR_ARMS: WearFlag.ARMS,
-    WEAR_ABOUT: WearFlag.ABOUT,
-    WEAR_WAIST: WearFlag.WAIST,
-    WEAR_WRIST_R: WearFlag.WRIST,
-    WEAR_WRIST_L: WearFlag.WRIST,
-    WEAR_WIELD1: WearFlag.WIELD,
-    WEAR_WIELD2: None,
-    WEAR_EYE: WearFlag.EYE,
-    WEAR_BACKPACK: WearFlag.PACK,
-    WEAR_SH: WearFlag.SH,
-    WEAR_EAR_R: WearFlag.EAR,
-    WEAR_EAR_L: WearFlag.EAR,
+_WEAR_FITS: dict[WearSlot, WearFlag | None] = {
+    WearSlot.FINGER_RIGHT: WearFlag.FINGER,
+    WearSlot.FINGER_LEFT: WearFlag.FINGER,
+    WearSlot.NECK_1: WearFlag.NECK,
+    WearSlot.NECK_2: WearFlag.NECK,
+    WearSlot.BODY: WearFlag.BODY,
+    WearSlot.HEAD: WearFlag.HEAD,
+    WearSlot.LEGS: WearFlag.LEGS,
+    WearSlot.FEET: WearFlag.FEET,
+    WearSlot.HANDS: WearFlag.HANDS,
+    WearSlot.ARMS: WearFlag.ARMS,
+    WearSlot.ABOUT: WearFlag.ABOUT,
+    WearSlot.WAIST: WearFlag.WAIST,
+    WearSlot.WRIST_RIGHT: WearFlag.WRIST,
+    WearSlot.WRIST_LEFT: WearFlag.WRIST,
+    WearSlot.WIELD: WearFlag.WIELD,
+    WearSlot.OFFHAND: None,
+    WearSlot.EYE: WearFlag.EYE,
+    WearSlot.BACKPACK: WearFlag.PACK,
+    WearSlot.SHOULDERS: WearFlag.SH,
+    WearSlot.EAR_RIGHT: WearFlag.EAR,
+    WearSlot.EAR_LEFT: WearFlag.EAR,
 }
 
 
 def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
     # Lots of checks...
     if location > 0:  # Was wearing it.
-        j = location - 1
-        if j == WEAR_UNUSED0:
-            j = WEAR_WIELD2
-        elif j == WEAR_UNUSED1:
+        j = WearSlot.by_id(location - 1)
+        if j == WearSlot.LIGHT:
+            j = WearSlot.OFFHAND
+        elif j == WearSlot.SHIELD:
             if WearFlag.SHIELD not in obj.wear_flags:
                 location = LOC_INVENTORY
-            j = WEAR_WIELD2
+            j = WearSlot.OFFHAND
         elif j in _WEAR_FITS:
             needs = _WEAR_FITS[j]
             if needs is not None and needs not in obj.wear_flags:  # not fitting :(
@@ -213,8 +190,8 @@ def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
         else:
             location = LOC_INVENTORY
 
-        if location > 0:  # Wearable.
-            if ch.worn[j] is None:
+        if j is not None and location > 0:  # Wearable.
+            if ch.equipment[j] is None:
                 # Check the characters's alignment to prevent them from being zapped through the auto-equipping.
                 if obj.forbids_alignment_of(ch) or invalid_class(ch, obj):
                     location = LOC_INVENTORY
@@ -423,10 +400,10 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
         num_objs += 1
         check_unique_id(g, temp)
         temp.add_unique_id()
-        if temp.type_flag == ITEM_DRINKCON:
+        if temp.type_flag == ItemType.DRINK_CONTAINER:
             name_from_drinkcon(g, temp)
             if temp.value[(1)] != 0:
-                name_to_drinkcon(g, temp, temp.value[(2)])
+                name_to_drinkcon(g, temp, temp.liquid())
         if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
             set_flag(temp, ExtraFlag.UNBREAKABLE, False)
         auto_equip(g, ch, temp, locate)
@@ -497,8 +474,8 @@ def _Crash_extract_norents(g: GameWorld, obj: Object | None) -> None:
 
 def _Crash_extract_norent_eq(g: GameWorld, ch: Character) -> None:
 
-    for j in range(NUM_WEARS):
-        worn = ch.worn[j]
+    for j in WearSlot:
+        worn = ch.equipment[j]
         if worn is None:
             continue
         if _Crash_is_unrentable(worn):
@@ -515,9 +492,9 @@ def Crash_rentsave(g: GameWorld, ch: Character, cost: int) -> None:
     _Crash_extract_from(g, ch.carrying.ids(), True)
     if not Crash_write_safe_file(g, ch, RENT_RENTED, cost, "rentsave"):
         return
-    for j in range(NUM_WEARS):
-        if ch.worn[j] is not None:
-            _Crash_extract_objs(g, ch.worn[j])
+    for j in WearSlot:
+        if ch.equipment[j] is not None:
+            _Crash_extract_objs(g, ch.equipment[j])
     _Crash_extract_from(g, ch.carrying.ids(), False)
 
 

@@ -9,15 +9,12 @@ from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
 from dbat.commands.offense.strike import Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
     BONUS_SOFT,
-    SECT_INSIDE,
-    SECT_UNDERWATER,
-    SECT_WATER_NOSWIM,
-    SECT_WATER_SWIM,
     AffFlag,
     FindFlag,
     MobFlag,
     Position,
     RoomFlag,
+    Sector,
     act_to,
 )
 from dbat.entities import Character
@@ -151,7 +148,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
     def here() -> room_vnum | None:
         return vict.in_room
 
-    def sect() -> int:
+    def sect() -> Sector:
         return room_sect(g, here())
 
     if where != 2:
@@ -187,12 +184,7 @@ def slam_crater(s: strike_shot, where: int) -> None:
         None,
         vict,
     )
-    if (
-        sect() != SECT_INSIDE
-        and sect() != SECT_UNDERWATER
-        and sect() != SECT_WATER_SWIM
-        and sect() != SECT_WATER_NOSWIM
-    ):
+    if sect() != Sector.INSIDE and sect() != Sector.UNDERWATER and sect() != Sector.SHALLOWS and sect() != Sector.WATER:
         impact_sound(g, s.ch, "@wA loud roar is heard nearby!@n\r\n")
         roll = rand_number(g, 1, 8)
         if roll != 2:
@@ -200,11 +192,11 @@ def slam_crater(s: strike_shot, where: int) -> None:
         elif rand_number(g, 1, 4) == 4 and room_get_geffect(g, here()) == 0:
             room_set_geffect(g, here(), 1)
             show(s, outdoors[1])
-    if sect() == SECT_UNDERWATER:
+    if sect() == Sector.UNDERWATER:
         show(s, underwater[rand_number(g, 1, 3) - 1])
-    if sect() == SECT_WATER_SWIM or sect() == SECT_WATER_NOSWIM:
+    if sect() == Sector.SHALLOWS or sect() == Sector.WATER:
         show(s, water[rand_number(g, 1, 3) - 1])
-    if sect() == SECT_INSIDE:
+    if sect() == Sector.INSIDE:
         impact_sound(g, s.ch, "@wA loud roar is heard nearby!@n\r\n")
         show(s, inside[rand_number(g, 1, 8) - 1])
     room_set_dmg(g, here(), room_get_dmg(g, here()) + 5)

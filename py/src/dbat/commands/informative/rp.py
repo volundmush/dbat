@@ -13,18 +13,16 @@ from dbat.commands.cmdargs import Rejected, find_carried
 from dbat.consts import (
     CON_PLAYING,
     INTRO_FILE,
-    ITEM_BOARD,
-    ITEM_NOTE,
     LOG_NRM,
-    SECT_CITY,
-    SECT_INSIDE,
     SHOW_OBJ_ACTION,
     AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
+    ItemType,
     Position,
     RoomFlag,
+    Sector,
     act_to,
 )
 from dbat.db.fileop import player_path
@@ -414,7 +412,7 @@ class CmdPost(Command):
         obj = self.find_carried(search_target(arg), "You don't seem to have that.\r\n")
         if self.reject(obj):
             return
-        if obj.type_flag != ITEM_NOTE:
+        if obj.type_flag != ItemType.NOTE:
             ch.send("You can only post notepaper.\r\n")
             return
         if has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN2):
@@ -422,7 +420,7 @@ class CmdPost(Command):
             return
 
         if not arg2:
-            if room_sect(g, ch.in_room) != SECT_INSIDE and room_sect(g, ch.in_room) != SECT_CITY:
+            if room_sect(g, ch.in_room) != Sector.INSIDE and room_sect(g, ch.in_room) != Sector.CITY:
                 ch.send("You are not near any general structure you can post it on.\r\n")
                 return
             act(g, "@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
@@ -437,7 +435,7 @@ class CmdPost(Command):
         if obj2.posted_to is not None:
             ch.send("It already has something posted on it. Get that first if you want to post.\r\n")
             return
-        if obj2.type_flag == ITEM_BOARD:
+        if obj2.type_flag == ItemType.BOARD:
             ch.send("Boards come with their own means of posting messages.\r\n")
             return
         buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)

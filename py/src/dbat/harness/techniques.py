@@ -26,7 +26,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, WearSlot
 from dbat.entities import Character
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
@@ -176,7 +176,6 @@ class Driver:
     """One booted game, the cast in the arena, and the grid."""
 
     def __init__(self, gr: grid) -> None:
-        from dbat.consts import WEAR_WIELD1
         from dbat.entities.objects import read_object
         from dbat.entities.relocate import char_to_room, obj_to_room
         from dbat.harness.scene_kit import ARENA, cast
@@ -200,7 +199,7 @@ class Driver:
             if a.armed:
                 sword = read_object(g, obj_vnum(301))
                 assert sword is not None
-                ch.equipment.equip(sword, WEAR_WIELD1)
+                ch.equipment.equip(sword, WearSlot.WIELD)
             th.th_take_output(g, ch)
             self.att.append(ch)
         th.th_take_output(g, self.victim)

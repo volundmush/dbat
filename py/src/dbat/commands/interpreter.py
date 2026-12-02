@@ -6,12 +6,12 @@ from __future__ import annotations
 from dbat.commands.base import Match
 from dbat.consts import (
     MAX_INPUT_LENGTH,
-    NUM_WEARS,
     AdminLevel,
     AffFlag,
     MobFlag,
     PlayerFlag,
     Position,
+    WearSlot,
     act_to,
 )
 from dbat.db.disabled import check_disabled
@@ -90,8 +90,8 @@ def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
     room = room_of(g, ch.in_room)
     if in_a_room and room is not None and room.func is not None and room.func(g, ch, room, cmd, arg):  # type: ignore[operator]
         return True
-    for j in range(NUM_WEARS):
-        eq = ch.worn[j]
+    for j in WearSlot:
+        eq = ch.equipment[j]
         if eq is not None:
             func = _obj_spec(g, eq)
             if func is not None and func(g, ch, eq, cmd, arg):  # type: ignore[operator]

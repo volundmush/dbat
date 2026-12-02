@@ -6,45 +6,8 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
+from dbat.consts import Apply
 lazy from dbat.consts import (
-    APPLY_AC,
-    APPLY_ACCURACY,
-    APPLY_AGE,
-    APPLY_ALL_STATS,
-    APPLY_ALLSAVES,
-    APPLY_CHA,
-    APPLY_CHAR_HEIGHT,
-    APPLY_CHAR_WEIGHT,
-    APPLY_CLASS,
-    APPLY_CON,
-    APPLY_DAMAGE,
-    APPLY_DEX,
-    APPLY_EXP,
-    APPLY_FEAT,
-    APPLY_FORTITUDE,
-    APPLY_GOLD,
-    APPLY_HIT,
-    APPLY_INT,
-    APPLY_KI,
-    APPLY_LEVEL,
-    APPLY_LIFEMAX,
-    APPLY_MANA,
-    APPLY_MOVE,
-    APPLY_NONE,
-    APPLY_RACE,
-    APPLY_REFLEX,
-    APPLY_REGEN,
-    APPLY_RESISTANCE,
-    APPLY_SKILL,
-    APPLY_SPELL_LVL_0,
-    APPLY_SPELL_LVL_9,
-    APPLY_STR,
-    APPLY_TRAIN,
-    APPLY_TURN_LEVEL,
-    APPLY_UNUSED3,
-    APPLY_UNUSED4,
-    APPLY_WILL,
-    APPLY_WIS,
     BONUS_CLUMSY,
     BONUS_DULL,
     BONUS_FOOLISH,
@@ -53,7 +16,6 @@ lazy from dbat.consts import (
     BONUS_WIMP,
     FLAG_BITS,
     MAX_OBJ_AFFECT,
-    NUM_WEARS,
     SECS_PER_MUD_YEAR,
     AffFlag,
 )
@@ -148,90 +110,67 @@ class Affects:
         self.aff_abils.dex = max(0, min(a.dex, 70 if b[BONUS_CLUMSY] > 0 else 100))
         self.aff_abils.con = max(0, min(a.con, 70 if b[BONUS_FRAIL] > 0 else 100))
 
-    def modify_affect(self: Character, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
+    def modify_affect(self: Character, loc: Apply, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
         if bitv != AffFlag.INFRAVISION or self.race is not Race.ANDROID:
             set_flag(self, bitv, add)
         if not add:
             mod = -mod
-        self._apply_modifier(loc, mod, spec, "affect_modify")
+        self._apply_modifier(loc, mod, spec)
 
-    def modify_object_affect(self: Character, loc: int, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
+    def modify_object_affect(self: Character, loc: Apply, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
         """An object's affect: every bit the object sets, those past the affects too, as the file had them."""
         for n in range(FLAG_BITS):
             if bitv.has_bit(n) and (n != AffFlag.INFRAVISION.bit or self.race is not Race.ANDROID):
                 self.affected_by = self.affected_by.with_bit(n, add)
         if not add:
             mod = -mod
-        self._apply_modifier(loc, mod, spec, "affect_modify_ar")
+        self._apply_modifier(loc, mod, spec)
 
-    def _apply_modifier(self: Character, loc: int, mod: int, spec: int, msg: str) -> None:
+    def _apply_modifier(self: Character, loc: Apply, mod: int, spec: int) -> None:
         a = self.aff_abils
-        if loc == APPLY_STR:
+        if loc == Apply.STRENGTH:
             self.aff_abils.str = a.str + mod
-        elif loc == APPLY_DEX:
+        elif loc == Apply.AGILITY:
             self.aff_abils.dex = a.dex + mod
-        elif loc == APPLY_INT:
+        elif loc == Apply.INTELLIGENCE:
             self.aff_abils.intel = a.intel + mod
-        elif loc == APPLY_WIS:
+        elif loc == Apply.WISDOM:
             self.aff_abils.wis = a.wis + mod
-        elif loc == APPLY_CON:
+        elif loc == Apply.CONSTITUTION:
             self.aff_abils.con = a.con + mod
-        elif loc == APPLY_CHA:
+        elif loc == Apply.SPEED:
             self.aff_abils.cha = a.cha + mod
-        elif loc == APPLY_AGE:
+        elif loc == Apply.AGE:
             self.time.birth = self.time.birth - mod * SECS_PER_MUD_YEAR
-        elif loc == APPLY_CHAR_WEIGHT:
+        elif loc == Apply.CHAR_WEIGHT:
             self.weight = self.weight + mod
-        elif loc == APPLY_CHAR_HEIGHT:
+        elif loc == Apply.CHAR_HEIGHT:
             self.height = self.height + mod
-        elif loc in (APPLY_MANA, APPLY_KI):
+        elif loc in (Apply.MAX_KI, Apply.KI):
             self.max_ki = self.max_ki + mod
-        elif loc == APPLY_HIT:
+        elif loc == Apply.MAX_POWERLEVEL:
             self.max_hit = self.max_hit + mod
-        elif loc == APPLY_MOVE:
+        elif loc == Apply.MAX_STAMINA:
             self.max_move = self.max_move + mod
-        elif loc == APPLY_AC:
+        elif loc == Apply.ARMOR:
             self.armor = self.armor + mod
-        elif loc == APPLY_ACCURACY:
+        elif loc == Apply.FISHING:
             self.accuracy = self.accuracy + mod
-        elif loc == APPLY_REGEN:
+        elif loc == Apply.REGENERATION:
             self.regen = self.regen + mod
-        elif loc == APPLY_TRAIN:
+        elif loc == Apply.AUTO_TRAIN:
             self.asb = self.asb + mod
-        elif loc == APPLY_LIFEMAX:
+        elif loc == Apply.LIFEFORCE:
             self.lifebonus = self.lifebonus + mod
-        elif loc == APPLY_TURN_LEVEL:
+        elif loc == Apply.TURN_LEVEL:
             self.tlevel = self.tlevel + mod
-        elif loc == APPLY_SKILL:
+        elif loc == Apply.SKILL:
             skill = Skill.by_id(spec)  # (a number that's no skill changes nothing a character keeps)
             if skill is not None:
                 self.set_skill_mod(skill, self.skill_mod(skill) + mod)
-        elif loc == APPLY_ALL_STATS:
+        elif loc == Apply.ALL_STATS:
             self._add_to_all_abilities(mod)
-        elif (
-            loc
-            in (
-                APPLY_NONE,
-                APPLY_CLASS,  # ??? GET_CLASS(ch) += mod
-                APPLY_LEVEL,  # ??? GET_LEVEL(ch) += mod
-                APPLY_GOLD,
-                APPLY_EXP,
-                APPLY_DAMAGE,  # the damage mod it adjusted no longer exists
-                APPLY_UNUSED3,
-                APPLY_UNUSED4,
-                APPLY_RACE,  # ??? GET_RACE(ch) += mod
-                APPLY_FORTITUDE,
-                APPLY_REFLEX,
-                APPLY_WILL,
-                APPLY_FEAT,
-                APPLY_ALLSAVES,
-                APPLY_RESISTANCE,
-            )
-            or APPLY_SPELL_LVL_0 <= loc <= APPLY_SPELL_LVL_9
-        ):
-            pass
-        else:
-            mud_log("SYSERR: Unknown apply adjust {:d} attempt ({}, affect_modify).", loc, "src/entities/affect.cpp")
+        # (the rest change nothing a character has now)
 
     def _add_to_all_abilities(self: Character, mod: int) -> None:
         a = self.aff_abils
@@ -243,8 +182,7 @@ class Affects:
         self.aff_abils.cha = a.cha + mod
 
     def _equipment_affects(self: Character, add: bool) -> None:
-        for i in range(NUM_WEARS):
-            obj = self.worn[i]
+        for obj in self.worn:
             if obj is not None:
                 for j in range(MAX_OBJ_AFFECT):
                     af = obj.affected[j]
@@ -265,17 +203,17 @@ class Affects:
         """An affect setting flag on ch for each ability changed (in this order), or one changing none if none is."""
 
         if str_ == 0 and con == 0 and wis == 0 and intel == 0 and agl == 0 and spd == 0:
-            changes = [(0, APPLY_NONE)]
+            changes = [(0, Apply.NONE)]
         else:
             changes = [
                 (m, loc)
                 for m, loc in (
-                    (str_, APPLY_STR),
-                    (con, APPLY_CON),
-                    (intel, APPLY_INT),
-                    (agl, APPLY_DEX),
-                    (spd, APPLY_CHA),
-                    (wis, APPLY_WIS),
+                    (str_, Apply.STRENGTH),
+                    (con, Apply.CONSTITUTION),
+                    (intel, Apply.INTELLIGENCE),
+                    (agl, Apply.AGILITY),
+                    (spd, Apply.SPEED),
+                    (wis, Apply.WISDOM),
                 )
                 if m != 0
             ]
@@ -294,7 +232,7 @@ class Affects:
         """Every affect on ch that sets flag and changes nothing, taken off."""
 
         for af in list(self.affected):
-            if af.location == APPLY_NONE and af.bitvector == flag:
+            if af.location == Apply.NONE and af.bitvector == flag:
                 self.remove_affect(af)
 
 
@@ -302,6 +240,5 @@ class AffectsTemplate:
     __slots__ = ()
 
     def has_affect_setting(self: MobTemplate, flag: AffFlag) -> bool:
-        from dbat.consts import APPLY_NONE
 
-        return any(af.location == APPLY_NONE and af.bitvector == flag for af in self.affected)
+        return any(af.location == Apply.NONE and af.bitvector == flag for af in self.affected)

@@ -21,13 +21,13 @@ from collections.abc import Callable
 from enum import Enum
 
 from dbat.consts import (
-    APPLY_NONE,
-    ITEM_CONTAINER,
     MAX_BAG_ROWS,
     MAX_OBJ_AFFECT,
-    NUM_WEARS,
     SPELLBOOK_SIZE,
+    Apply,
+    ItemType,
     Size,
+    WearSlot,
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
@@ -129,7 +129,7 @@ def read_object_records(
                 all_ = numbers.count == i + 1
             if not all_:
                 raise in_.fail(f"{file_kind} object #{nr}: expected its type, wear flags, weight and costs")
-            temp.type_flag = t[0]
+            temp.type_flag = member_or(ItemType, t[0], temp.type_flag, f"{file_kind} object #{nr}")
             for i in range(4):
                 temp.wear_flags = temp.wear_flags.with_word(i, t[i + 1])
             temp.weight = t[5]
@@ -138,7 +138,7 @@ def read_object_records(
                 temp.cost_per_day = t[7]
 
             for j in range(MAX_OBJ_AFFECT):  # we're clearing these for good luck
-                temp.affected[j] = obj_affected_type(location=APPLY_NONE, specific=0, modifier=0)
+                temp.affected[j] = obj_affected_type(location=Apply.NONE, specific=0, modifier=0)
             temp.ex_description.clear()
 
             in_.next()
@@ -163,9 +163,10 @@ def read_object_records(
                         if a.count != k + 1:
                             break
                     if j < MAX_OBJ_AFFECT:
-                        temp.affected[j].location = t[0]
+                        apply = member_or(Apply, t[0], Apply.NONE, f"{file_kind} object #{nr}")
+                        temp.affected[j].location = apply
                         temp.affected[j].modifier = t[1]
-                        temp.affected[j].specific = affect_checked_specific(t[0], t[2])
+                        temp.affected[j].specific = affect_checked_specific(apply, t[2])
                         j += 1
                     in_.next()
                 elif letter == "G":
@@ -237,7 +238,7 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
     )
     out.print(
         "{:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d}\n",
-        obj.type_flag,
+        obj.type_flag.id,
         int32(obj.wear_flags.word(0)),  # as signed, as always
         int32(obj.wear_flags.word(1)),
         int32(obj.wear_flags.word(2)),
@@ -256,7 +257,7 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
     for i in range(MAX_OBJ_AFFECT):
         a = obj.affected[i]
         if a.modifier:
-            out.print("A\n{:d} {:d} {:d}\n", a.location, a.modifier, a.specific)
+            out.print("A\n{:d} {:d} {:d}\n", a.location.id, a.modifier, a.specific)
 
     for ex in obj.ex_description:
         if not ex.keyword or not ex.description:
@@ -321,13 +322,14 @@ class bag_rows:
                 if rows[j]:
                     self.spill(j)
             if rows[0]:
-                if obj.type_flag == ITEM_CONTAINER:
-                    worn = locate <= NUM_WEARS and self.ch_.worn[(locate - 1)] is obj
-                    if worn:  # off, filled and on again
-                        obj = self.ch_.equipment.unequip(locate - 1)
-                    self.fill(obj, 0)
-                    if worn:
-                        self.ch_.equipment.equip(obj, locate - 1)
+                if obj.type_flag == ItemType.CONTAINER:
+                    slot = WearSlot.by_id(locate - 1)
+                    if slot is not None and self.ch_.equipment[slot] is obj:  # off, filled and on again
+                        obj = self.ch_.equipment.unequip(slot)
+                        self.fill(obj, 0)
+                        self.ch_.equipment.equip(obj, slot)
+                    else:
+                        self.fill(obj, 0)
                 else:
                     self.spill(0)
             return
@@ -340,7 +342,7 @@ class bag_rows:
                 self.spill(j)
             j -= 1
         if j == -locate and rows[j]:
-            if obj.type_flag == ITEM_CONTAINER:
+            if obj.type_flag == ItemType.CONTAINER:
                 self.take(obj)
                 self.fill(obj, j)
                 self.put(obj)

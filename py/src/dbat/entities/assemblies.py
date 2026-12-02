@@ -11,13 +11,12 @@ with a blank line between assemblies.
 
 from __future__ import annotations
 
-from dbat.consts import ASSEMBLIES_FILE, MAX_ASSM, AssemblyTypes
+from dbat.consts import ASSEMBLIES_FILE, AssemblyType
 from dbat.entities import Character, Object
 from dbat.entities.objects import obj_proto_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.name_table import type_name
 from dbat.structs import GameWorld, assembly_data, component_data
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import lower
@@ -63,9 +62,9 @@ def assemblyGetAssemblyPtr(g: GameWorld, v: obj_vnum) -> assembly_data | None:
     return g.g_pAssemblyTable[i] if i >= 0 else None
 
 
-def assemblyCreate(g: GameWorld, v: obj_vnum, assembled_type: int) -> bool:
-    """A new, empty assembly for v, in its place in the table; False if v or the type is out of range, or v has one."""
-    if v.value < 0 or not 0 <= assembled_type < MAX_ASSM:
+def assemblyCreate(g: GameWorld, v: obj_vnum, assembled_type: AssemblyType) -> bool:
+    """A new, empty assembly for v, in its place in the table; False if v is out of range, or has one."""
+    if v.value < 0:
         return False
     table = g.g_pAssemblyTable
     middle = 0
@@ -143,11 +142,11 @@ def assemblyBootAssemblies(g: GameWorld) -> None:
             if not (read and f.count == 2):
                 mud_log("SYSERR: bootAssemblies(): Invalid format in file {}, line {:d}.", ASSEMBLIES_FILE, lineno)
                 current = None
-            elif (i_type := search_block(type_, AssemblyTypes, True)) < 0:
+            elif (i_type := search_block(type_, AssemblyType.labels(), True)) < 0:
                 mud_log("SYSERR: bootAssemblies(): Invalid type '{}' for assembly vnum #{:d} at line {:d}.",
                         lower(type_), raw, lineno)  # fmt: skip
                 current = None
-            elif not assemblyCreate(g, current, i_type):
+            elif not assemblyCreate(g, current, list(AssemblyType)[i_type]):
                 mud_log("SYSERR: bootAssemblies(): Could not create assembly for vnum #{:d}, type {}.", raw,
                         lower(type_))  # fmt: skip
                 current = None
@@ -159,7 +158,7 @@ def assemblySaveAssemblies(g: GameWorld) -> None:
     out = text_writer(ASSEMBLIES_FILE)
     for i in range(g.g_lNumAssemblies):
         a = g.g_pAssemblyTable[i]
-        out.write(f"Vnum                #{a.lVnum.value:d} {type_name(AssemblyTypes, a.uchAssemblyType)}\n")
+        out.write(f"Vnum                #{a.lVnum.value:d} {a.uchAssemblyType.label}\n")
         for j in range(a.lNumComponents):
             c = a.pComponents[j]
             out.write(f"Component           #{c.lVnum.value:d} {int(c.bExtract):d} {int(c.bInRoom):d}\n")
@@ -222,11 +221,11 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
     return ok
 
 
-def assemblyGetType(g: GameWorld, lVnum: obj_vnum) -> int:
+def assemblyGetType(g: GameWorld, lVnum: obj_vnum) -> AssemblyType | None:
     assembly = assemblyGetAssemblyPtr(g, lVnum)
     if assembly is None:
         mud_log("SYSERR: assemblyGetType(): Invalid 'lVnum' #{:d}.", raw_or_none(lVnum))
-        return -1
+        return None
     return assembly.uchAssemblyType
 
 
@@ -269,7 +268,7 @@ def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
                 "[{:>5d}] {} ({})\r\n",
                 raw_or_none(a.lVnum),
                 proto.short_description,
-                type_name(AssemblyTypes, a.uchAssemblyType),
+                a.uchAssemblyType.label,
             )
         )
         for j in range(a.lNumComponents):

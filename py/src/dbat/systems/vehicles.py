@@ -6,16 +6,13 @@ from __future__ import annotations
 
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
-    ITEM_CONTROL,
-    ITEM_HATCH,
-    ITEM_VEHICLE,
-    NUM_WEARS,
     PULSE_1SEC,
     PULSE_2SEC,
     AffFlag,
     ContainerFlag,
     Direction,
     ExitFlag,
+    ItemType,
     PlayerFlag,
     Position,
     RoomFlag,
@@ -55,27 +52,22 @@ from dbat.vnum import raw_or_none
 __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control"]
 
 
-def _get_obj_in_list_type(g: GameWorld, type_: int, list_: id_list) -> Object | None:
+def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: id_list) -> Object | None:
     return next((i for i in obj_list(g, list_) if i.type_flag == type_), None)
 
 
 def find_control(g: GameWorld, ch: Character) -> Object | None:
     """The controls ch can reach: in the room, carried, or worn."""
     room = room_of(g, ch.in_room)
-    controls = _get_obj_in_list_type(g, ITEM_CONTROL, room.contents if room is not None else id_list())
+    controls = _get_obj_in_list_type(g, ItemType.CONTROL, room.contents if room is not None else id_list())
     if controls is None:
         for item in ch.inventory:
             if controls is not None:
                 break
-            if ch.can_see_object(item) and item.type_flag == ITEM_CONTROL:
+            if ch.can_see_object(item) and item.type_flag == ItemType.CONTROL:
                 controls = item
     if controls is None:
-        j = 0
-        while j < NUM_WEARS and controls is None:
-            eq = ch.worn[j]
-            if eq is not None and ch.can_see_object(eq) and eq.type_flag == ITEM_CONTROL:
-                controls = eq
-            j += 1
+        controls = next((eq for eq in ch.equipment if ch.can_see_object(eq) and eq.type_flag is ItemType.CONTROL), None)
     return controls
 
 
@@ -117,7 +109,7 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: Direc
                     controls.value[(2)] = 0
 
         for hatch in room_contents(g, room_vnum(vehicle.value[(0)])):
-            if hatch.type_flag == ITEM_HATCH:
+            if hatch.type_flag == ItemType.HATCH:
                 hatch.value[(3)] = raw_or_none(vehicle.in_room)
 
         is_in = vehicle.in_room
@@ -467,7 +459,7 @@ def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) 
                                          room_contents_slot(g, vehicle.in_room) or id_list())  # fmt: skip
     if vehicle_in_out is None:
         ch.send("@wNothing here by that name!\r\n")
-    elif vehicle_in_out.type_flag != ITEM_VEHICLE:
+    elif vehicle_in_out.type_flag != ItemType.VEHICLE:
         ch.send("@wThat's not a ship.\r\n")
     elif vehicle is vehicle_in_out:
         ch.send("@wMy, we are in a clever mood today, aren't we.\r\n")
@@ -490,7 +482,7 @@ def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) 
 
 def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
     """Drive our vehicle out of another vehicle."""
-    hatch = _get_obj_in_list_type(g, ITEM_HATCH, room_contents_slot(g, vehicle.in_room) or id_list())
+    hatch = _get_obj_in_list_type(g, ItemType.HATCH, room_contents_slot(g, vehicle.in_room) or id_list())
     if hatch is None:
         ch.send("@wNowhere to pilot out of.\r\n")
         return

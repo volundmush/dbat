@@ -23,6 +23,7 @@ from dbat.consts import (
     Position,
     Sex,
     Size,
+    WearSlot,
 )
 from dbat.dg.owners import CharacterOwner
 from dbat.entities.character.affects import Affects, AffectsTemplate
@@ -167,7 +168,7 @@ class Character(
     rdisplay: str = ""
     voice: str = ""
     player_specials: player_special_data | None = None
-    worn: list[Object | None] = field(default_factory=lambda: [None] * 23)
+    worn: list[Object | None] = field(default_factory=lambda: [None] * len(WearSlot))
     carrying: id_list = field(default_factory=lambda: id_list())
     carry_weight: int = 0
     carry_items: int = 0

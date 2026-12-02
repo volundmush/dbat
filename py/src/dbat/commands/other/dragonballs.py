@@ -14,7 +14,6 @@ from dbat.consts import (
     CON_PLAYING,
     LOG_NRM,
     PULSE_4SEC,
-    SECT_INSIDE,
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
     SHADOW_DRAGON3_VNUM,
@@ -28,6 +27,7 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     RoomFlag,
+    Sector,
     act_to,
 )
 from dbat.db.etc.time_file import save_mud_time
@@ -200,7 +200,7 @@ class CmdSummon(Command):
         if has_flag(room_of(g, ch.in_room), RoomFlag.NOINSTANT) or has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
             ch.send("You can not summon shenron in this protected area!\r\n")
             return
-        if room_sect(g, ch.in_room) == SECT_INSIDE:
+        if room_sect(g, ch.in_room) == Sector.INSIDE:
             ch.send("Go outside to summon Shenron!\r\n")
             return
         # all seven, and none of them fakes

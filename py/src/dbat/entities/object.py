@@ -14,7 +14,20 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import AffFlag, Direction, ExtraFlag, Size, WearFlag
+from dbat.consts import (
+    VAL_ALL_MATERIAL,
+    VAL_DRINKCON_LIQUID,
+    AffFlag,
+    Apply,
+    Direction,
+    ExtraFlag,
+    ItemType,
+    Liquid,
+    Material,
+    Size,
+    WearFlag,
+    WearSlot,
+)
 from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
@@ -25,8 +38,6 @@ from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 lazy from dbat.consts import (
-    ITEM_ARMOR,
-    ITEM_WEAPON,
     SPELLBOOK_SIZE,
     VAL_ARMOR_APPLYAC,
     VAL_CONTAINER_FLAGS,
@@ -57,6 +68,9 @@ if TYPE_CHECKING:
 
 __all__ = ["Object", "ObjectPrototype", "ObjectTemplate"]
 
+# the stats a mob's equipment can be given
+_STATS = (Apply.STRENGTH, Apply.AGILITY, Apply.INTELLIGENCE, Apply.WISDOM, Apply.CONSTITUTION, Apply.SPEED)
+
 
 @dataclass(slots=True, eq=False)
 class ObjectTemplate(Entity, ObjectOwner):
@@ -64,7 +78,7 @@ class ObjectTemplate(Entity, ObjectOwner):
 
     item_number: obj_vnum | None = obj_vnum(0)  # the prototype's vnum
     value: list[int] = field(default_factory=lambda: [0] * 16)
-    type_flag: int = 0
+    type_flag: ItemType = ItemType.UNDEFINED
     level: int = 0
     wear_flags: WearFlag = field(default_factory=lambda: WearFlag(0))
     extra_flags: ExtraFlag = field(default_factory=lambda: ExtraFlag(0))
@@ -93,6 +107,14 @@ class ObjectTemplate(Entity, ObjectOwner):
         if self.sbinfo is None:
             self.sbinfo = [obj_spellbook_spell() for _ in range(SPELLBOOK_SIZE)]
         return self.sbinfo
+
+    def material(self) -> Material | None:
+        """What it's made of, if its values say; None for a number that's no material."""
+        return Material.by_id(self.value[VAL_ALL_MATERIAL])
+
+    def liquid(self) -> Liquid | None:
+        """What a drink container or a fountain holds; None for a number that's no liquid."""
+        return Liquid.by_id(self.value[VAL_DRINKCON_LIQUID])
 
     def container_flags(self) -> ContainerFlag:
         """VAL_CONTAINER_FLAGS's value as container flags (with_word() keeps its low 32 bits, as the C++'s word)."""
@@ -132,7 +154,7 @@ class Object(ObjectTemplate):
     room_loaded: room_vnum | None = room_vnum(0)
     carried_by: Character | None = None
     worn_by: Character | None = None
-    worn_on: int = 0
+    worn_on: WearSlot | None = WearSlot.LIGHT  # (until it's first worn or cleared; quirk)
     in_obj: Object | None = None
     contains: id_list = field(default_factory=lambda: id_list())
     id: int = 0
@@ -239,7 +261,7 @@ class Object(ObjectTemplate):
         reset(self)
         self.item_number = None
         self.in_room = None
-        self.worn_on = -1  # worn nowhere
+        self.worn_on = None
 
     def from_prototype(self, proto: ObjectTemplate) -> None:
         """self made what the C++'s `*obj = *proto` made it: the template's fields, and everything else a fresh
@@ -257,12 +279,11 @@ class Object(ObjectTemplate):
             return
         roll = rand_number(g, 2, 12)
         slot1 = slot2 = 1
-        # which of the stats (1 strength, 2 agility, 3 intelligence, 4 wisdom, 5 constitution, 6 speed) it has
-        has = [False] * 7
+        has: set[Apply] = set()  # which of the stats
         for slot in range(6):
             stat = self.affected[slot].location
             value = self.affected[slot].modifier
-            if 1 <= stat <= 6:  # the same for each stat
+            if stat in _STATS:
                 if roll == 12:
                     value += 3
                 elif roll >= 9:
@@ -279,12 +300,12 @@ class Object(ObjectTemplate):
                 elif self.level >= 60 and value < 0:
                     value = 0
                 if value == 0:
-                    self.affected[slot].location = 0
+                    self.affected[slot].location = Apply.NONE
                     self.affected[slot].modifier = 0
                 else:
                     self.affected[slot].modifier = value
-                    has[stat] = True
-            elif stat == 0:
+                    has.add(stat)
+            elif stat is Apply.NONE:
                 if slot == 1:
                     slot1 = 0
                 elif slot == 2:
@@ -293,15 +314,15 @@ class Object(ObjectTemplate):
 
         if slot1 == 0:
             # the first stat it hasn't got whose roll of 1 in 6 comes up
-            for stat in range(1, 7):
-                if not has[stat] and rand_number(g, 1, 6) == 1:
-                    has[stat] = True
+            for stat in _STATS:
+                if stat not in has and rand_number(g, 1, 6) == 1:
+                    has.add(stat)
                     self.affected[0].location = stat
                     self.affected[0].modifier = 1
                     break
         if slot2 == 0 and roll >= 10:
-            for stat in range(1, 7):  # quirk: what it adds here isn't counted as had
-                if not has[stat] and rand_number(g, 1, 6) == 1:
+            for stat in _STATS:  # quirk: what it adds here isn't counted as had
+                if stat not in has and rand_number(g, 1, 6) == 1:
                     self.affected[1].location = stat
                     self.affected[1].modifier = 1
                     break
@@ -320,17 +341,17 @@ class Object(ObjectTemplate):
         return self.sbinfo
 
     def is_corpse(self) -> bool:
-        from dbat.consts import ITEM_CONTAINER, VAL_CONTAINER_CORPSE
+        from dbat.consts import VAL_CONTAINER_CORPSE
 
-        return self.type_flag == ITEM_CONTAINER and self.value[VAL_CONTAINER_CORPSE] == 1
+        return self.type_flag == ItemType.CONTAINER and self.value[VAL_CONTAINER_CORPSE] == 1
 
     def is_better_than(self, obj2: Object) -> bool:
         """Whether obj is better armour (by its AC) or a better weapon (by its dice) than obj2."""
         value1 = value2 = 0
-        if self.type_flag == ITEM_ARMOR:
+        if self.type_flag == ItemType.ARMOR:
             value1 = self.value[VAL_ARMOR_APPLYAC]
             value2 = obj2.value[VAL_ARMOR_APPLYAC]
-        elif self.type_flag == ITEM_WEAPON:
+        elif self.type_flag == ItemType.WEAPON:
             value1 = (1 + self.value[VAL_WEAPON_DAMSIZE]) * self.value[VAL_WEAPON_DAMDICE]
             value2 = (1 + obj2.value[VAL_WEAPON_DAMSIZE]) * obj2.value[VAL_WEAPON_DAMDICE]
         return value1 > value2
@@ -367,7 +388,7 @@ class Object(ObjectTemplate):
         """obj, and what it holds, out of the game: gone from where it was and from the lists, and kept (in
         extracted_objects) until the pulse ends, so that whoever still holds it this pulse holds something."""
         g = self.world
-        if self.worn_by is not None and self.worn_by.equipment.unequip(self.worn_on) is not self:
+        if self.worn_by is not None and self.worn_by.equipment.unequip(nn(self.worn_on)) is not self:
             mud_log("SYSERR: Inconsistent worn_by and worn_on pointers!!")
         if self.in_room is not None or self.carried_by is not None or self.in_obj is not None:
             self.leave()

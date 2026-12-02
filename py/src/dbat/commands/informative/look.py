@@ -66,8 +66,13 @@ from dbat.consts import (
     AdminLevel,
     Direction,
     ExitFlag,
+    ItemType,
+    Liquid,
+    Material,
     PlayerFlag,
     Position,
+    Sector,
+    WeaponType,
 )
 from dbat.db.boards import board_display_msg, board_vnum_of, show_board
 from dbat.entities import Character, Object
@@ -288,7 +293,7 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
 
     if exit_mode == c.EXIT_OFF:
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    space = room_sect(g, target_room) == c.SECT_SPACE and opt_ge(target_room, room_vnum(20000))
+    space = room_sect(g, target_room) == Sector.SPACE and opt_ge(target_room, room_vnum(20000))
     if exit_mode == c.EXIT_NORMAL and not space and ch.in_room == target_room:
         # Compass and Auto-map - Iovan 9-11-10
         ch.send("@D------------------------------------------------------------------------@n\r\n")
@@ -317,7 +322,7 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
 
     # Is the character using a working light source?
     has_light = any(
-        eq is not None and eq.type_flag == c.ITEM_LIGHT and eq.value[c.VAL_LIGHT_HOURS] for eq in ch.worn[: c.NUM_WEARS]
+        eq is not None and eq.type_flag == ItemType.LIGHT and eq.value[c.VAL_LIGHT_HOURS] for eq in ch.worn
     ) or has_flag(ch, PlayerFlag.AURALIGHT)
     sees_all = has_flag(ch, c.AdminFlag.SEESECRET) or ch.admlevel >= AdminLevel.GREATER_GOD  # Immortals see everything
 
@@ -485,24 +490,22 @@ _MOUNTAIN_DAMAGE = (
 )
 
 
-def _damage_shown(sect: int) -> tuple[str, ...]:
-    from dbat import consts as c
+def _damage_shown(sect: Sector) -> tuple[str, ...]:
 
-    if sect == c.SECT_INSIDE:
+    if sect == Sector.INSIDE:
         return _FLOOR_DAMAGE
-    if sect in (c.SECT_CITY, c.SECT_FIELD, c.SECT_HILLS, c.SECT_IMPORTANT):
+    if sect in (Sector.CITY, Sector.FIELD, Sector.HILLS, Sector.IMPORTANT):
         return _GROUND_DAMAGE
-    if sect == c.SECT_FOREST:
+    if sect == Sector.FOREST:
         return _FOREST_DAMAGE
-    if sect == c.SECT_MOUNTAIN:
+    if sect == Sector.MOUNTAIN:
         return _MOUNTAIN_DAMAGE
     return ()
 
 
 def _room_header(g: GameWorld, ch: Character, target_room: room_vnum | None) -> None:
-    from dbat.consts import PrefFlag, RoomFlag, sector_types
+    from dbat.consts import PrefFlag, RoomFlag
     from dbat.entities.room_utils import room_get_name, room_of
-    from dbat.name_table import type_name
 
     decorated = not ch.is_npc() and not has_flag(ch, PrefFlag.NODEC)
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
@@ -510,7 +513,7 @@ def _room_header(g: GameWorld, ch: Character, target_room: room_vnum | None) -> 
         target = room_of(g, target_room)
         assert rm is not None and target is not None
         flags = target.room_flags.label_list() or "None "
-        sector = type_name(sector_types, rm.sector_type)
+        sector = rm.sector_type.label
         if decorated:
             ch.send("\r\n@wO----------------------------------------------------------------------O@n\r\n")
         ch.send("@wLocation: @G{:<70}@w\r\n", room_get_name(g, target_room))
@@ -550,7 +553,6 @@ def _room_header(g: GameWorld, ch: Character, target_room: room_vnum | None) -> 
 
 
 def _room_description(g: GameWorld, ch: Character, target_room: room_vnum | None) -> None:
-    from dbat import consts as c
     from dbat.entities.room_utils import room_of, room_sect, room_sunken
 
     r = room_of(g, target_room)
@@ -559,8 +561,8 @@ def _room_description(g: GameWorld, ch: Character, target_room: room_vnum | None
     description = r.description if r is not None else ""
     if dmg <= 99:
         ch.send("@w{}@n", description)
-    if dmg == 100 and (sect == c.SECT_WATER_SWIM or room_sunken(g, target_room) or sect == c.SECT_FLYING
-                       or sect == c.SECT_SHOP or sect == c.SECT_IMPORTANT):  # fmt: skip
+    if dmg == 100 and (sect == Sector.SHALLOWS or room_sunken(g, target_room) or sect == Sector.FLYING
+                       or sect == Sector.SHOP or sect == Sector.IMPORTANT):  # fmt: skip
         ch.send("@w{}@n", description)
     shown = _damage_shown(sect)
     if shown and dmg > 0:
@@ -684,7 +686,7 @@ _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 
 def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | None) -> None:
     from dbat.commands.informative.show import list_obj_to_char
-    from dbat.consts import ITEM_CONTAINER, SHOW_OBJ_SHORT, ContainerFlag, FindFlag, act_to
+    from dbat.consts import SHOW_OBJ_SHORT, ContainerFlag, FindFlag, act_to
     from dbat.entities.objects import obj_get_vnum
     from dbat.net.messages import act, act_target
 
@@ -693,7 +695,7 @@ def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | 
         return
     ch.send("{}", obj.short_description)
     v = obj_get_vnum(g, obj)
-    if obj.type_flag == ITEM_CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
+    if obj.type_flag == ItemType.CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
         act(g, "$n looks in $p.", True, ch, obj, None, act_target(act_to.room))
     if bits == FindFlag.OBJ_INV:
         ch.send(" (carried): \r\n")
@@ -706,7 +708,7 @@ def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | 
 
 def _look_in_drink(g: GameWorld, ch: Character, obj: Object) -> None:
     """How full a drink container or fountain is."""
-    from dbat.consts import VAL_DRINKCON_CAPACITY, VAL_DRINKCON_HOWFULL, VAL_DRINKCON_LIQUID, color_liquid
+    from dbat.consts import VAL_DRINKCON_CAPACITY, VAL_DRINKCON_HOWFULL, VAL_DRINKCON_LIQUID
     from dbat.name_table import type_name
 
     capacity = obj.value[VAL_DRINKCON_CAPACITY]
@@ -717,7 +719,7 @@ def _look_in_drink(g: GameWorld, ch: Character, obj: Object) -> None:
     if capacity >= 0 and leftin > capacity:
         ch.send("Its contents seem somewhat murky.\r\n")  # BUG
         return
-    liquid = type_name(color_liquid, obj.value[VAL_DRINKCON_LIQUID])
+    liquid = type_name([q.color for q in Liquid], obj.value[VAL_DRINKCON_LIQUID])
     if capacity < 0 or leftin == capacity:
         ch.send("It's full of a {} liquid.\r\n", liquid)
     elif leftin >= capacity * 0.8:
@@ -745,15 +747,15 @@ def _look_in_obj(g: GameWorld, ch: Character, arg: str) -> None:
         ch.send("There doesn't seem to be {} {} here.\r\n", AN(arg), arg)
         return
     type_ = obj.type_flag
-    if type_ == c.ITEM_PORTAL and not has_flag(obj, c.ContainerFlag.CLOSEABLE):
+    if type_ == ItemType.PORTAL and not has_flag(obj, c.ContainerFlag.CLOSEABLE):
         _look_through_portal(g, ch, obj)
-    elif type_ == c.ITEM_VEHICLE:
+    elif type_ == ItemType.VEHICLE:
         _look_in_vehicle(g, ch, obj)
-    elif type_ == c.ITEM_WINDOW:
+    elif type_ == ItemType.WINDOW:
         look_out_window(g, ch, arg)
-    elif type_ in (c.ITEM_CONTAINER, c.ITEM_PORTAL):
+    elif type_ in (ItemType.CONTAINER, ItemType.PORTAL):
         _look_in_container(g, ch, obj, bits)
-    elif type_ in (c.ITEM_DRINKCON, c.ITEM_FOUNTAIN):
+    elif type_ in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
         _look_in_drink(g, ch, obj)
     else:
         ch.send("There's nothing inside that!\r\n")
@@ -773,20 +775,24 @@ def find_exdesc(word: str, list_: list[extra_descr_data]) -> str | None:
 def _tell_of_item(g: GameWorld, ch: Character, obj: Object, with_weight: bool) -> None:
     """What's told of a thing carried or worn, looked at by name: its sort, condition and make."""
     from dbat.commands.informative.show import diag_obj_to_char, display_scroll, display_spells
-    from dbat.consts import ITEM_SCROLL, ITEM_SPELLBOOK, ITEM_WEAPON, VAL_WEAPON_SKILL, material_names, weapon_type
+    from dbat.consts import VAL_WEAPON_SKILL
     from dbat.util.stringutils import add_commas
 
-    if obj.type_flag == ITEM_WEAPON:
-        ch.send("The weapon type of {} is a {}.\r\n", obj.short_description, weapon_type[obj.value[VAL_WEAPON_SKILL]])
-    if obj.type_flag == ITEM_SPELLBOOK:
+    if obj.type_flag == ItemType.WEAPON:
+        ch.send(
+            "The weapon type of {} is a {}.\r\n",
+            obj.short_description,
+            WeaponType.label_of(obj.value[VAL_WEAPON_SKILL]),
+        )
+    if obj.type_flag == ItemType.SPELLBOOK:
         display_spells(g, ch, obj)
-    if obj.type_flag == ITEM_SCROLL:
+    if obj.type_flag == ItemType.SCROLL:
         display_scroll(g, ch, obj)
     diag_obj_to_char(g, obj, ch)
     if with_weight:
-        ch.send("It appears to be made of {}, and weights {}", material_names[obj.value[7]], add_commas(obj.weight))
+        ch.send("It appears to be made of {}, and weights {}", Material.label_of(obj.value[7]), add_commas(obj.weight))
     else:  # quirk: worn things don't say what they weigh
-        ch.send("It appears to be made of {}", material_names[obj.value[7]])
+        ch.send("It appears to be made of {}", Material.label_of(obj.value[7]))
 
 
 def _hatch_syntax(g: GameWorld, ch: Character, last: str) -> None:
@@ -803,33 +809,32 @@ def _tell_of_thing(g: GameWorld, ch: Character, thing: Object) -> None:
     from dbat.commands.informative.show import diag_obj_to_char
     from dbat.util.stringutils import add_commas
 
-    if thing.type_flag == c.ITEM_VEHICLE:
+    if thing.type_flag == ItemType.VEHICLE:
         _hatch_syntax(g, ch, "@YSyntax@D: @CEnter hatch\r\n")
-    elif thing.type_flag == c.ITEM_HATCH:
+    elif thing.type_flag == ItemType.HATCH:
         _hatch_syntax(g, ch, "@YSyntax@D: @CLeave@n\r\n")
-    elif thing.type_flag == c.ITEM_WINDOW:
+    elif thing.type_flag == ItemType.WINDOW:
         look_out_window(g, ch, thing.name)
-    if thing.type_flag == c.ITEM_CONTROL:
+    if thing.type_flag == ItemType.CONTROL:
         fuel = thing.value[2]
         ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
-    if thing.type_flag == c.ITEM_WEAPON:
-        ch.send("The weapon type of {} is a {}.\r\n", thing.short_description, c.weapon_type[thing.value[c.VAL_WEAPON_SKILL]])  # fmt: skip
+    if thing.type_flag == ItemType.WEAPON:
+        ch.send("The weapon type of {} is a {}.\r\n", thing.short_description, WeaponType.label_of(thing.value[c.VAL_WEAPON_SKILL]))  # fmt: skip
     diag_obj_to_char(g, thing, ch)
-    ch.send("It appears to be made of {}, and weights {}", c.material_names[thing.value[7]], add_commas(thing.weight))
+    ch.send("It appears to be made of {}, and weights {}", Material.label_of(thing.value[7]), add_commas(thing.weight))
 
 
 def _read_board(g: GameWorld, ch: Character, arg: str) -> None:
     """Reading: the board ch carries or sees, its message number, or else what's named looked at."""
-    from dbat.consts import ITEM_BOARD
     from dbat.entities.iterate import room_contents
     from dbat.systems.search import isname
     from dbat.util.args import take_arg
     from dbat.util.ctype import is_digit
     from dbat.util.stringutils import parse_int
 
-    obj = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
+    obj = next((o for o in ch.inventory if o.type_flag == ItemType.BOARD), None)
     if obj is None:
-        obj = next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
+        obj = next((o for o in room_contents(g, ch.in_room) if o.type_flag == ItemType.BOARD), None)
     if obj is None:
         return
     number, rest = take_arg(arg)
@@ -894,11 +899,10 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
             return
 
     found = False
-    j = 0
-    while j < c.NUM_WEARS and not found:
-        eq = ch.worn[j]
-        j += 1
-        if eq is None or not ch.can_see_object(eq):
+    for eq in ch.equipment:
+        if found:
+            break
+        if not ch.can_see_object(eq):
             continue
         desc = find_exdesc(arg, eq.ex_description)
         if desc is None:
@@ -921,7 +925,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
         i += 1
         if i != fnum:
             continue
-        if item.type_flag == c.ITEM_BOARD:
+        if item.type_flag == ItemType.BOARD:
             show_board(g, board_vnum_of(g, item), ch)
         else:
             ch.send("{}", desc)
@@ -939,7 +943,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
         i += 1
         if i != fnum:
             continue
-        if thing.type_flag == c.ITEM_BOARD:
+        if thing.type_flag == ItemType.BOARD:
             show_board(g, board_vnum_of(g, thing), ch)
         else:
             ch.send("{}", desc)
@@ -973,7 +977,7 @@ def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
         if bits is None or viewport is None:
             ch.send("You don't see that here.\r\n")
             return
-        if viewport.type_flag != c.ITEM_WINDOW:
+        if viewport.type_flag != ItemType.WINDOW:
             ch.send("You can't look out that!\r\n")
             return
     elif ch.is_outside():
@@ -982,7 +986,7 @@ def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
     else:
         # the last window in the room
         for i in room_contents(g, ch.in_room):
-            if i.type_flag == c.ITEM_WINDOW and isname("window", i.name):
+            if i.type_flag == ItemType.WINDOW and isname("window", i.name):
                 viewport = i
     if viewport is None:
         ch.send("You don't seem to be able to see outside.\r\n")
@@ -1144,6 +1148,10 @@ class CmdExamine(Command):
         _look_at_target(g, ch, arg, False)
         where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.CHAR_ROOM | c.FindFlag.OBJ_EQUIP
         _, _, tmp_object = generic_find(g, arg, where, ch)
-        if tmp_object is not None and tmp_object.type_flag in (c.ITEM_DRINKCON, c.ITEM_FOUNTAIN, c.ITEM_CONTAINER):
+        if tmp_object is not None and tmp_object.type_flag in (
+            ItemType.DRINK_CONTAINER,
+            ItemType.FOUNTAIN,
+            ItemType.CONTAINER,
+        ):
             ch.send("When you look inside, you see:\r\n")
             _look_in_obj(g, ch, arg)

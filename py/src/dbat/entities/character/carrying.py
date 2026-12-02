@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-lazy from dbat.consts import NUM_WEARS, WearFlag
+lazy from dbat.consts import WearFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.character_utils import SPEEDNAR_STEPS
 lazy from dbat.entities.flags import has_flag
@@ -27,8 +27,7 @@ class Carrying:
 
     def _gear_weight(self: Character) -> int:
         total_weight = 0
-        for i in range(NUM_WEARS):
-            eq = self.worn[i]
+        for eq in self.worn:
             if eq is not None:
                 total_weight += eq.weight
         return total_weight

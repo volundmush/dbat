@@ -1,139 +1,92 @@
-"""Generated from dbat/consts/materials.hpp by tools/gen_py_consts.py: don't edit."""
+"""What things are made of, and what is drunk."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = [
-    "LIQ_ALE",
-    "LIQ_BEER",
-    "LIQ_BLOOD",
-    "LIQ_CLEARWATER",
-    "LIQ_COFFE",
-    "LIQ_DARKALE",
-    "LIQ_FIREBRT",
-    "LIQ_LEMONADE",
-    "LIQ_LOCALSPC",
-    "LIQ_MILK",
-    "LIQ_SALTWATER",
-    "LIQ_SLIME",
-    "LIQ_TEA",
-    "LIQ_WATER",
-    "LIQ_WHISKY",
-    "LIQ_WINE",
-    "MATERIAL_ADAMANTINE",
-    "MATERIAL_BONE",
-    "MATERIAL_BRASS",
-    "MATERIAL_BRONZE",
-    "MATERIAL_BURLAP",
-    "MATERIAL_CERAMIC",
-    "MATERIAL_CLOTH",
-    "MATERIAL_COPPER",
-    "MATERIAL_COTTON",
-    "MATERIAL_CRYSTAL",
-    "MATERIAL_CURRENCY",
-    "MATERIAL_DIAMOND",
-    "MATERIAL_EARTH",
-    "MATERIAL_EMERALD",
-    "MATERIAL_ENERGY",
-    "MATERIAL_FOOD",
-    "MATERIAL_GEMSTONE",
-    "MATERIAL_GLASS",
-    "MATERIAL_GOLD",
-    "MATERIAL_GRANITE",
-    "MATERIAL_HEMP",
-    "MATERIAL_IRON",
-    "MATERIAL_IVORY",
-    "MATERIAL_KACHIN",
-    "MATERIAL_LEATHER",
-    "MATERIAL_LIQUID",
-    "MATERIAL_MARBLE",
-    "MATERIAL_METAL",
-    "MATERIAL_MITHRIL",
-    "MATERIAL_OBSIDIAN",
-    "MATERIAL_OIL",
-    "MATERIAL_ONYX",
-    "MATERIAL_ORGANIC",
-    "MATERIAL_OTHER",
-    "MATERIAL_PAPER",
-    "MATERIAL_PLATINUM",
-    "MATERIAL_RUBY",
-    "MATERIAL_SAPPHIRE",
-    "MATERIAL_SATIN",
-    "MATERIAL_SILK",
-    "MATERIAL_SILVER",
-    "MATERIAL_STEEL",
-    "MATERIAL_STONE",
-    "MATERIAL_VELVET",
-    "MATERIAL_WAX",
-    "MATERIAL_WOOD",
-    "MATERIAL_WOOL",
-    "NUM_LIQ_TYPES",
-    "NUM_MATERIALS",
-]
+__all__ = ["Liquid", "Material"]
 
-LIQ_WATER: Final = 0
-LIQ_BEER: Final = 1
-LIQ_WINE: Final = 2
-LIQ_ALE: Final = 3
-LIQ_DARKALE: Final = 4
-LIQ_WHISKY: Final = 5
-LIQ_LEMONADE: Final = 6
-LIQ_FIREBRT: Final = 7
-LIQ_LOCALSPC: Final = 8
-LIQ_SLIME: Final = 9
-LIQ_MILK: Final = 10
-LIQ_TEA: Final = 11
-LIQ_COFFE: Final = 12
-LIQ_BLOOD: Final = 13
-LIQ_SALTWATER: Final = 14
-LIQ_CLEARWATER: Final = 15
-NUM_LIQ_TYPES: Final = 16
-MATERIAL_BONE: Final = 0
-MATERIAL_CERAMIC: Final = 1
-MATERIAL_COPPER: Final = 2
-MATERIAL_DIAMOND: Final = 3
-MATERIAL_GOLD: Final = 4
-MATERIAL_IRON: Final = 5
-MATERIAL_LEATHER: Final = 6
-MATERIAL_MITHRIL: Final = 7
-MATERIAL_OBSIDIAN: Final = 8
-MATERIAL_STEEL: Final = 9
-MATERIAL_STONE: Final = 10
-MATERIAL_SILVER: Final = 11
-MATERIAL_WOOD: Final = 12
-MATERIAL_GLASS: Final = 13
-MATERIAL_ORGANIC: Final = 14
-MATERIAL_CURRENCY: Final = 15
-MATERIAL_PAPER: Final = 16
-MATERIAL_COTTON: Final = 17
-MATERIAL_SATIN: Final = 18
-MATERIAL_SILK: Final = 19
-MATERIAL_BURLAP: Final = 20
-MATERIAL_VELVET: Final = 21
-MATERIAL_PLATINUM: Final = 22
-MATERIAL_ADAMANTINE: Final = 23
-MATERIAL_WOOL: Final = 24
-MATERIAL_ONYX: Final = 25
-MATERIAL_IVORY: Final = 26
-MATERIAL_BRASS: Final = 27
-MATERIAL_MARBLE: Final = 28
-MATERIAL_BRONZE: Final = 29
-MATERIAL_KACHIN: Final = 30
-MATERIAL_RUBY: Final = 31
-MATERIAL_SAPPHIRE: Final = 32
-MATERIAL_EMERALD: Final = 33
-MATERIAL_GEMSTONE: Final = 34
-MATERIAL_GRANITE: Final = 35
-MATERIAL_ENERGY: Final = 36
-MATERIAL_HEMP: Final = 37
-MATERIAL_CRYSTAL: Final = 38
-MATERIAL_EARTH: Final = 39
-MATERIAL_LIQUID: Final = 40
-MATERIAL_CLOTH: Final = 41
-MATERIAL_METAL: Final = 42
-MATERIAL_WAX: Final = 43
-MATERIAL_OTHER: Final = 44
-MATERIAL_FOOD: Final = 45
-MATERIAL_OIL: Final = 46
-NUM_MATERIALS: Final = 47
+
+class Material(GameEnum):
+    """What an object is made of, the number in its values (Object.material()). A member is `NAME = id, label`."""
+
+    BONE = 0, "bone"
+    CERAMIC = 1, "ceramic"
+    COPPER = 2, "copper"
+    DIAMOND = 3, "diamond"
+    GOLD = 4, "gold"
+    IRON = 5, "iron"
+    LEATHER = 6, "leather"
+    MITHRIL = 7, "mithril"
+    OBSIDIAN = 8, "obsidian"
+    STEEL = 9, "steel"
+    STONE = 10, "stone"
+    SILVER = 11, "silver"
+    WOOD = 12, "wood"
+    GLASS = 13, "glass"
+    ORGANIC = 14, "organic material"
+    CURRENCY = 15, "currency"
+    PAPER = 16, "paper"
+    COTTON = 17, "cotton"
+    SATIN = 18, "satin"
+    SILK = 19, "silk"
+    BURLAP = 20, "burlap"
+    VELVET = 21, "velvet"
+    PLATINUM = 22, "platinum"
+    ADAMANTINE = 23, "adamantine"
+    WOOL = 24, "wool"
+    ONYX = 25, "onyx"
+    IVORY = 26, "ivory"
+    BRASS = 27, "brass"
+    MARBLE = 28, "marble"
+    BRONZE = 29, "bronze"
+    KACHIN = 30, "kachin"
+    RUBY = 31, "ruby"
+    SAPPHIRE = 32, "sapphire"
+    EMERALD = 33, "emerald"
+    GEMSTONE = 34, "gemstone"
+    GRANITE = 35, "granite"
+    ENERGY = 36, "energy"
+    HEMP = 37, "hemp"
+    CRYSTAL = 38, "crystal"
+    EARTH = 39, "earth"
+    LIQUID = 40, "liquid"
+    CLOTH = 41, "cloth"
+    METAL = 42, "metal"
+    WAX = 43, "wax"
+    OTHER = 44, "other"
+    FOOD = 45, "food material"
+    OIL = 46, "oil"
+
+
+class Liquid(GameEnum):
+    """What a drink is, the number in its container's values (Object.liquid()). A member is `NAME = id, label, word,
+    color, drunk, hunger, thirst`: word is its container's keyword, and the last three what a unit does to who
+    drinks it."""
+
+    word: str
+    color: str
+    drunk: int
+    hunger: int
+    thirst: int
+
+    def __init__(self, id: int, label: str, word: str, color: str, drunk: int, hunger: int, thirst: int) -> None:
+        self.word, self.color = word, color
+        self.drunk, self.hunger, self.thirst = drunk, hunger, thirst
+
+    WATER = 0, "water", "water", "clear", 0, 0, 5
+    BEER = 1, "beer", "beer", "brown", 3, 1, 1
+    WINE = 2, "wine", "wine", "clear", 3, 1, 1
+    ALE = 3, "ale", "ale", "brown", 3, 0, 2
+    DARK_ALE = 4, "dark ale", "ale", "dark", 4, 0, 2
+    WHISKY = 5, "whisky", "whisky", "golden", 6, 0, 0
+    LEMONADE = 6, "lemonade", "lemonade", "red", 0, 0, 4
+    FIREBREATHER = 7, "firebreather", "firebreather", "green", 6, 0, 0
+    LOCAL_SPECIALITY = 8, "local speciality", "local", "brown", 0, 0, 3
+    JUICE = 9, "juice", "juice", "light green", 0, 0, 4
+    MILK = 10, "milk", "milk", "white", 0, 1, 3
+    TEA = 11, "tea", "tea", "brown", 0, 0, 3
+    COFFEE = 12, "coffee", "coffee", "black", 0, 0, 3
+    BLOOD = 13, "blood", "blood", "red", 0, 0, 2
+    SALT_WATER = 14, "salt water", "salt", "clear", 0, 0, 1
+    CLEAR_WATER = 15, "clear water", "water", "crystal clear", 0, 0, 8

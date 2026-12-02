@@ -19,18 +19,13 @@ from dbat.commands.misc.crafting import valid_silk
 from dbat.commands.misc.songs import grouped_with
 from dbat.commands.movement import do_simple_move, handle_teleport
 from dbat.consts import (
-    APPLY_NONE,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
-    SECT_FLYING,
-    SECT_SPACE,
-    SECT_UNDERWATER,
-    SECT_WATER_NOSWIM,
-    SECT_WATER_SWIM,
     THIRST,
     AdminLevel,
     AffFlag,
+    Apply,
     Direction,
     ExtraFlag,
     FindFlag,
@@ -38,6 +33,7 @@ from dbat.consts import (
     Position,
     PrefFlag,
     RoomFlag,
+    Sector,
     Sex,
     act_to,
 )
@@ -598,7 +594,7 @@ def _in_range(r: room_vnum | None, lo: int, hi: int) -> bool:
 
 def _at_sea(g: GameWorld, r: room_vnum | None) -> bool:
     return (_in_range(r, 4600, 4700) or _in_range(r, 795, 1099) or _in_range(r, 15100, 15299) or _in_range(r, 13155, 13199)
-            or (has_flag(room_of(g, r), RoomFlag.NAMEK) and room_sect(g, r) == SECT_WATER_NOSWIM) or _in_range(r, 12103, 12289))  # fmt: skip
+            or (has_flag(room_of(g, r), RoomFlag.NAMEK) and room_sect(g, r) == Sector.WATER) or _in_range(r, 12103, 12289))  # fmt: skip
 
 
 # The directions a glacial wall can block, and the side of the wall seen from the other room
@@ -1274,7 +1270,7 @@ class CmdAshcloud(Command):
         if room_sunken(g, ch.in_room):
             ch.send("You can not create an ashcloud here, because it is too wet.\r\n")
             return
-        if room_sect(g, ch.in_room) == SECT_SPACE:
+        if room_sect(g, ch.in_room) == Sector.SPACE:
             ch.send("You can not create an ashcloud in space.\r\n")
             return
         if ch.aff_abils.intel < axion_dice(g, -10):
@@ -1692,10 +1688,10 @@ class CmdHydromancy(Command):
         here = ch.in_room
         if (
             room_get_geffect(g, here) >= 0
-            and room_sect(g, here) != SECT_WATER_SWIM
-            and room_sect(g, here) != SECT_WATER_NOSWIM
+            and room_sect(g, here) != Sector.SHALLOWS
+            and room_sect(g, here) != Sector.WATER
         ):
-            if room_sect(g, here) != SECT_UNDERWATER:
+            if room_sect(g, here) != Sector.UNDERWATER:
                 ch.send("There is not sufficient water here.\r\n")
             else:
                 ch.send("There is too much water here to control!\r\n")
@@ -1810,7 +1806,7 @@ class CmdKanso(Command):
             af.type = Skill.PARALYZE
             af.duration = rand_number(g, 1, 3)
             af.modifier = 0
-            af.location = APPLY_NONE
+            af.location = Apply.NONE
             af.bitvector = AffFlag.PARA
             vict.join_affect(af, False, False, False, False)
 
@@ -1860,7 +1856,7 @@ class CmdHayasa(Command):
             af.type = Spell.HAYASA
             af.duration = duration
             af.modifier = 0
-            af.location = APPLY_NONE
+            af.location = Apply.NONE
             af.bitvector = AffFlag.HAYASA
             ch.join_affect(af, False, False, False, False)
             ch.speedboost = int(ch.situational_speed() * 0.5)
@@ -2206,10 +2202,10 @@ class CmdHyoga(Command):
         if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
             ch.send("You can not use this in such a peaceful area.\r\n")
             return
-        if room_sect(g, ch.in_room) == SECT_SPACE or has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
+        if room_sect(g, ch.in_room) == Sector.SPACE or has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
             ch.send("You can not wall off the vastness of space.\r\n")
             return
-        if room_sect(g, ch.in_room) == SECT_FLYING:
+        if room_sect(g, ch.in_room) == Sector.FLYING:
             ch.send("You can not create gravity defying glacial walls.\r\n")
             return
 
@@ -2375,10 +2371,10 @@ class CmdDimizu(Command):
             room_set_geffect(g, here, 0)
             ch.wait = PULSE_1SEC
             return
-        if room_sect(g, here) == SECT_UNDERWATER:
+        if room_sect(g, here) == Sector.UNDERWATER:
             ch.send("The area is already underwater!\r\n")
             return
-        if room_sect(g, here) == SECT_SPACE or has_flag(room_of(g, here), RoomFlag.SPACE):
+        if room_sect(g, here) == Sector.SPACE or has_flag(room_of(g, here), RoomFlag.SPACE):
             ch.send("You can't flood space!\r\n")
             return
         if ch.current_ki() < ch.maximum_ki() // 12:
