@@ -8,8 +8,6 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.commands.base import Match
-from dbat.commands.command import acmd
-from dbat.commands.legacy import name_of
 from dbat.consts import (
     BONUS_MASOCHISTIC,
     MSG_TRAINER_DISLIKE_ALIGN,
@@ -54,6 +52,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, is_number, parse_int, until_nul
 from dbat.vnum import raw_or_none, vnum_range
+lazy from dbat.commands.communication import CmdSay, CmdTell
 
 __all__ = [
     "assign_the_guilds",
@@ -341,20 +340,20 @@ def _trade_flagged(guild: Guild, flag: TradeFlag) -> bool:
 
 
 def _tell(g: GameWorld, keeper: Character, text: str) -> None:
-    acmd("do_tell")(g, keeper, text, None, 0)
+    CmdTell.run(keeper, text)
 
 
 def _is_guild_open(g: GameWorld, keeper: Character, guild: Guild, msg: bool) -> bool:
     if not (guild.open > g.time_info.hours and guild.close < g.time_info.hours):
         return True
     if msg:
-        acmd("do_say")(g, keeper, MSG_TRAINER_NOT_OPEN, None, 0)
+        CmdSay.run(keeper, MSG_TRAINER_NOT_OPEN)
     return False
 
 
 def _is_guild_ok_char(g: GameWorld, keeper: Character, ch: Character, guild: Guild) -> bool:
     if not keeper.can_see(ch):
-        acmd("do_say")(g, keeper, MSG_TRAINER_NO_SEE_CH, None, 0)
+        CmdSay.run(keeper, MSG_TRAINER_NO_SEE_CH)
         return False
     if ch.total_level() < guild.minlvl:
         _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_MINLVL))
@@ -790,7 +789,7 @@ def guild_command(
     g: GameWorld, ch: Character, keeper: Character, guild: Guild, cmd: Match | None, argument: str
 ) -> bool:
     """What guild() does with a command once the master is found awake: whether it took it."""
-    handle = _GUILD_COMMANDS.get(name_of(cmd))
+    handle = _GUILD_COMMANDS.get(cmd.name if cmd else "")
     if handle is None:
         return False
     if not _is_guild_ok(g, keeper, ch, guild):

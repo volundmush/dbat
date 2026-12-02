@@ -6,7 +6,6 @@ Jacobson, Mark A. Heilpern, egreen and Welcor.)"""
 
 from __future__ import annotations
 
-from dbat.commands.command import acmd
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_IMMORT,
@@ -47,6 +46,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import compare_nocase_n, parse_int, search_replace
 from dbat.vnum import raw_or_none
+lazy from dbat.commands.wizard.comm import CmdWiznet
 
 __all__ = ["TriggerEditor", "format_script", "start_trigger_editor"]
 
@@ -172,7 +172,7 @@ class TriggerEditor(olc_session):
             self.asking = _COPY
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            acmd("do_wiznet")(g, nn(d.character), message, None, 0)
+            CmdWiznet.run(nn(d.character), message)
         else:
             self.menu(g, d)
 

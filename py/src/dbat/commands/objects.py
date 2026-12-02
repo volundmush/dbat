@@ -9,9 +9,7 @@ from collections.abc import Callable
 from enum import Enum
 from typing import ClassVar
 
-from dbat.commands.base import Command, Match, Name
-from dbat.commands.cmdargs import find_carried, find_in_room, reject
-from dbat.commands.command import acmd, ported
+from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import find_exdesc
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
@@ -204,6 +202,8 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import dataclass, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none
+lazy from dbat.commands.communication import CmdSay
+lazy from dbat.commands.other.player import CmdSplit
 lazy from dbat.dg import events
 
 __all__ = [
@@ -919,8 +919,8 @@ class CmdPack(Command):
         if not arg:
             ch.send("Pack up which type of house capsule?\nSyntax: pack (target)\r\n")
             return
-        obj = find_in_room(g, ch, search_target(arg), "That house item doesn't seem to be around.\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_in_room(search_target(arg), "That house item doesn't seem to be around.\r\n")
+        if self.reject(obj):
             return
         vnum = obj_get_vnum(g, obj)
 
@@ -1039,13 +1039,11 @@ class CmdDeploy(Command):
             _deploy_house(g, ch, capsule)
             return
 
-        found = find_carried(
-            g,
-            ch,
+        found = self.find_carried(
             search_target(arg),
             "Syntax: deploy (no argument for houses)\nSyntax: deploy (target) <-- For furniture\r\n",
         )
-        if reject(found, g, ch):
+        if self.reject(found):
             return
         if opt_lt(obj_get_vnum(g, found), obj_vnum(19080)) or opt_gt(obj_get_vnum(g, found), obj_vnum(19099)):
             ch.send("That is not a furniture capsule!\r\n")
@@ -1247,8 +1245,7 @@ def stop_auction(g: GameWorld, type_: int, ch: Character | None) -> None:
     _auction_over(g)
 
 
-@ported("do_auction")
-def do_auction(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_auction(g: GameWorld, ch: Character, argument: str) -> None:
     arg1, rest = take_arg(argument)
     arg2, rest = take_arg(rest)
 
@@ -1985,7 +1982,7 @@ def _get_check_money(g: GameWorld, ch: Character, obj: Object) -> None:
         return
     ch.send("There were {:d} zenni.\r\n", value)
     if has_flag(ch, AffFlag.GROUP) and has_flag(ch, PrefFlag.AUTOSPLIT):
-        acmd("do_split")(g, ch, str_format("{:d}", value), None, 0)
+        CmdSplit.run(ch, str_format("{:d}", value))
 
 
 def _scorch(g: GameWorld, holder: Character, hurt: Character, obj: Object, floor: int) -> None:
@@ -2604,7 +2601,7 @@ def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> 
         return
     if vict.is_npc() and has_flag(obj, ExtraFlag.FORGED):
         act(g, "$n tries to hand $p to $N.", True, ch, obj, vict, act_target(act_to.notvict))
-        acmd("do_say")(g, vict, "I don't want that piece of junk.", None, 0)
+        CmdSay.run(vict, "I don't want that piece of junk.")
         return
     if obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
         _cant_take(g, ch, vict, obj, "$E can't carry that much weight.")

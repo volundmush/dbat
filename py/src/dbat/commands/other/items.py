@@ -12,7 +12,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_carried, find_char, reject
 from dbat.commands.objects import CmdWear
 from dbat.consts import (
     ADMLVL_IMMORT,
@@ -701,8 +700,8 @@ class CmdIngest(Command):
         if not arg:
             ch.send("Who do you want to ingest?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Ingest who?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Ingest who?\r\n")
+        if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
             return
@@ -797,8 +796,8 @@ class CmdPlant(Command):
         obj_name, rest = take_arg(argument)
         vict_name, rest = take_arg(rest)
 
-        vict = find_char(g, ch, search_target(vict_name), FindFlag.CHAR_ROOM, "Plant what on who?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(vict_name), FindFlag.CHAR_ROOM, "Plant what on who?\r\n")
+        if self.reject(vict):
             return
         if vict is ch:
             ch.send("Come on now, that's rather stupid!\r\n")
@@ -814,8 +813,8 @@ class CmdPlant(Command):
         if (has_flag(vict, AdminFlag.NOSTEAL) or vict.special_procedure() is shop_keeper) and ch.admlevel < 5:
             roll = -10
 
-        obj = find_carried(g, ch, search_target(obj_name), "You don't have that to plant on them.\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(obj_name), "You don't have that to plant on them.\r\n")
+        if self.reject(obj):
             return
         tries_on_you, tries_on_them = "@C$n@w tries to plant $p@w on you!@n", "@C$n@w tries to plant $p@w on @c$N@w!@n"
         if roll <= detect and roll <= fail:
@@ -943,8 +942,8 @@ class CmdForgery(Command):
         if not arg:
             ch.send("Okay, make a forgery of what?\r\n")
             return
-        original = find_carried(g, ch, search_target(arg), "You want to make a fake copy of what?\r\n")
-        if reject(original, g, ch):
+        original = self.find_carried(search_target(arg), "You want to make a fake copy of what?\r\n")
+        if self.reject(original):
             return
         kit = _usable_kit(g, ch, obj_vnum(19))
         if kit is None:
@@ -1076,8 +1075,8 @@ class CmdAppraise(Command):
         if not arg:
             ch.send("Okay, appraise what?\r\n")
             return
-        obj = find_carried(g, ch, search_target(arg), "You want to appraise what?\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(arg), "You want to appraise what?\r\n")
+        if self.reject(obj):
             return
 
         ch.reveal_hiding(0)

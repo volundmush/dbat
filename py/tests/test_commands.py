@@ -60,24 +60,3 @@ def test_socials_follow_the_commands_in_their_order() -> None:
     table = CommandTable(all_commands(), [a, b], Command)
     assert [e.data for e in table.entries[-2:]] == [a, b]
     assert table.find(_Someone(0, 0), "aah").data is b  # type: ignore[arg-type, union-attr]
-
-
-def test_each_name_keeps_its_old_rows_limits() -> None:
-    """Every name's sort_as, position, level and admin level are its old row's (until K8, CMD_INFO is still there to
-    compare with)."""
-    from dbat.commands.command import CMD_INFO
-
-    now = {e.name: (e.sort_as, e.min_position, e.min_level, e.min_admin) for e in CommandTable(all_commands()).entries}
-    old = {r.command: (r.sort_as, r.minimum_position, r.minimum_level, r.minimum_admlevel) for r in CMD_INFO[1:-1]}
-    assert {name: limits for name, limits in old.items() if now[name] != limits} == {}
-
-
-def test_old_function_names_find_their_class() -> None:
-    """acmd("do_x") still runs what do_x became, for the callers that name it (scenes, the mobs' attack tables)."""
-    from dbat.commands.legacy import class_of
-
-    look = class_of("do_look", 0)
-    search = class_of("do_look", 2)
-    assert look is not None and look.key() == "look"
-    assert search is not None and search.key() == "search"
-    assert class_of("do_nothing_like_it", 0) is None

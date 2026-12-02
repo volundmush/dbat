@@ -2,7 +2,7 @@
 call (dbat.harness.scene_names lists them), the roles, and the constants.
 
 A function is the scene file's own helper (dbat.harness.scene_parts), else scene_kit's, else the game's own function
-of that C++ name, found in the port; a command (do_x) is the command table's, which raises until it is ported. A
+of that C++ name, found in the port; a command (do_x) is its class's run(). A
 bound name the port doesn't have yet raises NotImplementedError when it is called, so the case is pending. A name no
 C++ registry binds is an error, as the C++ finds it when it reads the file.
 """
@@ -82,9 +82,9 @@ def function(name: str, part: str, where: str) -> Callable[..., Any]:
     elif name in KIT or name in GAME:
         fn = getattr(scene_kit, "range_" if name == "range" else name, None)
         if fn is None and name.startswith("do_"):
-            from dbat.commands.command import acmd
+            from dbat.harness.legacy_api import command_function
 
-            fn = acmd(name)
+            fn = command_function(name)
         if fn is None:
             fn = game_index().get(name) or _not_ported(name)
     else:
@@ -146,7 +146,11 @@ def _constant(name: str, where: str) -> Any:
     found = _CONSTANTS.get(name)
     if found is not None:
         return found
+    from dbat.harness.legacy_api import SCENE_CONSTANTS
+
     found = renamed_constant(name)
+    if found is None:
+        found = SCENE_CONSTANTS.get(name)
     if found is not None:
         _CONSTANTS[name] = found
         return found

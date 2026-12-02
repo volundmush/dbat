@@ -12,7 +12,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     ADMLVL_BUILDER,
@@ -220,14 +219,14 @@ class CmdApprove(Command):
     min_admin = ADMLVL_IMMORT
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
             ch.send("What player do you want to approve as having an acceptable bio?\r\n")
             return
-        found = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
-        if reject(found, g, ch):
+        found = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
+        if self.reject(found):
             return
         if has_flag(found, PlayerFlag.BIOGR):
             ch.send("They have already been approved. If this was made in error inform Iovan.\r\n")
@@ -519,8 +518,8 @@ class CmdRestore(Command):
                     j.character.restore_by(ch)
             ch.send("Okay.\r\n")
             return
-        vict = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        if self.reject(vict):
             return
         if not vict.is_npc() and ch is not vict and vict.admlevel >= ch.admlevel:
             ch.send("They don't need your help.\r\n")
@@ -579,8 +578,8 @@ class WizUtil(Command):
         if not arg:
             ch.send("Yes, but for whom?!?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
+        if self.reject(vict):
             return
         if vict.is_npc():
             ch.send("You can't do that to a mob!\r\n")
@@ -1282,8 +1281,8 @@ class CmdChown(Command):
         if not buf2:
             ch.send("Syntax: chown <object> <character>.\r\n")
             return
-        victim = find_char(g, ch, search_target(buf3), FindFlag.CHAR_WORLD, "No one by that name here.\r\n")
-        if reject(victim, g, ch):
+        victim = self.find_char(search_target(buf3), FindFlag.CHAR_WORLD, "No one by that name here.\r\n")
+        if self.reject(victim):
             return
         refusal = ""
         if victim is ch:

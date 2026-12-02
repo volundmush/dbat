@@ -8,8 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from dbat.commands.base import Match
-from dbat.commands.command import acmd
-from dbat.commands.legacy import name_of
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     APPLY_FEAT,
@@ -45,7 +43,6 @@ from dbat.consts import (
     OPER_OPEN_PAREN,
     OPER_OR,
     PULSE_2SEC,
-    SCMD_EMOTE,
     VAL_ALL_HEALTH,
     VAL_MAXMATURE,
     VAL_WAND_CHARGES,
@@ -95,7 +92,10 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_range
+lazy from dbat.commands.communication import CmdSay, CmdTell
+lazy from dbat.commands.other.items import CmdAppraise
 lazy from dbat.commands.socials import Social
+lazy from dbat.commands.wizard.comm import CmdEmote
 
 __all__ = [
     "assign_the_shopkeepers",
@@ -149,12 +149,12 @@ def _trade_flagged(shop: Shop, flag: TradeFlag) -> bool:
 
 
 def _tell(g: GameWorld, keeper: Character, text: str) -> None:
-    acmd("do_tell")(g, keeper, text, None, 0)
+    CmdTell.run(keeper, text)
 
 
 def _is_ok_char(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> bool:
     if not keeper.can_see(ch):
-        acmd("do_say")(g, keeper, MSG_NO_SEE_CHAR, None, 0)
+        CmdSay.run(keeper, MSG_NO_SEE_CHAR)
         return False
     if has_flag(ch, AdminFlag.ALLSHOPS):
         return True
@@ -221,7 +221,7 @@ def _is_open(g: GameWorld, keeper: Character, shop: Shop, msg: bool) -> bool:
     if not buf:
         return True
     if msg:
-        acmd("do_say")(g, keeper, buf, None, 0)
+        CmdSay.run(keeper, buf)
     return False
 
 
@@ -475,7 +475,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         return
     obj = _get_purchase_obj(g, ch, arg, keeper, shop, True)
     if obj is None:
-        acmd("do_appraise")(g, ch, arg, None, 0)
+        CmdAppraise.run(ch, arg)
         return
 
     act(
@@ -587,7 +587,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         if shop.temper1 == 0:
             Social.run(keeper, ch.display_name(), g.commands.match("puke"))
         elif shop.temper1 == 1:
-            acmd("do_echo")(g, keeper, "smokes on his joint.", None, SCMD_EMOTE)
+            CmdEmote.run(keeper, "smokes on his joint.")
         return
     if ch.carry_items + 1 > ch.maximum_carried_items():
         ch.send("{}: You can't carry any more items.\r\n", fname(obj.name))
@@ -879,7 +879,7 @@ def ok_shop_room(g: GameWorld, shop: Shop, room: room_vnum | None) -> bool:
 
 def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd: Match | None, argument: str) -> bool:
     """What shop_keeper() does with a command once the keeper is found awake in the shop: whether it took it."""
-    command = name_of(cmd)
+    command = cmd.name if cmd else ""
     if command == "steal":
         if ShopFlag.ALLOW_STEAL not in shop.bitvector:
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)

@@ -4,7 +4,6 @@ dg_objcmd.cpp and dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
-from dbat.commands.command import acmd
 from dbat.consts import UID_CHAR, FindFlag, PrefFlag
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed
 from dbat.entities import Character
@@ -16,6 +15,8 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
+lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch
+lazy from dbat.commands.offense.melee_special import CmdBite
 lazy from dbat.dg.dispatch import Gods, is_valid_target
 
 __all__ = ["damage", "do_mdamage", "do_mforce", "do_mforget", "do_mheal", "do_mkill", "do_mremember", "force"]
@@ -133,12 +134,10 @@ def do_mkill(g: GameWorld, ch: Character, argument: str) -> None:
         return
     buf = victim.display_name()
     if ch.is_humanoid():
-        attack = ("do_punch", "do_kick", "do_elbow", "do_knee", "do_kick", "do_punch", "do_punch")[
-            rand_number(g, 1, 7) - 1
-        ]
+        attack = (CmdPunch, CmdKick, CmdElbow, CmdKnee, CmdKick, CmdPunch, CmdPunch)[rand_number(g, 1, 7) - 1]
     else:
-        attack = "do_bite"
-    acmd(attack)(g, ch, buf, None, 0)
+        attack = CmdBite
+    attack.run(ch, buf)
 
 
 def do_mheal(g: GameWorld, ch: Character, argument: str) -> None:

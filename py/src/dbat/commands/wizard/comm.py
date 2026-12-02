@@ -10,7 +10,6 @@ from __future__ import annotations
 from typing import ClassVar
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.help import add_history
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
@@ -402,8 +401,8 @@ class CmdSend(Command):
         if not arg:
             ch.send("Send what to who?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        if self.reject(vict):
             return
         vict.send("{}\r\n", buf)
         if has_flag(ch, PrefFlag.NOREPEAT):

@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.command import acmd
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_GRGOD,
@@ -139,6 +138,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, search_replace
 from dbat.vnum import raw_or_none
+lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.systems.fight import attack_hit_text
 
 __all__ = ["object_editor", "start_iedit", "start_object_editor"]
@@ -838,7 +838,7 @@ class object_editor(olc_session):
             self.asking = _CONFIRM_DELETE
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            acmd("do_wiznet")(g, nn(d.character), message, None, 0)
+            CmdWiznet.run(nn(d.character), message)
         else:
             self.menu(g, d)
 

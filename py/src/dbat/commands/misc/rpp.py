@@ -8,7 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_carried, reject
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     CON_PLAYING,
@@ -203,11 +202,11 @@ class CmdInstill(Command):
         if not arg or not arg2:
             ch.send(_INSTILL_SYNTAX)
             return
-        token = find_carried(g, ch, search_target(arg), _INSTILL_SYNTAX)
-        if reject(token, g, ch):
+        token = self.find_carried(search_target(arg), _INSTILL_SYNTAX)
+        if self.reject(token):
             return
-        obj = find_carried(g, ch, search_target(arg2), _INSTILL_SYNTAX)
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(arg2), _INSTILL_SYNTAX)
+        if self.reject(obj):
             return
 
         if not has_flag(token, ExtraFlag.TOKEN):

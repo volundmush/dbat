@@ -9,7 +9,6 @@ import os
 import subprocess
 from collections.abc import Callable
 
-from dbat.commands.command import acmd
 from dbat.commands.other.rp import hint_system
 from dbat.consts import (
     ADMLVL_GOD,
@@ -93,7 +92,7 @@ from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import opt_le, raw_or_none
-lazy from dbat.commands.movement import has_o2
+lazy from dbat.commands.movement import CmdFly, has_o2
 lazy from dbat.commands.objects import auction_obj
 lazy from dbat.commands.other.dragonballs import dball_count
 lazy from dbat.db.objsave import Crash_rentsave
@@ -1131,7 +1130,7 @@ def _lava_burns(g: GameWorld, i: Character) -> None:
     act(g, "@rYour legs are burned by the lava!@n", True, i, None, None, act_target(act_to.actor))
     act(g, "@R$n@r's legs are burned by the lava!@n", True, i, None, None, act_target(act_to.room))
     if i.is_npc() and i.is_humanoid() and rand_number(g, 1, 2) == 2:
-        acmd("do_fly")(g, i, "", None, 0)
+        CmdFly.run(i)
     i.lose_health_percent(0.05, 0)
     if i.current_power_level() < 0:
         act(g, "@rYou have burned to death!@n", True, i, None, None, act_target(act_to.actor))

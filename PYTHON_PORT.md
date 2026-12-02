@@ -1753,6 +1753,78 @@ g.scheduler.schedule(g, func, data, pulses)
 - **Tools:** `tools/g_renames.py` (the reviewed table) and
   `tools/g1_rename.py` (the renames, through the AST).
 
+### 8.10 Commands as classes (`[DECIDED]`, 2026-12-01)
+
+Each command a player sees is a class, in a fixed collection sorted by
+priority. The old table (`CMD_INFO`), its `do_x(g, ch, argument, cmd, subcmd)`
+functions, `acmd()` and the `SCMD_` numbers are gone.
+
+```python
+class CmdTribeam(KiAttack):
+    names = (Name("tribeam", "tribe"),)   # the first is the key; the second part is its sort_as
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = TRIBEAM
+
+ch.execute_command("tribeam dummy")       # as typed: triggers, specials, checks
+CmdTribeam.run(ch, "dummy")               # the body alone, as code calls a command
+```
+
+- **`Command`** (`commands/base.py`): the class says its names, priority and
+  limits, and `can_use()`/`can_see()`; an instance runs, knowing who typed it
+  (`ch`, `g`), the name it was picked by (`name`), what they typed (`typed`),
+  the rest of the line (`args`) and the `match` (None when code ran it).
+  `parse()` is a hook, empty for now: a way to declare argument shapes waits
+  for its own plan. `find_char()` and the other finders, and `reject()`, are
+  methods.
+- **Discovery:** `load()` imports every module under `dbat.commands`; each
+  class with `names` registers itself (a base class has none), and the list
+  is then fixed. Two classes claiming a name, or a class made later, is an
+  error. Every Command class lives under `dbat.commands`; the logic of some
+  stays elsewhere (`olc`, `db`, `systems`, `dg`), called by thin classes.
+- **Matching** (`commands/table.py`, `g.commands`): the first entry whose
+  name starts with the word, and whose level and admin level the character
+  reaches, in order of priority (highest first), then name; the socials come
+  last. A test holds what the old table picked for every prefix at every
+  level and admin level (41,377 cases).
+  - Priorities step in tens, so a new command can slot in between, and
+    belong to an idea, not one command: movement (100, the cardinal
+    directions 105) beats everything. A step of 5 settles a tie inside a
+    family (`imotd` over `immlist`).
+  - `inventory`/`i` ties with movement on purpose: `i` picks it, `in` picks
+    `inside`.
+- **Base classes for shared code**, with class attributes in place of the
+  subcommand numbers: `Move`, `DoorCommand`, `Channel`, `PrivateSay`,
+  `DropBase`, `Toggle`, `NotHere`, `TextPage`, `LookBase`, `OasisCommand`,
+  `MobCommand`, `WizUtil`, `KiAttack`, `Strike`, `AreaAttack`, `ChargedBall`
+  and a few more.
+- **Guard names:** `qui` and `shutdow` are second names of `quit` and
+  `shutdown`, which refuse unless picked by the whole word.
+- **`execute_command(line)`** is a method of Character, Object and Room
+  alike.
+- **The command number is gone:** special procedures get the `Match` (or
+  None), and `cmd_is(match, "buy")` compares its name. A social is an entry
+  in the table whose data is its messages, all of one class, `Social`.
+- **Quirks kept:** special procedures are told the wrong name for a diagonal
+  (`movement._MOVED_AS`); `%text.mudcommand%` gives `RESERVED` for a prefix
+  of it.
+- **Changed, with the user's agreement:** `helpcheck` and aedit's "command
+  already exists" go by name, not the old table's order; `disable` works on a
+  class (all its names), no longer on every row that shared a function and
+  subcommand (so `buy` doesn't take every shop command with it, `grab` leaves
+  `hold` on, and `quit` takes `qui`), and writes 0 in the file's subcommand
+  column.
+- **Not commands:** the beasts' attacks, `do_auction`, `do_gmote` and
+  `do_insult` are plain functions; no player's command is made of them. The
+  scene files still name C++ functions: `harness.legacy_api.command_function`
+  maps those.
+- **Verified:** K1 and K3-K7 identical everywhere (the commands, techniques
+  and bot drivers, the statedump, real data, the live server), with nothing
+  re-recorded; K2's re-recorded references were checked to differ only in
+  helpcheck's order.
+- **Not done:** the bodies keep their shape (each `execute()` binds `g`, `ch`
+  and `argument` from `self`).
+
 ## 9. Phases
 
 
@@ -3769,3 +3841,5 @@ Traps met while porting the commands (P5):
 | 2026-12-01 | `oload`/`wload mob <vnum> <room>` fixed, although no real trigger uses it: someone might. |
 | 2026-12-01 | DG UIDs say their kind: `}C305`, `}O1300005`, `}R300`; the old `}12345` and bare numbers still read; `%x.id%` stays the bare number. |
 | 2026-12-01 | Tests against Python's own references fail on a pending case: one that ran before and stops early now is lost coverage. |
+| 2026-12-01 | Commands as classes (§8.10), stages K0–K8: one class per command a player sees, auto-discovered and fixed once loaded, sorted by priority (in tens, by idea) then name; matching picks what the old table did; `execute_command()` on Character, Object and Room. |
+| 2026-12-02 | `disable`'s quirks needn't be kept: it works on the command's class. |

@@ -9,8 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Command, Match, Name
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
     EXPLOSION_HIT,
@@ -1590,18 +1589,15 @@ class CmdEnergize(Command):
         set_flag(ch, PrefFlag.ENERGIZE, on)
 
 
-@ported("do_breath")
-def do_breath(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_breath(g: GameWorld, ch: Character, argument: str) -> None:
     perform_beast(g, ch, argument, BREATH)
 
 
-@ported("do_ram")
-def do_ram(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_ram(g: GameWorld, ch: Character, argument: str) -> None:
     perform_beast(g, ch, argument, RAM)
 
 
-@ported("do_strike")
-def do_strike(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_strike(g: GameWorld, ch: Character, argument: str) -> None:
     perform_beast(g, ch, argument, FANG_STRIKE)
 
 

@@ -1,1 +1,1 @@
-"""The game's commands, as libs/dbat/src/commands: so far the command table (P5 ports the commands)."""
+"""The game's commands (PYTHON_PORT.md §8.10): each a Command class (base.py), found by importing every module here."""

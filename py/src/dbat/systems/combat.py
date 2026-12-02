@@ -7,6 +7,7 @@ homing_update)."""
 from __future__ import annotations
 
 import math
+from functools import cache
 
 from dbat.consts import (
     BONUS_ACCURATE,
@@ -138,10 +139,14 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, large_rand, rand_number
 from dbat.util.stringutils import add_commas
-lazy from dbat.commands.command import acmd
+lazy from dbat.commands.base import Command
+lazy from dbat.commands.combat import CmdBash, CmdHeadbutt
 lazy from dbat.commands.informative.look import look_at_room
-lazy from dbat.commands.movement import carry_drop
-lazy from dbat.commands.objects import perform_remove
+lazy from dbat.commands.movement import CmdStand, carry_drop
+lazy from dbat.commands.objects import CmdGet, perform_remove
+lazy from dbat.commands.offense.attack import CmdAttack
+lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch, CmdRoundhouse, CmdUppercut
+lazy from dbat.commands.offense.melee_special import CmdHeeldrop, CmdSlam, CmdTailwhip
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg import events
 lazy from dbat.dg.messages import send_to_zone
@@ -219,11 +224,6 @@ attack_skills: tuple[Skill, ...] = (
     Skill.SEISHOU_ENKO,
     Skill.RENZOKOU_ENERGY_DAN,
 )
-
-
-def _do(name: str, g: GameWorld, ch: Character, argument: str) -> None:
-    """A command, as the C++ calls one: do_x(g, ch, argument, 0, 0)."""
-    acmd(name)(g, ch, argument, None, 0)
 
 
 # The PLs at which a victim's body ranks for breaking weapons, highest first
@@ -388,11 +388,13 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
 
 # The physical attacks a combo or the last attack repeats, by number: (command, whether it counts as a second throw in
 # a combo)
-_PHYSICAL_ATTACKS = {
-    0: ("do_punch", False), 1: ("do_kick", False), 2: ("do_elbow", False), 3: ("do_knee", False),
-    4: ("do_roundhouse", False), 5: ("do_uppercut", False), 6: ("do_slam", True), 8: ("do_heeldrop", True),
-    51: ("do_bash", True), 52: ("do_head", False), 56: ("do_tailwhip", True),
-}  # fmt: skip
+@cache
+def _physical_attacks() -> dict[int, tuple[type[Command], bool]]:
+    return {
+        0: (CmdPunch, False), 1: (CmdKick, False), 2: (CmdElbow, False), 3: (CmdKnee, False),
+        4: (CmdRoundhouse, False), 5: (CmdUppercut, False), 6: (CmdSlam, True), 8: (CmdHeeldrop, True),
+        51: (CmdBash, True), 52: (CmdHeadbutt, False), 56: (CmdTailwhip, True),
+    }  # fmt: skip
 
 
 def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
@@ -468,17 +470,17 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
         set_flag(ch, PlayerFlag.MULTIHIT, True)
         buf = str_format("{}", vict.display_name())
         if ch.combo > -1:
-            attack = _PHYSICAL_ATTACKS.get(ch.combo)
+            attack = _physical_attacks().get(ch.combo)
             if attack is not None:
-                _do(attack[0], g, ch, buf)
+                attack[0].run(ch, buf)
                 if attack[1]:
                     ch.throws += 1
         elif ch.lastattack == -1:
-            _do("do_attack", g, ch, buf)
+            CmdAttack.run(ch, buf)
         else:
             # Repeat the last physical attack command that was issued instead of always falling back to punch/kick.
             # (unknown / weapon attack: fall back to punch)
-            _do(_PHYSICAL_ATTACKS.get(ch.lastattack, ("do_punch", False))[0], g, ch, buf)
+            _physical_attacks().get(ch.lastattack, (CmdPunch, False))[0].run(ch, buf)
 
 
 def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
@@ -887,9 +889,9 @@ def _loses(g: GameWorld, ch: Character, vict: Character, limb: str) -> None:
 def _auto_loot(g: GameWorld, ch: Character, vict: Character) -> None:
     """A player's autogold and autoloot, after a kill."""
     if not ch.is_npc() and ch is not vict and has_flag(ch, PrefFlag.AUTOGOLD):
-        _do("do_get", g, ch, "all.zenni corpse")
+        CmdGet.run(ch, "all.zenni corpse")
     if not ch.is_npc() and ch is not vict and has_flag(ch, PrefFlag.AUTOLOOT):
-        _do("do_get", g, ch, "all corpse")
+        CmdGet.run(ch, "all corpse")
 
 
 def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: int) -> None:
@@ -2225,9 +2227,9 @@ def homing_update(g: GameWorld) -> None:
                             else:
                                 solo_gain(g, ch, vict)
                             if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
-                                _do("do_get", g, ch, "all.zenni corpse")
+                                CmdGet.run(ch, "all.zenni corpse")
                             if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
-                                _do("do_get", g, ch, "all corpse")
+                                CmdGet.run(ch, "all corpse")
                         elif dmg > vict.effective_maximum_power_level() // 5 and (
                             vict.race is Race.MAJIN or vict.race is Race.BIO
                         ):
@@ -2334,9 +2336,9 @@ def homing_update(g: GameWorld) -> None:
                                     else:
                                         solo_gain(g, ch, vict)
                                     if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
-                                        _do("do_get", g, ch, "all.zenni corpse")
+                                        CmdGet.run(ch, "all.zenni corpse")
                                     if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
-                                        _do("do_get", g, ch, "all corpse")
+                                        CmdGet.run(ch, "all corpse")
                         else:
                             act(
                                 g,
@@ -3620,7 +3622,7 @@ def hurt(
                     act_target(act_to.actor),
                 )
                 act(g, "@G$n rolls to $s feet in an agile fashion!@n", True, vict, None, None, act_target(act_to.room))
-                _do("do_stand", g, vict, "")
+                CmdStand.run(vict)
                 vict.lose_stamina(rollcost, 0)
         if vict.is_npc():
             events.hit_percent(vict)
@@ -3688,7 +3690,7 @@ def hurt(
             and vict.is_npc()
             and vict.current_health() >= (vict.effective_maximum_power_level()) * 0.98
         ):
-            _do("do_stand", g, vict, "")
+            CmdStand.run(vict)
         suppresso = False
         if ch.is_sparring() and vict.is_sparring() and (vict.suppressed() + vict.current_health()) - dmg <= 0:
             if not vict.is_npc():
@@ -4173,10 +4175,10 @@ def hurt(
             if not has_flag(ch, PlayerFlag.SELFD2):
                 if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOGOLD):
                     corp = "all.zenni corpse"
-                    _do("do_get", g, ch, corp)
+                    CmdGet.run(ch, corp)
                 if not ch.is_npc() and (ch != vict) and has_flag(ch, PrefFlag.AUTOLOOT):
                     corp = "all corpse"
-                    _do("do_get", g, ch, corp)
+                    CmdGet.run(ch, corp)
     elif obj:
         _sw28 = obj.value[VAL_ALL_MATERIAL]
         if _sw28 == MATERIAL_STEEL:

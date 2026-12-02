@@ -5,7 +5,6 @@ snoop_check()."""
 from __future__ import annotations
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_carried, find_char, find_player, reject
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
@@ -175,13 +174,13 @@ class CmdTranso(Command):
         if not arg or not arg2:
             ch.send("Syntax: transo (object) (target)\r\n")
             return
-        obj = find_carried(g, ch, search_target(arg), "You want to send what?\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(arg), "You want to send what?\r\n")
+        if self.reject(obj):
             return
 
         if not str_eq_nocase("all", arg2):
-            to = find_char(g, ch, search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
-            if reject(to, g, ch):
+            to = self.find_char(search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
+            if self.reject(to):
                 return
             act(g, "You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
             act(g, "$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
@@ -318,8 +317,8 @@ class CmdTransfer(Command):
             ch.send(g.config_info.play.OK)
             return
 
-        victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-        if reject(victim, g, ch):
+        victim = self.find_char(search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        if self.reject(victim):
             return
         if victim is ch:
             ch.send("That doesn't make much sense, does it?\r\n")
@@ -346,8 +345,8 @@ class CmdTeleport(Command):
         if not buf:
             ch.send("Whom do you wish to teleport?\r\n")
             return
-        victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-        if reject(victim, g, ch):
+        victim = self.find_char(search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        if self.reject(victim):
             return
         refusal = ""
         if victim is ch:
@@ -402,8 +401,8 @@ class CmdSnoop(Command):
         if not arg:
             _stop_snooping(g, ch)
             return
-        victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
-        if reject(victim, g, ch):
+        victim = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
+        if self.reject(victim):
             return
         vd = victim.desc
         if vd is None:
@@ -444,8 +443,8 @@ class CmdSwitch(Command):
         if not arg:
             ch.send("Switch with who?\r\n")
             return
-        victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
-        if reject(victim, g, ch):
+        victim = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
+        if self.reject(victim):
             return
         refusal = ""
         if ch is victim:
@@ -647,8 +646,8 @@ class CmdForce(Command):
             return
         mass = has_flag(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
         if not mass:
-            vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-            if reject(vict, g, ch):
+            vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+            if self.reject(vict):
                 return
             if not vict.is_npc() and ch.admlevel <= vict.admlevel:
                 ch.send("No, no, no!\r\n")
@@ -761,8 +760,8 @@ class CmdRaise(Command):
 
         if ch.admlevel < ADMLVL_BUILDER and not ch.is_npc():
             return
-        vict = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_player(search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
+        if self.reject(vict):
             return
         if vict.is_npc():
             ch.send("Sorry, only players get spirits.\r\n")

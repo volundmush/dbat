@@ -6,7 +6,6 @@ from __future__ import annotations
 from typing import Any
 
 from dbat.commands.base import Command, Match, load
-from dbat.commands.command import ported
 from dbat.commands.table import CommandTable
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
@@ -140,8 +139,7 @@ _SEXED_INSULTS = (
 )
 
 
-@ported("do_insult")
-def do_insult(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
     """No command calls this any more: insult is out of the command table."""
     from dbat.consts import SEX_MALE, FindFlag, act_to
     from dbat.net.messages import act, act_target
@@ -167,8 +165,7 @@ def do_insult(g: GameWorld, ch: Character, argument: str, cmd: Match | None, sub
     act(g, "$n insults $N.", True, ch, None, victim, act_target(act_to.notvict))
 
 
-@ported("do_gmote")
-def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
     from dbat.consts import FindFlag, RoomFlag, act_to
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
@@ -178,10 +175,8 @@ def do_gmote(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subc
     arg = skip_spaces(rest)
     vict: Character | None = None
 
-    if subcmd:  # the first command or social the word starts, whatever its limits
-        cmd = g.commands.find(None, buf)
-
-    act_nr = _find_action(g, cmd)
+    # the first command or social the word starts, whatever its limits
+    act_nr = _find_action(g, g.commands.find(None, buf))
     if act_nr < 0:
         out = str_format("@D[@BOOC@D: @g{} {}@n@D]", ch.account_name() if ch.admlevel < 1 else ch.display_name(),
                          argument)  # fmt: skip

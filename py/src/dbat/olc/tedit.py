@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import time
 
-from dbat.commands.command import acmd
 from dbat.consts import (
     ADMLVL_GOD,
     ADMLVL_IMMORT,
@@ -46,6 +45,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, until_nul
+lazy from dbat.commands.wizard.server import CmdReload
 lazy from dbat.olc.modify import string_write, text_slot
 
 __all__ = ["TEDIT_FILES", "news_string_cleanup", "start_text_file_editor", "text_file_editor"]
@@ -78,7 +78,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                         continue
                     if ich.lastpl < g.NEWSUPDATE:
                         ich.send("\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n", ch.display_name(), g.TOP_OF_NEWS)  # fmt: skip
-                acmd("do_reboot")(g, ch, "news", None, 0)
+                CmdReload.run(ch, "news")
     elif terminator == STRINGADD_ABORT:
         write_to_output(g, d, "Edit aborted.\r\n")
         act(g, "$n stops editing the news.", True, ch, None, None, act_target(act_to.room))
@@ -134,7 +134,7 @@ class text_file_editor(olc_session):
                     and ich.lastpl < g.NEWSUPDATE
                 ):
                     ich.send("\r\n@GThe NEWS file has been updated, type 'news' to see it.@n\r\n")
-            acmd("do_reboot")(g, ch, "all", None, 0)
+            CmdReload.run(ch, "all")
         return True
 
     def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:

@@ -251,9 +251,9 @@ class Driver:
             target = "victim"
         line = str_format("{} {} {}", attack.command, target, charge)
         if beast is not None:
-            from dbat.commands.command import acmd
+            from dbat.harness.legacy_api import command_function
 
-            acmd("do_" + attack.command)(g, att, str_format("{} {}", target, charge), None, 0)
+            command_function("do_" + attack.command)(att, str_format("{} {}", target, charge), 0, 0)
         else:
             th.th_type(g, att, line)
         th.th_pulses(g, 1)
@@ -289,9 +289,9 @@ class Driver:
             _set_fighting(g, att, dummy)
             _set_fighting(g, dummy, att)
         if sc.by_mob:
-            from dbat.commands.command import acmd
+            from dbat.commands.offense.attack import CmdAttack
 
-            acmd("do_attack")(g, att, sc.line, None, 0)
+            CmdAttack.run(att, sc.line)
         else:
             th.th_type(g, att, sc.line)
         th.th_pulses(g, 1)

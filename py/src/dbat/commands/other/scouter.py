@@ -678,8 +678,8 @@ class CmdScouter(Command):
         if str_eq_nocase("scan", arg):
             _scouter_scan(g, ch, obj)
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
+        if self.reject(vict):
             return
 
         if vict.race is Race.ANDROID:

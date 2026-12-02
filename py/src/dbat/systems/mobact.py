@@ -5,7 +5,6 @@ make in a fight, and the mob memory routines."""
 
 from __future__ import annotations
 
-from dbat.commands.command import acmd
 from dbat.commands.movement import perform_move
 from dbat.commands.objects import perform_get_from_room
 from dbat.consts import (
@@ -44,6 +43,10 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import raw_or_none
+lazy from dbat.commands.movement import CmdFly, CmdWake
+lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdPunch
+lazy from dbat.commands.offense.melee_special import CmdBite
+lazy from dbat.commands.other.grapple import CmdEscape
 
 __all__ = ["clearMemory", "mobile_activity", "remember"]
 
@@ -65,10 +68,6 @@ _SCAVENGE_LINES = (
     "$n@W says, '@CI always wanted one of these.@W'@n",
     "$n@W looks around quickly to see if anyone is paying attention.@n",
 )
-
-
-def _do(g: GameWorld, ch: Character, command: str, arg: str) -> None:
-    acmd(command)(g, ch, arg, None, 0)
 
 
 def mobile_activity(g: GameWorld) -> None:
@@ -152,7 +151,7 @@ def mobile_activity(g: GameWorld) -> None:
                 if user is not None:
                     act(g, "@W$n@R leaps at @C$N@R desperately!@n", True, ch, None, user, act_target(act_to.room))
                     act(g, "@W$n@R leaps at YOU desperately!@n", True, ch, None, user, act_target(act_to.vict))
-                    _do(g, ch, "do_punch" if ch.is_humanoid() else "do_bite", user.display_name())
+                    (CmdPunch if ch.is_humanoid() else CmdBite).run(ch, user.display_name())
 
         # Aggressive Mobs
         if has_flag(ch, MobFlag.AGGRESSIVE) and not has_flag(ch, AffFlag.PARALYZE):
@@ -195,12 +194,12 @@ def mobile_activity(g: GameWorld) -> None:
                         and ch.is_humanoid()
                         and ch.total_level() > 10
                     ):
-                        _do(g, ch, "do_fly", "")
+                        CmdFly.run(ch)
                         continue
                     if not has_flag(vict, AffFlag.FLYING) and has_flag(ch, AffFlag.FLYING):
-                        _do(g, ch, "do_fly", "")
+                        CmdFly.run(ch)
                         continue
-                    _do(g, ch, "do_punch", tar)
+                    CmdPunch.run(ch, tar)
                 if not ch.is_humanoid():
                     # quirk: the first test is for a humanoid, which this isn't, so it never passes
                     if (
@@ -209,10 +208,10 @@ def mobile_activity(g: GameWorld) -> None:
                         and ch.is_humanoid()
                         and ch.total_level() > 10
                     ):
-                        _do(g, ch, "do_fly", "")
+                        CmdFly.run(ch)
                         continue
                     if not has_flag(vict, AffFlag.FLYING) and has_flag(ch, AffFlag.FLYING):
-                        _do(g, ch, "do_fly", "")
+                        CmdFly.run(ch)
                         continue
                     if not unseen:
                         act(g, "@C$n @wgrowls viciously at you!@n", True, ch, None, vict, act_target(act_to.vict))
@@ -223,7 +222,7 @@ def mobile_activity(g: GameWorld) -> None:
                             act_target(act_to.vict))  # fmt: skip
                         act(g, "@C$n@w notices @c$N@w.\n@C$n @wgrowls viciously at @c$N@w!@n", True, ch, None, vict,
                             act_target(act_to.notvict))  # fmt: skip
-                    _do(g, ch, "do_bite", tar)
+                    CmdBite.run(ch, tar)
                 break  # found
 
         original = ch.original
@@ -232,20 +231,20 @@ def mobile_activity(g: GameWorld) -> None:
             if targ is not None and not ch.fighting:
                 target = targ.name
                 if rand_number(g, 1, 5) >= 4:
-                    _do(g, ch, "do_kick", target)
+                    CmdKick.run(ch, target)
                 elif rand_number(g, 1, 5) >= 4:
-                    _do(g, ch, "do_elbow", target)
+                    CmdElbow.run(ch, target)
                 else:
-                    _do(g, ch, "do_punch", target)
+                    CmdPunch.run(ch, target)
 
         # The C++'s "Be helpful" and "Help those under attack!" are here, both disabled by a false first test, so
         # neither does anything (not even roll a die).
 
         # Absorb protection
         if ch.absorbby and rand_number(g, 1, 3) == 3:
-            _do(g, ch, "do_escape", "")
+            CmdEscape.run(ch)
         if ch.position == POS_SLEEPING and rand_number(g, 1, 3) == 3:
-            _do(g, ch, "do_wake", "")
+            CmdWake.run(ch)
 
         # Shopkeep 24-hour Purge
         if ch.special_procedure() is shop_keeper:
@@ -280,7 +279,7 @@ def mobile_activity(g: GameWorld) -> None:
                 if ch.mob_specials.memory.contains(vict.idnum):
                     act(g, "'Hey!  You're the fiend that attacked me!!!', exclaims $n.", False, ch, None, None,
                         act_target(act_to.room))  # fmt: skip
-                    _do(g, ch, "do_punch", vict.display_name())
+                    CmdPunch.run(ch, vict.display_name())
                     break  # found
 
         if ch.fighting and rand_number(g, 1, 30) >= 25:
@@ -296,7 +295,7 @@ def mobile_activity(g: GameWorld) -> None:
                     continue
                 if vict.is_humanoid():
                     act(g, "$n jumps to the aid of $N!", False, ch, None, vict, act_target(act_to.room))
-                    _do(g, ch, "do_punch", foe.display_name())
+                    CmdPunch.run(ch, foe.display_name())
                     break  # found
 
         # Add new mobile actions here

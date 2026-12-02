@@ -7,6 +7,7 @@ fighter's balance are combat.cpp's (systems/combat.py)."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from functools import cache
 
 from dbat.consts import (
     BONUS_DIEHARD,
@@ -83,10 +84,63 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import raw_or_none
-lazy from dbat.commands.command import acmd
+lazy from dbat.commands.base import Command
+lazy from dbat.commands.combat import (
+    CmdHeadbutt,
+    CmdKoteiru,
+    CmdNova,
+    CmdSeishou,
+    CmdSpiral,
+    CmdStarbreaker,
+    CmdThrow,
+    CmdWaterrazor,
+    CmdWaterspikes,
+    do_breath,
+    do_ram,
+    do_strike,
+)
 lazy from dbat.commands.informative.look import look_at_room
-lazy from dbat.commands.misc.techniques import handle_multi_merge
-lazy from dbat.commands.movement import carry_drop
+lazy from dbat.commands.misc.techniques import CmdEnsnare, CmdFireshield, handle_multi_merge
+lazy from dbat.commands.movement import CmdFly, CmdStand, CmdWake, carry_drop
+lazy from dbat.commands.objects import CmdGet
+lazy from dbat.commands.offense.attack import CmdAttack
+lazy from dbat.commands.offense.barrages import CmdBarrage, CmdKakusanha, CmdRenzokou, CmdScatter, CmdTsuihidan
+lazy from dbat.commands.offense.beams import (
+    CmdBeam,
+    CmdDodonpa,
+    CmdDualbeam,
+    CmdFinalflash,
+    CmdGalikgun,
+    CmdKamehameha,
+    CmdMasenko,
+    CmdTribeam,
+)
+lazy from dbat.commands.offense.general import CmdFlee, CmdPowerup
+lazy from dbat.commands.offense.kiballs import CmdCrusher, CmdDeathball, CmdHellspear, CmdKiball
+lazy from dbat.commands.offense.kiblasts import (
+    CmdBalefire,
+    CmdBigbang,
+    CmdEraser,
+    CmdHellflash,
+    CmdKiblast,
+    CmdShogekiha,
+)
+lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch, CmdRoundhouse, CmdUppercut
+lazy from dbat.commands.offense.melee_special import CmdBite, CmdHeeldrop, CmdSlam, CmdTailwhip
+lazy from dbat.commands.offense.slashes import CmdDarkness, CmdKienzan, CmdPhoenix, CmdTwinslash
+lazy from dbat.commands.offense.special_beams import CmdDeathbeam, CmdHonoo, CmdKousengan, CmdPsychic, CmdSbc
+lazy from dbat.commands.other.abilities import (
+    CmdAbsorb,
+    CmdBarrier,
+    CmdHasshuken,
+    CmdHeal,
+    CmdKaioken,
+    CmdRegenerate,
+    CmdTransform,
+    CmdZanzoken,
+)
+lazy from dbat.commands.other.grapple import CmdEscape, CmdTrip
+lazy from dbat.commands.other.items import CmdRepair
 lazy from dbat.db.etc.time_file import save_mud_time
 lazy from dbat.db.objsave import Crash_delete_crashfile, Crash_rentsave
 lazy from dbat.db.players.pfile import save_char
@@ -306,11 +360,6 @@ def remove_limb(g: GameWorld, vict: Character, num: int) -> None:
     obj_to_room(g, BodyPart, vict.in_room)
 
 
-def _do(name: str, g: GameWorld, ch: Character, argument: str) -> None:
-    """A command, as the C++ calls one: do_x(g, ch, argument, 0, 0)."""
-    acmd(name)(g, ch, argument, None, 0)
-
-
 # The limbs mutant_limb_regen() mends: the bones' message, and whether its own name is in the regrowing one (only the
 # right arm's: the others print the right arm's, quirk)
 _LIMB_NAMES = ("right arm", "left arm", "right leg", "left leg")
@@ -368,9 +417,9 @@ def _pick_n_throw(g: GameWorld, ch: Character, buf: str) -> bool:
     for cont in room_contents(g, ch.in_room):
         if cont.weight <= ch.maximum_carry_weight() + ch.carry_weight:
             buf2 = str_format("{}", cont.name)
-            _do("do_get", g, ch, buf2)
+            CmdGet.run(ch, buf2)
             buf3 = str_format("{} {}", buf2, buf)
-            _do("do_throw", g, ch, buf3)
+            CmdThrow.run(ch, buf3)
             return True
 
     return False
@@ -378,97 +427,104 @@ def _pick_n_throw(g: GameWorld, ch: Character, buf: str) -> bool:
 
 # The special attack a mob of each sensei makes when fully charged, by how special the moment is: (at least, command,
 # argument; None for the target's name)
-_CLASS_SPECIALS: dict[Sensei, tuple[tuple[int, str, str | None], ...]] = {
-    Sensei.ROSHI: (
-        (100, "do_kakusanha", None),
-        (80, "do_kienzan", None),
-        (70, "do_kamehameha", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.FRIEZA: (
-        (100, "do_deathball", None),
-        (80, "do_kienzan", None),
-        (70, "do_deathbeam", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.KRANE: (
-        (100, "do_tribeam", None),
-        (80, "do_hass", ""),
-        (70, "do_dodonpa", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.PICCOLO: (
-        (100, "do_scatter", None),
-        (80, "do_sbc", None),
-        (70, "do_masenko", None),
-        (60, "do_balefire", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.BARDOCK: (
-        (100, "do_final", None),
-        (80, "do_bigbang", None),
-        (70, "do_galikgun", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.ANDSIX: (
-        (100, "do_hellflash", None),
-        (80, "do_kousengan", None),
-        (70, "do_dualbeam", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.NAIL: (
-        (100, "do_regenerate", "50"),
-        (80, "do_heal", "self"),
-        (70, "do_masenko", None),
-        (-1, "do_zanzoken", ""),
-    ),
-    Sensei.KURZAK: (
-        (100, "do_ensnare", None),
-        (80, "do_seishou", None),
-        (70, "do_renzo", None),
-        (50, "do_barrier", "40"),
-        (-1, "do_barrier", "25"),
-    ),
-    Sensei.JINTO: ((100, "do_nova", None), (80, "do_breaker", None), (70, "do_trip", None), (-1, "do_zanzoken", "40")),
-    Sensei.TSUNA: ((100, "do_koteiru", None), (80, "do_razor", None), (70, "do_spike", None), (-1, "do_barrier", "20")),
-    Sensei.TAPION: (
-        (100, "do_pslash", None),
-        (80, "do_ddslash", None),
-        (70, "do_tslash", None),
-        (-1, "do_zanzoken", "40"),
-    ),
-    Sensei.KABITO: (
-        (100, "do_pbarrage", None),
-        (80, "do_psyblast", None),
-        (70, "do_heal", None),
-        (-1, "do_zanzoken", "40"),
-    ),
-    Sensei.DABURA: (
-        (100, "do_hellspear", None),
-        (80, "do_honoo", None),
-        (70, "do_fireshield", None),
-        (-1, "do_zanzoken", "40"),
-    ),
-    Sensei.GINYU: (
-        (100, "do_spiral", None),
-        (80, "do_crusher", None),
-        (70, "do_eraser", None),
-        (-1, "do_zanzoken", "40"),
-    ),
-}
+@cache
+def _class_specials() -> dict[Sensei, tuple[tuple[int, type[Command], str | None], ...]]:
+    return {
+        Sensei.ROSHI: (
+            (100, CmdKakusanha, None),
+            (80, CmdKienzan, None),
+            (70, CmdKamehameha, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.FRIEZA: (
+            (100, CmdDeathball, None),
+            (80, CmdKienzan, None),
+            (70, CmdDeathbeam, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.KRANE: (
+            (100, CmdTribeam, None),
+            (80, CmdHasshuken, ""),
+            (70, CmdDodonpa, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.PICCOLO: (
+            (100, CmdScatter, None),
+            (80, CmdSbc, None),
+            (70, CmdMasenko, None),
+            (60, CmdBalefire, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.BARDOCK: (
+            (100, CmdFinalflash, None),
+            (80, CmdBigbang, None),
+            (70, CmdGalikgun, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.ANDSIX: (
+            (100, CmdHellflash, None),
+            (80, CmdKousengan, None),
+            (70, CmdDualbeam, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.NAIL: (
+            (100, CmdRegenerate, "50"),
+            (80, CmdHeal, "self"),
+            (70, CmdMasenko, None),
+            (-1, CmdZanzoken, ""),
+        ),
+        Sensei.KURZAK: (
+            (100, CmdEnsnare, None),
+            (80, CmdSeishou, None),
+            (70, CmdRenzokou, None),
+            (50, CmdBarrier, "40"),
+            (-1, CmdBarrier, "25"),
+        ),
+        Sensei.JINTO: ((100, CmdNova, None), (80, CmdStarbreaker, None), (70, CmdTrip, None), (-1, CmdZanzoken, "40")),
+        Sensei.TSUNA: (
+            (100, CmdKoteiru, None),
+            (80, CmdWaterrazor, None),
+            (70, CmdWaterspikes, None),
+            (-1, CmdBarrier, "20"),
+        ),
+        Sensei.TAPION: (
+            (100, CmdPhoenix, None),
+            (80, CmdDarkness, None),
+            (70, CmdTwinslash, None),
+            (-1, CmdZanzoken, "40"),
+        ),
+        Sensei.KABITO: (
+            (100, CmdBarrage, None),
+            (80, CmdPsychic, None),
+            (70, CmdHeal, None),
+            (-1, CmdZanzoken, "40"),
+        ),
+        Sensei.DABURA: (
+            (100, CmdHellspear, None),
+            (80, CmdHonoo, None),
+            (70, CmdFireshield, None),
+            (-1, CmdZanzoken, "40"),
+        ),
+        Sensei.GINYU: (
+            (100, CmdSpiral, None),
+            (80, CmdCrusher, None),
+            (70, CmdEraser, None),
+            (-1, CmdZanzoken, "40"),
+        ),
+    }
 
 
-def _charged_attack(g: GameWorld, ch: Character, buf: str, cmd: str) -> None:
+def _charged_attack(g: GameWorld, ch: Character, buf: str, cmd: type[Command]) -> None:
     """A fully charged mob lets go of what it charged: cmd at the target."""
     if ch.mobcharge == 7:
         ch.mobcharge = 0
-        _do(cmd, g, ch, buf)
+        cmd.run(ch, buf)
 
 
 def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
@@ -501,7 +557,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
         and ch.mob_vnum() != mob_vnum(25)
         and not (ch.race is Race.ANDROID or ch.race is Race.ANIMAL or ch.sensei == Sensei.COMMONER)
     ):  # fmt: skip
-        _do("do_powerup", g, ch, "")
+        CmdPowerup.run(ch)
         return
 
     if ch.current_ki() >= ch.maximum_ki() * 0.05 and ch.is_humanoid() and (ch.race is not Race.DRAGON or dragonpass):
@@ -532,9 +588,9 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 and ch.current_power_level() <= ch.effective_maximum_power_level() * 0.5
                 and rand_number(g, 1, 20) >= 16
             ):
-                _do("do_srepair", g, ch, "")
+                CmdRepair.run(ch)
             elif ch.race is Race.ANDROID and has_flag(ch, MobFlag.ABSORB) and rand_number(g, 1, 20) >= 19:
-                _do("do_absorb", g, ch, "")  # (the C++ passes its empty buf2)
+                CmdAbsorb.run(ch)  # (the C++ passes its empty buf2)
             elif (
                 (ch.race is Race.BIO or ch.race is Race.MAJIN)
                 and ch.current_power_level() <= ch.effective_maximum_power_level() * 0.5
@@ -544,124 +600,124 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 and ch.current_power_level() <= ch.effective_maximum_power_level() * 0.5
                 and rand_number(g, 1, 20) == 20
             ):
-                _do("do_regenerate", g, ch, "25")
+                CmdRegenerate.run(ch, "25")
             elif _pick_n_throw(g, ch, buf):
                 pass  # This determines if they throw and also handles it
             elif has_flag(ch, MobFlag.KNOWKAIO) and rand_number(g, 1, 50) >= 46:
                 if rand_number(g, 1, 10) == 10:
-                    _do("do_kaioken", g, ch, "20")
+                    CmdKaioken.run(ch, "20")
                 elif rand_number(g, 1, 10) >= 8:
-                    _do("do_kaioken", g, ch, "10")
+                    CmdKaioken.run(ch, "10")
                 else:
-                    _do("do_kaioken", g, ch, "5")
+                    CmdKaioken.run(ch, "5")
             elif power <= 5:
                 if ch.worn[WEAR_WIELD1] is not None:
-                    _do("do_attack", g, ch, buf)
+                    CmdAttack.run(ch, buf)
                 elif rand_number(g, 1, 5) == 5:
-                    _do("do_kick", g, ch, buf)
+                    CmdKick.run(ch, buf)
                 elif rand_number(g, 1, 10) == 10:
-                    _do("do_elbow", g, ch, buf)
+                    CmdElbow.run(ch, buf)
                 else:
-                    _do("do_punch", g, ch, buf)
+                    CmdPunch.run(ch, buf)
             elif power <= 8:
                 if ch.worn[WEAR_WIELD1] is not None:
-                    _do("do_attack", g, ch, buf)
+                    CmdAttack.run(ch, buf)
                 elif rand_number(g, 1, 5) == 5:
-                    _do("do_punch", g, ch, buf)
+                    CmdPunch.run(ch, buf)
                 elif rand_number(g, 1, 10) == 10:
-                    _do("do_knee", g, ch, buf)
+                    CmdKnee.run(ch, buf)
                 else:
-                    _do("do_kick", g, ch, buf)
+                    CmdKick.run(ch, buf)
             elif power <= 10:
                 if rand_number(g, 1, 5) == 5:
-                    _do("do_knee", g, ch, buf)
+                    CmdKnee.run(ch, buf)
                 elif rand_number(g, 1, 10) == 10:
-                    _do("do_uppercut", g, ch, buf)
+                    CmdUppercut.run(ch, buf)
                 else:
-                    _do("do_elbow", g, ch, buf)
+                    CmdElbow.run(ch, buf)
             elif power <= 12:
                 if rand_number(g, 1, 5) == 5:
-                    _do("do_elbow", g, ch, buf)
+                    CmdElbow.run(ch, buf)
                 elif rand_number(g, 1, 10) == 10:
-                    _do("do_roundhouse", g, ch, buf)
+                    CmdRoundhouse.run(ch, buf)
                 elif rand_number(g, 1, 8) == 8:
-                    _do("do_trip", g, ch, buf)
+                    CmdTrip.run(ch, buf)
                 else:
-                    _do("do_knee", g, ch, buf)
+                    CmdKnee.run(ch, buf)
             elif power <= 14:
                 if (ch.sensei is Sensei.BARDOCK or ch.sensei is Sensei.KURZAK) and rand_number(g, 1, 2) == 2:
-                    _do("do_head", g, ch, buf)
+                    CmdHeadbutt.run(ch, buf)
                 elif (ch.race is Race.ICER or ch.race is Race.BIO) and rand_number(g, 1, 2) == 2:
-                    _do("do_tailwhip", g, ch, buf)
+                    CmdTailwhip.run(ch, buf)
                 elif rand_number(g, 1, 8) == 8:
-                    _do("do_trip", g, ch, buf)
+                    CmdTrip.run(ch, buf)
                 else:
-                    _do("do_uppercut", g, ch, buf)
+                    CmdUppercut.run(ch, buf)
             elif power <= 16:
                 if (ch.sensei is Sensei.BARDOCK or ch.sensei is Sensei.KURZAK) and rand_number(g, 1, 2) == 2:
-                    _do("do_head", g, ch, buf)
+                    CmdHeadbutt.run(ch, buf)
                 elif (ch.race is Race.ICER or ch.race is Race.BIO) and rand_number(g, 1, 2) == 2:
-                    _do("do_tailwhip", g, ch, buf)
+                    CmdTailwhip.run(ch, buf)
                 elif rand_number(g, 1, 8) >= 7:
-                    _do("do_trip", g, ch, buf)
+                    CmdTrip.run(ch, buf)
                 else:
-                    _do("do_roundhouse", g, ch, buf)
+                    CmdRoundhouse.run(ch, buf)
             elif power <= 18:
-                _do("do_slam", g, ch, buf)
+                CmdSlam.run(ch, buf)
             else:
-                _do("do_heeldrop", g, ch, buf)
+                CmdHeeldrop.run(ch, buf)
         else:
             g.mob_specials_used += 1
             if power <= 4:
                 if special > 80:
-                    _do("do_zanzoken", g, ch, buf)
-                _charged_attack(g, ch, buf, "do_kiball")
+                    CmdZanzoken.run(ch, buf)
+                _charged_attack(g, ch, buf, CmdKiball)
             elif power <= 8:
                 if special > 80:
-                    _do("do_zanzoken", g, ch, buf)
-                _charged_attack(g, ch, buf, "do_kiblast")
+                    CmdZanzoken.run(ch, buf)
+                _charged_attack(g, ch, buf, CmdKiblast)
             elif power <= 11:
                 if special > 80:
-                    _do("do_zanzoken", g, ch, buf)
+                    CmdZanzoken.run(ch, buf)
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    _do("do_breath", g, ch, buf)
+                    do_breath(g, ch, buf)
                 else:
-                    _charged_attack(g, ch, buf, "do_beam")
+                    _charged_attack(g, ch, buf, CmdBeam)
             elif power <= 14:
                 if special > 80:
-                    _do("do_zanzoken", g, ch, buf)
+                    CmdZanzoken.run(ch, buf)
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    _do("do_breath", g, ch, buf)
+                    do_breath(g, ch, buf)
                 else:
-                    _charged_attack(g, ch, buf, "do_renzo")
+                    _charged_attack(g, ch, buf, CmdRenzokou)
             elif power <= 16:
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    _do("do_breath", g, ch, buf)
+                    do_breath(g, ch, buf)
                 else:
-                    _charged_attack(g, ch, buf, "do_tsuihidan")
+                    _charged_attack(g, ch, buf, CmdTsuihidan)
             elif power <= 18:
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    _do("do_breath", g, ch, buf)
+                    do_breath(g, ch, buf)
                 else:
-                    _charged_attack(g, ch, buf, "do_shogekiha")
+                    _charged_attack(g, ch, buf, CmdShogekiha)
             else:
                 if ch.race is Race.DRAGON:
-                    _do("do_breath", g, ch, buf)
+                    do_breath(g, ch, buf)
                 if ch.mobcharge == 7:
                     ch.mobcharge = 0
-                    for least, cmd, arg in _CLASS_SPECIALS.get(ch.sensei, ()):
+                    for least, cmd, arg in _class_specials().get(ch.sensei, ()):
                         if special >= least:
-                            _do(cmd, g, ch, buf if arg is None else arg)
+                            cmd.run(ch, buf if arg is None else arg)
                             break
     else:  # Is not a humanoid mob
         if ch.race is Race.SERPENT and rand_number(g, 1, 5) == 5:
-            _do("do_strike", g, ch, buf)
+            do_strike(g, ch, buf)
         elif ch.race is Race.DRAGON and rand_number(g, 1, 12) >= 10 and ch.mob_vnum() != mob_vnum(17917):
-            _do("do_breath", g, ch, buf)
+            do_breath(g, ch, buf)
         elif rand_number(g, 1, 10) >= 7 and ch.total_level() >= 10:
-            _do("do_ram", g, ch, buf)
+            do_ram(g, ch, buf)
         else:
-            _do("do_bite", g, ch, buf)
+            CmdBite.run(ch, buf)
 
     events.fight(ch)
 
@@ -794,8 +850,8 @@ def _transformed_upkeep(g: GameWorld, ch: Character) -> None:
                 act_target(act_to.room),
             )
             if ch.kaioken < 1:
-                _do("do_kaioken", g, ch, "0")
-            _do("do_transform", g, ch, "revert")
+                CmdKaioken.run(ch, "0")
+            CmdTransform.run(ch, "revert")
 
     st, mst = ch.current_stamina(), ch.maximum_stamina()
     strong_saiyan = ch.race is Race.SAIYAN and ch.current_life_force() >= ch.maximum_life_force() * 0.7
@@ -1009,13 +1065,13 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
         and ch.is_humanoid()
         and ch.total_level() > 10
     ):
-        _do("do_fly", g, ch, "")
+        CmdFly.run(ch)
         return True
     if not has_flag(foe, AffFlag.FLYING) and has_flag(ch, AffFlag.FLYING):
-        _do("do_fly", g, ch, "")
+        CmdFly.run(ch)
         return True
     if has_flag(foe, AffFlag.FLYING) and has_flag(ch, AffFlag.FLYING) and ch.altitude < foe.altitude:
-        _do("do_fly", g, ch, "high")
+        CmdFly.run(ch, "high")
         return True
     if (
         has_flag(foe, AffFlag.FLYING)
@@ -1029,18 +1085,18 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
         if _flee_from_flier(g, ch, "$n@G turns and runs away. You lose sight of $m!"):
             return True
     if ch.position == POS_SITTING and ch.second_roll_check():
-        _do("do_stand", g, ch, "")
+        CmdStand.run(ch)
         return True
     if ch.position == POS_RESTING and ch.second_roll_check():
-        _do("do_stand", g, ch, "")
+        CmdStand.run(ch)
         return True
     if has_flag(ch, AffFlag.PARA) and ch.is_npc() and ch.aff_abils.intel + 10 < rand_number(g, 1, 60):
         act(g, "@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.room))
         return True
     if ch.position == POS_SLEEPING and not has_flag(ch, AffFlag.KNOCKED) and ch.second_roll_check():
-        _do("do_wake", g, ch, "")
-        _do("do_stand", g, ch, "")
+        CmdWake.run(ch)
+        CmdStand.run(ch)
         return True
 
     vict = nn(ch.fighting)
@@ -1267,13 +1323,13 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         and ch.fighting is not None
     ):  # fmt: skip
         ch.send("You wimp out, and attempt to flee!\r\n")
-        _do("do_flee", g, ch, "")
+        CmdFlee.run(ch)
     if (
         ch.is_npc() and ch.current_power_level() < ch.effective_maximum_power_level() // 10 and ch.current_power_level() > 0
         and ch.fighting is not None and not has_flag(ch, MobFlag.SENTINEL)
     ):  # fmt: skip
         if rand_number(g, 1, 30) >= 25 and ch.position > POS_SITTING:
-            _do("do_flee", g, ch, "")
+            CmdFlee.run(ch)
     if ch.race is Race.MUTANT and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6) and rand_number(g, 1, 200) >= 175:
         mutant_limb_regen(g, ch)
     if not ch.is_npc() and has_flag(ch, PlayerFlag.DISGUISED) and ch.fighting is not None:
@@ -1301,10 +1357,10 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
 
     if not ch.is_npc() and ch.desc is None and ch.position > POS_STUNNED and not has_flag(ch, AffFlag.FROZEN):
         if ch.fighting is not None:
-            _do("do_flee", g, ch, "")
+            CmdFlee.run(ch)
     # Mobile Defense System
     if ch.is_npc() and ch.grappled is not None and not has_flag(ch, MobFlag.DUMMY) and rand_number(g, 1, 5) >= 4:
-        _do("do_escape", g, ch, "")
+        CmdEscape.run(ch)
         return
     if ch.fighting is not None and ch.is_npc() and not has_flag(ch, MobFlag.DUMMY):
         if _mob_defense(g, ch):

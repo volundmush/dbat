@@ -98,7 +98,7 @@ class CharacterOwner(_HasScripts):
     def execute_command(self: Character, line: str) -> None:
         """Runs a line as the character's command, as if typed: command triggers, specials and the checks first.
         (Objects and rooms have the same method, for the script commands they run.)"""
-        from dbat.commands.command_interpreter import command_interpreter
+        from dbat.commands.interpreter import command_interpreter
 
         command_interpreter(self.world, self, line)
 

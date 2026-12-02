@@ -1,29 +1,24 @@
-"""dbat.commands.command.CMD_INFO against commands.jsonl: the table converted from the C++, entry by entry."""
+"""The command classes against commands.jsonl, the C++'s command table: every row a name that keeps its sort_as,
+position, level and admin level. (What each prefix picks is test_commands.py's.)"""
 
 from __future__ import annotations
 
 import pytest
 
-from dbat.commands.command import CMD_INFO
+from dbat.commands.table import commands_table
 from golden import Case, cases, fixture
 
-CASES = list(cases("commands"))
+CASES = [c for c in cases("commands") if c.r[3]]  # those with a function: not RESERVED or the end marker
+ENTRIES = {e.name: e for e in commands_table().entries}
 
 
-def test_same_length() -> None:
-    assert len(CMD_INFO) == len(CASES)
+def test_same_names() -> None:
+    assert set(map(fixture, ENTRIES)) == {c.r[0] for c in CASES}
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c.where)
 def test_entry(case: Case) -> None:
-    c = CMD_INFO[int(case.a[0])]
-    got = [
-        fixture(c.command),
-        fixture(c.sort_as),
-        c.minimum_position,
-        c.command_pointer is not None,
-        c.minimum_level,
-        c.minimum_admlevel,
-        c.subcmd,
-    ]
-    assert got == case.r
+    name, sort_as, position, _, level, admin, _ = case.r
+    e = ENTRIES[name]
+    assert [fixture(e.name), fixture(e.sort_as), e.min_position, e.min_level, e.min_admin] == [
+        name, sort_as, position, level, admin]  # fmt: skip

@@ -10,7 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.command import acmd
 from dbat.consts import (
     BONUS_CLUMSY,
     BONUS_DULL,
@@ -44,6 +43,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number, roll_aff_duration
 from dbat.util.stringutils import add_commas
+lazy from dbat.commands.offense.general import CmdCharge
 
 __all__ = ["CmdFocus"]
 
@@ -937,7 +937,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     vict.poisonby = ch
     if vict.charge > 0:
         vict.send("You lose your concentration and release your charged ki!\r\n")
-        acmd("do_charge")(g, vict, "release", None, 0)
+        CmdCharge.run(vict, "release")
     duration = ch.aff_abils.intel // 20
     vict.assign_affect(AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
 

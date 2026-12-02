@@ -7,7 +7,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.commands.base import Name
-from dbat.commands.command import acmd
 from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_outcome, ki_shot
 from dbat.consts import (
     BONUS_FIREPRONE,
@@ -32,6 +31,7 @@ from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
+lazy from dbat.commands.objects import CmdGet
 
 __all__ = ["CmdDarkness", "CmdKienzan", "CmdPhoenix", "CmdTwinslash", "CmdZen"]
 
@@ -46,9 +46,9 @@ def slay(s: ki_shot) -> None:
     else:
         solo_gain(g, ch, vict)
     if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOGOLD):
-        acmd("do_get")(g, ch, "all.zenni corpse", None, 0)
+        CmdGet.run(ch, "all.zenni corpse")
     if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOLOOT):
-        acmd("do_get")(g, ch, "all corpse", None, 0)
+        CmdGet.run(ch, "all corpse")
 
 
 @dataclass(slots=True, frozen=True, eq=False)

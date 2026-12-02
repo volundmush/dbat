@@ -11,7 +11,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
 from dbat.consts import (
     ADMLVL_GRGOD,
     ADMLVL_NONE,
@@ -427,8 +426,8 @@ class CmdRip(Command):
         if not arg:
             ch.send("Rip the tail off who?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if self.reject(vict):
             return
         if not has_flag(vict, PlayerFlag.TAIL) and not has_flag(vict, PlayerFlag.STAIL):
             ch.send("They do not have a tail to rip off!\r\n")
@@ -534,8 +533,8 @@ class CmdDrag(Command):
         if refusal:
             ch.send(refusal)
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
+        if self.reject(vict):
             return
         if vict is ch:
             refusal = "You can't drag yourself.\r\n"
@@ -772,8 +771,8 @@ class CmdBlock(Command):
             else:
                 ch.send("You want to block who?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
+        if self.reject(vict):
             return
         refusal = ""
         if blocking is vict:
@@ -1015,8 +1014,8 @@ class CmdSteal(Command):
         if not arg:
             ch.send("An important basic of theft is actually having a victim!\r\n")
             return
-        vict = find_char(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
+        if self.reject(vict):
             return
         if vict is ch:
             ch.send("Come on now, that's rather stupid!\r\n")

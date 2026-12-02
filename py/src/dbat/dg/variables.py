@@ -142,15 +142,12 @@ def _charat(text: str, arg: str) -> str:
 
 def _mudcommand(text: str, arg: str) -> str:
     """The command the text is the start of."""
-    from dbat.commands.command import CMD_INFO
+    from dbat.commands.table import commands_table
 
     start = _until_nul(text)  # as strncmp() read it
-    for c in CMD_INFO:
-        if c.command == "\n":
-            break
-        if c.command.startswith(start):
-            return c.command
-    return ""
+    if "RESERVED".startswith(start):  # quirk: the old table's first row, which wasn't a command
+        return "RESERVED"
+    return next((e.name for e in commands_table().entries if e.name.startswith(start)), "")
 
 
 def _contains(text: str, arg: str) -> str:

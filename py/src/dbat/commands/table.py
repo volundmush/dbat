@@ -7,16 +7,17 @@ The commands come sorted by priority (highest first), then by name; the socials 
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Sequence
+from functools import cache
 from typing import TYPE_CHECKING
 
-from dbat.commands.base import Command, Entry, Match
+from dbat.commands.base import Command, Entry, Match, all_commands
 from dbat.consts import ADMLVL_NONE
 
 if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.structs import social_messg
 
-__all__ = ["CommandTable", "Entry"]
+__all__ = ["CommandTable", "Entry", "commands_table"]
 
 
 class CommandTable:
@@ -70,3 +71,9 @@ class CommandTable:
     def named(self, name: str) -> Entry | None:
         """The entry of exactly that name (a command's before a social's)."""
         return self._by_name.get(name)
+
+
+@cache
+def commands_table() -> CommandTable:
+    """The commands alone, without the socials: for what doesn't have the game's table, or comes before it."""
+    return CommandTable(all_commands())

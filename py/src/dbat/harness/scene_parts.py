@@ -15,6 +15,7 @@ from typing import Any
 from dbat.consts import (
     ADMLVL_IMPL,
     APPLY_STR,
+    ASSM_BREW,
     DRUNK,
     HUNGER,
     ITEM_CAMPFIRE,
@@ -29,7 +30,6 @@ from dbat.consts import (
     NORTH,
     POS_SITTING,
     POS_SLEEPING,
-    SCMD_BREW,
     SECT_FIELD,
     SECT_WATER_SWIM,
     SOUTH,
@@ -392,9 +392,9 @@ def rock(g: GameWorld, ch: Character, flags: list[ExtraFlag] | None = None) -> O
 
 
 def auction(g: GameWorld, ch: Character, what: str) -> None:
-    from dbat.commands.command import acmd
+    from dbat.commands.objects import do_auction
 
-    acmd("do_auction")(g, ch, what, None, 0)
+    do_auction(g, ch, what)
 
 
 def calls(g: GameWorld, times: int) -> None:
@@ -457,7 +457,7 @@ def named_proto(g: GameWorld, vnum: obj_vnum, name: str) -> None:
 def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
 
     named_proto(g, obj_vnum(1611), "campfire")
-    _game("assemblyCreate")(g, obj_vnum(1611), SCMD_BREW)
+    _game("assemblyCreate")(g, obj_vnum(1611), ASSM_BREW)
     _game("assemblyAddComponent")(g, obj_vnum(1611), obj_vnum(302), True, False)
     att.inventory.add(_obj(g, 302))
     _skill(att, Skill.SURVIVAL, survival)
@@ -466,7 +466,7 @@ def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
 def beacon(g: GameWorld, att: Character, build: int) -> None:
 
     named_proto(g, obj_vnum(5001), "signal beacon")
-    _game("assemblyCreate")(g, obj_vnum(5001), SCMD_BREW)
+    _game("assemblyCreate")(g, obj_vnum(5001), ASSM_BREW)
     _game("assemblyAddComponent")(g, obj_vnum(5001), obj_vnum(301), True, False)
     att.inventory.add(_obj(g, 301))
     _skill(att, Skill.BUILD, build)

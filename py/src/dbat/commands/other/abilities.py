@@ -12,7 +12,6 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import acmd
 from dbat.commands.movement import handle_teleport
 from dbat.consts import (
     APPLY_NONE,
@@ -81,6 +80,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le, raw_or_none
+lazy from dbat.commands.offense.general import CmdCharge
 
 __all__ = [
     "CmdAbsorb",
@@ -221,8 +221,8 @@ class CmdParalyze(Command):
             return
         if not ch.limbs_usable(0):
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
             return
@@ -435,8 +435,8 @@ class CmdCandy(Command):
         if ch.race is not Race.MAJIN:
             ch.send("You are not a majin, how can you do that?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Turn who into candy?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Turn who into candy?\r\n")
+        if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
             return
@@ -519,8 +519,8 @@ class CmdFuture(Command):
         if not arg:
             ch.send("Bestow advance future sight on who?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Bestow advance future sight on who?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Bestow advance future sight on who?\r\n")
+        if self.reject(vict):
             return
         self = vict is ch
         refusal = ""
@@ -739,8 +739,8 @@ class CmdImplant(Command):
             return
         vict = ch
         if arg2:
-            found = find_char(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
-            if reject(found, g, ch):
+            found = self.find_char(search_target(arg2), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
+            if self.reject(found):
                 return
             vict = found
         limb = _sound_kit(g, ch, 66)
@@ -876,8 +876,8 @@ class CmdMajinize(Command):
         if not arg:
             ch.send("Who do you want to majinize?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if self.reject(vict):
             return
         alignment_total = ch.alignment - vict.alignment
         ours = vict.majinize > 0 and vict.majinize == ch.id
@@ -959,8 +959,8 @@ class CmdSpit(Command):
         if not arg:
             ch.send("Yes but who do you want to petrify?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
             return
@@ -1273,14 +1273,12 @@ class CmdAbsorb(Command):
         if not arg:
             ch.send("Who do you want to absorb?\r\n" if android else "Syntax: absorb (swallow | extract) (target)\r\n")
             return
-        vict = find_char(
-            g,
-            ch,
+        vict = self.find_char(
             search_target(arg if android else arg2),
             FindFlag.CHAR_ROOM,
             "Absorb from who?\r\n" if android else "Syntax: absorb (swallow | extract) (target)\r\n",
         )
-        if reject(vict, g, ch):
+        if self.reject(vict):
             return
         if has_flag(vict, AffFlag.SANCTUARY):
             ch.send("You can't absorb them, they have a barrier!\r\n")
@@ -1760,8 +1758,8 @@ class CmdHeal(Command):
         if not arg:
             ch.send("You want to heal WHO?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
+        if self.reject(vict):
             return
         self = vict is ch
 
@@ -2177,7 +2175,7 @@ class CmdTransform(Command):
                 ch.send("You are not transformed.\r\n")
                 return
             if ch.charge > 0:
-                acmd("do_charge")(g, ch, "release", None, 0)
+                CmdCharge.run(ch, "release")
             race_echo_revert(g, ch, race_flag_to_tier(cur_form.flag))
             set_flag(ch, cur_form.flag, False)
             if arg2:  # revert and transform anew

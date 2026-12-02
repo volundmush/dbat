@@ -886,7 +886,7 @@ class Channel(Command):
         text = skip_spaces(argument)
         first = text[:1] or "\0"  # text[0], as a std::string gives it when empty
         if c is _GEMOTE or (c is _GOSSIP and first == "*"):
-            do_gmote(g, ch, text[1:] if first in ("*", ":") else text, None, 1)
+            do_gmote(g, ch, text[1:] if first in ("*", ":") else text)
             return
 
         # level_can_shout defined in config.c

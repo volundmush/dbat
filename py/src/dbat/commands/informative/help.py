@@ -9,7 +9,7 @@ import time
 from typing import ClassVar
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import Rejected, find_char, reject
+from dbat.commands.cmdargs import Rejected
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_IMPL,
@@ -360,10 +360,10 @@ class CommandList(Command):
         vict = ch
 
         if arg:
-            who = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
+            who = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
             if not isinstance(who, Rejected) and who.is_npc():
                 who = Rejected("Who is that?\r\n")
-            if reject(who, g, ch):
+            if self.reject(who):
                 return
             vict = who
             if ch.total_level() < vict.total_level():

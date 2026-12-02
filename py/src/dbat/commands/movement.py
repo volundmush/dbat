@@ -15,9 +15,8 @@ from typing import ClassVar
 
 import dbat.consts as c
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command_interpreter import special
 from dbat.commands.informative.look import look_at_room
+from dbat.commands.interpreter import special
 from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
     ADMLVL_GOD,
@@ -295,8 +294,8 @@ class CmdCarry(Command):
         if not arg:
             ch.send("You want to carry who?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
+        if self.reject(vict):
             return
         if vict.is_npc():
             ch.send("There's no point in carrying them.\r\n")

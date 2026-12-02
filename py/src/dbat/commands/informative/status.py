@@ -11,7 +11,6 @@ from enum import Enum, auto
 from typing import TYPE_CHECKING
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.show import diag_char_to_char, list_obj_to_char, show_obj_to_char
 from dbat.consts import (
     BONUS_INSOMNIAC,
@@ -1208,11 +1207,11 @@ class CmdConsider(Command):
     min_position = POS_RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
-        victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
-        if reject(victim, g, ch):
+        victim = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
+        if self.reject(victim):
             return
         if victim is ch:
             ch.send("Easy!  Very easy indeed!\r\n")
@@ -1232,8 +1231,8 @@ class CmdDiagnose(Command):
 
         vict = ch.fighting
         if arg:
-            found = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
-            if reject(found, g, ch):
+            found = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
+            if self.reject(found):
                 return
             vict = found
         elif vict is None:

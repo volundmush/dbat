@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_carried, find_char, find_in_room, reject
+from dbat.commands.cmdargs import find_carried, reject
 from dbat.commands.misc.songs import grouped_with
 from dbat.commands.objects import CmdGet
 from dbat.consts import (
@@ -1025,13 +1025,11 @@ class CmdRestring(Command):
         if ch.gold < 5000:
             ch.send("You need at least 5,000 zenni to initiate an equipment restring.\r\n")
             return
-        obj = find_carried(
-            g,
-            ch,
+        obj = self.find_carried(
             search_target(arg),
             "You don't have a that equipment to restring in your inventory.\r\nSyntax: restring (obj name)\r\n",
         )
-        if reject(obj, g, ch):
+        if self.reject(obj):
             return
         if has_flag(obj, ExtraFlag.CUSTOM):
             ch.send("You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
@@ -1097,8 +1095,8 @@ class CmdExtract(Command):
             _combine_ink(g, ch, arg2, arg3)
             return
 
-        obj = find_carried(g, ch, search_target(arg), "You do not have that item.\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(arg), "You do not have that item.\r\n")
+        if self.reject(obj):
             return
         if obj_get_vnum(g, obj) != obj_vnum(3425):
             ch.send("That is not something you can extract from.\r\n")
@@ -1158,8 +1156,8 @@ class CmdRunic(Command):
         else:
             inkcost += 2
 
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
+        if self.reject(vict):
             return
         if ch.current_ki() < cost:
             ch.send("You do not have enough ki to write runes.\r\n")
@@ -1258,8 +1256,8 @@ class CmdResize(Command):
         if not arg or not arg2:
             ch.send("Syntax: resize (obj) (small | medium)\r\n")
             return
-        obj = find_carried(g, ch, search_target(arg), "You don't have that object!\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(arg), "You don't have that object!\r\n")
+        if self.reject(obj):
             return
         if not obj.is_wearable():
             ch.send("That is not equipment! You can only resize equipment.\r\n")
@@ -1326,8 +1324,8 @@ class CmdDig(Command):
             if not arg2:
                 ch.send("Bury what?\r\n")
                 return
-            obj = find_carried(g, ch, search_target(arg2), "You don't have that object to bury.\r\n")
-            if reject(obj, g, ch):
+            obj = self.find_carried(search_target(arg2), "You don't have that object to bury.\r\n")
+            if self.reject(obj):
                 return
             if fobj is not None:
                 ch.send("There is already something buried near here.\r\n")
@@ -1570,14 +1568,14 @@ class CmdFeed(Command):
         if not arg:
             ch.send("Feed a senzu to whom?\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if self.reject(vict):
             return
         if vict.race is Race.ANDROID:
             ch.send("They are unaffected by senzu beans.\r\n")
             return
-        obj = find_carried(g, ch, search_target(arg2), "You need to give them a senzu.\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_carried(search_target(arg2), "You need to give them a senzu.\r\n")
+        if self.reject(obj):
             return
         if obj.type_flag != ITEM_POTION:
             ch.send("You can only feed senzu beans.\r\n")
@@ -1624,8 +1622,8 @@ class CmdDecapitate(Command):
         if not arg:
             ch.send("What corpse do you want to decapitate?\r\n")
             return
-        obj = find_in_room(g, ch, search_target(arg), "No corpse around here by that name.\r\n")
-        if reject(obj, g, ch):
+        obj = self.find_in_room(search_target(arg), "No corpse around here by that name.\r\n")
+        if self.reject(obj):
             return
         if obj.value[VAL_CORPSE_HEAD] == 0:
             ch.send("That corpse is already missing its head.\r\n")

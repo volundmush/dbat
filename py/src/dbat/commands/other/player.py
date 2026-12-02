@@ -11,7 +11,6 @@ import sys
 from typing import ClassVar
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.objects import auction_seller, stop_auction
 from dbat.commands.other.dragonballs import dball_count
@@ -448,8 +447,8 @@ class CmdUngroup(Command):
             ch.combatexpertise = 0
             ch.send("You disband the group.\r\n")
             return
-        tch = find_char(g, ch, search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
-        if reject(tch, g, ch):
+        tch = self.find_char(search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
+        if self.reject(tch):
             return
         if tch.master is not ch:
             ch.send("That person is not following you!\r\n")

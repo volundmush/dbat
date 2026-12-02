@@ -5,7 +5,6 @@ through before it plays, and entering the game. (Character creation's states are
 
 from __future__ import annotations
 
-from dbat.commands.command import acmd
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import introCreate, readIntro
 from dbat.consts import (
@@ -103,6 +102,7 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP, add_commas, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
+lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.db.context_help import context_help
 lazy from dbat.dg import events
 lazy from dbat.net.chargen import CHARGEN_STATES
@@ -369,7 +369,7 @@ def _close_other_connections(g: GameWorld, d: descriptor_data) -> tuple[Characte
             k.original = None
         elif k.character is not None and k.character.idnum == id_ and k.original is not None:
             # Character taking over their own body, while an immortal was switched to it.
-            acmd("do_return")(g, k.character, "", None, 0)
+            CmdReturn.run(k.character)
         elif k.character is not None and k.character.idnum == id_:
             # Character taking over their own body.
             if target is None and k.connected == CON_PLAYING:

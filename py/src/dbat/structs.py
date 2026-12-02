@@ -52,7 +52,6 @@ __all__ = [
     "board_memory",
     "board_msg",
     "chargen_draft",
-    "command_info",
     "component_data",
     "con_state",
     "config_data",
@@ -115,7 +114,6 @@ SIZEOF: dict[str, int] = {
     "board_memory": 48,
     "board_info": 2456,
     "aging_data": 48,
-    "command_info": 56,
     "alias_data": 72,
     "time_data": 40,
     "pclean_criteria_data": 8,
@@ -304,19 +302,6 @@ class aging_data:
     old: int = 0
     venerable: int = 0
     maxdice: list[int] = field(default_factory=lambda: [0] * 2)
-
-
-@dataclass(slots=True, eq=False)
-class command_info:
-    """dbat/command.hpp"""
-
-    command: str = ""
-    sort_as: str = ""
-    minimum_position: int = 0
-    command_pointer: object | None = None
-    minimum_level: int = 0
-    minimum_admlevel: int = 0
-    subcmd: int = 0
 
 
 @dataclass(slots=True, eq=False)

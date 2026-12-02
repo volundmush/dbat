@@ -7,9 +7,8 @@ from __future__ import annotations
 import contextlib
 import os
 
-from dbat.commands.base import Entry, all_commands
-from dbat.commands.legacy import disable_key, old_subcmd
-from dbat.commands.table import CommandTable
+from dbat.commands.base import Entry
+from dbat.commands.table import commands_table
 from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
 from dbat.entities import Character
 from dbat.io.load_error import load_error
@@ -31,7 +30,7 @@ def load_disabled(g: GameWorld) -> None:
         reader = text_reader.open(DISABLED_FILE)
     except load_error:
         return  # No disabled file.. no disabled commands.
-    commands = CommandTable(all_commands())  # (read before g.commands is made, at boot: the commands are fixed)
+    commands = commands_table()  # (read before g.commands is made, at boot: the commands are fixed)
     # quirk: a line short of its name or who disabled it keeps the one before's, as sscanf() left them
     name = by = ""
     while (line := reader.line()) is not None:
@@ -56,12 +55,10 @@ def load_disabled(g: GameWorld) -> None:
 
 
 def check_disabled(g: GameWorld, command: Entry) -> bool:
-    """Whether the command, by that name, is disabled: by its own name or one that goes with it
-    (dbat.commands.legacy.disable_key)."""
-    key = disable_key(command.name) if command.data is None else None  # a social is never disabled
+    """Whether the command is disabled, by whichever of its names. (A social never is.)"""
     p = g.disabled_first
     while p is not None:
-        if key is not None and disable_key(nn(p.command).name) == key:
+        if nn(p.command).command is command.command:
             return True
         p = p.next
     return False
@@ -122,7 +119,6 @@ def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
     p.command = found.entry
     p.disabled_by = ch.display_name()  # save name of disabler
     p.level = ch.admlevel  # save level of disabler
-    p.subcmd = old_subcmd(found.name)  # the subcommand if any
     p.next = g.disabled_first
     g.disabled_first = p  # add before the current first element
     ch.send("Command '{}' disabled.\r\n", found.name)

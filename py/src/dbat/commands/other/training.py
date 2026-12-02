@@ -10,8 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import acmd
 from dbat.commands.misc.techniques import ash_burn
 from dbat.commands.movement import carry_drop
 from dbat.commands.other.scouter import check_eq
@@ -81,6 +79,7 @@ from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le
+lazy from dbat.commands.other.abilities import CmdAbsorb
 
 __all__ = ["CmdMeditate", "CmdPotential", "CmdPushup", "CmdSitup", "CmdTrain", "base_update"]
 
@@ -358,8 +357,8 @@ class CmdPotential(Command):
         if not arg:
             ch.send("Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", ch.boosts)
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if self.reject(vict):
             return
         refusal = ""
         if vict.is_npc():
@@ -967,7 +966,7 @@ def _npc_absorb(g: GameWorld, ch: Character) -> None:
         ch.gain_ki(drain1, True)
         ch.gain_health(int(drain1 * 0.5), True)
         if ch.is_full_ki() and ch.is_full_stamina():
-            acmd("do_absorb")(g, ch, "", None, 0)
+            CmdAbsorb.run(ch)
 
 
 # Goop regeneration's messages, by the ticks left: (bio's to ch, bio's to the room, others' to ch, others' to the room)

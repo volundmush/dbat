@@ -17,13 +17,18 @@ from __future__ import annotations
 import importlib
 import pkgutil
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, ClassVar, TypeIs
 
 from dbat.consts import ADMLVL_NONE, POS_DEAD
+lazy from dbat.commands import cmdargs
 
 if TYPE_CHECKING:
-    from dbat.entities import Character
+    from dbat.commands.cmdargs import Rejected
+    from dbat.consts import FindFlag
+    from dbat.entities import Character, Object
     from dbat.structs import GameWorld
+    from dbat.systems.search import search_target
+    from dbat.util.formatting import Formattable
 
 __all__ = ["Command", "Entry", "Match", "Name", "all_commands", "cmd_is", "load"]
 
@@ -140,6 +145,30 @@ class Command:
     def parse(self) -> None:
         """Breaks self.args up, before execute(); most commands do it themselves."""
 
+    def send(self, text: str, *args: Formattable) -> None:
+        self.ch.send(text, *args)
+
+    # What the arguments name, or a Rejected to pass to reject(): dbat.commands.cmdargs, for self.ch
+
+    def find_carried(self, word: search_target, why: str) -> Object | Rejected:
+        return cmdargs.find_carried(self.g, self.ch, word, why)
+
+    def find_in_room(self, word: search_target, why: str) -> Object | Rejected:
+        return cmdargs.find_in_room(self.g, self.ch, word, why)
+
+    def find_inside(self, word: search_target, container: Object, why: str) -> Object | Rejected:
+        return cmdargs.find_inside(self.g, self.ch, word, container, why)
+
+    def find_char(self, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
+        return cmdargs.find_char(self.g, self.ch, word, where, why)
+
+    def find_player(self, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
+        return cmdargs.find_player(self.g, self.ch, word, where, why)
+
+    def reject(self, p: object) -> TypeIs[Rejected]:
+        """Whether p is a Rejected, having sent its message."""
+        return cmdargs.reject(p, self.g, self.ch)
+
     def execute(self) -> None:
         raise NotImplementedError(f"{type(self).__qualname__} has no execute()")
 
@@ -150,17 +179,14 @@ def cmd_is(match: Match | None, name: str) -> bool:
 
 
 def load() -> tuple[type[Command], ...]:
-    """Every command: imports each module of dbat.commands (they register their classes), lets the commands that are
-    still functions fill in the rest (dbat.commands.legacy), and fixes the list. Done once."""
+    """Every command: imports each module of dbat.commands (they register their classes), and fixes the list. Done
+    once."""
     if _Loaded.commands is not None:
         return _Loaded.commands
     import dbat.commands as package
 
     for info in pkgutil.walk_packages(package.__path__, package.__name__ + "."):
         importlib.import_module(info.name)
-    from dbat.commands import legacy
-
-    legacy.fill(_REGISTRY)
     seen: dict[str, type[Command]] = {}
     for cls in _REGISTRY:
         for n in cls.name_list():

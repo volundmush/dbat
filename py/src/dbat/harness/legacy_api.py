@@ -4,8 +4,9 @@ dbat.harness.scene_bindings finds them; nothing else should use them."""
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 
+from dbat.commands.base import Command
 from dbat.consts import AffFlag
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.races import Race
@@ -842,3 +843,48 @@ def room_set_description(room: Room, v: str) -> None:
 
 def room_get_zone(room: Room) -> Zone | None:
     return room.zone
+
+
+# ---- commands: the C++'s functions, and the subcommands the scenes pass them
+
+SCENE_CONSTANTS = {"SCMD_SOUTH": 3, "SCMD_GOSSIP": 2, "SCMD_BAKE": 1}
+
+
+def command_function(name: str) -> Callable[[Character, str, int, int], None]:
+    """A C++ command function, do_x(ch, argument, cmd, subcmd), as a scene calls it: the command's class, or the
+    function, if no player's command is made of it."""
+    from dbat.commands import combat, communication, movement, socials
+    from dbat.commands.offense.melee_special import CmdBite
+    from dbat.commands.wizard.world import CmdSwitch
+
+    classes: dict[tuple[str, int], type[Command]] = {
+        ("do_bite", 0): CmdBite,
+        ("do_gen_comm", SCENE_CONSTANTS["SCMD_GOSSIP"]): communication.CmdOoc,
+        ("do_land", 0): movement.CmdLand,
+        ("do_move", SCENE_CONSTANTS["SCMD_SOUTH"]): movement.CmdSouth,
+        ("do_page", 0): communication.CmdPage,
+        ("do_respond", 0): communication.CmdRespond,
+        ("do_rest", 0): movement.CmdRest,
+        ("do_sit", 0): movement.CmdSit,
+        ("do_sleep", 0): movement.CmdSleep,
+        ("do_stand", 0): movement.CmdStand,
+        ("do_switch", 0): CmdSwitch,
+        ("do_write", 0): communication.CmdWrite,
+    }
+    functions: dict[str, Callable[[GameWorld, Character, str], None]] = {
+        "do_breath": combat.do_breath,
+        "do_gmote": socials.do_gmote,
+        "do_insult": socials.do_insult,
+        "do_ram": combat.do_ram,
+        "do_strike": combat.do_strike,
+    }
+
+    def call(ch: Character, argument: str, cmd: int, subcmd: int) -> None:
+        function = functions.get(name)
+        if function is not None:
+            function(ch.world, ch, argument)
+        else:
+            classes[name, subcmd].run(ch, argument)
+
+    call.__name__ = name
+    return call

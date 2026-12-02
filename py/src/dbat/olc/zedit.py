@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.command import acmd
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_IMMORT,
@@ -84,6 +83,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, search_replace
 from dbat.vnum import raw_or_none
+lazy from dbat.commands.wizard.comm import CmdWiznet
 
 __all__ = ["new_zone", "start_zone_editor", "zone_editor"]
 
@@ -589,7 +589,7 @@ class zone_editor(olc_session):
             self.flag_menu(g, d)
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            acmd("do_wiznet")(g, ch, message, None, 0)
+            CmdWiznet.run(ch, message)
         else:
             self.menu(g, d)
 

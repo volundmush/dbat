@@ -1092,8 +1092,8 @@ class CmdDefend(Command):
             ch.defending = None
             return
 
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
+        if self.reject(vict):
             return
         if vict is ch:
             ch.send("Well hopefully you are smart enough to defend yourself.\r\n")
@@ -1148,8 +1148,8 @@ class CmdScry(Command):
         if not arg:
             ch.send("Syntax: scry (target)\r\n")
             return
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Who are you using Oracle Scry on?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Who are you using Oracle Scry on?\r\n")
+        if self.reject(vict):
             return
         if vict is ch:
             ch.send("You can't do that to yourself!\r\n")
@@ -1351,8 +1351,8 @@ class CmdHealingglow(Command):
                     "You can not target anyone except yourself unless you are a master of this technique.\nSyntax: healingglow\r\n"
                 )
                 return
-            found = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Nobody around by that name.\r\n")
-            if reject(found, g, ch):
+            found = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Nobody around by that name.\r\n")
+            if self.reject(found):
                 return
             vict = found
 
@@ -1736,8 +1736,8 @@ class CmdKanso(Command):
             return
 
         arg, _ = take_arg(argument)
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Perform Kanso Suru on who?\r\n")
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Perform Kanso Suru on who?\r\n")
+        if self.reject(vict):
             return
         if vict.race is Race.ANDROID:
             ch.send("Mechanical beings are not effected by this technique.\r\n")
@@ -1908,10 +1908,8 @@ class CmdEnsnare(Command):
         if not arg:
             ch.send("Syntax: ensnare (target)\r\n")
             return
-        vict = find_char(
-            g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Who are you trying to target with ensnare?\r\n"
-        )
-        if reject(vict, g, ch):
+        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Who are you trying to target with ensnare?\r\n")
+        if self.reject(vict):
             return
         if has_flag(vict, AffFlag.ENSNARED):
             ch.send("They are already ensnared!\r\n")
