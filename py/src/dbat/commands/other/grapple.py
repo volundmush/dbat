@@ -10,15 +10,15 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import ported
 from dbat.consts import (
     ADMLVL_GRGOD,
     ADMLVL_NONE,
     ITEM_KEY,
     LOG_NRM,
     NUM_WEARS,
+    POS_FIGHTING,
     POS_RESTING,
     POS_SITTING,
     POS_SLEEPING,
@@ -56,7 +56,7 @@ from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le
 lazy from dbat.dg import events
 
-__all__ = ["do_block", "do_drag", "do_escape", "do_grapple", "do_rip", "do_steal", "do_stop", "do_trip"]
+__all__ = ["CmdBlock", "CmdDrag", "CmdEscape", "CmdGrapple", "CmdRip", "CmdSteal", "CmdStop", "CmdTrip"]
 
 
 def _speed_modifier(g: GameWorld, ch: Character, vict: Character) -> int:
@@ -222,94 +222,98 @@ def _cannot_grapple(g: GameWorld, ch: Character) -> str:
     return ""
 
 
-@ported("do_grapple")
-def do_grapple(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.knows_skill(Skill.GRAPPLE) or ch.is_playing_song():
-        return
-    why = _cannot_grapple(g, ch)
-    if why:
-        ch.send(why)
-        return
-    held = ch.grappling
-    if held is not None:
-        act_triple(
-            g,
-            act_msgs(
-                "@RYou stop grappling with @r$N@R!@n",
-                "@r$n@R stops grappling with @rYOU!!@n",
-                "@r$n@R stops grappling with @r$N@R!@n",
-                True,
-            ),
-            ch,
-            None,
-            held,
-        )
-        _release_grapple(ch, held)
-        return
-    if ch.grappled is not None:
-        ch.send("You are currently a victim of grappling! Try 'escape' to break free!\r\n")
-        return
-    if not ch.has_arms():
-        ch.send("You have no available arms!\r\n")
-        return
+class CmdGrapple(Command):
+    names = (Name("grapple", "grapp"),)
+    min_position = POS_FIGHTING
 
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if not arg or not arg2:
-        ch.send("Syntax: grapple (target) (hold | choke | grab)\r\n")
-        return
-    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
-    if vict is None:
-        vict = ch.fighting
-        if vict is None:
-            ch.send("That target isn't here.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.knows_skill(Skill.GRAPPLE) or ch.is_playing_song():
             return
-    if not ch.can_kill(vict, None, 0):
-        return
-    refusal = ""
-    if has_flag(vict, AffFlag.KNOCKED):
-        refusal = "They are unconcious. What would be the point?\r\n"
-    elif vict.grappled or vict.absorbby:
-        refusal = "They are currently in someone else's grasp!\r\n"
-    elif vict.absorbing:
-        refusal = "They are currently absorbing from someone!\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    hold = next((h for h in _GRAPPLE_HOLDS if str_eq_nocase(h.name, arg2)), None)
-    if hold is None:
-        ch.send("Syntax: grapple (target) (hold | choke | grab | wrap)\r\n")
-        return
+        why = _cannot_grapple(g, ch)
+        if why:
+            ch.send(why)
+            return
+        held = ch.grappling
+        if held is not None:
+            act_triple(
+                g,
+                act_msgs(
+                    "@RYou stop grappling with @r$N@R!@n",
+                    "@r$n@R stops grappling with @rYOU!!@n",
+                    "@r$n@R stops grappling with @r$N@R!@n",
+                    True,
+                ),
+                ch,
+                None,
+                held,
+            )
+            _release_grapple(ch, held)
+            return
+        if ch.grappled is not None:
+            ch.send("You are currently a victim of grappling! Try 'escape' to break free!\r\n")
+            return
+        if not ch.has_arms():
+            ch.send("You have no available arms!\r\n")
+            return
 
-    perc, prob = ch.skill(Skill.GRAPPLE), axion_dice(g, 0)
-    cost = ch.maximum_stamina() // 100
-    if ch.current_stamina() < cost:
-        ch.send("You do not have enough stamina to grapple!\r\n")
-        return
-    if _zanzoken_escape(g, ch, vict, _GRAPPLE_ZANZOKEN, cost):
-        return
-    perc += _speed_modifier(g, ch, vict)
-    if (ch.current_power_level() * 0.02 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str
-            or (ch.current_power_level() * 0.01 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str and rand_number(g, 1, 4) == 1)):  # fmt: skip
-        _grapple_fails(g, ch, vict, _OVERPOWERED, cost)
-        return
-    if perc < prob:
-        _grapple_fails(g, ch, vict, _AVOIDED, cost)
-        return
-    if hold.grap == 3 and not vict.has_arms():
-        ch.send("They don't even have an arm to grab onto!\r\n")
-        return
-    if hold.grap == 4 and ch.race is not Race.MAJIN:
-        ch.send("Your body is not flexible enough to wrap around a target!\r\n")
-        return
-    if hold.revealed:
-        ch.reveal_hiding(0)
-    act_triple(g, hold.msgs, ch, None, vict)
-    ch.grappling = vict
-    ch.grap = hold.grap
-    vict.grappled = ch
-    vict.grap = hold.grap
-    _grapple_tried(g, ch, cost)
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if not arg or not arg2:
+            ch.send("Syntax: grapple (target) (hold | choke | grab)\r\n")
+            return
+        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        if vict is None:
+            vict = ch.fighting
+            if vict is None:
+                ch.send("That target isn't here.\r\n")
+                return
+        if not ch.can_kill(vict, None, 0):
+            return
+        refusal = ""
+        if has_flag(vict, AffFlag.KNOCKED):
+            refusal = "They are unconcious. What would be the point?\r\n"
+        elif vict.grappled or vict.absorbby:
+            refusal = "They are currently in someone else's grasp!\r\n"
+        elif vict.absorbing:
+            refusal = "They are currently absorbing from someone!\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        hold = next((h for h in _GRAPPLE_HOLDS if str_eq_nocase(h.name, arg2)), None)
+        if hold is None:
+            ch.send("Syntax: grapple (target) (hold | choke | grab | wrap)\r\n")
+            return
+
+        perc, prob = ch.skill(Skill.GRAPPLE), axion_dice(g, 0)
+        cost = ch.maximum_stamina() // 100
+        if ch.current_stamina() < cost:
+            ch.send("You do not have enough stamina to grapple!\r\n")
+            return
+        if _zanzoken_escape(g, ch, vict, _GRAPPLE_ZANZOKEN, cost):
+            return
+        perc += _speed_modifier(g, ch, vict)
+        if (ch.current_power_level() * 0.02 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str
+                or (ch.current_power_level() * 0.01 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str and rand_number(g, 1, 4) == 1)):  # fmt: skip
+            _grapple_fails(g, ch, vict, _OVERPOWERED, cost)
+            return
+        if perc < prob:
+            _grapple_fails(g, ch, vict, _AVOIDED, cost)
+            return
+        if hold.grap == 3 and not vict.has_arms():
+            ch.send("They don't even have an arm to grab onto!\r\n")
+            return
+        if hold.grap == 4 and ch.race is not Race.MAJIN:
+            ch.send("Your body is not flexible enough to wrap around a target!\r\n")
+            return
+        if hold.revealed:
+            ch.reveal_hiding(0)
+        act_triple(g, hold.msgs, ch, None, vict)
+        ch.grappling = vict
+        ch.grap = hold.grap
+        vict.grappled = ch
+        vict.grap = hold.grap
+        _grapple_tried(g, ch, cost)
 
 
 _TRIP_ZANZOKEN = _zanzoken_msgs(
@@ -326,51 +330,75 @@ _TRIP_ZANZOKEN = _zanzoken_msgs(
 )
 
 
-@ported("do_trip")
-def do_trip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdTrip(Command):
+    names = ("trip",)
+    min_position = POS_FIGHTING
 
-    if not ch.check_skill(Skill.TRIP) and not ch.is_npc():
-        return
-    cost = ch.effective_maximum_power_level() // 200
-    if cost > ch.current_stamina():
-        ch.send("You don't have enough stamina.\r\n")
-        return
-    perc, prob = ch.skill_for_attempt(Skill.TRIP), rand_number(g, 1, 114)
-    if perc == 0:
-        perc = ch.total_level() + rand_number(g, 1, 10)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
-    if vict is None:
-        foe = ch.fighting
-        if foe is None or foe.in_room != ch.in_room:
-            ch.send("That target isn't here.\r\n")
+        if not ch.check_skill(Skill.TRIP) and not ch.is_npc():
             return
-        vict = foe
-    if not ch.can_kill(vict, None, 0):
-        return
-    refusal = ""
-    if has_flag(vict, AffFlag.FLYING):
-        refusal = "They are flying and are not on their feet!\r\n"
-    elif vict.position == POS_SITTING:
-        refusal = "They are not on their feet!\r\n"
-    elif has_flag(vict, PlayerFlag.HEALT):
-        refusal = "They are inside a healing tank!\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    perc += _speed_modifier(g, ch, vict)
-    if _zanzoken_escape(g, ch, vict, _TRIP_ZANZOKEN, cost):
-        return
+        cost = ch.effective_maximum_power_level() // 200
+        if cost > ch.current_stamina():
+            ch.send("You don't have enough stamina.\r\n")
+            return
+        perc, prob = ch.skill_for_attempt(Skill.TRIP), rand_number(g, 1, 114)
+        if perc == 0:
+            perc = ch.total_level() + rand_number(g, 1, 10)
 
-    ch.reveal_hiding(0)
-    if perc < prob:
+        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
+        if vict is None:
+            foe = ch.fighting
+            if foe is None or foe.in_room != ch.in_room:
+                ch.send("That target isn't here.\r\n")
+                return
+            vict = foe
+        if not ch.can_kill(vict, None, 0):
+            return
+        refusal = ""
+        if has_flag(vict, AffFlag.FLYING):
+            refusal = "They are flying and are not on their feet!\r\n"
+        elif vict.position == POS_SITTING:
+            refusal = "They are not on their feet!\r\n"
+        elif has_flag(vict, PlayerFlag.HEALT):
+            refusal = "They are inside a healing tank!\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        perc += _speed_modifier(g, ch, vict)
+        if _zanzoken_escape(g, ch, vict, _TRIP_ZANZOKEN, cost):
+            return
+
+        ch.reveal_hiding(0)
+        if perc < prob:
+            act_triple(
+                g,
+                act_msgs(
+                    "@mYou move to trip $N@m, but you screw up and $E keeps $S footing!@n",
+                    "@m$n@m moves to trip YOU, but $e screws up and you manage to keep your footing!@n",
+                    "@m$n@m moves to trip $N@m, but $e screws up and $N@m manages to keep $S footing!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            ch.improve_skill(Skill.TRIP, 0)
+            ch.lose_stamina(cost, 0)
+            ch.wait = PULSE_4SEC
+            if ch.fighting is not vict:
+                set_fighting(g, ch, vict)
+            if vict.fighting is not ch:
+                set_fighting(g, vict, ch)
+            return
         act_triple(
             g,
             act_msgs(
-                "@mYou move to trip $N@m, but you screw up and $E keeps $S footing!@n",
-                "@m$n@m moves to trip YOU, but $e screws up and you manage to keep your footing!@n",
-                "@m$n@m moves to trip $N@m, but $e screws up and $N@m manages to keep $S footing!@n",
+                "@mYou move to trip $N@m, and manage to knock $M off $S feet!@n",
+                "@m$n@m moves to trip YOU, and manages to knock you off your feet!@n",
+                "@m$n@m moves to trip $N@m, and manages to knock $N@m off $S feet!@n",
                 True,
             ),
             ch,
@@ -379,222 +407,213 @@ def do_trip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcm
         )
         ch.improve_skill(Skill.TRIP, 0)
         ch.lose_stamina(cost, 0)
+        vict.position = POS_SITTING
         ch.wait = PULSE_4SEC
-        if ch.fighting is not vict:
+        if ch.fighting is None:
             set_fighting(g, ch, vict)
-        if vict.fighting is not ch:
+        if vict.fighting is None:
             set_fighting(g, vict, ch)
-        return
-    act_triple(
-        g,
-        act_msgs(
-            "@mYou move to trip $N@m, and manage to knock $M off $S feet!@n",
-            "@m$n@m moves to trip YOU, and manages to knock you off your feet!@n",
-            "@m$n@m moves to trip $N@m, and manages to knock $N@m off $S feet!@n",
-            True,
-        ),
-        ch,
-        None,
-        vict,
-    )
-    ch.improve_skill(Skill.TRIP, 0)
-    ch.lose_stamina(cost, 0)
-    vict.position = POS_SITTING
-    ch.wait = PULSE_4SEC
-    if ch.fighting is None:
-        set_fighting(g, ch, vict)
-    if vict.fighting is None:
-        set_fighting(g, vict, ch)
 
 
-@ported("do_rip")
-def do_rip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdRip(Command):
+    names = (Name("rip", "ri"),)
 
-    if ch.is_npc():
-        return
-    if not arg:
-        ch.send("Rip the tail off who?\r\n")
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-    if reject(vict, g, ch):
-        return
-    if not has_flag(vict, PlayerFlag.TAIL) and not has_flag(vict, PlayerFlag.STAIL):
-        ch.send("They do not have a tail to rip off!\r\n")
-        return
-    if ch is vict:
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if ch.is_npc():
+            return
+        if not arg:
+            ch.send("Rip the tail off who?\r\n")
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if reject(vict, g, ch):
+            return
+        if not has_flag(vict, PlayerFlag.TAIL) and not has_flag(vict, PlayerFlag.STAIL):
+            ch.send("They do not have a tail to rip off!\r\n")
+            return
+        if ch is vict:
+            ch.reveal_hiding(0)
+            act(g, "@rYou grab your own tail and yank it off!@n", True, ch, None, None, act_target(act_to.actor))
+            act(g, "@R$n@r grabs $s own tail and yanks it off!@n", True, ch, None, None, act_target(act_to.room))
+            vict.lose_tail()
+            return
+        if ch.current_stamina() < ch.maximum_stamina() // 20:
+            ch.send("You are too tired to manage to grab their tail!\r\n")
+            return
+        if ch.position <= POS_SLEEPING:  # reaching over in their sleep; quirk: costs stamina by their max ki
+            ch.lose_stamina(ch.maximum_ki() // 20, 0)
+            ch.reveal_hiding(0)
+            act_triple(
+                g,
+                act_msgs(
+                    "@rYou reach and grab @R$N's@r tail! With a powerful tug you pull it off!@n",
+                    "@RYou feel your tail pulled off!@n",
+                    "@R$n@R reaches and grabs @R$N's@r tail! With a powerful tug $e pulls it off!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            vict.lose_tail()
+            return
+        ch.lose_stamina(ch.maximum_stamina() // 20, 0)
         ch.reveal_hiding(0)
-        act(g, "@rYou grab your own tail and yank it off!@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@R$n@r grabs $s own tail and yanks it off!@n", True, ch, None, None, act_target(act_to.room))
-        vict.lose_tail()
-        return
-    if ch.current_stamina() < ch.maximum_stamina() // 20:
-        ch.send("You are too tired to manage to grab their tail!\r\n")
-        return
-    if ch.position <= POS_SLEEPING:  # reaching over in their sleep; quirk: costs stamina by their max ki
-        ch.lose_stamina(ch.maximum_ki() // 20, 0)
+        if ch.speed() <= vict.speed():
+            act_triple(
+                g,
+                act_msgs(
+                    "@rYou rush at @R$N@r and try to grab $S tail, but fail!@n",
+                    "@R$n@r rushes at YOU and tries to grab your tail, but fails!@n",
+                    "@R$n@R rushes at @R$N@r and tries to grab $S tail, but fails!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+        elif ch.current_power_level() > vict.current_power_level() * 2:
+            act_triple(
+                g,
+                act_msgs(
+                    "@rYou rush at @R$N@r and grab $S tail! With a powerful tug you pull it off!@n",
+                    "@R$n@r rushes at YOU and grabs your tail! With a powerful tug $e pulls it off!@n",
+                    "@R$n@R rushes at @R$N@r and grab $S tail! With a powerful tug $e pulls it off!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            vict.lose_tail()
+        else:
+            act_triple(
+                g,
+                act_msgs(
+                    "@rYou rush at @R$N@r and grab $S tail! You are too weak to pull it off though!@n",
+                    "@R$n@r rushes at YOU and grabs your tail! $e is too weak to pull it off though!@n",
+                    "@R$n@R rushes at @R$N@r and grab $S tail! $e is too weak to pull it off though!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+
+
+class CmdDrag(Command):
+    names = (Name("drag", "dra"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if ch.is_npc():
+            return
+        dragged = ch.drag
+        if dragged is not None:
+            ch.drag = None
+            dragged.dragged = None
+            act(g, "@wYou stop dragging @C$N@W.@n", True, ch, None, dragged, act_target(act_to.actor))
+            act(g, "@C$n@W stops dragging @c$N@W.@n", True, ch, None, dragged, act_target(act_to.room))
+            return
+        refusal = ""
+        if has_flag(ch, PlayerFlag.PILOTING):
+            refusal = "You are busy piloting a ship!\r\n"
+        elif ch.carried_character():
+            refusal = "You are busy carrying someone at the moment.\r\n"
+        elif not arg:
+            refusal = "Who do you want to drag?\r\n"
+        elif ch.fighting:
+            refusal = "You are a bit busy fighting right now!\r\n"
+        elif room_sect(g, ch.in_room) in (SECT_WATER_NOSWIM, SECT_WATER_SWIM):
+            refusal = "You decide to not be a tugboat instead.\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict is ch:
+            refusal = "You can't drag yourself.\r\n"
+        elif vict.dragged:
+            refusal = "They are already being dragged!\r\n"
+        elif vict.is_npc() and has_flag(vict, MobFlag.NOKILL):
+            refusal = "They are not to be touched!\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
         ch.reveal_hiding(0)
+        if vict.position != POS_SLEEPING:
+            act_triple(
+                g,
+                act_msgs(
+                    "@wYou try to grab and pull @C$N@W with you, but $E resists!@n",
+                    "@C$n@W tries to grab and pull you! However you resist!@n",
+                    "@C$n@W tries to grab and pull @c$N@W but $E resists!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            if vict.is_npc() and not vict.fighting:
+                set_fighting(g, vict, ch)
+            return
+        if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
+            act(
+                g,
+                "@wYou try to grab and pull @C$N@W with you, but $E is too heavy!@n",
+                True,
+                ch,
+                None,
+                vict,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@C$n@W tries to grab and pull @c$N@W but $E is too heavy!@n",
+                True,
+                ch,
+                None,
+                vict,
+                act_target(act_to.room),
+            )
+            return
         act_triple(
             g,
-            act_msgs(
-                "@rYou reach and grab @R$N's@r tail! With a powerful tug you pull it off!@n",
-                "@RYou feel your tail pulled off!@n",
-                "@R$n@R reaches and grabs @R$N's@r tail! With a powerful tug $e pulls it off!@n",
-                True,
-            ),
+            act_msgs("@wYou grab and start dragging @C$N@W.@n", "", "@C$n@W grabs and starts dragging @c$N@W.@n", True),
             ch,
             None,
             vict,
         )
-        vict.lose_tail()
-        return
-    ch.lose_stamina(ch.maximum_stamina() // 20, 0)
-    ch.reveal_hiding(0)
-    if ch.speed() <= vict.speed():
-        act_triple(
-            g,
-            act_msgs(
-                "@rYou rush at @R$N@r and try to grab $S tail, but fail!@n",
-                "@R$n@r rushes at YOU and tries to grab your tail, but fails!@n",
-                "@R$n@R rushes at @R$N@r and tries to grab $S tail, but fails!@n",
-                True,
-            ),
-            ch,
-            None,
-            vict,
-        )
-    elif ch.current_power_level() > vict.current_power_level() * 2:
-        act_triple(
-            g,
-            act_msgs(
-                "@rYou rush at @R$N@r and grab $S tail! With a powerful tug you pull it off!@n",
-                "@R$n@r rushes at YOU and grabs your tail! With a powerful tug $e pulls it off!@n",
-                "@R$n@R rushes at @R$N@r and grab $S tail! With a powerful tug $e pulls it off!@n",
-                True,
-            ),
-            ch,
-            None,
-            vict,
-        )
-        vict.lose_tail()
-    else:
-        act_triple(
-            g,
-            act_msgs(
-                "@rYou rush at @R$N@r and grab $S tail! You are too weak to pull it off though!@n",
-                "@R$n@r rushes at YOU and grabs your tail! $e is too weak to pull it off though!@n",
-                "@R$n@R rushes at @R$N@r and grab $S tail! $e is too weak to pull it off though!@n",
-                True,
-            ),
-            ch,
-            None,
-            vict,
-        )
+        ch.drag = vict
+        vict.dragged = ch
+        # quirk: the roll is never 0, so whoever isn't knocked out or magically asleep always feels it
+        if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 3):
+            vict.send("You feel your sleeping body being moved.\r\n")
+            if vict.is_npc() and not vict.fighting:
+                set_fighting(g, vict, ch)
 
 
-@ported("do_drag")
-def do_drag(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdStop(Command):
+    names = (Name("stop", "sto"),)
+    min_position = POS_STANDING
 
-    if ch.is_npc():
-        return
-    dragged = ch.drag
-    if dragged is not None:
-        ch.drag = None
-        dragged.dragged = None
-        act(g, "@wYou stop dragging @C$N@W.@n", True, ch, None, dragged, act_target(act_to.actor))
-        act(g, "@C$n@W stops dragging @c$N@W.@n", True, ch, None, dragged, act_target(act_to.room))
-        return
-    refusal = ""
-    if has_flag(ch, PlayerFlag.PILOTING):
-        refusal = "You are busy piloting a ship!\r\n"
-    elif ch.carried_character():
-        refusal = "You are busy carrying someone at the moment.\r\n"
-    elif not arg:
-        refusal = "Who do you want to drag?\r\n"
-    elif ch.fighting:
-        refusal = "You are a bit busy fighting right now!\r\n"
-    elif room_sect(g, ch.in_room) in (SECT_WATER_NOSWIM, SECT_WATER_SWIM):
-        refusal = "You decide to not be a tugboat instead.\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict is ch:
-        refusal = "You can't drag yourself.\r\n"
-    elif vict.dragged:
-        refusal = "They are already being dragged!\r\n"
-    elif vict.is_npc() and has_flag(vict, MobFlag.NOKILL):
-        refusal = "They are not to be touched!\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    ch.reveal_hiding(0)
-    if vict.position != POS_SLEEPING:
-        act_triple(
-            g,
-            act_msgs(
-                "@wYou try to grab and pull @C$N@W with you, but $E resists!@n",
-                "@C$n@W tries to grab and pull you! However you resist!@n",
-                "@C$n@W tries to grab and pull @c$N@W but $E resists!@n",
-                True,
-            ),
-            ch,
-            None,
-            vict,
-        )
-        if vict.is_npc() and not vict.fighting:
-            set_fighting(g, vict, ch)
-        return
-    if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
-        act(
-            g,
-            "@wYou try to grab and pull @C$N@W with you, but $E is too heavy!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@C$n@W tries to grab and pull @c$N@W but $E is too heavy!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.room),
-        )
-        return
-    act_triple(
-        g,
-        act_msgs("@wYou grab and start dragging @C$N@W.@n", "", "@C$n@W grabs and starts dragging @c$N@W.@n", True),
-        ch,
-        None,
-        vict,
-    )
-    ch.drag = vict
-    vict.dragged = ch
-    # quirk: the roll is never 0, so whoever isn't knocked out or magically asleep always feels it
-    if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 3):
-        vict.send("You feel your sleeping body being moved.\r\n")
-        if vict.is_npc() and not vict.fighting:
-            set_fighting(g, vict, ch)
-
-
-@ported("do_stop")
-def do_stop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    if not ch.fighting:
-        ch.send("You are not even fighting!\r\n")
-        return
-    act(g, "@CYou move out of your fighting posture.@n", True, ch, None, None, act_target(act_to.actor))
-    act(g, "@c$n@C moves out of $s fighting posture.@n", True, ch, None, None, act_target(act_to.room))
-    stop_fighting(g, ch)
-    ch.wait = PULSE_2SEC
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            return
+        if not ch.fighting:
+            ch.send("You are not even fighting!\r\n")
+            return
+        act(g, "@CYou move out of your fighting posture.@n", True, ch, None, None, act_target(act_to.actor))
+        act(g, "@c$n@C moves out of $s fighting posture.@n", True, ch, None, None, act_target(act_to.room))
+        stop_fighting(g, ch)
+        ch.wait = PULSE_2SEC
 
 
 # Said by the holder (ch of the act) of the held (its victim): to the rest of the room, the held, then the holder
@@ -644,68 +663,82 @@ def _fight_back(g: GameWorld, ch: Character, holder: Character) -> None:
         set_fighting(g, holder, ch)
 
 
-@ported("do_escape")
-def do_escape(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.absorbby and not ch.grappled:
-        ch.send("You are not in anyone's grasp!\r\n")
-        return
-    num = ch.aff_abils.str
-    offender = nn(ch.absorbby or ch.grappled)
-    opl, dpl = offender.current_power_level(), ch.current_power_level()
-    absorbby = ch.absorbby
-    skill = absorbby.skill(Skill.ABSORB) if absorbby is not None else nn(ch.grappled).skill(Skill.GRAPPLE)
+class CmdEscape(Command):
+    names = (Name("escape", "esca"),)
+    min_position = POS_RESTING
 
-    if dpl > opl * 10:
-        num += rand_number(g, 10, 15)
-    elif dpl > opl * 5:
-        num += rand_number(g, 6, 10)
-    elif dpl > opl * 2:
-        num += rand_number(g, 4, 8)
-    elif dpl > opl:
-        num += rand_number(g, 2, 5)
-    elif dpl * 10 <= opl:
-        skill -= rand_number(g, 10, 15)
-    elif dpl * 5 <= opl:
-        skill -= rand_number(g, 6, 10)
-    elif dpl * 2 <= opl:
-        skill -= rand_number(g, 4, 8)
-    elif dpl < opl:
-        skill -= rand_number(g, 2, 5)
-    escaped = (skill - num) < axion_dice(g, 0)
-
-    absorber = ch.absorbby
-    if absorber is not None:
-        if escaped:
-            _tell_of_hold(g, _BROKE_LOOSE, absorber, ch)
-            _fight_back(g, ch, absorber)
-            _release_absorb(absorber, ch)
-        else:
-            _struggle(g, ch, absorber, lambda: ch.absorbby, lambda holder: _release_absorb(holder, ch))
-
-    grappler = ch.grappled
-    if grappler is not None:
-        if not escaped:
-            _struggle(g, ch, grappler, lambda: ch.grappled, lambda holder: _release_grapple(holder, ch))
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if not ch.absorbby and not ch.grappled:
+            ch.send("You are not in anyone's grasp!\r\n")
             return
-        if grappler.grap == 4:
-            act_triple(
-                g,
-                act_msgs(
-                    "@c$N@M flexes with all $S might and causes your body to explode outward into gooey chunks!@n",
-                    "@MYou flex with all your might and cause @C$n's@M body to explode outward into gooey chunks!@n",
-                    "@c$N@M flexes with all $S might and causes @C$n's@M body to explode outward into gooey chunks!@n",
+        num = ch.aff_abils.str
+        offender = nn(ch.absorbby or ch.grappled)
+        opl, dpl = offender.current_power_level(), ch.current_power_level()
+        absorbby = ch.absorbby
+        skill = absorbby.skill(Skill.ABSORB) if absorbby is not None else nn(ch.grappled).skill(Skill.GRAPPLE)
+
+        if dpl > opl * 10:
+            num += rand_number(g, 10, 15)
+        elif dpl > opl * 5:
+            num += rand_number(g, 6, 10)
+        elif dpl > opl * 2:
+            num += rand_number(g, 4, 8)
+        elif dpl > opl:
+            num += rand_number(g, 2, 5)
+        elif dpl * 10 <= opl:
+            skill -= rand_number(g, 10, 15)
+        elif dpl * 5 <= opl:
+            skill -= rand_number(g, 6, 10)
+        elif dpl * 2 <= opl:
+            skill -= rand_number(g, 4, 8)
+        elif dpl < opl:
+            skill -= rand_number(g, 2, 5)
+        escaped = (skill - num) < axion_dice(g, 0)
+
+        absorber = ch.absorbby
+        if absorber is not None:
+            if escaped:
+                _tell_of_hold(g, _BROKE_LOOSE, absorber, ch)
+                _fight_back(g, ch, absorber)
+                _release_absorb(absorber, ch)
+            else:
+                _struggle(g, ch, absorber, lambda: ch.absorbby, lambda holder: _release_absorb(holder, ch))
+
+        grappler = ch.grappled
+        if grappler is not None:
+            if not escaped:
+                _struggle(g, ch, grappler, lambda: ch.grappled, lambda holder: _release_grapple(holder, ch))
+                return
+            if grappler.grap == 4:
+                act_triple(
+                    g,
+                    act_msgs(
+                        "@c$N@M flexes with all $S might and causes your body to explode outward into gooey chunks!@n",
+                        "@MYou flex with all your might and cause @C$n's@M body to explode outward into gooey chunks!@n",
+                        "@c$N@M flexes with all $S might and causes @C$n's@M body to explode outward into gooey chunks!@n",
+                        True,
+                    ),
+                    grappler,
+                    None,
+                    ch,
+                )
+                act(
+                    g,
+                    "@MYou reform your body mere moments later.@n",
                     True,
-                ),
-                grappler,
-                None,
-                ch,
-            )
-            act(g, "@MYou reform your body mere moments later.@n", True, grappler, None, None, act_target(act_to.actor))
-            act(g, "@C$n@M reforms $s body mere moments later.", True, grappler, None, None, act_target(act_to.room))
-        else:
-            _tell_of_hold(g, _BROKE_LOOSE, grappler, ch)
-        _fight_back(g, ch, grappler)
-        _release_grapple(grappler, ch)
+                    grappler,
+                    None,
+                    None,
+                    act_target(act_to.actor),
+                )
+                act(
+                    g, "@C$n@M reforms $s body mere moments later.", True, grappler, None, None, act_target(act_to.room)
+                )
+            else:
+                _tell_of_hold(g, _BROKE_LOOSE, grappler, ch)
+            _fight_back(g, ch, grappler)
+            _release_grapple(grappler, ch)
 
 
 def _stop_blocking(g: GameWorld, ch: Character, blocked: Character) -> None:
@@ -722,49 +755,53 @@ def _stop_blocking(g: GameWorld, ch: Character, blocked: Character) -> None:
     ch.blocks = None
 
 
-@ported("do_block")
-def do_block(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdBlock(Command):
+    names = ("block",)
+    min_position = POS_FIGHTING
 
-    if ch.is_npc():
-        return
-    blocking = ch.blocks
-    if not arg:
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if ch.is_npc():
+            return
+        blocking = ch.blocks
+        if not arg:
+            if blocking is not None:
+                _stop_blocking(g, ch, blocking)
+            else:
+                ch.send("You want to block who?\r\n")
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
+        if reject(vict, g, ch):
+            return
+        refusal = ""
+        if blocking is vict:
+            refusal = "They are already blocked by you!\r\n"
+        elif ch is vict:
+            refusal = "You can't block yourself, are you mental?\r\n"
+        elif vict.blocked:
+            refusal = "They are already blocked by someone else!\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
         if blocking is not None:
             _stop_blocking(g, ch, blocking)
-        else:
-            ch.send("You want to block who?\r\n")
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
-    if reject(vict, g, ch):
-        return
-    refusal = ""
-    if blocking is vict:
-        refusal = "They are already blocked by you!\r\n"
-    elif ch is vict:
-        refusal = "You can't block yourself, are you mental?\r\n"
-    elif vict.blocked:
-        refusal = "They are already blocked by someone else!\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    if blocking is not None:
-        _stop_blocking(g, ch, blocking)
-    ch.blocks = vict
-    vict.blocked = ch
-    ch.reveal_hiding(0)
-    act_triple(
-        g,
-        act_msgs(
-            "@wYou start blocking @c$N's@w escape.@n",
-            "@C$n@w starts blocking your escape.@n",
-            "@C$n@w starts blocking @c$N's@w escape.@n",
-            True,
-        ),
-        ch,
-        None,
-        vict,
-    )
+        ch.blocks = vict
+        vict.blocked = ch
+        ch.reveal_hiding(0)
+        act_triple(
+            g,
+            act_msgs(
+                "@wYou start blocking @c$N's@w escape.@n",
+                "@C$n@w starts blocking your escape.@n",
+                "@C$n@w starts blocking @c$N's@w escape.@n",
+                True,
+            ),
+            ch,
+            None,
+            vict,
+        )
 
 
 def _between(v: obj_vnum | None, low: int, high: int) -> bool:
@@ -955,101 +992,106 @@ def _steal_carried(g: GameWorld, ch: Character, vict: Character, obj: Object, pr
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 1)
 
 
-@ported("do_steal")
-def do_steal(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.skill(Skill.SLEIGHT_OF_HAND):
-        if slot_count(ch) + 1 > ch.skill_slots:
-            ch.send("You can't learn any more skills and thus can not steal right now!\r\n")
+class CmdSteal(Command):
+    names = (Name("steal", "ste"),)
+    min_position = POS_STANDING
+    min_level = 1
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.skill(Skill.SLEIGHT_OF_HAND):
+            if slot_count(ch) + 1 > ch.skill_slots:
+                ch.send("You can't learn any more skills and thus can not steal right now!\r\n")
+                return
+            ch.send("You learn the very veeeery basics of theft. Which is don't get caught.\r\n")
+            ch.set_skill_base(Skill.SLEIGHT_OF_HAND, 1)
+
+        prob, perc = ch.skill(Skill.SLEIGHT_OF_HAND), 0
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if ch.is_playing_song():
             return
-        ch.send("You learn the very veeeery basics of theft. Which is don't get caught.\r\n")
-        ch.set_skill_base(Skill.SLEIGHT_OF_HAND, 1)
+        if not arg:
+            ch.send("An important basic of theft is actually having a victim!\r\n")
+            return
+        vict = find_char(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict is ch:
+            ch.send("Come on now, that's rather stupid!\r\n")
+            return
+        if not ch.can_kill(vict, None, 0):
+            return
+        refusal = ""
+        if ch.total_level() <= 8:
+            refusal = "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and better than you. Awww...\r\n"
+        elif has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
+            refusal = "That isn't such a good idea...\r\n"
+        elif ch.current_stamina() < ch.maximum_stamina() // 40 + ch.carry_weight:
+            refusal = "You do not have enough stamina.\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
 
-    prob, perc = ch.skill(Skill.SLEIGHT_OF_HAND), 0
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+        # How watchful vict is (perc) against how deft ch is (prob)
+        if not vict.is_npc() and vict.skill(Skill.SPOT):
+            perc = vict.skill(Skill.SPOT) + vict.aff_abils.intel
+        else:
+            perc = rand_number(g, vict.aff_abils.intel, vict.aff_abils.intel + 10)
+            if vict.is_npc():
+                perc = int(perc + vict.total_level() * 0.25)
+        if vict.position == POS_SITTING:
+            perc -= 5
+        if vict.position == POS_RESTING:
+            perc -= 10
+        if vict.position <= POS_SLEEPING:
+            perc -= 25
+        prob += ch.aff_abils.dex
+        perc += rand_number(g, -5, 5)
+        prob += rand_number(g, -5, 5)
 
-    if ch.is_playing_song():
-        return
-    if not arg:
-        ch.send("An important basic of theft is actually having a victim!\r\n")
-        return
-    vict = find_char(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict is ch:
-        ch.send("Come on now, that's rather stupid!\r\n")
-        return
-    if not ch.can_kill(vict, None, 0):
-        return
-    refusal = ""
-    if ch.total_level() <= 8:
-        refusal = "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and better than you. Awww...\r\n"
-    elif has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
-        refusal = "That isn't such a good idea...\r\n"
-    elif ch.current_stamina() < ch.maximum_stamina() // 40 + ch.carry_weight:
-        refusal = "You do not have enough stamina.\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-
-    # How watchful vict is (perc) against how deft ch is (prob)
-    if not vict.is_npc() and vict.skill(Skill.SPOT):
-        perc = vict.skill(Skill.SPOT) + vict.aff_abils.intel
-    else:
-        perc = rand_number(g, vict.aff_abils.intel, vict.aff_abils.intel + 10)
-        if vict.is_npc():
-            perc = int(perc + vict.total_level() * 0.25)
-    if vict.position == POS_SITTING:
-        perc -= 5
-    if vict.position == POS_RESTING:
-        perc -= 10
-    if vict.position <= POS_SLEEPING:
-        perc -= 25
-    prob += ch.aff_abils.dex
-    perc += rand_number(g, -5, 5)
-    prob += rand_number(g, -5, 5)
-
-    awake = vict.position != POS_SLEEPING
-    if axion_dice(g, 0) > 100 and awake:  # Unlucky!
-        ch.reveal_hiding(0)
-        act_triple(
-            g,
-            act_msgs(
-                "@r$N@R just happens to glance in your direction! What terrible luck!@n",
-                "@RYou just happen to glance behind you and spot @r$n@R trying to STEAL from you!@n",
-                "@r$N@R just happens to glance in @r$n's@R direction and catches $m trying to STEAL!@n",
-                True,
-            ),
-            ch,
-            None,
-            vict,
-        )
-        prob = -1000
-    if prob + 20 < perc and awake:  # Critical failure!
-        ch.reveal_hiding(0)
-        act_triple(
-            g,
-            act_msgs(
-                "@rYou are caught trying to stick your hand in @R$N's@r possessions!@n",
-                "@rYou catch @R$n@r trying to rummage through your possessions!@n",
-                "@R$n@R is caught by @R$N@r as $e sticks $s hand in @R$N's@r possessions!@n",
-                True,
-            ),
-            ch,
-            None,
-            vict,
-        )
-        ch.wait = PULSE_3SEC
-        if vict.is_npc():
-            set_fighting(g, vict, ch)
-        vict.improve_skill(Skill.SPOT, 1)
-        return
-    if str_eq_nocase(arg, "zenni"):
-        _steal_zenni(g, ch, vict, prob, perc)
-        return
-    t = search_target(arg)
-    obj = get_obj_in_list_vis(g, ch, t, vict.carrying)
-    if obj is not None:
-        _steal_carried(g, ch, vict, obj, prob, perc)
-    else:
-        _steal_worn(g, ch, vict, t.name, prob, perc)  # the name as the finder left it, without any "2."
+        awake = vict.position != POS_SLEEPING
+        if axion_dice(g, 0) > 100 and awake:  # Unlucky!
+            ch.reveal_hiding(0)
+            act_triple(
+                g,
+                act_msgs(
+                    "@r$N@R just happens to glance in your direction! What terrible luck!@n",
+                    "@RYou just happen to glance behind you and spot @r$n@R trying to STEAL from you!@n",
+                    "@r$N@R just happens to glance in @r$n's@R direction and catches $m trying to STEAL!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            prob = -1000
+        if prob + 20 < perc and awake:  # Critical failure!
+            ch.reveal_hiding(0)
+            act_triple(
+                g,
+                act_msgs(
+                    "@rYou are caught trying to stick your hand in @R$N's@r possessions!@n",
+                    "@rYou catch @R$n@r trying to rummage through your possessions!@n",
+                    "@R$n@R is caught by @R$N@r as $e sticks $s hand in @R$N's@r possessions!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            ch.wait = PULSE_3SEC
+            if vict.is_npc():
+                set_fighting(g, vict, ch)
+            vict.improve_skill(Skill.SPOT, 1)
+            return
+        if str_eq_nocase(arg, "zenni"):
+            _steal_zenni(g, ch, vict, prob, perc)
+            return
+        t = search_target(arg)
+        obj = get_obj_in_list_vis(g, ch, t, vict.carrying)
+        if obj is not None:
+            _steal_carried(g, ch, vict, obj, prob, perc)
+        else:
+            _steal_worn(g, ch, vict, t.name, prob, perc)  # the name as the finder left it, without any "2."

@@ -6,9 +6,8 @@ telepathy, eavesdrop, snet, scouter, and check_eq (the training commands' check 
 from __future__ import annotations
 
 from dbat.commands.act_item import perform_remove
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import ported
 from dbat.commands.informative.help import add_history
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import readIntro
@@ -20,6 +19,7 @@ from dbat.consts import (
     CON_PLAYING,
     HIST_SNET,
     NUM_WEARS,
+    POS_RESTING,
     POS_SLEEPING,
     WEAR_EYE,
     WEAR_WIELD1,
@@ -54,7 +54,7 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int, search_block, str_eq_nocase
 from dbat.vnum import opt_ge, opt_gt, opt_le
 
-__all__ = ["check_eq", "do_eavesdrop", "do_scouter", "do_snet", "do_telepathy"]
+__all__ = ["CmdEavesdrop", "CmdScouter", "CmdSnet", "CmdTelepathy", "check_eq"]
 
 _SENSELESS = "Oh that makes a lot of sense...\r\n"
 _ARTIFICIAL = "You can't touch the mind of such an artificial being.\r\n"
@@ -279,61 +279,68 @@ def _telepathy_send(g: GameWorld, ch: Character, target: str, message: str, argu
     _telepathy_cost(g, ch)
 
 
-@ported("do_telepathy")
-def do_telepathy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_word(argument)
-    arg2 = skip_spaces(rest)
+class CmdTelepathy(Command):
+    names = (Name("telepathy", "telepa"),)
 
-    if not ch.knows_skill(Skill.TELEPATHY):
-        return
-    if ch.in_arena():
-        ch.send("Lol, no.\r\n")
-        return
-    if not arg:
-        ch.send(
-            "Syntax: telepathy [ read ] (target)\r\n        telepathy [ link ] (target)\r\n        telepathy [  far ] (target)\r\n        telepathy (target) (message)\r\n"
-        )
-        return
-    if ch.current_ki() < ch.maximum_ki() // 40:
-        ch.send("You do not have enough ki to focus your mental abilities.\r\n")
-        return
-    if arg == "far":
-        _telepathy_far(g, ch, arg2)
-    elif arg == "link":
-        _telepathy_link(g, ch, arg2)
-    elif arg == "read":
-        _telepathy_read(g, ch, arg2)
-    else:
-        _telepathy_send(g, ch, arg, arg2, argument)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_word(argument)
+        arg2 = skip_spaces(rest)
+
+        if not ch.knows_skill(Skill.TELEPATHY):
+            return
+        if ch.in_arena():
+            ch.send("Lol, no.\r\n")
+            return
+        if not arg:
+            ch.send(
+                "Syntax: telepathy [ read ] (target)\r\n        telepathy [ link ] (target)\r\n        telepathy [  far ] (target)\r\n        telepathy (target) (message)\r\n"
+            )
+            return
+        if ch.current_ki() < ch.maximum_ki() // 40:
+            ch.send("You do not have enough ki to focus your mental abilities.\r\n")
+            return
+        if arg == "far":
+            _telepathy_far(g, ch, arg2)
+        elif arg == "link":
+            _telepathy_link(g, ch, arg2)
+        elif arg == "read":
+            _telepathy_read(g, ch, arg2)
+        else:
+            _telepathy_send(g, ch, arg, arg2, argument)
 
 
-@ported("do_eavesdrop")
-def do_eavesdrop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, _ = take_arg(argument)
+class CmdEavesdrop(Command):
+    names = (Name("eavesdrop", "eaves"),)
+    min_position = POS_RESTING
 
-    if opt_gt(ch.listenroom, room_vnum(0)):
-        ch.send("You stop eavesdropping.\r\n")
-        ch.listenroom = room_vnum(0)
-        ch.eavesdir = -1
-        return
-    if not buf:
-        ch.send("In which direction would you like to eavesdrop?\r\n")
-        return
-    dir_ = search_block(buf, dirs, False)
-    if dir_ < 0:
-        ch.send("Which directions is that?\r\n")
-        return
-    if not ch.knows_skill(Skill.EAVESDROP):
-        return
-    ex = ch.exit(dir_)
-    if ex is None:
-        ch.send("There is not a room there...\r\n")
-    elif ExitFlag.CLOSED in ex.exit_info and ex.keyword:
-        ch.send("The {} is closed.\r\n", fname(ex.keyword))
-    else:
-        ch.listenroom = ex.to_room
-        ch.eavesdir = dir_
-        ch.send("Okay.\r\n")
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        buf, _ = take_arg(argument)
+
+        if opt_gt(ch.listenroom, room_vnum(0)):
+            ch.send("You stop eavesdropping.\r\n")
+            ch.listenroom = room_vnum(0)
+            ch.eavesdir = -1
+            return
+        if not buf:
+            ch.send("In which direction would you like to eavesdrop?\r\n")
+            return
+        dir_ = search_block(buf, dirs, False)
+        if dir_ < 0:
+            ch.send("Which directions is that?\r\n")
+            return
+        if not ch.knows_skill(Skill.EAVESDROP):
+            return
+        ex = ch.exit(dir_)
+        if ex is None:
+            ch.send("There is not a room there...\r\n")
+        elif ExitFlag.CLOSED in ex.exit_info and ex.keyword:
+            ch.send("The {} is closed.\r\n", fname(ex.keyword))
+        else:
+            ch.listenroom = ex.to_room
+            ch.eavesdir = dir_
+            ch.send("Okay.\r\n")
 
 
 def check_eq(g: GameWorld, ch: Character) -> None:
@@ -404,142 +411,155 @@ def _snet_reaches(g: GameWorld, ch: Character, d: descriptor_data) -> bool:
 _BAND, _BROADCAST, _CALL = range(3)
 
 
-@ported("do_snet")
-def do_snet(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_word(argument)
-    arg2 = skip_spaces(rest)
+class CmdSnet(Command):
+    names = ("snet",)
+    priority = 20
+    min_position = POS_RESTING
 
-    blocked = _snet_blocked(g, ch)
-    if blocked:
-        ch.send(blocked)
-        return
-    obj = ch.worn[WEAR_EYE]
-    if obj is None:
-        ch.send("You do not have a scouter on.\r\n")
-        return
-    if not arg:
-        ch.send("[Syntax] snet < [1-999] | check | #(scouter number) | * message | message>\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_word(argument)
+        arg2 = skip_spaces(rest)
 
-    call = -1
-    if "#" in arg:
-        arg = arg.replace("#", "")
-        call = parse_int(arg)
-        if call <= -1:
-            ch.send("Call what personal scouter number?\r\n")
+        blocked = _snet_blocked(g, ch)
+        if blocked:
+            ch.send(blocked)
             return
-    if str_eq_nocase(arg, "check"):
-        ch.send("Your personal scouter number is: {:d}\r\n", ch.id)
-        return
-    channel = parse_int(arg) if call <= -1 else 0
-    if channel > 0:
-        obj.scoutfreq = min(channel, 999)
-        act(g, "@wYou push some buttons on $p@w and change its channel.", True, ch, obj, None, act_target(act_to.actor))
+        obj = ch.worn[WEAR_EYE]
+        if obj is None:
+            ch.send("You do not have a scouter on.\r\n")
+            return
+        if not arg:
+            ch.send("[Syntax] snet < [1-999] | check | #(scouter number) | * message | message>\r\n")
+            return
+
+        call = -1
+        if "#" in arg:
+            arg = arg.replace("#", "")
+            call = parse_int(arg)
+            if call <= -1:
+                ch.send("Call what personal scouter number?\r\n")
+                return
+        if str_eq_nocase(arg, "check"):
+            ch.send("Your personal scouter number is: {:d}\r\n", ch.id)
+            return
+        channel = parse_int(arg) if call <= -1 else 0
+        if channel > 0:
+            obj.scoutfreq = min(channel, 999)
+            act(
+                g,
+                "@wYou push some buttons on $p@w and change its channel.",
+                True,
+                ch,
+                obj,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@C$n@w pushes some buttons on $p@w and changes its channel.",
+                True,
+                ch,
+                obj,
+                None,
+                act_target(act_to.room),
+            )
+            return
+        if ch.bonuses[BONUS_MUTE] > 0:
+            ch.send("You are unable to speak though.\r\n")
+            return
+        if obj.scoutfreq == 0:
+            obj.scoutfreq = 1
+
+        # said on the scouter's frequency, broadcast to all of them ("*"), or a call to one scouter by its number
+        kind = _CALL if call > -1 else _BROADCAST if str_eq_nocase(arg, "*") else _BAND
+        freq = obj.scoutfreq
+        voice = ch.voice or "A generic voice"
+
+        def said() -> str:
+            """quirk: CAP() capitalises arg itself, so on a band ch's own echo below is capitalised only if someone heard
+            it"""
+            nonlocal arg, arg2
+            if kind == _BAND:
+                arg = CAP(arg)
+                return str_format("{} {}", arg, arg2)
+            arg2 = CAP(arg2)
+            return arg2
+
+        band = str_format("@D[@WSNET FREQ@D: @Y{:d}@D]", freq)
+        broadcast = str_format("@D[@WSNET FREQ@D: @Y{:d} @mBroadcast@D]", freq)
+        reached = False
+
+        for d in g.each_connection():
+            who = d.character
+            if who is None or who is ch:
+                continue
+            # It will always be heard and logged for admin.
+            if who.admlevel > 0:
+                tag = (
+                    band
+                    if kind == _BAND
+                    else broadcast
+                    if kind == _BROADCAST
+                    else str_format("@D[@WCall to @R#@Y{:d}@D]", call)
+                )
+                hist = str_format("@C{} ({}) is heard, {} @G{}@n\r\n", voice, ch.display_name(), tag, said())
+                who.send(hist)
+                add_history(g, who, hist, HIST_SNET)
+                continue
+            if not _snet_reaches(g, ch, d):
+                continue
+            theirs = who.worn[WEAR_EYE]
+            if theirs is None:
+                continue
+            if theirs.scoutfreq == 0:
+                theirs.scoutfreq = 1
+            if kind == _BAND and theirs.scoutfreq == freq:
+                tag = band
+            elif kind == _BROADCAST:
+                tag = broadcast
+            elif kind == _CALL and who.id == call:
+                tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", ch.id)
+                reached = True
+            else:
+                continue
+            hist = str_format(
+                "@C{} is heard @W(@c{}@W), {} @G{}@n\r\n",
+                voice,
+                who.introduced_name(ch) if readIntro(who, ch) == 1 else "Unknown",
+                tag,
+                said(),
+            )
+            who.send("{}", hist)
+            add_history(g, who, hist, HIST_SNET)
+            if _has_scanner(g, who):
+                who.send("@WScanner@D: @Y{}@n\r\n", ch.sense_location())
+
+        ch.reveal_hiding(3)
+        if kind == _BAND:
+            hist = str_format("@CYou {} @G{} {}@n\r\n", band, arg, arg2)
+        elif kind == _BROADCAST:
+            arg2 = CAP(arg2)
+            hist = str_format("@CYou {} @G{}@n\r\n", broadcast, arg2)
+        else:
+            arg2 = CAP(arg2)
+            hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", call, arg2)
+        ch.send("{}", hist)
+        add_history(g, ch, hist, HIST_SNET)
         act(
             g,
-            "@C$n@w pushes some buttons on $p@w and changes its channel.",
+            str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", said()),
             True,
             ch,
-            obj,
+            None,
             None,
             act_target(act_to.room),
         )
-        return
-    if ch.bonuses[BONUS_MUTE] > 0:
-        ch.send("You are unable to speak though.\r\n")
-        return
-    if obj.scoutfreq == 0:
-        obj.scoutfreq = 1
-
-    # said on the scouter's frequency, broadcast to all of them ("*"), or a call to one scouter by its number
-    kind = _CALL if call > -1 else _BROADCAST if str_eq_nocase(arg, "*") else _BAND
-    freq = obj.scoutfreq
-    voice = ch.voice or "A generic voice"
-
-    def said() -> str:
-        """quirk: CAP() capitalises arg itself, so on a band ch's own echo below is capitalised only if someone heard
-        it"""
-        nonlocal arg, arg2
-        if kind == _BAND:
-            arg = CAP(arg)
-            return str_format("{} {}", arg, arg2)
-        arg2 = CAP(arg2)
-        return arg2
-
-    band = str_format("@D[@WSNET FREQ@D: @Y{:d}@D]", freq)
-    broadcast = str_format("@D[@WSNET FREQ@D: @Y{:d} @mBroadcast@D]", freq)
-    reached = False
-
-    for d in g.each_connection():
-        who = d.character
-        if who is None or who is ch:
-            continue
-        # It will always be heard and logged for admin.
-        if who.admlevel > 0:
-            tag = (
-                band
-                if kind == _BAND
-                else broadcast
-                if kind == _BROADCAST
-                else str_format("@D[@WCall to @R#@Y{:d}@D]", call)
-            )
-            hist = str_format("@C{} ({}) is heard, {} @G{}@n\r\n", voice, ch.display_name(), tag, said())
-            who.send(hist)
-            add_history(g, who, hist, HIST_SNET)
-            continue
-        if not _snet_reaches(g, ch, d):
-            continue
-        theirs = who.worn[WEAR_EYE]
-        if theirs is None:
-            continue
-        if theirs.scoutfreq == 0:
-            theirs.scoutfreq = 1
-        if kind == _BAND and theirs.scoutfreq == freq:
-            tag = band
-        elif kind == _BROADCAST:
-            tag = broadcast
-        elif kind == _CALL and who.id == call:
-            tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", ch.id)
-            reached = True
-        else:
-            continue
-        hist = str_format(
-            "@C{} is heard @W(@c{}@W), {} @G{}@n\r\n",
-            voice,
-            who.introduced_name(ch) if readIntro(who, ch) == 1 else "Unknown",
-            tag,
-            said(),
-        )
-        who.send("{}", hist)
-        add_history(g, who, hist, HIST_SNET)
-        if _has_scanner(g, who):
-            who.send("@WScanner@D: @Y{}@n\r\n", ch.sense_location())
-
-    ch.reveal_hiding(3)
-    if kind == _BAND:
-        hist = str_format("@CYou {} @G{} {}@n\r\n", band, arg, arg2)
-    elif kind == _BROADCAST:
-        arg2 = CAP(arg2)
-        hist = str_format("@CYou {} @G{}@n\r\n", broadcast, arg2)
-    else:
-        arg2 = CAP(arg2)
-        hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", call, arg2)
-    ch.send("{}", hist)
-    add_history(g, ch, hist, HIST_SNET)
-    act(
-        g,
-        str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", said()),
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    if kind == _CALL:
-        if not reached:
-            ch.send("@mThe transmission didn't reach them.@n\r\n")
-    elif has_flag(room_of(g, ch.in_room), RoomFlag.RHELL) or has_flag(room_of(g, ch.in_room), RoomFlag.AL):
-        ch.send("@mThe transmission only reaches those who are in the afterlife.@n\r\n")
+        if kind == _CALL:
+            if not reached:
+                ch.send("@mThe transmission didn't reach them.@n\r\n")
+        elif has_flag(room_of(g, ch.in_room), RoomFlag.RHELL) or has_flag(room_of(g, ch.in_room), RoomFlag.AL):
+            ch.send("@mThe transmission only reaches those who are in the afterlife.@n\r\n")
 
 
 # What each kind of scouter can't read without overloading
@@ -636,71 +656,75 @@ def _scouter_scan(g: GameWorld, ch: Character, obj: Object) -> None:
 _POINTED = act_msgs("", "$n points $s scouter at you.", "$n points $s scouter at $N.")
 
 
-@ported("do_scouter")
-def do_scouter(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdScouter(Command):
+    names = (Name("scouter", "scou"),)
+    min_position = POS_RESTING
 
-    if not ch.has_arms():
-        ch.send("You have no available arms!\r\n")
-        return
-    obj = ch.worn[WEAR_EYE]
-    if obj is None:
-        ch.send("You do not even have a scouter!")
-        return
-    if not arg:
-        ch.send("[Syntax] scouter < target | scan>\r\n")
-        return
-    ch.reveal_hiding(3)
-    if str_eq_nocase("scan", arg):
-        _scouter_scan(g, ch, obj)
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
-    if reject(vict, g, ch):
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    if vict.race is Race.ANDROID:
+        if not ch.has_arms():
+            ch.send("You have no available arms!\r\n")
+            return
+        obj = ch.worn[WEAR_EYE]
+        if obj is None:
+            ch.send("You do not even have a scouter!")
+            return
+        if not arg:
+            ch.send("[Syntax] scouter < target | scan>\r\n")
+            return
+        ch.reveal_hiding(3)
+        if str_eq_nocase("scan", arg):
+            _scouter_scan(g, ch, obj)
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
+        if reject(vict, g, ch):
+            return
+
+        if vict.race is Race.ANDROID:
+            act_triple(g, _POINTED, ch, None, vict)
+            _reading_top(g, ch)
+            _reading_error(g, ch, _READING_PL)
+            _reading_error(g, ch, _READING_KI)
+            _reading_error(g, ch, _READING_ST)
+            ch.send(_READING_EDGE)
+            _reading_error(g, ch, _READING_EXTRA)
+            ch.send(_READING_EDGE)
+            ch.send("@D`==================================|@n\r\n")
+            return
+        if _beyond_scouter(g, obj, vict):
+            act_triple(g, _POINTED, ch, None, vict)
+            perform_remove(g, ch, WEAR_EYE)
+            ch.send("Your scouter overloads and explodes!\r\n")
+            act(g, "$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
+            obj.extract()
+            save_char(g, ch)
+            return
+        percent = max(vict.current_stamina(), 1) / max(vict.maximum_stamina(), 1) * 100
         act_triple(g, _POINTED, ch, None, vict)
         _reading_top(g, ch)
-        _reading_error(g, ch, _READING_PL)
-        _reading_error(g, ch, _READING_KI)
-        _reading_error(g, ch, _READING_ST)
+        _reading_line(g, ch, _READING_PL, add_commas(vict.current_power_level()))
+        if not vict.is_npc():
+            _reading_line(g, ch, _READING_KI, add_commas(vict.charge))
+        else:
+            _reading_line(
+                g,
+                ch,
+                _READING_KI,
+                add_commas(vict.mobcharge * rand_number(g, ch.total_level() * 50, ch.total_level() * 200)),
+            )
+        tiredness = next((word for below, word in _STAMINAS if percent < below), "Energetic")
+        _reading_line(g, ch, _READING_ST, tiredness)
         ch.send(_READING_EDGE)
-        _reading_error(g, ch, _READING_EXTRA)
+        ch.send("{} ", _READING_EXTRA)
+        noticed = False
+        for aff, what in _NOTICED:
+            if not has_flag(vict, aff) if aff is not None else not has_flag(vict, PlayerFlag.SELFD):
+                continue
+            ch.send("{}@Y{:>21}@n@D|@n\n", "@D|@1             " if noticed else "", what)
+            noticed = True
+        if not noticed:
+            ch.send("@Y{:>21}@n@D|@n\n", "None Detected.")
         ch.send(_READING_EDGE)
         ch.send("@D`==================================|@n\r\n")
-        return
-    if _beyond_scouter(g, obj, vict):
-        act_triple(g, _POINTED, ch, None, vict)
-        perform_remove(g, ch, WEAR_EYE)
-        ch.send("Your scouter overloads and explodes!\r\n")
-        act(g, "$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
-        obj.extract()
-        save_char(g, ch)
-        return
-    percent = max(vict.current_stamina(), 1) / max(vict.maximum_stamina(), 1) * 100
-    act_triple(g, _POINTED, ch, None, vict)
-    _reading_top(g, ch)
-    _reading_line(g, ch, _READING_PL, add_commas(vict.current_power_level()))
-    if not vict.is_npc():
-        _reading_line(g, ch, _READING_KI, add_commas(vict.charge))
-    else:
-        _reading_line(
-            g,
-            ch,
-            _READING_KI,
-            add_commas(vict.mobcharge * rand_number(g, ch.total_level() * 50, ch.total_level() * 200)),
-        )
-    tiredness = next((word for below, word in _STAMINAS if percent < below), "Energetic")
-    _reading_line(g, ch, _READING_ST, tiredness)
-    ch.send(_READING_EDGE)
-    ch.send("{} ", _READING_EXTRA)
-    noticed = False
-    for aff, what in _NOTICED:
-        if not has_flag(vict, aff) if aff is not None else not has_flag(vict, PlayerFlag.SELFD):
-            continue
-        ch.send("{}@Y{:>21}@n@D|@n\n", "@D|@1             " if noticed else "", what)
-        noticed = True
-    if not noticed:
-        ch.send("@Y{:>21}@n@D|@n\n", "None Detected.")
-    ch.send(_READING_EDGE)
-    ch.send("@D`==================================|@n\r\n")

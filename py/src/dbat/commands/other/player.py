@@ -8,15 +8,12 @@ Dying on quitting while unconscious raises until fighting is ported (P5h)."""
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable
-from dataclasses import dataclass
+from typing import ClassVar
 
 from dbat.commands.act_item import auction_seller, stop_auction
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
-from dbat.commands.legacy import name_of
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
     ADMLVL_IMMORT,
@@ -26,60 +23,13 @@ from dbat.consts import (
     BUG_FILE,
     IDEA_FILE,
     LOG_BRF,
-    LOG_CMP,
     LOG_NRM,
     MAX_TITLE_LENGTH,
     POS_FIGHTING,
+    POS_RESTING,
+    POS_SITTING,
+    POS_SLEEPING,
     POS_STUNNED,
-    PREFERENCE_KI,
-    SCMD_AFK,
-    SCMD_AUTOASSIST,
-    SCMD_AUTOEXIT,
-    SCMD_AUTOGOLD,
-    SCMD_AUTOLOOT,
-    SCMD_AUTOMEM,
-    SCMD_AUTOSAC,
-    SCMD_AUTOSPLIT,
-    SCMD_BRIEF,
-    SCMD_BUG,
-    SCMD_BUILDWALK,
-    SCMD_CARVE,
-    SCMD_CLS,
-    SCMD_COMPACT,
-    SCMD_DEAF,
-    SCMD_GHEALTH,
-    SCMD_HIDE,
-    SCMD_HINTS,
-    SCMD_HOLYLIGHT,
-    SCMD_IDEA,
-    SCMD_IHEALTH,
-    SCMD_INSTRUCT,
-    SCMD_LKEEP,
-    SCMD_NMWARN,
-    SCMD_NOAUCTION,
-    SCMD_NOCOMPRESS,
-    SCMD_NODEC,
-    SCMD_NOEQSEE,
-    SCMD_NOGIVE,
-    SCMD_NOGOSSIP,
-    SCMD_NOGRATZ,
-    SCMD_NOHASSLE,
-    SCMD_NOMUSIC,
-    SCMD_NOPARRY,
-    SCMD_NOREPEAT,
-    SCMD_NOSUMMON,
-    SCMD_NOTELL,
-    SCMD_NOWIZ,
-    SCMD_QUEST,
-    SCMD_QUIT,
-    SCMD_ROOMFLAGS,
-    SCMD_SLOWNS,
-    SCMD_SNEAK,
-    SCMD_TEST,
-    SCMD_TRACK,
-    SCMD_TYPO,
-    SCMD_VIEWORDER,
-    SCMD_WHOHIDE,
     TYPO_FILE,
     AffFlag,
     FindFlag,
@@ -88,7 +38,6 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
-from dbat.db.etc.mail_file import has_mail
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
@@ -106,18 +55,17 @@ from dbat.io.writer import append_file
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.races import Race
-from dbat.skills import Skill, Spell
+from dbat.skills import Spell
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.fight import die
-from dbat.systems.guild import list_skills, slot_count
+from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
-from dbat.util.log import mud_log, mudlog
-from dbat.util.rng import rand_number
+from dbat.util.log import mudlog
 from dbat.util.stringutils import (
     add_commas,
     asctime_text,
@@ -130,35 +78,40 @@ from dbat.util.stringutils import (
 from dbat.vnum import opt_ge, opt_gt, opt_le, opt_lt, raw_or_none
 
 __all__ = [
-    "do_display",
-    "do_file",
-    "do_gen_tog",
-    "do_gen_write",
-    "do_group",
-    "do_not_here",
-    "do_practice",
-    "do_quit",
-    "do_save",
-    "do_skills",
-    "do_spar",
-    "do_split",
-    "do_title",
-    "do_ungroup",
-    "do_visible",
+    "CmdBug",
+    "CmdDisplay",
+    "CmdFile",
+    "CmdGroup",
+    "CmdPractice",
+    "CmdQuit",
+    "CmdReport",
+    "CmdSave",
+    "CmdSkills",
+    "CmdSpar",
+    "CmdSplit",
+    "CmdTitle",
+    "CmdTypo",
+    "CmdUngroup",
+    "CmdVisible",
+    "Report",
 ]
 
 
-@ported("do_spar")
-def do_spar(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    if has_flag(ch, PlayerFlag.SPAR):
-        act(g, "@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
-        act(g, "@C$n@w ceases $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
-    else:
-        act(g, "@wYou move into your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
-        act(g, "@C$n@w moves into $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
-    toggle_flag(ch, PlayerFlag.SPAR)
+class CmdSpar(Command):
+    names = (Name("spar", "spa"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            return
+        if has_flag(ch, PlayerFlag.SPAR):
+            act(g, "@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
+            act(g, "@C$n@w ceases $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
+        else:
+            act(g, "@wYou move into your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
+            act(g, "@C$n@w moves into $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
+        toggle_flag(ch, PlayerFlag.SPAR)
 
 
 def _cannot_quit(g: GameWorld, ch: Character) -> str:
@@ -189,105 +142,114 @@ def _remember_load_room(g: GameWorld, ch: Character) -> None:
         ch.load_room = room
 
 
-@ported("do_quit")
-def do_quit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc() or ch.desc is None:
-        return
-    why = _cannot_quit(g, ch)
-    if why:
-        ch.send(why)
-        return
-    mind = ch.mindlink
-    if mind is not None and not ch.linker:
-        ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
-        if mind.in_room is not None:
-            look_at_room(g, mind.in_room, ch, 0)
-            ch.send("You get an impression of where this interference is originating from.\r\n")
-        return
-    if ch.in_room == room_vnum(2070):
-        ch.send("You can't quit here!\r\n")
-        return
-    if dball_count(g, ch):
-        ch.send("You can not quit while you have dragon balls! Place them somewhere first.")
-        return
+class CmdQuit(Command):
+    names = ("quit", "qui")  # qui takes the abbreviations: only the whole word quits
 
-    desc = nn(ch.desc)
-    if subcmd != SCMD_QUIT:
-        ch.send("You have to type quit--no less, to quit!\r\n")
-    elif ch.position == POS_FIGHTING:
-        ch.send("No way!  You're fighting for your life!\r\n")
-    elif ch.position < POS_STUNNED:
-        ch.send("You die before your time...\r\n")
-        die(g, ch, None)
-    else:
-        act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
-        mudlog(
-            g,
-            LOG_NRM,
-            max(ADMLVL_IMMORT, ch.invis_level),
-            True,
-            "{} has quit the game.",
-            ch.display_name(),
-        )
-        ch.send("Goodbye, friend.. Come back soon!\r\n")
-        if ch.follower_ids or ch.master is not None:
-            ch.drop_followers()
-        if ch is auction_seller(g):
-            stop_auction(g, AUC_QUIT_CANCEL, None)
-        # If someone is quitting in their house, let them load back here. (The past was refused above.)
-        _remember_load_room(g, ch)
-        Crash_rentsave(g, ch, 0)
-        ch.extract()  # Char is saved before extracting.
-    # Remove any snoopers
-    if desc.snoop_by is not None:
-        write_to_output(g, desc.snoop_by, "Your victim is no longer among us.\r\n")
-        desc.snoop_by.snooping = None
-        desc.snoop_by = None
-
-
-@ported("do_save")
-def do_save(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc() or ch.desc is None:
-        return
-    # Only tell the char we're saving if they actually typed "save"
-    if cmd:
-        ch.send("Saving.\r\n")
-        # This prevents item duplication by two PC's using coordinated saves (or one PC with a house) and system
-        # crashes. Note that houses are still automatically saved without this enabled. This code assumes that guest
-        # immortals aren't trustworthy.
-        if g.config_info.csd.auto_save and ch.admlevel < 1:
-            write_aliases(g, ch)
-            save_char(g, ch)
-            Crash_crashsave(g, ch)
-            _remember_load_room(g, ch)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc() or ch.desc is None:
             return
-    write_aliases(g, ch)
-    _remember_load_room(g, ch)
-    save_char(g, ch)
-    Crash_crashsave(g, ch)
+        why = _cannot_quit(g, ch)
+        if why:
+            ch.send(why)
+            return
+        mind = ch.mindlink
+        if mind is not None and not ch.linker:
+            ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
+            if mind.in_room is not None:
+                look_at_room(g, mind.in_room, ch, 0)
+                ch.send("You get an impression of where this interference is originating from.\r\n")
+            return
+        if ch.in_room == room_vnum(2070):
+            ch.send("You can't quit here!\r\n")
+            return
+        if dball_count(g, ch):
+            ch.send("You can not quit while you have dragon balls! Place them somewhere first.")
+            return
+
+        desc = nn(ch.desc)
+        if self.name != self.key():
+            ch.send("You have to type quit--no less, to quit!\r\n")
+        elif ch.position == POS_FIGHTING:
+            ch.send("No way!  You're fighting for your life!\r\n")
+        elif ch.position < POS_STUNNED:
+            ch.send("You die before your time...\r\n")
+            die(g, ch, None)
+        else:
+            act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
+            mudlog(
+                g,
+                LOG_NRM,
+                max(ADMLVL_IMMORT, ch.invis_level),
+                True,
+                "{} has quit the game.",
+                ch.display_name(),
+            )
+            ch.send("Goodbye, friend.. Come back soon!\r\n")
+            if ch.follower_ids or ch.master is not None:
+                ch.drop_followers()
+            if ch is auction_seller(g):
+                stop_auction(g, AUC_QUIT_CANCEL, None)
+            # If someone is quitting in their house, let them load back here. (The past was refused above.)
+            _remember_load_room(g, ch)
+            Crash_rentsave(g, ch, 0)
+            ch.extract()  # Char is saved before extracting.
+        # Remove any snoopers
+        if desc.snoop_by is not None:
+            write_to_output(g, desc.snoop_by, "Your victim is no longer among us.\r\n")
+            desc.snoop_by.snooping = None
+            desc.snoop_by = None
 
 
-@ported("do_not_here")
-def do_not_here(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """generic function for commands which are normally overridden by special procedures - i.e., shop commands, mail
-    commands, etc."""
-    ch.send("Sorry, but you cannot do that here!\r\n")
+class CmdSave(Command):
+    names = (Name("save", "sav"),)
+    min_position = POS_SLEEPING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc() or ch.desc is None:
+            return
+        # Only tell the char we're saving if they actually typed "save"
+        if self.match is not None:
+            ch.send("Saving.\r\n")
+            # This prevents item duplication by two PC's using coordinated saves (or one PC with a house) and system
+            # crashes. Note that houses are still automatically saved without this enabled. This code assumes that guest
+            # immortals aren't trustworthy.
+            if g.config_info.csd.auto_save and ch.admlevel < 1:
+                write_aliases(g, ch)
+                save_char(g, ch)
+                Crash_crashsave(g, ch)
+                _remember_load_room(g, ch)
+                return
+        write_aliases(g, ch)
+        _remember_load_room(g, ch)
+        save_char(g, ch)
+        Crash_crashsave(g, ch)
 
 
-@ported("do_practice")
-def do_practice(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    if arg:
-        ch.send("You can only practice skills with your trainer.\r\n")
-    else:
-        ch.send("Use the skills command unless you are at your trainer.\r\n")
+class CmdPractice(Command):
+    names = (Name("practice", "pra"),)
+    min_position = POS_RESTING
+    min_level = 1
+
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        arg, _ = take_arg(argument)
+        if arg:
+            ch.send("You can only practice skills with your trainer.\r\n")
+        else:
+            ch.send("Use the skills command unless you are at your trainer.\r\n")
 
 
-@ported("do_skills")
-def do_skills(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    if not ch.is_npc():
-        list_skills(g, ch, arg)
+class CmdSkills(Command):
+    names = ("skills",)
+    min_position = POS_SLEEPING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        if not ch.is_npc():
+            list_skills(g, ch, arg)
 
 
 def _appear(g: GameWorld, ch: Character) -> None:
@@ -301,31 +263,40 @@ def _appear(g: GameWorld, ch: Character) -> None:
     act(g, "$n slowly fades into existence.", False, ch, None, None, act_target(act_to.room))
 
 
-@ported("do_visible")
-def do_visible(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.admlevel:
-        ch.invis_level = 0  # perform_immort_vis()
-    elif has_flag(ch, AffFlag.INVISIBLE):
-        _appear(g, ch)
-        ch.send("You break the spell of invisibility.\r\n")
-    else:
-        ch.send("You are already visible.\r\n")
+class CmdVisible(Command):
+    names = (Name("visible", "vis"),)
+    min_position = POS_RESTING
+    min_level = 1
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.admlevel:
+            ch.invis_level = 0  # perform_immort_vis()
+        elif has_flag(ch, AffFlag.INVISIBLE):
+            _appear(g, ch)
+            ch.send("You break the spell of invisibility.\r\n")
+        else:
+            ch.send("You are already visible.\r\n")
 
 
-@ported("do_title")
-def do_title(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    text = delete_doubledollar(skip_spaces(argument))
-    if ch.is_npc():
-        ch.send("Your title is fine... go away.\r\n")
-    elif has_flag(ch, PlayerFlag.NOTITLE):
-        ch.send("You can't title yourself -- you shouldn't have abused it!\r\n")
-    elif "(" in text or ")" in text:
-        ch.send("Titles can't contain the ( or ) characters.\r\n")
-    elif len(text) > MAX_TITLE_LENGTH:
-        ch.send("Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
-    else:
-        set_title(g, ch, until_nul(text))
-        ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
+class CmdTitle(Command):
+    names = ("title",)
+    priority = 10
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        text = delete_doubledollar(skip_spaces(argument))
+        if ch.is_npc():
+            ch.send("Your title is fine... go away.\r\n")
+        elif has_flag(ch, PlayerFlag.NOTITLE):
+            ch.send("You can't title yourself -- you shouldn't have abused it!\r\n")
+        elif "(" in text or ")" in text:
+            ch.send("Titles can't contain the ( or ) characters.\r\n")
+        elif len(text) > MAX_TITLE_LENGTH:
+            ch.send("Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
+        else:
+            set_title(g, ch, until_nul(text))
+            ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
 
 
 def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
@@ -404,138 +375,153 @@ def _print_group(g: GameWorld, ch: Character) -> None:
     ch.send("@D----------------@n\r\n")
 
 
-@ported("do_group")
-def do_group(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, _ = take_arg(argument)
+class CmdGroup(Command):
+    names = (Name("group", "gro"),)
+    priority = 20
+    min_position = POS_RESTING
+    min_level = 1
 
-    if ch.bonuses[BONUS_LONER] > 0:
-        ch.send("You can not group as you prefer to be alone.\r\n")
-        return
-    if not buf:
-        _print_group(g, ch)
-        return
-    if ch.master is not None:
-        act(
-            g,
-            "You cannot enroll group members without being head of a group.",
-            False,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        return
-    if str_eq_nocase(buf, "all"):
-        _perform_group(g, ch, ch)
-        found = 0
-        for foll in ch.followers:
-            found += _perform_group(g, ch, foll)
-        if not found:
-            ch.send("Everyone following you is already in your group.\r\n")
-        return
-    vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
-    if vict is None:
-        ch.send(g.config_info.play.NOPERSON)
-    elif vict.master is not ch and vict is not ch:
-        act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
-    elif has_flag(vict, AffFlag.GROUP):
-        _kicked_out(g, ch, vict)
-        set_flag(vict, AffFlag.GROUP, False)
-    else:
-        if not has_flag(ch, AffFlag.GROUP):
-            ch.send("You form a group, with you as leader.\r\n")
-            set_flag(ch, AffFlag.GROUP, True)
-        _perform_group(g, ch, vict)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, _ = take_arg(argument)
 
-
-@ported("do_ungroup")
-def do_ungroup(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, _ = take_arg(argument)
-
-    if not buf:
-        if ch.master is not None or not has_flag(ch, AffFlag.GROUP):
-            ch.send("But you lead no group!\r\n")
+        if ch.bonuses[BONUS_LONER] > 0:
+            ch.send("You can not group as you prefer to be alone.\r\n")
             return
-        for fol in ch.followers:
-            if not has_flag(fol, AffFlag.GROUP):
-                continue
-            set_flag(fol, AffFlag.GROUP, False)
-            act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
-            fol.combatexpertise = 0
-            if not has_flag(fol, AffFlag.CHARM):
-                fol.stop_following()
-        set_flag(ch, AffFlag.GROUP, False)
-        ch.combatexpertise = 0
-        ch.send("You disband the group.\r\n")
-        return
-    tch = find_char(g, ch, search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
-    if reject(tch, g, ch):
-        return
-    if tch.master is not ch:
-        ch.send("That person is not following you!\r\n")
-        return
-    if not has_flag(tch, AffFlag.GROUP):
-        ch.send("That person isn't in your group.\r\n")
-        return
-    set_flag(tch, AffFlag.GROUP, False)
-    tch.combatexpertise = 0
-    _kicked_out(g, ch, tch)
-    if not has_flag(tch, AffFlag.CHARM):
-        tch.stop_following()
+        if not buf:
+            _print_group(g, ch)
+            return
+        if ch.master is not None:
+            act(
+                g,
+                "You cannot enroll group members without being head of a group.",
+                False,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            return
+        if str_eq_nocase(buf, "all"):
+            _perform_group(g, ch, ch)
+            found = 0
+            for foll in ch.followers:
+                found += _perform_group(g, ch, foll)
+            if not found:
+                ch.send("Everyone following you is already in your group.\r\n")
+            return
+        vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
+        if vict is None:
+            ch.send(g.config_info.play.NOPERSON)
+        elif vict.master is not ch and vict is not ch:
+            act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
+        elif has_flag(vict, AffFlag.GROUP):
+            _kicked_out(g, ch, vict)
+            set_flag(vict, AffFlag.GROUP, False)
+        else:
+            if not has_flag(ch, AffFlag.GROUP):
+                ch.send("You form a group, with you as leader.\r\n")
+                set_flag(ch, AffFlag.GROUP, True)
+            _perform_group(g, ch, vict)
 
 
-@ported("do_split")
-def do_split(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    buf, _ = take_arg(argument)
-    if not is_number(buf):
-        ch.send("How much zenni do you wish to split with your group?\r\n")
-        return
-    amount = parse_int(buf)
-    if amount <= 0:
-        ch.send("Sorry, you can't do that.\r\n")
-        return
-    if amount > ch.gold:
-        ch.send("You don't seem to have that much gold to split.\r\n")
-        return
-    ch.gold = ch.gold - amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
+class CmdUngroup(Command):
+    names = ("ungroup",)
 
-    # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the leader)
-    k = ch.master or ch
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, _ = take_arg(argument)
 
-    def shares_here(fol: Character) -> bool:
-        return has_flag(fol, AffFlag.GROUP) and not fol.is_npc() and fol is not ch and fol.in_room == ch.in_room
+        if not buf:
+            if ch.master is not None or not has_flag(ch, AffFlag.GROUP):
+                ch.send("But you lead no group!\r\n")
+                return
+            for fol in ch.followers:
+                if not has_flag(fol, AffFlag.GROUP):
+                    continue
+                set_flag(fol, AffFlag.GROUP, False)
+                act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
+                fol.combatexpertise = 0
+                if not has_flag(fol, AffFlag.CHARM):
+                    fol.stop_following()
+            set_flag(ch, AffFlag.GROUP, False)
+            ch.combatexpertise = 0
+            ch.send("You disband the group.\r\n")
+            return
+        tch = find_char(g, ch, search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
+        if reject(tch, g, ch):
+            return
+        if tch.master is not ch:
+            ch.send("That person is not following you!\r\n")
+            return
+        if not has_flag(tch, AffFlag.GROUP):
+            ch.send("That person isn't in your group.\r\n")
+            return
+        set_flag(tch, AffFlag.GROUP, False)
+        tch.combatexpertise = 0
+        _kicked_out(g, ch, tch)
+        if not has_flag(tch, AffFlag.CHARM):
+            tch.stop_following()
 
-    num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
-        1 for fol in k.followers if shares_here(fol)
-    )
-    if num <= 0 or not has_flag(ch, AffFlag.GROUP):
-        ch.send("With whom do you wish to share your gold?\r\n")
-        return
-    share, rest = amount // num, amount % num
-    ch.gold = ch.gold + share
 
-    msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", ch.display_name(), amount, share)
-    if rest:
-        msg += str_format(
-            "{:d} zenni {} not splitable, so {} keeps the money.\r\n",
-            rest,
-            "was" if rest == 1 else "were",
-            ch.display_name(),
+class CmdSplit(Command):
+    names = ("split",)
+    min_position = POS_SITTING
+    min_level = 1
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        if ch.is_npc():
+            return
+        buf, _ = take_arg(argument)
+        if not is_number(buf):
+            ch.send("How much zenni do you wish to split with your group?\r\n")
+            return
+        amount = parse_int(buf)
+        if amount <= 0:
+            ch.send("Sorry, you can't do that.\r\n")
+            return
+        if amount > ch.gold:
+            ch.send("You don't seem to have that much gold to split.\r\n")
+            return
+        ch.gold = ch.gold - amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
+
+        # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the leader)
+        k = ch.master or ch
+
+        def shares_here(fol: Character) -> bool:
+            return has_flag(fol, AffFlag.GROUP) and not fol.is_npc() and fol is not ch and fol.in_room == ch.in_room
+
+        num = (1 if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room else 0) + sum(
+            1 for fol in k.followers if shares_here(fol)
         )
-    if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not k.is_npc() and k is not ch:
-        k.gold = k.gold + share
-        k.send("{}", msg)
-    for foll in k.followers:
-        if not shares_here(foll):
-            continue
-        foll.gold = foll.gold + share
-        foll.send("{}", msg)
-    ch.send("You split {:d} zenni among {:d} members -- {:d} zenni each.\r\n", amount, num, share)
-    if rest:
-        ch.send("{:d} zenni {} not splitable, so you keep the money.\r\n", rest, "was" if rest == 1 else "were")
-        ch.gold = ch.gold + rest
+        if num <= 0 or not has_flag(ch, AffFlag.GROUP):
+            ch.send("With whom do you wish to share your gold?\r\n")
+            return
+        share, rest = amount // num, amount % num
+        ch.gold = ch.gold + share
+
+        msg = str_format("{} splits {:d} zenni; you receive {:d}.\r\n", ch.display_name(), amount, share)
+        if rest:
+            msg += str_format(
+                "{:d} zenni {} not splitable, so {} keeps the money.\r\n",
+                rest,
+                "was" if rest == 1 else "were",
+                ch.display_name(),
+            )
+        if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not k.is_npc() and k is not ch:
+            k.gold = k.gold + share
+            k.send("{}", msg)
+        for foll in k.followers:
+            if not shares_here(foll):
+                continue
+            foll.gold = foll.gold + share
+            foll.send("{}", msg)
+        ch.send("You split {:d} zenni among {:d} members -- {:d} zenni each.\r\n", amount, num, share)
+        if rest:
+            ch.send("{:d} zenni {} not splitable, so you keep the money.\r\n", rest, "was" if rest == 1 else "were")
+            ch.gold = ch.gold + rest
 
 
 # What each letter of prompt shows, in the order all/on and none/off set them
@@ -553,387 +539,87 @@ _PROMPT_PARTS: tuple[tuple[str, PrefFlag], ...] = (
 )
 
 
-@ported("do_display")
-def do_display(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        ch.send("Mosters don't need displays.  Go away.\r\n")
-        return
-    argument = skip_spaces(argument)
-    if not argument:
-        ch.send("Usage: prompt { P | K | T | S | F | H | G | L | C | M | all/on | none/off }\r\n")
-        return
-    all_ = str_eq_nocase(argument, "on") or str_eq_nocase(argument, "all")
-    if all_ or str_eq_nocase(argument, "off") or str_eq_nocase(argument, "none"):
-        for _, flag in _PROMPT_PARTS:
-            set_flag(ch, flag, all_)
-    else:
-        for c in argument:
-            flag = next((f for letter, f in _PROMPT_PARTS if letter == lower(c)), None)
-            if flag is None:
-                ch.send("Usage: prompt { P | K | T | S | F | H | G | L | all/on | none/off }\r\n")
-                return
-            if flag == PrefFlag.FURY and ch.race is not Race.HALFBREED:
-                ch.send("Only halfbreeds use fury.\r\n")
-            toggle_flag(ch, flag)
-    ch.send(g.config_info.play.OK)
+class CmdDisplay(Command):
+    names = (Name("display", "disp"), Name("prompt", "pro"))
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            ch.send("Mosters don't need displays.  Go away.\r\n")
+            return
+        argument = skip_spaces(argument)
+        if not argument:
+            ch.send("Usage: prompt { P | K | T | S | F | H | G | L | C | M | all/on | none/off }\r\n")
+            return
+        all_ = str_eq_nocase(argument, "on") or str_eq_nocase(argument, "all")
+        if all_ or str_eq_nocase(argument, "off") or str_eq_nocase(argument, "none"):
+            for _, flag in _PROMPT_PARTS:
+                set_flag(ch, flag, all_)
+        else:
+            for c in argument:
+                flag = next((f for letter, f in _PROMPT_PARTS if letter == lower(c)), None)
+                if flag is None:
+                    ch.send("Usage: prompt { P | K | T | S | F | H | G | L | all/on | none/off }\r\n")
+                    return
+                if flag == PrefFlag.FURY and ch.race is not Race.HALFBREED:
+                    ch.send("Only halfbreeds use fury.\r\n")
+                toggle_flag(ch, flag)
+        ch.send(g.config_info.play.OK)
 
 
-# Where bug, typo and idea (report) are filed
-_FILED_IN = {SCMD_BUG: BUG_FILE, SCMD_TYPO: TYPO_FILE, SCMD_IDEA: IDEA_FILE}
+class Report(Command):
+    """Files a bug, typo or idea (report) in its file."""
+
+    filename: ClassVar[str]
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        tmp = asctime_text(game_now(g))
+        if ch.is_npc():
+            ch.send("Monsters can't have ideas - Go away.\r\n")
+            return
+        text = delete_doubledollar(skip_spaces(argument))
+        if not text:
+            ch.send("That must be a mistake...\r\n")
+            return
+        send_to_imm(g, str_format("[A new {} has been filed by: {}]\r\n", self.name, ch.display_name()))
+
+        try:
+            size = file_size(self.filename)
+        except OSError as e:
+            print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
+            return
+        if size >= g.config_info.operation.max_filesize:
+            ch.send("Sorry, the file is full right now.. try again later.\r\n")
+            return
+        entry = str_format(
+            "@D[@WUser: @c{:<10}@D] [@WChar: @C{:<10}@D] [@WRoom: @G{:<4d}@D] [@WDate: @Y{:>6.6}@D]@b \n-----------@w\n{}\n@D-------------------------------@n\n",
+            ch.account_name(),
+            ch.display_name(),
+            raw_or_none(ch.in_room),
+            tmp[4:],
+            text,
+        )
+        if not append_file(self.filename, entry):
+            print("SYSERR: do_gen_write", file=sys.stderr)
+            ch.send("Could not open the file.  Sorry.\r\n")
+            return
+        ch.send("Okay.  Thanks!\r\n")
 
 
-@ported("do_gen_write")
-def do_gen_write(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    filename = _FILED_IN.get(subcmd)
-    if filename is None:
-        return
-    tmp = asctime_text(game_now(g))
-    if ch.is_npc():
-        ch.send("Monsters can't have ideas - Go away.\r\n")
-        return
-    text = delete_doubledollar(skip_spaces(argument))
-    if not text:
-        ch.send("That must be a mistake...\r\n")
-        return
-    send_to_imm(g, str_format("[A new {} has been filed by: {}]\r\n", name_of(cmd), ch.display_name()))
-
-    try:
-        size = file_size(filename)
-    except OSError as e:
-        print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
-        return
-    if size >= g.config_info.operation.max_filesize:
-        ch.send("Sorry, the file is full right now.. try again later.\r\n")
-        return
-    entry = str_format(
-        "@D[@WUser: @c{:<10}@D] [@WChar: @C{:<10}@D] [@WRoom: @G{:<4d}@D] [@WDate: @Y{:>6.6}@D]@b \n-----------@w\n{}\n@D-------------------------------@n\n",
-        ch.account_name(),
-        ch.display_name(),
-        raw_or_none(ch.in_room),
-        tmp[4:],
-        text,
-    )
-    if not append_file(filename, entry):
-        print("SYSERR: do_gen_write", file=sys.stderr)
-        ch.send("Could not open the file.  Sorry.\r\n")
-        return
-    ch.send("Okay.  Thanks!\r\n")
+class CmdBug(Report):
+    names = ("bug",)
+    filename = BUG_FILE
 
 
-@dataclass(frozen=True, slots=True)
-class _gen_toggle:
-    """A toggle flips one flag and reports the new state. `before` may refuse (it sends why and returns True); `after`
-    adds to what was said."""
-
-    subcmd: int
-    flip: Callable[[GameWorld, Character], bool] | None
-    off: str
-    on: str
-    before: Callable[[GameWorld, Character], bool] | None = None
-    after: Callable[[GameWorld, Character], None] | None = None
+class CmdTypo(Report):
+    names = ("typo",)
+    filename = TYPO_FILE
 
 
-def _prf(flag: PrefFlag) -> Callable[[GameWorld, Character], bool]:
-    return lambda g, ch: toggle_flag(ch, flag)
-
-
-def _aff(flag: AffFlag) -> Callable[[GameWorld, Character], bool]:
-    return lambda g, ch: toggle_flag(ch, flag)
-
-
-def _slow_nameserver(g: GameWorld, ch: Character) -> bool:
-    op = g.config_info.operation
-    op.nameserver_is_slow = not op.nameserver_is_slow
-    return op.nameserver_is_slow
-
-
-def _track_doors(g: GameWorld, ch: Character) -> bool:
-    play = g.config_info.play
-    play.track_through_doors = not play.track_through_doors
-    return play.track_through_doors
-
-
-def _afk_announce(g: GameWorld, ch: Character) -> None:
-    if has_flag(ch, PrefFlag.AFK):
-        act(g, "$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
-        return
-    act(g, "$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
-    if has_mail(g, ch.idnum):
-        ch.send("You have mail waiting.\r\n")
-
-
-def _immortals_only(g: GameWorld, ch: Character) -> bool:
-    if ch.admlevel >= ADMLVL_IMMORT:
-        return False
-    ch.send("Immortals only, sorry.\r\n")
-    return True
-
-
-def _buildwalk_log(g: GameWorld, ch: Character) -> None:
-    mudlog(
-        g,
-        LOG_CMP,
-        ch.total_level(),
-        True,
-        "OLC: {} turned buildwalk {}. Allowed zone {:d}",
-        ch.display_name(),
-        "on" if has_flag(ch, PrefFlag.BUILDWALK) else "off",
-        raw_or_none(ch.olc_zone),
-    )
-
-
-def _cannot_hide(g: GameWorld, ch: Character) -> bool:
-    ki_user = ch.preference == PREFERENCE_KI
-    if (
-        (ch.charge > 0 and not ki_user)
-        or (ch.charge > ch.maximum_ki() * 0.1 and ki_user)
-        or has_flag(ch, PlayerFlag.POWERUP)
-        or has_flag(ch, AffFlag.FLYING)
-    ):
-        ch.send("You stand out too much to hide right now!\r\n")
-        return True
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return True
-    if ch.skill(Skill.HIDE):
-        return False
-    if slot_count(ch) + 1 > ch.skill_slots:
-        ch.send("@RYou need more skill slots in order to learn this skill.@n\r\n")
-        return True
-    ch.send("@GYou learn the very minimal basics to hiding.@n\r\n")
-    ch.set_skill_base(Skill.HIDE, rand_number(g, 1, 5))
-    return False
-
-
-def _compression_disabled(g: GameWorld, ch: Character) -> bool:
-    if g.config_info.play.enable_compression:
-        return False
-    ch.send("Sorry, compression is globally disabled.\r\n")
-    return True
-
-
-def _test_mode(g: GameWorld, ch: Character) -> bool:
-    """Testing mode reports itself, so it never reaches the table's messages."""
-    if ch.admlevel < 1:
-        ch.send("You are not an immortal.\r\n")
-        return True
-    toggle_flag(ch, PrefFlag.TEST)
-    ch.send("Okay. Testing is now: {}\r\n", "On" if has_flag(ch, PrefFlag.TEST) else "Off")
-    if has_flag(ch, PrefFlag.TEST):
-        ch.send("Make sure to remove nohassle as well.\r\n")
-    return True
-
-
-_GEN_TOGGLES = (
-    _gen_toggle(
-        SCMD_NOSUMMON,
-        _prf(PrefFlag.SUMMONABLE),
-        "You are now safe from summoning by other players.\r\n",
-        "You may now be summoned by other players.\r\n",
-    ),
-    _gen_toggle(SCMD_NOHASSLE, _prf(PrefFlag.NOHASSLE), "Nohassle disabled.\r\n", "Nohassle enabled.\r\n"),
-    _gen_toggle(SCMD_BRIEF, _prf(PrefFlag.BRIEF), "Brief mode off.\r\n", "Brief mode on.\r\n"),
-    _gen_toggle(SCMD_COMPACT, _prf(PrefFlag.COMPACT), "Compact mode off.\r\n", "Compact mode on.\r\n"),
-    _gen_toggle(SCMD_NOTELL, _prf(PrefFlag.NOTELL), "You can now hear tells.\r\n", "You are now deaf to tells.\r\n"),
-    _gen_toggle(
-        SCMD_NOAUCTION, _prf(PrefFlag.NOAUCT), "You can now hear newbie.\r\n", "You are now deaf to newbie.\r\n"
-    ),
-    _gen_toggle(SCMD_DEAF, _prf(PrefFlag.DEAF), "You can now hear shouts.\r\n", "You are now deaf to shouts.\r\n"),
-    _gen_toggle(SCMD_NOGOSSIP, _prf(PrefFlag.NOGOSS), "You can now hear ooc.\r\n", "You are now deaf to ooc.\r\n"),
-    _gen_toggle(
-        SCMD_NOGRATZ,
-        _prf(PrefFlag.NOGRATZ),
-        "You can now hear the congratulation messages.\r\n",
-        "You are now deaf to the congratulation messages.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOWIZ,
-        _prf(PrefFlag.NOWIZ),
-        "You can now hear the Wiz-channel.\r\n",
-        "You are now deaf to the Wiz-channel.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_QUEST,
-        _prf(PrefFlag.QUEST),
-        "You are no longer part of the Quest.\r\n",
-        "Okay, you are part of the Quest!\r\n",
-    ),
-    _gen_toggle(
-        SCMD_ROOMFLAGS,
-        _prf(PrefFlag.ROOMFLAGS),
-        "You will no longer see the room flags.\r\n",
-        "You will now see the room flags.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOREPEAT,
-        _prf(PrefFlag.NOREPEAT),
-        "You will now have your communication repeated.\r\n",
-        "You will no longer have your communication repeated.\r\n",
-    ),
-    _gen_toggle(SCMD_HOLYLIGHT, _prf(PrefFlag.HOLYLIGHT), "HolyLight mode off.\r\n", "HolyLight mode on.\r\n"),
-    _gen_toggle(
-        SCMD_SLOWNS,
-        _slow_nameserver,
-        "Nameserver_is_slow changed to NO; IP addresses will now be resolved.\r\n",
-        "Nameserver_is_slow changed to YES; sitenames will no longer be resolved.\r\n",
-    ),
-    _gen_toggle(SCMD_AUTOEXIT, _prf(PrefFlag.AUTOEXIT), "Autoexits disabled.\r\n", "Autoexits enabled.\r\n"),
-    _gen_toggle(
-        SCMD_TRACK, _track_doors, "Will no longer track through doors.\r\n", "Will now track through doors.\r\n"
-    ),
-    _gen_toggle(
-        SCMD_BUILDWALK,
-        _prf(PrefFlag.BUILDWALK),
-        "Buildwalk Off.\r\n",
-        "Buildwalk On.\r\n",
-        _immortals_only,
-        _buildwalk_log,
-    ),
-    _gen_toggle(
-        SCMD_AFK, _prf(PrefFlag.AFK), "AFK flag is now off.\r\n", "AFK flag is now on.\r\n", None, _afk_announce
-    ),
-    _gen_toggle(
-        SCMD_AUTOASSIST,
-        _prf(PrefFlag.AUTOASSIST),
-        "You will no longer Auto-Assist.\r\n",
-        "You will now Auto-Assist.\r\n",
-    ),
-    _gen_toggle(SCMD_AUTOLOOT, _prf(PrefFlag.AUTOLOOT), "Autoloot disabled.\r\n", "Autoloot enabled.\r\n"),
-    _gen_toggle(SCMD_AUTOGOLD, _prf(PrefFlag.AUTOGOLD), "Autogold disabled.\r\n", "Autogold enabled.\r\n"),
-    _gen_toggle(
-        SCMD_CLS, _prf(PrefFlag.CLS), "Will no longer clear screen in OLC.\r\n", "Will now clear screen in OLC.\r\n"
-    ),
-    _gen_toggle(SCMD_AUTOSPLIT, _prf(PrefFlag.AUTOSPLIT), "Autosplit disabled.\r\n", "Autosplit enabled.\r\n"),
-    _gen_toggle(SCMD_AUTOSAC, _prf(PrefFlag.AUTOSAC), "Autosac disabled.\r\n", "Autosac enabled.\r\n"),
-    _gen_toggle(
-        SCMD_SNEAK,
-        _aff(AffFlag.SNEAK),
-        "You will no longer attempt to be sneaky.\r\n",
-        "You will try to move as silently as you can.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_HIDE,
-        _aff(AffFlag.HIDE),
-        "You will no longer attempt to stay hidden.\r\n",
-        "You will try to stay hidden.\r\n",
-        _cannot_hide,
-    ),
-    _gen_toggle(
-        SCMD_AUTOMEM,
-        _prf(PrefFlag.AUTOMEM),
-        "You will no longer automatically memorize spells in your list.\r\n",
-        "You will automatically memorize spells in your list.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_VIEWORDER,
-        _prf(PrefFlag.VIEWORDER),
-        "Viewing newest board messages at top of list.\r\n",
-        "Viewing newest board messages at bottom of list.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOCOMPRESS,
-        _prf(PrefFlag.NOCOMPRESS),
-        "Compression will be used if your client supports it.\r\n",
-        "Compression will not be used even if your client supports it.\r\n",
-        _compression_disabled,
-    ),
-    _gen_toggle(SCMD_TEST, None, "", "", _test_mode),
-    _gen_toggle(
-        SCMD_WHOHIDE,
-        _prf(PrefFlag.HIDE),
-        "You are no longer hidden from view on the who list and public channels.\r\n",
-        "You are now hidden from view on the who list and public channels.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NMWARN,
-        _prf(PrefFlag.NMWARN),
-        "You will now be told that you have mail on prompt.\r\n",
-        "You will no longer be told that you have mail on prompt.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_HINTS,
-        _prf(PrefFlag.HINTS),
-        "You will no longer receive automatic hints.\r\n",
-        "You will now receive automatic hints.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NODEC,
-        _prf(PrefFlag.NODEC),
-        "Screen Reader Friendly Mode Deactivated.\r\n",
-        "Screen Reader Friendly Mode Activated..\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOEQSEE,
-        _prf(PrefFlag.NOEQSEE),
-        "You will now see equipment when looking at someone.\r\n",
-        "You will no longer see equipment when looking at someone.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOMUSIC,
-        _prf(PrefFlag.NOMUSIC),
-        "You will now listen to the music channel.\r\n",
-        "You will no longer listen to the music channel.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOPARRY,
-        _prf(PrefFlag.NOPARRY),
-        "You will now parry attacks.\r\n",
-        "You will no longer parry attacks.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_LKEEP,
-        _prf(PrefFlag.LKEEP),
-        "You will no longer keep cybernetic limbs with death.\r\n",
-        "You will now keep cybernetic limbs with death.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_CARVE,
-        _prf(PrefFlag.CARVE),
-        "You will no longer worry about acquiring steaks from animals.\r\n",
-        "You will now acquire steaks from animal if you can.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_NOGIVE,
-        _prf(PrefFlag.NOGIVE),
-        "You will now accept things being given to you.\r\n",
-        "You will no longer accept things being given to you.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_INSTRUCT,
-        _prf(PrefFlag.INSTRUCT),
-        "You will no longer instruct those you spar with.\r\n",
-        "You will now instruct those you spar with.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_GHEALTH,
-        _prf(PrefFlag.GHEALTH),
-        "You will no longer view group health.\r\n",
-        "You will now view group health.\r\n",
-    ),
-    _gen_toggle(
-        SCMD_IHEALTH,
-        _prf(PrefFlag.IHEALTH),
-        "You will no longer view item health.\r\n",
-        "You will now view item health.\r\n",
-    ),
-)
-assert all(t.subcmd == i for i, t in enumerate(_GEN_TOGGLES)), "_GEN_TOGGLES is indexed by subcmd"
-
-
-@ported("do_gen_tog")
-def do_gen_tog(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    if subcmd < 0 or subcmd >= len(_GEN_TOGGLES):
-        mud_log("SYSERR: Unknown subcmd {:d} in do_gen_toggle.", subcmd)
-        return
-    toggle = _GEN_TOGGLES[subcmd]
-    if toggle.before is not None and toggle.before(g, ch):
-        return
-    on = nn(toggle.flip)(g, ch)
-    if toggle.after is not None:
-        toggle.after(g, ch)
-    ch.send("{}", toggle.on if on else toggle.off)
+class CmdReport(Report):
+    names = (Name("report", "repor"),)
+    filename = IDEA_FILE
 
 
 # What file can show, to immortals of at least the level
@@ -957,51 +643,56 @@ _FILES: tuple[tuple[str, int, str], ...] = (
 )
 
 
-@ported("do_file")
-def do_file(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    argument = skip_spaces(argument)
-    if not argument:
-        buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"
-        for name, level, path in _FILES[1:]:  # quirk: listed by level, not admin level
-            if level <= ch.total_level():
-                buf += str_format("{:<15}{}\r\n", name, path)
-        ch.send(buf)
-        return
-    field_, rest = take_arg(argument)
-    value, rest = take_arg(rest)
+class CmdFile(Command):
+    names = (Name("file", "fi"),)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
 
-    f = next((row for row in _FILES if row[0].startswith(field_)), None)
-    if f is None:
-        ch.send("That is not a valid option!\r\n")
-        return
-    if ch.admlevel < f[1]:
-        ch.send("You are not godly enough to view that file!\r\n")
-        return
-    req_lines = parse_int(value) if value else 15  # default is the last 15 lines
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        argument = skip_spaces(argument)
+        if not argument:
+            buf = "USAGE: file <option> <num lines>\r\n\r\nFile options:\r\n"
+            for name, level, path in _FILES[1:]:  # quirk: listed by level, not admin level
+                if level <= ch.total_level():
+                    buf += str_format("{:<15}{}\r\n", name, path)
+            ch.send(buf)
+            return
+        field_, rest = take_arg(argument)
+        value, rest = take_arg(rest)
 
-    try:
-        req_file = text_reader.open(f[2])
-    except load_error:
-        mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "SYSERR: Error opening file {} using 'file' command.", f[2])
-        return
-    # Counted as the get_line() loop counted them: a line with no line end at the end of the file isn't (quirk)
-    start = req_file.here()
-    lines = line_cursor(req_file)
-    num_lines = 0
-    lines.next()
-    while not lines.eof:
-        num_lines += 1
+        f = next((row for row in _FILES if row[0].startswith(field_)), None)
+        if f is None:
+            ch.send("That is not a valid option!\r\n")
+            return
+        if ch.admlevel < f[1]:
+            ch.send("You are not godly enough to view that file!\r\n")
+            return
+        req_lines = parse_int(value) if value else 15  # default is the last 15 lines
+
+        try:
+            req_file = text_reader.open(f[2])
+        except load_error:
+            mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "SYSERR: Error opening file {} using 'file' command.", f[2])
+            return
+        # Counted as the get_line() loop counted them: a line with no line end at the end of the file isn't (quirk)
+        start = req_file.here()
+        lines = line_cursor(req_file)
+        num_lines = 0
         lines.next()
-    req_file.go_back(start)
-    req_lines = min(req_lines, num_lines, 5000)
+        while not lines.eof:
+            num_lines += 1
+            lines.next()
+        req_file.go_back(start)
+        req_lines = min(req_lines, num_lines, 5000)
 
-    buf = ""
-    cur_line = 0
-    again = line_cursor(req_file)
-    again.next()
-    while not again.eof:
-        cur_line += 1
-        if cur_line > num_lines - req_lines:
-            buf += str_format("{}\r\n", again.line)
+        buf = ""
+        cur_line = 0
+        again = line_cursor(req_file)
         again.next()
-    ch.send(buf)
+        while not again.eof:
+            cur_line += 1
+            if cur_line > num_lines - req_lines:
+                buf += str_format("{}\r\n", again.line)
+            again.next()
+        ch.send(buf)

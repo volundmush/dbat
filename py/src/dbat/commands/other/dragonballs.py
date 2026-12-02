@@ -8,13 +8,13 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     ADMLVL_GOD,
     CON_PLAYING,
     LOG_NRM,
+    POS_STANDING,
     PULSE_4SEC,
     SECT_INSIDE,
     SHADOW_DRAGON1_VNUM,
@@ -53,8 +53,8 @@ from dbat.util.rng import rand_number
 from dbat.vnum import mob_vnum, opt_le, raw_or_none
 
 __all__ = [
+    "CmdSummon",
     "dball_count",
-    "do_summon",
     "load_shadow_dragons",
     "shenron_hears",
     "wishSYS",
@@ -188,69 +188,73 @@ def _dragon_ball_index(g: GameWorld, obj: Object) -> int | None:
     return vnum.value - _FIRST_DRAGON_BALL.value
 
 
-@ported("do_summon")
-def do_summon(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
-        ch.send("@wYou can not summon Shenron when you are not on earth.@n\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.NOINSTANT) or has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
-        ch.send("You can not summon shenron in this protected area!\r\n")
-        return
-    if room_sect(g, ch.in_room) == SECT_INSIDE:
-        ch.send("Go outside to summon Shenron!\r\n")
-        return
-    # all seven, and none of them fakes
-    held = [False] * 7
-    for obj in ch.inventory:
-        ball = _dragon_ball_index(g, obj)
-        if ball is not None and not has_flag(obj, ExtraFlag.FORGED):
-            held[ball] = True
-    if not all(held):
-        ch.send("@wYou do not have all the dragon balls and can not summon the dragon!@n\r\n")
-        return
+class CmdSummon(Command):
+    names = (Name("summon", "summo"),)
+    min_position = POS_STANDING
 
-    ch.reveal_hiding(0)
-    act(
-        g,
-        "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise Eternal Dragon Shenron!@W'@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        g,
-        "@W$n places the dragon balls on the ground and with both hands outstretched towards them $e says '@CArise Eternal Dragon Shenron!@W'@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    g.SHENRON = True
-    g.DRAGONC = 300
-    g.DRAGONR = ch.in_room
-    send_to_imm(g, str_format("Shenron summoned to room: {:d}\r\n", raw_or_none(g.DRAGONR)))
-    zone = find_zone_by_thing(g, g.DRAGONR)
-    if zone is not None:
-        g.DRAGONZ = zone.number
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
+            ch.send("@wYou can not summon Shenron when you are not on earth.@n\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.NOINSTANT) or has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
+            ch.send("You can not summon shenron in this protected area!\r\n")
+            return
+        if room_sect(g, ch.in_room) == SECT_INSIDE:
+            ch.send("Go outside to summon Shenron!\r\n")
+            return
+        # all seven, and none of them fakes
+        held = [False] * 7
+        for obj in ch.inventory:
+            ball = _dragon_ball_index(g, obj)
+            if ball is not None and not has_flag(obj, ExtraFlag.FORGED):
+                held[ball] = True
+        if not all(held):
+            ch.send("@wYou do not have all the dragon balls and can not summon the dragon!@n\r\n")
+            return
 
-    # the first of each ball carried is used up; quirk: a fake can be used up in place of the real one
-    used = [False] * 7
-    for obj in ch.inventory:
-        ball = _dragon_ball_index(g, obj)
-        if ball is None or used[ball]:
-            continue
-        used[ball] = True
-        obj.leave()
-        obj.extract()
-    if mob_proto_of(g, mob_vnum(21)) is None:
-        send_to_imm(g, "Shenron doesn't exist!")
-        return
-    mob = nn(read_mobile(g, mob_vnum(21)))
-    char_to_room(g, mob, room_vnum(0))
-    g.EDRAGON_uid = mob.id
+        ch.reveal_hiding(0)
+        act(
+            g,
+            "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise Eternal Dragon Shenron!@W'@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@W$n places the dragon balls on the ground and with both hands outstretched towards them $e says '@CArise Eternal Dragon Shenron!@W'@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        g.SHENRON = True
+        g.DRAGONC = 300
+        g.DRAGONR = ch.in_room
+        send_to_imm(g, str_format("Shenron summoned to room: {:d}\r\n", raw_or_none(g.DRAGONR)))
+        zone = find_zone_by_thing(g, g.DRAGONR)
+        if zone is not None:
+            g.DRAGONZ = zone.number
+
+        # the first of each ball carried is used up; quirk: a fake can be used up in place of the real one
+        used = [False] * 7
+        for obj in ch.inventory:
+            ball = _dragon_ball_index(g, obj)
+            if ball is None or used[ball]:
+                continue
+            used[ball] = True
+            obj.leave()
+            obj.extract()
+        if mob_proto_of(g, mob_vnum(21)) is None:
+            send_to_imm(g, "Shenron doesn't exist!")
+            return
+        mob = nn(read_mobile(g, mob_vnum(21)))
+        char_to_room(g, mob, room_vnum(0))
+        g.EDRAGON_uid = mob.id
 
 
 def dball_count(g: GameWorld, ch: Character) -> bool:

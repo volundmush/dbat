@@ -11,8 +11,7 @@ import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.commands.misc.rpp import disp_rpp_store, handle_rpp_store, rpp_feature
 from dbat.consts import (
     BONUS_CLUMSY,
@@ -23,6 +22,8 @@ from dbat.consts import (
     BONUS_SLOW,
     BONUS_WIMP,
     CUSTOM_FILE,
+    POS_SLEEPING,
+    POS_STANDING,
     PULSE_2SEC,
     REQUEST_FILE,
     AffFlag,
@@ -55,7 +56,7 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import asctime_text, parse_int, str_eq_nocase
 lazy from dbat.olc.obj_edit import start_custom_order, start_restring
 
-__all__ = ["do_commune", "do_pose", "do_rpp", "do_think", "hint_system", "log_custom", "log_imm_action"]
+__all__ = ["CmdCommune", "CmdPose", "CmdRpp", "CmdThink", "hint_system", "log_custom", "log_imm_action"]
 
 
 def log_imm_action(g: GameWorld, text: str) -> None:
@@ -376,83 +377,93 @@ _REWARDS: tuple[_reward, ...] = (
 )
 
 
-@ported("do_rpp")
-def do_rpp(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdRpp(Command):
     """Let's Reward Those Roleplayers! - Iovan"""
-    arg, rest = take_word(argument)
-    arg2 = skip_spaces(rest)
 
-    if ch.is_npc():
-        return
+    names = ("rpp",)
+    min_position = POS_SLEEPING
 
-    if not arg:
-        _show_rewards(g, ch)
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_word(argument)
+        arg2 = skip_spaces(rest)
 
-    selection = parse_int(arg)
-    if selection <= 0 or selection > len(_REWARDS):
-        ch.send("You must choose a number from the menu. Enter the command again with no arguments for the menu.\r\n")
-        return
-    pay = _REWARDS[selection - 1](g, ch, arg2)
-    if pay > 0:
-        _pay_rpp(g, ch, pay)
+        if ch.is_npc():
+            return
+
+        if not arg:
+            _show_rewards(g, ch)
+            return
+
+        selection = parse_int(arg)
+        if selection <= 0 or selection > len(_REWARDS):
+            ch.send(
+                "You must choose a number from the menu. Enter the command again with no arguments for the menu.\r\n"
+            )
+            return
+        pay = _REWARDS[selection - 1](g, ch, arg2)
+        if pay > 0:
+            _pay_rpp(g, ch, pay)
 
 
-@ported("do_commune")
-def do_commune(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc() or not ch.knows_skill(Skill.COMMUNE):
-        return
-    if ch.current_stamina() >= ch.maximum_stamina():
-        ch.send("Your stamina is already at full.\r\n")
-        return
-    prob, perc = ch.skill(Skill.COMMUNE), axion_dice(g, 0)
-    cost = int(ch.maximum_stamina() * 0.05)
-    if ch.current_ki() < cost:
-        ch.send("You do not have enough ki to commune with the Eldritch Star.\r\n")
-        return
-    ch.lose_ki(cost, 0)
-    if prob < perc:
-        ch.reveal_hiding(0)
-        act(
-            g,
-            "@cYou close your eyes and try to commune with the Eldritch Star. You are unable to concentrate though.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@W$n closes $s eyes for a moment. Then $e reopens them and frowns.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-    else:
-        ch.lose_stamina(cost, 0)  # quirk: it takes stamina, while saying it replenishes it
-        ch.reveal_hiding(0)
-        act(
-            g,
-            "@cYou close your eyes and commune with the Eldritch Star spiritually. You feel your stamina replenish some.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@W$n closes $s eyes for a moment. Then $e reopens them and smiles.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-    ch.wait = PULSE_2SEC
+class CmdCommune(Command):
+    names = (Name("commune", "comm"),)
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc() or not ch.knows_skill(Skill.COMMUNE):
+            return
+        if ch.current_stamina() >= ch.maximum_stamina():
+            ch.send("Your stamina is already at full.\r\n")
+            return
+        prob, perc = ch.skill(Skill.COMMUNE), axion_dice(g, 0)
+        cost = int(ch.maximum_stamina() * 0.05)
+        if ch.current_ki() < cost:
+            ch.send("You do not have enough ki to commune with the Eldritch Star.\r\n")
+            return
+        ch.lose_ki(cost, 0)
+        if prob < perc:
+            ch.reveal_hiding(0)
+            act(
+                g,
+                "@cYou close your eyes and try to commune with the Eldritch Star. You are unable to concentrate though.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@W$n closes $s eyes for a moment. Then $e reopens them and frowns.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+        else:
+            ch.lose_stamina(cost, 0)  # quirk: it takes stamina, while saying it replenishes it
+            ch.reveal_hiding(0)
+            act(
+                g,
+                "@cYou close your eyes and commune with the Eldritch Star spiritually. You feel your stamina replenish some.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@W$n closes $s eyes for a moment. Then $e reopens them and smiles.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+        ch.wait = PULSE_2SEC
 
 
 # The poses struck, as the user and the room see them
@@ -476,62 +487,67 @@ _POSES = (
 )
 
 
-@ported("do_pose")
-def do_pose(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.knows_skill(Skill.SPECIAL_POSE):
-        return
-    refusal = ""
-    if ch.current_stamina() < ch.maximum_stamina() // 40:
-        refusal = "You do not have enough stamina to pull off such an exciting pose!\r\n"
-    elif ch.has_affect_setting(AffFlag.SPECIAL_POSE):
-        refusal = "You are already feeling good and confident from a previous pose.\r\n"
-    elif ch.fighting:
-        refusal = "You are too busy to pose right now!\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    prob, perc = ch.skill(Skill.SPECIAL_POSE), rand_number(g, 1, 70)
-    if ch.real_abils.str + 8 > 70 and ch.bonuses[BONUS_WIMP] > 0:
-        refusal = "You can't handle having your strength increased beyond 70.\r\n"
-    elif ch.real_abils.dex + 8 > 70 and ch.bonuses[BONUS_CLUMSY] > 0:
-        refusal = "You can't handle having your agility increased beyond 70.\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
+class CmdPose(Command):
+    names = (Name("pose", "pos"),)
+    priority = 10
+    min_position = POS_STANDING
 
-    ch.reveal_hiding(0)
-    if prob < perc:
-        act(
-            g,
-            "@WYou attempt to strike an awe inspiring pose, but end up falling on your face!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@C$n@W attempts to strike an awe inspiring pose, but ends up falling on $s face!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-    else:
-        to_char, to_room = _POSES[rand_number(g, 1, 4) - 1]
-        act(g, to_char, True, ch, None, None, act_target(act_to.actor))
-        act(g, to_room, True, ch, None, None, act_target(act_to.room))
-        ch.send("@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
-        ch.assign_affect(AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
-        save_char(g, ch)
-        before = ch.maximum_life_force()
-        ch.gain_life_force(
-            ch.maximum_life_force() - before, True
-        )  # quirk: always nothing, measured after as well as before
-    ch.lose_stamina(ch.maximum_stamina() // 40, 0)
-    ch.improve_skill(Skill.SPECIAL_POSE, 0)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if not ch.knows_skill(Skill.SPECIAL_POSE):
+            return
+        refusal = ""
+        if ch.current_stamina() < ch.maximum_stamina() // 40:
+            refusal = "You do not have enough stamina to pull off such an exciting pose!\r\n"
+        elif ch.has_affect_setting(AffFlag.SPECIAL_POSE):
+            refusal = "You are already feeling good and confident from a previous pose.\r\n"
+        elif ch.fighting:
+            refusal = "You are too busy to pose right now!\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        prob, perc = ch.skill(Skill.SPECIAL_POSE), rand_number(g, 1, 70)
+        if ch.real_abils.str + 8 > 70 and ch.bonuses[BONUS_WIMP] > 0:
+            refusal = "You can't handle having your strength increased beyond 70.\r\n"
+        elif ch.real_abils.dex + 8 > 70 and ch.bonuses[BONUS_CLUMSY] > 0:
+            refusal = "You can't handle having your agility increased beyond 70.\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+
+        ch.reveal_hiding(0)
+        if prob < perc:
+            act(
+                g,
+                "@WYou attempt to strike an awe inspiring pose, but end up falling on your face!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@C$n@W attempts to strike an awe inspiring pose, but ends up falling on $s face!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+        else:
+            to_char, to_room = _POSES[rand_number(g, 1, 4) - 1]
+            act(g, to_char, True, ch, None, None, act_target(act_to.actor))
+            act(g, to_room, True, ch, None, None, act_target(act_to.room))
+            ch.send("@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
+            ch.assign_affect(AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
+            save_char(g, ch)
+            before = ch.maximum_life_force()
+            ch.gain_life_force(
+                ch.maximum_life_force() - before, True
+            )  # quirk: always nothing, measured after as well as before
+        ch.lose_stamina(ch.maximum_stamina() // 40, 0)
+        ch.improve_skill(Skill.SPECIAL_POSE, 0)
 
 
 _HINTS = (
@@ -570,34 +586,37 @@ def hint_system(g: GameWorld, ch: Character, num: int) -> None:
     ch.send("@D(@gYou can turn off hints with the command 'hints'@D)@n\r\n")
 
 
-@ported("do_think")
-def do_think(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    argument = skip_spaces(argument)
+class CmdThink(Command):
+    names = (Name("think", "thin"),)
 
-    if ch.is_npc():
-        return
-    refusal = ""
-    if ch.in_arena():
-        refusal = "Lol, no.\r\n"
-    elif ch.skill(Skill.TELEPATHY):
-        refusal = "You can just use telepathy.\r\n"
-    elif ch.mindlink is None:
-        refusal = "No one has linked with your mind.\r\n"
-    elif not argument:
-        refusal = "Syntax: think (message)\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    tch = ch.mindlink
-    assert tch is not None
-    ch.send("@c{}@w reads your thoughts, '@C{}@w'@n\r\n", tch.display_name(), argument)
-    tch.send("@c{}@w thinks, '@C{}@w'@n\r\n", ch.display_name(), argument)
-    send_to_imm(
-        g,
-        str_format(
-            "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-            ch.display_name() if ch.admlevel > 0 else ch.account_name(),
-            tch.display_name() if tch.admlevel > 0 else tch.account_name(),
-            argument,
-        ),
-    )
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        argument = skip_spaces(argument)
+
+        if ch.is_npc():
+            return
+        refusal = ""
+        if ch.in_arena():
+            refusal = "Lol, no.\r\n"
+        elif ch.skill(Skill.TELEPATHY):
+            refusal = "You can just use telepathy.\r\n"
+        elif ch.mindlink is None:
+            refusal = "No one has linked with your mind.\r\n"
+        elif not argument:
+            refusal = "Syntax: think (message)\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        tch = ch.mindlink
+        assert tch is not None
+        ch.send("@c{}@w reads your thoughts, '@C{}@w'@n\r\n", tch.display_name(), argument)
+        tch.send("@c{}@w thinks, '@C{}@w'@n\r\n", ch.display_name(), argument)
+        send_to_imm(
+            g,
+            str_format(
+                "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
+                ch.display_name() if ch.admlevel > 0 else ch.account_name(),
+                tch.display_name() if tch.admlevel > 0 else tch.account_name(),
+                argument,
+            ),
+        )

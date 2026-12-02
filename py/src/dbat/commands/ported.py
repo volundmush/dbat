@@ -5,8 +5,6 @@ from __future__ import annotations
 
 from dbat.commands import act_attack, act_comm, act_item, act_movement, act_social  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
 from dbat.commands.command import PORTED
-from dbat.commands.other import abilities, dragonballs, focus, grapple, items, player, scouter, training  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
-from dbat.commands.other import rp as other_rp  # noqa: F401  # pyright: ignore[reportUnusedImport] - its commands register themselves
 from dbat.commands.wizard import comm, info, players, server, world  # noqa: F401  # pyright: ignore[reportUnusedImport] - they register themselves
 from dbat.db import disabled, house
 from dbat.db.etc import bans

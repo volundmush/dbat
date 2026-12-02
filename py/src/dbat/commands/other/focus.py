@@ -9,8 +9,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
-from dbat.commands.command import acmd, ported
+from dbat.commands.base import Command, Name
+from dbat.commands.command import acmd
 from dbat.consts import (
     BONUS_CLUMSY,
     BONUS_DULL,
@@ -20,6 +20,7 @@ from dbat.consts import (
     BONUS_INSOMNIAC,
     BONUS_WIMP,
     POS_SLEEPING,
+    POS_STANDING,
     PULSE_2SEC,
     AffFlag,
     FindFlag,
@@ -44,7 +45,7 @@ from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number, roll_aff_duration
 from dbat.util.stringutils import add_commas
 
-__all__ = ["do_focus"]
+__all__ = ["CmdFocus"]
 
 
 def _act_self(g: GameWorld, m: act_msgs, ch: Character) -> None:
@@ -958,22 +959,26 @@ _FOCUSES: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = 
 )
 
 
-@ported("do_focus")
-def do_focus(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    name, rest = take_arg(rest)
+class CmdFocus(Command):
+    names = (Name("focus", "foc"),)
+    min_position = POS_STANDING
 
-    if not arg:
-        ch.send("Yes but what do you want to focus?\r\n")
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if has_flag(ch, AffFlag.CURSE):
-        ch.send("You are cursed and can't focus!\r\n")
-        return
-    focus = next((f for word, f in _FOCUSES if word == arg), None)
-    if focus is None:
-        ch.send("What do you want to focus?\r\n")
-        return
-    focus(g, ch, name)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        name, rest = take_arg(rest)
+
+        if not arg:
+            ch.send("Yes but what do you want to focus?\r\n")
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if has_flag(ch, AffFlag.CURSE):
+            ch.send("You are cursed and can't focus!\r\n")
+            return
+        focus = next((f for word, f in _FOCUSES if word == arg), None)
+        if focus is None:
+            ch.send("What do you want to focus?\r\n")
+            return
+        focus(g, ch, name)

@@ -12,11 +12,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.act_item import do_wear
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_carried, find_char, reject
-from dbat.commands.command import ported
-from dbat.commands.legacy import name_of
 from dbat.consts import (
+    ADMLVL_IMMORT,
     ADMLVL_NONE,
     APPLY_FEAT,
     APPLY_LIFEMAX,
@@ -26,7 +25,6 @@ from dbat.consts import (
     BONUS_HEALER,
     ITEM_ARMOR,
     ITEM_POTION,
-    ITEM_SCROLL,
     ITEM_WEAPON,
     MATERIAL_FOOD,
     MATERIAL_LIQUID,
@@ -34,14 +32,13 @@ from dbat.consts import (
     MATERIAL_PAPER,
     MAX_OBJ_AFFECT,
     NUM_WEARS,
+    POS_RESTING,
+    POS_SITTING,
     POS_SLEEPING,
+    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_5SEC,
-    SCMD_QUAFF,
-    SCMD_RECITE,
-    SCMD_USE,
-    SCMD_WIMPY,
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
     VAL_ARMOR_APPLYAC,
@@ -85,26 +82,27 @@ from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
-from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, large_rand, rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le, raw_or_none
 
 __all__ = [
-    "do_appraise",
-    "do_break",
-    "do_compare",
-    "do_disguise",
-    "do_fix",
-    "do_forgery",
-    "do_form",
-    "do_ingest",
-    "do_plant",
-    "do_recharge",
-    "do_srepair",
-    "do_upgrade",
-    "do_use",
-    "do_value",
+    "CmdAppraise",
+    "CmdBreak",
+    "CmdCompare",
+    "CmdCreate",
+    "CmdDisguise",
+    "CmdFix",
+    "CmdForgery",
+    "CmdIngest",
+    "CmdPlant",
+    "CmdRecharge",
+    "CmdRepair",
+    "CmdSwallow",
+    "CmdUpgrade",
+    "CmdUse",
+    "CmdWimpy",
+    "UseBase",
 ]
 
 
@@ -383,136 +381,150 @@ _FORMS = (
 )
 
 
-@ported("do_form")
-def do_form(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_word(argument)
-    arg2, rest = take_word(rest)
-    arg3 = skip_spaces(rest)  # the rest of the line, as half_chop left it
+class CmdCreate(Command):
+    names = (Name("create", "crea"),)
+    priority = 10
+    min_position = POS_STANDING
 
-    if not ch.knows_skill(Skill.CREATE):
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_word(argument)
+        arg2, rest = take_word(rest)
+        arg3 = skip_spaces(rest)  # the rest of the line, as half_chop left it
 
-    skill = ch.skill(Skill.CREATE)
+        if not ch.knows_skill(Skill.CREATE):
+            return
 
-    if not arg:
-        menu = "".join(f.menu for f in _FORMS if skill >= f.skill)
-        ch.send("What do you want to create?\r\n@GCreation @WMenu@n\r\n@D---------------@n\r\n@w{}\r\n", menu)
-        return
-    ch.reveal_hiding(0)
+        skill = ch.skill(Skill.CREATE)
 
-    kind = next((f for f in _FORMS if f.name == arg), None)
-    if kind is None:
-        ch.send("Create what?\r\n")
-        return
-    if skill < kind.skill:
-        ch.send("What do you want to create?\r\n")
-        return
+        if not arg:
+            menu = "".join(f.menu for f in _FORMS if skill >= f.skill)
+            ch.send("What do you want to create?\r\n@GCreation @WMenu@n\r\n@D---------------@n\r\n@w{}\r\n", menu)
+            return
+        ch.reveal_hiding(0)
 
-    kind.make(g, ch, _form_request(kind.name, arg2, arg3, skill, _concentration_discount(ch)))
+        kind = next((f for f in _FORMS if f.name == arg), None)
+        if kind is None:
+            ch.send("Create what?\r\n")
+            return
+        if skill < kind.skill:
+            ch.send("What do you want to create?\r\n")
+            return
 
-
-@ported("do_recharge")
-def do_recharge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc() or ch.race is not Race.ANDROID:
-        ch.send("Only androids can use recharge\r\n")
-        return
-    if ch.con_cooldown > 0:
-        ch.send("You must wait a short period before your nanites can convert your ki.\r\n")
-        return
-    if not has_flag(ch, PlayerFlag.REPAIR):
-        ch.send("You are not a repair model android.\r\n")
-        return
-    cost = ch.maximum_stamina() // 20
-    if ch.current_ki() < cost:
-        ch.send("You do not have enough ki to recharge your stamina.\r\n")
-        return
-    if ch.current_stamina() >= ch.maximum_stamina():
-        ch.send("Your energy reserves are already full.\r\n")
-        return
-    ch.reveal_hiding(0)
-    ch.con_cooldown = 10
-    act(
-        g,
-        "You focus your ki into your energy reserves, recharging them some.",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.actor),
-    )
-    act(g, "$n stops and glows green briefly.", True, ch, None, None, act_target(act_to.room))
-    ch.lose_ki(cost, 0)
-    if ch.current_stamina() + cost * 2 < ch.maximum_stamina():
-        ch.gain_stamina(cost * 2, True)
-    else:
-        ch.restore_stamina(False)
-        ch.send("You are fully recharged now.\r\n")
-    ch.wait = PULSE_2SEC
+        kind.make(g, ch, _form_request(kind.name, arg2, arg3, skill, _concentration_discount(ch)))
 
 
-@ported("do_srepair")
-def do_srepair(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.race is not Race.ANDROID:
-        ch.send("Only androids can use repair, maybe you want 'fix' instead?\r\n")
-        return
-    if ch.con_cooldown > 0:
-        ch.send("You must wait a short period before your nanites can repair you.\r\n")
-        return
-    if not ch.is_npc() and not has_flag(ch, PlayerFlag.REPAIR):
-        ch.send("You are not a repair model android.\r\n")
-        return
-    cost = ch.effective_maximum_power_level() // 40
-    if ch.current_stamina() < cost:
-        ch.send("You do not have enough stamina to repair yourself.\r\n")
-        return
-    if ch.current_power_level() >= ch.effective_maximum_power_level():
-        ch.send("You are already at full functionality and do not require repairs.\r\n")
-        return
-    ch.reveal_hiding(0)
-    ch.con_cooldown = 10
-    act(
-        g,
-        "You repair some of your outer casings and internal systems, with the small nano-robots contained in your body.",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        g,
-        "$n stops a moment as small glowing particles move across $s body.",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
+class CmdRecharge(Command):
+    names = (Name("recharge", "rechar"),)
+    priority = 10
+    min_position = POS_STANDING
 
-    # and a fifth of the wear off everything worn
-    repaired = False
-    for i in range(NUM_WEARS):
-        if ch.is_npc():
-            break
-        obj = ch.worn[i]
-        if obj is None or obj.value[VAL_ALL_HEALTH] >= 100:
-            continue
-        obj.value[VAL_ALL_HEALTH] = min(obj.value[VAL_ALL_HEALTH] + 20, 100)
-        set_flag(obj, ExtraFlag.BROKEN, False)
-        repaired = True
-    if repaired:
-        ch.send("@GYour nano-robots also repair all of your equipment a little bit.@n\r\n")
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc() or ch.race is not Race.ANDROID:
+            ch.send("Only androids can use recharge\r\n")
+            return
+        if ch.con_cooldown > 0:
+            ch.send("You must wait a short period before your nanites can convert your ki.\r\n")
+            return
+        if not has_flag(ch, PlayerFlag.REPAIR):
+            ch.send("You are not a repair model android.\r\n")
+            return
+        cost = ch.maximum_stamina() // 20
+        if ch.current_ki() < cost:
+            ch.send("You do not have enough ki to recharge your stamina.\r\n")
+            return
+        if ch.current_stamina() >= ch.maximum_stamina():
+            ch.send("Your energy reserves are already full.\r\n")
+            return
+        ch.reveal_hiding(0)
+        ch.con_cooldown = 10
+        act(
+            g,
+            "You focus your ki into your energy reserves, recharging them some.",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(g, "$n stops and glows green briefly.", True, ch, None, None, act_target(act_to.room))
+        ch.lose_ki(cost, 0)
+        if ch.current_stamina() + cost * 2 < ch.maximum_stamina():
+            ch.gain_stamina(cost * 2, True)
+        else:
+            ch.restore_stamina(False)
+            ch.send("You are fully recharged now.\r\n")
+        ch.wait = PULSE_2SEC
 
-    ch.lose_stamina(cost, 0)
-    heal = cost * 2
-    if ch.bonuses[BONUS_HEALER] > 0:
-        heal = int(heal + heal * 0.25)
-    if ch.gain_health(heal, True) == ch.effective_maximum_power_level():
-        ch.send("You are fully repaired now.\r\n")
-    if not ch.is_npc() and rand_number(g, 1, 3) == 2 and ch.current_ki() < ch.maximum_ki():
-        ch.send("@GThe repairs have managed to relink power reserves and boost your current energy level.@n\r\n")
-        ch.gain_ki(cost, True)
-    ch.wait = PULSE_2SEC
+
+class CmdRepair(Command):
+    names = (Name("repair", "repai"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.race is not Race.ANDROID:
+            ch.send("Only androids can use repair, maybe you want 'fix' instead?\r\n")
+            return
+        if ch.con_cooldown > 0:
+            ch.send("You must wait a short period before your nanites can repair you.\r\n")
+            return
+        if not ch.is_npc() and not has_flag(ch, PlayerFlag.REPAIR):
+            ch.send("You are not a repair model android.\r\n")
+            return
+        cost = ch.effective_maximum_power_level() // 40
+        if ch.current_stamina() < cost:
+            ch.send("You do not have enough stamina to repair yourself.\r\n")
+            return
+        if ch.current_power_level() >= ch.effective_maximum_power_level():
+            ch.send("You are already at full functionality and do not require repairs.\r\n")
+            return
+        ch.reveal_hiding(0)
+        ch.con_cooldown = 10
+        act(
+            g,
+            "You repair some of your outer casings and internal systems, with the small nano-robots contained in your body.",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "$n stops a moment as small glowing particles move across $s body.",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+
+        # and a fifth of the wear off everything worn
+        repaired = False
+        for i in range(NUM_WEARS):
+            if ch.is_npc():
+                break
+            obj = ch.worn[i]
+            if obj is None or obj.value[VAL_ALL_HEALTH] >= 100:
+                continue
+            obj.value[VAL_ALL_HEALTH] = min(obj.value[VAL_ALL_HEALTH] + 20, 100)
+            set_flag(obj, ExtraFlag.BROKEN, False)
+            repaired = True
+        if repaired:
+            ch.send("@GYour nano-robots also repair all of your equipment a little bit.@n\r\n")
+
+        ch.lose_stamina(cost, 0)
+        heal = cost * 2
+        if ch.bonuses[BONUS_HEALER] > 0:
+            heal = int(heal + heal * 0.25)
+        if ch.gain_health(heal, True) == ch.effective_maximum_power_level():
+            ch.send("You are fully repaired now.\r\n")
+        if not ch.is_npc() and rand_number(g, 1, 3) == 2 and ch.current_ki() < ch.maximum_ki():
+            ch.send("@GThe repairs have managed to relink power reserves and boost your current energy level.@n\r\n")
+            ch.gain_ki(cost, True)
+        ch.wait = PULSE_2SEC
 
 
 @dataclass(frozen=True, slots=True)
@@ -572,56 +584,60 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
     ch.send("@gGain @D[@G+{}@D]\r\n", add_commas(gain))
 
 
-@ported("do_upgrade")
-def do_upgrade(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdUpgrade(Command):
+    names = (Name("upgrade", "upgrad"),)
+    min_position = POS_RESTING
 
-    if ch.is_npc() or ch.race is not Race.ANDROID:
-        ch.send("You are not an android!\r\n")
-        return
-    if not arg:
-        if not has_flag(ch, PlayerFlag.ABSORB):
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if ch.is_npc() or ch.race is not Race.ANDROID:
+            ch.send("You are not an android!\r\n")
+            return
+        if not arg:
+            if not has_flag(ch, PlayerFlag.ABSORB):
+                ch.send(
+                    "@c--------@D[@rUpgrade Menu@D]@c--------\r\n@cUpgrade @RPowerlevel@D: @Y75 @WPoints\r\n@cUpgrade @CKi        @D: @Y40 @WPoints\r\n@cUpgrade @GStamina   @D: @Y50 @WPoints\r\n@D            -----------\r\n"
+                )
             ch.send(
-                "@c--------@D[@rUpgrade Menu@D]@c--------\r\n@cUpgrade @RPowerlevel@D: @Y75 @WPoints\r\n@cUpgrade @CKi        @D: @Y40 @WPoints\r\n@cUpgrade @GStamina   @D: @Y50 @WPoints\r\n@D            -----------\r\n"
+                "@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points @D[@y{}@D]@n\r\n",
+                add_commas(ch.upgrade),
             )
-        ch.send(
-            "@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points @D[@y{}@D]@n\r\n",
-            add_commas(ch.upgrade),
-        )
-        return
-    if str_eq_nocase("augment", arg):
-        _augment(g, ch, arg2)
-        return
-    if has_flag(ch, PlayerFlag.ABSORB):
-        ch.send("You are an absorb model and can only upgrade with augmentation kits.\r\n")
-        return
-    if ch.at_soft_cap(0, 1.0):
-        ch.send("@mYou are unable to spend anymore UGP right now (Softcap)@n\r\n")
-        return
-    u = _upgradable_named(arg)
-    if u is None:
-        ch.send("That is not a valid upgrade option.\r\n")
-        return
-    if not arg2:
-        ch.send("How many times do you want to increase {}?", arg)
-        return
-    count = parse_int(arg2)
-    if count <= 0 or count > 1000:
-        ch.send("It needs to be between 1-1000\r\n")
-        return
-    tier = next(i for i, least in enumerate(_UPGRADE_TIERS) if ch.total_level() >= least)
-    bonus = count * ch.total_level() * u.bonus[tier]
-    cost = count * u.cost
-    if cost > ch.upgrade:
-        ch.send("You need {} upgrade points, and only have {}.\r\n", add_commas(cost), add_commas(ch.upgrade))
-        return
-    if ch.at_soft_cap(bonus, 1.0):
-        ch.send("@mYou can't spend that much UGP on it as it will go over your softcap.@n\r\n")
-        return
-    ch.upgrade = ch.upgrade - cost
-    ch.send("You upgrade your system and gain {} {}!", add_commas(bonus), arg)
-    u.gain(ch, bonus, True)
+            return
+        if str_eq_nocase("augment", arg):
+            _augment(g, ch, arg2)
+            return
+        if has_flag(ch, PlayerFlag.ABSORB):
+            ch.send("You are an absorb model and can only upgrade with augmentation kits.\r\n")
+            return
+        if ch.at_soft_cap(0, 1.0):
+            ch.send("@mYou are unable to spend anymore UGP right now (Softcap)@n\r\n")
+            return
+        u = _upgradable_named(arg)
+        if u is None:
+            ch.send("That is not a valid upgrade option.\r\n")
+            return
+        if not arg2:
+            ch.send("How many times do you want to increase {}?", arg)
+            return
+        count = parse_int(arg2)
+        if count <= 0 or count > 1000:
+            ch.send("It needs to be between 1-1000\r\n")
+            return
+        tier = next(i for i, least in enumerate(_UPGRADE_TIERS) if ch.total_level() >= least)
+        bonus = count * ch.total_level() * u.bonus[tier]
+        cost = count * u.cost
+        if cost > ch.upgrade:
+            ch.send("You need {} upgrade points, and only have {}.\r\n", add_commas(cost), add_commas(ch.upgrade))
+            return
+        if ch.at_soft_cap(bonus, 1.0):
+            ch.send("@mYou can't spend that much UGP on it as it will go over your softcap.@n\r\n")
+            return
+        ch.upgrade = ch.upgrade - cost
+        ch.send("You upgrade your system and gain {} {}!", add_commas(bonus), arg)
+        u.gain(ch, bonus, True)
 
 
 def _cannot_ingest(g: GameWorld, ch: Character, vict: Character) -> str:
@@ -672,179 +688,166 @@ def _takes_after(g: GameWorld, ch: Character, vict: Character) -> None:
         ch.hairl = vict.hairl
 
 
-@ported("do_ingest")
-def do_ingest(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.race is not Race.MAJIN:
-        ch.send("You are not a majin, you can not ingest.\r\n")
-        return
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("Who do you want to ingest?\r\n")
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Ingest who?\r\n")
-    if reject(vict, g, ch):
-        return
-    if not ch.can_kill(vict, None, 0):
-        return
-    absorbby = vict.absorbby
-    if absorbby is not None:
-        ch.send("{} is already absorbing from them!", absorbby.display_name())
-        return
-    why = _cannot_ingest(g, ch, vict)
-    if why:
-        ch.send(why)
-        return
-    ch.reveal_hiding(0)
-    if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING:
+class CmdIngest(Command):
+    names = (Name("ingest", "inges"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.race is not Race.MAJIN:
+            ch.send("You are not a majin, you can not ingest.\r\n")
+            return
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("Who do you want to ingest?\r\n")
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Ingest who?\r\n")
+        if reject(vict, g, ch):
+            return
+        if not ch.can_kill(vict, None, 0):
+            return
+        absorbby = vict.absorbby
+        if absorbby is not None:
+            ch.send("{} is already absorbing from them!", absorbby.display_name())
+            return
+        why = _cannot_ingest(g, ch, vict)
+        if why:
+            ch.send(why)
+            return
+        ch.reveal_hiding(0)
+        if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING:
+            act_triple(
+                g,
+                act_msgs(
+                    "@C$N@c disappears, avoiding your attempted ingestion!@n",
+                    "@cYou disappear, avoiding @C$n's@c attempted @ringestion@c before reappearing!@n",
+                    "@C$N@c disappears, avoiding @C$n's@c attempted @ringestion@c before reappearing!@n",
+                ),
+                ch,
+                None,
+                vict,
+            )
+            set_flag(vict, AffFlag.ZANZOKEN, False)
+            ch.wait = PULSE_3SEC
+            return
+        # quirk: ch's speed is matched against ch's own
+        if ch.speed() + rand_number(g, 1, 5) < ch.speed() + rand_number(g, 1, 5):
+            act_triple(
+                g,
+                act_msgs(
+                    "@WYou fling a piece of goo at @c$N@W, and try to ingest $M! $E manages to avoid your blob of goo though!@n",
+                    "@C$n@W flings a piece of goo at you, you manage to avoid it though!@n",
+                    "@C$n@w flings a piece of goo at @c$N@W, but the goo misses $M@W!@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            ch.wait = PULSE_3SEC
+            return
         act_triple(
             g,
             act_msgs(
-                "@C$N@c disappears, avoiding your attempted ingestion!@n",
-                "@cYou disappear, avoiding @C$n's@c attempted @ringestion@c before reappearing!@n",
-                "@C$N@c disappears, avoiding @C$n's@c attempted @ringestion@c before reappearing!@n",
-            ),
-            ch,
-            None,
-            vict,
-        )
-        set_flag(vict, AffFlag.ZANZOKEN, False)
-        ch.wait = PULSE_3SEC
-        return
-    # quirk: ch's speed is matched against ch's own
-    if ch.speed() + rand_number(g, 1, 5) < ch.speed() + rand_number(g, 1, 5):
-        act_triple(
-            g,
-            act_msgs(
-                "@WYou fling a piece of goo at @c$N@W, and try to ingest $M! $E manages to avoid your blob of goo though!@n",
-                "@C$n@W flings a piece of goo at you, you manage to avoid it though!@n",
-                "@C$n@w flings a piece of goo at @c$N@W, but the goo misses $M@W!@n",
+                "@WYou flings a piece of goo at @c$N@W! The goo engulfs $M and then returns to your body!@n",
+                "@C$n@W flings a piece of goo at you! The goo engulfs your body and then returns to @C$n@W!@n",
+                "@C$n@w flings a piece of goo at @c$N@W! The goo engulfs $M and then return to @C$n@W!@n",
                 True,
             ),
             ch,
             None,
             vict,
         )
-        ch.wait = PULSE_3SEC
-        return
-    act_triple(
-        g,
-        act_msgs(
-            "@WYou flings a piece of goo at @c$N@W! The goo engulfs $M and then returns to your body!@n",
-            "@C$n@W flings a piece of goo at you! The goo engulfs your body and then returns to @C$n@W!@n",
-            "@C$n@w flings a piece of goo at @c$N@W! The goo engulfs $M and then return to @C$n@W!@n",
-            True,
-        ),
-        ch,
-        None,
-        vict,
-    )
-    ch.absorbs = ch.absorbs + 1
-    pl, stam, ki = vict.basepl // 6, vict.basest // 6, vict.baseki // 6
-    ch.gain_base_power_level(pl, True)
-    ch.gain_base_stamina(stam, True)
-    ch.gain_base_ki(ki, True)
-    if not vict.is_npc() and not ch.is_npc():
-        send_to_imm(
-            g,
-            str_format(
-                "[PK] {} killed {} at room [{:d}]\r\n",
-                ch.display_name(),
-                vict.display_name(),
-                raw_or_none(vict.in_room),
-            ),
+        ch.absorbs = ch.absorbs + 1
+        pl, stam, ki = vict.basepl // 6, vict.basest // 6, vict.baseki // 6
+        ch.gain_base_power_level(pl, True)
+        ch.gain_base_stamina(stam, True)
+        ch.gain_base_ki(ki, True)
+        if not vict.is_npc() and not ch.is_npc():
+            send_to_imm(
+                g,
+                str_format(
+                    "[PK] {} killed {} at room [{:d}]\r\n",
+                    ch.display_name(),
+                    vict.display_name(),
+                    raw_or_none(vict.in_room),
+                ),
+            )
+            set_flag(vict, PlayerFlag.ABSORBED, True)
+        ch.send(
+            "@D[@mINGEST@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n",
+            add_commas(pl),
+            add_commas(ki),
+            add_commas(stam),
         )
-        set_flag(vict, PlayerFlag.ABSORBED, True)
-    ch.send(
-        "@D[@mINGEST@D] @rPL@W: @D(@y{}@D) @cKi@W: @D(@y{}@D) @gSt@W: @D(@y{}@D)@n\r\n",
-        add_commas(pl),
-        add_commas(ki),
-        add_commas(stam),
-    )
-    _takes_after(g, ch, vict)
-    handle_ingest_learn(g, ch, vict)
-    die(g, vict, None)
+        _takes_after(g, ch, vict)
+        handle_ingest_learn(g, ch, vict)
+        die(g, vict, None)
 
 
-@ported("do_plant")
-def do_plant(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
-        ch.send("This room just has such a peaceful, easy feeling...\r\n")
-        return
-    obj_name, rest = take_arg(argument)
-    vict_name, rest = take_arg(rest)
+class CmdPlant(Command):
+    names = (Name("plant", "plan"),)
+    min_position = POS_STANDING
 
-    vict = find_char(g, ch, search_target(vict_name), FindFlag.CHAR_ROOM, "Plant what on who?\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict is ch:
-        ch.send("Come on now, that's rather stupid!\r\n")
-        return
-    if has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
-        ch.send("That isn't such a good idea...\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
+            ch.send("This room just has such a peaceful, easy feeling...\r\n")
+            return
+        obj_name, rest = take_arg(argument)
+        vict_name, rest = take_arg(rest)
 
-    roll = roll_skill(g, ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
-    fail = rand_number(g, 1, 105)
-    detect = 0 if vict.position < POS_SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
-    # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
-    if (has_flag(vict, AdminFlag.NOSTEAL) or vict.special_procedure() is shop_keeper) and ch.admlevel < 5:
-        roll = -10
+        vict = find_char(g, ch, search_target(vict_name), FindFlag.CHAR_ROOM, "Plant what on who?\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict is ch:
+            ch.send("Come on now, that's rather stupid!\r\n")
+            return
+        if has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
+            ch.send("That isn't such a good idea...\r\n")
+            return
 
-    obj = find_carried(g, ch, search_target(obj_name), "You don't have that to plant on them.\r\n")
-    if reject(obj, g, ch):
-        return
-    tries_on_you, tries_on_them = "@C$n@w tries to plant $p@w on you!@n", "@C$n@w tries to plant $p@w on @c$N@w!@n"
-    if roll <= detect and roll <= fail:
-        ch.reveal_hiding(0)
-        act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
-        act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
-        act(
-            g,
-            "@wYou try and fail to plant $p@w on @c$N@w, and $E notices!@n",
-            True,
-            ch,
-            obj,
-            vict,
-            act_target(act_to.actor),
-        )
-    elif roll <= fail:
-        act(
-            g,
-            "@wYou try and fail to plant $p@w on @c$N@w! However no one seemed to notice.@n",
-            True,
-            ch,
-            obj,
-            vict,
-            act_target(act_to.actor),
-        )
-    elif obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
-        ch.reveal_hiding(0)
-        act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
-        act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
-        act(
-            g,
-            "@wYou try and fail to plant $p@w on @c$N@w because $E can't carry the weight. It seems $E noticed the attempt!@n",
-            True,
-            ch,
-            obj,
-            vict,
-            act_target(act_to.actor),
-        )
-    else:
-        if roll <= detect:
+        roll = roll_skill(g, ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
+        fail = rand_number(g, 1, 105)
+        detect = 0 if vict.position < POS_SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
+        # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
+        if (has_flag(vict, AdminFlag.NOSTEAL) or vict.special_procedure() is shop_keeper) and ch.admlevel < 5:
+            roll = -10
+
+        obj = find_carried(g, ch, search_target(obj_name), "You don't have that to plant on them.\r\n")
+        if reject(obj, g, ch):
+            return
+        tries_on_you, tries_on_them = "@C$n@w tries to plant $p@w on you!@n", "@C$n@w tries to plant $p@w on @c$N@w!@n"
+        if roll <= detect and roll <= fail:
+            ch.reveal_hiding(0)
+            act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
+            act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
             act(
                 g,
-                "@cYou feel like the weight of your inventory has changed.@n",
+                "@wYou try and fail to plant $p@w on @c$N@w, and $E notices!@n",
                 True,
                 ch,
                 obj,
                 vict,
-                act_target(act_to.vict),
+                act_target(act_to.actor),
             )
-            act(g, "@c$N@w looks around after feeling $S pockets.@n", True, ch, obj, vict, act_target(act_to.notvict))
+        elif roll <= fail:
             act(
                 g,
-                "@wYou plant $p@w on @c$N@w! @c$N @wseems to notice the change in weight in their inventory.@n",
+                "@wYou try and fail to plant $p@w on @c$N@w! However no one seemed to notice.@n",
+                True,
+                ch,
+                obj,
+                vict,
+                act_target(act_to.actor),
+            )
+        elif obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
+            ch.reveal_hiding(0)
+            act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
+            act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
+            act(
+                g,
+                "@wYou try and fail to plant $p@w on @c$N@w because $E can't carry the weight. It seems $E noticed the attempt!@n",
                 True,
                 ch,
                 obj,
@@ -852,18 +855,47 @@ def do_plant(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subc
                 act_target(act_to.actor),
             )
         else:
-            act(
-                g,
-                "@wYou plant $p@w on @c$N@w! No one noticed, whew....@n",
-                True,
-                ch,
-                obj,
-                vict,
-                act_target(act_to.actor),
-            )
-        obj.leave()
-        vict.inventory.add(obj)
-    ch.wait = PULSE_2SEC
+            if roll <= detect:
+                act(
+                    g,
+                    "@cYou feel like the weight of your inventory has changed.@n",
+                    True,
+                    ch,
+                    obj,
+                    vict,
+                    act_target(act_to.vict),
+                )
+                act(
+                    g,
+                    "@c$N@w looks around after feeling $S pockets.@n",
+                    True,
+                    ch,
+                    obj,
+                    vict,
+                    act_target(act_to.notvict),
+                )
+                act(
+                    g,
+                    "@wYou plant $p@w on @c$N@w! @c$N @wseems to notice the change in weight in their inventory.@n",
+                    True,
+                    ch,
+                    obj,
+                    vict,
+                    act_target(act_to.actor),
+                )
+            else:
+                act(
+                    g,
+                    "@wYou plant $p@w on @c$N@w! No one noticed, whew....@n",
+                    True,
+                    ch,
+                    obj,
+                    vict,
+                    act_target(act_to.actor),
+                )
+            obj.leave()
+            vict.inventory.add(obj)
+        ch.wait = PULSE_2SEC
 
 
 def _between(v: obj_vnum | None, low: int, high: int) -> bool:
@@ -898,89 +930,93 @@ def _usable_kit(g: GameWorld, ch: Character, vnum: obj_vnum) -> Object | None:
     )
 
 
-@ported("do_forgery")
-def do_forgery(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdForgery(Command):
+    names = (Name("forgery", "forg"),)
+    min_position = POS_RESTING
 
-    if ch.is_npc() or not ch.knows_skill(Skill.FORGERY):
-        return
-    if not arg:
-        ch.send("Okay, make a forgery of what?\r\n")
-        return
-    original = find_carried(g, ch, search_target(arg), "You want to make a fake copy of what?\r\n")
-    if reject(original, g, ch):
-        return
-    kit = _usable_kit(g, ch, obj_vnum(19))
-    if kit is None:
-        ch.send("You need a forgery kit.\r\n")
-        return
-    if obj_get_vnum(g, original) == obj_vnum(19):
-        ch.send("You can't duplicate a forgery kit.\r\n")
-        return
-    if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
-        ch.send(
-            "{} is {}\r\n",
-            original.short_description,
-            "forgery, there is no reason to make a fake of a fake!"
-            if has_flag(original, ExtraFlag.FORGED)
-            else "broken, there is no reason to make a fake of this mess!",
-        )
-        ch.wait = PULSE_2SEC
-        return
-    why = _unforgeable(g, original)
-    if why:
-        ch.send(why)
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    ch.reveal_hiding(0)
-    act(
-        g,
-        "@c$n@w looks at $p, begins to work on forging a fake copy of it.@n",
-        True,
-        ch,
-        original,
-        None,
-        act_target(act_to.room),
-    )
-    ch.improve_skill(Skill.FORGERY, 1)
-    if ch.skill(Skill.FORGERY) < axion_dice(g, 0):
-        if rand_number(g, 1, 10) >= 9:  # Uh oh
-            ch.send(
-                "In the middle of creating a forgery of {} you screw up. The fabrication unit built into the forgery kit melts and bonds with the original. You clumsy mistake with the Estex Titanium drill has broken both.\r\n",
-                original.short_description,
-            )
-            kit.extract()
-            original.extract()
+        if ch.is_npc() or not ch.knows_skill(Skill.FORGERY):
             return
-        ch.send(
-            "You start to make a forgery of {} but screw up and waste your forgery kit..\r\n",
-            original.short_description,
-        )
+        if not arg:
+            ch.send("Okay, make a forgery of what?\r\n")
+            return
+        original = find_carried(g, ch, search_target(arg), "You want to make a fake copy of what?\r\n")
+        if reject(original, g, ch):
+            return
+        kit = _usable_kit(g, ch, obj_vnum(19))
+        if kit is None:
+            ch.send("You need a forgery kit.\r\n")
+            return
+        if obj_get_vnum(g, original) == obj_vnum(19):
+            ch.send("You can't duplicate a forgery kit.\r\n")
+            return
+        if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
+            ch.send(
+                "{} is {}\r\n",
+                original.short_description,
+                "forgery, there is no reason to make a fake of a fake!"
+                if has_flag(original, ExtraFlag.FORGED)
+                else "broken, there is no reason to make a fake of this mess!",
+            )
+            ch.wait = PULSE_2SEC
+            return
+        why = _unforgeable(g, original)
+        if why:
+            ch.send(why)
+            return
+
+        ch.reveal_hiding(0)
         act(
             g,
-            "@c$n@w tried to duplicate $p but screws up somehow.@n",
+            "@c$n@w looks at $p, begins to work on forging a fake copy of it.@n",
             True,
             ch,
             original,
             None,
             act_target(act_to.room),
         )
+        ch.improve_skill(Skill.FORGERY, 1)
+        if ch.skill(Skill.FORGERY) < axion_dice(g, 0):
+            if rand_number(g, 1, 10) >= 9:  # Uh oh
+                ch.send(
+                    "In the middle of creating a forgery of {} you screw up. The fabrication unit built into the forgery kit melts and bonds with the original. You clumsy mistake with the Estex Titanium drill has broken both.\r\n",
+                    original.short_description,
+                )
+                kit.extract()
+                original.extract()
+                return
+            ch.send(
+                "You start to make a forgery of {} but screw up and waste your forgery kit..\r\n",
+                original.short_description,
+            )
+            act(
+                g,
+                "@c$n@w tried to duplicate $p but screws up somehow.@n",
+                True,
+                ch,
+                original,
+                None,
+                act_target(act_to.room),
+            )
+            kit.leave()
+            kit.extract()
+            ch.wait = PULSE_2SEC
+            return
+
+        fake = nn(read_object(g, nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
+        fake.add_unique_id()
+        set_flag(fake, ExtraFlag.FORGED, True)
+        # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
+        fake.weight = rand_number(g, fake.weight // 2, fake.weight)
+        ch.inventory.add(fake)
         kit.leave()
         kit.extract()
+        ch.send("You make an excellent forgery of {}@n!\r\n", original.short_description)
+        act(g, "@c$n@w makes a perfect forgery of $p.@n", True, ch, original, None, act_target(act_to.room))
         ch.wait = PULSE_2SEC
-        return
-
-    fake = nn(read_object(g, nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
-    fake.add_unique_id()
-    set_flag(fake, ExtraFlag.FORGED, True)
-    # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
-    fake.weight = rand_number(g, fake.weight // 2, fake.weight)
-    ch.inventory.add(fake)
-    kit.leave()
-    kit.extract()
-    ch.send("You make an excellent forgery of {}@n!\r\n", original.short_description)
-    act(g, "@c$n@w makes a perfect forgery of $p.@n", True, ch, original, None, act_target(act_to.room))
-    ch.wait = PULSE_2SEC
 
 
 _WEAPON_LEVELS = (
@@ -1027,99 +1063,114 @@ def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
     ch.send("\nSpecial: {}\r\n", obj.bitvector.label_list() or "None ")
 
 
-@ported("do_appraise")
-def do_appraise(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdAppraise(Command):
+    names = (Name("appraise", "apprais"),)
+    min_position = POS_STANDING
 
-    if ch.is_npc() or not ch.knows_skill(Skill.APPRAISE):
-        return
-    if not arg:
-        ch.send("Okay, appraise what?\r\n")
-        return
-    obj = find_carried(g, ch, search_target(arg), "You want to appraise what?\r\n")
-    if reject(obj, g, ch):
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    ch.reveal_hiding(0)
-    act(g, "@c$n@w looks at $p, turning it over in $s hands.@n", True, ch, obj, None, act_target(act_to.room))
-    ch.improve_skill(Skill.APPRAISE, 1)
-    # what's said of it instead, either side of its name, and how ch looks
-    before, after, look = "", "", ""  # after: none, if it is looked at as usual
-    if ch.skill(Skill.APPRAISE) < axion_dice(g, -10):
-        before = "You fail to perceive the worth of "
-        after = ".."
-        look = "@c$n@w looks stumped about $p.@n"
-    elif has_flag(obj, ExtraFlag.BROKEN):
-        after = " is broken!"
-        look = "@c$n@w looks at $p and frowns.@n"
-    elif has_flag(obj, ExtraFlag.FORGED):
-        after = " is fake and worthless!"
-        look = "@c$n@w looks at $p with an angry face.@n"
-    if after:
-        ch.send("{}{}{}\r\n", before, obj.short_description, after)
-        act(g, look, True, ch, obj, None, act_target(act_to.room))
-        ch.wait = PULSE_2SEC
-        return
+        if ch.is_npc() or not ch.knows_skill(Skill.APPRAISE):
+            return
+        if not arg:
+            ch.send("Okay, appraise what?\r\n")
+            return
+        obj = find_carried(g, ch, search_target(arg), "You want to appraise what?\r\n")
+        if reject(obj, g, ch):
+            return
 
-    weapon = obj.type_flag == ITEM_WEAPON
-    displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj.level
-    ch.send("{} is worth: {}\r\nMin Lvl: {:d}\r\n", obj.short_description, add_commas(obj.cost), displevel)
-    if weapon:
-        line = next((line for flag, line in _WEAPON_LEVELS if has_flag(obj, flag)), None)
-        if line is not None:
-            ch.send(line)
-    ch.send("Size: {}\r\n", size_names[obj.size])
-    slots = _token_slots(obj)
-    if slots:
-        ch.send(slots)
-    ch.send("Bonuses:")
-    act(g, "@c$n@w looks at $p and nods, a satisfied look on $s face.@n", True, ch, obj, None, act_target(act_to.room))
-    _appraise_bonuses(g, ch, obj)
-    ch.wait = PULSE_2SEC
+        ch.reveal_hiding(0)
+        act(g, "@c$n@w looks at $p, turning it over in $s hands.@n", True, ch, obj, None, act_target(act_to.room))
+        ch.improve_skill(Skill.APPRAISE, 1)
+        # what's said of it instead, either side of its name, and how ch looks
+        before, after, look = "", "", ""  # after: none, if it is looked at as usual
+        if ch.skill(Skill.APPRAISE) < axion_dice(g, -10):
+            before = "You fail to perceive the worth of "
+            after = ".."
+            look = "@c$n@w looks stumped about $p.@n"
+        elif has_flag(obj, ExtraFlag.BROKEN):
+            after = " is broken!"
+            look = "@c$n@w looks at $p and frowns.@n"
+        elif has_flag(obj, ExtraFlag.FORGED):
+            after = " is fake and worthless!"
+            look = "@c$n@w looks at $p with an angry face.@n"
+        if after:
+            ch.send("{}{}{}\r\n", before, obj.short_description, after)
+            act(g, look, True, ch, obj, None, act_target(act_to.room))
+            ch.wait = PULSE_2SEC
+            return
 
-
-@ported("do_disguise")
-def do_disguise(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        ch.send("You forgot your disguise off in mobland.\r\n")
-        return
-    if has_flag(ch, PlayerFlag.DISGUISED):
-        ch.send("You stop disguising yourself.\r\n")
-        set_flag(ch, PlayerFlag.DISGUISED, False)
-        act(g, "@C$n @wpulls off $s disguise and reveals $mself!", True, ch, None, None, act_target(act_to.room))
-        return
-    if not ch.knows_skill(Skill.DISGUISE):
-        return
-    if ch.worn[WEAR_HEAD] is None:
-        ch.send("You can't disguise your identity without anything on your head.\r\n")
-        return
-    if ch.current_stamina() < ch.current_stamina() // 50:  # quirk: never so, as it's measured against itself
-        ch.send("You are too tired to try that right now.\r\n")
-        return
-    if ch.skill(Skill.DISGUISE) > axion_dice(g, -10):
-        ch.send("You managed to disguise yourself with some skilled manipulation of your headwear.\r\n")
+        weapon = obj.type_flag == ITEM_WEAPON
+        displevel = 20 if weapon and has_flag(obj, ExtraFlag.CUSTOM) else obj.level
+        ch.send("{} is worth: {}\r\nMin Lvl: {:d}\r\n", obj.short_description, add_commas(obj.cost), displevel)
+        if weapon:
+            line = next((line for flag, line in _WEAPON_LEVELS if has_flag(obj, flag)), None)
+            if line is not None:
+                ch.send(line)
+        ch.send("Size: {}\r\n", size_names[obj.size])
+        slots = _token_slots(obj)
+        if slots:
+            ch.send(slots)
+        ch.send("Bonuses:")
         act(
             g,
-            "@C$n @wmanages to disguise $mself with some skilled manipulation of $s headwear.",
+            "@c$n@w looks at $p and nods, a satisfied look on $s face.@n",
+            True,
+            ch,
+            obj,
+            None,
+            act_target(act_to.room),
+        )
+        _appraise_bonuses(g, ch, obj)
+        ch.wait = PULSE_2SEC
+
+
+class CmdDisguise(Command):
+    names = (Name("disguise", "disguis"),)
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            ch.send("You forgot your disguise off in mobland.\r\n")
+            return
+        if has_flag(ch, PlayerFlag.DISGUISED):
+            ch.send("You stop disguising yourself.\r\n")
+            set_flag(ch, PlayerFlag.DISGUISED, False)
+            act(g, "@C$n @wpulls off $s disguise and reveals $mself!", True, ch, None, None, act_target(act_to.room))
+            return
+        if not ch.knows_skill(Skill.DISGUISE):
+            return
+        if ch.worn[WEAR_HEAD] is None:
+            ch.send("You can't disguise your identity without anything on your head.\r\n")
+            return
+        if ch.current_stamina() < ch.current_stamina() // 50:  # quirk: never so, as it's measured against itself
+            ch.send("You are too tired to try that right now.\r\n")
+            return
+        if ch.skill(Skill.DISGUISE) > axion_dice(g, -10):
+            ch.send("You managed to disguise yourself with some skilled manipulation of your headwear.\r\n")
+            act(
+                g,
+                "@C$n @wmanages to disguise $mself with some skilled manipulation of $s headwear.",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            set_flag(ch, PlayerFlag.DISGUISED, True)
+            return
+        ch.send("You finish attempting to disguise yourself, but realize you failed and need to try again.\r\n")
+        act(
+            g,
+            "@C$n @wattempts and fails to disguise $mself properly and must try again.",
             True,
             ch,
             None,
             None,
             act_target(act_to.room),
         )
-        set_flag(ch, PlayerFlag.DISGUISED, True)
-        return
-    ch.send("You finish attempting to disguise yourself, but realize you failed and need to try again.\r\n")
-    act(
-        g,
-        "@C$n @wattempts and fails to disguise $mself properly and must try again.",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    ch.lose_stamina(ch.maximum_stamina() // 50, 0)
+        ch.lose_stamina(ch.maximum_stamina() // 50, 0)
 
 
 def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
@@ -1227,81 +1278,96 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
             ch.send("That is not something you can apparently use.\r\n")
 
 
-@ported("do_use")
-def do_use(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_word(argument)
-    buf = skip_spaces(rest)
+class UseBase(Command):
+    """Use, or swallow, something carried. What isn't refused here works its magic."""
 
-    if not arg:
-        ch.send("What do you want to {}?\r\n", name_of(cmd))
-        return
-    if subcmd not in (SCMD_RECITE, SCMD_QUAFF, SCMD_USE):
-        mud_log("SYSERR: Unknown subcmd {:d} passed to do_use.", subcmd)
-        return
-    t = search_target(arg)
-    mag_item = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    arg = t.name  # the finder took off any "2."
-    if mag_item is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
-        return
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        arg, rest = take_word(self.args)
+        buf = skip_spaces(rest)
 
-    refusal = ""
-    if subcmd == SCMD_QUAFF:
-        if mag_item.type_flag != ITEM_POTION:
+        if not arg:
+            ch.send("What do you want to {}?\r\n", self.name)
+            return
+        t = search_target(arg)
+        mag_item = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        arg = t.name  # the finder took off any "2."
+        if mag_item is None:
+            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            return
+        self.use(mag_item, buf)
+
+    def use(self, item: Object, rest: str) -> None:
+        raise NotImplementedError
+
+
+class CmdUse(UseBase):
+    names = ("use",)
+    min_position = POS_SITTING
+    min_level = 1
+
+    def use(self, item: Object, rest: str) -> None:
+        if self.ch.race is Race.ANDROID:
+            self.ch.send("You are not biological enough to use these, Tincan.\r\n")
+            return
+        _use_supply(self.g, self.ch, item)
+
+
+class CmdSwallow(UseBase):
+    names = (Name("swallow", "swall"),)
+    min_position = POS_RESTING
+
+    def use(self, item: Object, rest: str) -> None:
+        ch = self.ch
+        refusal = ""
+        if item.type_flag != ITEM_POTION:
             refusal = "You can only swallow beans.\r\n"
         elif ch.race is Race.ANDROID:
             refusal = "You can't swallow beans, you are an android.\r\n"
-        elif has_flag(mag_item, ExtraFlag.FORGED):
+        elif has_flag(item, ExtraFlag.FORGED):
             refusal = "You can't swallow that, it is fake!\r\n"
-        elif has_flag(mag_item, ExtraFlag.BROKEN):
+        elif has_flag(item, ExtraFlag.BROKEN):
             refusal = "You can't swallow that, it is broken!\r\n"
-    elif subcmd == SCMD_RECITE:
-        if mag_item.type_flag != ITEM_SCROLL:
-            refusal = "You can only recite scrolls.\r\n"
-    elif ch.race is Race.ANDROID:
-        refusal = "You are not biological enough to use these, Tincan.\r\n"
-    else:
-        _use_supply(g, ch, mag_item)
-        return
-    if refusal:
-        ch.send(refusal)
-        return
-    mag_objectmagic(g, ch, mag_item, buf)
+        if refusal:
+            ch.send(refusal)
+            return
+        mag_objectmagic(self.g, ch, item, rest)
 
 
-@ported("do_value")
-def do_value(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """wimpy, the only value it sets now"""
-    arg, _ = take_arg(argument)
+class CmdWimpy(Command):
+    """Sets the powerlevel below which they flee"""
 
-    if subcmd != SCMD_WIMPY:
-        mud_log("Unknown subcmd to do_value {:d} called by {}", subcmd, ch.display_name())
-        return
-    if not arg:
-        if ch.wimp_level:
-            ch.send("Your current wimp level is {:d} powerlevel.\r\n", ch.wimp_level)
+    names = ("wimpy",)
+
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not arg:
+            if ch.wimp_level:
+                ch.send("Your current wimp level is {:d} powerlevel.\r\n", ch.wimp_level)
+            else:
+                ch.send("At the moment, you're not a wimp.  (sure, sure...)\r\n")
+            return
+        if not is_digit(arg[0]):
+            ch.send("Specify a value.  (0 to disable)\r\n")
+            return
+        # 'wimp_level' is a player_special. -gg 2/25/98
+        if ch.is_npc():
+            return
+        value_lev = parse_int(arg)
+        if value_lev == 0:
+            ch.send("Okay, you'll now tough out fights to the bitter end.\r\n")
+            ch.wimp_level = 0
+        elif value_lev < 0:
+            ch.send("Heh, heh, heh.. we are jolly funny today, eh?\r\n")
+        elif value_lev > ch.effective_maximum_power_level():
+            ch.send("That doesn't make much sense, now does it?\r\n")
+        elif value_lev > ch.effective_maximum_power_level() * 0.5:
+            ch.send("You can't set your wimp level above half your powerlevel.\r\n")
         else:
-            ch.send("At the moment, you're not a wimp.  (sure, sure...)\r\n")
-        return
-    if not is_digit(arg[0]):
-        ch.send("Specify a value.  (0 to disable)\r\n")
-        return
-    # 'wimp_level' is a player_special. -gg 2/25/98
-    if ch.is_npc():
-        return
-    value_lev = parse_int(arg)
-    if value_lev == 0:
-        ch.send("Okay, you'll now tough out fights to the bitter end.\r\n")
-        ch.wimp_level = 0
-    elif value_lev < 0:
-        ch.send("Heh, heh, heh.. we are jolly funny today, eh?\r\n")
-    elif value_lev > ch.effective_maximum_power_level():
-        ch.send("That doesn't make much sense, now does it?\r\n")
-    elif value_lev > ch.effective_maximum_power_level() * 0.5:
-        ch.send("You can't set your wimp level above half your powerlevel.\r\n")
-    else:
-        ch.send("Okay, you'll wimp out if you drop below {:d} powerlevel.\r\n", value_lev)
-        ch.wimp_level = value_lev
+            ch.send("Okay, you'll wimp out if you drop below {:d} powerlevel.\r\n", value_lev)
+            ch.wimp_level = value_lev
 
 
 def _comparable_worth(obj: Object) -> int:
@@ -1311,51 +1377,62 @@ def _comparable_worth(obj: Object) -> int:
     return (1 + obj.value[VAL_WEAPON_DAMSIZE]) * obj.value[VAL_WEAPON_DAMDICE]
 
 
-@ported("do_compare")
-def do_compare(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg1, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdCompare(Command):
+    names = (Name("compare", "comp"),)
+    priority = 20
+    min_position = POS_RESTING
 
-    if not arg1 or not arg2:
-        ch.send("Compare what to what?\n\r")
-        return
-    o1, _, obj1 = generic_find(g, arg1, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
-    o2, _, obj2 = generic_find(g, arg2, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
-    if o1 is None or o2 is None:
-        ch.send("You do not have that item.\r\n")
-        return
-    obj1, obj2 = nn(obj1), nn(obj2)
-    if obj1 is obj2:
-        msg = "You compare $p to itself.  It looks about the same."
-    elif obj1.type_flag != obj2.type_flag or obj1.type_flag not in (ITEM_ARMOR, ITEM_WEAPON):
-        msg = "You can't compare $p and $P."
-    else:
-        value1, value2 = _comparable_worth(obj1), _comparable_worth(obj2)
-        if value1 == value2:
-            msg = "$p and $P look about the same."
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg1, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if not arg1 or not arg2:
+            ch.send("Compare what to what?\n\r")
+            return
+        o1, _, obj1 = generic_find(g, arg1, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
+        o2, _, obj2 = generic_find(g, arg2, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
+        if o1 is None or o2 is None:
+            ch.send("You do not have that item.\r\n")
+            return
+        obj1, obj2 = nn(obj1), nn(obj2)
+        if obj1 is obj2:
+            msg = "You compare $p to itself.  It looks about the same."
+        elif obj1.type_flag != obj2.type_flag or obj1.type_flag not in (ITEM_ARMOR, ITEM_WEAPON):
+            msg = "You can't compare $p and $P."
         else:
-            msg = "$p looks better than $P." if value1 > value2 else "$p looks worse than $P."
-    act(g, msg, False, ch, obj1, obj2, act_target(act_to.actor))
+            value1, value2 = _comparable_worth(obj1), _comparable_worth(obj2)
+            if value1 == value2:
+                msg = "$p and $P look about the same."
+            else:
+                msg = "$p looks better than $P." if value1 > value2 else "$p looks worse than $P."
+        act(g, msg, False, ch, obj1, obj2, act_target(act_to.actor))
 
 
-@ported("do_break")
-def do_break(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdBreak(Command):
+    names = ("break",)
+    priority = 10
+    min_position = POS_STANDING
+    min_admin = ADMLVL_IMMORT
 
-    if not arg:
-        ch.send("Usually you break SOMETHING.\r\n")
-        return
-    found, _, obj = generic_find(g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
-    if found is None or obj is None:
-        ch.send("Can't seem to find what you want to break!\r\n")
-        return
-    if has_flag(obj, ExtraFlag.BROKEN):
-        ch.send("Seems like it's already broken!\r\n")
-        return
-    ch.send("You ruin {}.\r\n", obj.short_description)
-    act(g, "$n ruins $p.", False, ch, obj, None, act_target(act_to.room))
-    obj.value[VAL_ALL_HEALTH] = 0
-    toggle_flag(obj, ExtraFlag.BROKEN)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not arg:
+            ch.send("Usually you break SOMETHING.\r\n")
+            return
+        found, _, obj = generic_find(g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
+        if found is None or obj is None:
+            ch.send("Can't seem to find what you want to break!\r\n")
+            return
+        if has_flag(obj, ExtraFlag.BROKEN):
+            ch.send("Seems like it's already broken!\r\n")
+            return
+        ch.send("You ruin {}.\r\n", obj.short_description)
+        act(g, "$n ruins $p.", False, ch, obj, None, act_target(act_to.room))
+        obj.value[VAL_ALL_HEALTH] = 0
+        toggle_flag(obj, ExtraFlag.BROKEN)
 
 
 def _unfixable(obj: Object) -> str:
@@ -1428,38 +1505,44 @@ def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
     ch.wait = PULSE_5SEC
 
 
-@ported("do_fix")
-def do_fix(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdFix(Command):
+    names = ("fix",)
+    min_position = POS_STANDING
 
-    if not ch.knows_skill(Skill.FIX):
-        return
-    if not arg:
-        ch.send("Usually you fix SOMETHING.\r\n")
-        return
-    self = str_eq_nocase("self", arg)
-    if self and ch.race is not Race.ANDROID:
-        ch.send("Only androids can fix their bodies with repair kits.\r\n")
-        return
-    obj: Object | None = None
-    if not self:
-        found, _, obj = generic_find(g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
-        if found is None or obj is None:
-            ch.send("Can't seem to find what you want to fix!\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not ch.knows_skill(Skill.FIX):
             return
-        why = _unfixable(obj)
-        if why:
-            ch.send(why)
+        if not arg:
+            ch.send("Usually you fix SOMETHING.\r\n")
             return
-    # custom gear takes an orb
-    custom = obj is not None and obj_get_vnum(g, obj) in (obj_vnum(20099), obj_vnum(20098))
-    kit = _usable_kit(g, ch, obj_vnum(13593 if custom else 48))
-    if kit is None:
-        ch.send(
-            "You do not even have a Nano-tech Repair Orb.\r\n" if custom else "You do not even have a repair kit.\r\n"
-        )
-        return
-    if self:
-        _fix_self(g, ch, kit)
-    else:
-        _fix_thing(g, ch, nn(obj), kit)
+        self = str_eq_nocase("self", arg)
+        if self and ch.race is not Race.ANDROID:
+            ch.send("Only androids can fix their bodies with repair kits.\r\n")
+            return
+        obj: Object | None = None
+        if not self:
+            found, _, obj = generic_find(g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
+            if found is None or obj is None:
+                ch.send("Can't seem to find what you want to fix!\r\n")
+                return
+            why = _unfixable(obj)
+            if why:
+                ch.send(why)
+                return
+        # custom gear takes an orb
+        custom = obj is not None and obj_get_vnum(g, obj) in (obj_vnum(20099), obj_vnum(20098))
+        kit = _usable_kit(g, ch, obj_vnum(13593 if custom else 48))
+        if kit is None:
+            ch.send(
+                "You do not even have a Nano-tech Repair Orb.\r\n"
+                if custom
+                else "You do not even have a repair kit.\r\n"
+            )
+            return
+        if self:
+            _fix_self(g, ch, kit)
+        else:
+            _fix_thing(g, ch, nn(obj), kit)

@@ -10,9 +10,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.act_movement import carry_drop
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import acmd, ported
+from dbat.commands.command import acmd
 from dbat.commands.misc.techniques import ash_burn
 from dbat.commands.other.scouter import check_eq
 from dbat.consts import (
@@ -35,6 +35,7 @@ from dbat.consts import (
     BONUS_WIMP,
     LOG_NRM,
     POS_SITTING,
+    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
@@ -80,7 +81,7 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le
 
-__all__ = ["base_update", "do_meditate", "do_potential", "do_pushup", "do_situp", "do_train"]
+__all__ = ["CmdMeditate", "CmdPotential", "CmdPushup", "CmdSitup", "CmdTrain", "base_update"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,177 +216,190 @@ def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
     return opt_ge(room, room_vnum(lo)) and opt_le(room, room_vnum(hi))
 
 
-@ported("do_train")
-def do_train(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdTrain(Command):
+    names = ("train",)
+    priority = 10
+    min_position = POS_STANDING
 
-    if ch.carry_weight > ch.maximum_carry_weight():
-        ch.send("You are weighted down too much!\r\n")
-        return
-
-    arg, _ = take_arg(argument)
-    weight = ch.carried_weight()
-
-    if not arg:
-        _training_status(g, ch, weight)
-        return
-
-    # Figure up the weight bonus
-    gravity = room_get_gravity(g, ch.in_room)
-    total = weight * (gravity + 1)
-    total += (gravity + 1) ^ 2  # quirk: ^ is exclusive or, not a power
-    if _in_rooms(ch, 6100, 6135):
-        total = int(total + total * 0.15)
-
-    sensei = ch.in_room == ch.sensei.location_id()
-    if sensei:
-        if not (ch.gold >= 8 and ch.practice_points >= 1):
-            ch.send("It costs 8 Zenni and 1 PS to train with your sensei.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
             return
-        total = int(total + total * 0.85)
-        mult = next((m for least, m in _SENSEI_MULTS if ch.total_level() >= least), None)
-        if mult is not None:
-            total = total * mult
-        ch.send("@G{} begins to instruct you in training technique.@n\r\n", ch.sensei_name())
 
-    bonus = _training_difficulty(g, ch, total)
-    cost = total // 25 + ch.maximum_stamina() // 60 if sensei else total // 20 + ch.maximum_stamina() // 50
-    if ch.bonuses[BONUS_HARDWORKER]:
-        cost = int(cost - cost * 0.25)
-    if ch.relax_count >= 464:
-        cost *= 10
-    elif ch.relax_count >= 232:
-        cost *= 5
-    elif ch.relax_count >= 116:
-        cost *= 2
-
-    index = next((i for i, s in enumerate(_STATS) if str_eq_nocase(s.word, arg)), None)
-    if index is None:
-        ch.send("Syntax: train (str | spd | agl | wis | int | con)\r\n")
-        return
-    stat = _STATS[index]
-
-    if stat.get(ch) == 80:
-        ch.send("Your base {} is maxed!\r\n", stat.name)
-        return
-    if stat.get(ch) >= 70 and ch.bonuses[stat.nega_trait] > 0:
-        ch.send("You're not able to withstand increasing your {} beyond 70.\r\n", stat.name)
-        return
-    if stat.get(ch) >= _stat_cap(ch):
-        ch.send("You have reached the stat cap for your level.\r\n")
-        return
-
-    if stat.uses_ki:
-        if ch.current_ki() < cost:
-            ch.send("You do not have enough ki with the current weight worn and gravity!\r\n")
+        if ch.carry_weight > ch.maximum_carry_weight():
+            ch.send("You are weighted down too much!\r\n")
             return
-        plus = (total // 20 + ch.maximum_ki() // 50) * 100 // ch.maximum_ki()
-        ch.lose_ki(cost, 0)
-    else:
-        if ch.current_stamina() < cost:
-            ch.send("You do not have enough stamina with the current weight worn and gravity!\r\n")
+
+        arg, _ = take_arg(argument)
+        weight = ch.carried_weight()
+
+        if not arg:
+            _training_status(g, ch, weight)
             return
-        plus = (total // 20 + ch.maximum_stamina() // 50) * 100 // ch.maximum_stamina()
-        ch.lose_stamina(cost, 0)
 
-    ch.reveal_hiding(0)
-    to_char, to_room = stat.drills[rand_number(g, 1, 3) - 1]
-    act(g, to_char, True, ch, None, None, act_target(act_to.actor))
-    act(g, to_room, True, ch, None, None, act_target(act_to.room))
+        # Figure up the weight bonus
+        gravity = room_get_gravity(g, ch.in_room)
+        total = weight * (gravity + 1)
+        total += (gravity + 1) ^ 2  # quirk: ^ is exclusive or, not a power
+        if _in_rooms(ch, 6100, 6135):
+            total = int(total + total * 0.15)
 
-    plus = (plus + 75) * 2
-    if _in_rooms(ch, 19800, 19899):
-        plus = plus * 4
-    if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
-        plus = plus * 3
-    if ch.bonuses[BONUS_HARDWORKER]:
-        plus = int(plus + plus * 0.25)
-    if ch.bonuses[stat.bonus_trait]:
-        plus = int(plus + plus * 0.75)
-    if ch.bonuses[BONUS_LONER]:
-        plus = int(plus + plus * 0.05)
-    if sensei:
-        plus = int(plus + plus * 0.2)
+        sensei = ch.in_room == ch.sensei.location_id()
+        if sensei:
+            if not (ch.gold >= 8 and ch.practice_points >= 1):
+                ch.send("It costs 8 Zenni and 1 PS to train with your sensei.\r\n")
+                return
+            total = int(total + total * 0.85)
+            mult = next((m for least, m in _SENSEI_MULTS if ch.total_level() >= least), None)
+            if mult is not None:
+                total = total * mult
+            ch.send("@G{} begins to instruct you in training technique.@n\r\n", ch.sensei_name())
 
-    specials = nn(ch.player_specials)
-    if bonus == 0:
-        stat.set_progress(specials, stat.progress(specials) + 1)
-        ch.send("You barely feel any improvement. @D[@G+1@D]@n\r\n")
-        ch.wait = PULSE_3SEC
-    else:
-        gain, feel, wait = _GAINS[bonus - 1]
-        stat.set_progress(specials, stat.progress(specials) + gain + plus)
-        ch.send("You feel {} @D[@G+{:d}@D]@n\r\n", feel, plus + gain)
-        ch.wait = wait
+        bonus = _training_difficulty(g, ch, total)
+        cost = total // 25 + ch.maximum_stamina() // 60 if sensei else total // 20 + ch.maximum_stamina() // 50
+        if ch.bonuses[BONUS_HARDWORKER]:
+            cost = int(cost - cost * 0.25)
+        if ch.relax_count >= 464:
+            cost *= 10
+        elif ch.relax_count >= 232:
+            cost *= 5
+        elif ch.relax_count >= 116:
+            cost *= 2
 
-    if sensei:
-        ch.gold = ch.gold - 8
-        ch.practice_points = ch.practice_points - 1
+        index = next((i for i, s in enumerate(_STATS) if str_eq_nocase(s.word, arg)), None)
+        if index is None:
+            ch.send("Syntax: train (str | spd | agl | wis | int | con)\r\n")
+            return
+        stat = _STATS[index]
 
-    needed = _training_needed(ch, index)
-    if stat.progress(specials) >= needed:
-        stat.set_progress(specials, stat.progress(specials) - needed)
-        ch.send("You feel your {} improve!@n\r\n", stat.name)
-        stat.set(ch, stat.get(ch) + 1)
-        if ch.sensei is Sensei.PICCOLO and ch.race is Race.NAMEK and level_exp(ch, ch.total_level() + 1) - ch.exp > 0:
-            ch.exp = int(ch.exp + (level_exp(ch, ch.total_level() + 1) * 0.25))
-            ch.send("You gained quite a bit of experience from that!\r\n")
-        save_char(g, ch)
+        if stat.get(ch) == 80:
+            ch.send("Your base {} is maxed!\r\n", stat.name)
+            return
+        if stat.get(ch) >= 70 and ch.bonuses[stat.nega_trait] > 0:
+            ch.send("You're not able to withstand increasing your {} beyond 70.\r\n", stat.name)
+            return
+        if stat.get(ch) >= _stat_cap(ch):
+            ch.send("You have reached the stat cap for your level.\r\n")
+            return
+
+        if stat.uses_ki:
+            if ch.current_ki() < cost:
+                ch.send("You do not have enough ki with the current weight worn and gravity!\r\n")
+                return
+            plus = (total // 20 + ch.maximum_ki() // 50) * 100 // ch.maximum_ki()
+            ch.lose_ki(cost, 0)
+        else:
+            if ch.current_stamina() < cost:
+                ch.send("You do not have enough stamina with the current weight worn and gravity!\r\n")
+                return
+            plus = (total // 20 + ch.maximum_stamina() // 50) * 100 // ch.maximum_stamina()
+            ch.lose_stamina(cost, 0)
+
+        ch.reveal_hiding(0)
+        to_char, to_room = stat.drills[rand_number(g, 1, 3) - 1]
+        act(g, to_char, True, ch, None, None, act_target(act_to.actor))
+        act(g, to_room, True, ch, None, None, act_target(act_to.room))
+
+        plus = (plus + 75) * 2
+        if _in_rooms(ch, 19800, 19899):
+            plus = plus * 4
+        if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
+            plus = plus * 3
+        if ch.bonuses[BONUS_HARDWORKER]:
+            plus = int(plus + plus * 0.25)
+        if ch.bonuses[stat.bonus_trait]:
+            plus = int(plus + plus * 0.75)
+        if ch.bonuses[BONUS_LONER]:
+            plus = int(plus + plus * 0.05)
+        if sensei:
+            plus = int(plus + plus * 0.2)
+
+        specials = nn(ch.player_specials)
+        if bonus == 0:
+            stat.set_progress(specials, stat.progress(specials) + 1)
+            ch.send("You barely feel any improvement. @D[@G+1@D]@n\r\n")
+            ch.wait = PULSE_3SEC
+        else:
+            gain, feel, wait = _GAINS[bonus - 1]
+            stat.set_progress(specials, stat.progress(specials) + gain + plus)
+            ch.send("You feel {} @D[@G+{:d}@D]@n\r\n", feel, plus + gain)
+            ch.wait = wait
+
+        if sensei:
+            ch.gold = ch.gold - 8
+            ch.practice_points = ch.practice_points - 1
+
+        needed = _training_needed(ch, index)
+        if stat.progress(specials) >= needed:
+            stat.set_progress(specials, stat.progress(specials) - needed)
+            ch.send("You feel your {} improve!@n\r\n", stat.name)
+            stat.set(ch, stat.get(ch) + 1)
+            if (
+                ch.sensei is Sensei.PICCOLO
+                and ch.race is Race.NAMEK
+                and level_exp(ch, ch.total_level() + 1) - ch.exp > 0
+            ):
+                ch.exp = int(ch.exp + (level_exp(ch, ch.total_level() + 1) * 0.25))
+                ch.send("You gained quite a bit of experience from that!\r\n")
+            save_char(g, ch)
 
 
-@ported("do_potential")
-def do_potential(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdPotential(Command):
+    names = (Name("potential", "poten"),)
+    min_position = POS_STANDING
 
-    if not ch.knows_skill(Skill.POTENTIAL_RELEASE):
-        return
-    if not arg:
-        ch.send("Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", ch.boosts)
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-    if reject(vict, g, ch):
-        return
-    refusal = ""
-    if vict.is_npc():
-        refusal = "Why would you waste your time releasing their potential?\r\n"
-    elif vict is ch:
-        refusal = "You can't release your own potential.\r\n"
-    elif ch.boosts == 0:
-        refusal = "You have no potential releases to perform.\r\n"
-    elif has_flag(vict, PlayerFlag.PR):
-        refusal = "Their potential has already been released\r\n"
-    elif vict.race is Race.ANDROID:
-        refusal = "They are a machine and have no potential to release.\r\n"
-    elif vict.majinize > 0:
-        refusal = "They are already majinized and have no potential to release.\r\n"
-    elif vict.race is Race.MAJIN:
-        refusal = "They have no potential to release...\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    boost = ch.skill(Skill.POTENTIAL_RELEASE) // 2
-    set_flag(vict, PlayerFlag.PR, True)
-    vict.gain_base_power_level(vict.basepl // 100 * boost, False)
-    if vict.race is Race.HALFBREED:
-        vict.gain_base_ki(vict.baseki // 100 * boost, False)
-        vict.gain_base_stamina(vict.basest // 100 * boost, False)
-    ch.reveal_hiding(0)
-    act_triple(
-        g,
-        act_msgs(
-            "You place your hand on top of $N's head. After a moment of concentrating you release their hidden potential.",
-            "$n places $s hand on top of your head. After a moment you feel a rush of power as your hidden potential is released!",
-            "$n places $s hand on $N's head. After a moment a rush of power explodes off of $N's body!",
-            True,
-        ),
-        ch,
-        None,
-        vict,
-    )
-    for _ in range(4):  # quirk: four times over
-        ch.improve_skill(Skill.POTENTIAL_RELEASE, 0)
-    ch.boosts = ch.boosts - 1
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not ch.knows_skill(Skill.POTENTIAL_RELEASE):
+            return
+        if not arg:
+            ch.send("Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", ch.boosts)
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if reject(vict, g, ch):
+            return
+        refusal = ""
+        if vict.is_npc():
+            refusal = "Why would you waste your time releasing their potential?\r\n"
+        elif vict is ch:
+            refusal = "You can't release your own potential.\r\n"
+        elif ch.boosts == 0:
+            refusal = "You have no potential releases to perform.\r\n"
+        elif has_flag(vict, PlayerFlag.PR):
+            refusal = "Their potential has already been released\r\n"
+        elif vict.race is Race.ANDROID:
+            refusal = "They are a machine and have no potential to release.\r\n"
+        elif vict.majinize > 0:
+            refusal = "They are already majinized and have no potential to release.\r\n"
+        elif vict.race is Race.MAJIN:
+            refusal = "They have no potential to release...\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        boost = ch.skill(Skill.POTENTIAL_RELEASE) // 2
+        set_flag(vict, PlayerFlag.PR, True)
+        vict.gain_base_power_level(vict.basepl // 100 * boost, False)
+        if vict.race is Race.HALFBREED:
+            vict.gain_base_ki(vict.baseki // 100 * boost, False)
+            vict.gain_base_stamina(vict.basest // 100 * boost, False)
+        ch.reveal_hiding(0)
+        act_triple(
+            g,
+            act_msgs(
+                "You place your hand on top of $N's head. After a moment of concentrating you release their hidden potential.",
+                "$n places $s hand on top of your head. After a moment you feel a rush of power as your hidden potential is released!",
+                "$n places $s hand on $N's head. After a moment a rush of power explodes off of $N's body!",
+                True,
+            ),
+            ch,
+            None,
+            vict,
+        )
+        for _ in range(4):  # quirk: four times over
+            ch.improve_skill(Skill.POTENTIAL_RELEASE, 0)
+        ch.boosts = ch.boosts - 1
 
 
 # Situps, pushups and meditation: in gravity, each costs (stamina, or ki to meditate) and gains (stamina, power level
@@ -575,85 +589,93 @@ def _fit_to_exercise(g: GameWorld, ch: Character, cost: int, limb: int, what: st
     return True
 
 
-@ported("do_situp")
-def do_situp(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        ch.send("You are a mob fool!\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
-        ch.send("The fire makes it too hot!\r\n")
-        return
-    if ch.drag:
-        ch.send("You are dragging someone!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.FISHING):
-        ch.send("Stop fishing first.\r\n")
-        return
-    if ch.carried_character():
-        ch.send("You are carrying someone!\r\n")
-        return
+class CmdSitup(Command):
+    names = ("situp",)
+    min_position = POS_STANDING
 
-    gravity = room_get_gravity(g, ch.in_room)
-    cost = _exercise_cost(ch, gravity)
-    if not _fit_to_exercise(g, ch, cost, 1, "situp"):
-        return
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            ch.send("You are a mob fool!\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
+            ch.send("The fire makes it too hot!\r\n")
+            return
+        if ch.drag:
+            ch.send("You are dragging someone!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.FISHING):
+            ch.send("Stop fishing first.\r\n")
+            return
+        if ch.carried_character():
+            ch.send("You are carrying someone!\r\n")
+            return
 
-    bonus = _body_workout(g, ch, gravity, "situp")
-    bonus = _challenge(g, ch, bonus, cost, ch.maximum_stamina(), "This gravity is", "...")
-    if ch.at_soft_cap(2, 1.0):
-        bonus = 0
-    bonus = _place_bonus(g, ch, bonus, 0)  # quirk: 0, so a workout room never lifts the least
-    bonus += ch.total_level() // 20
-    if ch.race is Race.NAMEK:
-        bonus -= bonus // 4
-    if ch.bonuses[BONUS_HARDWORKER]:
-        bonus = int(bonus + bonus * 0.5)
-    if ch.bonuses[BONUS_LONER]:
-        bonus = int(bonus + bonus * 0.1)
-    ch.send("You feel slightly more vigorous @D[@G+{}@D]@n.\r\n", add_commas(bonus))
-    ch.gain_base_stamina(bonus, True)
-    _exercise_wait(ch, gravity)
-    ch.lose_stamina(cost, 0)
+        gravity = room_get_gravity(g, ch.in_room)
+        cost = _exercise_cost(ch, gravity)
+        if not _fit_to_exercise(g, ch, cost, 1, "situp"):
+            return
+
+        bonus = _body_workout(g, ch, gravity, "situp")
+        bonus = _challenge(g, ch, bonus, cost, ch.maximum_stamina(), "This gravity is", "...")
+        if ch.at_soft_cap(2, 1.0):
+            bonus = 0
+        bonus = _place_bonus(g, ch, bonus, 0)  # quirk: 0, so a workout room never lifts the least
+        bonus += ch.total_level() // 20
+        if ch.race is Race.NAMEK:
+            bonus -= bonus // 4
+        if ch.bonuses[BONUS_HARDWORKER]:
+            bonus = int(bonus + bonus * 0.5)
+        if ch.bonuses[BONUS_LONER]:
+            bonus = int(bonus + bonus * 0.1)
+        ch.send("You feel slightly more vigorous @D[@G+{}@D]@n.\r\n", add_commas(bonus))
+        ch.gain_base_stamina(bonus, True)
+        _exercise_wait(ch, gravity)
+        ch.lose_stamina(cost, 0)
 
 
-@ported("do_pushup")
-def do_pushup(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        ch.send("You are a mob fool!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.FISHING):
-        ch.send("Stop fishing first.\r\n")
-        return
-    if ch.drag:
-        ch.send("You are dragging someone!\r\n")
-        return
-    if ch.carried_character():
-        ch.send("You are carrying someone!\r\n")
-        return
+class CmdPushup(Command):
+    names = (Name("pushup", "pushu"),)
+    min_position = POS_STANDING
 
-    gravity = room_get_gravity(g, ch.in_room)
-    cost = _exercise_cost(ch, gravity)
-    if not _fit_to_exercise(g, ch, cost, 0, "pushup"):
-        return
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            ch.send("You are a mob fool!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.FISHING):
+            ch.send("Stop fishing first.\r\n")
+            return
+        if ch.drag:
+            ch.send("You are dragging someone!\r\n")
+            return
+        if ch.carried_character():
+            ch.send("You are carrying someone!\r\n")
+            return
 
-    bonus = _body_workout(g, ch, gravity, "pushup")
-    bonus = _challenge(g, ch, bonus, cost, ch.maximum_power_level_in_form(), "This gravity is", "....")
-    if ch.at_soft_cap(0, 1.0):
-        bonus = 0
-    bonus = _place_bonus(g, ch, bonus, 1)
-    bonus += ch.total_level() // 20
-    if ch.race is Race.NAMEK:
-        bonus -= bonus // 4
-    if ch.bonuses[BONUS_HARDWORKER]:
-        bonus = int(bonus + bonus * 0.5)
-    if ch.bonuses[BONUS_LONER]:
-        bonus = int(bonus + bonus * 0.1)
-    ch.send("You feel slightly stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
-    if ch.race is Race.HUMAN:
-        bonus = int(bonus * 0.8)  # quirk: after they're told
-    ch.gain_base_power_level(bonus, True)
-    _exercise_wait(ch, gravity)
-    ch.lose_stamina(cost, 0)
+        gravity = room_get_gravity(g, ch.in_room)
+        cost = _exercise_cost(ch, gravity)
+        if not _fit_to_exercise(g, ch, cost, 0, "pushup"):
+            return
+
+        bonus = _body_workout(g, ch, gravity, "pushup")
+        bonus = _challenge(g, ch, bonus, cost, ch.maximum_power_level_in_form(), "This gravity is", "....")
+        if ch.at_soft_cap(0, 1.0):
+            bonus = 0
+        bonus = _place_bonus(g, ch, bonus, 1)
+        bonus += ch.total_level() // 20
+        if ch.race is Race.NAMEK:
+            bonus -= bonus // 4
+        if ch.bonuses[BONUS_HARDWORKER]:
+            bonus = int(bonus + bonus * 0.5)
+        if ch.bonuses[BONUS_LONER]:
+            bonus = int(bonus + bonus * 0.1)
+        ch.send("You feel slightly stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
+        if ch.race is Race.HUMAN:
+            bonus = int(bonus * 0.8)  # quirk: after they're told
+        ch.gain_base_power_level(bonus, True)
+        _exercise_wait(ch, gravity)
+        ch.lose_stamina(cost, 0)
 
 
 def _expand_mind(g: GameWorld, ch: Character) -> None:
@@ -729,98 +751,103 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
     ch.lose_ki(int(linked.maximum_ki() * 0.05), 0)
 
 
-@ported("do_meditate")
-def do_meditate(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdMeditate(Command):
+    names = (Name("meditate", "medita"),)
+    priority = 10
+    min_position = POS_SITTING
 
-    if ch.is_npc():
-        ch.send("You are a mob fool!\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
-        ch.send("The fire makes it too hot!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.FISHING):
-        ch.send("Stop fishing first.\r\n")
-        return
-    if _gains_nothing(ch):
-        ch.send("You will gain nothing from exercising!\r\n")
-        return
-    if ch.carried_character():
-        ch.send("You are carrying someone!\r\n")
-        return
-    if ch.drag:
-        ch.send("You are dragging someone!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.SPAR):
-        ch.send("You shouldn't be sparring if you want to work out, it could be dangerous.\r\n")
-        return
-    if ch.fighting:
-        ch.send("You are fighting you moron!\r\n")
-        return
-    if ch.position != POS_SITTING:
-        ch.send("You need to be sitting to meditate.\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    syntax = "Syntax: meditate (object)\nSyntax: meditate expand\nSyntax: meditate break\r\n"
-    if not arg:
-        ch.send(syntax)
-        return
-    if str_eq_nocase(arg, "expand"):
-        _expand_mind(g, ch)
-        return
-    if str_eq_nocase(arg, "break"):
-        _break_mind_link(g, ch)
-        return
+        if ch.is_npc():
+            ch.send("You are a mob fool!\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
+            ch.send("The fire makes it too hot!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.FISHING):
+            ch.send("Stop fishing first.\r\n")
+            return
+        if _gains_nothing(ch):
+            ch.send("You will gain nothing from exercising!\r\n")
+            return
+        if ch.carried_character():
+            ch.send("You are carrying someone!\r\n")
+            return
+        if ch.drag:
+            ch.send("You are dragging someone!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.SPAR):
+            ch.send("You shouldn't be sparring if you want to work out, it could be dangerous.\r\n")
+            return
+        if ch.fighting:
+            ch.send("You are fighting you moron!\r\n")
+            return
+        if ch.position != POS_SITTING:
+            ch.send("You need to be sitting to meditate.\r\n")
+            return
 
-    obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
-    if obj is None:
-        ch.send(syntax)
-        return
-    if obj_get_vnum(g, obj) == obj_vnum(79):
-        ch.send("It's frozen to the surface.\r\n")
-        return
+        syntax = "Syntax: meditate (object)\nSyntax: meditate expand\nSyntax: meditate break\r\n"
+        if not arg:
+            ch.send(syntax)
+            return
+        if str_eq_nocase(arg, "expand"):
+            _expand_mind(g, ch)
+            return
+        if str_eq_nocase(arg, "break"):
+            _break_mind_link(g, ch)
+            return
 
-    weight = obj.weight
-    sitting = obj.sitting
-    if sitting is not None:
-        weight += sitting.weight
+        obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        if obj is None:
+            ch.send(syntax)
+            return
+        if obj_get_vnum(g, obj) == obj_vnum(79):
+            ch.send("It's frozen to the surface.\r\n")
+            return
 
-    gravity = room_get_gravity(g, ch.in_room)
-    cost = _exercise_cost(ch, gravity, weight)
-    if ch.current_ki() < cost:
-        ch.send("You don't have enough ki!\r\n")
-        return
+        weight = obj.weight
+        sitting = obj.sitting
+        if sitting is not None:
+            weight += sitting.weight
 
-    act(
-        g,
-        "@cYou close your eyes and concentrate, lifting $p@c with your ki.@n",
-        True,
-        ch,
-        obj,
-        None,
-        act_target(act_to.actor),
-    )
-    act(g, "@c$n closes $s eyes and lifts $p@c with $s ki.@n", True, ch, obj, None, act_target(act_to.room))
+        gravity = room_get_gravity(g, ch.in_room)
+        cost = _exercise_cost(ch, gravity, weight)
+        if ch.current_ki() < cost:
+            ch.send("You don't have enough ki!\r\n")
+            return
 
-    tier = _GRAVITIES.get(gravity)
-    bonus = _roll(g, tier.mind_lo, tier.mind_hi) if tier is not None else 0
-    bonus += (weight + 1) // 500 + 1
-    bonus = _challenge(g, ch, bonus, cost, ch.maximum_ki(), "The object weight and gravity are", "....")
-    if ch.at_soft_cap(1, 1.0):
-        bonus = 0
-    bonus = _place_bonus(g, ch, bonus, 1)
-    if bonus != 1 and ch.race is Race.DEMON and rand_number(g, 1, 100) >= 80:
-        ch.send("Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(bonus // 2))
-        ch.gain_base_power_level(bonus // 2, False)
-    bonus += ch.total_level() // 20
-    if ch.race is Race.NAMEK:
-        bonus += bonus // 2
-    if ch.bonuses[BONUS_LONER]:
-        bonus = int(bonus + bonus * 0.1)
-    ch.send("You feel your spirit grow stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
-    ch.gain_base_ki(bonus, True)
-    _exercise_wait(ch, gravity)
-    ch.lose_ki(cost, 0)
+        act(
+            g,
+            "@cYou close your eyes and concentrate, lifting $p@c with your ki.@n",
+            True,
+            ch,
+            obj,
+            None,
+            act_target(act_to.actor),
+        )
+        act(g, "@c$n closes $s eyes and lifts $p@c with $s ki.@n", True, ch, obj, None, act_target(act_to.room))
+
+        tier = _GRAVITIES.get(gravity)
+        bonus = _roll(g, tier.mind_lo, tier.mind_hi) if tier is not None else 0
+        bonus += (weight + 1) // 500 + 1
+        bonus = _challenge(g, ch, bonus, cost, ch.maximum_ki(), "The object weight and gravity are", "....")
+        if ch.at_soft_cap(1, 1.0):
+            bonus = 0
+        bonus = _place_bonus(g, ch, bonus, 1)
+        if bonus != 1 and ch.race is Race.DEMON and rand_number(g, 1, 100) >= 80:
+            ch.send("Your spirit magnifies the strength of your body! @D[@G+{}@D]@n\r\n", add_commas(bonus // 2))
+            ch.gain_base_power_level(bonus // 2, False)
+        bonus += ch.total_level() // 20
+        if ch.race is Race.NAMEK:
+            bonus += bonus // 2
+        if ch.bonuses[BONUS_LONER]:
+            bonus = int(bonus + bonus * 0.1)
+        ch.send("You feel your spirit grow stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
+        ch.gain_base_ki(bonus, True)
+        _exercise_wait(ch, gravity)
+        ch.lose_ki(cost, 0)
 
 
 def _absorbing_moved_off(g: GameWorld, ch: Character) -> None:
