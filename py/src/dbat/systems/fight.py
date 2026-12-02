@@ -10,20 +10,8 @@ from collections.abc import Callable
 from functools import cache
 
 from dbat.consts import (
-    BONUS_DIEHARD,
-    BONUS_LOYAL,
-    BONUS_PRODIGY,
-    BONUS_UNFOCUSED,
     CON_PLAYING,
-    DTYPE_HALF,
-    DTYPE_HEAD,
-    DTYPE_PULP,
-    DTYPE_VAPOR,
-    HUNGER,
     PASSES_PER_SEC,
-    PREFERENCE_H2H,
-    PREFERENCE_KI,
-    THIRST,
     VAL_CONTAINER_CAPACITY,
     VAL_CONTAINER_CORPSE,
     VAL_CONTAINER_OWNER,
@@ -33,8 +21,12 @@ from dbat.consts import (
     VAL_CORPSE_RARM,
     VAL_CORPSE_RLEG,
     AffFlag,
+    BonusTrait,
+    Condition,
+    DeathType,
     Direction,
     ExtraFlag,
+    FightPreference,
     ItemType,
     Material,
     MobFlag,
@@ -67,7 +59,7 @@ from dbat.net.messages import act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, attack_hit_type, mob_vnum, obj_vnum, room_vnum
+from dbat.structs import GameWorld, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size, race_current_trans_tier
 from dbat.util.asserts import nn
@@ -143,7 +135,6 @@ lazy from dbat.systems.local_limits import gain_exp
 
 __all__ = [
     "appear",
-    "attack_hit_text",
     "death_cry",
     "die",
     "fight_stack",
@@ -158,14 +149,6 @@ __all__ = [
     "stop_fighting",
     "update_pos",
 ]
-
-
-# The attacks' words, by type (TYPE_HIT and on): what one does, and does to you
-attack_hit_text = tuple(attack_hit_type(s, p) for s, p in (
-    ("hit", "hits"), ("sting", "stings"), ("whip", "whips"), ("slash", "slashes"), ("bite", "bites"),
-    ("bludgeon", "bludgeons"), ("crush", "crushes"), ("pound", "pounds"), ("claw", "claws"), ("maul", "mauls"),
-    ("thrash", "thrashes"), ("pierce", "pierces"), ("blast", "blasts"), ("punch", "punches"), ("stab", "stabs"),
-))  # fmt: skip
 
 
 def update_pos(g: GameWorld, victim: Character) -> None:
@@ -875,7 +858,7 @@ def _powerup_round(g: GameWorld, ch: Character) -> None:
     gmaxhit = ch.effective_maximum_power_level()
     gki = ch.current_ki()
     gmaxki = ch.maximum_ki()
-    ki_pref = ch.preference == PREFERENCE_KI
+    ki_pref = ch.preference == FightPreference.KI
 
     if ghit >= gmaxhit and gki >= gmaxki // 20 and not ki_pref:
         if gki >= gmaxki * 0.5:
@@ -951,7 +934,7 @@ def _charge_round(g: GameWorld, ch: Character) -> None:
     perc = _charge_perc(ch)
     if ch.race is Race.MUTANT and perc in (10, 5, 2):
         perc -= 1
-    if perc > 1 and ch.preference == PREFERENCE_H2H:
+    if perc > 1 and ch.preference == FightPreference.HAND_TO_HAND:
         perc = int(perc * 0.5)
     if ch.current_ki() <= 0:
         ch.send("You can not charge anymore, you have charged all your energy!\r\n")
@@ -1195,9 +1178,9 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
             ):
                 lfcost = int(ch.maximum_life_force() * 0.05)
                 genome2 = ch.race is Race.MUTANT and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2)
-                if ch.bonuses[BONUS_DIEHARD] > 0 and not genome2:
+                if ch.has_bonus(BonusTrait.DIEHARD) and not genome2:
                     refill = int(ch.maximum_life_force() * 0.1)
-                elif ch.bonuses[BONUS_DIEHARD] > 0 and genome2:
+                elif ch.has_bonus(BonusTrait.DIEHARD) and genome2:
                     refill = int(ch.maximum_life_force() * 0.17)
                 elif genome2:
                     refill = int(ch.maximum_life_force() * 0.12)
@@ -1368,7 +1351,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         ch.send("You stop charging and release all your pent up energy!\r\n")
         _aura_gone(g, ch)
         _release_charge(g, ch)
-    if has_flag(ch, PlayerFlag.CHARGE) and ch.bonuses[BONUS_UNFOCUSED] > 0 and rand_number(g, 1, 80) >= 70:
+    if has_flag(ch, PlayerFlag.CHARGE) and ch.has_bonus(BonusTrait.UNFOCUSED) and rand_number(g, 1, 80) >= 70:
         ch.send("You lose concentration due to your unfocused mind and release your charged energy!\r\n")
         _aura_gone(g, ch)
         _release_charge(g, ch)
@@ -1376,7 +1359,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         ch.improve_skill(Skill.CONCENTRATION, 1)
     if (
         not has_flag(ch, PlayerFlag.CHARGE) and rand_number(g, 1, 40) >= 38 and ch.fighting is None
-        and (ch.preference != PREFERENCE_KI or ch.charge > ch.maximum_ki() * 0.1)
+        and (ch.preference != FightPreference.KI or ch.charge > ch.maximum_ki() * 0.1)
     ):  # fmt: skip
         if ch.charge >= ch.maximum_ki() // 100:
             ch.send("You lose some of your energy slowly.\r\n")
@@ -1488,18 +1471,18 @@ def _make_pcorpse(g: GameWorld, ch: Character) -> None:
 
 # How a corpse looks by how its owner died: (keywords, long description, short description), each taking the name
 _CORPSE_LOOKS = {
-    DTYPE_HEAD: (
+    DeathType.HEAD: (
         "headless corpse {}",
         "The headless corpse of {} is lying here",
         "The headless remains of {}'s corpse",
     ),
-    DTYPE_HALF: ("half corpse {}", "Half of {}'s corpse is lying here", "Half of {}'s corpse"),
-    DTYPE_VAPOR: (
+    DeathType.HALF: ("half corpse {}", "Half of {}'s corpse is lying here", "Half of {}'s corpse"),
+    DeathType.VAPOR: (
         "burnt chunks corpse {}",
         "The burnt chunks of {}'s corpse are scattered here",
         "The burnt chunks of {}'s corpse",
     ),
-    DTYPE_PULP: (
+    DeathType.PULP: (
         "beaten bloody corpse {}",
         "The bloody and beaten corpse of {} is lying here",
         "The bloody and beaten remains of {}'s corpse",
@@ -1521,7 +1504,7 @@ def _handle_corpse_condition(corpse: Object, ch: Character) -> None:
     corpse.name = str_format(name, ch.display_name())
     corpse.description = str_format(description, ch.display_name())
     corpse.short_description = str_format(short, ch.display_name())
-    if ch.death_type == DTYPE_HEAD:
+    if ch.death_type == DeathType.HEAD:
         corpse.value[VAL_CORPSE_HEAD] = 0
 
     if not ch.is_npc():  # Let's set the corpse's limbs
@@ -1869,10 +1852,10 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
         ch.lose_ki_percent(1, 1)
         ch.lose_stamina_percent(1, 1)
         ch.remove_empty_affects_setting(AffFlag.POISON)
-        if ch.condition(HUNGER) >= 0:
-            ch.set_condition(HUNGER, 48)
-        if ch.condition(THIRST) >= 0:
-            ch.set_condition(THIRST, 48)
+        if ch.condition(Condition.HUNGER) >= 0:
+            ch.set_condition(Condition.HUNGER, 48)
+        if ch.condition(Condition.THIRST) >= 0:
+            ch.set_condition(Condition.THIRST, 48)
         if ch.fighting is not None:
             stop_fighting(g, ch)
         ch.position = Position.SITTING
@@ -1932,10 +1915,10 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
         else:
             ch.deathtime = game_now(g) + 7200
             ch.dcount += 1
-        if ch.condition(HUNGER) >= 0:
-            ch.set_condition(HUNGER, 48)
-        if ch.condition(THIRST) >= 0:
-            ch.set_condition(THIRST, 48)
+        if ch.condition(Condition.HUNGER) >= 0:
+            ch.set_condition(Condition.HUNGER, 48)
+        if ch.condition(Condition.THIRST) >= 0:
+            ch.set_condition(Condition.THIRST, 48)
 
     raw_kill(g, ch, killer)
 
@@ -1984,7 +1967,7 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
             share = 1
     if victim.is_npc() and has_flag(victim, MobFlag.HUSK):
         share = share // 10
-    if ch.bonuses[BONUS_PRODIGY] > 0:
+    if ch.has_bonus(BonusTrait.PRODIGY):
         share = int(share + share * 0.25)
     if ch.race is Race.SAIYAN:
         share = int(share + share * 0.50)
@@ -1992,7 +1975,7 @@ def _perform_group_gain(g: GameWorld, ch: Character, base: int, victim: Characte
         share = int(share + share * 0.40)
     if ch.race is Race.ICER:
         share = int(share - share * 0.20)
-    if ch.bonuses[BONUS_LOYAL] > 0 and ch.master is not None:
+    if ch.has_bonus(BonusTrait.LOYAL) and ch.master is not None:
         share = int(share + share * 0.2)
     if ch.master is not None and ch.master is not ch:
         share = int(share + share * 0.15)
@@ -2126,7 +2109,7 @@ def solo_gain(g: GameWorld, ch: Character, victim: Character) -> None:
         exp = 1
     if victim.is_npc() and has_flag(victim, MobFlag.HUSK):
         exp = exp // 10
-    if ch.bonuses[BONUS_PRODIGY] > 0:
+    if ch.has_bonus(BonusTrait.PRODIGY):
         exp = int(exp + exp * 0.25)
     if ch.race is Race.SAIYAN:
         exp = int(exp + exp * 0.50)

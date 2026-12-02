@@ -8,8 +8,8 @@ from dbat.commands.base import Command, Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
 from dbat.commands.offense.strike import Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
-    BONUS_SOFT,
     AffFlag,
+    BonusTrait,
     FindFlag,
     MobFlag,
     Position,
@@ -694,7 +694,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
         act_triple(g, bite_msgs, ch, None, vict)
         if bite_crit != 2:
             dmg = int(dmg * calc_critical(g, ch, bite_crit))
-        elif ch.bonuses[BONUS_SOFT]:
+        elif ch.has_bonus(BonusTrait.SOFT):
             dmg = int(dmg * calc_critical(g, ch, 2))
         hurt(g, 0, 0, ch, vict, None, dmg, 0)
         dam_eq_loc(g, vict, bite_eq)

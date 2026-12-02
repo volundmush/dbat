@@ -10,19 +10,9 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     PULSE_2SEC,
-    SONG_SAFETY,
-    SONG_SHADOW_STITCH,
-    SONG_SHIELDING,
-    SONG_TELEPORT_AETHER,
-    SONG_TELEPORT_ARLIA,
-    SONG_TELEPORT_EARTH,
-    SONG_TELEPORT_FRIGID,
-    SONG_TELEPORT_KANASSA,
-    SONG_TELEPORT_KONACK,
-    SONG_TELEPORT_NAMEK,
-    SONG_TELEPORT_VEGETA,
     AffFlag,
     Position,
+    Song,
     act_to,
 )
 from dbat.entities import Character
@@ -59,33 +49,34 @@ _UNSKILLED = "You do not posess the skill to play such a song!\r\n"
 class _destination:
     """Where each Teleportation Melody takes its listeners"""
 
-    song: int
+    song: Song
     planet: str
     room: int
 
 
 _DESTINATIONS = (
-    _destination(SONG_TELEPORT_EARTH, "Earth", 300),
-    _destination(SONG_TELEPORT_FRIGID, "Frigid", 4047),
-    _destination(SONG_TELEPORT_VEGETA, "Vegeta", 2234),
-    _destination(SONG_TELEPORT_NAMEK, "Namek", 10182),
-    _destination(SONG_TELEPORT_ARLIA, "Arlia", 16087),
-    _destination(SONG_TELEPORT_KANASSA, "Kanassa", 14910),
-    _destination(SONG_TELEPORT_KONACK, "Konack", 8003),
-    _destination(SONG_TELEPORT_AETHER, "Aether", 12025),
+    _destination(Song.TELEPORT_EARTH, "Earth", 300),
+    _destination(Song.TELEPORT_FRIGID, "Frigid", 4047),
+    _destination(Song.TELEPORT_VEGETA, "Vegeta", 2234),
+    _destination(Song.TELEPORT_NAMEK, "Namek", 10182),
+    _destination(Song.TELEPORT_ARLIA, "Arlia", 16087),
+    _destination(Song.TELEPORT_KANASSA, "Kanassa", 14910),
+    _destination(Song.TELEPORT_KONACK, "Konack", 8003),
+    _destination(Song.TELEPORT_AETHER, "Aether", 12025),
 )
 
 
-def _destination_of(song: int) -> _destination | None:
+def _destination_of(song: Song | None) -> _destination | None:
     return next((d for d in _DESTINATIONS if d.song == song), None)
 
 
-def _song_name(song: int) -> str:
-    return {
-        SONG_SAFETY: "Song of Safety",
-        SONG_SHIELDING: "Song of Shielding",
-        SONG_SHADOW_STITCH: "Shadow Stitch Minuet",
-    }.get(song, "Teleportation Melody")
+def _song_name(song: Song | None) -> str:
+    names: dict[Song | None, str] = {
+        Song.SAFETY: "Song of Safety",
+        Song.SHIELDING: "Song of Shielding",
+        Song.SHADOW_STITCH: "Shadow Stitch Minuet",
+    }
+    return names.get(song, "Teleportation Melody")
 
 
 def _held_instrument(g: GameWorld, ch: Character) -> obj_vnum | None:
@@ -104,7 +95,7 @@ def _out_of_ki(g: GameWorld, ch: Character) -> bool:
         return False
     ch.send(_OUT_OF_KI)
     act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
-    ch.powerattack = 0
+    ch.song = None
     return True
 
 
@@ -251,12 +242,12 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
     """One verse of ch's song, played to everyone in the room"""
     diceroll = axion_dice(g, 0)
     skill = ch.skill(Skill.MYSTIC_MUSIC)
-    song = ch.powerattack
+    song = ch.song
 
     if _held_instrument(g, ch) is None:
         ch.send("You do not have an instrument.\r\n")
         act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
-        ch.powerattack = 0
+        ch.song = None
         return
 
     if skill <= diceroll:
@@ -292,12 +283,12 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
 
     teleport = _destination_of(song)
     for vict in room_people(g, ch.in_room):
-        if song == SONG_SAFETY:
+        if song == Song.SAFETY:
             if vict is ch or grouped_with(g, ch, vict):
                 _play_safety(g, ch, vict, skill)
             if _out_of_ki(g, ch):
                 return
-        elif song == SONG_SHADOW_STITCH:
+        elif song == Song.SHADOW_STITCH:
             # quirk: only allies who have leaders are spared, so a leader's own music stitches them
             if ch.master and vict.master and grouped_with(g, ch, vict):
                 continue
@@ -305,7 +296,7 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
                 _play_shadow_stitch(g, ch, vict, skill)
             if _out_of_ki(g, ch):
                 return
-        elif song == SONG_SHIELDING:
+        elif song == Song.SHIELDING:
             if vict is ch or grouped_with(g, ch, vict):
                 _play_shielding(g, ch, vict, skill)
             if _out_of_ki(g, ch):
@@ -318,7 +309,7 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
         return
     ch.leave()
     char_to_room(g, ch, room_vnum(teleport.room))
-    ch.powerattack = 0
+    ch.song = None
     act(
         g,
         str_format(
@@ -340,22 +331,22 @@ class _tune:
     name: str
     cost: int  # times 1% of max ki
     min_skill: int  # in mystic music
-    song: int  # 0: the Teleportation Melody, which takes a destination
+    song: Song | None  # None: the Teleportation Melody, which takes a destination
     to_char: str
     to_room: str
 
 
 _TUNES = (
-    _tune("shielding", 20, 99, SONG_SHIELDING,
+    _tune("shielding", 20, 99, Song.SHIELDING,
           "@CYou begin to play the Song of Shielding! Your fingers lightly glide over the ocarina and as you blow into it a triumphant series of notes issues forth.@n",
           "@c$n@C begins to play a song on $s ocarina. A triumphant song full of soaring sounds from the ocarina as it is played.@n"),
-    _tune("teleport", 50, 80, 0,
+    _tune("teleport", 50, 80, None,
           "@CYou begin to play the Melody of Teleportation! Your fingers lightly glide over the ocarina and as you blow into it a repeating light hearted melody issues forth.@n",
           "@c$n@C begins to play a song on $s ocarina. A light hearted melody can be heard sounding from the ocarina as it is played.@n"),
-    _tune("shadow", 8, 50, SONG_SHADOW_STITCH,
+    _tune("shadow", 8, 50, Song.SHADOW_STITCH,
           "@CYou begin to play the Shadow Stitch Minuet! Your fingers lightly glide over the ocarina and as you blow into it forboding low toned music issues forth.@n",
           "@c$n@C begins to play a song on $s ocarina. Depressing low toned music issues forth from the ocarina.@n"),
-    _tune("safety", 3, -(2**31), SONG_SAFETY,
+    _tune("safety", 3, -(2**31), Song.SAFETY,
           "@CYou begin to play the Song of Safety! Your fingers lightly glide over the ocarina and as you blow into it sweet music similar to a lullaby issues forth from the intrument.@n",
           "@c$n@C begins to play a song on $s ocarina. The music seems to be some sort of lullaby.@n"),
 )  # fmt: skip
@@ -364,7 +355,7 @@ _TUNES = (
 def handle_songs(g: GameWorld) -> None:
     """A verse of every song being played (the heartbeat's)."""
     for d in g.each_connection():
-        if desc_is_playing(d) and d.character is not None and d.character.powerattack > 0:
+        if desc_is_playing(d) and d.character is not None and d.character.song is not None:
             _resolve_song(g, d.character)
 
 
@@ -383,10 +374,10 @@ class CmdSong(Command):
             ch.send("You do not have an instrument.\r\n")
             return
 
-        if ch.powerattack:
+        if ch.song is not None:
             act(g, "@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
-            ch.powerattack = 0
+            ch.song = None
             return
 
         skill = ch.skill(Skill.MYSTIC_MUSIC)
@@ -418,7 +409,7 @@ class CmdSong(Command):
         if skill < t.min_skill:
             ch.send(_UNSKILLED)
             return
-        if not t.song:
+        if t.song is None:
             if not arg2:
                 ch.send(
                     "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n"
@@ -433,9 +424,9 @@ class CmdSong(Command):
                     "Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n"
                 )
                 return
-            ch.powerattack = to.song
+            ch.song = to.song
         act(g, t.to_char, True, ch, None, None, act_target(act_to.actor))
         act(g, t.to_room, True, ch, None, None, act_target(act_to.room))
-        if t.song:
-            ch.powerattack = t.song
+        if t.song is not None:
+            ch.song = t.song
         ch.lose_ki(cost, 0)

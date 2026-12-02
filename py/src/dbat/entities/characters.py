@@ -21,9 +21,14 @@ from dbat.consts import (
     CON_TEDIT,
     CON_TRIGEDIT,
     CON_ZEDIT,
+    EyeColor,
+    HairColor,
+    HairLength,
+    HairStyle,
     MobFlag,
     Position,
     Sex,
+    SkinColor,
 )
 from dbat.dg.registry import new_mob_id, register_character
 from dbat.entities import Character, MobPrototype
@@ -142,15 +147,15 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob.from_prototype(proto)
 
     if mob.race is Race.HOSHIJIN and mob.sex == Sex.MALE:
-        mob.hairl = 0
-        mob.hairc = 0
-        mob.hairs = 0
+        mob.hairl = HairLength.BALD
+        mob.hairc = HairColor.NONE
+        mob.hairs = HairStyle.NONE
     else:
-        mob.hairl = rand_number(g, 0, 4)
-        mob.hairc = rand_number(g, 1, 13)
-        mob.hairs = rand_number(g, 1, 11)
+        mob.hairl = nn(HairLength.by_id(rand_number(g, 0, 4)))
+        mob.hairc = nn(HairColor.by_id(rand_number(g, 1, 13)))
+        mob.hairs = nn(HairStyle.by_id(rand_number(g, 1, 11)))
 
-    mob.eye = rand_number(g, 0, 11)
+    mob.eye = nn(EyeColor.by_id(rand_number(g, 0, 11)))
 
     mob.absorbs = 0
     mob.absorbing = None
@@ -165,19 +170,19 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         and mob.race is not Race.HALFBREED
         and mob.race is not Race.NAMEK
     ):
-        mob.skin = rand_number(g, 0, 11)
+        mob.skin = nn(SkinColor.by_id(rand_number(g, 0, 11)))
     if mob.race is Race.NAMEK:
-        mob.skin = 2
+        mob.skin = SkinColor.GREEN
     if mob.race is Race.HUMAN or mob.race is Race.SAIYAN or mob.race is Race.HALFBREED:
         if rand_number(g, 1, 5) <= 2:
-            mob.skin = rand_number(g, 0, 1)
+            mob.skin = nn(SkinColor.by_id(rand_number(g, 0, 1)))
         elif rand_number(g, 1, 5) <= 4:
-            mob.skin = rand_number(g, 4, 5)
+            mob.skin = nn(SkinColor.by_id(rand_number(g, 4, 5)))
         elif rand_number(g, 1, 5) <= 5:
-            mob.skin = rand_number(g, 9, 10)
+            mob.skin = nn(SkinColor.by_id(rand_number(g, 9, 10)))
     if mob.race is Race.SAIYAN:
-        mob.hairc = rand_number(g, 1, 2)
-        mob.eye = 1
+        mob.hairc = nn(HairColor.by_id(rand_number(g, 1, 2)))
+        mob.eye = EyeColor.BLACK
 
     vnum = mob.mob_vnum()
     if vnum is not None and 81 <= vnum.value <= 87:

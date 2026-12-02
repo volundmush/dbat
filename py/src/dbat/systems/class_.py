@@ -4,25 +4,12 @@ loading a player uses, and which objects a class can wear."""
 from __future__ import annotations
 
 from dbat.consts import (
-    BONUS_AGILE,
-    BONUS_BMEMORY,
-    BONUS_BRAWNY,
-    BONUS_CLUMSY,
-    BONUS_FRAIL,
-    BONUS_GMEMORY,
-    BONUS_QUICK,
-    BONUS_SAGE,
-    BONUS_SCHOLARLY,
-    BONUS_SLOW,
-    BONUS_STURDY,
-    BONUS_WIMP,
-    DRUNK,
-    HUNGER,
     LVL_EPICSTART,
     SKILL_LANG_COMMON,
-    THIRST,
     AdminLevel,
     AffFlag,
+    BonusTrait,
+    Condition,
     ExtraFlag,
     ItemType,
     PlayerFlag,
@@ -196,13 +183,13 @@ def do_start(g: GameWorld, ch: Character) -> None:
     ch.exp = 1
 
     if ch.race is Race.ANDROID:
-        for c, v in ((HUNGER, -1), (THIRST, -1), (DRUNK, -1)):
+        for c, v in ((Condition.HUNGER, -1), (Condition.THIRST, -1), (Condition.DRUNK, -1)):
             ch.set_condition(c, v)
     elif (ch.race is Race.BIO and ch.has_genome(3)) or ch.race is Race.NAMEK:
-        for c, v in ((HUNGER, -1), (DRUNK, 0), (THIRST, 48)):
+        for c, v in ((Condition.HUNGER, -1), (Condition.DRUNK, 0), (Condition.THIRST, 48)):
             ch.set_condition(c, v)
     else:
-        for c, v in ((THIRST, 48), (HUNGER, 48), (DRUNK, 0)):
+        for c, v in ((Condition.THIRST, 48), (Condition.HUNGER, 48), (Condition.DRUNK, 0)):
             ch.set_condition(c, v)
 
     for f in (PrefFlag.AUTOEXIT, PrefFlag.HINTS, PrefFlag.NOMUSIC, PrefFlag.DISPHP):
@@ -224,9 +211,9 @@ def do_start(g: GameWorld, ch: Character) -> None:
         ch.skill_slots = ch.skill_slots + slots[ch.race]
     if ch.sensei is Sensei.TSUNA or ch.sensei is Sensei.KABITO or ch.sensei is Sensei.NAIL:
         ch.skill_slots = ch.skill_slots + 5
-    if ch.bonuses[BONUS_GMEMORY]:
+    if ch.has_bonus(BonusTrait.GOOD_MEMORY):
         ch.skill_slots = ch.skill_slots + 2
-    if ch.bonuses[BONUS_BMEMORY]:
+    if ch.has_bonus(BonusTrait.BAD_MEMORY):
         ch.skill_slots = ch.skill_slots - 5
 
     if ch.race == Race.SAIYAN or (ch.race == Race.HALFBREED and ch.racial_preference() != 1):
@@ -357,7 +344,7 @@ _LEVEL_PERCENT = ((91, 7.2), (81, 5.8), (71, 5.0), (61, 4.0), (51, 3.0), (41, 1.
 _DECADES = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 
 
-def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: int, first_msg: str, second: str,
+def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: BonusTrait, first_msg: str, second: str,
                second_msg: str, both_msg: str) -> None:  # fmt: skip
     """advance_level()'s stat raise every tenth level for Konatsu, Mutants and Hoshijin: the first stat on a coin
     flip, else the second, as long as they aren't capped."""
@@ -366,14 +353,14 @@ def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: int, first_
     raised = False
     while not raised:
         if getattr(r, first) < 100 and rand_number(g, 1, 2) == 2 and stat_fail != 1:
-            if getattr(r, first) < 45 or ch.bonuses[first_bonus] <= 0:
+            if getattr(r, first) < 45 or not ch.has_bonus(first_bonus):
                 setattr(r, first, getattr(r, first) + 1)
                 ch.send(first_msg)
                 raised = True
             else:
                 stat_fail += 1
         elif getattr(r, second) < 100 and not raised and stat_fail < 2:
-            if getattr(r, second) < 45 or ch.bonuses[BONUS_SLOW] > 0:
+            if getattr(r, second) < 45 or ch.has_bonus(BonusTrait.SLOW):
                 setattr(r, second, getattr(r, second) + 1)
                 ch.send(second_msg)
                 raised = True
@@ -482,7 +469,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
         ch.feat_points = ch.feat_points + add_gen_feats
 
     if ch.admlevel >= AdminLevel.IMMORTAL:
-        for i in range(3):
+        for i in Condition:
             ch.set_condition(i, -1)
         set_flag(ch, PrefFlag.HOLYLIGHT, True)
 
@@ -493,7 +480,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
         add_commas(add_mana),
         add_commas(add_prac),
     )
-    if ch.bonuses[BONUS_GMEMORY] and level in (20, 40, 60, 80, 100):
+    if ch.has_bonus(BonusTrait.GOOD_MEMORY) and level in (20, 40, 60, 80, 100):
         ch.skill_slots = ch.skill_slots + 1
         ch.send("@CYou feel like you could remember a new skill!@n\r\n")
     if ch.race is Race.NAMEK and rand_number(g, 1, 100) <= 5:
@@ -511,7 +498,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
                 g,
                 ch,
                 "dex",
-                BONUS_CLUMSY,
+                BonusTrait.CLUMSY,
                 "@GYou feel your agility increase!@n\r\n",
                 "cha",
                 "@GYou feel your speed increase!@n\r\n",
@@ -522,7 +509,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
                 g,
                 ch,
                 "con",
-                BONUS_FRAIL,
+                BonusTrait.FRAIL,
                 "@GYou feel your constitution increase!@n\r\n",
                 "cha",
                 "@GYou feel your speed increase!@n\r\n",
@@ -533,7 +520,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
                 g,
                 ch,
                 "str",
-                BONUS_WIMP,
+                BonusTrait.WIMP,
                 "@GYou feel your strength increase!@n\r\n",
                 "dex",
                 "@GYou feel your agility increase!@n\r\n",
@@ -552,13 +539,13 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
 
     if level in _DECADES:
         r = ch.real_abils
-        for bonus, name, msg in ((BONUS_BRAWNY, "str", "@GYour muscles have grown stronger!@n\r\n"),
-                                 (BONUS_SCHOLARLY, "intel", "@GYour mind has grown sharper!@n\r\n"),
-                                 (BONUS_SAGE, "wis", "@GYour understanding about life has improved!@n\r\n"),
-                                 (BONUS_AGILE, "dex", "@GYour body has grown more agile!@n\r\n"),
-                                 (BONUS_QUICK, "cha", "@GYou feel like your speed has improved!@n\r\n"),
-                                 (BONUS_STURDY, "con", "@GYour body feels tougher now!@n\r\n")):  # fmt: skip
-            if ch.bonuses[bonus] > 0:
+        for bonus, name, msg in ((BonusTrait.BRAWNY, "str", "@GYour muscles have grown stronger!@n\r\n"),
+                                 (BonusTrait.SCHOLARLY, "intel", "@GYour mind has grown sharper!@n\r\n"),
+                                 (BonusTrait.SAGE, "wis", "@GYour understanding about life has improved!@n\r\n"),
+                                 (BonusTrait.AGILE, "dex", "@GYour body has grown more agile!@n\r\n"),
+                                 (BonusTrait.QUICK, "cha", "@GYou feel like your speed has improved!@n\r\n"),
+                                 (BonusTrait.STURDY, "con", "@GYour body feels tougher now!@n\r\n")):  # fmt: skip
+            if ch.has_bonus(bonus):
                 setattr(r, name, getattr(r, name) + 2)
                 ch.send(msg)
 

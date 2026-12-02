@@ -9,7 +9,8 @@ from __future__ import annotations
 
 lazy import copy
 
-lazy from dbat.consts import BONUS_HARDWORKER, BONUS_SLACKER, PREFERENCE_H2H, AffFlag, PlayerFlag, act_to
+from dbat.consts import BonusTrait, FightPreference
+lazy from dbat.consts import AffFlag, PlayerFlag, act_to
 lazy from dbat.entities import Character, MobTemplate
 lazy from dbat.entities.character_utils import (
     CHARGE_NEEDED,
@@ -405,7 +406,7 @@ class Vitals:
 
     def has_points_for(self: Character, ki: int, st: int) -> bool:
         """Whether they have enough stamina or charged ki to preform the skill"""
-        if self.preference == PREFERENCE_H2H and self.charge >= self.maximum_ki() * 0.1:
+        if self.preference == FightPreference.HAND_TO_HAND and self.charge >= self.maximum_ki() * 0.1:
             st = int(st - st * 0.5)
 
         fail = False
@@ -462,9 +463,9 @@ class Vitals:
                 st += st // 20 * self.kaioken
             if has_flag(self, AffFlag.HASS):
                 st = int(st + st * 0.3)
-            if not self.is_npc() and self.bonuses[BONUS_HARDWORKER] > 0:
+            if not self.is_npc() and self.has_bonus(BonusTrait.HARD_WORKER):
                 st = int(st - st * 0.25)
-            elif not self.is_npc() and self.bonuses[BONUS_SLACKER] > 0:
+            elif not self.is_npc() and self.has_bonus(BonusTrait.SLACKER):
                 st = int(st + st * 0.25)
             if self.race is Race.ICER:
                 for flag, mult in (
@@ -476,7 +477,7 @@ class Vitals:
                     if has_flag(self, flag):
                         st = int(st * mult)
                         break
-            if self.preference == PREFERENCE_H2H and self.charge >= self.maximum_ki() * 0.1:
+            if self.preference == FightPreference.HAND_TO_HAND and self.charge >= self.maximum_ki() * 0.1:
                 st = int(st - st * 0.5)
                 self.charge -= st
                 if self.charge < 0:

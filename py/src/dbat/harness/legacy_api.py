@@ -12,7 +12,19 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AssemblyType,
+    AttackType,
+    AuraColor,
+    BonusTrait,
+    Condition,
+    DeathType,
     Direction,
+    DistinguishingFeature,
+    EyeColor,
+    FightPreference,
+    FishState,
+    HairColor,
+    HairLength,
+    HairStyle,
     ItemType,
     Liquid,
     Material,
@@ -20,6 +32,8 @@ from dbat.consts import (
     Sector,
     Sex,
     Size,
+    SkinColor,
+    Song,
     WeaponType,
     WearSlot,
     WieldEase,
@@ -88,8 +102,8 @@ def char_set_spam(ch: Character, v: int) -> None:
     ch.spam = v
 
 
-def char_set_bonuses(ch: Character, i: int, v: int) -> None:
-    ch.bonuses[i] = v
+def char_set_bonuses(ch: Character, i: BonusTrait, v: int) -> None:
+    ch.set_bonus(i, v)
 
 
 def char_set_combine(ch: Character, v: int) -> None:
@@ -112,7 +126,7 @@ def char_set_backstabcool(ch: Character, v: int) -> None:
     ch.backstabcool = v
 
 
-def char_set_fishstate(ch: Character, v: int) -> None:
+def char_set_fishstate(ch: Character, v: FishState) -> None:
     ch.fishstate = v
 
 
@@ -536,27 +550,27 @@ def char_set_class_level(ch: MobTemplate, v: int) -> None:
     ch.level = v
 
 
-def char_set_hairl(ch: Character, v: int) -> None:
+def char_set_hairl(ch: Character, v: HairLength) -> None:
     ch.hairl = v
 
 
-def char_set_hairc(ch: Character, v: int) -> None:
+def char_set_hairc(ch: Character, v: HairColor) -> None:
     ch.hairc = v
 
 
-def char_set_hairs(ch: Character, v: int) -> None:
+def char_set_hairs(ch: Character, v: HairStyle) -> None:
     ch.hairs = v
 
 
-def char_set_skin(ch: Character, v: int) -> None:
+def char_set_skin(ch: Character, v: SkinColor) -> None:
     ch.skin = v
 
 
-def char_set_eye(ch: Character, v: int) -> None:
+def char_set_eye(ch: Character, v: EyeColor) -> None:
     ch.eye = v
 
 
-def char_set_distfea(ch: Character, v: int) -> None:
+def char_set_distfea(ch: Character, v: DistinguishingFeature) -> None:
     ch.distfea = v
 
 
@@ -616,15 +630,15 @@ def char_set_limb_condition(ch: Character, i: int, v: int) -> None:
     ch.limb_condition[i] = v
 
 
-def char_set_powerattack(ch: Character, v: int) -> None:
-    ch.powerattack = v
+def char_set_powerattack(ch: Character, v: Song | None) -> None:
+    ch.song = v
 
 
 def char_set_genome(ch: Character, i: int, v: int) -> None:
     ch.genome[i] = v
 
 
-def char_set_aura(ch: Character, v: int) -> None:
+def char_set_aura(ch: Character, v: AuraColor) -> None:
     ch.aura = v
 
 
@@ -644,7 +658,7 @@ def char_set_skill_slots(ch: Character, v: int) -> None:
     ch.skill_slots = v
 
 
-def char_set_preference(ch: Character, v: int) -> None:
+def char_set_preference(ch: Character, v: FightPreference | None) -> None:
     ch.preference = v
 
 
@@ -732,10 +746,8 @@ def char_set_absorbs(ch: Character, v: int) -> None:
     ch.absorbs = v
 
 
-def char_set_conditions(g: GameWorld, ch: Character, i: int, v: int) -> None:
-    ps = ch.player_data("conditions")
-    if ps is not None:
-        ps.conditions[i] = v
+def char_set_conditions(g: GameWorld, ch: Character, i: Condition, v: int) -> None:
+    ch.set_condition(i, v)
 
 
 def char_set_practice_points(g: GameWorld, ch: Character, v: int) -> None:
@@ -957,6 +969,32 @@ _C_NAMES: dict[type[GameEnum], tuple[str, dict[str, str]]] = {
     WeaponType: ("WEAPON_TYPE", {}),
     AssemblyType: ("ASSM", {}),
     WieldEase: ("WIELD", {}),
+    EyeColor: ("EYE", {}),
+    HairLength: ("HAIRL", {"REALLY_LONG": "RLONG"}),
+    HairColor: ("HAIRC", {}),
+    HairStyle: ("HAIRS", {"CREW_CUT": "CREW", "DREADLOCKS": "DRED"}),
+    SkinColor: ("SKIN", {}),
+    AuraColor: ("AURA", {}),
+    DistinguishingFeature: ("DISTFEA", {}),
+    BonusTrait: (
+        "BONUS",
+        {
+            "HARD_WORKER": "HARDWORKER",
+            "THICK_SKIN": "THICKSKIN",
+            "POWER_HIT": "POWERHIT",
+            "GOOD_MEMORY": "GMEMORY",
+            "PUNCHING_BAG": "PUNCHINGBAG",
+            "POOR_DEPTH": "POORDEPTH",
+            "THIN_SKIN": "THINSKIN",
+            "FIRE_PRONE": "FIREPRONE",
+            "BAD_MEMORY": "BMEMORY",
+        },
+    ),
+    FightPreference: ("PREFERENCE", {"HAND_TO_HAND": "H2H"}),
+    Song: ("SONG", {}),
+    DeathType: ("DTYPE", {}),
+    FishState: ("FISH", {"NONE": "NOFISH"}),
+    AttackType: ("TYPE", {}),
 }
 for _family, (_prefix, _others) in _C_NAMES.items():
     SCENE_CONSTANTS.update({f"{_prefix}_{_others.get(m.name, m.name)}": m.id for m in _family})
@@ -969,6 +1007,9 @@ SCENE_CONSTANTS.update(
         "NUM_MATERIALS": len(Material),
         "NUM_LIQ_TYPES": len(Liquid),
         "MAX_ASSM": len(AssemblyType),
+        **{c.name: c.id for c in Condition},
+        "MAX_BONUSES": len(BonusTrait),
+        "NUM_ATTACK_TYPES": len(AttackType.of_weapons()),
         "MAX_WEAPON_TYPES": len(WeaponType) - 1,
     }
 )

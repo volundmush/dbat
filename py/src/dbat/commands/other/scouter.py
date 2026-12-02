@@ -12,11 +12,11 @@ from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import readIntro
 from dbat.commands.objects import perform_remove
 from dbat.consts import (
-    BONUS_MUTE,
     CON_PLAYING,
     HIST_SNET,
     AdminLevel,
     AffFlag,
+    BonusTrait,
     Direction,
     ExitFlag,
     ExtraFlag,
@@ -460,7 +460,7 @@ class CmdSnet(Command):
                 act_target(act_to.room),
             )
             return
-        if ch.bonuses[BONUS_MUTE] > 0:
+        if ch.has_bonus(BonusTrait.MUTE):
             ch.send("You are unable to speak though.\r\n")
             return
         if obj.scoutfreq == 0:

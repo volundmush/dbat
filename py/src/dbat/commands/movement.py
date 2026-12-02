@@ -18,9 +18,6 @@ from dbat.commands.informative.look import look_at_room
 from dbat.commands.interpreter import special
 from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
-    BONUS_INSOMNIAC,
-    BONUS_LATE,
-    DRUNK,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -34,6 +31,8 @@ from dbat.consts import (
     AdminFlag,
     AdminLevel,
     AffFlag,
+    BonusTrait,
+    Condition,
     ContainerFlag,
     Direction,
     ExitFlag,
@@ -1078,7 +1077,9 @@ class Move(Command):
             )
             return
 
-        if ch.condition(DRUNK) > 4 and (rand_number(g, 1, 9) + ch.condition(DRUNK)) >= rand_number(g, 14, 20):
+        if ch.condition(Condition.DRUNK) > 4 and (rand_number(g, 1, 9) + ch.condition(Condition.DRUNK)) >= rand_number(
+            g, 14, 20
+        ):
             ch.send("You wobble around and then fall on your ass.\r\n")
             act(g, "@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
             ch.position = Position.SITTING
@@ -2492,7 +2493,7 @@ class CmdSleep(Command):
             set_flag(ch, PrefFlag.ARENAWATCH, False)
             ch.arenawatch = -1
             ch.send("You stop watching the arena action.\r\n")
-        if ch.bonuses[BONUS_INSOMNIAC]:
+        if ch.has_bonus(BonusTrait.INSOMNIAC):
             ch.send("You don't feel the least bit tired.\r\n")
             return
         if room_sect(g, ch.in_room) == Sector.WATER:
@@ -2584,7 +2585,7 @@ def _wake_someone(g: GameWorld, ch: Character, vict: Character) -> None:
         act(g, "$E's in pretty bad shape!", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.KNOCKED):
         ch.send("They are knocked out cold for right now!\r\n")
-    elif ch.bonuses[BONUS_LATE]:  # quirk: it's the waker's lateness, not theirs
+    elif ch.has_bonus(BonusTrait.LATE):  # quirk: it's the waker's lateness, not theirs
         ch.send("They say 'Yeah yeah...' and then roll back over.\r\n")
     else:
         act(g, "You wake $M up.", False, ch, None, vict, act_target(act_to.actor))
@@ -2604,7 +2605,7 @@ class CmdWake(Command):
         if has_flag(ch, AffFlag.KNOCKED):
             ch.send("You are knocked out cold for right now!\r\n")
             return
-        if ch.bonuses[BONUS_LATE] and ch.position == Position.SLEEPING:
+        if ch.has_bonus(BonusTrait.LATE) and ch.position == Position.SLEEPING:
             ch.send("Nah you're enjoying sleeping too much.\r\n")
             return
         if arg:

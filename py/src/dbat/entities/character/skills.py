@@ -9,6 +9,7 @@ from __future__ import annotations
 
 lazy import copy
 
+from dbat.consts import BonusTrait
 lazy from dbat.consts import SKILL_LANG_COMMON, AffFlag, MobFlag, PlayerFlag
 lazy from dbat.entities import Character, MobTemplate
 lazy from dbat.entities.character_utils import HOSHIJIN_SKILLS, MAJIN_SKILLS, NPC_SKILLS
@@ -75,7 +76,6 @@ class Skills:
         """A chance, as ch uses the skill, of learning a point more of it. (roll is an int: each step with a share of it
         is truncated, as C++ stores it back.)"""
         g = self.world
-        from dbat import consts as c
         from dbat.commands.informative.status import perf_skill
         from dbat.systems.class_ import level_exp
         from dbat.util.rng import rand_number
@@ -97,7 +97,7 @@ class Skills:
         elif self.skill_base(skill) >= 50:
             roll += 400
         if skill in (Skill.PARRY, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.ZANZOKEN, Skill.TOUGH_SKIN):
-            if self.bonuses[c.BONUS_MASOCHISTIC] > 0:
+            if self.has_bonus(BonusTrait.MASOCHISTIC):
                 return
         if not self.spar_trains():
             if num == 0:
@@ -124,9 +124,9 @@ class Skills:
         f = self.fighting
         if f is not None and f.is_npc() and has_flag(f, MobFlag.DUMMY):
             roll -= 100
-        if self.bonuses[c.BONUS_QUICK_STUDY] > 0:
+        if self.has_bonus(BonusTrait.QUICK_STUDY):
             roll = int(roll - roll * 0.25)
-        elif self.bonuses[c.BONUS_SLOW_LEARNER] > 0:
+        elif self.has_bonus(BonusTrait.SLOW_LEARNER):
             roll = int(roll + roll * 0.25)
         if self.asb > 0:
             roll = int(roll - (roll * 0.01) * self.asb)

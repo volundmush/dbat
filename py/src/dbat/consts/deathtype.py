@@ -1,13 +1,17 @@
-"""Generated from dbat/consts/deathtype.hpp by tools/gen_py_consts.py: don't edit."""
+"""What a death leaves."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["DTYPE_HALF", "DTYPE_HEAD", "DTYPE_NORMAL", "DTYPE_PULP", "DTYPE_VAPOR"]
+__all__ = ["DeathType"]
 
-DTYPE_NORMAL: Final = 0
-DTYPE_HEAD: Final = 1
-DTYPE_HALF: Final = 2
-DTYPE_VAPOR: Final = 3
-DTYPE_PULP: Final = 4
+
+class DeathType(GameEnum):
+    """What a death leaves of the body."""
+
+    NORMAL = 0, "normal"
+    HEAD = 1, "head"
+    HALF = 2, "half"
+    VAPOR = 3, "vapor"
+    PULP = 4, "pulp"

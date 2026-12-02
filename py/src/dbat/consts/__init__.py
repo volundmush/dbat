@@ -48,268 +48,25 @@ from dbat.consts.aligns import (
     alignments as alignments,
 )
 from dbat.consts.appearance import (
-    AURA_BLACK as AURA_BLACK,
+    AuraColor as AuraColor,
 )
 from dbat.consts.appearance import (
-    AURA_BLUE as AURA_BLUE,
+    DistinguishingFeature as DistinguishingFeature,
 )
 from dbat.consts.appearance import (
-    AURA_GREEN as AURA_GREEN,
+    EyeColor as EyeColor,
 )
 from dbat.consts.appearance import (
-    AURA_ORANGE as AURA_ORANGE,
+    HairColor as HairColor,
 )
 from dbat.consts.appearance import (
-    AURA_PINK as AURA_PINK,
+    HairLength as HairLength,
 )
 from dbat.consts.appearance import (
-    AURA_PURPLE as AURA_PURPLE,
+    HairStyle as HairStyle,
 )
 from dbat.consts.appearance import (
-    AURA_RED as AURA_RED,
-)
-from dbat.consts.appearance import (
-    AURA_WHITE as AURA_WHITE,
-)
-from dbat.consts.appearance import (
-    AURA_YELLOW as AURA_YELLOW,
-)
-from dbat.consts.appearance import (
-    DISTFEA_EYE as DISTFEA_EYE,
-)
-from dbat.consts.appearance import (
-    DISTFEA_HAIR as DISTFEA_HAIR,
-)
-from dbat.consts.appearance import (
-    DISTFEA_HEIGHT as DISTFEA_HEIGHT,
-)
-from dbat.consts.appearance import (
-    DISTFEA_SKIN as DISTFEA_SKIN,
-)
-from dbat.consts.appearance import (
-    DISTFEA_WEIGHT as DISTFEA_WEIGHT,
-)
-from dbat.consts.appearance import (
-    EYE_AMBER as EYE_AMBER,
-)
-from dbat.consts.appearance import (
-    EYE_AQUA as EYE_AQUA,
-)
-from dbat.consts.appearance import (
-    EYE_BLACK as EYE_BLACK,
-)
-from dbat.consts.appearance import (
-    EYE_BLUE as EYE_BLUE,
-)
-from dbat.consts.appearance import (
-    EYE_BROWN as EYE_BROWN,
-)
-from dbat.consts.appearance import (
-    EYE_CRIMSON as EYE_CRIMSON,
-)
-from dbat.consts.appearance import (
-    EYE_EMERALD as EYE_EMERALD,
-)
-from dbat.consts.appearance import (
-    EYE_GOLD as EYE_GOLD,
-)
-from dbat.consts.appearance import (
-    EYE_GREEN as EYE_GREEN,
-)
-from dbat.consts.appearance import (
-    EYE_PINK as EYE_PINK,
-)
-from dbat.consts.appearance import (
-    EYE_PURPLE as EYE_PURPLE,
-)
-from dbat.consts.appearance import (
-    EYE_RED as EYE_RED,
-)
-from dbat.consts.appearance import (
-    EYE_UNDEFINED as EYE_UNDEFINED,
-)
-from dbat.consts.appearance import (
-    HAIRC_BLACK as HAIRC_BLACK,
-)
-from dbat.consts.appearance import (
-    HAIRC_BLONDE as HAIRC_BLONDE,
-)
-from dbat.consts.appearance import (
-    HAIRC_BLUE as HAIRC_BLUE,
-)
-from dbat.consts.appearance import (
-    HAIRC_BROWN as HAIRC_BROWN,
-)
-from dbat.consts.appearance import (
-    HAIRC_CRIMSON as HAIRC_CRIMSON,
-)
-from dbat.consts.appearance import (
-    HAIRC_GREEN as HAIRC_GREEN,
-)
-from dbat.consts.appearance import (
-    HAIRC_GREY as HAIRC_GREY,
-)
-from dbat.consts.appearance import (
-    HAIRC_NONE as HAIRC_NONE,
-)
-from dbat.consts.appearance import (
-    HAIRC_ORANGE as HAIRC_ORANGE,
-)
-from dbat.consts.appearance import (
-    HAIRC_PINK as HAIRC_PINK,
-)
-from dbat.consts.appearance import (
-    HAIRC_PURPLE as HAIRC_PURPLE,
-)
-from dbat.consts.appearance import (
-    HAIRC_RED as HAIRC_RED,
-)
-from dbat.consts.appearance import (
-    HAIRC_SILVER as HAIRC_SILVER,
-)
-from dbat.consts.appearance import (
-    HAIRC_UNDEFINED as HAIRC_UNDEFINED,
-)
-from dbat.consts.appearance import (
-    HAIRC_WHITE as HAIRC_WHITE,
-)
-from dbat.consts.appearance import (
-    HAIRL_BALD as HAIRL_BALD,
-)
-from dbat.consts.appearance import (
-    HAIRL_LONG as HAIRL_LONG,
-)
-from dbat.consts.appearance import (
-    HAIRL_MEDIUM as HAIRL_MEDIUM,
-)
-from dbat.consts.appearance import (
-    HAIRL_RLONG as HAIRL_RLONG,
-)
-from dbat.consts.appearance import (
-    HAIRL_SHORT as HAIRL_SHORT,
-)
-from dbat.consts.appearance import (
-    HAIRL_UNDEFINED as HAIRL_UNDEFINED,
-)
-from dbat.consts.appearance import (
-    HAIRS_AFRO as HAIRS_AFRO,
-)
-from dbat.consts.appearance import (
-    HAIRS_CREW as HAIRS_CREW,
-)
-from dbat.consts.appearance import (
-    HAIRS_CURLY as HAIRS_CURLY,
-)
-from dbat.consts.appearance import (
-    HAIRS_DRED as HAIRS_DRED,
-)
-from dbat.consts.appearance import (
-    HAIRS_FADE as HAIRS_FADE,
-)
-from dbat.consts.appearance import (
-    HAIRS_FEATHERED as HAIRS_FEATHERED,
-)
-from dbat.consts.appearance import (
-    HAIRS_MOHAWK as HAIRS_MOHAWK,
-)
-from dbat.consts.appearance import (
-    HAIRS_NONE as HAIRS_NONE,
-)
-from dbat.consts.appearance import (
-    HAIRS_PLAIN as HAIRS_PLAIN,
-)
-from dbat.consts.appearance import (
-    HAIRS_PONYTAIL as HAIRS_PONYTAIL,
-)
-from dbat.consts.appearance import (
-    HAIRS_SPIKY as HAIRS_SPIKY,
-)
-from dbat.consts.appearance import (
-    HAIRS_UNDEFINED as HAIRS_UNDEFINED,
-)
-from dbat.consts.appearance import (
-    HAIRS_UNEVEN as HAIRS_UNEVEN,
-)
-from dbat.consts.appearance import (
-    PHASE_BRAVERY as PHASE_BRAVERY,
-)
-from dbat.consts.appearance import (
-    PHASE_DOMINANCE as PHASE_DOMINANCE,
-)
-from dbat.consts.appearance import (
-    PHASE_GUARDIAN as PHASE_GUARDIAN,
-)
-from dbat.consts.appearance import (
-    PHASE_HATRED as PHASE_HATRED,
-)
-from dbat.consts.appearance import (
-    PHASE_LOVE as PHASE_LOVE,
-)
-from dbat.consts.appearance import (
-    PHASE_PURITY as PHASE_PURITY,
-)
-from dbat.consts.appearance import (
-    PHASE_STRENGTH as PHASE_STRENGTH,
-)
-from dbat.consts.appearance import (
-    SKIN_AQUA as SKIN_AQUA,
-)
-from dbat.consts.appearance import (
-    SKIN_BLACK as SKIN_BLACK,
-)
-from dbat.consts.appearance import (
-    SKIN_BLUE as SKIN_BLUE,
-)
-from dbat.consts.appearance import (
-    SKIN_GREEN as SKIN_GREEN,
-)
-from dbat.consts.appearance import (
-    SKIN_GREY as SKIN_GREY,
-)
-from dbat.consts.appearance import (
-    SKIN_ORANGE as SKIN_ORANGE,
-)
-from dbat.consts.appearance import (
-    SKIN_PINK as SKIN_PINK,
-)
-from dbat.consts.appearance import (
-    SKIN_PURPLE as SKIN_PURPLE,
-)
-from dbat.consts.appearance import (
-    SKIN_RED as SKIN_RED,
-)
-from dbat.consts.appearance import (
-    SKIN_TAN as SKIN_TAN,
-)
-from dbat.consts.appearance import (
-    SKIN_UNDEFINED as SKIN_UNDEFINED,
-)
-from dbat.consts.appearance import (
-    SKIN_WHITE as SKIN_WHITE,
-)
-from dbat.consts.appearance import (
-    SKIN_YELLOW as SKIN_YELLOW,
-)
-from dbat.consts.appearance import (
-    FHA_types as FHA_types,
-)
-from dbat.consts.appearance import (
-    aura_types as aura_types,
-)
-from dbat.consts.appearance import (
-    eye_types as eye_types,
-)
-from dbat.consts.appearance import (
-    hairc_types as hairc_types,
-)
-from dbat.consts.appearance import (
-    hairl_types as hairl_types,
-)
-from dbat.consts.appearance import (
-    hairs_types as hairs_types,
-)
-from dbat.consts.appearance import (
-    skin_types as skin_types,
+    SkinColor as SkinColor,
 )
 from dbat.consts.applies import (
     Apply as Apply,
@@ -321,52 +78,7 @@ from dbat.consts.attacks import (
     NUM_ATTACK_NAMES as NUM_ATTACK_NAMES,
 )
 from dbat.consts.attacks import (
-    TYPE_BITE as TYPE_BITE,
-)
-from dbat.consts.attacks import (
-    TYPE_BLAST as TYPE_BLAST,
-)
-from dbat.consts.attacks import (
-    TYPE_BLUDGEON as TYPE_BLUDGEON,
-)
-from dbat.consts.attacks import (
-    TYPE_CLAW as TYPE_CLAW,
-)
-from dbat.consts.attacks import (
-    TYPE_CRUSH as TYPE_CRUSH,
-)
-from dbat.consts.attacks import (
-    TYPE_HIT as TYPE_HIT,
-)
-from dbat.consts.attacks import (
-    TYPE_MAUL as TYPE_MAUL,
-)
-from dbat.consts.attacks import (
-    TYPE_PIERCE as TYPE_PIERCE,
-)
-from dbat.consts.attacks import (
-    TYPE_POUND as TYPE_POUND,
-)
-from dbat.consts.attacks import (
-    TYPE_PUNCH as TYPE_PUNCH,
-)
-from dbat.consts.attacks import (
-    TYPE_SLASH as TYPE_SLASH,
-)
-from dbat.consts.attacks import (
-    TYPE_STAB as TYPE_STAB,
-)
-from dbat.consts.attacks import (
-    TYPE_STING as TYPE_STING,
-)
-from dbat.consts.attacks import (
-    TYPE_SUFFERING as TYPE_SUFFERING,
-)
-from dbat.consts.attacks import (
-    TYPE_THRASH as TYPE_THRASH,
-)
-from dbat.consts.attacks import (
-    TYPE_WHIP as TYPE_WHIP,
+    AttackType as AttackType,
 )
 from dbat.consts.attacks import (
     attack_names as attack_names,
@@ -420,163 +132,7 @@ from dbat.consts.autoexit import (
     EXIT_OFF as EXIT_OFF,
 )
 from dbat.consts.bonus import (
-    BONUS_ACCURATE as BONUS_ACCURATE,
-)
-from dbat.consts.bonus import (
-    BONUS_AGILE as BONUS_AGILE,
-)
-from dbat.consts.bonus import (
-    BONUS_ARROGANT as BONUS_ARROGANT,
-)
-from dbat.consts.bonus import (
-    BONUS_BMEMORY as BONUS_BMEMORY,
-)
-from dbat.consts.bonus import (
-    BONUS_BRAWLER as BONUS_BRAWLER,
-)
-from dbat.consts.bonus import (
-    BONUS_BRAWNY as BONUS_BRAWNY,
-)
-from dbat.consts.bonus import (
-    BONUS_CLUMSY as BONUS_CLUMSY,
-)
-from dbat.consts.bonus import (
-    BONUS_COWARD as BONUS_COWARD,
-)
-from dbat.consts.bonus import (
-    BONUS_DESTROYER as BONUS_DESTROYER,
-)
-from dbat.consts.bonus import (
-    BONUS_DIEHARD as BONUS_DIEHARD,
-)
-from dbat.consts.bonus import (
-    BONUS_DULL as BONUS_DULL,
-)
-from dbat.consts.bonus import (
-    BONUS_EVASIVE as BONUS_EVASIVE,
-)
-from dbat.consts.bonus import (
-    BONUS_FIREPRONE as BONUS_FIREPRONE,
-)
-from dbat.consts.bonus import (
-    BONUS_FIREPROOF as BONUS_FIREPROOF,
-)
-from dbat.consts.bonus import (
-    BONUS_FOOLISH as BONUS_FOOLISH,
-)
-from dbat.consts.bonus import (
-    BONUS_FRAIL as BONUS_FRAIL,
-)
-from dbat.consts.bonus import (
-    BONUS_GMEMORY as BONUS_GMEMORY,
-)
-from dbat.consts.bonus import (
-    BONUS_HARDWORKER as BONUS_HARDWORKER,
-)
-from dbat.consts.bonus import (
-    BONUS_HEALER as BONUS_HEALER,
-)
-from dbat.consts.bonus import (
-    BONUS_HEALTHY as BONUS_HEALTHY,
-)
-from dbat.consts.bonus import (
-    BONUS_IMPULSE as BONUS_IMPULSE,
-)
-from dbat.consts.bonus import (
-    BONUS_INSOMNIAC as BONUS_INSOMNIAC,
-)
-from dbat.consts.bonus import (
-    BONUS_INTOLERANT as BONUS_INTOLERANT,
-)
-from dbat.consts.bonus import (
-    BONUS_LATE as BONUS_LATE,
-)
-from dbat.consts.bonus import (
-    BONUS_LEECH as BONUS_LEECH,
-)
-from dbat.consts.bonus import (
-    BONUS_LONER as BONUS_LONER,
-)
-from dbat.consts.bonus import (
-    BONUS_LOYAL as BONUS_LOYAL,
-)
-from dbat.consts.bonus import (
-    BONUS_MASOCHISTIC as BONUS_MASOCHISTIC,
-)
-from dbat.consts.bonus import (
-    BONUS_MUTE as BONUS_MUTE,
-)
-from dbat.consts.bonus import (
-    BONUS_POORDEPTH as BONUS_POORDEPTH,
-)
-from dbat.consts.bonus import (
-    BONUS_POWERHIT as BONUS_POWERHIT,
-)
-from dbat.consts.bonus import (
-    BONUS_PRODIGY as BONUS_PRODIGY,
-)
-from dbat.consts.bonus import (
-    BONUS_PUNCHINGBAG as BONUS_PUNCHINGBAG,
-)
-from dbat.consts.bonus import (
-    BONUS_PUSHOVER as BONUS_PUSHOVER,
-)
-from dbat.consts.bonus import (
-    BONUS_QUICK as BONUS_QUICK,
-)
-from dbat.consts.bonus import (
-    BONUS_QUICK_STUDY as BONUS_QUICK_STUDY,
-)
-from dbat.consts.bonus import (
-    BONUS_RECIPE as BONUS_RECIPE,
-)
-from dbat.consts.bonus import (
-    BONUS_SADISTIC as BONUS_SADISTIC,
-)
-from dbat.consts.bonus import (
-    BONUS_SAGE as BONUS_SAGE,
-)
-from dbat.consts.bonus import (
-    BONUS_SCHOLARLY as BONUS_SCHOLARLY,
-)
-from dbat.consts.bonus import (
-    BONUS_SICKLY as BONUS_SICKLY,
-)
-from dbat.consts.bonus import (
-    BONUS_SLACKER as BONUS_SLACKER,
-)
-from dbat.consts.bonus import (
-    BONUS_SLOW as BONUS_SLOW,
-)
-from dbat.consts.bonus import (
-    BONUS_SLOW_LEARNER as BONUS_SLOW_LEARNER,
-)
-from dbat.consts.bonus import (
-    BONUS_SOFT as BONUS_SOFT,
-)
-from dbat.consts.bonus import (
-    BONUS_STURDY as BONUS_STURDY,
-)
-from dbat.consts.bonus import (
-    BONUS_THICKSKIN as BONUS_THICKSKIN,
-)
-from dbat.consts.bonus import (
-    BONUS_THINSKIN as BONUS_THINSKIN,
-)
-from dbat.consts.bonus import (
-    BONUS_THRIFTY as BONUS_THRIFTY,
-)
-from dbat.consts.bonus import (
-    BONUS_UNFOCUSED as BONUS_UNFOCUSED,
-)
-from dbat.consts.bonus import (
-    BONUS_WALL as BONUS_WALL,
-)
-from dbat.consts.bonus import (
-    BONUS_WIMP as BONUS_WIMP,
-)
-from dbat.consts.bonus import (
-    MAX_BONUSES as MAX_BONUSES,
+    BonusTrait as BonusTrait,
 )
 from dbat.consts.colors import (
     COLOR_AUCTION as COLOR_AUCTION,
@@ -630,16 +186,7 @@ from dbat.consts.colors import (
     NUM_COLOR as NUM_COLOR,
 )
 from dbat.consts.conditions import (
-    DRUNK as DRUNK,
-)
-from dbat.consts.conditions import (
-    HUNGER as HUNGER,
-)
-from dbat.consts.conditions import (
-    NUM_CONDITIONS as NUM_CONDITIONS,
-)
-from dbat.consts.conditions import (
-    THIRST as THIRST,
+    Condition as Condition,
 )
 from dbat.consts.constates import (
     CON_AEDIT as CON_AEDIT,
@@ -888,19 +435,7 @@ from dbat.consts.create import (
     creation_methods as creation_methods,
 )
 from dbat.consts.deathtype import (
-    DTYPE_HALF as DTYPE_HALF,
-)
-from dbat.consts.deathtype import (
-    DTYPE_HEAD as DTYPE_HEAD,
-)
-from dbat.consts.deathtype import (
-    DTYPE_NORMAL as DTYPE_NORMAL,
-)
-from dbat.consts.deathtype import (
-    DTYPE_PULP as DTYPE_PULP,
-)
-from dbat.consts.deathtype import (
-    DTYPE_VAPOR as DTYPE_VAPOR,
+    DeathType as DeathType,
 )
 from dbat.consts.directions import (
     Direction as Direction,
@@ -936,28 +471,10 @@ from dbat.consts.feats import (
     NUM_FEATS_DEFINED as NUM_FEATS_DEFINED,
 )
 from dbat.consts.fightprefs import (
-    PREFERENCE_H2H as PREFERENCE_H2H,
-)
-from dbat.consts.fightprefs import (
-    PREFERENCE_KI as PREFERENCE_KI,
-)
-from dbat.consts.fightprefs import (
-    PREFERENCE_THROWING as PREFERENCE_THROWING,
-)
-from dbat.consts.fightprefs import (
-    PREFERENCE_WEAPON as PREFERENCE_WEAPON,
+    FightPreference as FightPreference,
 )
 from dbat.consts.fish import (
-    FISH_BITE as FISH_BITE,
-)
-from dbat.consts.fish import (
-    FISH_HOOKED as FISH_HOOKED,
-)
-from dbat.consts.fish import (
-    FISH_NOFISH as FISH_NOFISH,
-)
-from dbat.consts.fish import (
-    FISH_REELING as FISH_REELING,
+    FishState as FishState,
 )
 from dbat.consts.history import (
     HIST_ALL as HIST_ALL,
@@ -2053,9 +1570,6 @@ from dbat.consts.maximums import (
 )
 from dbat.consts.maximums import (
     MAX_TONGUE as MAX_TONGUE,
-)
-from dbat.consts.maximums import (
-    NUM_ATTACK_TYPES as NUM_ATTACK_TYPES,
 )
 from dbat.consts.maximums import (
     NUM_CONFIG_SECTIONS as NUM_CONFIG_SECTIONS,
@@ -4761,43 +4275,7 @@ from dbat.consts.skills import (
     SKILL_TABLE_SIZE as SKILL_TABLE_SIZE,
 )
 from dbat.consts.songs import (
-    NUM_SONG_NAMES as NUM_SONG_NAMES,
-)
-from dbat.consts.songs import (
-    SONG_SAFETY as SONG_SAFETY,
-)
-from dbat.consts.songs import (
-    SONG_SHADOW_STITCH as SONG_SHADOW_STITCH,
-)
-from dbat.consts.songs import (
-    SONG_SHIELDING as SONG_SHIELDING,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_AETHER as SONG_TELEPORT_AETHER,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_ARLIA as SONG_TELEPORT_ARLIA,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_EARTH as SONG_TELEPORT_EARTH,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_FRIGID as SONG_TELEPORT_FRIGID,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_KANASSA as SONG_TELEPORT_KANASSA,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_KONACK as SONG_TELEPORT_KONACK,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_NAMEK as SONG_TELEPORT_NAMEK,
-)
-from dbat.consts.songs import (
-    SONG_TELEPORT_VEGETA as SONG_TELEPORT_VEGETA,
-)
-from dbat.consts.songs import (
-    song_types as song_types,
+    Song as Song,
 )
 from dbat.consts.time import (
     NUM_MONTHS as NUM_MONTHS,

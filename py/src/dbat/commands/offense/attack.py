@@ -14,18 +14,11 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command
 from dbat.consts import (
-    BONUS_FIREPROOF,
-    BONUS_SOFT,
-    PREFERENCE_H2H,
-    TYPE_BLAST,
-    TYPE_CRUSH,
-    TYPE_HIT,
-    TYPE_PIERCE,
-    TYPE_SLASH,
-    TYPE_STAB,
-    VAL_WEAPON_DAMTYPE,
     AffFlag,
+    AttackType,
+    BonusTrait,
     ExtraFlag,
+    FightPreference,
     ItemType,
     MobFlag,
     PlayerFlag,
@@ -286,7 +279,7 @@ def _club_tires(s: weapon_shot) -> None:
 
 # By damage type, as in STYLE_DAMTYPES, and then anything else
 _SLASH_STYLE, _PIERCE_STYLE, _CRUSH_STYLE, _STAB_STYLE, _GUN_STYLE, _BRAWL_STYLE = range(6)
-STYLE_DAMTYPES = (TYPE_SLASH, TYPE_PIERCE, TYPE_CRUSH, TYPE_STAB, TYPE_BLAST)
+STYLE_DAMTYPES = (AttackType.SLASH, AttackType.PIERCE, AttackType.CRUSH, AttackType.STAB, AttackType.BLAST)
 WEAPON_STYLES = (
     weapon_style(Skill.SWORD, False, SLASHING, SLASHING, _slash_face_mastery, None, _slash_cuts),
     weapon_style(Skill.DAGGER, False, PIERCING_MAIN, PIERCING_OFF, None, _pierce_first, None),
@@ -298,7 +291,7 @@ WEAPON_STYLES = (
 
 
 def _style_of(weapon: Object) -> weapon_style:
-    damtype = weapon.value[VAL_WEAPON_DAMTYPE] + TYPE_HIT
+    damtype = weapon.attack_type()
     return WEAPON_STYLES[STYLE_DAMTYPES.index(damtype) if damtype in STYLE_DAMTYPES else len(STYLE_DAMTYPES)]
 
 
@@ -430,7 +423,7 @@ OFF_SPOTS = (1, 4, 5, 5, 5)
 
 
 def _aim(s: weapon_shot, roll: int) -> None:
-    if s.ch.bonuses[BONUS_SOFT] and (roll == 1 or (s.main and roll == 3)):
+    if s.ch.has_bonus(BonusTrait.SOFT) and (roll == 1 or (s.main and roll == 3)):
         s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 2))
     s.hitspot = (MAIN_SPOTS if s.main else OFF_SPOTS)[roll - 1]
 
@@ -472,7 +465,7 @@ def _fireshield_burns(g: GameWorld, ch: Character, vict: Character, weapon: Obje
     so)"""
     if vict.current_power_level() <= 0 or has_flag(vict, AffFlag.SPIRIT) or not has_flag(vict, AffFlag.FIRESHIELD):
         return
-    if not ch.bonuses[BONUS_FIREPROOF] and ch.race is not Race.DEMON:
+    if not ch.has_bonus(BonusTrait.FIREPROOF) and ch.race is not Race.DEMON:
         act_triple(g, FIRESHIELD_BURNS, ch, None, vict)
         damdam = vict.skill(Skill.FIRESHIELD) // 2
         hurt(g, 0, 0, vict, None, weapon, damdam, 0)
@@ -577,7 +570,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
             ch.send("You do not have enough zenni. You need 1 zenni per shot.\r\n")
             return
         ch.gold -= 1
-    handle_cooldown(g, ch, 4 if ch.preference != PREFERENCE_H2H else 8)
+    handle_cooldown(g, ch, 4 if ch.preference != FightPreference.HAND_TO_HAND else 8)
     if vict is None:  # fighting someone elsewhere
         ch.send("Error! Please report.\r\n")
         return
@@ -667,7 +660,7 @@ class CmdAttack(Command):
         # quirk: a gun in the off hand alone is free, and does a weapon's damage, not a gun's
         gun = style.gun and in_main
 
-        handle_cooldown(g, ch, 4 if ch.preference != PREFERENCE_H2H else 8)
+        handle_cooldown(g, ch, 4 if ch.preference != FightPreference.HAND_TO_HAND else 8)
         if gun:
             if ch.gold < GUN_COSTS[wlvl]:
                 ch.send(

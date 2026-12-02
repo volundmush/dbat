@@ -10,8 +10,6 @@ from dataclasses import dataclass, field
 from dbat.commands.base import Match
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    BONUS_IMPULSE,
-    BONUS_THRIFTY,
     MAX_OBJ_AFFECT,
     MAX_OPER,
     MAX_OUTSIDE_BANK,
@@ -44,6 +42,7 @@ from dbat.consts import (
     VAL_WATERLEVEL,
     AdminFlag,
     Apply,
+    BonusTrait,
     ExtraFlag,
     ItemType,
     ShopFlag,
@@ -421,9 +420,9 @@ def _buy_price(g: GameWorld, obj: Object, shop: Shop, keeper: Character, buyer: 
     """What the keeper asks for obj: its cost by the shop's markup, and the buyer's traits."""
     cost = int(obj.cost * shop.profit_buy)
     if not buyer.is_npc():
-        if buyer.bonuses[BONUS_THRIFTY] > 0:
+        if buyer.has_bonus(BonusTrait.THRIFTY):
             cost = int(cost + cost * 0.2) if buyer.race is Race.ARLIAN else int(cost - cost * 0.1)
-        elif buyer.bonuses[BONUS_IMPULSE]:
+        elif buyer.has_bonus(BonusTrait.IMPULSE):
             cost = int(cost + cost * 0.25)
         elif buyer.race is Race.ARLIAN:
             cost = int(cost + cost * 0.20)
@@ -445,7 +444,7 @@ def _sell_price(g: GameWorld, obj: Object, shop: Shop, keeper: Character, seller
     adjust = max(adjust, 0.15)
 
     half = sell_cost_modifier / 2
-    if not seller.is_npc() and seller.bonuses[BONUS_THRIFTY] > 0:
+    if not seller.is_npc() and seller.has_bonus(BonusTrait.THRIFTY):
         haggle = int(obj.cost * half)
         if seller.race is Race.ARLIAN:
             haggle = int(haggle - haggle * 0.2)

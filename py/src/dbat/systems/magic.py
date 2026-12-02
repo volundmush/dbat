@@ -6,12 +6,12 @@ call_magic() runs (mag_affects(), mag_points() and the rest)."""
 from __future__ import annotations
 
 from dbat.consts import (
-    HUNGER,
     VAL_FOOD_POISON,
     VAL_WEAPON_DAMSIZE,
     AdminFlag,
     AffFlag,
     Apply,
+    Condition,
     ExtraFlag,
     ItemType,
     MagSave,
@@ -372,8 +372,8 @@ def mag_points(g: GameWorld, level: int, ch: Character | None, victim: Character
         if has_flag(nn(ch), AffFlag.CDEATH):
             nn(ch).send("Your nerves settle slightly\r\n")
     elif spellnum == Spell.SENSU:
-        if victim.condition(HUNGER) > -1:
-            victim.set_condition(HUNGER, 48)
+        if victim.condition(Condition.HUNGER) > -1:
+            victim.set_condition(Condition.HUNGER, 48)
         victim.restore(True)
     # (the C++'s ART_WHOLENESS_OF_BODY branch: 1001, past the table, never reached)
     del healing

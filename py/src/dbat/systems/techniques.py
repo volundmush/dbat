@@ -7,9 +7,8 @@ The C++'s out-parameters come back as a tuple."""
 from __future__ import annotations
 
 from dbat.consts import (
-    BONUS_FIREPRONE,
-    BONUS_FIREPROOF,
     AffFlag,
+    BonusTrait,
     FindFlag,
     Position,
     Sector,
@@ -168,14 +167,14 @@ def tech_handle_burn(g: GameWorld, ch: Character, vict: Character, face: int) ->
         not has_flag(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
         and vict.race is not Race.DEMON
-        and not vict.bonuses[BONUS_FIREPROOF]
+        and not vict.has_bonus(BonusTrait.FIREPROOF)
     ):
         vict.send("@RYou are burned by the attack!@n\r\n")
         ch.send("@RThey are burned by the attack!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
-    elif vict.bonuses[BONUS_FIREPROOF] or vict.race is Race.DEMON:
+    elif vict.has_bonus(BonusTrait.FIREPROOF) or vict.race is Race.DEMON:
         ch.send("@RThey appear to be fireproof!@n\r\n")
-    elif vict.bonuses[BONUS_FIREPRONE]:
+    elif vict.has_bonus(BonusTrait.FIRE_PRONE):
         vict.send("@RYou are extremely flammable and are burned by the attack!@n\r\n")
         ch.send("@RThey are easily burned!@n\r\n")
         set_flag(vict, AffFlag.BURNED, True)
@@ -244,7 +243,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         vict.current_power_level() > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
-        and not ch.bonuses[BONUS_FIREPROOF]
+        and not ch.has_bonus(BonusTrait.FIREPROOF)
         and ch.race is not Race.DEMON
     ):
         part_name = part or "body"
@@ -278,7 +277,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         dmg = int(vict.maximum_ki() * 0.02)
         vict.lastattack += 1000
         hurt(g, 0, 0, vict, ch, None, dmg, 0)
-        if ch.bonuses[BONUS_FIREPRONE]:
+        if ch.has_bonus(BonusTrait.FIRE_PRONE):
             ch.send("@RYou are extremely flammable and are burned by the attack!@n\r\n")
             vict.send("@RThey are easily burned!@n\r\n")
             set_flag(ch, AffFlag.BURNED, True)
@@ -290,7 +289,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         vict.current_power_level() > 0
         and not has_flag(vict, AffFlag.SPIRIT)
         and has_flag(vict, AffFlag.FIRESHIELD)
-        and (ch.bonuses[BONUS_FIREPROOF] or ch.race is Race.DEMON)
+        and (ch.has_bonus(BonusTrait.FIREPROOF) or ch.race is Race.DEMON)
     ):
         vict.send("@RThey appear to be fireproof!@n\r\n")
 

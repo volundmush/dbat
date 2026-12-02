@@ -6,7 +6,7 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.consts import AdminLevel, Position
+from dbat.consts import AdminLevel, BonusTrait, Condition, Position
 lazy from dbat.consts import (
     LOG_BRF,
     SHADOW_DRAGON1_VNUM,
@@ -123,7 +123,7 @@ class Status:
                 for f in (PrefFlag.LOG2, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS, PrefFlag.AUTOEXIT):
                     set_flag(self, f, True)
             if self.admlevel >= AdminLevel.IMMORTAL:
-                for i in range(3):
+                for i in Condition:
                     self.set_condition(i, -1)
                 set_flag(self, PrefFlag.HOLYLIGHT, True)
             return
@@ -145,7 +145,7 @@ class Status:
 
     def is_playing_song(self: Character) -> bool:
         """Whether ch is playing a song, telling them so."""
-        if self.powerattack > 0:
+        if self.song is not None:
             self.send("You are currently playing a song! Enter the song command in order to stop!\r\n")
             return True
         return False
@@ -179,15 +179,22 @@ class StatusTemplate:
         mud_log("SYSERR: player-only field '{}' used on NPC {} (#{:d})", field, self.short_descr, raw_or_none(self.nr))
         return None
 
-    def condition(self: Character, i: int) -> int:
-        """A player's hunger, thirst or drunkenness (HUNGER ...); an NPC's is 0, logged."""
-        ps = self.player_data("conditions")
-        return ps.conditions[i] if ps is not None else 0
+    def has_bonus(self: Character, trait: BonusTrait) -> bool:
+        """Whether it has a trait, good or bad."""
+        return self.bonuses[trait.id] > 0
 
-    def set_condition(self: Character, i: int, v: int) -> None:
+    def set_bonus(self: Character, trait: BonusTrait, count: int) -> None:
+        self.bonuses[trait.id] = count
+
+    def condition(self: Character, i: Condition) -> int:
+        """A player's hunger, thirst or drunkenness; an NPC's is 0, logged."""
+        ps = self.player_data("conditions")
+        return ps.conditions[i.id] if ps is not None else 0
+
+    def set_condition(self: Character, i: Condition, v: int) -> None:
         ps = self.player_data("conditions")
         if ps is not None:
-            ps.conditions[i] = v
+            ps.conditions[i.id] = v
 
     def set_racial_preference(self: Character, v: int) -> None:
         ps = self.player_data("racial_pref")

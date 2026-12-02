@@ -14,22 +14,6 @@ from dbat.commands.misc.techniques import ash_burn
 from dbat.commands.movement import carry_drop
 from dbat.commands.other.scouter import check_eq
 from dbat.consts import (
-    BONUS_AGILE,
-    BONUS_BRAWNY,
-    BONUS_CLUMSY,
-    BONUS_DULL,
-    BONUS_FOOLISH,
-    BONUS_FRAIL,
-    BONUS_GMEMORY,
-    BONUS_HARDWORKER,
-    BONUS_LONER,
-    BONUS_QUICK,
-    BONUS_SAGE,
-    BONUS_SCHOLARLY,
-    BONUS_SLACKER,
-    BONUS_SLOW,
-    BONUS_STURDY,
-    BONUS_WIMP,
     LOG_NRM,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -39,6 +23,7 @@ from dbat.consts import (
     PULSE_7SEC,
     AdminLevel,
     AffFlag,
+    BonusTrait,
     FindFlag,
     PlayerFlag,
     Position,
@@ -94,8 +79,8 @@ class _trained_stat:
     set: Callable[[Character, int], None]
     progress: Callable[[player_special_data], int]
     set_progress: Callable[[player_special_data, int], None]
-    bonus_trait: int
-    nega_trait: int
+    bonus_trait: BonusTrait
+    nega_trait: BonusTrait
     uses_ki: bool  # rather than stamina
     drills: tuple[tuple[str, str], tuple[str, str], tuple[str, str]]  # what one does, to themselves and to the room
 
@@ -125,27 +110,27 @@ def _set_trainagl(p: player_special_data, v: int) -> None:
 
 
 _STATS = (
-    _trained_stat("str", "strength", "Strength Progress    ", getter("real_abils.str"), setter("real_abils.str"), lambda p: p.trainstr, _set_trainstr, BONUS_BRAWNY, BONUS_WIMP, False,
+    _trained_stat("str", "strength", "Strength Progress    ", getter("real_abils.str"), setter("real_abils.str"), lambda p: p.trainstr, _set_trainstr, BonusTrait.BRAWNY, BonusTrait.WIMP, False,
                   (("@WYou throw a flurry of punches into the air at an invisible opponent.@n", "@W$n throws a flurry of punches into the air.@n"),
                    ("@WYou leap into the air and throw a wild kick at an invisible opponent@n", "@W$n leaps into the air and throws a wild kick at nothing.@n"),
                    ("@WYou leap high into the air and unleash a flurry of punches and kicks at an invisible opponent@n", "@W$n leaps high into the air and unleashes a flurry of punches and kicks at nothing.@n"))),
-    _trained_stat("spd", "speed", "Speed Progress       ", getter("real_abils.cha"), setter("real_abils.cha"), lambda p: p.trainspd, _set_trainspd, BONUS_QUICK, BONUS_SLOW, False,
+    _trained_stat("spd", "speed", "Speed Progress       ", getter("real_abils.cha"), setter("real_abils.cha"), lambda p: p.trainspd, _set_trainspd, BonusTrait.QUICK, BonusTrait.SLOW, False,
                   (("@WYou dash quickly around the surrounding area as fast as you can!@n", "@W$n dashes quickly around the surrounding area as fast as $e can!@n"),
                    ("@WYou dodge to the side as fast as you can!@n", "@W$n dodges to the side as fast as $e can!@n"),
                    ("@WYou dash backwards as fast as you can!@n", "@W$n dashes backwards as fast as $e can!@n"))),
-    _trained_stat("con", "constitution", "Constitution Progress", getter("real_abils.con"), setter("real_abils.con"), lambda p: p.traincon, _set_traincon, BONUS_STURDY, BONUS_FRAIL, False,
+    _trained_stat("con", "constitution", "Constitution Progress", getter("real_abils.con"), setter("real_abils.con"), lambda p: p.traincon, _set_traincon, BonusTrait.STURDY, BonusTrait.FRAIL, False,
                   (("@WYou leap into the air and then slam into the ground with your feet outstretched!@n", "@W$n leaps into the air and then slams into the ground with $s feet outstretched!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your fists!@n", "@W$n leaps into the air and then slams into the ground with $s fists!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your body!@n", "@W$n leaps into the air and then slams into the ground with $s body!?@n"))),
-    _trained_stat("int", "intelligence", "Intelligence Progress", getter("real_abils.intel"), setter("real_abils.intel"), lambda p: p.trainint, _set_trainint, BONUS_SCHOLARLY, BONUS_DULL, True,
+    _trained_stat("int", "intelligence", "Intelligence Progress", getter("real_abils.intel"), setter("real_abils.intel"), lambda p: p.trainint, _set_trainint, BonusTrait.SCHOLARLY, BonusTrait.DULL, True,
                   (("@WConcentrating you fly high into the air as fast as you can before settling slowly back to the ground.@n", "@W$n flies high into the air as fast as $e can before settling slowly back to the ground.@n"),
                    ("@WYou focus your ki at your outstretched hand and send a mild shockwave in that direction!@n", "@W$n focuses $s ki at $s outstretched hand and sends a mild shockwave in that direction!@n"),
                    ("@WYou concentrate on your ki and force torrents of it to rush out from your body randomly!@n", "@W$n seems to concentrate before torrents of ki randomly blasts out from $s body!@n"))),
-    _trained_stat("wis", "wisdom", "Wisdom Progress      ", getter("real_abils.wis"), setter("real_abils.wis"), lambda p: p.trainwis, _set_trainwis, BONUS_SAGE, BONUS_FOOLISH, True,
+    _trained_stat("wis", "wisdom", "Wisdom Progress      ", getter("real_abils.wis"), setter("real_abils.wis"), lambda p: p.trainwis, _set_trainwis, BonusTrait.SAGE, BonusTrait.FOOLISH, True,
                   (("@WYou close your eyes and wage a mental battle against an imaginary opponent.@n", "@W$n closes $s eyes for a moment and an expression of intensity forms on it.@n"),
                    ("@WYou look around and contemplate battle tactics for an imaginary scenario.@n", "@W$n looks around and appears to be imagining things that aren't there.@n"),
                    ("@WYou invent a battle plan for a battle that doesn't exist!@n", "@W$n seems to have thought of something.@n"))),
-    _trained_stat("agl", "agility", "Agility Progress     ", getter("real_abils.dex"), setter("real_abils.dex"), lambda p: p.trainagl, _set_trainagl, BONUS_AGILE, BONUS_CLUMSY, False,
+    _trained_stat("agl", "agility", "Agility Progress     ", getter("real_abils.dex"), setter("real_abils.dex"), lambda p: p.trainagl, _set_trainagl, BonusTrait.AGILE, BonusTrait.CLUMSY, False,
                   (("@WYou do a series of backflips through the air, landing gracefully on one foot a moment later.@n", "@W$n does a series of backflips through the air, landing gracefully on one foot a moment later.@n"),
                    ("@WYou flip forward and launch off your hands into the air. You land gracefully on one foot a moment later.@n", "@W$n flips forward and launches off $s hands into the air. Then $e lands gracefully on one foot a moment later.@n"),
                    ("@WYou flip to the side off one hand and then land on your feet.@n", "@W$n flips to the side off one hand and then lands on $s feet.@n"))),
@@ -256,7 +241,7 @@ class CmdTrain(Command):
 
         bonus = _training_difficulty(g, ch, total)
         cost = total // 25 + ch.maximum_stamina() // 60 if sensei else total // 20 + ch.maximum_stamina() // 50
-        if ch.bonuses[BONUS_HARDWORKER]:
+        if ch.has_bonus(BonusTrait.HARD_WORKER):
             cost = int(cost - cost * 0.25)
         if ch.relax_count >= 464:
             cost *= 10
@@ -274,7 +259,7 @@ class CmdTrain(Command):
         if stat.get(ch) == 80:
             ch.send("Your base {} is maxed!\r\n", stat.name)
             return
-        if stat.get(ch) >= 70 and ch.bonuses[stat.nega_trait] > 0:
+        if stat.get(ch) >= 70 and ch.has_bonus(stat.nega_trait):
             ch.send("You're not able to withstand increasing your {} beyond 70.\r\n", stat.name)
             return
         if stat.get(ch) >= _stat_cap(ch):
@@ -304,11 +289,11 @@ class CmdTrain(Command):
             plus = plus * 4
         if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
             plus = plus * 3
-        if ch.bonuses[BONUS_HARDWORKER]:
+        if ch.has_bonus(BonusTrait.HARD_WORKER):
             plus = int(plus + plus * 0.25)
-        if ch.bonuses[stat.bonus_trait]:
+        if ch.has_bonus(stat.bonus_trait):
             plus = int(plus + plus * 0.75)
-        if ch.bonuses[BONUS_LONER]:
+        if ch.has_bonus(BonusTrait.LONER):
             plus = int(plus + plus * 0.05)
         if sensei:
             plus = int(plus + plus * 0.2)
@@ -422,9 +407,9 @@ def _exercise_cost(ch: Character, gravity: int, weight: int = 0) -> int:
 
     if cost in (1, 0):
         cost = 25
-    if ch.bonuses[BONUS_HARDWORKER] > 0:
+    if ch.has_bonus(BonusTrait.HARD_WORKER):
         cost = int(cost - cost * 0.25)
-    elif ch.bonuses[BONUS_SLACKER] > 0:
+    elif ch.has_bonus(BonusTrait.SLACKER):
         cost = int(cost + cost * 0.25)
 
     if ch.relax_count >= 464:
@@ -623,9 +608,9 @@ class CmdSitup(Command):
         bonus += ch.total_level() // 20
         if ch.race is Race.NAMEK:
             bonus -= bonus // 4
-        if ch.bonuses[BONUS_HARDWORKER]:
+        if ch.has_bonus(BonusTrait.HARD_WORKER):
             bonus = int(bonus + bonus * 0.5)
-        if ch.bonuses[BONUS_LONER]:
+        if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
         ch.send("You feel slightly more vigorous @D[@G+{}@D]@n.\r\n", add_commas(bonus))
         ch.gain_base_stamina(bonus, True)
@@ -665,9 +650,9 @@ class CmdPushup(Command):
         bonus += ch.total_level() // 20
         if ch.race is Race.NAMEK:
             bonus -= bonus // 4
-        if ch.bonuses[BONUS_HARDWORKER]:
+        if ch.has_bonus(BonusTrait.HARD_WORKER):
             bonus = int(bonus + bonus * 0.5)
-        if ch.bonuses[BONUS_LONER]:
+        if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
         ch.send("You feel slightly stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
         if ch.race is Race.HUMAN:
@@ -684,8 +669,8 @@ def _expand_mind(g: GameWorld, ch: Character) -> None:
     if ch.practice_points < slot_cost:
         ch.send("You do not have enough practice sessions to expand your mind and ability to remember skills.\r\n")
         ch.send("{} needed.\r\n", add_commas(slot_cost))
-    elif (ch.skill_slots >= 60 and ch.bonuses[BONUS_GMEMORY] == 0) or (
-        ch.skill_slots >= 65 and ch.bonuses[BONUS_GMEMORY] == 1
+    elif (ch.skill_slots >= 60 and ch.bonuses[BonusTrait.GOOD_MEMORY.id] == 0) or (
+        ch.skill_slots >= 65 and ch.bonuses[BonusTrait.GOOD_MEMORY.id] == 1
     ):
         ch.send("You can not have any more slots through this process.\r\n")
     else:
@@ -841,7 +826,7 @@ class CmdMeditate(Command):
         bonus += ch.total_level() // 20
         if ch.race is Race.NAMEK:
             bonus += bonus // 2
-        if ch.bonuses[BONUS_LONER]:
+        if ch.has_bonus(BonusTrait.LONER):
             bonus = int(bonus + bonus * 0.1)
         ch.send("You feel your spirit grow stronger @D[@G+{}@D]@n.\r\n", add_commas(bonus))
         ch.gain_base_ki(bonus, True)

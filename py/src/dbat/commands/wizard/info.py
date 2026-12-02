@@ -15,16 +15,12 @@ from dbat.consts import (
     C_BRI,
     C_NRM,
     CON_PLAYING,
-    DRUNK,
     HEDIT_PERMISSION,
-    HUNGER,
     MAX_OBJ_AFFECT,
     MAX_SPELLS,
     MOB_TRIGGER,
-    NUM_ATTACK_TYPES,
     OBJ_TRIGGER,
     ROOM_ID_BASE,
-    THIRST,
     UID_CHAR,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
@@ -65,7 +61,10 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     Apply,
+    AttackType,
     BodyPart,
+    BonusTrait,
+    Condition,
     Direction,
     FindFlag,
     ItemType,
@@ -169,16 +168,6 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_range
-
-_TRAIT_NAMES = (
-    "Thrifty", "Prodigy", "Quick Study", "Die Hard", "Brawler", "Destroyer", "Hard Worker", "Healer", "Loyal", "Brawny",
-    "Scholarly", "Sage", "Agile", "Quick", "Sturdy", "Thick Skin", "Recipe Int", "Fireproof", "Powerhitter", "Healthy",
-    "Insomniac", "Evasive", "The Wall", "Accurate", "Energy Leech", "Good Memory", "Soft Touch", "Late Sleeper",
-    "Impulse Shop", "Sickly", "Punching Bag", "Pushover", "Poor Depth Perception", "Thin Skin", "Fireprone",
-    "Energy Intollerant", "Coward", "Arrogant", "Unfocused", "Slacker", "Slow Learner", "Masochistic", "Mute", "Wimp",
-    "Dull", "Foolish", "Clumsy", "Slow", "Frail", "Sadistic", "Loner", "Bad Memory",
-)  # fmt: skip
-"""trait_name() (net/chargen.cpp): the traits' names, in the bonuses' order. Chargen comes with the menus (P6)."""
 
 
 def _yesno(a: int) -> str:
@@ -633,7 +622,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     ch.send("Carried: weight: {:d}, Total Items (includes bagged items): {:d}, EQ: {:d}\r\n", k.carry_weight, total, i2)
 
     if not k.is_npc():
-        ch.send("Hunger: {:d}, Thirst: {:d}, Drunk: {:d}\r\n", k.condition(HUNGER), k.condition(THIRST), k.condition(DRUNK))  # fmt: skip
+        ch.send("Hunger: {:d}, Thirst: {:d}, Drunk: {:d}\r\n", k.condition(Condition.HUNGER), k.condition(Condition.THIRST), k.condition(Condition.DRUNK))  # fmt: skip
 
     master = k.master
     column = ch.send("Master is: {}, Followers are:", master.display_name() if master is not None else "<none>")
@@ -692,9 +681,9 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
         ch.send("Bonuses/Negatives:\r\n")
 
-        for x in range(30):
-            if k.bonuses[x] > 0:
-                ch.send("@c{}@n\n" if x < 15 else "@r{}@n\n", _TRAIT_NAMES[x])
+        for trait in list(BonusTrait)[:30]:
+            if k.has_bonus(trait):
+                ch.send("@c{}@n\n" if trait.id < 15 else "@r{}@n\n", trait.label)
                 track += 1
         if track <= 0:
             ch.send("@wNone.@n\r\n")
@@ -1448,7 +1437,7 @@ class CmdZcheck(Command):
                             "- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(mob))
                         )
                 elif t == ItemType.WEAPON:
-                    if obj.value[(3)] >= NUM_ATTACK_TYPES:
+                    if obj.value[(3)] >= len(AttackType.of_weapons()):
                         found = True
                         buf += str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)])
 

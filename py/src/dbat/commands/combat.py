@@ -25,21 +25,13 @@ from dbat.commands.offense.area import (
 from dbat.commands.offense.ki_attack import charge_share, ki_attack, ki_outcome, ki_refund, ki_shot, perform_ki_attack
 from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
-    BONUS_FIREPROOF,
-    BONUS_SOFT,
-    PREFERENCE_KI,
-    PREFERENCE_THROWING,
     PULSE_3SEC,
-    TYPE_BLAST,
-    TYPE_CRUSH,
-    TYPE_HIT,
-    TYPE_PIERCE,
-    TYPE_SLASH,
-    TYPE_STAB,
     VAL_ALL_HEALTH,
-    VAL_WEAPON_DAMTYPE,
     AffFlag,
+    AttackType,
+    BonusTrait,
     ExtraFlag,
+    FightPreference,
     FindFlag,
     ItemType,
     Material,
@@ -180,7 +172,7 @@ def sunder_strike(s: ki_shot, where: int) -> bool:
     g = s.g
     _sw1 = where
     if _sw1 in (1, 3):
-        if s.ch.bonuses[BONUS_SOFT]:
+        if s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         if s.tally >= 10:
             hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, 1)
@@ -1202,7 +1194,7 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
             dmg = int(dmg * calc_critical(g, ch, 0))
         elif where >= 4:
             dmg = int(dmg * calc_critical(g, ch, 1))
-        elif ch.bonuses[BONUS_SOFT]:
+        elif ch.has_bonus(BonusTrait.SOFT):
             dmg = int(dmg * calc_critical(g, ch, 2))
         hurt(g, (atk.leg_flag if where == 5 else 0), (atk.limb_hurt if where >= 4 else 0), ch, vict, None, dmg, 0)
         dam_eq_loc(g, vict, equipment[where - 1])
@@ -1559,7 +1551,7 @@ class CmdEnergize(Command):
         g, ch = self.g, self.ch
         if ch.is_npc():
             return
-        if ch.preference != PREFERENCE_THROWING:
+        if ch.preference != FightPreference.THROWING:
             ch.send("You aren't dedicated to throwing!\r\n")
             return
         if not ch.skill(Skill.ENERGIZE_THROWING):
@@ -1655,7 +1647,7 @@ class CmdCombine(Command):
             if weapon is None:
                 ch.send("You need to wield a sword to use this technique.\r\n")
                 return
-            if weapon.value[VAL_WEAPON_DAMTYPE] != TYPE_SLASH - TYPE_HIT:
+            if weapon.attack_type() is not AttackType.SLASH:
                 ch.send("You are not wielding a sword, you need one to use this technique.\r\n")
                 return
         if not ch.skill(attack_skills[attack]):
@@ -1782,13 +1774,13 @@ THROW_LEVEL_BONUS = (1000, 5000, 10000, 16000, 25000)
 # What a thrown object is, by the messages it gets: anything but a weapon, a weapon by its damage type (in this order,
 # from 1), or another weapon
 THROWN_THING, THROWN_BLASTING, THROWN_OTHER = 0, 5, 6
-THROWN_DAMTYPES = (TYPE_PIERCE, TYPE_SLASH, TYPE_CRUSH, TYPE_STAB, TYPE_BLAST)
+THROWN_DAMTYPES = (AttackType.PIERCE, AttackType.SLASH, AttackType.CRUSH, AttackType.STAB, AttackType.BLAST)
 
 
 def thrown_kind(obj: Object) -> int:
     if obj.type_flag != ItemType.WEAPON:
         return THROWN_THING
-    damtype = obj.value[VAL_WEAPON_DAMTYPE] + TYPE_HIT
+    damtype = obj.attack_type()
     return 1 + THROWN_DAMTYPES.index(damtype) if damtype in THROWN_DAMTYPES else THROWN_OTHER
 
 
@@ -1952,7 +1944,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
         (weight // 3 * ch.aff_abils.str * (ch.aff_abils.cha // 3)) + (ch.effective_maximum_power_level() * 0.01)
     )
     damage = int(damage + (damage * 0.01) * (room_get_gravity(g, here) // 4))
-    if ch.preference == PREFERENCE_THROWING:
+    if ch.preference == FightPreference.THROWING:
         chance = int(chance - chance * 0.25)
     level = 1  # quirk: one of no level counts as level 1 below, though it gets no share for it here
     for i in range(5):
@@ -2051,11 +2043,11 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
         damage = int(damage * calc_critical(g, ch, 0))
-    if has_flag(obj, ExtraFlag.HOT) and vict.race is not Race.DEMON and not vict.bonuses[BONUS_FIREPROOF]:
+    if has_flag(obj, ExtraFlag.HOT) and vict.race is not Race.DEMON and not vict.has_bonus(BonusTrait.FIREPROOF):
         act_triple(g, THROWN_BURNS, ch, None, vict)
         set_flag(vict, AffFlag.BURNED, True)
         damage = int(damage + damage * 0.4)
-    if ch.preference == PREFERENCE_KI:
+    if ch.preference == FightPreference.KI:
         damage = int(damage - damage * 0.20)
     if obj_get_vnum(g, obj) in (obj_vnum(5899), obj_vnum(5898)):
         damage = int(damage * 0.35)

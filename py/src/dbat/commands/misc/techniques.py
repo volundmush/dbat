@@ -22,10 +22,10 @@ from dbat.consts import (
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
-    THIRST,
     AdminLevel,
     AffFlag,
     Apply,
+    Condition,
     Direction,
     ExtraFlag,
     FindFlag,
@@ -1780,8 +1780,8 @@ class CmdKanso(Command):
         ch.lose_ki(cost, 0)
 
         # The thirst moves from vict to ch
-        vict.set_condition(THIRST, max(vict.condition(THIRST) - dam, 0))
-        ch.set_condition(THIRST, min(ch.condition(THIRST) + dam, 48))
+        vict.set_condition(Condition.THIRST, max(vict.condition(Condition.THIRST) - dam, 0))
+        ch.set_condition(Condition.THIRST, min(ch.condition(Condition.THIRST) + dam, 48))
         ch.gain_health(int((ch.effective_maximum_power_level() * 0.01) * dam), True)
         ch.wait = PULSE_2SEC
 

@@ -45,7 +45,6 @@ from dbat.consts import (
     MAX_MESSAGE_LENGTH,
     MAX_OBJ_AFFECT,
     MAX_SPELLS,
-    NUM_ATTACK_TYPES,
     NUM_OBJ_VAL_POSITIONS,
     OBJ_TRIGGER,
     SKILL_TABLE_SIZE,
@@ -56,6 +55,7 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     Apply,
+    AttackType,
     ExtraFlag,
     ItemType,
     Liquid,
@@ -103,7 +103,6 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, search_replace
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
-lazy from dbat.systems.fight import attack_hit_text
 
 __all__ = ["object_editor", "start_iedit", "start_object_editor"]
 
@@ -316,15 +315,15 @@ def _liquid_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 def _attack_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    for counter in range(NUM_ATTACK_TYPES):
+    for a in AttackType.of_weapons():
         write_to_output(
             g,
             d,
             str_format(
                 "@g{:>2d}@n) {:<20.20} {}",
-                counter,
-                attack_hit_text[counter].singular,
-                "\r\n" if not (counter + 1) % 3 else "",
+                a.number(),
+                a.label,
+                "\r\n" if not (a.number() + 1) % 3 else "",
             ),
         )
     write_to_output(g, d, "\r\nEnter weapon type : ")
@@ -427,7 +426,7 @@ _VALUE_4 = (
     _Q(ItemType.PORTAL, "What is the portal's appearance? (-1 for transparent) : "), _Q(ItemType.WINDOW, show=_window_viewport),
 )  # fmt: skip
 _RANGES_4 = ((ItemType.HATCH, 1, 60000), (ItemType.WAND, 1, SKILL_TABLE_SIZE - 1), (ItemType.STAFF, 1, SKILL_TABLE_SIZE - 1),
-             (ItemType.WEAPON, 0, NUM_ATTACK_TYPES - 1), (ItemType.ARMOR, 0, 20))  # fmt: skip  # a penalty, kept positive
+             (ItemType.WEAPON, 0, len(AttackType.of_weapons()) - 1), (ItemType.ARMOR, 0, 20))  # fmt: skip  # a penalty, kept positive
 
 _VALUE_7 = (_Q(ItemType.WEAPON, show=_crit_menu), _Q(ItemType.ARMOR, "Arcane spell failure % : "))
 _RANGES_7 = (

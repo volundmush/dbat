@@ -1,277 +1,117 @@
-"""Generated from dbat/consts/appearance.hpp by tools/gen_py_consts.py: don't edit."""
+"""How a character looks."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-from dbat.name_table import name_table
+__all__ = ["AuraColor", "DistinguishingFeature", "EyeColor", "HairColor", "HairLength", "HairStyle", "SkinColor"]
 
-__all__ = [
-    "AURA_BLACK",
-    "AURA_BLUE",
-    "AURA_GREEN",
-    "AURA_ORANGE",
-    "AURA_PINK",
-    "AURA_PURPLE",
-    "AURA_RED",
-    "AURA_WHITE",
-    "AURA_YELLOW",
-    "DISTFEA_EYE",
-    "DISTFEA_HAIR",
-    "DISTFEA_HEIGHT",
-    "DISTFEA_SKIN",
-    "DISTFEA_WEIGHT",
-    "EYE_AMBER",
-    "EYE_AQUA",
-    "EYE_BLACK",
-    "EYE_BLUE",
-    "EYE_BROWN",
-    "EYE_CRIMSON",
-    "EYE_EMERALD",
-    "EYE_GOLD",
-    "EYE_GREEN",
-    "EYE_PINK",
-    "EYE_PURPLE",
-    "EYE_RED",
-    "EYE_UNDEFINED",
-    "HAIRC_BLACK",
-    "HAIRC_BLONDE",
-    "HAIRC_BLUE",
-    "HAIRC_BROWN",
-    "HAIRC_CRIMSON",
-    "HAIRC_GREEN",
-    "HAIRC_GREY",
-    "HAIRC_NONE",
-    "HAIRC_ORANGE",
-    "HAIRC_PINK",
-    "HAIRC_PURPLE",
-    "HAIRC_RED",
-    "HAIRC_SILVER",
-    "HAIRC_UNDEFINED",
-    "HAIRC_WHITE",
-    "HAIRL_BALD",
-    "HAIRL_LONG",
-    "HAIRL_MEDIUM",
-    "HAIRL_RLONG",
-    "HAIRL_SHORT",
-    "HAIRL_UNDEFINED",
-    "HAIRS_AFRO",
-    "HAIRS_CREW",
-    "HAIRS_CURLY",
-    "HAIRS_DRED",
-    "HAIRS_FADE",
-    "HAIRS_FEATHERED",
-    "HAIRS_MOHAWK",
-    "HAIRS_NONE",
-    "HAIRS_PLAIN",
-    "HAIRS_PONYTAIL",
-    "HAIRS_SPIKY",
-    "HAIRS_UNDEFINED",
-    "HAIRS_UNEVEN",
-    "PHASE_BRAVERY",
-    "PHASE_DOMINANCE",
-    "PHASE_GUARDIAN",
-    "PHASE_HATRED",
-    "PHASE_LOVE",
-    "PHASE_PURITY",
-    "PHASE_STRENGTH",
-    "SKIN_AQUA",
-    "SKIN_BLACK",
-    "SKIN_BLUE",
-    "SKIN_GREEN",
-    "SKIN_GREY",
-    "SKIN_ORANGE",
-    "SKIN_PINK",
-    "SKIN_PURPLE",
-    "SKIN_RED",
-    "SKIN_TAN",
-    "SKIN_UNDEFINED",
-    "SKIN_WHITE",
-    "SKIN_YELLOW",
-    "FHA_types",
-    "aura_types",
-    "eye_types",
-    "hairc_types",
-    "hairl_types",
-    "hairs_types",
-    "skin_types",
-]
 
-DISTFEA_EYE: Final = 0
-DISTFEA_HAIR: Final = 1
-DISTFEA_SKIN: Final = 2
-DISTFEA_HEIGHT: Final = 3
-DISTFEA_WEIGHT: Final = 4
-AURA_WHITE: Final = 0
-AURA_BLUE: Final = 1
-AURA_RED: Final = 2
-AURA_GREEN: Final = 3
-AURA_PINK: Final = 4
-AURA_PURPLE: Final = 5
-AURA_YELLOW: Final = 6
-AURA_BLACK: Final = 7
-AURA_ORANGE: Final = 8
-EYE_UNDEFINED: Final = -1
-EYE_BLUE: Final = 0
-EYE_BLACK: Final = 1
-EYE_GREEN: Final = 2
-EYE_BROWN: Final = 3
-EYE_RED: Final = 4
-EYE_AQUA: Final = 5
-EYE_PINK: Final = 6
-EYE_PURPLE: Final = 7
-EYE_CRIMSON: Final = 8
-EYE_GOLD: Final = 9
-EYE_AMBER: Final = 10
-EYE_EMERALD: Final = 11
-HAIRL_UNDEFINED: Final = -1
-HAIRL_BALD: Final = 0
-HAIRL_SHORT: Final = 1
-HAIRL_MEDIUM: Final = 2
-HAIRL_LONG: Final = 3
-HAIRL_RLONG: Final = 4
-HAIRC_UNDEFINED: Final = -1
-HAIRC_NONE: Final = 0
-HAIRC_BLACK: Final = 1
-HAIRC_BROWN: Final = 2
-HAIRC_BLONDE: Final = 3
-HAIRC_GREY: Final = 4
-HAIRC_RED: Final = 5
-HAIRC_ORANGE: Final = 6
-HAIRC_GREEN: Final = 7
-HAIRC_BLUE: Final = 8
-HAIRC_PINK: Final = 9
-HAIRC_PURPLE: Final = 10
-HAIRC_SILVER: Final = 11
-HAIRC_CRIMSON: Final = 12
-HAIRC_WHITE: Final = 13
-HAIRS_UNDEFINED: Final = -1
-HAIRS_NONE: Final = 0
-HAIRS_PLAIN: Final = 1
-HAIRS_MOHAWK: Final = 2
-HAIRS_SPIKY: Final = 3
-HAIRS_CURLY: Final = 4
-HAIRS_UNEVEN: Final = 5
-HAIRS_PONYTAIL: Final = 6
-HAIRS_AFRO: Final = 7
-HAIRS_FADE: Final = 8
-HAIRS_CREW: Final = 9
-HAIRS_FEATHERED: Final = 10
-HAIRS_DRED: Final = 11
-SKIN_UNDEFINED: Final = -1
-SKIN_WHITE: Final = 0
-SKIN_BLACK: Final = 1
-SKIN_GREEN: Final = 2
-SKIN_ORANGE: Final = 3
-SKIN_YELLOW: Final = 4
-SKIN_RED: Final = 5
-SKIN_GREY: Final = 6
-SKIN_BLUE: Final = 7
-SKIN_AQUA: Final = 8
-SKIN_PINK: Final = 9
-SKIN_PURPLE: Final = 10
-SKIN_TAN: Final = 11
-PHASE_PURITY: Final = 0
-PHASE_BRAVERY: Final = 1
-PHASE_HATRED: Final = 2
-PHASE_DOMINANCE: Final = 3
-PHASE_GUARDIAN: Final = 4
-PHASE_LOVE: Final = 5
-PHASE_STRENGTH: Final = 6
-hairl_types: Final = name_table(
-    (
-        "bald",
-        "short",
-        "medium",
-        "long",
-        "really long",
-    )
-)
-eye_types: Final = name_table(
-    (
-        "blue",
-        "black",
-        "green",
-        "brown",
-        "red",
-        "aqua",
-        "pink",
-        "purple",
-        "crimson",
-        "gold",
-        "amber",
-        "emerald",
-    )
-)
-FHA_types: Final = name_table(
-    (
-        "stubby",
-        "short",
-        "medium",
-        "long",
-        "really long",
-    )
-)
-hairc_types: Final = name_table(
-    (
-        "headed",
-        "black",
-        "brown",
-        "blonde",
-        "grey",
-        "red",
-        "orange",
-        "green",
-        "blue",
-        "pink",
-        "purple",
-        "silver",
-        "crimson",
-        "white",
-    )
-)
-hairs_types: Final = name_table(
-    (
-        "",
-        "with a plain look",
-        "in a mohawk",
-        "with a spiky look",
-        "with a curly look",
-        "with an uneven look",
-        "in a ponytail",
-        "in an afro",
-        "with a fade look",
-        "in a crew cut",
-        "with a feathered look",
-        "in dred locks",
-    )
-)
-skin_types: Final = name_table(
-    (
-        "white",
-        "black",
-        "green",
-        "orange",
-        "yellow",
-        "red",
-        "grey",
-        "blue",
-        "aqua",
-        "pink",
-        "purple",
-        "tan",
-    )
-)
-aura_types: Final = name_table(
-    (
-        "white",
-        "blue",
-        "red",
-        "green",
-        "pink",
-        "purple",
-        "yellow",
-        "black",
-        "orange",
-    )
-)
+class EyeColor(GameEnum):
+    """An eye's color. A member is `NAME = id, label`."""
+
+    BLUE = 0, "blue"
+    BLACK = 1, "black"
+    GREEN = 2, "green"
+    BROWN = 3, "brown"
+    RED = 4, "red"
+    AQUA = 5, "aqua"
+    PINK = 6, "pink"
+    PURPLE = 7, "purple"
+    CRIMSON = 8, "crimson"
+    GOLD = 9, "gold"
+    AMBER = 10, "amber"
+    EMERALD = 11, "emerald"
+
+
+class HairLength(GameEnum):
+    """How long hair is, or horns, antennae or a forelock. A member is `NAME = id, label, feature`: feature is the
+    word for those."""
+
+    feature: str
+
+    def __init__(self, id: int, label: str, feature: str) -> None:
+        self.feature = feature
+
+    BALD = 0, "bald", "stubby"
+    SHORT = 1, "short", "short"
+    MEDIUM = 2, "medium", "medium"
+    LONG = 3, "long", "long"
+    REALLY_LONG = 4, "really long", "really long"
+
+
+class HairColor(GameEnum):
+    """Hair's color, and that of a female Arlian's wings. A member is `NAME = id, label`."""
+
+    NONE = 0, "headed"
+    BLACK = 1, "black"
+    BROWN = 2, "brown"
+    BLONDE = 3, "blonde"
+    GREY = 4, "grey"
+    RED = 5, "red"
+    ORANGE = 6, "orange"
+    GREEN = 7, "green"
+    BLUE = 8, "blue"
+    PINK = 9, "pink"
+    PURPLE = 10, "purple"
+    SILVER = 11, "silver"
+    CRIMSON = 12, "crimson"
+    WHITE = 13, "white"
+
+
+class HairStyle(GameEnum):
+    """How hair is worn. A member is `NAME = id, label`."""
+
+    NONE = 0, ""
+    PLAIN = 1, "with a plain look"
+    MOHAWK = 2, "in a mohawk"
+    SPIKY = 3, "with a spiky look"
+    CURLY = 4, "with a curly look"
+    UNEVEN = 5, "with an uneven look"
+    PONYTAIL = 6, "in a ponytail"
+    AFRO = 7, "in an afro"
+    FADE = 8, "with a fade look"
+    CREW_CUT = 9, "in a crew cut"
+    FEATHERED = 10, "with a feathered look"
+    DREADLOCKS = 11, "in dred locks"
+
+
+class SkinColor(GameEnum):
+    """A skin's color. A member is `NAME = id, label`."""
+
+    WHITE = 0, "white"
+    BLACK = 1, "black"
+    GREEN = 2, "green"
+    ORANGE = 3, "orange"
+    YELLOW = 4, "yellow"
+    RED = 5, "red"
+    GREY = 6, "grey"
+    BLUE = 7, "blue"
+    AQUA = 8, "aqua"
+    PINK = 9, "pink"
+    PURPLE = 10, "purple"
+    TAN = 11, "tan"
+
+
+class AuraColor(GameEnum):
+    """An aura's color. A member is `NAME = id, label`."""
+
+    WHITE = 0, "white"
+    BLUE = 1, "blue"
+    RED = 2, "red"
+    GREEN = 3, "green"
+    PINK = 4, "pink"
+    PURPLE = 5, "purple"
+    YELLOW = 6, "yellow"
+    BLACK = 7, "black"
+    ORANGE = 8, "orange"
+
+
+class DistinguishingFeature(GameEnum):
+    """What a stranger notices first."""
+
+    EYE = 0, "eye"
+    HAIR = 1, "hair"
+    SKIN = 2, "skin"
+    HEIGHT = 3, "height"
+    WEIGHT = 4, "weight"

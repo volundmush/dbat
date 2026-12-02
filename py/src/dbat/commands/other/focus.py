@@ -11,15 +11,9 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    BONUS_CLUMSY,
-    BONUS_DULL,
-    BONUS_FOOLISH,
-    BONUS_FRAIL,
-    BONUS_HEALER,
-    BONUS_INSOMNIAC,
-    BONUS_WIMP,
     PULSE_2SEC,
     AffFlag,
+    BonusTrait,
     FindFlag,
     MobFlag,
     PlayerFlag,
@@ -87,7 +81,7 @@ def _worth_ki(g: GameWorld, ch: Character, vict: Character) -> bool:
 class _focus_limit:
     """The body can't take a stat over 70 with this bonus (a flaw), and this rise in it"""
 
-    bonus: int
+    bonus: BonusTrait
     stat: Callable[[Character], int]
     rise: int
     msg: str
@@ -125,7 +119,7 @@ class _focus_buff:
 
 def _within_limits(g: GameWorld, ch: Character, target: Character, limits: tuple[_focus_limit, ...]) -> bool:
     for lim in limits:
-        if target.bonuses[lim.bonus] > 0 and lim.stat(target) + lim.rise > 70:
+        if target.has_bonus(lim.bonus) and lim.stat(target) + lim.rise > 70:
             ch.send("{}", lim.msg)
             return False
     return True
@@ -301,13 +295,13 @@ _MIGHT = _focus_buff(
     vict_has="They already have mighty muscles!\r\n",
     self_limits=(
         _focus_limit(
-            BONUS_WIMP,
+            BonusTrait.WIMP,
             getter("aff_abils.str"),
             10,
             "Your body is not able to withstand increasing its strength beyond 70.\r\n",
         ),
         _focus_limit(
-            BONUS_FRAIL,
+            BonusTrait.FRAIL,
             getter("aff_abils.str"),
             2,
             "Your body is not able to withstand increasing its strength beyond 70.\r\n",
@@ -315,13 +309,13 @@ _MIGHT = _focus_buff(
     ),
     vict_limits=(
         _focus_limit(
-            BONUS_WIMP,
+            BonusTrait.WIMP,
             getter("aff_abils.str"),
             10,
             "Their body is not able to withstand increasing its strength beyond 70.\r\n",
         ),
         _focus_limit(
-            BONUS_FRAIL,
+            BonusTrait.FRAIL,
             getter("aff_abils.con"),
             2,
             "Their body is not able to withstand increasing its constitution beyond 70.\r\n",
@@ -366,7 +360,7 @@ _ENLIGHTEN = _focus_buff(
     vict_has="They already have superior wisdom!\r\n",
     self_limits=(
         _focus_limit(
-            BONUS_FOOLISH,
+            BonusTrait.FOOLISH,
             getter("aff_abils.wis"),
             10,
             "You're not able to withstand increasing your wisdom beyond 70.\r\n",
@@ -374,7 +368,7 @@ _ENLIGHTEN = _focus_buff(
     ),
     vict_limits=(
         _focus_limit(
-            BONUS_FOOLISH,
+            BonusTrait.FOOLISH,
             getter("aff_abils.wis"),
             10,
             "They're not able to withstand increasing their wisdom beyond 70.\r\n",
@@ -418,7 +412,7 @@ _GENIUS = _focus_buff(
     vict_has="They already have superior intelligence!\r\n",
     self_limits=(
         _focus_limit(
-            BONUS_DULL,
+            BonusTrait.DULL,
             getter("aff_abils.intel"),
             10,
             "You're not able to withstand increasing your intelligence beyond 70.\r\n",
@@ -426,7 +420,7 @@ _GENIUS = _focus_buff(
     ),
     vict_limits=(
         _focus_limit(
-            BONUS_DULL,
+            BonusTrait.DULL,
             getter("aff_abils.intel"),
             10,
             "They're not able to withstand increasing their intelligence beyond 70.\r\n",
@@ -470,7 +464,7 @@ _FLEX = _focus_buff(
     vict_has="They already have superior agility!\r\n",
     self_limits=(
         _focus_limit(
-            BONUS_CLUMSY,
+            BonusTrait.CLUMSY,
             getter("aff_abils.dex"),
             10,
             "You're not able to withstand increasing your agility beyond 70.\r\n",
@@ -478,7 +472,7 @@ _FLEX = _focus_buff(
     ),
     vict_limits=(
         _focus_limit(
-            BONUS_CLUMSY,
+            BonusTrait.CLUMSY,
             getter("aff_abils.dex"),
             3,
             "They're not able to withstand increasing their agility beyond 70.\r\n",
@@ -665,7 +659,7 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         return
     if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to use Yoikominminken.\r\n"):
         return
-    if vict.bonuses[BONUS_INSOMNIAC]:
+    if vict.has_bonus(BonusTrait.INSOMNIAC):
         ch.lose_ki(_focus_cost(g, ch), 0)
         ch.reveal_hiding(0)
         act_triple(
@@ -769,7 +763,7 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
         ch.send("You already have full stamina.\r\n")
         return
     target = ch if self else nn(vict)
-    if ch.bonuses[BONUS_HEALER] > 0:
+    if ch.has_bonus(BonusTrait.HEALER):
         target.gain_stamina(target.maximum_ki() // 8, True)  # quirk: the target's max ki, not the user's
         ch.lose_ki(ch.maximum_ki() // 8, 0)
     else:

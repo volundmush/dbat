@@ -16,7 +16,6 @@ from dbat.commands.objects import auction_seller, stop_auction
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
     AUC_QUIT_CANCEL,
-    BONUS_LONER,
     BUG_FILE,
     IDEA_FILE,
     LOG_BRF,
@@ -25,6 +24,7 @@ from dbat.consts import (
     TYPO_FILE,
     AdminLevel,
     AffFlag,
+    BonusTrait,
     FindFlag,
     PlayerFlag,
     Position,
@@ -297,7 +297,7 @@ def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     """vict joins ch's group, if they will."""
     if has_flag(vict, AffFlag.GROUP) or not ch.can_see(vict):
         return False
-    if vict.bonuses[BONUS_LONER] > 0:
+    if vict.has_bonus(BonusTrait.LONER):
         act(g, "$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
         return False
     set_flag(vict, AffFlag.GROUP, True)
@@ -379,7 +379,7 @@ class CmdGroup(Command):
         g, ch, argument = self.g, self.ch, self.args
         buf, _ = take_arg(argument)
 
-        if ch.bonuses[BONUS_LONER] > 0:
+        if ch.has_bonus(BonusTrait.LONER):
             ch.send("You can not group as you prefer to be alone.\r\n")
             return
         if not buf:

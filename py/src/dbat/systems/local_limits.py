@@ -11,26 +11,22 @@ from collections.abc import Callable
 
 from dbat.commands.other.rp import hint_system
 from dbat.consts import (
-    BONUS_DESTROYER,
-    BONUS_HEALTHY,
-    BONUS_LATE,
     CON_DISCONNECT,
-    DRUNK,
-    HUNGER,
     IMMLIST_FILE,
     LOG_BRF,
     LOG_CMP,
-    PREFERENCE_KI,
     SKY_RAINING,
-    THIRST,
     VAL_HATCH_DEST,
     VAL_LIGHT_HOURS,
     VAL_LIGHT_TIME,
     WIZLIST_FILE,
     AdminLevel,
     AffFlag,
+    BonusTrait,
+    Condition,
     Direction,
     ExtraFlag,
+    FightPreference,
     ItemType,
     MobFlag,
     ObjTrig,
@@ -250,7 +246,7 @@ _THIRSTY = {
 }
 
 
-def gain_condition(g: GameWorld, ch: Character, condition: int, value: int) -> None:
+def gain_condition(g: GameWorld, ch: Character, condition: Condition, value: int) -> None:
     """A player's hunger, thirst or drunkenness changed by value (held to 0 to 48), and what they feel of it."""
     if ch.is_npc() or ch.race is Race.ANDROID:
         return
@@ -261,7 +257,7 @@ def gain_condition(g: GameWorld, ch: Character, condition: int, value: int) -> N
     if has_flag(ch, PlayerFlag.WRITING):
         return
 
-    intoxicated = ch.condition(DRUNK) > 0
+    intoxicated = ch.condition(Condition.DRUNK) > 0
     now = ch.condition(condition)
     if now >= 0:
         if value > 0:
@@ -270,15 +266,15 @@ def gain_condition(g: GameWorld, ch: Character, condition: int, value: int) -> N
             ch.set_condition(condition, 0 if now + value < 0 else now + value)
 
     now = ch.condition(condition)
-    if condition == HUNGER:
+    if condition == Condition.HUNGER:
         said = next((says for first, says in _HUNGRY.items() if first <= now <= first + 2), None)
         if said is not None:
             ch.send(said)
-    elif condition == THIRST:
+    elif condition == Condition.THIRST:
         said = next((says for first, says in _THIRSTY.items() if first <= now <= first + 2), None)
         if said is not None:
             ch.send(said)
-    elif condition == DRUNK and intoxicated and ch.condition(DRUNK) <= 0:
+    elif condition == Condition.DRUNK and intoxicated and ch.condition(Condition.DRUNK) <= 0:
         ch.send("You are now sober.\r\n")
 
 
@@ -374,7 +370,7 @@ _BARRIER_RATES = ((100, 0.01), (95, 0.02), (90, 0.04), (80, 0.08), (70, 0.10), (
 
 def _healthy_check(g: GameWorld, ch: Character) -> None:
     """If they have the Healthy trait then they have a chance to lose each of these"""
-    if not ch.bonuses[BONUS_HEALTHY] or ch.position != Position.SLEEPING:
+    if not ch.has_bonus(BonusTrait.HEALTHY) or ch.position != Position.SLEEPING:
         return
     roll = rand_number(g, 1, 100)
     lucky = roll >= 70
@@ -425,7 +421,7 @@ def _in_regen_room(g: GameWorld, ch: Character) -> bool:
     """A regen room, or a badly damaged one for a Destroyer."""
     where = ch.in_room
     return has_flag(room_of(g, where), RoomFlag.REGEN) or (
-        ch.bonuses[BONUS_DESTROYER] > 0 and room_get_dmg(g, where) >= 75
+        ch.has_bonus(BonusTrait.DESTROYER) and room_get_dmg(g, where) >= 75
     )
 
 
@@ -760,7 +756,7 @@ def _lose_int_wis(g: GameWorld, ch: Character) -> None:
 
 
 def _update_flags(g: GameWorld, ch: Character) -> None:
-    if ch.bonuses[BONUS_LATE] and ch.position == Position.SLEEPING and rand_number(g, 1, 3) == 3:
+    if ch.has_bonus(BonusTrait.LATE) and ch.position == Position.SLEEPING and rand_number(g, 1, 3) == 3:
         if (
             ch.current_power_level() >= ch.effective_maximum_power_level()
             and ch.current_stamina() >= ch.maximum_stamina()
@@ -1232,11 +1228,11 @@ def _point_update_characters(g: GameWorld) -> None:
         if not i.is_npc() and i.in_room is not None:
             _relax(g, i)
         if rand_number(g, 1, 2) == 2:
-            gain_condition(g, i, HUNGER, -1)
+            gain_condition(g, i, Condition.HUNGER, -1)
         if rand_number(g, 1, 2) == 2:
-            gain_condition(g, i, THIRST, -1)
+            gain_condition(g, i, Condition.THIRST, -1)
         if rand_number(g, 1, 2) == 2:
-            gain_condition(g, i, DRUNK, -1)
+            gain_condition(g, i, Condition.DRUNK, -1)
         if i.is_npc():
             i.aggtimer = 0
 
@@ -1246,7 +1242,7 @@ def _point_update_characters(g: GameWorld) -> None:
             continue
         max_ki = i.maximum_ki()
         if (float(i.current_ki()) >= max_ki * 0.5 and float(i.charge) < max_ki * 0.1
-                and i.preference == PREFERENCE_KI and not has_flag(i, PlayerFlag.AURALIGHT)):  # fmt: skip
+                and i.preference == FightPreference.KI and not has_flag(i, PlayerFlag.AURALIGHT)):  # fmt: skip
             i.charge = int(max_ki * 0.1)
         if not i.is_npc():
             _update_char_objects(g, i)

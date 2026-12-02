@@ -17,8 +17,10 @@ from typing import TYPE_CHECKING
 from dbat.consts import (
     VAL_ALL_MATERIAL,
     VAL_DRINKCON_LIQUID,
+    VAL_WEAPON_DAMTYPE,
     AffFlag,
     Apply,
+    AttackType,
     Direction,
     ExtraFlag,
     ItemType,
@@ -111,6 +113,10 @@ class ObjectTemplate(Entity, ObjectOwner):
     def material(self) -> Material | None:
         """What it's made of, if its values say; None for a number that's no material."""
         return Material.by_id(self.value[VAL_ALL_MATERIAL])
+
+    def attack_type(self) -> AttackType | None:
+        """How a weapon hurts; None for a number that's no way."""
+        return AttackType.by_number(self.value[VAL_WEAPON_DAMTYPE])
 
     def liquid(self) -> Liquid | None:
         """What a drink container or a fountain holds; None for a number that's no liquid."""

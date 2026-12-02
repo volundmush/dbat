@@ -9,7 +9,6 @@ from collections.abc import Callable
 
 from dbat.commands.base import Match
 from dbat.consts import (
-    BONUS_MASOCHISTIC,
     MSG_TRAINER_DISLIKE_ALIGN,
     MSG_TRAINER_DISLIKE_CLASS,
     MSG_TRAINER_DISLIKE_RACE,
@@ -22,6 +21,7 @@ from dbat.consts import (
     SKILL_TABLE_SIZE,
     SKLEARN_CROSSCLASS,
     AffFlag,
+    BonusTrait,
     FindFlag,
     SkillFlag,
     SkillKind,
@@ -669,7 +669,7 @@ def _handle_practice(g: GameWorld, keeper: Character, guild: Guild, ch: Characte
         return
     if (
         base >= 75
-        and ch.bonuses[BONUS_MASOCHISTIC] > 0
+        and ch.has_bonus(BonusTrait.MASOCHISTIC)
         and skill_num in (Skill.PARRY, Skill.ZANZOKEN, Skill.DODGE, Skill.BARRIER, Skill.BLOCK, Skill.TOUGH_SKIN)
     ):
         ch.send("You cannot increase that skill again because it would deny you the pain you enjoy.\r\n")

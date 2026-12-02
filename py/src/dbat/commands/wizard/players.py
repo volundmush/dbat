@@ -24,11 +24,18 @@ from dbat.consts import (
     SECS_PER_MUD_YEAR,
     AdminLevel,
     AffFlag,
+    AuraColor,
+    Condition,
+    EyeColor,
     FindFlag,
+    HairColor,
+    HairLength,
+    HairStyle,
     PlayerFlag,
     Position,
     PrefFlag,
     Sex,
+    SkinColor,
     WearSlot,
     act_to,
 )
@@ -47,6 +54,7 @@ from dbat.entities.game_world import game_now
 from dbat.entities.iterate import room_people
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_of
+from dbat.game_enum import GameEnum
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.io.writer import text_writer
@@ -788,7 +796,7 @@ def _does_nothing(s: _setting) -> bool:
     return s.says("This does nothing at the moment.\r\n", True)
 
 
-def _condition(condition: int) -> Callable[[_setting], bool]:
+def _condition(condition: Condition) -> Callable[[_setting], bool]:
     """Drunk, hunger and thirst: off, or 0 to 48."""
 
     def apply(s: _setting) -> bool:
@@ -806,16 +814,22 @@ def _condition(condition: int) -> Callable[[_setting], bool]:
     return apply
 
 
-def _look(set_: Callable[[Character, int], None], count: int) -> Callable[[_setting], bool]:
-    """Looks from 0 to below count."""
+def _look[L: GameEnum](family: type[L], set_: Callable[[Character, L], None]) -> Callable[[_setting], bool]:
+    """A look, by its number. (The C++ took one past the last of most: a look with no word.)"""
 
     def apply(s: _setting) -> bool:
-        if s.value < 0 or s.value >= count:
+        look = family.by_id(s.value)
+        if look is None:
             return s.says("You can't set it to that.\r\n", False)
-        set_(s.vict, s.value)
+        set_(s.vict, look)
         return True
 
     return apply
+
+
+def _aura(s: _setting) -> bool:
+    s.vict.aura = nn(AuraColor.by_id(s.clamp(0, len(AuraColor) - 1)))
+    return s.logged("aura")
 
 
 def _affects_again(s: _setting) -> bool:
@@ -1075,9 +1089,9 @@ _SET_FIELDS = (
     _set_field("frozen", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_frozen),
     _set_field("practices", AdminLevel.BUILDER, _PC, _NUMBER, _practices),
     _set_field("lessons", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _practices),
-    _set_field("drunk", AdminLevel.GOD, _BOTH, _MISC, _condition(0)),
-    _set_field("hunger", AdminLevel.BUILDER, _BOTH, _MISC, _condition(1)),
-    _set_field("thirst", AdminLevel.BUILDER, _BOTH, _MISC, _condition(2)),
+    _set_field("drunk", AdminLevel.GOD, _BOTH, _MISC, _condition(Condition.DRUNK)),
+    _set_field("hunger", AdminLevel.BUILDER, _BOTH, _MISC, _condition(Condition.HUNGER)),
+    _set_field("thirst", AdminLevel.BUILDER, _BOTH, _MISC, _condition(Condition.THIRST)),
     _set_field("killer", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.KILLER)),
     _set_field("thief", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.THIEF)),
     _set_field("level", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _set_level),
@@ -1117,11 +1131,11 @@ _SET_FIELDS = (
     _set_field("unused1", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
     _set_field("unused2", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
     _set_field("adminlevel", AdminLevel.GREATER_GOD, _PC, _NUMBER, _set_adminlevel),
-    _set_field("hairl", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("hairl"), 6)),
-    _set_field("hairs", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("hairs"), 13)),
-    _set_field("hairc", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("hairc"), 15)),
-    _set_field("skin", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("skin"), 12)),
-    _set_field("eye", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("eye"), 13)),
+    _set_field("hairl", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairLength, setter("hairl"))),
+    _set_field("hairs", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairStyle, setter("hairs"))),
+    _set_field("hairc", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairColor, setter("hairc"))),
+    _set_field("skin", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(SkinColor, setter("skin"))),
+    _set_field("eye", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(EyeColor, setter("eye"))),
     _set_field("basepl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
     _set_field("baseki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
     _set_field("basest", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
@@ -1140,7 +1154,7 @@ _SET_FIELDS = (
         _NUMBER,
         lambda s: (set_path(s.vict, "upgrade", s.vict.upgrade + s.clamp(1, 1000)), s.logged("upgrade points"))[1],
     ),
-    _set_field("aura", AdminLevel.IMMORTAL, _BOTH, _NUMBER, _logged_set(setter("aura"), "aura", 0, 8)),
+    _set_field("aura", AdminLevel.IMMORTAL, _BOTH, _NUMBER, _aura),
     _set_field("trp", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
     _set_field("boost", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _quiet_set(setter("boosts"), -1000, 1000)),
     _set_field("multi", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),

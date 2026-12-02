@@ -23,18 +23,13 @@ from dbat.consts import (
     AUC_SOLD,
     AUC_STAT,
     AUC_WIZ_CANCEL,
-    BONUS_FIREPRONE,
-    BONUS_FIREPROOF,
     CON_PLAYING,
-    DRUNK,
-    HUNGER,
     MAX_OBJ_AFFECT,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
     PULSE_6SEC,
-    THIRST,
     VAL_ALL_HEALTH,
     VAL_ARMOR_SKILL,
     VAL_CONTAINER_CAPACITY,
@@ -62,6 +57,8 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AssemblyType,
+    BonusTrait,
+    Condition,
     ContainerFlag,
     ExtraFlag,
     FindFlag,
@@ -1936,10 +1933,10 @@ def _get_check_money(g: GameWorld, ch: Character, obj: Object) -> None:
 
 def _scorch(g: GameWorld, holder: Character, hurt: Character, obj: Object, floor: int) -> None:
     """A hot thing burns the one who takes it up, unless they're fireproof or a demon; `hurt` is who it hurts."""
-    if not has_flag(obj, ExtraFlag.HOT) or holder.bonuses[BONUS_FIREPROOF] > 0 or holder.race is Race.DEMON:
+    if not has_flag(obj, ExtraFlag.HOT) or holder.has_bonus(BonusTrait.FIREPROOF) or holder.race is Race.DEMON:
         return
     hurt.lose_health_percent(0.25, floor)
-    if holder.bonuses[BONUS_FIREPRONE] > 0:
+    if holder.has_bonus(BonusTrait.FIRE_PRONE):
         hurt.lose_health_percent(1, 1)
     set_flag(holder, AffFlag.BURNED, True)
     _tell_both(g, holder, None, "@RYou are burned by it!@n", "@R$n@R is burned by it!@n")
@@ -2737,7 +2734,7 @@ def _wellspring(g: GameWorld, ch: Character, always_full: bool) -> None:
 
 
 def _quenched(g: GameWorld, ch: Character) -> None:
-    if ch.condition(THIRST) >= 48:
+    if ch.condition(Condition.THIRST) >= 48:
         ch.send("You don't feel thirsty anymore.\r\n")
 
 
@@ -2749,7 +2746,7 @@ def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, sipping: bool) -
         return
     act(g, "$n takes a refreshing drink from the surrounding water.", True, ch, None, None, act_target(act_to.room))
     ch.send("You take a refreshing drink from the surrounding water.\r\n")
-    gain_condition(g, ch, THIRST, 1)
+    gain_condition(g, ch, Condition.THIRST, 1)
     if (
         ch.skill(Skill.WELLSPRING)
         and (ch.current_ki() < ch.maximum_ki() if water else not ch.is_full_ki())
@@ -2779,7 +2776,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
             temp.leave()
             temp.extract()
             ch.restore_ki(True)
-            gain_condition(g, ch, THIRST, 8)
+            gain_condition(g, ch, Condition.THIRST, 8)
         elif obj_get_vnum(g, temp) == obj_vnum(86):
             ch.send("You need to pick that up first.\r\n")
         else:
@@ -2794,7 +2791,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
     if has_flag(temp, ExtraFlag.FORGED):
         ch.send("Seems like it doesn't work, maybe it is fake...\r\n")
         return False
-    if ch.condition(DRUNK) > 10 and ch.condition(THIRST) > 0:
+    if ch.condition(Condition.DRUNK) > 10 and ch.condition(Condition.THIRST) > 0:
         # The pig is drunk
         ch.send("You can't seem to get close enough to your mouth.\r\n")
         act(g, "$n tries to drink but misses $s mouth!", True, ch, None, None, act_target(act_to.room))
@@ -2817,22 +2814,22 @@ class DrinkBase(Command):
 
         if ch.is_npc():
             return
-        if ch.race is Race.ANDROID or ch.condition(THIRST) < 0:
+        if ch.race is Race.ANDROID or ch.condition(Condition.THIRST) < 0:
             ch.send("You need not drink!\r\n")
             return
         if has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are inside a healing tank!\r\n")
             return
         if (
-            ch.condition(HUNGER) <= 1
-            and ch.condition(THIRST) >= 2
+            ch.condition(Condition.HUNGER) <= 1
+            and ch.condition(Condition.THIRST) >= 2
             and ch.race is not Race.NAMEK
             and ch.genome[(0)] != 3
             and ch.genome[(1)] != 3
         ):
             ch.send("You need to eat first!\r\n")
             return
-        wasthirsty = ch.condition(THIRST)
+        wasthirsty = ch.condition(Condition.THIRST)
         if not arg:
             _drink_around(g, ch, wasthirsty, self.sipping)
             return
@@ -2879,9 +2876,9 @@ class DrinkBase(Command):
 
         liquid = temp.liquid()
         if liquid is not None:
-            gain_condition(g, ch, DRUNK, liquid.drunk * amount)
-            gain_condition(g, ch, HUNGER, liquid.hunger * amount)
-            gain_condition(g, ch, THIRST, liquid.thirst * amount)
+            gain_condition(g, ch, Condition.DRUNK, liquid.drunk * amount)
+            gain_condition(g, ch, Condition.HUNGER, liquid.hunger * amount)
+            gain_condition(g, ch, Condition.THIRST, liquid.thirst * amount)
         if ch.foodr == 0 and not self.sipping:
             ch.gain_stamina(ch.maximum_stamina() // 100 * amount, True)
             ch.foodr = 2
@@ -2895,7 +2892,7 @@ class DrinkBase(Command):
         ):
             _wellspring(g, ch, False)
 
-        if ch.condition(DRUNK) > 10:
+        if ch.condition(Condition.DRUNK) > 10:
             ch.send("You feel drunk.\r\n")
         _quenched(g, ch)
 
@@ -3004,7 +3001,7 @@ class EatBase(Command):
 
         if ch.is_npc():  # Cannot use GET_COND() on mobs.
             return
-        if ch.race is Race.ANDROID or ch.condition(HUNGER) < 0:
+        if ch.race is Race.ANDROID or ch.condition(Condition.HUNGER) < 0:
             ch.send("You need not eat!\r\n")
             return
         if has_flag(ch, PlayerFlag.HEALT):
@@ -3022,7 +3019,7 @@ class EatBase(Command):
         if food is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
             return
-        if ch.condition(THIRST) <= 1 and ch.condition(HUNGER) >= 2:
+        if ch.condition(Condition.THIRST) <= 1 and ch.condition(Condition.HUNGER) >= 2:
             ch.send("You need to drink first!\r\n")
             return
         if self.tasting and food.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
@@ -3046,7 +3043,7 @@ class EatBase(Command):
             food.extract()
             return
 
-        if ch.condition(HUNGER) >= 48:
+        if ch.condition(Condition.HUNGER) >= 48:
             _full(g, ch)
             return
         if not self.tasting:
@@ -3061,12 +3058,12 @@ class EatBase(Command):
                 return
 
         # Tasting takes 1 point of the food's nourishment, eating as much as there's room for
-        foob = 48 - ch.condition(HUNGER)
+        foob = 48 - ch.condition(Condition.HUNGER)
         maxfval = max(1, food.value[VAL_FOOD_MAXFOODVAL])
         amount = max(1, min(foob, food.value[VAL_FOOD_FOODVAL] if not self.tasting else 1))
         percent_eaten = float(amount) / float(maxfval)
 
-        gain_condition(g, ch, HUNGER, amount)
+        gain_condition(g, ch, Condition.HUNGER, amount)
         if ch.foodr == 0 and not self.tasting:
             ch.gain_stamina_percent(0.01 * float(amount), True)
             ch.foodr = 2
@@ -3077,7 +3074,7 @@ class EatBase(Command):
             ch.send("You feel rejuvinated by it.\r\n")
         if not self.tasting:
             _nourished(g, ch, food, percent_eaten)
-        if ch.condition(HUNGER) >= 48:
+        if ch.condition(Condition.HUNGER) >= 48:
             _full(g, ch)
 
         if food.value[VAL_FOOD_POISON] and not has_flag(ch, AdminFlag.NOPOISON):

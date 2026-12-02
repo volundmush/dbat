@@ -1,12 +1,16 @@
-"""Generated from dbat/consts/fish.hpp by tools/gen_py_consts.py: don't edit."""
+"""Fishing."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["FISH_BITE", "FISH_HOOKED", "FISH_NOFISH", "FISH_REELING"]
+__all__ = ["FishState"]
 
-FISH_NOFISH: Final = 0
-FISH_BITE: Final = 1
-FISH_HOOKED: Final = 2
-FISH_REELING: Final = 3
+
+class FishState(GameEnum):
+    """How far a fisher has got."""
+
+    NONE = 0, "none"
+    BITE = 1, "bite"
+    HOOKED = 2, "hooked"
+    REELING = 3, "reeling"

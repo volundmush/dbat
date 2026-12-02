@@ -1,115 +1,68 @@
-"""Generated from dbat/consts/bonus.hpp by tools/gen_py_consts.py: don't edit."""
+"""The traits chosen at creation."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = [
-    "BONUS_ACCURATE",
-    "BONUS_AGILE",
-    "BONUS_ARROGANT",
-    "BONUS_BMEMORY",
-    "BONUS_BRAWLER",
-    "BONUS_BRAWNY",
-    "BONUS_CLUMSY",
-    "BONUS_COWARD",
-    "BONUS_DESTROYER",
-    "BONUS_DIEHARD",
-    "BONUS_DULL",
-    "BONUS_EVASIVE",
-    "BONUS_FIREPRONE",
-    "BONUS_FIREPROOF",
-    "BONUS_FOOLISH",
-    "BONUS_FRAIL",
-    "BONUS_GMEMORY",
-    "BONUS_HARDWORKER",
-    "BONUS_HEALER",
-    "BONUS_HEALTHY",
-    "BONUS_IMPULSE",
-    "BONUS_INSOMNIAC",
-    "BONUS_INTOLERANT",
-    "BONUS_LATE",
-    "BONUS_LEECH",
-    "BONUS_LONER",
-    "BONUS_LOYAL",
-    "BONUS_MASOCHISTIC",
-    "BONUS_MUTE",
-    "BONUS_POORDEPTH",
-    "BONUS_POWERHIT",
-    "BONUS_PRODIGY",
-    "BONUS_PUNCHINGBAG",
-    "BONUS_PUSHOVER",
-    "BONUS_QUICK",
-    "BONUS_QUICK_STUDY",
-    "BONUS_RECIPE",
-    "BONUS_SADISTIC",
-    "BONUS_SAGE",
-    "BONUS_SCHOLARLY",
-    "BONUS_SICKLY",
-    "BONUS_SLACKER",
-    "BONUS_SLOW",
-    "BONUS_SLOW_LEARNER",
-    "BONUS_SOFT",
-    "BONUS_STURDY",
-    "BONUS_THICKSKIN",
-    "BONUS_THINSKIN",
-    "BONUS_THRIFTY",
-    "BONUS_UNFOCUSED",
-    "BONUS_WALL",
-    "BONUS_WIMP",
-    "MAX_BONUSES",
-]
+__all__ = ["BonusTrait"]
 
-BONUS_THRIFTY: Final = 0
-BONUS_PRODIGY: Final = 1
-BONUS_QUICK_STUDY: Final = 2
-BONUS_DIEHARD: Final = 3
-BONUS_BRAWLER: Final = 4
-BONUS_DESTROYER: Final = 5
-BONUS_HARDWORKER: Final = 6
-BONUS_HEALER: Final = 7
-BONUS_LOYAL: Final = 8
-BONUS_BRAWNY: Final = 9
-BONUS_SCHOLARLY: Final = 10
-BONUS_SAGE: Final = 11
-BONUS_AGILE: Final = 12
-BONUS_QUICK: Final = 13
-BONUS_STURDY: Final = 14
-BONUS_THICKSKIN: Final = 15
-BONUS_RECIPE: Final = 16
-BONUS_FIREPROOF: Final = 17
-BONUS_POWERHIT: Final = 18
-BONUS_HEALTHY: Final = 19
-BONUS_INSOMNIAC: Final = 20
-BONUS_EVASIVE: Final = 21
-BONUS_WALL: Final = 22
-BONUS_ACCURATE: Final = 23
-BONUS_LEECH: Final = 24
-BONUS_GMEMORY: Final = 25
-BONUS_SOFT: Final = 26
-BONUS_LATE: Final = 27
-BONUS_IMPULSE: Final = 28
-BONUS_SICKLY: Final = 29
-BONUS_PUNCHINGBAG: Final = 30
-BONUS_PUSHOVER: Final = 31
-BONUS_POORDEPTH: Final = 32
-BONUS_THINSKIN: Final = 33
-BONUS_FIREPRONE: Final = 34
-BONUS_INTOLERANT: Final = 35
-BONUS_COWARD: Final = 36
-BONUS_ARROGANT: Final = 37
-BONUS_UNFOCUSED: Final = 38
-BONUS_SLACKER: Final = 39
-BONUS_SLOW_LEARNER: Final = 40
-BONUS_MASOCHISTIC: Final = 41
-BONUS_MUTE: Final = 42
-BONUS_WIMP: Final = 43
-BONUS_DULL: Final = 44
-BONUS_FOOLISH: Final = 45
-BONUS_CLUMSY: Final = 46
-BONUS_SLOW: Final = 47
-BONUS_FRAIL: Final = 48
-BONUS_SADISTIC: Final = 49
-BONUS_LONER: Final = 50
-BONUS_BMEMORY: Final = 51
-MAX_BONUSES: Final = 52
+
+class BonusTrait(GameEnum):
+    """A trait chosen at creation, good or bad (from SOFT). A member is `NAME = id, label`."""
+
+    THRIFTY = 0, "Thrifty"
+    PRODIGY = 1, "Prodigy"
+    QUICK_STUDY = 2, "Quick Study"
+    DIEHARD = 3, "Die Hard"
+    BRAWLER = 4, "Brawler"
+    DESTROYER = 5, "Destroyer"
+    HARD_WORKER = 6, "Hard Worker"
+    HEALER = 7, "Healer"
+    LOYAL = 8, "Loyal"
+    BRAWNY = 9, "Brawny"
+    SCHOLARLY = 10, "Scholarly"
+    SAGE = 11, "Sage"
+    AGILE = 12, "Agile"
+    QUICK = 13, "Quick"
+    STURDY = 14, "Sturdy"
+    THICK_SKIN = 15, "Thick Skin"
+    RECIPE = 16, "Recipe Int"
+    FIREPROOF = 17, "Fireproof"
+    POWER_HIT = 18, "Powerhitter"
+    HEALTHY = 19, "Healthy"
+    INSOMNIAC = 20, "Insomniac"
+    EVASIVE = 21, "Evasive"
+    WALL = 22, "The Wall"
+    ACCURATE = 23, "Accurate"
+    LEECH = 24, "Energy Leech"
+    GOOD_MEMORY = 25, "Good Memory"
+    SOFT = 26, "Soft Touch"
+    LATE = 27, "Late Sleeper"
+    IMPULSE = 28, "Impulse Shop"
+    SICKLY = 29, "Sickly"
+    PUNCHING_BAG = 30, "Punching Bag"
+    PUSHOVER = 31, "Pushover"
+    POOR_DEPTH = 32, "Poor Depth Perception"
+    THIN_SKIN = 33, "Thin Skin"
+    FIRE_PRONE = 34, "Fireprone"
+    INTOLERANT = 35, "Energy Intollerant"
+    COWARD = 36, "Coward"
+    ARROGANT = 37, "Arrogant"
+    UNFOCUSED = 38, "Unfocused"
+    SLACKER = 39, "Slacker"
+    SLOW_LEARNER = 40, "Slow Learner"
+    MASOCHISTIC = 41, "Masochistic"
+    MUTE = 42, "Mute"
+    WIMP = 43, "Wimp"
+    DULL = 44, "Dull"
+    FOOLISH = 45, "Foolish"
+    CLUMSY = 46, "Clumsy"
+    SLOW = 47, "Slow"
+    FRAIL = 48, "Frail"
+    SADISTIC = 49, "Sadistic"
+    LONER = 50, "Loner"
+    BAD_MEMORY = 51, "Bad Memory"
+
+    def is_negative(self) -> bool:
+        """Whether it's one that gives points, rather than costs them."""
+        return self.id >= BonusTrait.SOFT.id

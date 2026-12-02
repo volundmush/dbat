@@ -17,7 +17,6 @@ from dbat.consts import (
     Position,
     RoomFlag,
     act_to,
-    aura_types,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
@@ -135,19 +134,17 @@ class CmdCharge(Command):
                 ch.send(
                     "Your {} colored aura flashes up around you as you instantly take control of the ki you "
                     "needed!\r\n",
-                    aura_types[ch.aura],
+                    ch.aura.label,
                 )
                 ch.send("@D[@RCost@D: @r{}@D]@n\r\n", add_commas(spiritcost))
-                bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", aura_types[ch.aura])
+                bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", ch.aura.label)
                 act(g, bloom, True, ch, None, None, act_target(act_to.room))
                 ch.charge = int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff)
                 ch.lose_ki(int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff + spiritcost), 0)
             else:
                 ch.reveal_hiding(0)
-                ch.send(
-                    "You begin to charge some energy, as a {} aura begins to burn around you!\r\n", aura_types[ch.aura]
-                )
-                bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", aura_types[ch.aura])
+                ch.send("You begin to charge some energy, as a {} aura begins to burn around you!\r\n", ch.aura.label)
+                bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", ch.aura.label)
                 act(g, bloom, True, ch, None, None, act_target(act_to.room))
                 ch.chargeto = int(((ch.maximum_ki() * 0.01) * amt) + 1)
                 ch.charge += 1

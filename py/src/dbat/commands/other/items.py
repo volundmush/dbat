@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.objects import CmdWear
 from dbat.consts import (
-    BONUS_HEALER,
     MAX_OBJ_AFFECT,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -27,6 +26,7 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     Apply,
+    BonusTrait,
     ExtraFlag,
     FindFlag,
     ItemType,
@@ -500,7 +500,7 @@ class CmdRepair(Command):
 
         ch.lose_stamina(cost, 0)
         heal = cost * 2
-        if ch.bonuses[BONUS_HEALER] > 0:
+        if ch.has_bonus(BonusTrait.HEALER):
             heal = int(heal + heal * 0.25)
         if ch.gain_health(heal, True) == ch.effective_maximum_power_level():
             ch.send("You are fully repaired now.\r\n")

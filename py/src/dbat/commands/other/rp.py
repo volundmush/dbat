@@ -14,18 +14,13 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.misc.rpp import disp_rpp_store, handle_rpp_store, rpp_feature
 from dbat.consts import (
-    BONUS_CLUMSY,
-    BONUS_DULL,
-    BONUS_FOOLISH,
-    BONUS_FRAIL,
-    BONUS_GMEMORY,
-    BONUS_SLOW,
-    BONUS_WIMP,
     CUSTOM_FILE,
     PULSE_2SEC,
     REQUEST_FILE,
     AdminLevel,
     AffFlag,
+    AuraColor,
+    BonusTrait,
     ExtraFlag,
     Position,
     act_to,
@@ -203,7 +198,7 @@ def _zenni(g: GameWorld, ch: Character, arg: str) -> int:
 class _raised_stat:
     word: str
     name: str
-    negative: int  # the trait that caps it at 70
+    negative: BonusTrait  # the trait that caps it at 70
     real: Callable[[Character], int]
     set_real: Callable[[Character, int], None]
     current: Callable[[Character], int]
@@ -211,27 +206,32 @@ class _raised_stat:
 
 _RAISED_STATS = (
     _raised_stat(
-        "str", "strength", BONUS_WIMP, getter("real_abils.str"), setter("real_abils.str"), getter("aff_abils.str")
+        "str", "strength", BonusTrait.WIMP, getter("real_abils.str"), setter("real_abils.str"), getter("aff_abils.str")
     ),
     _raised_stat(
-        "con", "constitution", BONUS_FRAIL, getter("real_abils.con"), setter("real_abils.con"), getter("aff_abils.con")
+        "con",
+        "constitution",
+        BonusTrait.FRAIL,
+        getter("real_abils.con"),
+        setter("real_abils.con"),
+        getter("aff_abils.con"),
     ),
     _raised_stat(
         "int",
         "intelligence",
-        BONUS_DULL,
+        BonusTrait.DULL,
         getter("real_abils.intel"),
         setter("real_abils.intel"),
         getter("aff_abils.intel"),
     ),
     _raised_stat(
-        "wis", "wisdom", BONUS_FOOLISH, getter("real_abils.wis"), setter("real_abils.wis"), getter("aff_abils.wis")
+        "wis", "wisdom", BonusTrait.FOOLISH, getter("real_abils.wis"), setter("real_abils.wis"), getter("aff_abils.wis")
     ),
     _raised_stat(
-        "spd", "speed", BONUS_SLOW, getter("real_abils.cha"), setter("real_abils.cha"), getter("aff_abils.cha")
+        "spd", "speed", BonusTrait.SLOW, getter("real_abils.cha"), setter("real_abils.cha"), getter("aff_abils.cha")
     ),
     _raised_stat(
-        "agl", "speed", BONUS_CLUMSY, getter("real_abils.dex"), setter("real_abils.dex"), getter("aff_abils.dex")
+        "agl", "speed", BonusTrait.CLUMSY, getter("real_abils.dex"), setter("real_abils.dex"), getter("aff_abils.dex")
     ),  # quirk: speed
 )
 
@@ -246,7 +246,7 @@ def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
     if it is None:
         ch.send("{}", _NOT_ACCEPTABLE)
         return 0
-    if ch.bonuses[it.negative] > 0 and it.real(ch) >= 70:
+    if ch.has_bonus(it.negative) and it.real(ch) >= 70:
         ch.send("You can't because that stat maxes at 70 due to a trait negative.\r\n")
         return 0
     if it.current(ch) >= 100:
@@ -281,7 +281,6 @@ def _experience(g: GameWorld, ch: Character, arg: str) -> int:
 
 
 # An aura's number is its place here.
-_AURAS = ("white", "blue", "red", "green", "pink", "purple", "yellow", "black", "orange")
 
 
 def _aura(g: GameWorld, ch: Character, arg: str) -> int:
@@ -290,12 +289,12 @@ def _aura(g: GameWorld, ch: Character, arg: str) -> int:
     if not arg:
         ch.send("Change your aura to what? (white, blue, red, green, pink, purple, yellow, black, orange)")
         return 0
-    it = next((i for i, name in enumerate(_AURAS) if str_eq_nocase(arg, name)), None)
+    it = next((a for a in AuraColor if str_eq_nocase(arg, a.label)), None)
     if it is None:
         ch.send("{}", _NOT_ACCEPTABLE)
         return 0
     ch.aura = it
-    ch.send("You change your aura to {}.\r\n", _AURAS[it])
+    ch.send("You change your aura to {}.\r\n", it.label)
     return 2
 
 
@@ -350,7 +349,7 @@ def _restring(g: GameWorld, ch: Character, arg: str) -> int:
 def _skillslot(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 3, "You do not have enough RPP in your bank for that selection.\r\n"):
         return 0
-    if ch.skill_slots >= (65 if ch.bonuses[BONUS_GMEMORY] else 60):
+    if ch.skill_slots >= (65 if ch.has_bonus(BonusTrait.GOOD_MEMORY) else 60):
         ch.send("You are already at your skillslot cap.\r\n")
         return 0
     ch.skill_slots = ch.skill_slots + 1
@@ -507,9 +506,9 @@ class CmdPose(Command):
             ch.send(refusal)
             return
         prob, perc = ch.skill(Skill.SPECIAL_POSE), rand_number(g, 1, 70)
-        if ch.real_abils.str + 8 > 70 and ch.bonuses[BONUS_WIMP] > 0:
+        if ch.real_abils.str + 8 > 70 and ch.has_bonus(BonusTrait.WIMP):
             refusal = "You can't handle having your strength increased beyond 70.\r\n"
-        elif ch.real_abils.dex + 8 > 70 and ch.bonuses[BONUS_CLUMSY] > 0:
+        elif ch.real_abils.dex + 8 > 70 and ch.has_bonus(BonusTrait.CLUMSY):
             refusal = "You can't handle having your agility increased beyond 70.\r\n"
         if refusal:
             ch.send(refusal)

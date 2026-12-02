@@ -13,12 +13,9 @@ from typing import ClassVar
 
 from dbat.commands.base import Command
 from dbat.consts import (
-    BONUS_POWERHIT,
-    BONUS_SOFT,
-    TYPE_HIT,
-    TYPE_SLASH,
-    VAL_WEAPON_DAMTYPE,
     AffFlag,
+    AttackType,
+    BonusTrait,
     MobFlag,
     WearSlot,
     act_to,
@@ -229,7 +226,7 @@ def _holds_sword(g: GameWorld, ch: Character) -> bool:
     if weapon is None:
         ch.send("You need to wield a sword to use this.\r\n")
         return False
-    if weapon.value[VAL_WEAPON_DAMTYPE] != TYPE_SLASH - TYPE_HIT:
+    if weapon.attack_type() is not AttackType.SLASH:
         ch.send("You are not wielding a sword, you need one to use this technique.\r\n")
         return False
     return True
@@ -280,7 +277,7 @@ def _land(s: ki_shot) -> None:
         return
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot == ki_spot.body:
-        if atk.soft_crit and s.ch.bonuses[BONUS_SOFT]:
+        if atk.soft_crit and s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         damage_eq(4)  # 1 arms, 2 legs, 3 head, 4 body
@@ -290,7 +287,7 @@ def _land(s: ki_shot) -> None:
         elif not atk.powerhit_crit:
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         else:
-            s.dmg *= 5 if s.ch.bonuses[BONUS_POWERHIT] else 3
+            s.dmg *= 5 if s.ch.has_bonus(BonusTrait.POWER_HIT) else 3
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
         damage_eq(3)
     elif spot == ki_spot.arm:

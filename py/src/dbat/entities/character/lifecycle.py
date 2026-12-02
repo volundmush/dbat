@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel, Position, WearSlot
+from dbat.consts import AdminLevel, Condition, Position, WearSlot
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.consts import (
@@ -338,7 +338,7 @@ class Lifecycle:
 
         self.affected_by = AffFlag(0)
 
-        for i in range(3):
+        for i in Condition:
             # admin_set() above may have made it the implementor (pyright keeps the narrowing across that call)
             self.set_condition(i, -1 if self.admlevel == AdminLevel.IMPLEMENTOR else 24)  # pyright: ignore[reportUnnecessaryComparison]
 

@@ -13,14 +13,8 @@ from dbat.commands.other.rp import log_custom
 from dbat.consts import (
     CON_PLAYING,
     CON_POBJ,
-    TYPE_BLAST,
-    TYPE_CRUSH,
-    TYPE_HIT,
-    TYPE_PIERCE,
-    TYPE_POUND,
-    TYPE_SLASH,
-    TYPE_STAB,
     VAL_WEAPON_DAMTYPE,
+    AttackType,
     ExtraFlag,
     WearFlag,
 )
@@ -54,7 +48,15 @@ _CUSTOM_WEAR = (None, WearFlag.BODY, WearFlag.ABOUT, WearFlag.WRIST, WearFlag.EA
 
 # A custom weapon's kind, and the damage it does
 _CUSTOM_WEAPONS = ("Not A Weapon", "Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
-_CUSTOM_DAMAGE = (0, TYPE_SLASH, TYPE_PIERCE, TYPE_STAB, TYPE_CRUSH, TYPE_BLAST, TYPE_POUND)
+_CUSTOM_DAMAGE = (
+    AttackType.HIT,
+    AttackType.SLASH,
+    AttackType.PIERCE,
+    AttackType.STAB,
+    AttackType.CRUSH,
+    AttackType.BLAST,
+    AttackType.POUND,
+)
 
 _CUSTOM_ARMOR = obj_vnum(20099)
 _CUSTOM_WEAPON = obj_vnum(20098)
@@ -280,7 +282,7 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     obj.short_description = order.short_desc
     obj.description = order.long_desc
     if order.weapon != 0:
-        obj.value[VAL_WEAPON_DAMTYPE] = _CUSTOM_DAMAGE[order.weapon] - TYPE_HIT
+        obj.value[VAL_WEAPON_DAMTYPE] = _CUSTOM_DAMAGE[order.weapon].number()
         obj.level = 20
     set_flag(obj, ExtraFlag.SLOT2, True)
     order.what = _kind.none

@@ -50,7 +50,6 @@ __all__ = [
     "aging_data",
     "alias_data",
     "assembly_data",
-    "attack_hit_type",
     "autowiz_data",
     "ban_list_element",
     "board_info",
@@ -162,7 +161,6 @@ SIZEOF: dict[str, int] = {
     "dg_run_ctx": 200,
     "disabled_data": 56,
     "feat_info": 24,
-    "attack_hit_type": 32,
     "help_index_element": 72,
     "room_direction_data": 136,
     "Room": 336,
@@ -817,14 +815,6 @@ class feat_info:
     in_game: bool = False
     can_learn: bool = False
     can_stack: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class attack_hit_type:
-    """dbat/spells.hpp"""
-
-    singular: str = ""
-    plural: str = ""
 
 
 @dataclass(slots=True, eq=False)

@@ -13,31 +13,20 @@ from typing import TYPE_CHECKING
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.show import diag_char_to_char, list_obj_to_char, show_obj_to_char
 from dbat.consts import (
-    BONUS_INSOMNIAC,
-    DISTFEA_EYE,
-    DISTFEA_HAIR,
-    DISTFEA_HEIGHT,
-    DISTFEA_SKIN,
-    DISTFEA_WEIGHT,
-    DRUNK,
-    HUNGER,
-    PREFERENCE_H2H,
-    PREFERENCE_KI,
-    PREFERENCE_THROWING,
-    PREFERENCE_WEAPON,
     SHOW_OBJ_SHORT,
-    THIRST,
     AdminLevel,
     AffFlag,
+    BonusTrait,
+    Condition,
+    DistinguishingFeature,
     ExtraFlag,
+    FightPreference,
     FindFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     Sex,
     WearSlot,
-    aura_types,
-    song_types,
 )
 from dbat.db.etc.mail_file import has_mail
 from dbat.entities import Character
@@ -698,12 +687,12 @@ def _say_flags(g: GameWorld, ch: Character, lines: Sequence[_flag_line]) -> None
             ch.send("{}", says)
 
 
-_PREFERENCES: tuple[tuple[int, str], ...] = (
-    (0, "         You preferred a balanced form of fighting.\r\n"),
-    (PREFERENCE_KI, "         You preferred a ki dominate form of fighting.\r\n"),
-    (PREFERENCE_WEAPON, "         You preferred a weapon dominate form of fighting.\r\n"),
-    (PREFERENCE_H2H, "         You preferred a body dominate form of fighting.\r\n"),
-    (PREFERENCE_THROWING, "         You preferred a throwing dominate form of fighting.\r\n"),
+_PREFERENCES: tuple[tuple[FightPreference | None, str], ...] = (
+    (None, "         You preferred a balanced form of fighting.\r\n"),
+    (FightPreference.KI, "         You preferred a ki dominate form of fighting.\r\n"),
+    (FightPreference.WEAPON, "         You preferred a weapon dominate form of fighting.\r\n"),
+    (FightPreference.HAND_TO_HAND, "         You preferred a body dominate form of fighting.\r\n"),
+    (FightPreference.THROWING, "         You preferred a throwing dominate form of fighting.\r\n"),
 )
 
 
@@ -750,18 +739,18 @@ def _info_status(g: GameWorld, ch: Character) -> None:
         ch.send("         Your voice desc: '{}'\r\n", ch.voice)
 
     feature = ch.distfea
-    if feature == DISTFEA_EYE:
+    if feature == DistinguishingFeature.EYE:
         ch.send("         Your eyes are your most distinctive feature.\r\n")
     preference = next((s for p, s in _PREFERENCES if p == ch.preference), None)
     if preference is not None:
         ch.send("{}", preference)
-    if feature == DISTFEA_HAIR:
+    if feature == DistinguishingFeature.HAIR:
         ch.send("         Your {} your most distinctive feature.\r\n", _hair_word(ch))
-    if feature == DISTFEA_SKIN:
+    if feature == DistinguishingFeature.SKIN:
         ch.send("         Your skin is your most distinctive feature.\r\n")
-    if feature == DISTFEA_HEIGHT:
+    if feature == DistinguishingFeature.HEIGHT:
         ch.send("         Your height is your most distinctive feature.\r\n")
-    if feature == DISTFEA_WEIGHT:
+    if feature == DistinguishingFeature.WEIGHT:
         ch.send("         Your weight is your most distinctive feature.\r\n")
 
     scouter = ch.equipment[WearSlot.EYE]
@@ -783,7 +772,7 @@ def _info_status(g: GameWorld, ch: Character) -> None:
         ch.send("         You have ingested {:d} people.\r\n", ch.absorbs)
     if ch.race is Race.BIO:
         ch.send("         You have {:d} absorbs left.\r\n", ch.absorbs)
-    ch.send("         You have {} colored aura.\r\n", aura_types[ch.aura])
+    ch.send("         You have {} colored aura.\r\n", ch.aura.label)
 
     if ch.total_level() >= 100:
         ch.send("         Your strengths are potentially limitless.\r\n")
@@ -909,7 +898,7 @@ def _affects_status(g: GameWorld, ch: Character) -> None:
 def _sleep_status(g: GameWorld, ch: Character) -> None:
     sleep = ch.sleeptime
 
-    if ch.bonuses[BONUS_INSOMNIAC]:
+    if ch.has_bonus(BonusTrait.INSOMNIAC):
         ch.send("You can not sleep.\r\n")
     elif sleep > 6 and ch.position != Position.SLEEPING:
         ch.send("You are well rested.\r\n")
@@ -970,10 +959,10 @@ def _condition_status(g: GameWorld, ch: Character) -> None:
         ch.send("@GGroup Victories@D: @w{}@n\r\n", add_commas(ch.combatexpertise))
 
     _say_flags(g, ch, _STEALTH_LINES)
-    if ch.powerattack > 0:
-        ch.send("You are playing @y'@Y{}@y'@n.\r\n", song_types[ch.powerattack])
+    if ch.song is not None:
+        ch.send("You are playing @y'@Y{}@y'@n.\r\n", ch.song.label)
     _say_flags(g, ch, _READY_LINES)
-    _climb(g, ch, ch.condition(DRUNK), _DRUNK_RUNGS, "")
+    _climb(g, ch, ch.condition(Condition.DRUNK), _DRUNK_RUNGS, "")
     _affects_status(g, ch)
     _say_flags(g, ch, _AFFLICTION_LINES)
 
@@ -1054,11 +1043,11 @@ def _bonus_status(g: GameWorld, ch: Character) -> None:
 
     count = 0
     ch.send("@CYour Traits@n\n@D-----------------------------@w\n")
-    for i, trait in enumerate(_TRAITS):
-        if i == _FIRST_NEGATIVE:
+    for trait, line in zip(BonusTrait, _TRAITS, strict=True):
+        if trait is BonusTrait.SOFT:
             ch.send("\r\n")
-        if ch.bonuses[i]:
-            ch.send("@{}{}@n\n", "c" if i < _FIRST_NEGATIVE else "r", trait)
+        if ch.has_bonus(trait):
+            ch.send("@{}{}@n\n", "r" if trait.is_negative() else "c", line)
             count += 1
     if count == 0:
         ch.send("@wNone.\r\n")
@@ -1090,8 +1079,8 @@ class CmdStatus(Command):
         _appendages_status(g, ch)
 
         ch.send("         @D-----------------@YHunger@D/@yThirst@D-----------------@n\r\n")
-        _climb(g, ch, ch.condition(HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
-        _climb(g, ch, ch.condition(THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
+        _climb(g, ch, ch.condition(Condition.HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
+        _climb(g, ch, ch.condition(Condition.THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
         _info_status(g, ch)
         _condition_status(g, ch)
         ch.send("@D<@b--------------------------------------------------------------@D>@n\r\n")

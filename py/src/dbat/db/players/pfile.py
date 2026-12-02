@@ -15,8 +15,6 @@ from dataclasses import dataclass
 
 from dbat.consts import (
     CON_PLAYING,
-    DRUNK,
-    HUNGER,
     LOG_NRM,
     MAX_AFFECT,
     NUM_CLASSES,
@@ -42,9 +40,7 @@ from dbat.consts import (
     PFDEF_FREEZELEV,
     PFDEF_GAUNTLET,
     PFDEF_GOLD,
-    PFDEF_HAIRC,
     PFDEF_HAIRL,
-    PFDEF_HAIRS,
     PFDEF_HEIGHT,
     PFDEF_HOMETOWN,
     PFDEF_HUNGER,
@@ -56,7 +52,6 @@ from dbat.consts import (
     PFDEF_LPLAY,
     PFDEF_MAXKI,
     PFDEF_OLC,
-    PFDEF_POWERATT,
     PFDEF_PRACTICES,
     PFDEF_RACE,
     PFDEF_RADAR1,
@@ -71,17 +66,27 @@ from dbat.consts import (
     PFDEF_WIS,
     PLR_FILE,
     SKILL_TABLE_SIZE,
-    THIRST,
     AdminFlag,
     AdminLevel,
     AffFlag,
     Apply,
+    AuraColor,
+    BonusTrait,
+    Condition,
+    DistinguishingFeature,
+    EyeColor,
+    FightPreference,
+    HairColor,
+    HairLength,
+    HairStyle,
     PindexFlag,
     PlayerFlag,
     Position,
     PrefFlag,
     Sex,
     Size,
+    SkinColor,
+    Song,
     WearSlot,
 )
 from dbat.db.fileop import player_path
@@ -374,22 +379,22 @@ def _write_SkCl(w: pfile_writer, t: str) -> None:
 
 
 def _read_Bonu(r: pfile_reader) -> None:
-    num = [0] * 52
+    num = [0] * len(BonusTrait)
     line = r.list_line()
     if line is not None:
         f = fields(line)
-        for i in range(52):
+        for i in range(len(num)):
             before = f.count
             num[i] = f.number(num[i])
             if f.count == before:
                 break
-    for i in range(52):
-        if num[i] > 0:
-            r.ch.bonuses[i] = num[i]
+    for trait in BonusTrait:
+        if num[trait.id] > 0:
+            r.ch.set_bonus(trait, num[trait.id])
 
 
 def _write_Bonu(w: pfile_writer, t: str) -> None:
-    w.out.write(f"{t}:\n" + " ".join(f"{w.ch.bonuses[i]:d}" for i in range(52)) + "\n")
+    w.out.write(f"{t}:\n" + " ".join(f"{n:d}" for n in w.ch.bonuses) + "\n")
 
 
 def _write_Affs(w: pfile_writer, t: str) -> None:
@@ -463,14 +468,14 @@ def int_field(tag: str, path: str, default: object = _ALWAYS,
     )
 
 
-def enum_field(tag: str, path: str, family: type[Family], default: object) -> pfile_tag:
-    """A tag holding one field of the character, the number of a family's member, or -1 for none: written unless it's
-    the default, which is also what a number without a member (logged, but for -1 where none is the default) is read
-    as."""
+def enum_field(tag: str, path: str, family: type[Family], default: object, none: int = -1) -> pfile_tag:
+    """A tag holding one field of the character, the number of a family's member, or `none`'s for none: written unless
+    it's the default, which is also what a number without a member is read as (logged, but for `none`'s where none is
+    the default)."""
 
     def read(r: pfile_reader) -> None:
         n = r.as_int()
-        if default is None and n == -1:
+        if default is None and n == none:
             set_path(r.ch, path, None)
         else:
             set_path(r.ch, path, member_or(family, n, default, f"player {r.ch.name}"))
@@ -478,7 +483,7 @@ def enum_field(tag: str, path: str, family: type[Family], default: object) -> pf
     def write(w: pfile_writer, t: str) -> None:
         value = get_path(w.ch, path)
         if value is not default:
-            w.number(t, value.id if value is not None else -1)
+            w.number(t, value.id if value is not None else none)
 
     return pfile_tag(tag, read, write, path)
 
@@ -534,7 +539,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     int_field("Hite", "height", PFDEF_HEIGHT),
     int_field("Wate", "weight", PFDEF_HEIGHT),
     int_field("Alin", "alignment", PFDEF_ALIGNMENT),
-    int_field("Aura", "aura", PFDEF_SKIN),
+    enum_field("Aura", "aura", AuraColor, AuraColor.WHITE),
     pfile_tag(
         "Act ",
         lambda r: _read_player_flags(r),
@@ -548,7 +553,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag("Pref", lambda r: _read_pref(r), lambda w, t: w.flags(t, w.ch.preferences())),
     pfile_tag("AdmF", lambda r: _read_admin_flags(r), lambda w, t: w.flags(t, w.ch.admflags)),
     int_field("Wimp", "wimp_level", PFDEF_WIMPLEV),
-    int_field("PwrA", "powerattack", PFDEF_POWERATT),
+    enum_field("PwrA", "song", Song, None, none=0),
     int_field("Frez", "freeze_level", PFDEF_FREEZELEV),
     int_field("Invs", "invis_level", PFDEF_INVISLEV),
     int_field("Room", "load_room", PFDEF_LOADROOM, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
@@ -557,18 +562,24 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag("SkCl", _read_SkCl, _write_SkCl),
     pfile_tag(
         "Hung",
-        lambda r: r.ch.set_condition(HUNGER, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.condition(HUNGER), PFDEF_HUNGER) if w.ch.admlevel < AdminLevel.IMMORTAL else None,
+        lambda r: r.ch.set_condition(Condition.HUNGER, r.as_int()),
+        lambda w, t: (
+            w.unless(t, w.ch.condition(Condition.HUNGER), PFDEF_HUNGER) if w.ch.admlevel < AdminLevel.IMMORTAL else None
+        ),
     ),
     pfile_tag(
         "Thir",
-        lambda r: r.ch.set_condition(THIRST, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.condition(THIRST), PFDEF_THIRST) if w.ch.admlevel < AdminLevel.IMMORTAL else None,
+        lambda r: r.ch.set_condition(Condition.THIRST, r.as_int()),
+        lambda w, t: (
+            w.unless(t, w.ch.condition(Condition.THIRST), PFDEF_THIRST) if w.ch.admlevel < AdminLevel.IMMORTAL else None
+        ),
     ),
     pfile_tag(
         "Drnk",
-        lambda r: r.ch.set_condition(DRUNK, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.condition(DRUNK), PFDEF_DRUNK) if w.ch.admlevel < AdminLevel.IMMORTAL else None,
+        lambda r: r.ch.set_condition(Condition.DRUNK, r.as_int()),
+        lambda w, t: (
+            w.unless(t, w.ch.condition(Condition.DRUNK), PFDEF_DRUNK) if w.ch.admlevel < AdminLevel.IMMORTAL else None
+        ),
     ),
     field_tag("Str ", "real_abils.str", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.str, PFDEF_STR)),
     field_tag(
@@ -606,7 +617,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     int_field("Mlvl", "moltlevel", PFDEF_EXP),
     int_field("Fisd", "accuracy_mod", PFDEF_ACCURACY),
     int_field("Pole", "accuracy", PFDEF_ACCURACY),
-    int_field("Prff", "preference", PFDEF_EYE),
+    enum_field("Prff", "preference", FightPreference, None, none=0),
     pfile_tag(
         "Spek",
         lambda r: r.ch.set_speaking(r.as_int()),
@@ -627,12 +638,12 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     int_field("Bki ", "baseki", PFDEF_BASEKI, read=lambda r: r.number64()),
     int_field("Bst ", "basest", PFDEF_BASEST, read=lambda r: r.number64()),
     int_field("Droo", "droom", PFDEF_DROOM, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
-    int_field("Hrl ", "hairl", PFDEF_HAIRL),
-    int_field("Hrs ", "hairs", PFDEF_HAIRS),
-    int_field("Hrc ", "hairc", PFDEF_HAIRC),
-    int_field("Skn ", "skin", PFDEF_SKIN),
-    int_field("Eye ", "eye", PFDEF_EYE),
-    int_field("Phas", "distfea", PFDEF_DISTFEA),
+    enum_field("Hrl ", "hairl", HairLength, HairLength.BALD),
+    enum_field("Hrs ", "hairs", HairStyle, HairStyle.NONE),
+    enum_field("Hrc ", "hairc", HairColor, HairColor.NONE),
+    enum_field("Skn ", "skin", SkinColor, SkinColor.WHITE),
+    enum_field("Eye ", "eye", EyeColor, EyeColor.BLUE),
+    enum_field("Phas", "distfea", DistinguishingFeature, DistinguishingFeature.EYE),
     int_field("Fury", "fury", PFDEF_HAIRL),
     int_field("Rad1", "radar1", PFDEF_RADAR1, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
     int_field("Rad2", "radar2", PFDEF_RADAR2, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
@@ -800,12 +811,12 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.energy = 1.0
     ch.basest = PFDEF_BASEST
     ch.stamina = 1.0
-    ch.hairl = PFDEF_HAIRL
-    ch.hairc = PFDEF_HAIRC
-    ch.skin = PFDEF_SKIN
-    ch.eye = PFDEF_EYE
-    ch.hairs = PFDEF_HAIRS
-    ch.distfea = PFDEF_DISTFEA
+    ch.hairl = HairLength.BALD
+    ch.hairc = HairColor.NONE
+    ch.skin = SkinColor.WHITE
+    ch.eye = EyeColor.BLUE
+    ch.hairs = HairStyle.NONE
+    ch.distfea = DistinguishingFeature.EYE
     ch.radar1 = PFDEF_RADAR1
     ch.lastpl = PFDEF_LPLAY
     ch.boosts = PFDEF_DISTFEA
@@ -825,13 +836,13 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.rewtime = PFDEF_LPLAY
     ch.dcount = PFDEF_EYE
     ch.genome[(0)] = PFDEF_EYE
-    ch.preference = PFDEF_EYE
+    ch.preference = None
     ch.genome[(1)] = PFDEF_EYE
-    ch.aura = PFDEF_SKIN
-    for i in range(52):
-        ch.bonuses[i] = PFDEF_BOARD
+    ch.aura = AuraColor.WHITE
+    for trait in BonusTrait:
+        ch.set_bonus(trait, 0)
     ch.combatexpertise = 0
-    ch.powerattack = 0
+    ch.song = None
     for i in range(4):
         ch.limb_condition[i] = 0
     for i in range(5):
@@ -848,10 +859,10 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.invis_level = PFDEF_INVISLEV
     ch.freeze_level = PFDEF_FREEZELEV
     ch.wimp_level = PFDEF_WIMPLEV
-    ch.powerattack = PFDEF_POWERATT
-    ch.set_condition(HUNGER, PFDEF_HUNGER)
-    ch.set_condition(THIRST, PFDEF_THIRST)
-    ch.set_condition(DRUNK, PFDEF_DRUNK)
+    ch.song = None
+    ch.set_condition(Condition.HUNGER, PFDEF_HUNGER)
+    ch.set_condition(Condition.THIRST, PFDEF_THIRST)
+    ch.set_condition(Condition.DRUNK, PFDEF_DRUNK)
     ch.bad_pws = PFDEF_BADPWS
     for _ in range(NUM_CLASSES):
         ch.practice_points = PFDEF_PRACTICES
@@ -914,10 +925,10 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     if ch.admlevel >= AdminLevel.IMMORTAL:  # initialization for imms
         for i in Skill:  # (the C++ also gave them 100 in the numbers no skill had)
             ch.set_skill_base(i, 100)
-        for c in (HUNGER, THIRST, DRUNK):
+        for c in (Condition.HUNGER, Condition.THIRST, Condition.DRUNK):
             ch.set_condition(c, -1)
     if ch.race is Race.ANDROID:
-        for c in (HUNGER, THIRST, DRUNK):
+        for c in (Condition.HUNGER, Condition.THIRST, Condition.DRUNK):
             ch.set_condition(c, -1)
     return id_
 

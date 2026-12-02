@@ -8,22 +8,11 @@ from __future__ import annotations
 
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
-    DISTFEA_EYE,
-    DISTFEA_HAIR,
-    DISTFEA_HEIGHT,
-    DISTFEA_SKIN,
-    DISTFEA_WEIGHT,
     MAX_SPELLS,
     SHOW_OBJ_ACTION,
     SHOW_OBJ_LONG,
     SHOW_OBJ_SHORT,
     SPELLBOOK_SIZE,
-    TYPE_BLAST,
-    TYPE_CRUSH,
-    TYPE_HIT,
-    TYPE_PIERCE,
-    TYPE_SLASH,
-    TYPE_STAB,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
     VAL_CORPSE_HEAD,
@@ -36,14 +25,15 @@ from dbat.consts import (
     VAL_MATURITY,
     VAL_SCROLL_SPELL1,
     VAL_WATERLEVEL,
-    VAL_WEAPON_DAMTYPE,
     AdminFlag,
     AdminLevel,
     AffFlag,
+    AttackType,
     ContainerFlag,
     Direction,
+    DistinguishingFeature,
     ExtraFlag,
-    FHA_types,
+    HairLength,
     ItemType,
     Material,
     MobFlag,
@@ -55,12 +45,6 @@ from dbat.consts import (
     Sex,
     WearSlot,
     act_to,
-    aura_types,
-    eye_types,
-    hairc_types,
-    hairl_types,
-    hairs_types,
-    skin_types,
 )
 from dbat.db.boards import board_vnum_of, show_board
 from dbat.entities import Character, Object
@@ -444,15 +428,15 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                 ch.send("\r\n")
         if obj.type_flag == ItemType.WEAPON:
             num = 0
-            if obj.value[VAL_WEAPON_DAMTYPE] == TYPE_PIERCE - TYPE_HIT:
+            if obj.attack_type() is AttackType.PIERCE:
                 num = 1
-            elif obj.value[VAL_WEAPON_DAMTYPE] == TYPE_SLASH - TYPE_HIT:
+            elif obj.attack_type() is AttackType.SLASH:
                 num = 0
-            elif obj.value[VAL_WEAPON_DAMTYPE] == TYPE_CRUSH - TYPE_HIT:
+            elif obj.attack_type() is AttackType.CRUSH:
                 num = 3
-            elif obj.value[VAL_WEAPON_DAMTYPE] == TYPE_STAB - TYPE_HIT:
+            elif obj.attack_type() is AttackType.STAB:
                 num = 2
-            elif obj.value[VAL_WEAPON_DAMTYPE] == TYPE_BLAST - TYPE_HIT:
+            elif obj.attack_type() is AttackType.BLAST:
                 num = 4
             else:
                 num = 5
@@ -1105,42 +1089,40 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         ch.send("@w{}", upper_first(i.short_descr))
     elif not i.is_npc():
         if i.race is Race.MAJIN and has_flag(i, AffFlag.LIQUEFIED):
-            ch.send("@wSeveral blobs of {} colored goo spread out here.@n\n", skin_types[i.skin])
+            ch.send("@wSeveral blobs of {} colored goo spread out here.@n\n", i.skin.label)
             return
         if (ch.admlevel >= AdminLevel.IMMORTAL or i.admlevel >= AdminLevel.IMMORTAL) or ch.is_npc():
             ch.send("@w{}", i.name)
         elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) == 1:
             ch.send("@w{}", ch.introduced_name(i))
         elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) != 1:
-            if i.distfea == DISTFEA_EYE:
-                ch.send("@wA {} eyed {} {}", eye_types[i.eye], i.male_female(), i.apparent_race_name(False))
-            elif i.distfea == DISTFEA_HAIR:
+            if i.distfea == DistinguishingFeature.EYE:
+                ch.send("@wA {} eyed {} {}", i.eye.label, i.male_female(), i.apparent_race_name(False))
+            elif i.distfea == DistinguishingFeature.HAIR:
                 if i.race is Race.MAJIN:
-                    ch.send("@wA {} majin, with a {} forelock,", i.male_female(), FHA_types[i.hairl])
+                    ch.send("@wA {} majin, with a {} forelock,", i.male_female(), i.hairl.feature)
                 elif i.race is Race.NAMEK:
-                    ch.send("@wA namek, with {} antennae,", FHA_types[i.hairl])
+                    ch.send("@wA namek, with {} antennae,", i.hairl.feature)
                 elif i.race is Race.ARLIAN:
-                    ch.send("@wA arlian, with {} antennae,", FHA_types[i.hairl])
+                    ch.send("@wA arlian, with {} antennae,", i.hairl.feature)
                 elif i.race is Race.ICER or i.race is Race.DEMON:
-                    ch.send(
-                        "@wA {} {}, with {} horns", i.male_female(), i.apparent_race_name(False), FHA_types[i.hairl]
-                    )
+                    ch.send("@wA {} {}, with {} horns", i.male_female(), i.apparent_race_name(False), i.hairl.feature)
                 else:
                     blarg = str_format(
                         "{} {} hair {}",
-                        hairl_types[i.hairl],
-                        hairc_types[i.hairc],
-                        hairs_types[i.hairs],
+                        i.hairl.label,
+                        i.hairc.label,
+                        i.hairs.label,
                     )
                     ch.send(
                         "@wA {} {}, with {}",
                         i.male_female(),
                         i.apparent_race_name(False),
-                        "a bald head" if i.hairl == 0 else (blarg),
+                        "a bald head" if i.hairl is HairLength.BALD else (blarg),
                     )
-            elif i.distfea == DISTFEA_SKIN:
-                ch.send("@wA {} skinned {} {}", skin_types[i.skin], i.male_female(), i.apparent_race_name(False))
-            elif i.distfea == DISTFEA_HEIGHT:
+            elif i.distfea == DistinguishingFeature.SKIN:
+                ch.send("@wA {} skinned {} {}", i.skin.label, i.male_female(), i.apparent_race_name(False))
+            elif i.distfea == DistinguishingFeature.HEIGHT:
                 height = ""
                 if i.race is Race.TRUFFLE:
                     if i.pc_height() > 70:
@@ -1172,7 +1154,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
                     else:
                         height = "very short"
                 ch.send("@wA {} {} {}", height, i.male_female(), i.apparent_race_name(False))
-            elif i.distfea == DISTFEA_WEIGHT:
+            elif i.distfea == DistinguishingFeature.WEIGHT:
                 height = ""
                 if i.race is Race.TRUFFLE:
                     if i.pc_weight() > 35:
@@ -1355,7 +1337,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         if has_flag(i, PlayerFlag.FISHING):
             act(g, "@w...$e is @Cfishing@w.@n", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, PlayerFlag.AURALIGHT):
-        bloom = str_format("...is surrounded by a bright {} aura.@n", aura_types[i.aura])
+        bloom = str_format("...is surrounded by a bright {} aura.@n", i.aura.label)
         act(g, bloom, True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, AffFlag.SANCTUARY) and not i.skill(Skill.AQUA_BARRIER):
         act(g, "@w...$e has a @bbarrier@w around $s body!", True, i, None, ch, act_target(act_to.vict))
@@ -1395,7 +1377,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
     if i.charge and i.race is not Race.SAIYAN and i.race is not Race.HALFBREED:
         aura = ""
-        aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", aura_types[i.aura])
+        aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", i.aura.label)
         act(g, aura, True, i, None, ch, act_target(act_to.vict))
     if (
         not has_flag(i, PlayerFlag.OOZARU)
@@ -1419,7 +1401,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         and (i.race is Race.SAIYAN or i.race is Race.HALFBREED)
     ):
         aura = ""
-        aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", aura_types[i.aura])
+        aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", i.aura.label)
         act(g, aura, True, i, None, ch, act_target(act_to.vict))
     if (
         not has_flag(i, PlayerFlag.OOZARU)

@@ -9,11 +9,9 @@ from dataclasses import dataclass
 from dbat.commands.base import Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_outcome, ki_shot
 from dbat.consts import (
-    BONUS_FIREPRONE,
-    BONUS_FIREPROOF,
-    BONUS_SOFT,
-    DTYPE_HEAD,
     AffFlag,
+    BonusTrait,
+    DeathType,
     ExtraFlag,
     Position,
     PrefFlag,
@@ -66,7 +64,7 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
     ):
         ki_act(s, m.kills)
         if m.beheads:
-            vict.death_type = DTYPE_HEAD
+            vict.death_type = DeathType.HEAD
             remove_limb(g, vict, 0)
         slay(s)
     elif s.dmg > vict.effective_maximum_power_level() // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
@@ -77,7 +75,7 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
         else:
             ki_act(s, m.kills)
             if m.beheads:
-                vict.death_type = DTYPE_HEAD
+                vict.death_type = DeathType.HEAD
             slay(s)
     else:
         hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
@@ -196,7 +194,7 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     g = s.g
     _sw1 = where
     if _sw1 == 1:
-        if s.ch.bonuses[BONUS_SOFT]:
+        if s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
         dam_eq_loc(g, nn(s.vict), 4)
@@ -234,9 +232,9 @@ def zen_strike(s: ki_shot, where: int) -> bool:
 def phoenix_slash_fire(s: ki_shot) -> None:
     if check_ruby(s.g, s.ch) == 1:
         s.dmg = int(s.dmg + s.dmg * 0.2)
-    if nn(s.vict).bonuses[BONUS_FIREPROOF]:
+    if nn(s.vict).has_bonus(BonusTrait.FIREPROOF):
         s.dmg = int(s.dmg - s.dmg * 0.4)
-    elif nn(s.vict).bonuses[BONUS_FIREPRONE]:
+    elif nn(s.vict).has_bonus(BonusTrait.FIRE_PRONE):
         s.dmg = int(s.dmg + s.dmg * 0.4)
     set_flag(nn(s.vict), AffFlag.ASHED, True)
 

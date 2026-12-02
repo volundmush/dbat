@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dbat.commands.base import Match
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, EyeColor, FightPreference, HairColor, HairLength, HairStyle, SkinColor, Song
 from dbat.flags import GameFlag
 from dbat.game_enum import GameEnum
 from dbat.harness.scenes import (
@@ -233,6 +233,19 @@ class _NoSuchSkill(Exception):
     kept such a number, and nothing read it)."""
 
 
+_KEEP_UNKNOWN = (HairLength, HairColor, HairStyle, SkinColor, EyeColor, Song, FightPreference)
+
+
+def _unknown(family: type[GameEnum], n: int) -> GameEnum:
+    """A stand-in for a number no member has, for the scenes that show how the C++ treated one (nothing in the game
+    can make one now): it is none of the family's members, and its words are the old tables' "\\n"."""
+    m = object.__new__(family)
+    m._name_, m._value_, m.id, m.label = "UNKNOWN", n, n, "\n"
+    if isinstance(m, HairLength):
+        m.feature = "\n"
+    return m
+
+
 def convert(v: Any, a: Any, where: str) -> Any:
     """v as a parameter annotated a wants it, as scene_lang's from_value() makes it."""
     if a is Any or a is object:
@@ -254,6 +267,8 @@ def convert(v: Any, a: Any, where: str) -> Any:
             return v
         i = _integer(v)
         member = a.by_id(i) if i is not None else None
+        if member is None and i is not None and a in _KEEP_UNKNOWN:
+            return _unknown(a, i)
         if member is None:
             raise SceneError(f"{where}: a {a.__name__} was wanted, not {_describe(v)}")
         return member
@@ -277,7 +292,7 @@ def convert(v: Any, a: Any, where: str) -> Any:
         if len(options) != len(typing.get_args(a)) and len(options) == 1 and _is_family(options[0]):
             i = _integer(v)  # a number no member has is the C++'s for none
             if i is not None and options[0].by_id(i) is None:
-                return None
+                return _unknown(options[0], i) if i > 0 and options[0] in _KEEP_UNKNOWN else None
         if (
             _integer(v) == 0 and len(options) != len(typing.get_args(a)) and Match in options
         ):  # the C++'s 0 for no command

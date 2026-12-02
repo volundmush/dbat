@@ -10,30 +10,6 @@ import math
 from functools import cache
 
 from dbat.consts import (
-    BONUS_ACCURATE,
-    BONUS_BRAWLER,
-    BONUS_EVASIVE,
-    BONUS_FIREPROOF,
-    BONUS_INTOLERANT,
-    BONUS_LEECH,
-    BONUS_POORDEPTH,
-    BONUS_POWERHIT,
-    BONUS_PUNCHINGBAG,
-    BONUS_PUSHOVER,
-    BONUS_SADISTIC,
-    BONUS_SOFT,
-    BONUS_THICKSKIN,
-    BONUS_THINSKIN,
-    BONUS_WALL,
-    DRUNK,
-    DTYPE_HALF,
-    DTYPE_HEAD,
-    DTYPE_PULP,
-    DTYPE_VAPOR,
-    PREFERENCE_H2H,
-    PREFERENCE_KI,
-    PREFERENCE_THROWING,
-    PREFERENCE_WEAPON,
     PULSE_3SEC,
     PULSE_CD1,
     PULSE_CD2,
@@ -50,7 +26,11 @@ from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_DRINKCON_HOWFULL,
     AffFlag,
+    BonusTrait,
+    Condition,
+    DeathType,
     ExtraFlag,
+    FightPreference,
     ItemType,
     Material,
     MobFlag,
@@ -782,7 +762,7 @@ def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) 
 
     chance, bonus = {1: (10, 0.5), 2: (15, 2.0), 3: (20, 3.0), 4: (25, 4.0), 5: (30, 4.0)}.get(wlvl, (0, 0.0))
 
-    if ch.bonuses[BONUS_POWERHIT]:
+    if ch.has_bonus(BonusTrait.POWER_HIT):
         bonus += 2
 
     if ch.skill(Skill.DAGGER) >= 100:
@@ -956,7 +936,7 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
     count = ch.total_level()
     add = 0
 
-    if ch.bonuses[BONUS_LEECH]:
+    if ch.has_bonus(BonusTrait.LEECH):
         rate = float(count) * 0.2
 
         if rate > 0.0:
@@ -973,7 +953,7 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
                 act(g, "@MYou leech some of the energy away!@n", True, ch, None, None, act_target(act_to.actor))
                 act(g, "@m$n@M leeches some of the energy away!@n", True, ch, None, None, act_target(act_to.room))
 
-    if ch.bonuses[BONUS_INTOLERANT]:
+    if ch.has_bonus(BonusTrait.INTOLERANT):
         rate = float(count) * 0.2
 
         if rate > 0.0:
@@ -1004,9 +984,9 @@ def _advanced_energy(g: GameWorld, ch: Character | None, dmg: int) -> int:
 
 def roll_accuracy(g: GameWorld, ch: Character, skill: int, kiatt: bool) -> int:
     if not ch.is_npc():
-        if ch.bonuses[BONUS_ACCURATE]:
+        if ch.has_bonus(BonusTrait.ACCURATE):
             skill = int(skill + skill * (0.10 if kiatt else 0.20))
-        elif ch.bonuses[BONUS_POORDEPTH]:
+        elif ch.has_bonus(BonusTrait.POOR_DEPTH):
             skill = int(skill - skill * (0.10 if kiatt else 0.20))
 
     if skill < 40:
@@ -1021,20 +1001,20 @@ def calc_critical(g: GameWorld, ch: Character, loc: int) -> float:
     multi = 1.0
 
     if loc == 0:  # Head
-        if ch.bonuses[BONUS_POWERHIT]:
+        if ch.has_bonus(BonusTrait.POWER_HIT):
             if roll <= 15:
                 multi = 4.0
-            elif ch.bonuses[BONUS_SOFT]:
+            elif ch.has_bonus(BonusTrait.SOFT):
                 multi = 1.0
             else:
                 multi = 2.0
-        elif ch.bonuses[BONUS_SOFT]:
+        elif ch.has_bonus(BonusTrait.SOFT):
             multi = 1.0
         else:
             multi = 2.0
     elif loc == 1:  # Limb
-        multi = 0.25 if ch.bonuses[BONUS_SOFT] else 0.5
-    elif ch.bonuses[BONUS_SOFT]:  # Body
+        multi = 0.25 if ch.has_bonus(BonusTrait.SOFT) else 0.5
+    elif ch.has_bonus(BonusTrait.SOFT):  # Body
         multi = 0.5
 
     return multi
@@ -2473,10 +2453,10 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
     dge = handle_dodge(g, vict)
 
     if not vict.is_npc():
-        if vict.bonuses[BONUS_WALL]:
+        if vict.has_bonus(BonusTrait.WALL):
             blk = int(blk + vict.skill(Skill.BLOCK) * 0.20)
 
-        if vict.bonuses[BONUS_PUSHOVER]:
+        if vict.has_bonus(BonusTrait.PUSHOVER):
             blk = int(blk - vict.skill(Skill.BLOCK) * 0.20)
 
         if vict.equipment[WearSlot.WIELD] is None and vict.equipment[WearSlot.OFFHAND] is None:
@@ -2485,10 +2465,10 @@ def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
         if blk > 110:
             blk = 110
 
-        if vict.bonuses[BONUS_EVASIVE]:
+        if vict.has_bonus(BonusTrait.EVASIVE):
             dge = int(dge + vict.skill(Skill.DODGE) * 0.15)
 
-        if vict.bonuses[BONUS_PUNCHINGBAG]:
+        if vict.has_bonus(BonusTrait.PUNCHING_BAG):
             dge = int(dge - vict.skill(Skill.DODGE) * 0.15)
 
         if dge > 110:
@@ -2843,9 +2823,9 @@ def _damtype_unarmed_hasshuken_or_infuse(ch: Character, dam: int) -> int:
 
 
 def _damtype_unarmed_preference(ch: Character, dam: int) -> int:
-    if ch.preference == PREFERENCE_THROWING:
+    if ch.preference == FightPreference.THROWING:
         dam = int(dam - dam * 0.15)
-    elif ch.preference == PREFERENCE_H2H:
+    elif ch.preference == FightPreference.HAND_TO_HAND:
         dam = int(dam + dam * 0.20)
     return dam
 
@@ -2866,7 +2846,7 @@ def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
         dam = int(dam + dam * 0.1)
 
     # Brawler bonus
-    if ch.bonuses[BONUS_BRAWLER] > 0:
+    if ch.has_bonus(BonusTrait.BRAWLER):
         dam = int(dam + dam * 0.2)
 
     if skill == 0:  # Punch.
@@ -2953,14 +2933,14 @@ def _damtype_player_ki(
         if not has_flag(ch, PlayerFlag.THANDW):
             dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
 
-        if ch.bonuses[BONUS_BRAWLER] > 0:
+        if ch.has_bonus(BonusTrait.BRAWLER):
             dam = int(dam + dam * 0.2)
-        if ch.preference == PREFERENCE_KI:
+        if ch.preference == FightPreference.KI:
             dam = int(dam - dam * 0.20)
-        if ch.preference == PREFERENCE_WEAPON and ch.charge >= ch.maximum_ki() * 0.05:
+        if ch.preference == FightPreference.WEAPON and ch.charge >= ch.maximum_ki() * 0.05:
             dam = int(dam + ch.maximum_ki() * 0.05)
             ch.charge = int(ch.charge - ch.maximum_ki() * 0.05)
-        elif ch.preference == PREFERENCE_WEAPON and ch.charge > 0:
+        elif ch.preference == FightPreference.WEAPON and ch.charge > 0:
             dam += ch.charge
             ch.charge = 0
         if group_bonus(g, ch, 2) == 8:
@@ -2991,7 +2971,7 @@ def _damtype_player_ki(
     elif type_ == 23:  # Rogafufuken
         dam += dam // 100 * ch.aff_abils.str
         dam = _damtype_focus(ch, dam, focus, 200)
-        if ch.bonuses[BONUS_BRAWLER] > 0:
+        if ch.has_bonus(BonusTrait.BRAWLER):
             dam = int(dam + dam * 0.2)
         dam = _damtype_human_grandmaster(ch, skill, dam)
     elif type_ in (25, 26, 27, 28, 30, 31, 54):
@@ -3155,9 +3135,9 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
             dam = int(dam * 0.6)
     else:
         dam = int(dam + (dam * 0.005) * ch.aff_abils.intel)
-        if ch.preference == PREFERENCE_WEAPON:
+        if ch.preference == FightPreference.WEAPON:
             dam = int(dam - dam * 0.25)
-        elif ch.preference == PREFERENCE_THROWING:
+        elif ch.preference == FightPreference.THROWING:
             dam = int(dam - dam * 0.15)
 
     return dam
@@ -3303,7 +3283,7 @@ def hurt(
                 ch.combhits = 0
         if ch.lastattack >= 1000:
             ch.lastattack = ch.lastattack - (1000)
-        if vict.preference == PREFERENCE_KI and vict.charge > 0:
+        if vict.preference == FightPreference.KI and vict.charge > 0:
             dmg = int(dmg - dmg * 0.08)
         if has_flag(vict, AffFlag.SANCTUARY):
             if vict.skill(Skill.AQUA_BARRIER):
@@ -3381,25 +3361,25 @@ def hurt(
             dmg = int(dmg * 0.75)
         if vict.has_affect_setting(AffFlag.WITHER):
             dmg = int(dmg + (dmg * 0.01) * 20)
-        if not vict.is_npc() and vict.condition(DRUNK) > 4:
-            dmg = int(dmg - (dmg * 0.001) * vict.condition(DRUNK))
+        if not vict.is_npc() and vict.condition(Condition.DRUNK) > 4:
+            dmg = int(dmg - (dmg * 0.001) * vict.condition(Condition.DRUNK))
         if has_flag(vict, AffFlag.EARMOR):
             dmg = int(dmg - dmg * 0.1)
         if type_ > 0:
             _advanced_energy(g, vict, dmg)
             dmg = int(dmg - (dmg * 0.0005) * vict.aff_abils.wis)
-        if vict.bonuses[BONUS_LEECH]:
+        if vict.has_bonus(BonusTrait.LEECH):
             if type_ > 0:
                 dmg = int(dmg - dmg * (vict.total_level() // 5 * 0.02))
-        if vict.bonuses[BONUS_FIREPROOF]:
+        if vict.has_bonus(BonusTrait.FIREPROOF):
             if type_ > 0:
                 dmg = int(dmg - dmg * 0.1)
-        if vict.bonuses[BONUS_THICKSKIN]:
+        if vict.has_bonus(BonusTrait.THICK_SKIN):
             if type_ <= 0:
                 dmg = int(dmg - dmg * 0.20)
             else:
                 dmg = int(dmg - dmg * 0.10)
-        elif vict.bonuses[BONUS_THINSKIN]:
+        elif vict.has_bonus(BonusTrait.THIN_SKIN):
             if type_ <= 0:
                 dmg = int(dmg + dmg * 0.20)
             else:
@@ -3634,8 +3614,11 @@ def hurt(
             dmg = 0
         if dmg >= 50 and chance > 0:
             _hurt_limb(g, ch, vict, chance, limb, dmg)
-        if (vict.is_npc() and dmg > vict.maximum_health() * 0.7 and ch.bonuses[BONUS_SADISTIC] > 0) or (
-            vict.is_npc() and dmg > vict.current_health() and vict.is_full_health() and ch.bonuses[BONUS_SADISTIC] > 0
+        if (vict.is_npc() and dmg > vict.maximum_health() * 0.7 and ch.has_bonus(BonusTrait.SADISTIC)) or (
+            vict.is_npc()
+            and dmg > vict.current_health()
+            and vict.is_full_health()
+            and ch.has_bonus(BonusTrait.SADISTIC)
         ):
             vict.exp = vict.exp // 2
         if (
@@ -3894,8 +3877,8 @@ def hurt(
                     else:
                         vict.gain_health(vict.total_level() * 100, True)
                     return
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = 0
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.NORMAL
                 if type_ <= 0 and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
                     _handle_death_msg(g, ch, vict, 0)
                 elif type_ > 0 and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
@@ -5129,8 +5112,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
             elif _sw37 == 5:
                 act(
                     g,
@@ -5159,8 +5142,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
         elif room_sect(g, vict.in_room) == Sector.SHALLOWS or room_sect(g, vict.in_room) == Sector.WATER:
             _sw38 = rand_number(g, 1, 5)
             if _sw38 == 1:
@@ -5259,8 +5242,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
             elif _sw38 == 5:
                 act(
                     g,
@@ -5289,8 +5272,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
         elif has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
             _sw39 = rand_number(g, 1, 5)
             if _sw39 == 1:
@@ -5391,8 +5374,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
             elif _sw39 == 5:
                 act(
                     g,
@@ -5421,8 +5404,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
         elif room_sect(g, vict.in_room) == Sector.FLYING:
             _sw40 = rand_number(g, 1, 5)
             if _sw40 == 1:
@@ -5523,8 +5506,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
             elif _sw40 == 5:
                 act(
                     g,
@@ -5553,8 +5536,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
         else:
             _sw41 = rand_number(g, 1, 5)
             if _sw41 == 1:
@@ -5655,8 +5638,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
             elif _sw41 == 5:
                 act(
                     g,
@@ -5685,8 +5668,8 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                if vict.death_type != DTYPE_HEAD:
-                    vict.death_type = DTYPE_PULP
+                if vict.death_type != DeathType.HEAD:
+                    vict.death_type = DeathType.PULP
     else:
         if (
             not room_sunken(g, vict.in_room)
@@ -5716,7 +5699,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw42 == 2:
                 act(
                     g,
@@ -5745,7 +5728,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_HALF
+                vict.death_type = DeathType.HALF
             elif _sw42 == 3:
                 act(
                     g,
@@ -5774,7 +5757,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw42 == 4:
                 act(g, "@R$N@r falls down as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -5831,7 +5814,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw43 == 2:
                 act(
                     g,
@@ -5860,7 +5843,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_HALF
+                vict.death_type = DeathType.HALF
             elif _sw43 == 3:
                 act(
                     g,
@@ -5889,7 +5872,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw43 == 4:
                 act(g, "@R$N@r falls down as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -5946,7 +5929,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw44 == 2:
                 act(
                     g,
@@ -5975,7 +5958,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_HALF
+                vict.death_type = DeathType.HALF
             elif _sw44 == 3:
                 act(
                     g,
@@ -6004,7 +5987,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw44 == 4:
                 act(g, "@R$N@r floats away as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(
@@ -6067,7 +6050,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw45 == 2:
                 act(
                     g,
@@ -6096,7 +6079,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_HALF
+                vict.death_type = DeathType.HALF
             elif _sw45 == 3:
                 act(
                     g,
@@ -6125,7 +6108,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw45 == 4:
                 act(
                     g,
@@ -6204,7 +6187,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw46 == 2:
                 act(
                     g,
@@ -6233,7 +6216,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_HALF
+                vict.death_type = DeathType.HALF
             elif _sw46 == 3:
                 act(
                     g,
@@ -6262,7 +6245,7 @@ def _handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) 
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.death_type = DTYPE_VAPOR
+                vict.death_type = DeathType.VAPOR
             elif _sw46 == 4:
                 act(g, "@R$N@r falls back as a smoldering corpse!@n", True, ch, None, vict, act_target(act_to.actor))
                 act(

@@ -1,12 +1,16 @@
-"""Generated from dbat/consts/fightprefs.hpp by tools/gen_py_consts.py: don't edit."""
+"""What a character fights best with."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["PREFERENCE_H2H", "PREFERENCE_KI", "PREFERENCE_THROWING", "PREFERENCE_WEAPON"]
+__all__ = ["FightPreference"]
 
-PREFERENCE_THROWING: Final = 1
-PREFERENCE_H2H: Final = 2
-PREFERENCE_KI: Final = 3
-PREFERENCE_WEAPON: Final = 4
+
+class FightPreference(GameEnum):
+    """What a character fights best with; None is a balanced fighter."""
+
+    THROWING = 1, "throwing"
+    HAND_TO_HAND = 2, "hand to hand"
+    KI = 3, "ki"
+    WEAPON = 4, "weapon"

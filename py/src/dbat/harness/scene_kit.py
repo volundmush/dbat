@@ -9,13 +9,12 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from dbat.consts import (
-    TYPE_HIT,
-    TYPE_SLASH,
     VAL_ALL_MATERIAL,
     VAL_WEAPON_DAMTYPE,
     AdminFlag,
     AffFlag,
     Apply,
+    AttackType,
     ContainerFlag,
     Direction,
     ExitFlag,
@@ -87,7 +86,7 @@ def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Chara
             char_to_room(g, who, room_vnum(300))
 
 
-def missile(g: GameWorld, att: Character, damtype: int = TYPE_SLASH - TYPE_HIT, material: int = Material.STEEL.id,
+def missile(g: GameWorld, att: Character, damtype: int = AttackType.SLASH.number(), material: int = Material.STEEL.id,
             flag: ExtraFlag | None = None) -> Object:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
@@ -141,7 +140,7 @@ def off_hand(g: GameWorld, att: Character, damtype: int) -> None:
 def dual(g: GameWorld, att: Character, damtype: int, mastery: int = 100) -> None:
     """... and a sword in the main hand, and a mastery of the two."""
 
-    wield(g, att, TYPE_SLASH - TYPE_HIT)
+    wield(g, att, AttackType.SLASH.number())
     wield(g, att, damtype, WearSlot.OFFHAND)
     att.set_skill_base(Skill.DUAL_WIELD, mastery)
 

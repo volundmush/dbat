@@ -6,49 +6,10 @@ traits, each a connection state of its own (CHARGEN_STATES, which nanny() runs).
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from dbat.consts import (
-    BONUS_ACCURATE,
-    BONUS_AGILE,
-    BONUS_BMEMORY,
-    BONUS_BRAWNY,
-    BONUS_CLUMSY,
-    BONUS_DULL,
-    BONUS_EVASIVE,
-    BONUS_FIREPRONE,
-    BONUS_FIREPROOF,
-    BONUS_FOOLISH,
-    BONUS_FRAIL,
-    BONUS_GMEMORY,
-    BONUS_HARDWORKER,
-    BONUS_HEALTHY,
-    BONUS_IMPULSE,
-    BONUS_INSOMNIAC,
-    BONUS_INTOLERANT,
-    BONUS_LATE,
-    BONUS_LEECH,
-    BONUS_LONER,
-    BONUS_LOYAL,
-    BONUS_POORDEPTH,
-    BONUS_POWERHIT,
-    BONUS_PUNCHINGBAG,
-    BONUS_PUSHOVER,
-    BONUS_QUICK,
-    BONUS_QUICK_STUDY,
-    BONUS_SAGE,
-    BONUS_SCHOLARLY,
-    BONUS_SICKLY,
-    BONUS_SLACKER,
-    BONUS_SLOW,
-    BONUS_SLOW_LEARNER,
-    BONUS_SOFT,
-    BONUS_STURDY,
-    BONUS_THICKSKIN,
-    BONUS_THINSKIN,
-    BONUS_WALL,
-    BONUS_WIMP,
     CEDIT_CREATION_METHOD_1,
     CEDIT_CREATION_METHOD_2,
     CEDIT_CREATION_METHOD_3,
@@ -85,69 +46,21 @@ from dbat.consts import (
     CON_RMOTD,
     CON_SKILLS,
     CON_SKIN,
-    EYE_AMBER,
-    EYE_AQUA,
-    EYE_BLACK,
-    EYE_BLUE,
-    EYE_BROWN,
-    EYE_CRIMSON,
-    EYE_EMERALD,
-    EYE_GOLD,
-    EYE_GREEN,
-    EYE_PINK,
-    EYE_PURPLE,
-    EYE_RED,
-    HAIRC_BLACK,
-    HAIRC_BLONDE,
-    HAIRC_BLUE,
-    HAIRC_BROWN,
-    HAIRC_CRIMSON,
-    HAIRC_GREEN,
-    HAIRC_GREY,
-    HAIRC_NONE,
-    HAIRC_ORANGE,
-    HAIRC_PINK,
-    HAIRC_PURPLE,
-    HAIRC_RED,
-    HAIRC_SILVER,
-    HAIRC_WHITE,
-    HAIRL_BALD,
-    HAIRL_LONG,
-    HAIRL_MEDIUM,
-    HAIRL_RLONG,
-    HAIRL_SHORT,
-    HAIRS_AFRO,
-    HAIRS_CREW,
-    HAIRS_CURLY,
-    HAIRS_DRED,
-    HAIRS_FADE,
-    HAIRS_FEATHERED,
-    HAIRS_MOHAWK,
-    HAIRS_NONE,
-    HAIRS_PLAIN,
-    HAIRS_PONYTAIL,
-    HAIRS_SPIKY,
-    HAIRS_UNEVEN,
     LOG_BRF,
     LOG_CMP,
     LOG_NRM,
-    MAX_BONUSES,
     SECS_PER_MUD_YEAR,
-    SKIN_AQUA,
-    SKIN_BLACK,
-    SKIN_BLUE,
-    SKIN_GREEN,
-    SKIN_GREY,
-    SKIN_ORANGE,
-    SKIN_PINK,
-    SKIN_PURPLE,
-    SKIN_RED,
-    SKIN_TAN,
-    SKIN_WHITE,
-    SKIN_YELLOW,
     AdminLevel,
+    AuraColor,
+    BonusTrait,
+    DistinguishingFeature,
+    EyeColor,
+    HairColor,
+    HairLength,
+    HairStyle,
     PlayerFlag,
     Sex,
+    SkinColor,
 )
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
@@ -157,6 +70,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import set_flag
 from dbat.entities.game_world import game_now
+from dbat.game_enum import GameEnum
 from dbat.io.reader import c_atol
 from dbat.net.messages import show_help
 from dbat.net.nanny import enter_state
@@ -175,7 +89,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 
-__all__ = ["CHARGEN_STATES", "cedit_creation", "parse_stats", "start_stat_points", "stats_disp_menu", "trait_name"]
+__all__ = ["CHARGEN_STATES", "cedit_creation", "parse_stats", "start_stat_points", "stats_disp_menu"]
 
 
 def _first_char(s: str) -> str:
@@ -245,129 +159,122 @@ _TAKEN, _ANDROID, _DEMON = 1, 2, 3
 @dataclass(frozen=True, slots=True)
 class _trait_bar:
     when: int = 0
-    other: int = 0  # the trait, for taken
+    other: BonusTrait | None = None  # the trait, for taken
     says: str = ""  # what to say instead of the usual, if anything
 
 
-def _excludes(other: int, says: str = "") -> _trait_bar:
+def _excludes(other: BonusTrait, says: str = "") -> _trait_bar:
     return _trait_bar(_TAKEN, other, says)
 
 
 def _not_android(says: str = "") -> _trait_bar:
-    return _trait_bar(_ANDROID, 0, says)
+    return _trait_bar(_ANDROID, None, says)
 
 
 def _not_demon(says: str) -> _trait_bar:
-    return _trait_bar(_DEMON, 0, says)
+    return _trait_bar(_DEMON, None, says)
 
 
 @dataclass(frozen=True, slots=True)
 class _trait:
-    name: str  # as the status commands show it
     line: str  # its line in the menu, the cost included
     cost: int  # negative for a bonus (points spent), positive for a negative (points gained)
     bars: tuple[_trait_bar, ...] = field(default_factory=tuple)  # checked in order
 
 
-# Indexed by BONUS_*. Most exclusions go both ways, each written at both ends.
-_TRAITS = (
+# In BonusTrait's order. Most exclusions go both ways, each written at both ends.
+_TRAITS: dict[BonusTrait, _trait] = dict(zip(BonusTrait, (
     # the bonuses: they cost points
-    _trait("Thrifty", "Thrifty     - -10% Shop Buy Cost and +10% Shop Sell Cost             @D[@G-2pts @D]", -2, (_excludes(BONUS_IMPULSE),)),
-    _trait("Prodigy", "Prodigy     - +25% Experience Gained Until Level 80                  @D[@G-5pts @D]", -5),
-    _trait("Quick Study", "Quick Study - Character auto-trains skills faster                    @D[@G-3pts @D]", -3, (_excludes(BONUS_SLOW_LEARNER),)),
-    _trait("Die Hard", "Die Hard    - Life Force's PL regen doubled, but cost is the same    @D[@G-6pts @D]", -6, (_not_android(),)),
-    _trait("Brawler", "Brawler     - Physical attacks do 20% more damage                    @D[@G-4pts @D]", -4),
-    _trait("Destroyer", "Destroyer   - Damaged Rooms act as regen rooms for you               @D[@G-3pts @D]", -3),
-    _trait("Hard Worker", "Hard Worker - Physical rewards better + activity drains less stamina @D[@G-3pts @D]", -3, (_excludes(BONUS_SLACKER),)),
-    _trait("Healer", "Healer      - Heal/First-aid/Vigor/Repair restore +10%               @D[@G-3pts @D]", -3),
-    _trait("Loyal", "Loyal       - +20% Experience When Grouped As Follower               @D[@G-2pts @D]", -2, (_excludes(BONUS_LONER),)),
-    _trait("Brawny", "Brawny      - Strength gains +2 every 10 levels, Train STR + 75%     @D[@G-5pts @D]", -5, (_excludes(BONUS_WIMP),)),
-    _trait("Scholarly", "Scholarly   - Intelligence gains +2 every 10 levels, Train INT + 75% @D[@G-5pts @D]", -5, (_excludes(BONUS_DULL),)),
-    _trait("Sage", "Sage        - Wisdom gains +2 every 10 levels, Train WIS + 75%       @D[@G-5pts @D]", -5, (_excludes(BONUS_FOOLISH),)),
-    _trait("Agile", "Agile       - Agility gains +2 every 10 levels, Train AGL + 75%      @D[@G-4pts @D]", -4, (_excludes(BONUS_CLUMSY),)),
-    _trait("Quick", "Quick       - Speed gains +2 every 10 levels, Train SPD + 75%        @D[@G-6pts @D]", -6, (_excludes(BONUS_SLOW),)),
-    _trait("Sturdy", "Sturdy      - Constitution +2 every 10 levels, Train CON + 75%       @D[@G-5pts @D]", -5, (_excludes(BONUS_FRAIL),)),
-    _trait("Thick Skin", "Thick Skin  - -20% Physical and -10% ki dmg received                 @D[@G-5pts @D]", -5, (_excludes(BONUS_THINSKIN),)),
+    _trait("Thrifty     - -10% Shop Buy Cost and +10% Shop Sell Cost             @D[@G-2pts @D]", -2, (_excludes(BonusTrait.IMPULSE),)),
+    _trait("Prodigy     - +25% Experience Gained Until Level 80                  @D[@G-5pts @D]", -5),
+    _trait("Quick Study - Character auto-trains skills faster                    @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SLOW_LEARNER),)),
+    _trait("Die Hard    - Life Force's PL regen doubled, but cost is the same    @D[@G-6pts @D]", -6, (_not_android(),)),
+    _trait("Brawler     - Physical attacks do 20% more damage                    @D[@G-4pts @D]", -4),
+    _trait("Destroyer   - Damaged Rooms act as regen rooms for you               @D[@G-3pts @D]", -3),
+    _trait("Hard Worker - Physical rewards better + activity drains less stamina @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SLACKER),)),
+    _trait("Healer      - Heal/First-aid/Vigor/Repair restore +10%               @D[@G-3pts @D]", -3),
+    _trait("Loyal       - +20% Experience When Grouped As Follower               @D[@G-2pts @D]", -2, (_excludes(BonusTrait.LONER),)),
+    _trait("Brawny      - Strength gains +2 every 10 levels, Train STR + 75%     @D[@G-5pts @D]", -5, (_excludes(BonusTrait.WIMP),)),
+    _trait("Scholarly   - Intelligence gains +2 every 10 levels, Train INT + 75% @D[@G-5pts @D]", -5, (_excludes(BonusTrait.DULL),)),
+    _trait("Sage        - Wisdom gains +2 every 10 levels, Train WIS + 75%       @D[@G-5pts @D]", -5, (_excludes(BonusTrait.FOOLISH),)),
+    _trait("Agile       - Agility gains +2 every 10 levels, Train AGL + 75%      @D[@G-4pts @D]", -4, (_excludes(BonusTrait.CLUMSY),)),
+    _trait("Quick       - Speed gains +2 every 10 levels, Train SPD + 75%        @D[@G-6pts @D]", -6, (_excludes(BonusTrait.SLOW),)),
+    _trait("Sturdy      - Constitution +2 every 10 levels, Train CON + 75%       @D[@G-5pts @D]", -5, (_excludes(BonusTrait.FRAIL),)),
+    _trait("Thick Skin  - -20% Physical and -10% ki dmg received                 @D[@G-5pts @D]", -5, (_excludes(BonusTrait.THIN_SKIN),)),
     # quirk: Recipe Int. has nothing to suppress
-    _trait("Recipe Int", "Recipe Int. - Food cooked by you lasts longer/heals better           @D[@G-2pts @D]", -2, (_not_android("You are an android and can not suppress anyway.\n\n"),)),
-    _trait("Fireproof", "Fireproof   - -50% Fire Dmg taken, -10% ki, immunity to burn         @D[@G-4pts @D]", -4, (_not_demon("As a demon you are already fireproof.\r\n"), _excludes(BONUS_FIREPRONE))),
-    _trait("Powerhitter", "Powerhitter - 15% critical hits will be x4 instead of x2             @D[@G-4pts @D]", -4, (_excludes(BONUS_SOFT),)),
-    _trait("Healthy", "Healthy     - 40% chance to recover from ill effects when sleeping   @D[@G-3pts @D]", -3, (_excludes(BONUS_SICKLY),)),
-    _trait("Insomniac", "Insomniac   - Can't Sleep. Immune to yoikominminken and paralysis    @D[@G-2pts @D]", -2, (_excludes(BONUS_LATE), _not_android())),
-    _trait("Evasive", "Evasive     - +15% to dodge rolls                                    @D[@G-3pts @D]", -3, (_excludes(BONUS_PUNCHINGBAG),)),
-    _trait("The Wall", "The Wall    - +20% chance to block                                   @D[@G-3pts @D]", -3, (_excludes(BONUS_PUSHOVER),)),
-    _trait("Accurate", "Accurate    - +20% chance to hit physical, +10% to hit with ki       @D[@G-4pts @D]", -4, (_excludes(BONUS_POORDEPTH),)),
-    _trait("Energy Leech", "Energy Leech- -2% ki damage received for every 5 character levels,   @D[@G-5pts @D]\n                  @cas long as you can take that ki to your charge pool.@D        ", -5, (_excludes(BONUS_INTOLERANT),)),
-    _trait("Good Memory", "Good Memory - +2 Skill Slots initially, +1 every 20 levels after     @D[@G-6pts @D]", -6, (_excludes(BONUS_BMEMORY),)),
+    _trait("Recipe Int. - Food cooked by you lasts longer/heals better           @D[@G-2pts @D]", -2, (_not_android("You are an android and can not suppress anyway.\n\n"),)),
+    _trait("Fireproof   - -50% Fire Dmg taken, -10% ki, immunity to burn         @D[@G-4pts @D]", -4, (_not_demon("As a demon you are already fireproof.\r\n"), _excludes(BonusTrait.FIRE_PRONE))),
+    _trait("Powerhitter - 15% critical hits will be x4 instead of x2             @D[@G-4pts @D]", -4, (_excludes(BonusTrait.SOFT),)),
+    _trait("Healthy     - 40% chance to recover from ill effects when sleeping   @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SICKLY),)),
+    _trait("Insomniac   - Can't Sleep. Immune to yoikominminken and paralysis    @D[@G-2pts @D]", -2, (_excludes(BonusTrait.LATE), _not_android())),
+    _trait("Evasive     - +15% to dodge rolls                                    @D[@G-3pts @D]", -3, (_excludes(BonusTrait.PUNCHING_BAG),)),
+    _trait("The Wall    - +20% chance to block                                   @D[@G-3pts @D]", -3, (_excludes(BonusTrait.PUSHOVER),)),
+    _trait("Accurate    - +20% chance to hit physical, +10% to hit with ki       @D[@G-4pts @D]", -4, (_excludes(BonusTrait.POOR_DEPTH),)),
+    _trait("Energy Leech- -2% ki damage received for every 5 character levels,   @D[@G-5pts @D]\n                  @cas long as you can take that ki to your charge pool.@D        ", -5, (_excludes(BonusTrait.INTOLERANT),)),
+    _trait("Good Memory - +2 Skill Slots initially, +1 every 20 levels after     @D[@G-6pts @D]", -6, (_excludes(BonusTrait.BAD_MEMORY),)),
     # the negatives: they give points
-    _trait("Soft Touch", "Soft Touch  - Half damage for all hit locations                      @D[@G+5pts @D]", 5, (_excludes(BONUS_POWERHIT),)),
+    _trait("Soft Touch  - Half damage for all hit locations                      @D[@G+5pts @D]", 5, (_excludes(BonusTrait.POWER_HIT),)),
     # quirk: names itself twice
-    _trait("Late Sleeper", "Late Sleeper- Can only wake automatically. 33% every hour if maxed   @D[@G+5pts @D]", 5, (_excludes(BONUS_INSOMNIAC, "@RLate Sleeper and Late Sleeper are mutually exclusive.\n\n"), _not_android())),
-    _trait("Impulse Shop", "Impulse Shop- +25% shop costs                                        @D[@G+3pts @D]", 3),
-    _trait("Sickly", "Sickly      - Suffer from harmful effects longer                     @D[@G+5pts @D]", 5, (_excludes(BONUS_HEALTHY),)),
-    _trait("Punching Bag", "Punching Bag- -15% to dodge rolls                                    @D[@G+3pts @D]", 3, (_excludes(BONUS_EVASIVE),)),
-    _trait("Pushover", "Pushover    - -20% block chance                                      @D[@G+3pts @D]", 3, (_excludes(BONUS_WALL),)),
-    _trait("Poor Depth Perception", "Poor D. Perc- -20% chance to hit with physical, -10% with ki         @D[@G+4pts @D]", 4, (_excludes(BONUS_ACCURATE),)),
-    _trait("Thin Skin", "Thin Skin   - +20% physical and +10% ki damage received              @D[@G+4pts @D]", 4, (_excludes(BONUS_THICKSKIN),)),
-    _trait("Fireprone", "Fireprone   - +50% Fire Dmg taken, +10% ki, always burned            @D[@G+5pts @D]", 5, (_excludes(BONUS_FIREPROOF),)),
-    _trait("Energy Intollerant", "Energy Int. - +2% ki damage received for every 5 character levels,   @D[@G+6pts @D]\n                  @rif you have ki charged you have 10% chance to lose   \n                  it and to take 1/4th damage equal to it.@D                    ", 6, (_excludes(BONUS_LEECH),)),
-    _trait("Coward", "Coward      - Can't Attack Enemy With 150% Your Powerlevel           @D[@G+6pts @D]", 6),
-    _trait("Arrogant", "Arrogant    - Cannot Suppress                                        @D[@G+1pt  @D]", 1),
-    _trait("Unfocused", "Unfocused   - Charge concentration randomly breaks                   @D[@G+3pts @D]", 3),
-    _trait("Slacker", "Slacker     - Physical activity drains more stamina                  @D[@G+3pts @D]", 3, (_excludes(BONUS_HARDWORKER),)),
-    _trait("Slow Learner", "Slow Learner- Character auto-trains skills slower                    @D[@G+3pts @D]", 3, (_excludes(BONUS_QUICK_STUDY),)),
-    _trait("Masochistic", "Masochistic - Defense Skills Cap At 75                               @D[@G+5pts @D]", 5),
-    _trait("Mute", "Mute        - Can't use IC speech related commands                   @D[@G+4pts @D]", 4),
-    _trait("Wimp", "Wimp        - Strength is capped at 45                               @D[@G+6pts @D]", 6, (_excludes(BONUS_BRAWNY),)),
-    _trait("Dull", "Dull        - Intelligence is capped at 45                           @D[@G+6pts @D]", 6, (_excludes(BONUS_SCHOLARLY),)),
-    _trait("Foolish", "Foolish     - Wisdom is capped at 45                                 @D[@G+6pts @D]", 6, (_excludes(BONUS_SAGE),)),
-    _trait("Clumsy", "Clumsy      - Agility is capped at 45                                @D[@G+3pts @D]", 3, (_excludes(BONUS_AGILE),)),
-    _trait("Slow", "Slow        - Speed is capped at 45                                  @D[@G+6pts @D]", 6, (_excludes(BONUS_QUICK),)),
-    _trait("Frail", "Frail       - Constitution capped at 45                              @D[@G+4pts @D]", 4, (_excludes(BONUS_STURDY),)),
-    _trait("Sadistic", "Sadistic    - Half Experience Gained For Quick Kills                 @D[@G+3pts @D]", 3),
-    _trait("Loner", "Loner       - Can't Group, +5% Train gains, +10% to physical gains   @D[@G+2pts @D]", 2, (_excludes(BONUS_LOYAL),)),
-    _trait("Bad Memory", "Bad Memory  - -5 Skill Slots                                         @D[@G+6pts @D]", 6, (_excludes(BONUS_GMEMORY),)),
-)  # fmt: skip
-assert len(_TRAITS) == MAX_BONUSES
-
-FIRST_NEGATIVE = BONUS_SOFT
-
-
-def trait_name(i: int) -> str:
-    return _TRAITS[i].name
+    _trait("Late Sleeper- Can only wake automatically. 33% every hour if maxed   @D[@G+5pts @D]", 5, (_excludes(BonusTrait.INSOMNIAC, "@RLate Sleeper and Late Sleeper are mutually exclusive.\n\n"), _not_android())),
+    _trait("Impulse Shop- +25% shop costs                                        @D[@G+3pts @D]", 3),
+    _trait("Sickly      - Suffer from harmful effects longer                     @D[@G+5pts @D]", 5, (_excludes(BonusTrait.HEALTHY),)),
+    _trait("Punching Bag- -15% to dodge rolls                                    @D[@G+3pts @D]", 3, (_excludes(BonusTrait.EVASIVE),)),
+    _trait("Pushover    - -20% block chance                                      @D[@G+3pts @D]", 3, (_excludes(BonusTrait.WALL),)),
+    _trait("Poor D. Perc- -20% chance to hit with physical, -10% with ki         @D[@G+4pts @D]", 4, (_excludes(BonusTrait.ACCURATE),)),
+    _trait("Thin Skin   - +20% physical and +10% ki damage received              @D[@G+4pts @D]", 4, (_excludes(BonusTrait.THICK_SKIN),)),
+    _trait("Fireprone   - +50% Fire Dmg taken, +10% ki, always burned            @D[@G+5pts @D]", 5, (_excludes(BonusTrait.FIREPROOF),)),
+    _trait("Energy Int. - +2% ki damage received for every 5 character levels,   @D[@G+6pts @D]\n                  @rif you have ki charged you have 10% chance to lose   \n                  it and to take 1/4th damage equal to it.@D                    ", 6, (_excludes(BonusTrait.LEECH),)),
+    _trait("Coward      - Can't Attack Enemy With 150% Your Powerlevel           @D[@G+6pts @D]", 6),
+    _trait("Arrogant    - Cannot Suppress                                        @D[@G+1pt  @D]", 1),
+    _trait("Unfocused   - Charge concentration randomly breaks                   @D[@G+3pts @D]", 3),
+    _trait("Slacker     - Physical activity drains more stamina                  @D[@G+3pts @D]", 3, (_excludes(BonusTrait.HARD_WORKER),)),
+    _trait("Slow Learner- Character auto-trains skills slower                    @D[@G+3pts @D]", 3, (_excludes(BonusTrait.QUICK_STUDY),)),
+    _trait("Masochistic - Defense Skills Cap At 75                               @D[@G+5pts @D]", 5),
+    _trait("Mute        - Can't use IC speech related commands                   @D[@G+4pts @D]", 4),
+    _trait("Wimp        - Strength is capped at 45                               @D[@G+6pts @D]", 6, (_excludes(BonusTrait.BRAWNY),)),
+    _trait("Dull        - Intelligence is capped at 45                           @D[@G+6pts @D]", 6, (_excludes(BonusTrait.SCHOLARLY),)),
+    _trait("Foolish     - Wisdom is capped at 45                                 @D[@G+6pts @D]", 6, (_excludes(BonusTrait.SAGE),)),
+    _trait("Clumsy      - Agility is capped at 45                                @D[@G+3pts @D]", 3, (_excludes(BonusTrait.AGILE),)),
+    _trait("Slow        - Speed is capped at 45                                  @D[@G+6pts @D]", 6, (_excludes(BonusTrait.QUICK),)),
+    _trait("Frail       - Constitution capped at 45                              @D[@G+4pts @D]", 4, (_excludes(BonusTrait.STURDY),)),
+    _trait("Sadistic    - Half Experience Gained For Quick Kills                 @D[@G+3pts @D]", 3),
+    _trait("Loner       - Can't Group, +5% Train gains, +10% to physical gains   @D[@G+2pts @D]", 2, (_excludes(BonusTrait.LOYAL),)),
+    _trait("Bad Memory  - -5 Skill Slots                                         @D[@G+6pts @D]", 6, (_excludes(BonusTrait.GOOD_MEMORY),)),
+), strict=True))  # fmt: skip
 
 
 def _display_bonus_menu(g: GameWorld, ch: Character, negatives: bool) -> None:
     """The bonuses menu (numbered from 1) or the negatives menu (numbered from 12), with the points left."""
     if not negatives:
         ch.send("\r\n@YBonus Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
-        for x in range(FIRST_NEGATIVE):
-            ch.send("@C{:<2d}@D)@c {} <@g{}@D>\n", x + 1, _TRAITS[x].line, "X" if ch.bonuses[x] > 0 else " ")
+        for trait, t in _TRAITS.items():
+            if not trait.is_negative():
+                ch.send("@C{:<2d}@D)@c {} <@g{}@D>\n", trait.id + 1, t.line, "X" if ch.has_bonus(trait) else " ")
         ch.send("\n")
         ch.send("\n@CN@D)@c Show Negatives@n\n")
     else:
         ch.send("@YNegative Trait SELECTION menu:\r\n@D---------------------------------------\r\n@n")
-        for y in range(FIRST_NEGATIVE, MAX_BONUSES):
-            ch.send("@R{:<2d}@D)@r {} <@g{}@D>\n", y - 14, _TRAITS[y].line, "X" if ch.bonuses[y] > 0 else " ")
+        for trait, t in _TRAITS.items():
+            if trait.is_negative():
+                ch.send("@R{:<2d}@D)@r {} <@g{}@D>\n", trait.id - 14, t.line, "X" if ch.has_bonus(trait) else " ")
         ch.send("\n@CB@D)@c Show Bonuses@n\n")
     ch.send("@CX@D)@c Exit Traits Section and complete your character@n\n")
     ch.send("@D---------------------------------------\n[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n", ch.ccpoints, ch.negcount)  # fmt: skip
 
 
-def _trait_choice(arg: str, negatives: bool) -> int:
-    """The trait a menu number names, or -1. A number in the negatives menu below 12 names a bonus."""
+def _trait_choice(arg: str, negatives: bool) -> BonusTrait | None:
+    """The trait a menu number names, or None. A number in the negatives menu below 12 names a bonus."""
     n = c_atol(arg)
     if n < 1 or n > 51:
-        return -1
-    n = n + 14 if negatives else n - 1
-    return n if n < MAX_BONUSES else -1
+        return None
+    return BonusTrait.by_id(n + 14 if negatives else n - 1)
 
 
-def _trait_barred(g: GameWorld, ch: Character, value: int, negatives: bool) -> bool:
+def _trait_barred(g: GameWorld, ch: Character, value: BonusTrait, negatives: bool) -> bool:
     """Whether something stops ch taking the trait; if so, shows the menu again and says what."""
     for bar in _TRAITS[value].bars:
         applies = (
-            (bar.when == _TAKEN and ch.bonuses[bar.other] > 0)
+            (bar.other is not None and ch.has_bonus(bar.other))
             or (bar.when == _ANDROID and ch.race is Race.ANDROID)
             or (bar.when == _DEMON and ch.race is Race.DEMON)
         )
@@ -376,20 +283,20 @@ def _trait_barred(g: GameWorld, ch: Character, value: int, negatives: bool) -> b
         _display_bonus_menu(g, ch, negatives)
         if bar.says:
             ch.send(bar.says)
-        elif bar.when == _TAKEN:
-            ch.send("@R{} and {} are mutually exclusive.\n\n", _TRAITS[bar.other].name, _TRAITS[value].name)
+        elif bar.other is not None:
+            ch.send("@R{} and {} are mutually exclusive.\n\n", bar.other.label, value.label)
         else:
-            ch.send("You can not take {} as an android!@n\r\n", _TRAITS[value].name)
+            ch.send("You can not take {} as an android!@n\r\n", value.label)
         return True
     return False
 
 
-def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
+def _exchange_ccpoints(g: GameWorld, ch: Character, value: BonusTrait) -> None:
     """Takes the trait, or gives it back if taken already, paying or refunding its points."""
     negatives = nn(ch.desc).connected != CON_BONUS
     t = _TRAITS[value]
 
-    if ch.bonuses[value] > 0:
+    if ch.has_bonus(value):
         if ch.ccpoints - t.cost < 0:
             _display_bonus_menu(g, ch, negatives)
             ch.send("@RYou must unselect some bonus traits first.\r\n")
@@ -397,36 +304,36 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
         ch.ccpoints = ch.ccpoints - t.cost
         if t.cost > 0:
             ch.negcount = ch.negcount - t.cost
-        ch.bonuses[value] = 0
+        ch.set_bonus(value, 0)
         _display_bonus_menu(g, ch, negatives)
-        ch.send("@GYou cancel your selection of {}.\r\n", t.name)
+        ch.send("@GYou cancel your selection of {}.\r\n", value.label)
         return
 
     if not negatives:
-        if value >= FIRST_NEGATIVE:
+        if value.is_negative():
             _display_bonus_menu(g, ch, negatives)
             ch.send("@RYou are not in the negatives menu, enter B to switch.\r\n")  # quirk: N switches
             return
         if ch.ccpoints + t.cost < 0:
             _display_bonus_menu(g, ch, negatives)
-            ch.send("@RYou do not have enough points for {}.\r\n", t.name)
+            ch.send("@RYou do not have enough points for {}.\r\n", value.label)
             return
         if _trait_barred(g, ch, value, negatives):
             return
         ch.ccpoints = ch.ccpoints + t.cost
-        ch.bonuses[value] = 1
+        ch.set_bonus(value, 1)
         _display_bonus_menu(g, ch, negatives)
-        ch.send("@GYou select the bonus {}\r\n", t.name)
+        ch.send("@GYou select the bonus {}\r\n", value.label)
         return
 
-    if value < FIRST_NEGATIVE:
+    if not value.is_negative():
         _display_bonus_menu(g, ch, negatives)
         ch.send("@RYou are not in the bonuses menu, enter B to switch.\r\n")
         return
     count = 0  # the points the negatives taken give
-    for x in range(14, MAX_BONUSES):
-        if ch.bonuses[x] > 1:
-            count += _TRAITS[x].cost
+    for trait, other in _TRAITS.items():
+        if trait.id >= 14 and ch.bonuses[trait.id] > 1:
+            count += other.cost
     if t.cost + count > 10:
         _display_bonus_menu(g, ch, negatives)
         ch.send("@RYou can not have more than +10 points from negatives.\r\n")
@@ -435,9 +342,9 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: int) -> None:
         return
     ch.ccpoints = ch.ccpoints + t.cost
     ch.negcount = ch.negcount + t.cost
-    ch.bonuses[value] = 2
+    ch.set_bonus(value, 2)
     _display_bonus_menu(g, ch, negatives)
-    ch.send("@GYou select the negative {}\r\n", t.name)
+    ch.send("@GYou select the negative {}\r\n", value.label)
 
 
 # ---- Menu helpers ----------------------------------------------------
@@ -570,7 +477,7 @@ def _show_feature_menu(g: GameWorld, d: descriptor_data) -> None:
         write_to_output(g, d, "@B2@W)@C My Antennae@n\r\n")
     elif ch.race is Race.ICER or ch.race is Race.DEMON:
         write_to_output(g, d, "@B2@W)@C My Horns@n\r\n")
-    elif ch.hairl == HAIRL_BALD:
+    elif ch.hairl == HairLength.BALD:
         write_to_output(g, d, "@B2@W)@C My Baldness@n\r\n")
     else:
         write_to_output(g, d, "@B2@W)@C My Hair@n\r\n")
@@ -804,25 +711,15 @@ def _state_qsex(g: GameWorld, d: descriptor_data, arg: str) -> None:
 
 # ---- Appearance -------------------------------------------------------
 
-_HAIR_LENGTHS = (HAIRL_BALD, HAIRL_SHORT, HAIRL_MEDIUM, HAIRL_LONG, HAIRL_RLONG)
-_HAIR_COLORS = (HAIRC_BLACK, HAIRC_BROWN, HAIRC_BLONDE, HAIRC_GREY, HAIRC_RED, HAIRC_ORANGE, HAIRC_GREEN, HAIRC_BLUE,
-                HAIRC_PINK, HAIRC_PURPLE, HAIRC_SILVER, HAIRC_CRIMSON, HAIRC_WHITE)  # fmt: skip
-_HAIR_STYLES = (HAIRS_PLAIN, HAIRS_MOHAWK, HAIRS_SPIKY, HAIRS_CURLY, HAIRS_UNEVEN, HAIRS_PONYTAIL, HAIRS_AFRO, HAIRS_FADE,
-                HAIRS_CREW, HAIRS_FEATHERED, HAIRS_DRED)  # fmt: skip
-_SKINS = (SKIN_WHITE, SKIN_BLACK, SKIN_GREEN, SKIN_ORANGE, SKIN_YELLOW, SKIN_RED, SKIN_GREY, SKIN_BLUE, SKIN_AQUA,
-          SKIN_PINK, SKIN_PURPLE, SKIN_TAN)  # fmt: skip
-_EYES = (EYE_BLUE, EYE_BLACK, EYE_GREEN, EYE_BROWN, EYE_RED, EYE_AQUA, EYE_PINK, EYE_PURPLE, EYE_CRIMSON, EYE_GOLD,
-         EYE_AMBER, EYE_EMERALD)  # fmt: skip
-
-# An appearance question: the keys answering it, the values (or, with none, the key's position), and the field set.
-_APPEARANCES: dict[int, tuple[str, tuple[int, ...], str]] = {
-    CON_HAIRL: ("12345", _HAIR_LENGTHS, "hairl"),
-    CON_HAIRC: ("123456789abcd", _HAIR_COLORS, "hairc"),
-    CON_HAIRS: ("123456789ab", _HAIR_STYLES, "hairs"),
-    CON_SKIN: ("123456789abc", _SKINS, "skin"),
-    CON_EYE: ("123456789abc", _EYES, "eye"),
-    CON_DISTFEA: ("12345", (), "distfea"),
-    CON_AURA: ("123456789", (), "aura"),
+# An appearance question: the keys answering it, the values, and the field set.
+_APPEARANCES: dict[int, tuple[str, Sequence[GameEnum], str]] = {
+    CON_HAIRL: ("12345", tuple(HairLength), "hairl"),
+    CON_HAIRC: ("123456789abcd", [c for c in HairColor if c is not HairColor.NONE], "hairc"),
+    CON_HAIRS: ("123456789ab", [s for s in HairStyle if s is not HairStyle.NONE], "hairs"),
+    CON_SKIN: ("123456789abc", tuple(SkinColor), "skin"),
+    CON_EYE: ("123456789abc", tuple(EyeColor), "eye"),
+    CON_DISTFEA: ("12345", tuple(DistinguishingFeature), "distfea"),
+    CON_AURA: ("123456789", tuple(AuraColor), "aura"),
 }
 
 
@@ -833,7 +730,7 @@ def _state_appearance(g: GameWorld, d: descriptor_data, arg: str) -> None:
     if choice < 0:
         _reject_option(g, d)
         return
-    setattr(nn(d.character), field_name, values[choice] if values else choice)
+    setattr(nn(d.character), field_name, values[choice])
     _next_step(g, d)
 
 
@@ -1329,7 +1226,9 @@ def _asked_sex(ch: Character) -> bool:
 
 def _asked_hair_color(ch: Character) -> bool:
     """the colour of hair, or of a female Arlian's wings"""
-    return _has_length(ch) and (ch.hairl != HAIRL_BALD if _has_hair(ch) else ch.race is Race.ARLIAN and ch.is_female())
+    return _has_length(ch) and (
+        ch.hairl != HairLength.BALD if _has_hair(ch) else ch.race is Race.ARLIAN and ch.is_female()
+    )
 
 
 def _asked_hair_style(ch: Character) -> bool:
@@ -1345,12 +1244,12 @@ def _skip_sex(ch: Character) -> None:
 
 
 def _skip_hair_color(ch: Character) -> None:
-    ch.hairc = HAIRC_NONE
-    ch.hairs = HAIRS_NONE
+    ch.hairc = HairColor.NONE
+    ch.hairs = HairStyle.NONE
 
 
 def _skip_hair_style(ch: Character) -> None:
-    ch.hairs = HAIRS_NONE
+    ch.hairs = HairStyle.NONE
 
 
 def _enter_bonuses(g: GameWorld, d: descriptor_data) -> None:
@@ -1463,7 +1362,7 @@ def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
             if ch.basest <= 0:
                 ch.basest = 90
         _finish_bonuses(g, d)
-    elif (value := _trait_choice(arg, negatives)) == -1:
+    elif (value := _trait_choice(arg, negatives)) is None:
         _display_bonus_menu(g, ch, negatives)
         ch.send("@RThat is not an option.\r\n")
         ch.send("@wChoose: ")

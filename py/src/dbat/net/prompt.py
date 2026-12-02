@@ -7,15 +7,13 @@ from __future__ import annotations
 from dbat.consts import (
     CON_EXDESC,
     CON_PLAYING,
-    HUNGER,
     MAX_PROMPT_LENGTH,
-    THIRST,
     AdminLevel,
     AffFlag,
+    Condition,
     PlayerFlag,
     Position,
     PrefFlag,
-    song_types,
 )
 from dbat.db.etc.mail_file import has_mail
 from dbat.entities.flags import has_flag
@@ -75,8 +73,8 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if ch.kaioken > 0 and ch.admlevel >= AdminLevel.IMMORTAL:
                 prompt += str_format("KAIOKEN X{:d} - ", ch.kaioken)
                 flagged = True
-            if ch.powerattack > 0:
-                prompt += str_format("{} - ", song_types[ch.powerattack])
+            if ch.song is not None:
+                prompt += str_format("{} - ", ch.song.label)
                 flagged = True
             if ch.kaioken > 0 and ch.admlevel < AdminLevel.IMMORTAL:
                 prompt += str_format("KAIOKEN X{:d} - ", ch.kaioken)
@@ -354,8 +352,8 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if has_flag(ch, PrefFlag.DISPRAC):
                 prompt += str_format("@D[@mPS@y: @W{}@D]@n", add_commas(ch.practice_points))
             if has_flag(ch, PrefFlag.DISHUTH):
-                hun = ch.condition(HUNGER)
-                thir = ch.condition(THIRST)
+                hun = ch.condition(Condition.HUNGER)
+                thir = ch.condition(Condition.THIRST)
                 prompt += "\n@D[@mHung@y:"
                 if hun >= 48:
                     prompt += " @WFull@D]@n"

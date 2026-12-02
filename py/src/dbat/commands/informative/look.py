@@ -10,74 +10,27 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    EYE_AMBER,
-    EYE_AQUA,
-    EYE_BLACK,
-    EYE_BLUE,
-    EYE_BROWN,
-    EYE_CRIMSON,
-    EYE_EMERALD,
-    EYE_GOLD,
-    EYE_GREEN,
-    EYE_PINK,
-    EYE_PURPLE,
-    EYE_RED,
-    HAIRC_BLACK,
-    HAIRC_BLONDE,
-    HAIRC_BLUE,
-    HAIRC_BROWN,
-    HAIRC_CRIMSON,
-    HAIRC_GREEN,
-    HAIRC_GREY,
-    HAIRC_ORANGE,
-    HAIRC_PINK,
-    HAIRC_PURPLE,
-    HAIRC_RED,
-    HAIRC_SILVER,
-    HAIRC_WHITE,
-    HAIRL_BALD,
-    HAIRL_LONG,
-    HAIRL_MEDIUM,
-    HAIRL_RLONG,
-    HAIRL_SHORT,
-    HAIRS_AFRO,
-    HAIRS_CREW,
-    HAIRS_CURLY,
-    HAIRS_DRED,
-    HAIRS_FADE,
-    HAIRS_FEATHERED,
-    HAIRS_MOHAWK,
-    HAIRS_PLAIN,
-    HAIRS_PONYTAIL,
-    HAIRS_SPIKY,
-    HAIRS_UNEVEN,
-    SKIN_AQUA,
-    SKIN_BLACK,
-    SKIN_BLUE,
-    SKIN_GREEN,
-    SKIN_GREY,
-    SKIN_ORANGE,
-    SKIN_PINK,
-    SKIN_PURPLE,
-    SKIN_RED,
-    SKIN_TAN,
-    SKIN_WHITE,
-    SKIN_YELLOW,
     AdminLevel,
     Direction,
     ExitFlag,
+    EyeColor,
+    HairColor,
+    HairLength,
+    HairStyle,
     ItemType,
     Liquid,
     Material,
     PlayerFlag,
     Position,
     Sector,
+    SkinColor,
     WeaponType,
 )
 from dbat.db.boards import board_display_msg, board_vnum_of, show_board
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_is_dark, room_of
+from dbat.game_enum import GameEnum
 from dbat.name_table import name_table
 from dbat.races import Race
 from dbat.structs import GameWorld, extra_descr_data, room_direction_data
@@ -97,43 +50,43 @@ _portal_appearance = name_table((
 ))  # fmt: skip
 
 # A feature's word for each of its values, padded as it's shown.
-type _feature_words = tuple[tuple[int, str], ...]
+type _feature_words = tuple[tuple[GameEnum, str], ...]
 
-_HAIR_LENGTHS: _feature_words = ((HAIRL_LONG, "Long.         "), (HAIRL_BALD, "Bald.         "), (HAIRL_SHORT, "Short.        "),
-                                 (HAIRL_MEDIUM, "Medium.       "), (HAIRL_RLONG, "Really Long.  "))  # fmt: skip
-_HAIR_STYLES: _feature_words = ((HAIRS_PLAIN, "Plain.        "), (HAIRS_MOHAWK, "Mohawk.       "), (HAIRS_SPIKY, "Spiky.        "),
-                                (HAIRS_CURLY, "Curly.        "), (HAIRS_UNEVEN, "Uneven.       "), (HAIRS_PONYTAIL, "Pony Tail.    "),
-                                (HAIRS_AFRO, "Afro.         "), (HAIRS_FADE, "Fade.         "), (HAIRS_CREW, "Crew Cut.     "),
-                                (HAIRS_FEATHERED, "Feathered.    "), (HAIRS_DRED, "Dread Locks.  "))  # fmt: skip
-_HAIR_COLORS: _feature_words = ((HAIRC_BLACK, "Black.        "), (HAIRC_BROWN, "Brown.        "), (HAIRC_BLONDE, "Blonde.       "),
-                                (HAIRC_GREY, "Grey.         "), (HAIRC_RED, "Red.          "), (HAIRC_ORANGE, "Orange.       "),
-                                (HAIRC_GREEN, "Green.        "), (HAIRC_BLUE, "Blue.         "), (HAIRC_PINK, "Pink.         "),
-                                (HAIRC_PURPLE, "Purple.       "), (HAIRC_SILVER, "Silver.       "), (HAIRC_CRIMSON, "Crimson.      "),
-                                (HAIRC_WHITE, "White.        "))  # fmt: skip
-_EYE_COLORS: _feature_words = ((EYE_BLUE, "Blue.         "), (EYE_BLACK, "Black.        "), (EYE_GREEN, "Green.        "),
-                               (EYE_BROWN, "Brown.        "), (EYE_RED, "Red.          "), (EYE_AQUA, "Aqua.         "),
-                               (EYE_PINK, "Pink.         "), (EYE_PURPLE, "Purple.       "), (EYE_CRIMSON, "Crimson.      "),
-                               (EYE_GOLD, "Gold.         "), (EYE_AMBER, "Amber.        "), (EYE_EMERALD, "Emerald.      "))  # fmt: skip
-_SKIN_COLORS: _feature_words = ((SKIN_WHITE, "White.        "), (SKIN_TAN, "Tan.          "), (SKIN_BLACK, "Black.        "),
-                                (SKIN_GREEN, "Green.        "), (SKIN_ORANGE, "Orange.       "), (SKIN_YELLOW, "Yellow.       "),
-                                (SKIN_RED, "Red.          "), (SKIN_GREY, "Grey.         "), (SKIN_BLUE, "Blue.         "),
-                                (SKIN_AQUA, "Aqua.         "), (SKIN_PINK, "Pink.         "), (SKIN_PURPLE, "Purple.       "))  # fmt: skip
+_HAIR_LENGTHS: _feature_words = ((HairLength.LONG, "Long.         "), (HairLength.BALD, "Bald.         "), (HairLength.SHORT, "Short.        "),
+                                 (HairLength.MEDIUM, "Medium.       "), (HairLength.REALLY_LONG, "Really Long.  "))  # fmt: skip
+_HAIR_STYLES: _feature_words = ((HairStyle.PLAIN, "Plain.        "), (HairStyle.MOHAWK, "Mohawk.       "), (HairStyle.SPIKY, "Spiky.        "),
+                                (HairStyle.CURLY, "Curly.        "), (HairStyle.UNEVEN, "Uneven.       "), (HairStyle.PONYTAIL, "Pony Tail.    "),
+                                (HairStyle.AFRO, "Afro.         "), (HairStyle.FADE, "Fade.         "), (HairStyle.CREW_CUT, "Crew Cut.     "),
+                                (HairStyle.FEATHERED, "Feathered.    "), (HairStyle.DREADLOCKS, "Dread Locks.  "))  # fmt: skip
+_HAIR_COLORS: _feature_words = ((HairColor.BLACK, "Black.        "), (HairColor.BROWN, "Brown.        "), (HairColor.BLONDE, "Blonde.       "),
+                                (HairColor.GREY, "Grey.         "), (HairColor.RED, "Red.          "), (HairColor.ORANGE, "Orange.       "),
+                                (HairColor.GREEN, "Green.        "), (HairColor.BLUE, "Blue.         "), (HairColor.PINK, "Pink.         "),
+                                (HairColor.PURPLE, "Purple.       "), (HairColor.SILVER, "Silver.       "), (HairColor.CRIMSON, "Crimson.      "),
+                                (HairColor.WHITE, "White.        "))  # fmt: skip
+_EYE_COLORS: _feature_words = ((EyeColor.BLUE, "Blue.         "), (EyeColor.BLACK, "Black.        "), (EyeColor.GREEN, "Green.        "),
+                               (EyeColor.BROWN, "Brown.        "), (EyeColor.RED, "Red.          "), (EyeColor.AQUA, "Aqua.         "),
+                               (EyeColor.PINK, "Pink.         "), (EyeColor.PURPLE, "Purple.       "), (EyeColor.CRIMSON, "Crimson.      "),
+                               (EyeColor.GOLD, "Gold.         "), (EyeColor.AMBER, "Amber.        "), (EyeColor.EMERALD, "Emerald.      "))  # fmt: skip
+_SKIN_COLORS: _feature_words = ((SkinColor.WHITE, "White.        "), (SkinColor.TAN, "Tan.          "), (SkinColor.BLACK, "Black.        "),
+                                (SkinColor.GREEN, "Green.        "), (SkinColor.ORANGE, "Orange.       "), (SkinColor.YELLOW, "Yellow.       "),
+                                (SkinColor.RED, "Red.          "), (SkinColor.GREY, "Grey.         "), (SkinColor.BLUE, "Blue.         "),
+                                (SkinColor.AQUA, "Aqua.         "), (SkinColor.PINK, "Pink.         "), (SkinColor.PURPLE, "Purple.       "))  # fmt: skip
 # horns, antennae and a majin's forelock go by hair length
-_HORN_LENGTHS: _feature_words = ((HAIRL_BALD, "None.         "), (HAIRL_SHORT, "Short.        "), (HAIRL_MEDIUM, "Medium.       "),
-                                 (HAIRL_LONG, "Long.         "), (HAIRL_RLONG, "Really Long.  "))  # fmt: skip
-_ANTENNA_LENGTHS: _feature_words = ((HAIRL_BALD, "Tiny.        "), (HAIRL_SHORT, "Short.       "), (HAIRL_MEDIUM, "Medium.      "),
-                                    (HAIRL_LONG, "Long.        "), (HAIRL_RLONG, "R. Long.     "))  # fmt: skip
-_FORELOCK_LENGTHS: _feature_words = ((HAIRL_BALD, "Tiny.         "), (HAIRL_SHORT, "Short.        "), (HAIRL_MEDIUM, "Medium.       "),
-                                     (HAIRL_LONG, "Long.         "), (HAIRL_RLONG, "R. Long.      "))  # fmt: skip
+_HORN_LENGTHS: _feature_words = ((HairLength.BALD, "None.         "), (HairLength.SHORT, "Short.        "), (HairLength.MEDIUM, "Medium.       "),
+                                 (HairLength.LONG, "Long.         "), (HairLength.REALLY_LONG, "Really Long.  "))  # fmt: skip
+_ANTENNA_LENGTHS: _feature_words = ((HairLength.BALD, "Tiny.        "), (HairLength.SHORT, "Short.       "), (HairLength.MEDIUM, "Medium.      "),
+                                    (HairLength.LONG, "Long.        "), (HairLength.REALLY_LONG, "R. Long.     "))  # fmt: skip
+_FORELOCK_LENGTHS: _feature_words = ((HairLength.BALD, "Tiny.         "), (HairLength.SHORT, "Short.        "), (HairLength.MEDIUM, "Medium.       "),
+                                     (HairLength.LONG, "Long.         "), (HairLength.REALLY_LONG, "R. Long.      "))  # fmt: skip
 
 
 def _feature_line(g: GameWorld, ch: Character, label: str, word: str) -> None:
     ch.send("            @D[@c{:<11} @D: @W{}@D]@n\r\n", label, word)
 
 
-def _feature_value(g: GameWorld, ch: Character, label: str, words: _feature_words, value: int) -> None:
+def _feature_value(g: GameWorld, ch: Character, label: str, words: _feature_words, value: GameEnum) -> None:
     """The line for value, if it has one."""
-    word = next((w for v, w in words if v == value), None)
+    word = next((w for v, w in words if v is value), None)
     if word is not None:
         _feature_line(g, ch, label, word)
 

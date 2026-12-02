@@ -43,7 +43,6 @@ from dbat.consts import (
     CON_ZEDIT,
     CUSTOME_FILE,
     EXDSCR_LENGTH,
-    HUNGER,
     LOG_NRM,
     MAX_ACCOUNT_SLOTS,
     MAX_INPUT_LENGTH,
@@ -51,6 +50,7 @@ from dbat.consts import (
     MAX_PWD_LENGTH,
     AdminLevel,
     AffFlag,
+    Condition,
     PindexFlag,
     PlayerFlag,
     PrefFlag,
@@ -198,8 +198,8 @@ def reset_session_state(g: GameWorld, ch: Character) -> None:
     ch.speedboost = int(ch.situational_speed() * 0.5) if has_flag(ch, AffFlag.HAYASA) else 0
     if ch.trp < ch.rp:
         ch.trp = ch.rp
-    if ch.race is Race.NAMEK and ch.condition(HUNGER) >= 0:
-        ch.set_condition(HUNGER, -1)
+    if ch.race is Race.NAMEK and ch.condition(Condition.HUNGER) >= 0:
+        ch.set_condition(Condition.HUNGER, -1)
     if has_flag(ch, PlayerFlag.HEALT):
         set_flag(ch, PlayerFlag.HEALT, False)
 

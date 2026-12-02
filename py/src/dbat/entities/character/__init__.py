@@ -17,12 +17,24 @@ from dbat.consts import (
     AdminFlag,
     AdminLevel,
     AffFlag,
+    AuraColor,
     BodyPart,
+    BonusTrait,
+    DeathType,
     Direction,
+    DistinguishingFeature,
+    EyeColor,
+    FightPreference,
+    FishState,
+    HairColor,
+    HairLength,
+    HairStyle,
     MobFlag,
     Position,
     Sex,
     Size,
+    SkinColor,
+    Song,
     WearSlot,
 )
 from dbat.dg.owners import CharacterOwner
@@ -157,13 +169,13 @@ class Character(
     admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
     hometown: room_vnum | None = room_vnum(0)
     time: time_data = field(default_factory=lambda: time_data())
-    hairl: int = 0
-    hairs: int = 0
-    hairc: int = 0
-    skin: int = 0
-    eye: int = 0
-    distfea: int = 0
-    aura: int = 0
+    hairl: HairLength = HairLength.BALD
+    hairs: HairStyle = HairStyle.NONE
+    hairc: HairColor = HairColor.NONE
+    skin: SkinColor = SkinColor.WHITE
+    eye: EyeColor = EyeColor.BLUE
+    distfea: DistinguishingFeature = DistinguishingFeature.EYE
+    aura: AuraColor = AuraColor.WHITE
     feature: str = ""
     rdisplay: str = ""
     voice: str = ""
@@ -195,8 +207,7 @@ class Character(
     skill_slots: int = 0
     forgeting: Skill | None = None  # the skill being forgotten
     forgetcount: int = 0
-    song: int = 0
-    powerattack: int = 0
+    song: Song | None = None  # the one it's playing
     combatexpertise: int = 0
     bank_gold: int = 0
     lastint: int = 0
@@ -246,14 +257,14 @@ class Character(
     mimic: Race | None = None  # the race a hoshijin mimics
     ccpoints: int = 0
     negcount: int = 0
-    bonuses: list[int] = field(default_factory=lambda: [0] * 52)
+    bonuses: list[int] = field(default_factory=lambda: [0] * len(BonusTrait))  # (a count: 1 a good trait, 2 a bad one)
     choice: int = 0
     cooldown: int = 0
     backstabcool: int = 0
     con_cooldown: int = 0
     con_sdcooldown: int = 0
     gooptime: int = 0
-    death_type: int = 0
+    death_type: DeathType = DeathType.NORMAL
     dcount: int = 0
     droom: room_vnum | None = room_vnum(0)
     deathtime: int = 0
@@ -267,14 +278,14 @@ class Character(
     transclass: int = 0
     transcost: list[int] = field(default_factory=lambda: [0] * 6)
     kaioken: int = 0
-    fishstate: int = 0
+    fishstate: FishState = FishState.NONE
     temp_prompt: str = ""
     combine: int = 0
     linker: bool = False
     throws: int = 0
     lifeperc: int = 0
     mobcharge: int = 0
-    preference: int = 0
+    preference: FightPreference | None = None
     aggtimer: int = 0
     blesslvl: int = 0
     lifebonus: int = 0

@@ -11,8 +11,20 @@ from dbat.consts import (
     AdminLevel,
     Apply,
     AssemblyType,
+    AttackType,
+    AuraColor,
     BodyPart,
+    BonusTrait,
+    Condition,
+    DeathType,
     Direction,
+    DistinguishingFeature,
+    EyeColor,
+    FightPreference,
+    FishState,
+    HairColor,
+    HairLength,
+    HairStyle,
     ItemType,
     Liquid,
     Material,
@@ -21,6 +33,8 @@ from dbat.consts import (
     Sector,
     Sex,
     Size,
+    SkinColor,
+    Song,
     WeaponType,
     WearSlot,
     WieldEase,
@@ -44,6 +58,20 @@ FAMILIES: list[type[GameEnum]] = [
     WeaponType,
     AssemblyType,
     WieldEase,
+    AttackType,
+    AuraColor,
+    BonusTrait,
+    Condition,
+    DeathType,
+    DistinguishingFeature,
+    EyeColor,
+    FightPreference,
+    FishState,
+    HairColor,
+    HairLength,
+    HairStyle,
+    SkinColor,
+    Song,
 ]
 _OLD_LABEL: dict[str, str] = {"WearSlot": "shown"}  # what the C++'s table was, where it isn't the label
 
@@ -59,7 +87,8 @@ def test_each_member_has_its_old_number_and_label(family: type[GameEnum]) -> Non
     new = {"UNDEFINED": 0} if family is ItemType else {}  # the one without a C++ name
     assert {m.name: m.id for m in family} == was["members"] | new
     if was["labels"] is not None:
-        assert [getattr(m, _OLD_LABEL.get(family.__name__, "label")) for m in family] == was["labels"]
+        none = ["\n"] if family is Song else []  # its table had one of these at each end
+        assert none + [getattr(m, _OLD_LABEL.get(family.__name__, "label")) for m in family] + none == was["labels"]
     for m in family:
         assert family.by_id(m.id) is m
     assert family.by_id(99999) is None
@@ -127,3 +156,19 @@ def test_liquids() -> None:
 
 def test_wear_slots_are_the_body_parts() -> None:
     assert [(s.id, s.label) for s in WearSlot] == [(p.bit, BodyPart.labels()[p.bit]) for p in BodyPart]
+
+
+def test_weapon_attack_types() -> None:
+    """The words of attack_hit_text, by a weapon's value."""
+    words = "hit sting whip slash bite bludgeon crush pound claw maul thrash pierce blast punch stab"
+    assert " ".join(a.label for a in AttackType.of_weapons()) == words
+    assert [a.number() for a in AttackType.of_weapons()] == list(range(15))
+    assert AttackType.by_number(3) is AttackType.SLASH and AttackType.by_number(50) is None
+
+
+def test_hair_like_features() -> None:
+    assert [h.feature for h in HairLength] == ["stubby", "short", "medium", "long", "really long"]
+
+
+def test_bad_traits() -> None:
+    assert [t.id for t in BonusTrait if t.is_negative()] == list(range(26, 52))

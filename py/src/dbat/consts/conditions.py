@@ -1,12 +1,15 @@
-"""Generated from dbat/consts/conditions.hpp by tools/gen_py_consts.py: don't edit."""
+"""What a character gets less of."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["DRUNK", "HUNGER", "NUM_CONDITIONS", "THIRST"]
+__all__ = ["Condition"]
 
-DRUNK: Final = 0
-HUNGER: Final = 1
-THIRST: Final = 2
-NUM_CONDITIONS: Final = 3
+
+class Condition(GameEnum):
+    """What a character gets less of as time passes: 0 is none left, and below it, not needed."""
+
+    DRUNK = 0, "drunk"
+    HUNGER = 1, "hunger"
+    THIRST = 2, "thirst"

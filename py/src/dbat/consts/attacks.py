@@ -1,29 +1,15 @@
-"""Generated from dbat/consts/attacks.hpp by tools/gen_py_consts.py: don't edit."""
+"""How weapons hurt, and the names ki attacks are asked for by."""
 
 from __future__ import annotations
 
 from typing import Final
 
+from dbat.game_enum import GameEnum
 from dbat.name_table import name_table
 
 __all__ = [
     "NUM_ATTACK_NAMES",
-    "TYPE_BITE",
-    "TYPE_BLAST",
-    "TYPE_BLUDGEON",
-    "TYPE_CLAW",
-    "TYPE_CRUSH",
-    "TYPE_HIT",
-    "TYPE_MAUL",
-    "TYPE_PIERCE",
-    "TYPE_POUND",
-    "TYPE_PUNCH",
-    "TYPE_SLASH",
-    "TYPE_STAB",
-    "TYPE_STING",
-    "TYPE_SUFFERING",
-    "TYPE_THRASH",
-    "TYPE_WHIP",
+    "AttackType",
     "attack_names",
     "attack_names_comp",
 ]
@@ -65,19 +51,38 @@ attack_names: Final = name_table(
         "renzokou energy dan",
     )
 )
-TYPE_HIT: Final = 300
-TYPE_STING: Final = 301
-TYPE_WHIP: Final = 302
-TYPE_SLASH: Final = 303
-TYPE_BITE: Final = 304
-TYPE_BLUDGEON: Final = 305
-TYPE_CRUSH: Final = 306
-TYPE_POUND: Final = 307
-TYPE_CLAW: Final = 308
-TYPE_MAUL: Final = 309
-TYPE_THRASH: Final = 310
-TYPE_PIERCE: Final = 311
-TYPE_BLAST: Final = 312
-TYPE_PUNCH: Final = 313
-TYPE_STAB: Final = 314
-TYPE_SUFFERING: Final = 399
+
+
+class AttackType(GameEnum):
+    """How a weapon hurts. A member is `NAME = id, label`; a weapon's value is number(), from 0."""
+
+    HIT = 300, "hit"
+    STING = 301, "sting"
+    WHIP = 302, "whip"
+    SLASH = 303, "slash"
+    BITE = 304, "bite"
+    BLUDGEON = 305, "bludgeon"
+    CRUSH = 306, "crush"
+    POUND = 307, "pound"
+    CLAW = 308, "claw"
+    MAUL = 309, "maul"
+    THRASH = 310, "thrash"
+    PIERCE = 311, "pierce"
+    BLAST = 312, "blast"
+    PUNCH = 313, "punch"
+    STAB = 314, "stab"
+    SUFFERING = 399, "suffering"
+
+    def number(self) -> int:
+        """The number a weapon's value has for it."""
+        return self.id - AttackType.HIT.id
+
+    @classmethod
+    def of_weapons(cls) -> tuple[AttackType, ...]:
+        """Those a weapon can have, by number()."""
+        return tuple(a for a in cls if a is not AttackType.SUFFERING)
+
+    @classmethod
+    def by_number(cls, n: int) -> AttackType | None:
+        """The one a weapon's value names; None for a number without one."""
+        return cls.by_id(cls.HIT.id + n)

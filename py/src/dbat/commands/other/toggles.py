@@ -7,9 +7,9 @@ from typing import ClassVar
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     LOG_CMP,
-    PREFERENCE_KI,
     AdminLevel,
     AffFlag,
+    FightPreference,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -165,7 +165,7 @@ class CmdHide(Toggle):
 
     def refused(self) -> bool:
         g, ch = self.g, self.ch
-        ki_user = ch.preference == PREFERENCE_KI
+        ki_user = ch.preference == FightPreference.KI
         if (
             (ch.charge > 0 and not ki_user)
             or (ch.charge > ch.maximum_ki() * 0.1 and ki_user)

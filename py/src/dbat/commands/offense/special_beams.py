@@ -7,10 +7,9 @@ from __future__ import annotations
 from dbat.commands.base import Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_outcome, ki_shot
 from dbat.consts import (
-    BONUS_FIREPRONE,
-    BONUS_FIREPROOF,
     PULSE_3SEC,
     AffFlag,
+    BonusTrait,
     Position,
     act_to,
 )
@@ -32,9 +31,9 @@ __all__ = ["CmdDeathbeam", "CmdHonoo", "CmdKousengan", "CmdPsychic", "CmdSbc"]
 def honoo_flames(s: ki_shot, hitspot: int) -> int:
     if check_ruby(s.g, s.ch):
         s.dmg = int(s.dmg + s.dmg * 0.2)
-    if nn(s.vict).bonuses[BONUS_FIREPROOF]:
+    if nn(s.vict).has_bonus(BonusTrait.FIREPROOF):
         s.dmg = int(s.dmg - s.dmg * 0.4)
-    elif nn(s.vict).bonuses[BONUS_FIREPRONE]:
+    elif nn(s.vict).has_bonus(BonusTrait.FIRE_PRONE):
         s.dmg = int(s.dmg + s.dmg * 0.4)
     set_flag(nn(s.vict), AffFlag.ASHED, True)
     return hitspot

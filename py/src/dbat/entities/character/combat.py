@@ -7,10 +7,8 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.consts import Position
+from dbat.consts import BonusTrait, Condition, Position
 lazy from dbat.consts import (
-    BONUS_COWARD,
-    DRUNK,
     AffFlag,
     ExtraFlag,
     MobFlag,
@@ -76,7 +74,7 @@ class Combat:
             if self.majinize == vict.id:
                 self.send("You can not harm your master!\r\n")
                 return False
-            if (self.bonuses[BONUS_COWARD] > 0
+            if (self.has_bonus(BonusTrait.COWARD)
                     and float(vict.effective_maximum_power_level()) > float(self.effective_maximum_power_level()) + (self.effective_maximum_power_level() * 0.5)
                     and not self.fighting):  # fmt: skip
                 self.send("You are too cowardly to start anything with someone so much stronger than yourself!\r\n")
@@ -257,8 +255,8 @@ class Combat:
         if self.is_npc():
             return num
 
-        if self.condition(DRUNK) > 4:
-            num += self.condition(DRUNK)
+        if self.condition(Condition.DRUNK) > 4:
+            num += self.condition(Condition.DRUNK)
 
         return num
 

@@ -5,11 +5,9 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import (
-    DRUNK,
-    HUNGER,
     MOB_TRIGGER,
-    THIRST,
     AffFlag,
+    Condition,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -57,7 +55,7 @@ def _ability(q: FieldQuery, c: Character, name: str) -> str:
     return _number(getattr(a, name))
 
 
-def _condition(q: FieldQuery, c: Character, which: int) -> str:
+def _condition(q: FieldQuery, c: Character, which: Condition) -> str:
     """Hunger, thirst or drunkenness, which the argument sets, between -1 and 24."""
     if q.has_arg():
         c.set_condition(which, max(-1, min(parse_int(q.subfield), 24)))
@@ -293,7 +291,7 @@ fields("dead", lambda q, c: _yes_no(has_flag(c, AffFlag.SPIRIT)))
 fields("death", _deathtime)
 fields("dex", lambda q, c: _ability(q, c, "dex"))
 fields("drag", lambda q, c: _yes_no(not c.is_npc() and c.drag is not None))
-fields("drunk", lambda q, c: _condition(q, c, DRUNK))
+fields("drunk", lambda q, c: _condition(q, c, Condition.DRUNK))
 fields("eq", _eq)
 fields("exp", _exp)
 fields("fighting", lambda q, c: _uid_or_none(c.fighting))
@@ -306,7 +304,7 @@ fields("heshe", lambda q, c: c.sex.he)
 fields("himher", lambda q, c: c.sex.him)
 fields("hisher", lambda q, c: c.sex.his)
 fields("hitp", _hitp)
-fields("hunger", lambda q, c: _condition(q, c, HUNGER))
+fields("hunger", lambda q, c: _condition(q, c, Condition.HUNGER))
 fields.path("id", "id")
 fields("int", lambda q, c: _ability(q, c, "intel"))
 fields("inventory", _inventory)
@@ -335,7 +333,7 @@ fields("size", _size)
 fields("skill", lambda q, c: _skill_percent(q.g, c, q.subfield))
 fields("skillset", _skillset)
 fields("str", lambda q, c: _ability(q, c, "str"))
-fields("thirst", lambda q, c: _condition(q, c, THIRST))
+fields("thirst", lambda q, c: _condition(q, c, Condition.THIRST))
 fields("tnl", lambda q, c: _number(level_exp(c, c.total_level() + 1)))
 fields("varexists", lambda q, c: _yes_no(c.script is not None and c.script.global_vars.find(q.subfield) is not None))
 fields("vnum", _vnum_char)

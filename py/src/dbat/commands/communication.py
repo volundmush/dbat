@@ -11,7 +11,6 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    BONUS_MUTE,
     CON_PLAYING,
     HIST_AUCTION,
     HIST_GOSSIP,
@@ -29,6 +28,7 @@ from dbat.consts import (
     AdminFlag,
     AdminLevel,
     AffFlag,
+    BonusTrait,
     ExtraFlag,
     FindFlag,
     ItemType,
@@ -140,7 +140,7 @@ class CmdVoice(Command):
         text = skip_spaces(argument)
         if ch.is_npc():
             return
-        if ch.bonuses[BONUS_MUTE] > 0:
+        if ch.has_bonus(BonusTrait.MUTE):
             ch.send("You're mute. You don't need to describe your voice.\r\n")
             return
         if not text:
@@ -253,7 +253,7 @@ class CmdSay(Command):
         from dbat.entities.mob_talk import mob_talk
 
         text = [skip_spaces(argument)]
-        if ch.bonuses[BONUS_MUTE] > 0:
+        if ch.has_bonus(BonusTrait.MUTE):
             if ch.in_room is not None and ch.in_room > room_vnum(160):
                 ch.send("You are mute and unable to talk though.\r\n")
                 return
@@ -569,7 +569,7 @@ class PrivateSay(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        if ch.bonuses[BONUS_MUTE] > 0:
+        if ch.has_bonus(BonusTrait.MUTE):
             ch.send("You are mute and unable to talk though.\r\n")
             return
         who, rest = take_word(argument)
@@ -877,7 +877,7 @@ class Channel(Command):
         if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
             ch.send("The walls seem to absorb your words.\r\n")
             return
-        if c is _SHOUT and ch.bonuses[BONUS_MUTE] > 0:
+        if c is _SHOUT and ch.has_bonus(BonusTrait.MUTE):
             ch.send("You are mute and are incapable of speech.\r\n")
             return
 

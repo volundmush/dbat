@@ -6,14 +6,8 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.consts import Apply
+from dbat.consts import Apply, BonusTrait
 lazy from dbat.consts import (
-    BONUS_CLUMSY,
-    BONUS_DULL,
-    BONUS_FOOLISH,
-    BONUS_FRAIL,
-    BONUS_SLOW,
-    BONUS_WIMP,
     FLAG_BITS,
     MAX_OBJ_AFFECT,
     SECS_PER_MUD_YEAR,
@@ -102,13 +96,13 @@ class Affects:
             self.modify_affect(a.location, a.modifier, a.specific, a.bitvector, True)
 
         # Make certain values are between 0..100, not < 0 and not > 100!
-        b, a = self.bonuses, self.aff_abils
-        self.aff_abils.str = max(0, min(a.str, 70 if b[BONUS_WIMP] > 0 else 100))
-        self.aff_abils.intel = max(0, min(a.intel, 70 if b[BONUS_DULL] > 0 else 100))
-        self.aff_abils.wis = max(0, min(a.wis, 70 if b[BONUS_FOOLISH] > 0 else 100))
-        self.aff_abils.cha = max(0, min(a.cha, 70 if b[BONUS_SLOW] > 0 else 100))
-        self.aff_abils.dex = max(0, min(a.dex, 70 if b[BONUS_CLUMSY] > 0 else 100))
-        self.aff_abils.con = max(0, min(a.con, 70 if b[BONUS_FRAIL] > 0 else 100))
+        a = self.aff_abils
+        self.aff_abils.str = max(0, min(a.str, 70 if self.has_bonus(BonusTrait.WIMP) else 100))
+        self.aff_abils.intel = max(0, min(a.intel, 70 if self.has_bonus(BonusTrait.DULL) else 100))
+        self.aff_abils.wis = max(0, min(a.wis, 70 if self.has_bonus(BonusTrait.FOOLISH) else 100))
+        self.aff_abils.cha = max(0, min(a.cha, 70 if self.has_bonus(BonusTrait.SLOW) else 100))
+        self.aff_abils.dex = max(0, min(a.dex, 70 if self.has_bonus(BonusTrait.CLUMSY) else 100))
+        self.aff_abils.con = max(0, min(a.con, 70 if self.has_bonus(BonusTrait.FRAIL) else 100))
 
     def modify_affect(self: Character, loc: Apply, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
         if bitv != AffFlag.INFRAVISION or self.race is not Race.ANDROID:

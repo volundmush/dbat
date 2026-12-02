@@ -11,12 +11,9 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     CON_PLAYING,
-    PREFERENCE_H2H,
-    PREFERENCE_KI,
-    PREFERENCE_THROWING,
-    PREFERENCE_WEAPON,
     Apply,
     ExtraFlag,
+    FightPreference,
     Position,
     PrefFlag,
     Sex,
@@ -51,27 +48,29 @@ class _specialization:
     """The specializations a player may choose, once"""
 
     name: str
-    preference: int
+    preference: FightPreference
     chosen: str
 
 
 _SPECIALIZATIONS = (
     _specialization(
         "throw",
-        PREFERENCE_THROWING,
+        FightPreference.THROWING,
         "You will now favor throwing weapons as fighting specialization. You're sure to nail it.\r\n",
     ),
     _specialization(
-        "hand", PREFERENCE_H2H, "You will now favor your body as your fighting specialization. Your body is ready.\r\n"
+        "hand",
+        FightPreference.HAND_TO_HAND,
+        "You will now favor your body as your fighting specialization. Your body is ready.\r\n",
     ),
     _specialization(
         "ki",
-        PREFERENCE_KI,
+        FightPreference.KI,
         "You will now favor your ki energy as your fighting specialization. I expect more than a few smoldering craters.\r\n",
     ),
     _specialization(
         "weapon",
-        PREFERENCE_WEAPON,
+        FightPreference.WEAPON,
         "You will now favor your weapons as your fighting specialization. Let the blood fly!\r\n",
     ),
 )
@@ -134,7 +133,7 @@ class CmdPreference(Command):
         if not arg:
             ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
             return
-        if ch.preference > 0:
+        if ch.preference is not None:
             ch.send("You've already chosen a specialization. No going back.\r\n")
             return
 
@@ -144,7 +143,7 @@ class CmdPreference(Command):
             return
         ch.send(found.chosen)
         ch.preference = found.preference
-        if found.preference != PREFERENCE_THROWING:
+        if found.preference != FightPreference.THROWING:
             return
         # Throwers get better at it
         if ch.skill_base(Skill.THROW) <= 90:

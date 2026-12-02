@@ -15,11 +15,6 @@ from dbat.commands.cmdargs import find_carried, reject
 from dbat.commands.misc.songs import grouped_with
 from dbat.commands.objects import CmdGet
 from dbat.consts import (
-    BONUS_RECIPE,
-    FISH_BITE,
-    FISH_HOOKED,
-    FISH_NOFISH,
-    FISH_REELING,
     MEAL_APPLEPLUM,
     MEAL_BEST_FISH,
     MEAL_BREAD,
@@ -71,20 +66,18 @@ from dbat.consts import (
     RCP_TOMATO,
     RCP_VALBISH,
     RCP_VOOSPIKE,
-    TYPE_HIT,
-    TYPE_PIERCE,
-    TYPE_SLASH,
-    TYPE_STAB,
     VAL_CORPSE_HEAD,
     VAL_FOOD_EXPBONUS,
     VAL_FOOD_PSBONUS,
     VAL_MATURITY,
     VAL_MAXMATURE,
-    VAL_WEAPON_DAMTYPE,
     AffFlag,
     Apply,
+    AttackType,
+    BonusTrait,
     ExtraFlag,
     FindFlag,
+    FishState,
     ItemType,
     PlayerFlag,
     Position,
@@ -149,7 +142,7 @@ def _has_pole(ch: Character) -> bool:
 def _stop_fishing(ch: Character) -> None:
     set_flag(ch, PlayerFlag.FISHING, False)
     ch.accuracy_mod = 0
-    ch.fishstate = FISH_NOFISH
+    ch.fishstate = FishState.NONE
 
 
 # Where fish of which kinds are caught: four kinds from first, from the most common up (fresh, planet, first)
@@ -234,7 +227,7 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
 
 def _fish_tick(g: GameWorld, ch: Character) -> None:
     """A pulse of ch's fishing"""
-    if ch.accuracy_mod <= 0 and ch.fishstate == FISH_REELING:  # We've caught it
+    if ch.accuracy_mod <= 0 and ch.fishstate == FishState.REELING:  # We've caught it
         if ch.accuracy >= rand_number(g, 60, 100):
             quality = rand_number(g, 0, 3) + rand_number(g, 0, 3) + rand_number(g, 0, 3)
         elif ch.accuracy >= rand_number(g, 45, 60):
@@ -247,7 +240,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
         return
 
     state = ch.fishstate
-    if state == FISH_REELING and rand_number(g, 1, 100) <= 80:
+    if state == FishState.REELING and rand_number(g, 1, 100) <= 80:
         if ch.accuracy >= 80:
             ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 6, 10)
         elif ch.accuracy >= 40:
@@ -257,7 +250,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
         act(g, "@CYou reel the line on your pole some.@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@c$n@C reels the line on $s pole slowly.@n", True, ch, None, None, act_target(act_to.room))
         ch.send("@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod if ch.accuracy_mod > 0 else 0)
-    elif state == FISH_REELING and rand_number(g, 1, 58) <= 55:
+    elif state == FishState.REELING and rand_number(g, 1, 58) <= 55:
         act(
             g,
             "@CYou struggle as the fish fights against your attempts to reel it in!@n",
@@ -268,7 +261,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(g, "@c$n@C struggles with the fish on the end of $s pole!@n", True, ch, None, None, act_target(act_to.room))
-    elif state == FISH_REELING or (state == FISH_HOOKED and rand_number(g, 1, 20) >= 12):  # Lose the fish
+    elif state == FishState.REELING or (state == FishState.HOOKED and rand_number(g, 1, 20) >= 12):  # Lose the fish
         act(
             g,
             "@CYou feel the line go slack and realize you've lost the fish! You reel your line back in...@n",
@@ -280,14 +273,14 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
         )
         act(g, "@c$n@C frowns and then begins to reel in $s line.@n", True, ch, None, None, act_target(act_to.room))
         ch.accuracy_mod = 0
-        ch.fishstate = FISH_NOFISH
+        ch.fishstate = FishState.NONE
         set_flag(ch, PlayerFlag.FISHING, False)
-        if state == FISH_REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
+        if state == FishState.REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
             nn(ch.equipment[WearSlot.OFFHAND]).value[(0)] = 0
-    elif state == FISH_BITE and rand_number(g, 1, 20) >= 12:
+    elif state == FishState.BITE and rand_number(g, 1, 20) >= 12:
         act(g, "@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
-        ch.fishstate = FISH_NOFISH
-    elif state not in (FISH_HOOKED, FISH_BITE) and (
+        ch.fishstate = FishState.NONE
+    elif state not in (FishState.HOOKED, FishState.BITE) and (
         (has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
         or (not has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
     ):
@@ -300,7 +293,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             None,
             act_target(act_to.actor),
         )
-        ch.fishstate = FISH_BITE
+        ch.fishstate = FishState.BITE
 
 
 def _fish_cast(g: GameWorld, ch: Character) -> None:
@@ -355,13 +348,13 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
         ch.send(_NOT_EVEN)
         return
     state = ch.fishstate
-    if state == FISH_NOFISH:
+    if state == FishState.NONE:
         ch.send("You do not have a fish biting on your line.\r\n")
         return
-    if state == FISH_REELING:
+    if state == FishState.REELING:
         ch.send("You are already trying to reel the fish in!\r\n")
         return
-    if state == FISH_HOOKED:
+    if state == FishState.HOOKED:
         ch.send("You already have the fish hooked! Reel it in!\r\n")
         return
     if axion_dice(g, -18) > ch.accuracy:
@@ -384,7 +377,7 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
             None,
             act_target(act_to.room),
         )
-        ch.fishstate = FISH_NOFISH
+        ch.fishstate = FishState.NONE
         return
     ch.reveal_hiding(0)
     act(
@@ -405,7 +398,7 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
         None,
         act_target(act_to.room),
     )
-    ch.fishstate = FISH_REELING
+    ch.fishstate = FishState.REELING
 
 
 def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
@@ -1510,7 +1503,7 @@ class CmdCook(Command):
         meal = nn(read_object(g, d.meal))
         ch.inventory.add(meal)
         psbonus, expbonus = d.psbonus, d.expbonus
-        if ch.bonuses[BONUS_RECIPE]:
+        if ch.has_bonus(BonusTrait.RECIPE):
             psbonus += 1
             expbonus += 3
         act(
@@ -1622,8 +1615,12 @@ class CmdDecapitate(Command):
 
         # A blade cuts it off; the weapon in the first hand, if there is one, else the second
         weapon = ch.equipment[WearSlot.WIELD] or ch.equipment[WearSlot.OFFHAND]
-        damtype = weapon.value[VAL_WEAPON_DAMTYPE] if weapon is not None else -1
-        if damtype in (TYPE_SLASH - TYPE_HIT, TYPE_PIERCE - TYPE_HIT, TYPE_STAB - TYPE_HIT):
+        damtype = weapon.attack_type() if weapon is not None else None
+        if damtype in (
+            AttackType.SLASH,
+            AttackType.PIERCE,
+            AttackType.STAB,
+        ):
             act(
                 g,
                 "@C$n@W reaches down and @rcuts@W the head off of @R$p@W!@n",

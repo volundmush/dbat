@@ -13,9 +13,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dbat.consts import (
-    DRUNK,
-    HUNGER,
-    THIRST,
     VAL_ALL_HEALTH,
     VAL_CONTAINER_FLAGS,
     VAL_HATCH_DEST,
@@ -29,10 +26,12 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AssemblyType,
+    Condition,
     ContainerFlag,
     Direction,
     ExitFlag,
     ExtraFlag,
+    FishState,
     ItemType,
     Liquid,
     MobFlag,
@@ -41,6 +40,7 @@ from dbat.consts import (
     RoomFlag,
     Sector,
     Sex,
+    Song,
     WearFlag,
     WearSlot,
     ZoneFlag,
@@ -299,9 +299,9 @@ def unarmed(g: GameWorld, ch: Character) -> None:
 
 def conditions(g: GameWorld, ch: Character, hunger: int, thirst: int, drunk: int = 0) -> None:
     set_ = _game("char_set_conditions")
-    set_(g, ch, HUNGER, hunger)
-    set_(g, ch, THIRST, thirst)
-    set_(g, ch, DRUNK, drunk)
+    set_(g, ch, Condition.HUNGER, hunger)
+    set_(g, ch, Condition.THIRST, thirst)
+    set_(g, ch, Condition.DRUNK, drunk)
     ch.foodr = 0
 
 
@@ -555,9 +555,9 @@ def musician(g: GameWorld, att: Character, skill: int = 100, ocarina: obj_vnum =
         kit.carries_as(g, att, ocarina, "ocarina")
 
 
-def playing(g: GameWorld, att: Character, song: int) -> None:
+def playing(g: GameWorld, att: Character, song: Song) -> None:
     """... playing this song, a verse of which the pulse plays before the command."""
-    att.powerattack = song
+    att.song = song
     _game("handle_songs")(g)
 
 
@@ -643,7 +643,7 @@ def angler(g: GameWorld, att: Character, bait: int = 5, fresh: bool = True,
     return pole
 
 
-def fishing(g: GameWorld, att: Character, state: int, distance: int, accuracy: int = 50) -> None:
+def fishing(g: GameWorld, att: Character, state: FishState, distance: int, accuracy: int = 50) -> None:
     """... cast already, the fish so, and a pulse of fishing played."""
     from dbat.consts import PlayerFlag
 

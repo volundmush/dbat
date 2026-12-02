@@ -13,7 +13,7 @@ from typing import ClassVar
 
 from dbat.commands.base import Command
 from dbat.consts import (
-    BONUS_SOFT,
+    BonusTrait,
     MobFlag,
     PlayerFlag,
     WearSlot,
@@ -204,7 +204,7 @@ def _land(s: strike_shot) -> None:
     leg = limb = eq = 0  # hurt()'s first two arguments; dam_eq_loc(): 1 arms, 2 legs, 3 head, 4 body
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot == strike_spot.body:
-        if s.ch.bonuses[BONUS_SOFT]:
+        if s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         eq = 4
     elif spot == strike_spot.head:

@@ -14,11 +14,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.movement import handle_teleport
 from dbat.consts import (
-    BONUS_ARROGANT,
-    BONUS_DULL,
-    BONUS_HEALER,
-    BONUS_INSOMNIAC,
-    BONUS_SLOW,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -26,6 +21,7 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     Apply,
+    BonusTrait,
     ExtraFlag,
     FindFlag,
     MobFlag,
@@ -34,7 +30,6 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
     act_to,
-    aura_types,
 )
 from dbat.db.players.pfile import save_char
 from dbat.dg.messages import send_to_zone
@@ -238,7 +233,7 @@ class CmdParalyze(Command):
             prob -= 5
         cost = vict.current_power_level() // 6 + ch.maximum_ki() // 20
 
-        if vict.bonuses[BONUS_INSOMNIAC]:
+        if vict.has_bonus(BonusTrait.INSOMNIAC):
             ch.lose_ki(cost, 0)
             act_triple(
                 g,
@@ -530,13 +525,13 @@ class CmdFuture(Command):
             refusal = "You do not have enough ki.\r\n"
         elif ch.practice_points < 100:
             refusal = "You do not have enough PS to activate or pass on this ability.\r\n"
-        elif vict.real_abils.cha + 5 > 70 and vict.bonuses[BONUS_SLOW] > 0:
+        elif vict.real_abils.cha + 5 > 70 and vict.has_bonus(BonusTrait.SLOW):
             refusal = (
                 "You can't handle having your speed increased beyond 70.\r\n"
                 if self
                 else "They can't handle having their speed increased beyond 70.\r\n"
             )
-        elif vict.real_abils.intel + 2 > 70 and vict.bonuses[BONUS_DULL] > 0:
+        elif vict.real_abils.intel + 2 > 70 and vict.has_bonus(BonusTrait.DULL):
             refusal = (
                 "You can't handle having your intelligence increased beyond 70.\r\n"
                 if self
@@ -594,7 +589,7 @@ class CmdSuppress(Command):
         refusal = ""
         if ch.race is Race.ANDROID:
             refusal = "You are unable to suppress your powerlevel.\r\n"
-        elif ch.bonuses[BONUS_ARROGANT] > 0:
+        elif ch.has_bonus(BonusTrait.ARROGANT):
             refusal = "You are far too arrogant to hide your strength.\r\n"
         elif has_flag(ch, PlayerFlag.POWERUP):
             refusal = "You are currently powering up, can't suppress.\r\n"
@@ -1764,7 +1759,7 @@ class CmdHeal(Command):
         prob, perc = ch.skill_for_attempt(Skill.HEAL), rand_number(g, 0, 110)
         _, cost_divisor, heal_divisor = next(h for h in _HEALING if prob >= h[0])
         cost, heal = ch.maximum_ki() // cost_divisor, vict.effective_maximum_power_level() // heal_divisor
-        if ch.bonuses[BONUS_HEALER] > 0:
+        if ch.has_bonus(BonusTrait.HEALER):
             heal = int(heal + heal * 0.1)
         if heal < vict.effective_maximum_power_level():
             heal += heal // 100 * (ch.aff_abils.wis // 4)
@@ -1813,7 +1808,7 @@ class CmdHeal(Command):
             ch.wait = PULSE_2SEC
             return
 
-        if ch.bonuses[BONUS_HEALER] > 0:
+        if ch.has_bonus(BonusTrait.HEALER):
             heal = int(heal + heal * 0.25)
         if self:
             act_triple(
@@ -2309,7 +2304,7 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
             vict.effective_maximum_power_level() // 100 * (ch.aff_abils.wis // 4)
             + vict.effective_maximum_power_level() * 0.25
         )
-        if ch.bonuses[BONUS_HEALER] > 0:
+        if ch.has_bonus(BonusTrait.HEALER):
             roll = int(roll + roll * 0.1)
         vict.gain_health(roll, True)
         vict.send("Your wounds are bandaged by {}!\r\n", ch.display_name())
@@ -2437,13 +2432,13 @@ class CmdAura(Command):
         ch.lose_ki_percent(0.12, 0)
         ch.send(
             "A bright {} aura begins to burn around you as you provide light to the surrounding area!\r\n",
-            aura_types[ch.aura],
+            ch.aura.label,
         )
         act(
             g,
             str_format(
                 "@wA {} aura flashes up brightly around $n@w as they provide light to the area.@n",
-                aura_types[ch.aura],
+                ch.aura.label,
             ),
             True,
             ch,
