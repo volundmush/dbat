@@ -9,7 +9,9 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import ClassVar
 
+from dbat.commands.base import Command
 from dbat.consts import (
     BONUS_POWERHIT,
     BONUS_SOFT,
@@ -58,7 +60,17 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
-__all__ = ["ki_absorb", "ki_act", "ki_attack", "ki_outcome", "ki_refund", "ki_shot", "ki_spot", "perform_ki_attack"]
+__all__ = [
+    "KiAttack",
+    "ki_absorb",
+    "ki_act",
+    "ki_attack",
+    "ki_outcome",
+    "ki_refund",
+    "ki_shot",
+    "ki_spot",
+    "perform_ki_attack",
+]
 
 
 class ki_outcome(enum.Enum):
@@ -555,3 +567,12 @@ def perform_ki_attack(g: GameWorld, ch: Character, argument: str, attack: ki_att
         _at_victim(s)
     elif s.obj is not None:
         _at_object(s)
+
+
+class KiAttack(Command):
+    """A ki attack: what it does is perform_ki_attack() with its attack."""
+
+    attack: ClassVar[ki_attack]
+
+    def execute(self) -> None:
+        perform_ki_attack(self.g, self.ch, self.args, self.attack)

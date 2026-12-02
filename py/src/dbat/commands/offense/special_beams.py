@@ -4,30 +4,29 @@
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
-from dbat.commands.offense.ki_attack import ki_absorb, ki_attack, ki_outcome, ki_shot, perform_ki_attack
+from dbat.commands.base import Name
+from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_outcome, ki_shot
 from dbat.consts import (
     BONUS_FIREPRONE,
     BONUS_FIREPROOF,
+    POS_FIGHTING,
     PULSE_3SEC,
     AffFlag,
     act_to,
 )
-from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, obj_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
-__all__ = ["do_deathbeam", "do_honoo", "do_kousengan", "do_psyblast", "do_sbc"]
+__all__ = ["CmdDeathbeam", "CmdHonoo", "CmdKousengan", "CmdPsychic", "CmdSbc"]
 
 
 def honoo_flames(s: ki_shot, hitspot: int) -> int:
@@ -466,26 +465,31 @@ DEATHBEAM = ki_attack(
 )
 
 
-@ported("do_honoo")
-def do_honoo(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, HONOO)
+class CmdHonoo(KiAttack):
+    names = (Name("honoo", "hono"),)
+    min_position = POS_FIGHTING
+    attack = HONOO
 
 
-@ported("do_psyblast")
-def do_psyblast(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, PSYCHIC_BLAST)
+class CmdPsychic(KiAttack):
+    names = (Name("psychic", "psychi"),)
+    min_position = POS_FIGHTING
+    attack = PSYCHIC_BLAST
 
 
-@ported("do_sbc")
-def do_sbc(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, SPECIAL_BEAM_CANNON)
+class CmdSbc(KiAttack):
+    names = ("sbc",)
+    min_position = POS_FIGHTING
+    attack = SPECIAL_BEAM_CANNON
 
 
-@ported("do_kousengan")
-def do_kousengan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, KOUSENGAN)
+class CmdKousengan(KiAttack):
+    names = ("kousengan",)
+    min_position = POS_FIGHTING
+    attack = KOUSENGAN
 
 
-@ported("do_deathbeam")
-def do_deathbeam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, DEATHBEAM)
+class CmdDeathbeam(KiAttack):
+    names = (Name("deathbeam", "deathbea"),)
+    min_position = POS_FIGHTING
+    attack = DEATHBEAM

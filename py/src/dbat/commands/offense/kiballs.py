@@ -6,20 +6,21 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import ClassVar
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
     EXPLOSION_HIT,
     EXPLOSION_VANISH,
+    AreaAttack,
     area_attack,
     area_fair_game,
     area_knockdown,
-    perform_area_attack,
 )
-from dbat.commands.offense.ki_attack import charge_share, ki_absorb, ki_attack, ki_shot, perform_ki_attack
+from dbat.commands.offense.ki_attack import KiAttack, charge_share, ki_absorb, ki_attack, ki_shot
 from dbat.consts import (
+    POS_FIGHTING,
     AffFlag,
     FindFlag,
     act_to,
@@ -41,14 +42,15 @@ from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = [
-    "do_blessedhammer",
-    "do_crusher",
-    "do_deathball",
-    "do_genki",
-    "do_geno",
-    "do_hellspear",
-    "do_kiball",
-    "do_spiritball",
+    "ChargedBall",
+    "CmdBlessedhammer",
+    "CmdCrusher",
+    "CmdDeathball",
+    "CmdGenkidama",
+    "CmdGenocide",
+    "CmdHellspear",
+    "CmdKiball",
+    "CmdSpiritball",
 ]
 
 
@@ -608,24 +610,38 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     ch.improve_skill(b.skill, 2)
 
 
-@ported("do_geno")
-def do_geno(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    form_charged_ball(g, ch, argument, GENOCIDE)
+class ChargedBall(Command):
+    """A ball of ki charged over the user's head before it's thrown: form_charged_ball() with its ball."""
+
+    attack: ClassVar[charged_ball]
+
+    def execute(self) -> None:
+        form_charged_ball(self.g, self.ch, self.args, self.attack)
 
 
-@ported("do_genki")
-def do_genki(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    form_charged_ball(g, ch, argument, GENKIDAMA)
+class CmdGenocide(ChargedBall):
+    names = (Name("genocide", "genocid"),)
+    min_position = POS_FIGHTING
+    attack = GENOCIDE
 
 
-@ported("do_spiritball")
-def do_spiritball(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, SPIRITBALL)
+class CmdGenkidama(ChargedBall):
+    names = (Name("genkidama", "genkidam"),)
+    priority = 20
+    min_position = POS_FIGHTING
+    attack = GENKIDAMA
 
 
-@ported("do_deathball")
-def do_deathball(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, DEATHBALL)
+class CmdSpiritball(KiAttack):
+    names = ("spiritball",)
+    min_position = POS_FIGHTING
+    attack = SPIRITBALL
+
+
+class CmdDeathball(KiAttack):
+    names = (Name("deathball", "deathbal"),)
+    min_position = POS_FIGHTING
+    attack = DEATHBALL
 
 
 HELL_SPEAR = area_attack(
@@ -654,21 +670,25 @@ HELL_SPEAR = area_attack(
 )
 
 
-@ported("do_hellspear")
-def do_hellspear(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_area_attack(g, ch, argument, HELL_SPEAR)
+class CmdHellspear(AreaAttack):
+    names = (Name("hellspear", "hellspea"),)
+    min_position = POS_FIGHTING
+    attack = HELL_SPEAR
 
 
-@ported("do_crusher")
-def do_crusher(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, CRUSHER)
+class CmdCrusher(KiAttack):
+    names = (Name("crusher", "crushe"),)
+    min_position = POS_FIGHTING
+    attack = CRUSHER
 
 
-@ported("do_blessedhammer")
-def do_blessedhammer(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, BLESSED_HAMMER)
+class CmdBlessedhammer(KiAttack):
+    names = (Name("blessedhammer", "bham"),)
+    min_position = POS_FIGHTING
+    attack = BLESSED_HAMMER
 
 
-@ported("do_kiball")
-def do_kiball(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, KIBALL)
+class CmdKiball(KiAttack):
+    names = (Name("kiball", "kibal"),)
+    min_position = POS_FIGHTING
+    attack = KIBALL

@@ -10,7 +10,9 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import ClassVar
 
+from dbat.commands.base import Command
 from dbat.commands.offense.ki_attack import charge_share
 from dbat.consts import POS_SLEEPING, POS_STANDING, AffFlag, MobFlag, RoomFlag, act_to
 from dbat.entities import Character
@@ -30,6 +32,7 @@ __all__ = [
     "EXPLOSION_ESCAPE",
     "EXPLOSION_HIT",
     "EXPLOSION_VANISH",
+    "AreaAttack",
     "area_attack",
     "area_fair_game",
     "area_fair_game_no_group",
@@ -257,3 +260,12 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
     ch.improve_skill(attack.skill, 0)
     if attack.cooldown_last:
         handle_cooldown(g, ch, attack.cooldown_last)
+
+
+class AreaAttack(Command):
+    """An attack on everyone fair game in the room: perform_area_attack() with its attack."""
+
+    attack: ClassVar[area_attack]
+
+    def execute(self) -> None:
+        perform_area_attack(self.g, self.ch, self.args, self.attack)

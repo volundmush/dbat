@@ -6,34 +6,34 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
-from dbat.commands.command import acmd, ported
-from dbat.commands.offense.ki_attack import ki_act, ki_attack, ki_outcome, ki_shot, perform_ki_attack
+from dbat.commands.base import Name
+from dbat.commands.command import acmd
+from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_outcome, ki_shot
 from dbat.consts import (
     BONUS_FIREPRONE,
     BONUS_FIREPROOF,
     BONUS_SOFT,
     DTYPE_HEAD,
+    POS_FIGHTING,
     WEAR_WIELD1,
     AffFlag,
     ExtraFlag,
     PrefFlag,
     act_to,
 )
-from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, obj_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, hurt
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
-__all__ = ["do_ddslash", "do_kienzan", "do_pslash", "do_tslash", "do_zen"]
+__all__ = ["CmdDarkness", "CmdKienzan", "CmdPhoenix", "CmdTwinslash", "CmdZen"]
 
 
 def slay(s: ki_shot) -> None:
@@ -730,26 +730,32 @@ ZEN = ki_attack(
 )
 
 
-@ported("do_tslash")
-def do_tslash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, TWIN_SLASH)
+class CmdTwinslash(KiAttack):
+    names = (Name("twinslash", "twins"),)
+    min_position = POS_FIGHTING
+    attack = TWIN_SLASH
 
 
-@ported("do_pslash")
-def do_pslash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, PHOENIX_SLASH)
+class CmdPhoenix(KiAttack):
+    names = (Name("phoenix", "phoeni"),)
+    min_position = POS_FIGHTING
+    attack = PHOENIX_SLASH
 
 
-@ported("do_ddslash")
-def do_ddslash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, DARKNESS_DRAGON_SLASH)
+class CmdDarkness(KiAttack):
+    names = (Name("darkness", "darknes"),)
+    min_position = POS_FIGHTING
+    attack = DARKNESS_DRAGON_SLASH
 
 
-@ported("do_kienzan")
-def do_kienzan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, KIENZAN)
+class CmdKienzan(KiAttack):
+    names = (Name("kienzan", "kienza"),)
+    min_position = POS_FIGHTING
+    attack = KIENZAN
 
 
-@ported("do_zen")
-def do_zen(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, ZEN)
+class CmdZen(KiAttack):
+    names = (Name("zen", "ze"),)
+    priority = 20
+    min_position = POS_FIGHTING
+    attack = ZEN

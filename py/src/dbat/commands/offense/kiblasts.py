@@ -4,44 +4,43 @@
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
     EXPLOSION_HIT,
     EXPLOSION_VANISH,
+    AreaAttack,
     area_attack,
     area_fair_game_no_group,
     area_fair_game_ungrouped,
     area_knockdown,
     area_shot,
-    perform_area_attack,
 )
 from dbat.commands.offense.ki_attack import (
+    KiAttack,
     ki_absorb,
     ki_attack,
     ki_outcome,
     ki_refund,
     ki_shot,
     ki_spot,
-    perform_ki_attack,
 )
 from dbat.consts import (
+    POS_FIGHTING,
+    POS_STANDING,
     AffFlag,
     act_to,
 )
-from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
-__all__ = ["do_baku", "do_balefire", "do_bigbang", "do_eraser", "do_hellflash", "do_kiblast", "do_shogekiha"]
+__all__ = ["CmdBakuhatsuha", "CmdBalefire", "CmdBigbang", "CmdEraser", "CmdHellflash", "CmdKiblast", "CmdShogekiha"]
 
 
 HEAD_TWICE = (ki_spot.body, ki_spot.head, ki_spot.head, ki_spot.arm, ki_spot.leg, ki_spot.body)
@@ -668,24 +667,28 @@ KIBLAST = ki_attack(
 )
 
 
-@ported("do_eraser")
-def do_eraser(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, ERASER)
+class CmdEraser(KiAttack):
+    names = (Name("eraser", "eras"),)
+    min_position = POS_FIGHTING
+    attack = ERASER
 
 
-@ported("do_bigbang")
-def do_bigbang(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, BIG_BANG)
+class CmdBigbang(KiAttack):
+    names = (Name("bigbang", "bigban"),)
+    min_position = POS_FIGHTING
+    attack = BIG_BANG
 
 
-@ported("do_balefire")
-def do_balefire(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, BALEFIRE)
+class CmdBalefire(KiAttack):
+    names = (Name("balefire", "balef"),)
+    min_position = POS_FIGHTING
+    attack = BALEFIRE
 
 
-@ported("do_hellflash")
-def do_hellflash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, HELL_FLASH)
+class CmdHellflash(KiAttack):
+    names = (Name("hellflash", "hellflas"),)
+    min_position = POS_FIGHTING
+    attack = HELL_FLASH
 
 
 def bakuhatsuha_damage(s: area_shot) -> None:
@@ -731,16 +734,20 @@ BAKUHATSUHA = area_attack(
 )
 
 
-@ported("do_baku")
-def do_baku(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_area_attack(g, ch, argument, BAKUHATSUHA)
+class CmdBakuhatsuha(AreaAttack):
+    names = (Name("bakuhatsuha", "baku"),)
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = BAKUHATSUHA
 
 
-@ported("do_shogekiha")
-def do_shogekiha(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, SHOGEKIHA)
+class CmdShogekiha(KiAttack):
+    names = (Name("shogekiha", "shog"),)
+    min_position = POS_STANDING
+    attack = SHOGEKIHA
 
 
-@ported("do_kiblast")
-def do_kiblast(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, KIBLAST)
+class CmdKiblast(KiAttack):
+    names = (Name("kiblast", "kiblas"),)
+    min_position = POS_FIGHTING
+    attack = KIBLAST

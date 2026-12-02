@@ -4,10 +4,9 @@
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
-from dbat.commands.offense.ki_attack import ki_attack, ki_shot, perform_ki_attack
-from dbat.commands.offense.strike import perform_strike, strike_attack, strike_needs, strike_shot
+from dbat.commands.base import Command, Name
+from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
+from dbat.commands.offense.strike import Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
     BONUS_SOFT,
     POS_FIGHTING,
@@ -68,7 +67,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
-__all__ = ["do_bite", "do_heeldrop", "do_rogafufuken", "do_slam", "do_tailwhip"]
+__all__ = ["CmdBite", "CmdHeeldrop", "CmdRogafufuken", "CmdSlam", "CmdTailwhip"]
 
 
 def heeldrop_cooldown(s: strike_shot) -> int:
@@ -716,62 +715,71 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
     ch.pay_points(0, stcost)
 
 
-@ported("do_rogafufuken")
-def do_rogafufuken(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, ROGAFUFUKEN)
+class CmdRogafufuken(KiAttack):
+    names = (Name("rogafufuken", "rogafu"),)
+    min_position = POS_FIGHTING
+    attack = ROGAFUFUKEN
 
 
-@ported("do_heeldrop")
-def do_heeldrop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, HEELDROP)
+class CmdHeeldrop(Strike):
+    names = (Name("heeldrop", "heeldr"),)
+    min_position = POS_FIGHTING
+    attack = HEELDROP
 
 
-@ported("do_bite")
-def do_bite(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    stcost = 20 + (ch.effective_maximum_power_level() // 500)
-    arg, _ = take_arg(argument)
-    vict = None
-    obj = None
-    if not ch.is_npc() and (ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)):
-        ch.send("You don't want to put that in your mouth, you don't know where it has been!\r\n")
-        return
-    if not ch.can_bear_gravity():
-        return
-    if (not arg) and not ch.fighting:
-        return
-    if not ch.has_points_for(0, ch.effective_maximum_power_level() // 200):
-        return
-    skill = ch.skill_for_attempt(Skill.PUNCH)
-    if skill <= 0:
-        skill = 60
-    # whoever is named, or else whoever ch is fighting here, or else something here
-    if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
-        foe = ch.fighting
-        if foe is not None and foe.in_room == ch.in_room:
-            vict = foe
-        elif (
-            obj := get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
-        ) is None:
+class CmdBite(Command):
+    names = (Name("bite", "bit"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        stcost = 20 + (ch.effective_maximum_power_level() // 500)
+        arg, _ = take_arg(argument)
+        vict = None
+        obj = None
+        if not ch.is_npc() and (ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)):
+            ch.send("You don't want to put that in your mouth, you don't know where it has been!\r\n")
             return
-    handle_cooldown(g, ch, 4)
-    if vict:
-        bite_victim(g, ch, vict, skill, stcost)
-        return
-    if not ch.can_kill(None, obj, 0):
-        return
-    dmg = ch.current_power_level() // 10000 + ch.aff_abils.str
-    act(
-        g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
-    )  # quirk: the biter isn't told
-    hurt(g, 0, 0, ch, None, obj, dmg, 0)
-    ch.pay_points(0, stcost)
+        if not ch.can_bear_gravity():
+            return
+        if (not arg) and not ch.fighting:
+            return
+        if not ch.has_points_for(0, ch.effective_maximum_power_level() // 200):
+            return
+        skill = ch.skill_for_attempt(Skill.PUNCH)
+        if skill <= 0:
+            skill = 60
+        # whoever is named, or else whoever ch is fighting here, or else something here
+        if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
+            foe = ch.fighting
+            if foe is not None and foe.in_room == ch.in_room:
+                vict = foe
+            elif (
+                obj := get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+            ) is None:
+                return
+        handle_cooldown(g, ch, 4)
+        if vict:
+            bite_victim(g, ch, vict, skill, stcost)
+            return
+        if not ch.can_kill(None, obj, 0):
+            return
+        dmg = ch.current_power_level() // 10000 + ch.aff_abils.str
+        act(
+            g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
+        )  # quirk: the biter isn't told
+        hurt(g, 0, 0, ch, None, obj, dmg, 0)
+        ch.pay_points(0, stcost)
 
 
-@ported("do_slam")
-def do_slam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, SLAM)
+class CmdSlam(Strike):
+    names = (Name("slam", "sla"),)
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = SLAM
 
 
-@ported("do_tailwhip")
-def do_tailwhip(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, TAILWHIP)
+class CmdTailwhip(Strike):
+    names = (Name("tailwhip", "tailw"),)
+    min_position = POS_FIGHTING
+    attack = TAILWHIP

@@ -9,7 +9,9 @@ from __future__ import annotations
 import enum
 from collections.abc import Callable
 from dataclasses import dataclass, field
+from typing import ClassVar
 
+from dbat.commands.base import Command
 from dbat.consts import (
     BONUS_SOFT,
     WEAR_WIELD1,
@@ -50,7 +52,15 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
-__all__ = ["LEG_THEN_ARM", "perform_strike", "strike_attack", "strike_needs", "strike_shot", "strike_spot"]
+__all__ = [
+    "LEG_THEN_ARM",
+    "Strike",
+    "perform_strike",
+    "strike_attack",
+    "strike_needs",
+    "strike_shot",
+    "strike_spot",
+]
 
 
 class strike_spot(enum.Enum):
@@ -347,3 +357,12 @@ def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_at
         _at_victim(s)
     elif s.obj is not None:
         _at_object(s)
+
+
+class Strike(Command):
+    """A punch, kick or other blow: what it does is perform_strike() with its attack."""
+
+    attack: ClassVar[strike_attack]
+
+    def execute(self) -> None:
+        perform_strike(self.g, self.ch, self.args, self.attack)

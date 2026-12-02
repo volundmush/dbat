@@ -5,35 +5,40 @@
 from __future__ import annotations
 
 from dbat.commands.act_movement import do_simple_move
-from dbat.commands.base import Match
-from dbat.commands.command import ported
-from dbat.commands.offense.ki_attack import ki_absorb, ki_attack, ki_outcome, ki_refund, ki_shot, perform_ki_attack
+from dbat.commands.base import Name
+from dbat.commands.offense.ki_attack import (
+    KiAttack,
+    ki_absorb,
+    ki_attack,
+    ki_outcome,
+    ki_refund,
+    ki_shot,
+)
 from dbat.consts import (
     NUM_OF_DIRS,
+    POS_FIGHTING,
     PULSE_2SEC,
     PULSE_3SEC,
     AffFlag,
     act_to,
 )
-from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld
 from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = [
-    "do_beam",
-    "do_dodonpa",
-    "do_dualbeam",
-    "do_final",
-    "do_galikgun",
-    "do_kamehameha",
-    "do_masenko",
-    "do_tribeam",
+    "CmdBeam",
+    "CmdDodonpa",
+    "CmdDualbeam",
+    "CmdFinalflash",
+    "CmdGalikgun",
+    "CmdKamehameha",
+    "CmdMasenko",
+    "CmdTribeam",
 ]
 
 
@@ -713,41 +718,51 @@ BEAM = ki_attack(
 )
 
 
-@ported("do_galikgun")
-def do_galikgun(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, GALIKGUN)
+class CmdGalikgun(KiAttack):
+    names = (Name("galikgun", "galik"),)
+    min_position = POS_FIGHTING
+    attack = GALIKGUN
 
 
-@ported("do_final")
-def do_final(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, FINAL_FLASH)
+class CmdFinalflash(KiAttack):
+    names = ("finalflash",)
+    min_position = POS_FIGHTING
+    attack = FINAL_FLASH
 
 
-@ported("do_tribeam")
-def do_tribeam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, TRIBEAM)
+class CmdTribeam(KiAttack):
+    names = (Name("tribeam", "tribe"),)
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = TRIBEAM
 
 
-@ported("do_dualbeam")
-def do_dualbeam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, DUALBEAM)
+class CmdDualbeam(KiAttack):
+    names = (Name("dualbeam", "dualbea"),)
+    min_position = POS_FIGHTING
+    attack = DUALBEAM
 
 
-@ported("do_dodonpa")
-def do_dodonpa(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, DODONPA)
+class CmdDodonpa(KiAttack):
+    names = (Name("dodonpa", "dodon"),)
+    min_position = POS_FIGHTING
+    attack = DODONPA
 
 
-@ported("do_masenko")
-def do_masenko(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, MASENKO)
+class CmdMasenko(KiAttack):
+    names = (Name("masenko", "masenk"),)
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = MASENKO
 
 
-@ported("do_kamehameha")
-def do_kamehameha(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, KAMEHAMEHA)
+class CmdKamehameha(KiAttack):
+    names = (Name("kamehameha", "kame"),)
+    min_position = POS_FIGHTING
+    attack = KAMEHAMEHA
 
 
-@ported("do_beam")
-def do_beam(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, BEAM)
+class CmdBeam(KiAttack):
+    names = (Name("beam", "bea"),)
+    min_position = POS_FIGHTING
+    attack = BEAM

@@ -24,23 +24,22 @@ PRIORITY: dict[str, int] = {
     "northwest": 100, "nw": 100, "northeast": 100, "ne": 100, "southeast": 100, "se": 100, "southwest": 100, "sw":
     100, "inside": 100, "outside": 100,
     "cancel": 30, "radar": 30, "refuel": 30,
-    "combine": 20, "compare": 20, "gain": 20, "genkidama": 20, "group": 20, "hindex": 20, "snet": 20, "teach": 20,
-    "tell": 20, "wield": 20, "wiznet": 20, ";": 20, "zanzoken": 20, "zen": 20,
+    "combine": 20, "compare": 20, "gain": 20, "group": 20, "hindex": 20, "snet": 20, "teach": 20, "tell": 20,
+    "wield": 20, "wiznet": 20, ";": 20, "zanzoken": 20,
     "nomusic": 15,
-    "absorb": 10, "at": 10, "aedit": 10, "afk": 10, "attack": 10, "auction": 10, "autogold": 10, "autoloot": 10,
-    "autosplit": 10, "bakuhatsuha": 10, "break": 10, "brief": 10, "build": 10, "buildwalk": 10, "carry": 10,
-    "carve": 10, "cedit": 10, "close": 10, "clsolc": 10, "compact": 10, "create": 10, "date": 10, "fill": 10,
-    "gedit": 10, "glist": 10, "goto": 10, "grab": 10, "headbutt": 10, "heal": 10, "health": 10, "hedit": 10, "hide":
-    10, "hints": 10, "hold": 10, "holylight": 10, "hsedit": 10, "ihealth": 10, "instant": 10, "instruct": 10,
-    "light": 10, "links": 10, "lkeep": 10, "lock": 10, "majinize": 10, "masenko": 10, "medit": 10, "meditate": 10,
-    "mlist": 10, "nocompress": 10, "noeq": 10, "nolin": 10, "noooc": 10, "nogive": 10, "nograts": 10, "nohassle":
-    10, "nomail": 10, "nonewbie": 10, "noparry": 10, "norepeat": 10, "noshout": 10, "nosummon": 10, "notell": 10,
-    "nowiz": 10, "open": 10, "olc": 10, "olist": 10, "oedit": 10, "pack": 10, "pick": 10, "poofin": 10, "poofout":
-    10, "pose": 10, "pour": 10, "program": 10, "recall": 10, "recharge": 10, "renzokou": 10, "redit": 10, "rlist":
-    10, "roomflags": 10, "say": 10, "'": 10, "sell": 10, "sedit": 10, "slam": 10, "slist": 10, "slowns": 10,
-    "sneak": 10, "spiral": 10, "stand": 10, "teleport": 10, "test": 10, "title": 10, "trackthru": 10, "train": 10,
-    "tribeam": 10, "trigedit": 10, "tsuihidan": 10, "unlock": 10, "uptime": 10, "value": 10, "vieworder": 10,
-    "whohide": 10, "zedit": 10, "zlist": 10, "tlist": 10, "masound": 10, "mforce": 10, "mremember": 10,
+    "absorb": 10, "at": 10, "aedit": 10, "afk": 10, "auction": 10, "autogold": 10, "autoloot": 10, "autosplit": 10,
+    "break": 10, "brief": 10, "build": 10, "buildwalk": 10, "carry": 10, "carve": 10, "cedit": 10, "close": 10,
+    "clsolc": 10, "compact": 10, "create": 10, "date": 10, "fill": 10, "gedit": 10, "glist": 10, "goto": 10, "grab":
+    10, "headbutt": 10, "heal": 10, "health": 10, "hedit": 10, "hide": 10, "hints": 10, "hold": 10, "holylight": 10,
+    "hsedit": 10, "ihealth": 10, "instant": 10, "instruct": 10, "light": 10, "links": 10, "lkeep": 10, "lock": 10,
+    "majinize": 10, "medit": 10, "meditate": 10, "mlist": 10, "nocompress": 10, "noeq": 10, "nolin": 10, "noooc":
+    10, "nogive": 10, "nograts": 10, "nohassle": 10, "nomail": 10, "nonewbie": 10, "noparry": 10, "norepeat": 10,
+    "noshout": 10, "nosummon": 10, "notell": 10, "nowiz": 10, "open": 10, "olc": 10, "olist": 10, "oedit": 10,
+    "pack": 10, "pick": 10, "poofin": 10, "poofout": 10, "pose": 10, "pour": 10, "program": 10, "recall": 10,
+    "recharge": 10, "redit": 10, "rlist": 10, "roomflags": 10, "say": 10, "'": 10, "sell": 10, "sedit": 10, "slist":
+    10, "slowns": 10, "sneak": 10, "spiral": 10, "stand": 10, "teleport": 10, "test": 10, "title": 10, "trackthru":
+    10, "train": 10, "trigedit": 10, "unlock": 10, "uptime": 10, "value": 10, "vieworder": 10, "whohide": 10,
+    "zedit": 10, "zlist": 10, "tlist": 10, "masound": 10, "mforce": 10, "mremember": 10,
 }
 # fmt: on
 

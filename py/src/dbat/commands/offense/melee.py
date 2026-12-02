@@ -2,24 +2,22 @@
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
-from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_attack, strike_needs, strike_shot
+from dbat.commands.base import Name
+from dbat.commands.offense.strike import LEG_THEN_ARM, Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
+    POS_FIGHTING,
     POS_STANDING,
     AffFlag,
 )
-from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld
 from dbat.systems.combat import handle_knockdown
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
-__all__ = ["do_elbow", "do_kick", "do_knee", "do_punch", "do_roundhouse", "do_uppercut"]
+__all__ = ["CmdElbow", "CmdKick", "CmdKnee", "CmdPunch", "CmdRoundhouse", "CmdUppercut"]
 
 
 def uppercut_cooldown(s: strike_shot) -> int:
@@ -517,31 +515,37 @@ PUNCH = strike_attack(
 )
 
 
-@ported("do_uppercut")
-def do_uppercut(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, UPPERCUT)
+class CmdUppercut(Strike):
+    names = (Name("uppercut", "upperc"),)
+    min_position = POS_FIGHTING
+    attack = UPPERCUT
 
 
-@ported("do_roundhouse")
-def do_roundhouse(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, ROUNDHOUSE)
+class CmdRoundhouse(Strike):
+    names = (Name("roundhouse", "roundhou"),)
+    min_position = POS_FIGHTING
+    attack = ROUNDHOUSE
 
 
-@ported("do_elbow")
-def do_elbow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, ELBOW)
+class CmdElbow(Strike):
+    names = (Name("elbow", "elb"),)
+    min_position = POS_FIGHTING
+    attack = ELBOW
 
 
-@ported("do_kick")
-def do_kick(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, KICK)
+class CmdKick(Strike):
+    names = (Name("kick", "kic"),)
+    min_position = POS_FIGHTING
+    attack = KICK
 
 
-@ported("do_knee")
-def do_knee(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, KNEE)
+class CmdKnee(Strike):
+    names = (Name("knee", "kne"),)
+    min_position = POS_FIGHTING
+    attack = KNEE
 
 
-@ported("do_punch")
-def do_punch(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, PUNCH)
+class CmdPunch(Strike):
+    names = (Name("punch", "punc"),)
+    min_position = POS_FIGHTING
+    attack = PUNCH

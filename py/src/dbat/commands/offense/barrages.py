@@ -4,17 +4,24 @@
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Name
 from dbat.commands.offense.area import (
+    AreaAttack,
     area_attack,
     area_fair_game,
     area_fair_game_ungrouped,
     area_shot,
-    perform_area_attack,
 )
-from dbat.commands.offense.ki_attack import ki_absorb, ki_act, ki_attack, ki_outcome, ki_shot, perform_ki_attack
+from dbat.commands.offense.ki_attack import (
+    KiAttack,
+    ki_absorb,
+    ki_act,
+    ki_attack,
+    ki_outcome,
+    ki_shot,
+)
 from dbat.consts import (
+    POS_FIGHTING,
     AffFlag,
     RoomFlag,
     act_to,
@@ -31,7 +38,7 @@ from dbat.systems.techniques import tech_impact_scenery
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
-__all__ = ["do_kakusanha", "do_pbarrage", "do_renzo", "do_scatter", "do_tsuihidan"]
+__all__ = ["CmdBarrage", "CmdKakusanha", "CmdRenzokou", "CmdScatter", "CmdTsuihidan"]
 
 
 def psychic_barrage_mind(s: ki_shot) -> None:
@@ -451,14 +458,16 @@ TSUIHIDAN = ki_attack(
 )
 
 
-@ported("do_pbarrage")
-def do_pbarrage(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, PSYCHIC_BARRAGE)
+class CmdBarrage(KiAttack):
+    names = ("barrage",)
+    min_position = POS_FIGHTING
+    attack = PSYCHIC_BARRAGE
 
 
-@ported("do_scatter")
-def do_scatter(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, SCATTER_SHOT)
+class CmdScatter(KiAttack):
+    names = (Name("scatter", "scatte"),)
+    min_position = POS_FIGHTING
+    attack = SCATTER_SHOT
 
 
 def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
@@ -543,16 +552,21 @@ KAKUSANHA = area_attack(
 )
 
 
-@ported("do_kakusanha")
-def do_kakusanha(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_area_attack(g, ch, argument, KAKUSANHA)
+class CmdKakusanha(AreaAttack):
+    names = (Name("kakusanha", "kakusan"),)
+    min_position = POS_FIGHTING
+    attack = KAKUSANHA
 
 
-@ported("do_renzo")
-def do_renzo(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, RENZOKOU)
+class CmdRenzokou(KiAttack):
+    names = (Name("renzokou", "renzo"),)
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = RENZOKOU
 
 
-@ported("do_tsuihidan")
-def do_tsuihidan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, TSUIHIDAN)
+class CmdTsuihidan(KiAttack):
+    names = (Name("tsuihidan", "tsuihida"),)
+    priority = 10
+    min_position = POS_FIGHTING
+    attack = TSUIHIDAN
