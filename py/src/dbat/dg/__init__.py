@@ -1,1 +1,4 @@
-"""DG Scripts, as libs/dbat/src/dg: the trigger scripts' compiler (expr, program) so far; the engine is P4."""
+"""DG Scripts, as libs/dbat/src/dg (PYTHON_PORT.md §4.5, §8.9): triggers and their prototypes (triggers), what runs
+them on mobs, objects and rooms (owners, scripts), the language (program, expressions, variables, fields,
+interpreter, language, commands), what the game tells them (events, dispatch), waits (scheduler), UIDs and lookups
+(uids), and the immortals' and builders' commands (wizard, olc)."""

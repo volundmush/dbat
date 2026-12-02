@@ -1,4 +1,5 @@
-"""Finding entities by id, and handing out ids, as libs/dbat/src/dg/dg_lookup.cpp: so far what loading uses."""
+"""Registering entities by id, and handing out ids, as libs/dbat/src/dg/dg_lookup.cpp. (Finding things by UID and by
+name, which needs the entities, is dbat.dg.uids.)"""
 
 from __future__ import annotations
 

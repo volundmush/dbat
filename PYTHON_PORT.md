@@ -603,6 +603,9 @@ and optimised freely.
   rather than decoded from the range. Scripts that do arithmetic on UIDs or
   depend on the ranges need checking. The migration tool can scan the
   triggers and list any that do.
+  - `[DECIDED]` 2026-12-01 (§8.9): a UID now says its kind (`}C305`,
+    `}O1300005`, `}R300`), the ranges still standing behind it; `%x.id%`
+    stays the bare number.
 - **Verification.** Golden fixtures from the C++ engine: run each trigger's
   expansions and expressions (`%actor.name%`, `%random%` excepted, math,
   string functions) against a fixed world, and record the results. The Python
@@ -1566,8 +1569,7 @@ proto = g.mob_prototypes.find(vnum); mob = proto.spawn()
     setters with logic are methods; a plain field (`ch.gold = v`) gets one by
     becoming a property, which changes no caller. Inventory, Equipment and
     `leave()` are where moves and holdings change.
-  - **The DG `}R300` ID format** waits for its own plan: `.uid` (Character,
-    Object, Room) is the one place it changes.
+  - **The DG `}R300` ID format** waited for its own plan: done in §8.9.
 - **Prototypes:** `ObjectTemplate` (what an object file stores and oedit
   edits) is the base of `ObjectPrototype` (with the C++'s `obj_index` count
   and special folded in) and `Object` (what a live one has: location, id,
@@ -1630,6 +1632,126 @@ proto = g.mob_prototypes.find(vnum); mob = proto.spawn()
   `tools/e6_accessors.py`. pyright found the rest; what it can't see (a
   name imported only for the checker but used at run time, a table keyed by
   exact type such as `flags._FIELDS`) was looked for by hand.
+
+### 8.9 DG Scripts, Pythonic (`[DECIDED]`, 2026-12-01)
+
+`dbat.dg` keeps the script language byte for byte, but its Python no longer
+has the C++'s shape: §8.8's philosophy applied to the script engine.
+
+```python
+from dbat.dg import events
+
+events.greet(actor, direction)              # was greet_mtrigger(g, actor, dir)
+if not events.drop(obj, actor, to_floor=True): return
+mob.scripts.attach(g.trigger_prototypes.find(vnum).spawn())
+actor.script_field("gold", "", reader)      # what %actor.gold% reads
+g.scheduler.schedule(g, func, data, pulses)
+```
+
+- **Modules named for what they are:** `program.py` (lexing, parsing),
+  `interpreter.py`, `expressions.py`, `variables.py`, `fields/`,
+  `triggers.py`, `owners.py`, `scripts.py`, `dispatch.py`, `events.py`,
+  `scheduler.py`, `commands/`, `uids.py`, `olc.py`, `wizard.py`. Classes are
+  CapWords (`Program`, `Line`, `RunState`, `Frame`, `Variables`,
+  `Trigger`), from a table the user reviewed (`tools/g_renames.py`). The
+  linked lists are lists: an owner's triggers, a mob's memory.
+  - Quirk kept: a trigger taken off mid-walk is followed by the successor it
+    had (`Trigger.removed_next`), as the C++'s frozen `next` pointer was.
+- **Owners:** Character, Object (through `ObjectTemplate`) and Room each
+  inherit a ScriptOwner mixin (`owners.py`: `CharacterOwner`, `ObjectOwner`,
+  `RoomOwner`), which answers what differed by kind: how it finds things, its
+  room, its log line, its UID. The `isinstance` branches on the owner are
+  gone. `owner.scripts` is a view (`scripts.Scripts`, as §8.8's components
+  are): `triggers()`, `attach()`, `detach()`, `extract()`,
+  `assign_from_prototype()`. They replace `assign_triggers()`,
+  `add_trigger()`, `remove_trigger()`, `dg_ensure_script()`,
+  `copy_proto_script()` and `extract_script()`.
+- **Triggers:** `TriggerTemplate` is the base of `TriggerPrototype` (what the
+  world files define, in `world.trigger_prototypes`, with its live count and
+  `spawn()`) and `Trigger` (an attached instance: its run, variables and wait;
+  `.prototype`, `vnum()`). `trig_index`, `find_trigger()`, `read_trigger()`
+  and `trig_data_copy()` are gone. Quirk kept: trigedit's copy of a prototype
+  to its instances (`TriggerPrototype.instances_of`).
+- **Commands, one implementation each** (`commands/`, by theme: messages,
+  loading, moving, acting, world, tables), run against a `Runner` per kind
+  (`MobRunner`, `ObjectRunner`, `RoomRunner`) that holds the per-kind
+  differences: the log line, the room, how targets are found, where echoes
+  go. Merged for every kind: zoneecho, recho, door, damage, load, purge; for
+  objects and rooms: echo, asound, send, echoaround, force, teleport, at (the
+  mob keeps its own, which check charm). The language's names (`msend`,
+  `osend`, `wsend`) are unchanged.
+  - Fixed (the user's decision): `oload`/`wload mob <vnum> <room>` always
+    failed, as in the C++ (the room argument kept a leading space). No real
+    trigger used it.
+- **Events:** the game calls `dbat.dg.events`, one function per event
+  (`greet`, `command`, `speech`, `drop`, `give`, `cast`, `leave`, `load`,
+  `timer` ...), taking no `g`; each fires the mobs, objects and rooms it
+  concerns, in the order the game always has. `dispatch.py` has the
+  per-kind dispatchers (`mob_greet`, `object_drop`, `room_enter` ...) that
+  the events and the scripts harness call.
+  - Arrival stays several events (`entry`, `enter`, `entry_remembered`,
+    `greet`, `greet_remembered`), because the call sites differ, and those
+    differences are kept: portal arrivals skip the room's enter and the
+    mobs' greet; login and spells run `greet_remembered` even after a
+    refused greet; wizard and script teleports fire only the room's enter.
+- **Fields are a method of the entity** (the user's idea):
+  `entity.script_field(name, arg, reader)`, the same on Character, Object
+  and Room. Each class has its table, `SCRIPT_FIELDS` (a `FieldTable`),
+  filled in `fields/character.py`, `object.py` and `room.py`, so the entity
+  modules import nothing from DG: a plain field is one line
+  (`fields.path("alias", "name")`), the rest small functions
+  (`@fields("align")`). What a table hasn't is the kind's fallback: its
+  global variables, the object's "any other field starting with e" quirk,
+  the void room (whose fields are the game's globals). A test checks each
+  table against the C++'s field list and every path.
+  - `reader` (the reading script's owner, trigger and type) wasn't in the
+    plan: `canbeseen`, `global` and the error logs need who asks.
+  - Not done: a field given an argument (`%actor.gold(10)%`) still assigns
+    the attribute; it moves to the entity's setters once they exist (§8.8,
+    client updates).
+- **Variables:** `Variables.set(name, value, context)` has `add_var()`'s
+  checks (no dots in a name, the length limit, both logged); `add_var()` is
+  gone.
+- **The scheduler:** `g.scheduler` (`Scheduler`) is one heap by due pulse,
+  newest first among those due at the same pulse, as the C++'s queue put
+  them. It replaces the ten bucket lists (`event_q`, `queue`, `q_element`)
+  and `event_create()`/`event_cancel()`. Checked against the old queue's run
+  order on 1,500 random runs of scheduling, cancelling and re-queueing.
+- **UIDs** (`uids.py`; the plan's one reviewed behaviour change):
+  - `%actor%` gives `}C305` (character id 305), an object `}O1300005`, a room
+    `}R300` (its vnum). `Uid(kind, id)` parses and prints them; the letter is
+    read in either case, as command arguments come lowercased.
+  - The old `}12345` is still read, by its range; so are bare numbers where
+    an id is expected (`remote`, `rdelete`, `attach`, `detach`, `makeuid`,
+    `vdelete`).
+  - `%x.id%` stays the bare number (the user's decision, from a survey of the
+    1,833 real uses): about 1,750 feed `remote`/`rdelete`, which read either;
+    one stores it in an object's cost and three show it to players, which
+    need a number. 17 `%send% %x.id% ...` lines in the world were broken
+    before and still are (the fix is `%x%`).
+  - Lookups take a `Uid`. One of the wrong kind finds nothing without a log
+    (the "belongs to a ..." line is gone); a miss reads `find_char: no
+    character with uid }C335 ...`.
+  - The id ranges (`MOB_ID_BASE` ...) stay until ids are persistent (§4.1).
+    No saved variable held a UID (the 104 real `.mem` files).
+- **Kept on purpose:** the storage the save files read (`script_data`,
+  `script_memory` in `structs.py`); the OwnerRef a waiting script uses to
+  find its owner again (by kind and number); the C++ file names in
+  docstrings, for provenance.
+- **Verified:** G1–G6 identical everywhere: the quick and slow suites, the
+  statedump, the real data, the live server, and the scripts differential
+  test (every real trigger, 1,831 cases, the synthetic set and the fixture's).
+  The merged commands were checked with an extra trigger file run on HEAD and
+  on the new code (217 cases the same). G7's re-recorded references (the
+  scripts sets, bot, techniques) were reviewed case by case with old UIDs
+  mapped to the new form: what's left is the lookup-miss wording and one
+  echoed error line that shows the lowercased `}c2`.
+  - Found on the way: E6 had removed `char_set_pc_name()`, which a scene
+    helper called, so 224 technique cases had quietly gone pending. They run
+    again, and a test against Python's own reference now fails on any
+    pending case (`Tally.ok(pending_allowed=False)`).
+- **Tools:** `tools/g_renames.py` (the reviewed table) and
+  `tools/g1_rename.py` (the renames, through the AST).
 
 ## 9. Phases
 
@@ -3642,3 +3764,8 @@ Traps met while porting the commands (P5):
 | 2026-11-30 | Prototypes are their own classes: `ObjectTemplate`→`ObjectPrototype`/`Object`, `MobTemplate`→`MobPrototype`/`Character`, with `spawn()`; the index tables folded in. |
 | 2026-11-30 | Components as views over the entities' storage: inventories, occupants, followers, equipment, `leave()`; every setter a place to hook client updates later; rooms stay referred to by vnum; the DG ID format waits for its own plan. |
 | 2026-11-30 | `mimic` is a `Race` or None (not the C++'s 0, which was also Human): a non-mimicking hoshijin looks Hoshijin, and Human can be mimicked. |
+| 2026-12-01 | DG Scripts made Pythonic (§8.9), stages G0–G8: modules and classes renamed from a reviewed table, lists for the linked lists, ScriptOwner mixins and the `owner.scripts` view, `TriggerPrototype`/`Trigger` with `spawn()`, one implementation per script command, the scheduler a heap. |
+| 2026-12-01 | Dispatch is event functions (`events.greet(actor, dir)`), firing every owner kind in the game's order; fields are `entity.script_field()`, one signature on each entity, with per-class tables. |
+| 2026-12-01 | `oload`/`wload mob <vnum> <room>` fixed, although no real trigger uses it: someone might. |
+| 2026-12-01 | DG UIDs say their kind: `}C305`, `}O1300005`, `}R300`; the old `}12345` and bare numbers still read; `%x.id%` stays the bare number. |
+| 2026-12-01 | Tests against Python's own references fail on a pending case: one that ran before and stops early now is lost coverage. |
