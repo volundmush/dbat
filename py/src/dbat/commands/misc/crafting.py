@@ -11,9 +11,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.commands.act_item import do_get
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_carried, find_char, find_in_room, reject
-from dbat.commands.command import ported
 from dbat.commands.misc.songs import grouped_with
 from dbat.consts import (
     BONUS_RECIPE,
@@ -42,6 +41,8 @@ from dbat.consts import (
     MEAL_SUSHI,
     MEAL_TOMATO_SOUP,
     MEAL_VEGETABLE_SOUP,
+    POS_RESTING,
+    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
@@ -128,16 +129,16 @@ from dbat.vnum import opt_gt, opt_lt
 lazy from dbat.olc.obj_edit import start_restring
 
 __all__ = [
-    "do_bury",
-    "do_cook",
-    "do_extract",
-    "do_feed",
-    "do_fish",
-    "do_resize",
-    "do_restring",
-    "do_runic",
-    "do_silk",
-    "do_spoil",
+    "CmdCook",
+    "CmdDecapitate",
+    "CmdDig",
+    "CmdExtract",
+    "CmdFeed",
+    "CmdFish",
+    "CmdResize",
+    "CmdRestring",
+    "CmdRunic",
+    "CmdSilk",
     "fish_update",
     "valid_silk",
 ]
@@ -1008,51 +1009,59 @@ def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> 
     return False
 
 
-@ported("do_restring")
-def do_restring(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdRestring(Command):
+    names = ("restring",)
+    min_position = POS_STANDING
 
-    d = ch.desc
-    if (
-        d is None or opt_lt(ch.in_room, room_vnum(178)) or opt_gt(ch.in_room, room_vnum(184))
-    ):  # the menu needs someone typing
-        return
-    if ch.gold < 5000:
-        ch.send("You need at least 5,000 zenni to initiate an equipment restring.\r\n")
-        return
-    obj = find_carried(
-        g,
-        ch,
-        search_target(arg),
-        "You don't have a that equipment to restring in your inventory.\r\nSyntax: restring (obj name)\r\n",
-    )
-    if reject(obj, g, ch):
-        return
-    if has_flag(obj, ExtraFlag.CUSTOM):
-        ch.send("You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
-        return
-    start_restring(g, nn(ch.desc), obj)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        d = ch.desc
+        if (
+            d is None or opt_lt(ch.in_room, room_vnum(178)) or opt_gt(ch.in_room, room_vnum(184))
+        ):  # the menu needs someone typing
+            return
+        if ch.gold < 5000:
+            ch.send("You need at least 5,000 zenni to initiate an equipment restring.\r\n")
+            return
+        obj = find_carried(
+            g,
+            ch,
+            search_target(arg),
+            "You don't have a that equipment to restring in your inventory.\r\nSyntax: restring (obj name)\r\n",
+        )
+        if reject(obj, g, ch):
+            return
+        if has_flag(obj, ExtraFlag.CUSTOM):
+            ch.send("You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
+            return
+        start_restring(g, nn(ch.desc), obj)
 
 
-@ported("do_fish")
-def do_fish(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdFish(Command):
+    names = (Name("fish", "fis"),)
+    min_position = POS_STANDING
 
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if not arg:
-        ch.send("Syntax: fish ( cast | hook | reel | apply | stop)\r\n")
-    elif str_eq_nocase(arg, "cast"):
-        _fish_cast(g, ch)
-    elif str_eq_nocase(arg, "hook"):
-        _fish_hook(g, ch)
-    elif str_eq_nocase(arg, "apply"):
-        _fish_apply(g, ch, arg2)
-    elif str_eq_nocase(arg, "stop"):
-        _fish_stop(g, ch)
-    else:
-        ch.send("Syntax: fish ( cast | hook | reel | apply | stop )\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            return
+
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if not arg:
+            ch.send("Syntax: fish ( cast | hook | reel | apply | stop)\r\n")
+        elif str_eq_nocase(arg, "cast"):
+            _fish_cast(g, ch)
+        elif str_eq_nocase(arg, "hook"):
+            _fish_hook(g, ch)
+        elif str_eq_nocase(arg, "apply"):
+            _fish_apply(g, ch, arg2)
+        elif str_eq_nocase(arg, "stop"):
+            _fish_stop(g, ch)
+        else:
+            ch.send("Syntax: fish ( cast | hook | reel | apply | stop )\r\n")
 
 
 def fish_update(g: GameWorld) -> None:
@@ -1066,576 +1075,628 @@ def fish_update(g: GameWorld) -> None:
             _fish_tick(g, ch)
 
 
-@ported("do_extract")
-def do_extract(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.skill(Skill.EXTRACT):
-        ch.send("You do not know how to extract!\r\n")
-        return
+class CmdExtract(Command):
+    names = (Name("extract", "extrac"),)
+    min_position = POS_STANDING
 
-    skill, chance = ch.skill(Skill.EXTRACT), axion_dice(g, 0)
-    arg, rest = take_word(argument)
-    arg2, rest = take_arg(rest)
-    arg3, rest = take_arg(rest)
-    if not arg:
-        ch.send("Syntax: extract (object)\r\n")
-        ch.send("Syntax: extract combine (bottle1) (bottle2)\r\n")
-        return
-    if str_eq_nocase(arg, "combine"):
-        _combine_ink(g, ch, arg2, arg3)
-        return
-
-    obj = find_carried(g, ch, search_target(arg), "You do not have that item.\r\n")
-    if reject(obj, g, ch):
-        return
-    if obj_get_vnum(g, obj) != obj_vnum(3425):
-        ch.send("That is not something you can extract from.\r\n")
-        return
-    _extract_ink(g, ch, obj, skill, chance)
-
-
-@ported("do_runic")
-def do_runic(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.skill(Skill.RUNIC):
-        ch.send("You do not know how to write down runes.\r\n")
-        return
-
-    skill = ch.skill(Skill.RUNIC)
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if ch.fighting:
-        ch.send("You are too busy fighting to write runes!\r\n")
-        return
-    if not arg or not arg2:
-        ch.send("Syntax: runic (target) (skill)\r\n")
-        ch.send("@D----@GRunic Skills@D----@n\r\n")
-        ch.send(
-            "@Rkenaz\n{}\n{}\n{}\n{}\n{}\n{}@n\n",
-            "@Galgiz" if skill >= 40 else "",
-            "@moagaz" if skill >= 40 else "",
-            "@CLaguz" if skill >= 50 else "",
-            "@Ywunjo" if skill >= 60 else "",
-            "@rpurisaz" if skill >= 80 else "",
-            "@mgebo" if skill >= 100 else "",
-        )
-        return
-
-    # The fullest bottle of ink, the first of them
-    bottle: Object | None = None
-    amount = 0
-    for obj in ch.inventory:
-        if obj_get_vnum(g, obj) == obj_vnum(3424) and obj.value[(6)] > amount:
-            bottle = obj
-            amount = obj.value[(6)]
-    brush = any(obj_get_vnum(g, obj) == obj_vnum(3427) for obj in ch.inventory)
-    if bottle is None:
-        ch.send("You do not have a bottle with enough ink in it.\r\n")
-        return
-    if not brush:
-        ch.send("You do not have a brush!\r\n")
-        return
-
-    cost = int(ch.maximum_ki() * 0.05)
-    bonus, inkcost = 0, 0
-    if ch.race is Race.HOSHIJIN:
-        bonus = 10
-    else:
-        inkcost += 2
-
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
-    if reject(vict, g, ch):
-        return
-    if ch.current_ki() < cost:
-        ch.send("You do not have enough ki to write runes.\r\n")
-        return
-    if skill + bonus < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
-        act(
-            g,
-            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        bottle.extract()
-        ch.improve_skill(Skill.RUNIC, 1)
-        ch.lose_ki(cost, 0)
-        ch.wait = PULSE_3SEC
-        return
-    if skill + bonus < axion_dice(g, 0):
-        ch.lose_ki(cost, 0)
-        act(
-            g,
-            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        ch.improve_skill(Skill.RUNIC, 1)
-        bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
-        ch.wait = PULSE_3SEC
-        return
-
-    r = next((r for r in _RUNES if str_eq_nocase(arg2, r.word)), None)
-    if r is None:  # quirk: this list leaves out Laguz
-        ch.send("Syntax: runic (target) (skill)\r\n")
-        ch.send("@D----@GRunic Skills@D----@n\r\n")
-        ch.send(
-            "@Rkenaz\n{}\n{}\n{}\n{}\n{}@n\n",
-            "@Galgiz" if skill >= 40 else "",
-            "@moagaz" if skill >= 40 else "",
-            "@Ywunjo" if skill >= 60 else "",
-            "@rpurisaz" if skill >= 80 else "",
-            "@mgebo" if skill >= 100 else "",
-        )
-        return
-    inkcost += r.ink
-    if r.ink_checked and amount < inkcost:
-        ch.send("You do not have a bottle with enough ink. @D[@bInkcost@D: @R{:d}@D]@n\r\n", inkcost)
-        return
-    effect = r.on_self if vict is ch else r.on_other
-    if effect is not None:
-        _write_rune(g, ch, vict, r, effect, bottle, inkcost, skill, cost)
-    if not r.practised:
-        return
-    ch.improve_skill(Skill.RUNIC, 1)
-    ch.wait = PULSE_3SEC
-
-
-@ported("do_resize")
-def do_resize(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-
-    if not ch.skill(Skill.BUILD):
-        ch.send("You do not have the skill to resize equipment!\r\n")
-        return
-    if ch.skill(Skill.BUILD) < 80:
-        ch.send("Your build skill must be at least level 80 before you can resize equipment.\r\n")
-        return
-    if not arg or not arg2:
-        ch.send("Syntax: resize (obj) (small | medium)\r\n")
-        return
-    obj = find_carried(g, ch, search_target(arg), "You don't have that object!\r\n")
-    if reject(obj, g, ch):
-        return
-    if not obj.is_wearable():
-        ch.send("That is not equipment! You can only resize equipment.\r\n")
-        return
-    if ch.current_stamina() < obj.weight + ch.maximum_stamina() // 40:
-        ch.send("You do not have enough stamina to resize this object at this time.\r\n")
-        return
-
-    if str_eq_nocase(arg2, "small"):
-        size = SIZE_SMALL
-    elif str_eq_nocase(arg2, "medium"):
-        size = SIZE_MEDIUM
-    else:
-        ch.send("Syntax: resize (obj) (small | medium)\r\n")
-        return
-    if obj.size == size:
-        ch.send(
-            "The equipment is already small sized.\r\n"
-            if size == SIZE_SMALL
-            else "The equipment is already medium sized.\r\n"
-        )
-        return
-    act(g, "@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
-    act(g, "@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
-    obj.size = size
-    ch.lose_stamina(obj.weight + ch.maximum_stamina() // 40, 0)
-
-
-@ported("do_bury")
-def do_bury(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """This is the mortal dig command."""
-    if not ch.has_arms():
-        ch.send("You have no arms!\r\n")
-        return
-    if ch.grappling or ch.grappled:
-        ch.send("You are busy grappling with someone!\r\n")
-        return
-    if ch.absorbing or ch.absorbby:
-        ch.send("You are busy struggling with someone!\r\n")
-        return
-
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if not arg:
-        ch.send("Syntax: dig [bury (item) | uncover]\r\n")
-        return
-
-    sect = room_sect(g, ch.in_room)
-    if sect not in (SECT_FIELD, SECT_HILLS, SECT_FOREST, SECT_DESERT, SECT_MOUNTAIN):
-        ch.send("You are not in a room with enough available dirt or sand to dig.\r\n")
-        return
-    sand = sect == SECT_DESERT
-
-    fobj: Object | None = None  # the last buried here
-    for buried in room_contents(g, ch.in_room):
-        if has_flag(buried, ExtraFlag.BURIED):
-            fobj = buried
-
-    if str_eq_nocase(arg, "bury"):
-        if not arg2:
-            ch.send("Bury what?\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.skill(Skill.EXTRACT):
+            ch.send("You do not know how to extract!\r\n")
             return
-        obj = find_carried(g, ch, search_target(arg2), "You don't have that object to bury.\r\n")
+
+        skill, chance = ch.skill(Skill.EXTRACT), axion_dice(g, 0)
+        arg, rest = take_word(argument)
+        arg2, rest = take_arg(rest)
+        arg3, rest = take_arg(rest)
+        if not arg:
+            ch.send("Syntax: extract (object)\r\n")
+            ch.send("Syntax: extract combine (bottle1) (bottle2)\r\n")
+            return
+        if str_eq_nocase(arg, "combine"):
+            _combine_ink(g, ch, arg2, arg3)
+            return
+
+        obj = find_carried(g, ch, search_target(arg), "You do not have that item.\r\n")
         if reject(obj, g, ch):
             return
-        if fobj is not None:
-            ch.send("There is already something buried near here.\r\n")
+        if obj_get_vnum(g, obj) != obj_vnum(3425):
+            ch.send("That is not something you can extract from.\r\n")
             return
-        if not sand:
+        _extract_ink(g, ch, obj, skill, chance)
+
+
+class CmdRunic(Command):
+    names = (Name("runic", "runi"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.skill(Skill.RUNIC):
+            ch.send("You do not know how to write down runes.\r\n")
+            return
+
+        skill = ch.skill(Skill.RUNIC)
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if ch.fighting:
+            ch.send("You are too busy fighting to write runes!\r\n")
+            return
+        if not arg or not arg2:
+            ch.send("Syntax: runic (target) (skill)\r\n")
+            ch.send("@D----@GRunic Skills@D----@n\r\n")
+            ch.send(
+                "@Rkenaz\n{}\n{}\n{}\n{}\n{}\n{}@n\n",
+                "@Galgiz" if skill >= 40 else "",
+                "@moagaz" if skill >= 40 else "",
+                "@CLaguz" if skill >= 50 else "",
+                "@Ywunjo" if skill >= 60 else "",
+                "@rpurisaz" if skill >= 80 else "",
+                "@mgebo" if skill >= 100 else "",
+            )
+            return
+
+        # The fullest bottle of ink, the first of them
+        bottle: Object | None = None
+        amount = 0
+        for obj in ch.inventory:
+            if obj_get_vnum(g, obj) == obj_vnum(3424) and obj.value[(6)] > amount:
+                bottle = obj
+                amount = obj.value[(6)]
+        brush = any(obj_get_vnum(g, obj) == obj_vnum(3427) for obj in ch.inventory)
+        if bottle is None:
+            ch.send("You do not have a bottle with enough ink in it.\r\n")
+            return
+        if not brush:
+            ch.send("You do not have a brush!\r\n")
+            return
+
+        cost = int(ch.maximum_ki() * 0.05)
+        bonus, inkcost = 0, 0
+        if ch.race is Race.HOSHIJIN:
+            bonus = 10
+        else:
+            inkcost += 2
+
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
+        if reject(vict, g, ch):
+            return
+        if ch.current_ki() < cost:
+            ch.send("You do not have enough ki to write runes.\r\n")
+            return
+        if skill + bonus < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
             act(
                 g,
-                "@yYou start digging in a spot of soft dirt. Once you have an appropriately sized hole you drop @G$p@y in and then cover it.@n",
+                "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
                 True,
                 ch,
-                obj,
+                None,
                 None,
                 act_target(act_to.actor),
             )
             act(
                 g,
-                "@C$n@y starts digging in a spot of soft dirt. Once $e has an appropriately sized hole $e drops @G$p@y in and then covers it.@n",
+                "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
                 True,
                 ch,
-                obj,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            bottle.extract()
+            ch.improve_skill(Skill.RUNIC, 1)
+            ch.lose_ki(cost, 0)
+            ch.wait = PULSE_3SEC
+            return
+        if skill + bonus < axion_dice(g, 0):
+            ch.lose_ki(cost, 0)
+            act(
+                g,
+                "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            ch.improve_skill(Skill.RUNIC, 1)
+            bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
+            ch.wait = PULSE_3SEC
+            return
+
+        r = next((r for r in _RUNES if str_eq_nocase(arg2, r.word)), None)
+        if r is None:  # quirk: this list leaves out Laguz
+            ch.send("Syntax: runic (target) (skill)\r\n")
+            ch.send("@D----@GRunic Skills@D----@n\r\n")
+            ch.send(
+                "@Rkenaz\n{}\n{}\n{}\n{}\n{}@n\n",
+                "@Galgiz" if skill >= 40 else "",
+                "@moagaz" if skill >= 40 else "",
+                "@Ywunjo" if skill >= 60 else "",
+                "@rpurisaz" if skill >= 80 else "",
+                "@mgebo" if skill >= 100 else "",
+            )
+            return
+        inkcost += r.ink
+        if r.ink_checked and amount < inkcost:
+            ch.send("You do not have a bottle with enough ink. @D[@bInkcost@D: @R{:d}@D]@n\r\n", inkcost)
+            return
+        effect = r.on_self if vict is ch else r.on_other
+        if effect is not None:
+            _write_rune(g, ch, vict, r, effect, bottle, inkcost, skill, cost)
+        if not r.practised:
+            return
+        ch.improve_skill(Skill.RUNIC, 1)
+        ch.wait = PULSE_3SEC
+
+
+class CmdResize(Command):
+    names = (Name("resize", "resiz"),)
+    priority = 10
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if not ch.skill(Skill.BUILD):
+            ch.send("You do not have the skill to resize equipment!\r\n")
+            return
+        if ch.skill(Skill.BUILD) < 80:
+            ch.send("Your build skill must be at least level 80 before you can resize equipment.\r\n")
+            return
+        if not arg or not arg2:
+            ch.send("Syntax: resize (obj) (small | medium)\r\n")
+            return
+        obj = find_carried(g, ch, search_target(arg), "You don't have that object!\r\n")
+        if reject(obj, g, ch):
+            return
+        if not obj.is_wearable():
+            ch.send("That is not equipment! You can only resize equipment.\r\n")
+            return
+        if ch.current_stamina() < obj.weight + ch.maximum_stamina() // 40:
+            ch.send("You do not have enough stamina to resize this object at this time.\r\n")
+            return
+
+        if str_eq_nocase(arg2, "small"):
+            size = SIZE_SMALL
+        elif str_eq_nocase(arg2, "medium"):
+            size = SIZE_MEDIUM
+        else:
+            ch.send("Syntax: resize (obj) (small | medium)\r\n")
+            return
+        if obj.size == size:
+            ch.send(
+                "The equipment is already small sized.\r\n"
+                if size == SIZE_SMALL
+                else "The equipment is already medium sized.\r\n"
+            )
+            return
+        act(g, "@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
+        act(g, "@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
+        obj.size = size
+        ch.lose_stamina(obj.weight + ch.maximum_stamina() // 40, 0)
+
+
+class CmdDig(Command):
+    """This is the mortal dig command."""
+
+    names = ("dig",)
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.has_arms():
+            ch.send("You have no arms!\r\n")
+            return
+        if ch.grappling or ch.grappled:
+            ch.send("You are busy grappling with someone!\r\n")
+            return
+        if ch.absorbing or ch.absorbby:
+            ch.send("You are busy struggling with someone!\r\n")
+            return
+
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if not arg:
+            ch.send("Syntax: dig [bury (item) | uncover]\r\n")
+            return
+
+        sect = room_sect(g, ch.in_room)
+        if sect not in (SECT_FIELD, SECT_HILLS, SECT_FOREST, SECT_DESERT, SECT_MOUNTAIN):
+            ch.send("You are not in a room with enough available dirt or sand to dig.\r\n")
+            return
+        sand = sect == SECT_DESERT
+
+        fobj: Object | None = None  # the last buried here
+        for buried in room_contents(g, ch.in_room):
+            if has_flag(buried, ExtraFlag.BURIED):
+                fobj = buried
+
+        if str_eq_nocase(arg, "bury"):
+            if not arg2:
+                ch.send("Bury what?\r\n")
+                return
+            obj = find_carried(g, ch, search_target(arg2), "You don't have that object to bury.\r\n")
+            if reject(obj, g, ch):
+                return
+            if fobj is not None:
+                ch.send("There is already something buried near here.\r\n")
+                return
+            if not sand:
+                act(
+                    g,
+                    "@yYou start digging in a spot of soft dirt. Once you have an appropriately sized hole you drop @G$p@y in and then cover it.@n",
+                    True,
+                    ch,
+                    obj,
+                    None,
+                    act_target(act_to.actor),
+                )
+                act(
+                    g,
+                    "@C$n@y starts digging in a spot of soft dirt. Once $e has an appropriately sized hole $e drops @G$p@y in and then covers it.@n",
+                    True,
+                    ch,
+                    obj,
+                    None,
+                    act_target(act_to.room),
+                )
+            else:
+                act(
+                    g,
+                    "@YYou start digging in a spot of soft sand. Once you have an appropriately sized hole you drop @G$p@Y in and then cover it.@n",
+                    True,
+                    ch,
+                    obj,
+                    None,
+                    act_target(act_to.actor),
+                )
+                act(
+                    g,
+                    "@C$n@Y starts digging in a spot of soft sand. Once $e has an appropriately sized hole $e drops @G$p@Y in and then covers it.@n",
+                    True,
+                    ch,
+                    obj,
+                    None,
+                    act_target(act_to.room),
+                )
+            obj.leave()
+            obj_to_room(g, obj, ch.in_room)
+            set_flag(obj, ExtraFlag.BURIED, True)
+            return
+        if not str_eq_nocase(arg, "uncover"):
+            ch.send("Syntax: dig [bury (item) | uncover]\r\n")
+            return
+        if fobj is None:
+            ch.send("There is nothing buried here.\r\n")
+            return
+        if not sand:
+            act(
+                g,
+                "@yYou slowly dig and reveal @G$p@y buried in the dirt! You pull it out and set it on the ground before covering the hole back up.@n",
+                True,
+                ch,
+                fobj,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@C$n@y starts digging and shortly reveals @G$p@y buried in the dirt! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
+                True,
+                ch,
+                fobj,
                 None,
                 act_target(act_to.room),
             )
         else:
             act(
                 g,
-                "@YYou start digging in a spot of soft sand. Once you have an appropriately sized hole you drop @G$p@Y in and then cover it.@n",
+                "@YYou slowly dig and reveal @G$p@Y buried in the sand! You pull it out and set it on the ground before covering the hole back up.@n",
                 True,
                 ch,
-                obj,
+                fobj,
                 None,
                 act_target(act_to.actor),
             )
             act(
                 g,
-                "@C$n@Y starts digging in a spot of soft sand. Once $e has an appropriately sized hole $e drops @G$p@Y in and then covers it.@n",
+                "@C$n@Y starts digging and shortly reveals @G$p@Y buried in the sand! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
+                True,
+                ch,
+                fobj,
+                None,
+                act_target(act_to.room),
+            )
+        set_flag(fobj, ExtraFlag.BURIED, False)
+
+
+class CmdSilk(Command):
+    names = (Name("silk", "sil"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.knows_skill(Skill.SILK):
+            return
+
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        prob, perc = ch.skill(Skill.SILK), rand_number(g, 1, 120)
+
+        if str_eq_nocase(arg, "weave"):
+            _weave_silk(g, ch, arg2, prob, perc)
+        elif str_eq_nocase(arg, "bundle"):
+            _spin_silk(g, ch, prob, perc)
+        else:
+            ch.send("Syntax: silk (weave | bundle)\r\n")
+
+
+class CmdCook(Command):
+    names = (Name("cook", "coo"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if ch.is_npc():
+            return
+        cook_elem = cook_element(g, ch.in_room)
+        if not cook_elem:
+            ch.send("You need a campfire or Flambus Stove nearby to cook.\r\n")
+            return
+        if not ch.skill(Skill.COOKING):
+            ch.send("You don't even know the basics!\r\n")
+            return
+
+        skill, prob = ch.skill(Skill.COOKING), axion_dice(g, 0)
+        if not arg:
+            ch.send("@D---------------------@RCooking@D---------------------@n\r\n")
+            ch.send("@Y 1@B) @CCooked Steak\t\t@Y17@B) @CCarambola Bread@n\r\n")
+            ch.send("@Y 2@B) @CTomato Soup\t\t@n\r\n")
+            ch.send("@Y 3@B) @CPotato Soup\t\t@n\r\n")
+            ch.send("@Y 4@B) @CVegetable Soup\t\t@n\r\n")
+            ch.send("@Y 5@B) @CMeat Stew\t\t\t@n\r\n")
+            ch.send("@Y 6@B) @CChili Soup\t\t@n\r\n")
+            ch.send("@Y 7@B) @CGrilled Fish\t\t@n\r\n")
+            ch.send("@Y 8@B) @CGood Grilled Fish\t\t@n\r\n")
+            ch.send("@Y 9@B) @CGreat Grilled Fish\t@n\r\n")
+            ch.send("@Y10@B) @CMagnificent Grilled Fish\t@n\r\n")
+            ch.send("@Y11@B) @CCooked White Rice\t\t@n\r\n")
+            ch.send("@Y12@B) @CSushi\t\t\t@n\r\n")
+            ch.send("@Y13@B) @CWhite Bread\t\t@n\r\n")
+            ch.send("@Y14@B) @CBasic Salad\t\t@n\r\n")
+            ch.send("@Y15@B) @CAppleplum Chasan\t\t@n\r\n")
+            ch.send("@Y16@B) @CFrozen Berry Muffin\t@n\r\n")
+            ch.send("@wSyntax: cook (recipe number)@n\r\n")
+            return
+
+        num = parse_int(arg)
+        if num < 1 or num > len(_DISHES):
+            ch.send("That is not a valid dish!\r\n")
+            return
+        d = _DISHES[num - 1]
+        prob += d.difficulty
+
+        if not _gather_ingredients(g, ch, d, False):
+            return
+        if cook_elem == 1 and not d.campfire:
+            ch.send("You can not cook that dish over a campfire.\r\n")
+            return
+        _gather_ingredients(g, ch, d, True)
+        if skill < prob:
+            act(
+                g,
+                "@wYou screw up the preparation of the recipe and end up wasting the ingredients!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@C$n@w starts to prepare some food, but ends up ruining the ingredients instead!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            ch.improve_skill(Skill.COOKING, 0)
+            ch.wait = PULSE_2SEC
+            return
+
+        meal = nn(read_object(g, d.meal))
+        ch.inventory.add(meal)
+        psbonus, expbonus = d.psbonus, d.expbonus
+        if ch.bonuses[BONUS_RECIPE]:
+            psbonus += 1
+            expbonus += 3
+        act(
+            g,
+            "@wYou carefully prepare the ingredients and then start cooking them. After a while of patience  and skillful care you successfully make @D'@C$p@D'@w!@n",
+            True,
+            ch,
+            meal,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@C$n@w carefully prepares some ingredients and starts cooking them. After a while of patience and skillful care $e succeeds in making @D'@C$p@D'@w!@n",
+            True,
+            ch,
+            meal,
+            None,
+            act_target(act_to.room),
+        )
+        ch.improve_skill(Skill.COOKING, 0)
+
+        if psbonus > 0 and skill * 0.10 > 0:
+            psbonus = int((skill * 0.10) * psbonus)
+        if expbonus > 0:
+            expbonus = skill * expbonus
+        meal.value[VAL_FOOD_PSBONUS] = psbonus
+        meal.value[VAL_FOOD_EXPBONUS] = expbonus
+        ch.wait = PULSE_2SEC
+
+
+class CmdFeed(Command):
+    """Feed senzu to someone you are grouped with. Why? TEAMWORK!"""
+
+    names = (Name("feed", "fee"),)
+    priority = 10
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            return
+
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if not arg:
+            ch.send("Feed a senzu to whom?\r\n")
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict.race is Race.ANDROID:
+            ch.send("They are unaffected by senzu beans.\r\n")
+            return
+        obj = find_carried(g, ch, search_target(arg2), "You need to give them a senzu.\r\n")
+        if reject(obj, g, ch):
+            return
+        if obj.type_flag != ITEM_POTION:
+            ch.send("You can only feed senzu beans.\r\n")
+            return
+        if has_flag(obj, ExtraFlag.FORGED):
+            ch.send("They can't swallow that, it is fake!\r\n")
+            return
+        if has_flag(obj, ExtraFlag.BROKEN):
+            ch.send("They can't swallow that, it is broken!\r\n")
+            return
+        if vict.fighting:
+            ch.send("They are a bit busy at the moment!\r\n")
+            return
+        if not grouped_with(g, ch, vict):
+            ch.send("You need to be grouped with them first.\r\n")
+            return
+        act_triple(
+            g,
+            act_msgs(
+                "@WYou take $p@W and pop it into @C$N@W's mouth!@n",
+                "@C$n@W takes $p@W and pops it into YOUR mouth!@n",
+                "@C$n@W takes $p@W and pops it into @c$N@W's mouth!@n",
+                True,
+            ),
+            ch,
+            obj,
+            vict,
+        )
+        mag_objectmagic(g, vict, obj, "")
+
+
+class CmdDecapitate(Command):
+    """This allows players to decapitate a corpse for a sick trophy."""
+
+    names = (Name("decapitate", "decapit"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            return
+
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("What corpse do you want to decapitate?\r\n")
+            return
+        obj = find_in_room(g, ch, search_target(arg), "No corpse around here by that name.\r\n")
+        if reject(obj, g, ch):
+            return
+        if obj.value[VAL_CORPSE_HEAD] == 0:
+            ch.send("That corpse is already missing its head.\r\n")
+            return
+
+        # A blade cuts it off; the weapon in the first hand, if there is one, else the second
+        weapon = ch.worn[WEAR_WIELD1] or ch.worn[WEAR_WIELD2]
+        damtype = weapon.value[VAL_WEAPON_DAMTYPE] if weapon is not None else -1
+        if damtype in (TYPE_SLASH - TYPE_HIT, TYPE_PIERCE - TYPE_HIT, TYPE_STAB - TYPE_HIT):
+            act(
+                g,
+                "@C$n@W reaches down and @rcuts@W the head off of @R$p@W!@n",
                 True,
                 ch,
                 obj,
                 None,
                 act_target(act_to.room),
             )
-        obj.leave()
-        obj_to_room(g, obj, ch.in_room)
-        set_flag(obj, ExtraFlag.BURIED, True)
-        return
-    if not str_eq_nocase(arg, "uncover"):
-        ch.send("Syntax: dig [bury (item) | uncover]\r\n")
-        return
-    if fobj is None:
-        ch.send("There is nothing buried here.\r\n")
-        return
-    if not sand:
-        act(
-            g,
-            "@yYou slowly dig and reveal @G$p@y buried in the dirt! You pull it out and set it on the ground before covering the hole back up.@n",
-            True,
-            ch,
-            fobj,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@C$n@y starts digging and shortly reveals @G$p@y buried in the dirt! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
-            True,
-            ch,
-            fobj,
-            None,
-            act_target(act_to.room),
-        )
-    else:
-        act(
-            g,
-            "@YYou slowly dig and reveal @G$p@Y buried in the sand! You pull it out and set it on the ground before covering the hole back up.@n",
-            True,
-            ch,
-            fobj,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@C$n@Y starts digging and shortly reveals @G$p@Y buried in the sand! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
-            True,
-            ch,
-            fobj,
-            None,
-            act_target(act_to.room),
-        )
-    set_flag(fobj, ExtraFlag.BURIED, False)
+            act(
+                g,
+                "@WYou reach down and @rcut@W the head off of @R$p@W!@n",
+                True,
+                ch,
+                obj,
+                None,
+                act_target(act_to.actor),
+            )
+        else:
+            act(
+                g,
+                "@C$n@W reaches down and @rtears@W the head off of @R$p@W!@n",
+                True,
+                ch,
+                obj,
+                None,
+                act_target(act_to.room),
+            )
+            act(
+                g,
+                "@WYou reach down and @rtear@W the head off of @R$p@W!@n",
+                True,
+                ch,
+                obj,
+                None,
+                act_target(act_to.actor),
+            )
+        obj.value[VAL_CORPSE_HEAD] = 0
 
+        head = create_obj(g)
+        head.item_number = None
+        head.in_room = None
+        part = obj.name
+        for word in ("headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"):
+            part = search_replace(part, word, "")
+        part = trim(part)
+        head.name = str_format("bloody head {}", part)
+        head.description = str_format("@wThe bloody head of {}@w is lying here@n", part)
+        head.short_description = str_format("@wThe bloody head of {}@w@n", part)
 
-@ported("do_silk")
-def do_silk(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.knows_skill(Skill.SILK):
-        return
-
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    prob, perc = ch.skill(Skill.SILK), rand_number(g, 1, 120)
-
-    if str_eq_nocase(arg, "weave"):
-        _weave_silk(g, ch, arg2, prob, perc)
-    elif str_eq_nocase(arg, "bundle"):
-        _spin_silk(g, ch, prob, perc)
-    else:
-        ch.send("Syntax: silk (weave | bundle)\r\n")
-
-
-@ported("do_cook")
-def do_cook(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    if ch.is_npc():
-        return
-    cook_elem = cook_element(g, ch.in_room)
-    if not cook_elem:
-        ch.send("You need a campfire or Flambus Stove nearby to cook.\r\n")
-        return
-    if not ch.skill(Skill.COOKING):
-        ch.send("You don't even know the basics!\r\n")
-        return
-
-    skill, prob = ch.skill(Skill.COOKING), axion_dice(g, 0)
-    if not arg:
-        ch.send("@D---------------------@RCooking@D---------------------@n\r\n")
-        ch.send("@Y 1@B) @CCooked Steak\t\t@Y17@B) @CCarambola Bread@n\r\n")
-        ch.send("@Y 2@B) @CTomato Soup\t\t@n\r\n")
-        ch.send("@Y 3@B) @CPotato Soup\t\t@n\r\n")
-        ch.send("@Y 4@B) @CVegetable Soup\t\t@n\r\n")
-        ch.send("@Y 5@B) @CMeat Stew\t\t\t@n\r\n")
-        ch.send("@Y 6@B) @CChili Soup\t\t@n\r\n")
-        ch.send("@Y 7@B) @CGrilled Fish\t\t@n\r\n")
-        ch.send("@Y 8@B) @CGood Grilled Fish\t\t@n\r\n")
-        ch.send("@Y 9@B) @CGreat Grilled Fish\t@n\r\n")
-        ch.send("@Y10@B) @CMagnificent Grilled Fish\t@n\r\n")
-        ch.send("@Y11@B) @CCooked White Rice\t\t@n\r\n")
-        ch.send("@Y12@B) @CSushi\t\t\t@n\r\n")
-        ch.send("@Y13@B) @CWhite Bread\t\t@n\r\n")
-        ch.send("@Y14@B) @CBasic Salad\t\t@n\r\n")
-        ch.send("@Y15@B) @CAppleplum Chasan\t\t@n\r\n")
-        ch.send("@Y16@B) @CFrozen Berry Muffin\t@n\r\n")
-        ch.send("@wSyntax: cook (recipe number)@n\r\n")
-        return
-
-    num = parse_int(arg)
-    if num < 1 or num > len(_DISHES):
-        ch.send("That is not a valid dish!\r\n")
-        return
-    d = _DISHES[num - 1]
-    prob += d.difficulty
-
-    if not _gather_ingredients(g, ch, d, False):
-        return
-    if cook_elem == 1 and not d.campfire:
-        ch.send("You can not cook that dish over a campfire.\r\n")
-        return
-    _gather_ingredients(g, ch, d, True)
-    if skill < prob:
-        act(
-            g,
-            "@wYou screw up the preparation of the recipe and end up wasting the ingredients!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@C$n@w starts to prepare some food, but ends up ruining the ingredients instead!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        ch.improve_skill(Skill.COOKING, 0)
-        ch.wait = PULSE_2SEC
-        return
-
-    meal = nn(read_object(g, d.meal))
-    ch.inventory.add(meal)
-    psbonus, expbonus = d.psbonus, d.expbonus
-    if ch.bonuses[BONUS_RECIPE]:
-        psbonus += 1
-        expbonus += 3
-    act(
-        g,
-        "@wYou carefully prepare the ingredients and then start cooking them. After a while of patience  and skillful care you successfully make @D'@C$p@D'@w!@n",
-        True,
-        ch,
-        meal,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        g,
-        "@C$n@w carefully prepares some ingredients and starts cooking them. After a while of patience and skillful care $e succeeds in making @D'@C$p@D'@w!@n",
-        True,
-        ch,
-        meal,
-        None,
-        act_target(act_to.room),
-    )
-    ch.improve_skill(Skill.COOKING, 0)
-
-    if psbonus > 0 and skill * 0.10 > 0:
-        psbonus = int((skill * 0.10) * psbonus)
-    if expbonus > 0:
-        expbonus = skill * expbonus
-    meal.value[VAL_FOOD_PSBONUS] = psbonus
-    meal.value[VAL_FOOD_EXPBONUS] = expbonus
-    ch.wait = PULSE_2SEC
-
-
-@ported("do_feed")
-def do_feed(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """Feed senzu to someone you are grouped with. Why? TEAMWORK!"""
-    if ch.is_npc():
-        return
-
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if not arg:
-        ch.send("Feed a senzu to whom?\r\n")
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict.race is Race.ANDROID:
-        ch.send("They are unaffected by senzu beans.\r\n")
-        return
-    obj = find_carried(g, ch, search_target(arg2), "You need to give them a senzu.\r\n")
-    if reject(obj, g, ch):
-        return
-    if obj.type_flag != ITEM_POTION:
-        ch.send("You can only feed senzu beans.\r\n")
-        return
-    if has_flag(obj, ExtraFlag.FORGED):
-        ch.send("They can't swallow that, it is fake!\r\n")
-        return
-    if has_flag(obj, ExtraFlag.BROKEN):
-        ch.send("They can't swallow that, it is broken!\r\n")
-        return
-    if vict.fighting:
-        ch.send("They are a bit busy at the moment!\r\n")
-        return
-    if not grouped_with(g, ch, vict):
-        ch.send("You need to be grouped with them first.\r\n")
-        return
-    act_triple(
-        g,
-        act_msgs(
-            "@WYou take $p@W and pop it into @C$N@W's mouth!@n",
-            "@C$n@W takes $p@W and pops it into YOUR mouth!@n",
-            "@C$n@W takes $p@W and pops it into @c$N@W's mouth!@n",
-            True,
-        ),
-        ch,
-        obj,
-        vict,
-    )
-    mag_objectmagic(g, vict, obj, "")
-
-
-@ported("do_spoil")
-def do_spoil(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """This allows players to decapitate a corpse for a sick trophy."""
-    if ch.is_npc():
-        return
-
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("What corpse do you want to decapitate?\r\n")
-        return
-    obj = find_in_room(g, ch, search_target(arg), "No corpse around here by that name.\r\n")
-    if reject(obj, g, ch):
-        return
-    if obj.value[VAL_CORPSE_HEAD] == 0:
-        ch.send("That corpse is already missing its head.\r\n")
-        return
-
-    # A blade cuts it off; the weapon in the first hand, if there is one, else the second
-    weapon = ch.worn[WEAR_WIELD1] or ch.worn[WEAR_WIELD2]
-    damtype = weapon.value[VAL_WEAPON_DAMTYPE] if weapon is not None else -1
-    if damtype in (TYPE_SLASH - TYPE_HIT, TYPE_PIERCE - TYPE_HIT, TYPE_STAB - TYPE_HIT):
-        act(
-            g,
-            "@C$n@W reaches down and @rcuts@W the head off of @R$p@W!@n",
-            True,
-            ch,
-            obj,
-            None,
-            act_target(act_to.room),
-        )
-        act(g, "@WYou reach down and @rcut@W the head off of @R$p@W!@n", True, ch, obj, None, act_target(act_to.actor))
-    else:
-        act(
-            g,
-            "@C$n@W reaches down and @rtears@W the head off of @R$p@W!@n",
-            True,
-            ch,
-            obj,
-            None,
-            act_target(act_to.room),
-        )
-        act(g, "@WYou reach down and @rtear@W the head off of @R$p@W!@n", True, ch, obj, None, act_target(act_to.actor))
-    obj.value[VAL_CORPSE_HEAD] = 0
-
-    head = create_obj(g)
-    head.item_number = None
-    head.in_room = None
-    part = obj.name
-    for word in ("headless", "corpse", "half", "burnt", "chunks", "beaten", "bloody"):
-        part = search_replace(part, word, "")
-    part = trim(part)
-    head.name = str_format("bloody head {}", part)
-    head.description = str_format("@wThe bloody head of {}@w is lying here@n", part)
-    head.short_description = str_format("@wThe bloody head of {}@w@n", part)
-
-    head.type_flag = ITEM_OTHER
-    set_flag(head, WearFlag.TAKE, True)
-    set_flag(head, ExtraFlag.UNIQUE_SAVE, True)
-    head.value[(0)] = 0
-    head.value[(1)] = 0
-    head.value[(2)] = 0
-    head.value[(3)] = 0
-    head.value[(4)] = 1
-    head.value[(5)] = 1
-    head.weight = rand_number(g, 4, 10)
-    head.cost_per_day = 0
-    head.add_unique_id()
-    obj_to_room(g, head, ch.in_room)
-    head.leave()
-    ch.inventory.add(head)
+        head.type_flag = ITEM_OTHER
+        set_flag(head, WearFlag.TAKE, True)
+        set_flag(head, ExtraFlag.UNIQUE_SAVE, True)
+        head.value[(0)] = 0
+        head.value[(1)] = 0
+        head.value[(2)] = 0
+        head.value[(3)] = 0
+        head.value[(4)] = 1
+        head.value[(5)] = 1
+        head.weight = rand_number(g, 4, 10)
+        head.cost_per_day = 0
+        head.add_unique_id()
+        obj_to_room(g, head, ch.in_room)
+        head.leave()
+        ch.inventory.add(head)

@@ -7,12 +7,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_carried, reject
-from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     CON_PLAYING,
+    POS_RESTING,
+    POS_STANDING,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
@@ -42,7 +43,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int, str_eq_nocase
 
-__all__ = ["disp_rpp_store", "do_arena", "do_instill", "do_preference", "handle_rpp_store", "rpp_feature"]
+__all__ = ["CmdArena", "CmdInstill", "CmdPreference", "disp_rpp_store", "handle_rpp_store", "rpp_feature"]
 
 _INSTILL_SYNTAX = "Syntax: instill (token) (target)\r\n"
 
@@ -122,32 +123,36 @@ def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
     obj.size = get_size(ch)
 
 
-@ported("do_preference")
-def do_preference(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdPreference(Command):
+    names = (Name("preference", "preferenc"),)
+    priority = 10
 
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
-        return
-    if ch.preference > 0:
-        ch.send("You've already chosen a specialization. No going back.\r\n")
-        return
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        if ch.is_npc():
+            return
 
-    found = next((s for s in _SPECIALIZATIONS if str_eq_nocase(arg, s.name)), None)
-    if found is None:
-        ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
-        return
-    ch.send(found.chosen)
-    ch.preference = found.preference
-    if found.preference != PREFERENCE_THROWING:
-        return
-    # Throwers get better at it
-    if ch.skill_base(Skill.THROW) <= 90:
-        ch.set_skill_base(Skill.THROW, ch.skill_base(Skill.THROW) + 10)
-    elif ch.skill_base(Skill.THROW) < 100:
-        ch.set_skill_base(Skill.THROW, 100)
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
+            return
+        if ch.preference > 0:
+            ch.send("You've already chosen a specialization. No going back.\r\n")
+            return
+
+        found = next((s for s in _SPECIALIZATIONS if str_eq_nocase(arg, s.name)), None)
+        if found is None:
+            ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
+            return
+        ch.send(found.chosen)
+        ch.preference = found.preference
+        if found.preference != PREFERENCE_THROWING:
+            return
+        # Throwers get better at it
+        if ch.skill_base(Skill.THROW) <= 90:
+            ch.set_skill_base(Skill.THROW, ch.skill_base(Skill.THROW) + 10)
+        elif ch.skill_base(Skill.THROW) < 100:
+            ch.set_skill_base(Skill.THROW, 100)
 
 
 def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
@@ -184,156 +189,167 @@ def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
     mud_log("{} RPP Feature: '{}' Check for rule compliance.", ch.account_name(), line)
 
 
-@ported("do_instill")
-def do_instill(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdInstill(Command):
+    names = (Name("instill", "instil"),)
+    min_position = POS_STANDING
 
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if not arg or not arg2:
-        ch.send(_INSTILL_SYNTAX)
-        return
-    token = find_carried(g, ch, search_target(arg), _INSTILL_SYNTAX)
-    if reject(token, g, ch):
-        return
-    obj = find_carried(g, ch, search_target(arg2), _INSTILL_SYNTAX)
-    if reject(obj, g, ch):
-        return
-
-    if not has_flag(token, ExtraFlag.TOKEN):
-        ch.send("That is not a token.\r\n")
-        return
-    if has_flag(token, ExtraFlag.FORGED):
-        ch.send("That token is a forgery!\r\n")
-        return
-    if not obj.is_wearable():
-        ch.send("You can only instill tokens into equipment.\r\n")
-        return
-    if not has_flag(obj, ExtraFlag.SLOT1) and not has_flag(obj, ExtraFlag.SLOT2):
-        ch.send("That piece of equipment does not have any slots.\r\n")
-        return
-    if has_flag(obj, ExtraFlag.SLOTS_FILLED):
-        ch.send("That piece of equipment has already had its token slots filled. This can not be reversed.")
-        return
-
-    affects = obj.affected
-    stat = token.affected[0].location
-    same = next((a for a in affects if a.location == stat), None)
-    empty = next((a for a in affects if a.location == 0), None)
-    if same is None and empty is None:
-        ch.send("This already has as many different stats as it can hold.\r\n")
-        return
-
-    act(
-        g,
-        "@GYou instill the token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
-        True,
-        ch,
-        obj,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        g,
-        "@g$n@G instills a token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
-        True,
-        ch,
-        obj,
-        None,
-        act_target(act_to.room),
-    )
-    raise_ = token.affected[0].modifier
-    token.extract()
-
-    if has_flag(obj, ExtraFlag.SLOT1):
-        set_flag(obj, ExtraFlag.SLOTS_FILLED, True)
-    elif not has_flag(obj, ExtraFlag.SLOT_ONE):
-        set_flag(obj, ExtraFlag.SLOT_ONE, True)
-    else:
-        set_flag(obj, ExtraFlag.SLOTS_FILLED, True)
-
-    # Raise the stat where the equipment already has it, or add it in the first empty place
-    if same is not None:
-        same.modifier += raise_
-    else:
-        assert empty is not None
-        empty.location = stat
-        empty.modifier = raise_
-
-
-@ported("do_arena")
-def do_arena(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    if ch.in_arena():
-        ch.send("You are too busy competing to be a spectator.\r\n")
-        return
-    if not arg:
-        ch.send(
-            "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        arena stop\r\n"
-        )
-        return
-    if str_eq_nocase(arg, "stop"):
-        ch.send("You stop viewing what's going on in the arena.\r\n")
-        set_flag(ch, PrefFlag.ARENAWATCH, False)
-        ch.arenawatch = -1
-        return
-    if ch.in_room != room_vnum(17875):
-        ch.send("You are not close enough to the arena floor to see it.\r\n")
-        return
-
-    if str_eq_nocase(arg, "look"):
-        if not has_flag(ch, PrefFlag.ARENAWATCH):
-            ch.send("You are not even watching anyone in the arena.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
             return
-        if arena_watch(g, ch) is not None:
-            look_at_room(g, arena_watch(g, ch), ch, 0)
-        return
 
-    if str_eq_nocase(arg, "scan"):
-        found = False
-        ch.send("@D---@CFighters in the arena@D---@n\r\n")
-        for d in g.each_connection():
-            if d.connected != CON_PLAYING or d.character is None or not d.character.in_arena():
-                continue
-            act(
-                g,
-                str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
-                True,
-                ch,
-                None,
-                d.character,
-                act_target(act_to.actor),
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if not arg or not arg2:
+            ch.send(_INSTILL_SYNTAX)
+            return
+        token = find_carried(g, ch, search_target(arg), _INSTILL_SYNTAX)
+        if reject(token, g, ch):
+            return
+        obj = find_carried(g, ch, search_target(arg2), _INSTILL_SYNTAX)
+        if reject(obj, g, ch):
+            return
+
+        if not has_flag(token, ExtraFlag.TOKEN):
+            ch.send("That is not a token.\r\n")
+            return
+        if has_flag(token, ExtraFlag.FORGED):
+            ch.send("That token is a forgery!\r\n")
+            return
+        if not obj.is_wearable():
+            ch.send("You can only instill tokens into equipment.\r\n")
+            return
+        if not has_flag(obj, ExtraFlag.SLOT1) and not has_flag(obj, ExtraFlag.SLOT2):
+            ch.send("That piece of equipment does not have any slots.\r\n")
+            return
+        if has_flag(obj, ExtraFlag.SLOTS_FILLED):
+            ch.send("That piece of equipment has already had its token slots filled. This can not be reversed.")
+            return
+
+        affects = obj.affected
+        stat = token.affected[0].location
+        same = next((a for a in affects if a.location == stat), None)
+        empty = next((a for a in affects if a.location == 0), None)
+        if same is None and empty is None:
+            ch.send("This already has as many different stats as it can hold.\r\n")
+            return
+
+        act(
+            g,
+            "@GYou instill the token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
+            True,
+            ch,
+            obj,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@g$n@G instills a token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
+            True,
+            ch,
+            obj,
+            None,
+            act_target(act_to.room),
+        )
+        raise_ = token.affected[0].modifier
+        token.extract()
+
+        if has_flag(obj, ExtraFlag.SLOT1):
+            set_flag(obj, ExtraFlag.SLOTS_FILLED, True)
+        elif not has_flag(obj, ExtraFlag.SLOT_ONE):
+            set_flag(obj, ExtraFlag.SLOT_ONE, True)
+        else:
+            set_flag(obj, ExtraFlag.SLOTS_FILLED, True)
+
+        # Raise the stat where the equipment already has it, or add it in the first empty place
+        if same is not None:
+            same.modifier += raise_
+        else:
+            assert empty is not None
+            empty.location = stat
+            empty.modifier = raise_
+
+
+class CmdArena(Command):
+    names = (Name("arena", "aren"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if ch.in_arena():
+            ch.send("You are too busy competing to be a spectator.\r\n")
+            return
+        if not arg:
+            ch.send(
+                "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        arena stop\r\n"
             )
-            found = True
-        if not found:
-            ch.send("@wNone.@n\r\n")
-        return
+            return
+        if str_eq_nocase(arg, "stop"):
+            ch.send("You stop viewing what's going on in the arena.\r\n")
+            set_flag(ch, PrefFlag.ARENAWATCH, False)
+            ch.arenawatch = -1
+            return
+        if ch.in_room != room_vnum(17875):
+            ch.send("You are not close enough to the arena floor to see it.\r\n")
+            return
 
-    num = parse_int(arg)
-    if num < 0:
-        ch.send("That is not a valid fighter number\r\n")
-        return
-    fighting = any(
-        d.connected == CON_PLAYING and d.character is not None and d.character.idnum == num and d.character.in_arena()
-        for d in g.each_connection()
-    )
-    if not fighting:
-        ch.send("A fighter with such a number was not found in the arena.\r\n")
-        return
-    act(
-        g,
-        "@wYou start watching the action surrounding that particular fighter in the arena.@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.actor),
-    )
-    act(g, "@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
-    set_flag(ch, PrefFlag.ARENAWATCH, True)
-    ch.arenawatch = num
+        if str_eq_nocase(arg, "look"):
+            if not has_flag(ch, PrefFlag.ARENAWATCH):
+                ch.send("You are not even watching anyone in the arena.\r\n")
+                return
+            if arena_watch(g, ch) is not None:
+                look_at_room(g, arena_watch(g, ch), ch, 0)
+            return
+
+        if str_eq_nocase(arg, "scan"):
+            found = False
+            ch.send("@D---@CFighters in the arena@D---@n\r\n")
+            for d in g.each_connection():
+                if d.connected != CON_PLAYING or d.character is None or not d.character.in_arena():
+                    continue
+                act(
+                    g,
+                    str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
+                    True,
+                    ch,
+                    None,
+                    d.character,
+                    act_target(act_to.actor),
+                )
+                found = True
+            if not found:
+                ch.send("@wNone.@n\r\n")
+            return
+
+        num = parse_int(arg)
+        if num < 0:
+            ch.send("That is not a valid fighter number\r\n")
+            return
+        fighting = any(
+            d.connected == CON_PLAYING
+            and d.character is not None
+            and d.character.idnum == num
+            and d.character.in_arena()
+            for d in g.each_connection()
+        )
+        if not fighting:
+            ch.send("A fighter with such a number was not found in the arena.\r\n")
+            return
+        act(
+            g,
+            "@wYou start watching the action surrounding that particular fighter in the arena.@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(g, "@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
+        set_flag(ch, PrefFlag.ARENAWATCH, True)
+        ch.arenawatch = num
 
 
 def disp_rpp_store(g: GameWorld, ch: Character) -> None:

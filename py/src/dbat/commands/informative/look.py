@@ -6,8 +6,9 @@ exits and autoexit."""
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from typing import ClassVar
+
+from dbat.commands.base import Command, Name
 from dbat.consts import (
     DOWN,
     EAST,
@@ -57,6 +58,9 @@ from dbat.consts import (
     NORTHEAST,
     NORTHWEST,
     OUTDIR,
+    POS_RESTING,
+    POS_SITTING,
+    POS_STANDING,
     SKIN_AQUA,
     SKIN_BLACK,
     SKIN_BLUE,
@@ -369,39 +373,47 @@ def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: Character) 
     ch.send("{}\r\n", "" if shown else "None!")
 
 
-@ported("do_exits")
-def do_exits(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    from dbat.consts import EXIT_COMPLETE, PrefFlag
+class CmdExits(Command):
+    names = (Name("exits", "ex"),)
+    min_position = POS_RESTING
 
-    if not has_flag(ch, PrefFlag.NODEC):
-        _do_auto_exits(g, ch.in_room, ch, EXIT_COMPLETE)
-    else:
-        _do_auto_exits2(g, ch.in_room, ch)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        from dbat.consts import EXIT_COMPLETE, PrefFlag
+
+        if not has_flag(ch, PrefFlag.NODEC):
+            _do_auto_exits(g, ch.in_room, ch, EXIT_COMPLETE)
+        else:
+            _do_auto_exits2(g, ch.in_room, ch)
 
 
 _exitlevels = name_table(("off", "normal", "n/a", "complete"))
 
 
-@ported("do_autoexit")
-def do_autoexit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, PrefFlag
-    from dbat.util.args import take_arg
-    from dbat.util.stringutils import search_block
+class CmdAutoexit(Command):
+    names = (Name("autoexit", "autoex"),)
+    priority = 10
 
-    if ch.is_npc():
-        return
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("Your current autoexit level is {}.\r\n", _exitlevels[ch.exit_display_level()])
-        return
-    tp = search_block(arg, _exitlevels, False)
-    if tp == -1:
-        ch.send("Usage: Autoexit { Off | Normal | Complete }\r\n")
-        return
-    if tp in (EXIT_OFF, EXIT_NORMAL, EXIT_COMPLETE):  # "n/a" changes nothing
-        set_flag(ch, PrefFlag.AUTOEXIT, tp != EXIT_OFF)
-        set_flag(ch, PrefFlag.FULL_EXIT, tp == EXIT_COMPLETE)
-    ch.send("Your @rautoexit level@n is now {}.\r\n", _exitlevels[ch.exit_display_level()])
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, PrefFlag
+        from dbat.util.args import take_arg
+        from dbat.util.stringutils import search_block
+
+        if ch.is_npc():
+            return
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("Your current autoexit level is {}.\r\n", _exitlevels[ch.exit_display_level()])
+            return
+        tp = search_block(arg, _exitlevels, False)
+        if tp == -1:
+            ch.send("Usage: Autoexit { Off | Normal | Complete }\r\n")
+            return
+        if tp in (EXIT_OFF, EXIT_NORMAL, EXIT_COMPLETE):  # "n/a" changes nothing
+            set_flag(ch, PrefFlag.AUTOEXIT, tp != EXIT_OFF)
+            set_flag(ch, PrefFlag.FULL_EXIT, tp == EXIT_COMPLETE)
+        ch.send("Your @rautoexit level@n is now {}.\r\n", _exitlevels[ch.exit_display_level()])
 
 
 def _places() -> tuple[tuple[object, str], ...]:
@@ -1019,102 +1031,130 @@ def _direction_named(word: str) -> int:
     return dir_ if dir_ >= 0 else search_block(word, abbr_dirs, False)
 
 
-@ported("do_look")
-def do_look(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    from dbat import consts as c
-    from dbat.commands.informative.map import search_in_direction, search_room
-    from dbat.commands.informative.show import list_char_to_char
-    from dbat.entities.room_utils import room_of
-    from dbat.registry import id_list
-    from dbat.util.args import take_arg, take_word
-    from dbat.util.stringutils import is_abbrev
+class LookBase(Command):
+    """Look, read and search: looking at the room, in a direction, or at something; reading only looks at
+    something, and searching looks harder at the room and the directions."""
 
-    if ch.desc is None:
-        return
-    if ch.position < c.POS_SLEEPING:
-        ch.send("You can't see anything but stars!\r\n")
-        return
-    if has_flag(ch, c.AffFlag.BLIND):
-        ch.send("You can't see a damned thing, you're blind!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.EYEC):
-        ch.send("You can't see a damned thing, your eyes are closed!\r\n")
-        return
-    room = room_of(g, ch.in_room)
-    if room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT):
-        ch.send("It is pitch black...\r\n")
-        list_char_to_char(g, room.people if room is not None else id_list(), ch)  # glowing red eyes
-        return
+    priority = 20
+    min_position = POS_RESTING
+    reading: ClassVar[bool] = False
+    searching: ClassVar[bool] = False
 
-    if subcmd == c.SCMD_READ:
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        from dbat import consts as c
+        from dbat.commands.informative.map import search_in_direction, search_room
+        from dbat.commands.informative.show import list_char_to_char
+        from dbat.entities.room_utils import room_of
+        from dbat.registry import id_list
+        from dbat.util.args import take_arg, take_word
+        from dbat.util.stringutils import is_abbrev
+
+        if ch.desc is None:
+            return
+        if ch.position < c.POS_SLEEPING:
+            ch.send("You can't see anything but stars!\r\n")
+            return
+        if has_flag(ch, c.AffFlag.BLIND):
+            ch.send("You can't see a damned thing, you're blind!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.EYEC):
+            ch.send("You can't see a damned thing, your eyes are closed!\r\n")
+            return
+        room = room_of(g, ch.in_room)
+        if room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT):
+            ch.send("It is pitch black...\r\n")
+            list_char_to_char(g, room.people if room is not None else id_list(), ch)  # glowing red eyes
+            return
+
+        if self.reading:
+            arg, _ = take_arg(argument)
+            if not arg:
+                ch.send("Read what?\r\n")
+            else:
+                _look_at_target(g, ch, arg, True)
+            return
+        arg, rest = take_word(argument)
+        arg2, rest = take_arg(rest)
+        search = self.searching
+
+        def toward(dir_: int) -> None:
+            if search:
+                search_in_direction(g, ch, dir_)
+            else:
+                _look_in_direction(g, ch, dir_)
+
+        exdescs = room.ex_description if room is not None else []
+        if not arg:
+            if search:
+                search_room(g, ch)
+            else:
+                look_at_room(g, ch.in_room, ch, 1)
+        elif is_abbrev(arg, "inside") and not arg2 and (ch.exit(c.INDIR) is not None or search):
+            toward(c.INDIR)
+        elif is_abbrev(arg, "inside") or is_abbrev(arg, "into") or is_abbrev(arg, "onto"):
+            _look_in_obj(g, ch, arg2)
+        elif (
+            (is_abbrev(arg, "outside") or is_abbrev(arg, "through") or is_abbrev(arg, "thru")) and not search and arg2
+        ) or (is_abbrev(arg, "outside") and not search and ch.exit(c.OUTDIR) is None):
+            look_out_window(g, ch, arg2)
+        elif (dir_ := _direction_named(arg)) >= 0 or (
+            is_abbrev(arg, "towards") and (dir_ := _direction_named(arg2)) >= 0
+        ):
+            toward(dir_)
+        elif is_abbrev(arg, "at"):
+            if search:
+                ch.send("That is not a direction!\r\n")
+            else:
+                _look_at_target(g, ch, arg2, False)
+        elif is_abbrev(arg, "around"):
+            found = False
+            for i in exdescs:
+                if i.keyword[:1] == ".":
+                    continue
+                ch.send("{}{}:\r\n{}", "\r\n" if found else "", i.keyword, i.description)
+                found = True
+            if not found:
+                ch.send("You couldn't find anything noticeable.\r\n")
+        elif find_exdesc(arg, exdescs) is not None or not search:
+            _look_at_target(g, ch, arg, False)
+        else:
+            ch.send("That is not a direction!\r\n")
+
+
+class CmdLook(LookBase):
+    names = (Name("look", "lo"),)
+
+
+class CmdRead(LookBase):
+    names = (Name("read", "rea"),)
+    reading = True
+
+
+class CmdSearch(LookBase):
+    names = (Name("search", "sea"),)
+    min_position = POS_STANDING
+    searching = True
+
+
+class CmdExamine(Command):
+    names = (Name("examine", "exa"),)
+    min_position = POS_SITTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        from dbat import consts as c
+        from dbat.systems.search import generic_find
+        from dbat.util.args import take_arg
+
         arg, _ = take_arg(argument)
         if not arg:
-            ch.send("Read what?\r\n")
-        else:
-            _look_at_target(g, ch, arg, True)
-        return
-    arg, rest = take_word(argument)
-    arg2, rest = take_arg(rest)
-    search = subcmd == c.SCMD_SEARCH
-
-    def toward(dir_: int) -> None:
-        if search:
-            search_in_direction(g, ch, dir_)
-        else:
-            _look_in_direction(g, ch, dir_)
-
-    exdescs = room.ex_description if room is not None else []
-    if not arg:
-        if search:
-            search_room(g, ch)
-        else:
-            look_at_room(g, ch.in_room, ch, 1)
-    elif is_abbrev(arg, "inside") and not arg2 and (ch.exit(c.INDIR) is not None or search):
-        toward(c.INDIR)
-    elif is_abbrev(arg, "inside") or is_abbrev(arg, "into") or is_abbrev(arg, "onto"):
-        _look_in_obj(g, ch, arg2)
-    elif (
-        (is_abbrev(arg, "outside") or is_abbrev(arg, "through") or is_abbrev(arg, "thru"))
-        and subcmd == c.SCMD_LOOK
-        and arg2
-    ) or (is_abbrev(arg, "outside") and subcmd == c.SCMD_LOOK and ch.exit(c.OUTDIR) is None):
-        look_out_window(g, ch, arg2)
-    elif (dir_ := _direction_named(arg)) >= 0 or (is_abbrev(arg, "towards") and (dir_ := _direction_named(arg2)) >= 0):
-        toward(dir_)
-    elif is_abbrev(arg, "at"):
-        if search:
-            ch.send("That is not a direction!\r\n")
-        else:
-            _look_at_target(g, ch, arg2, False)
-    elif is_abbrev(arg, "around"):
-        found = False
-        for i in exdescs:
-            if i.keyword[:1] == ".":
-                continue
-            ch.send("{}{}:\r\n{}", "\r\n" if found else "", i.keyword, i.description)
-            found = True
-        if not found:
-            ch.send("You couldn't find anything noticeable.\r\n")
-    elif find_exdesc(arg, exdescs) is not None or not search:
+            ch.send("Examine what?\r\n")
+            return
+        # look_at_target() eats the number.
         _look_at_target(g, ch, arg, False)
-    else:
-        ch.send("That is not a direction!\r\n")
-
-
-@ported("do_examine")
-def do_examine(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    from dbat import consts as c
-    from dbat.systems.search import generic_find
-    from dbat.util.args import take_arg
-
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("Examine what?\r\n")
-        return
-    # look_at_target() eats the number.
-    _look_at_target(g, ch, arg, False)
-    where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.CHAR_ROOM | c.FindFlag.OBJ_EQUIP
-    _, _, tmp_object = generic_find(g, arg, where, ch)
-    if tmp_object is not None and tmp_object.type_flag in (c.ITEM_DRINKCON, c.ITEM_FOUNTAIN, c.ITEM_CONTAINER):
-        ch.send("When you look inside, you see:\r\n")
-        _look_in_obj(g, ch, arg)
+        where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.CHAR_ROOM | c.FindFlag.OBJ_EQUIP
+        _, _, tmp_object = generic_find(g, arg, where, ch)
+        if tmp_object is not None and tmp_object.type_flag in (c.ITEM_DRINKCON, c.ITEM_FOUNTAIN, c.ITEM_CONTAINER):
+            ch.send("When you look inside, you see:\r\n")
+            _look_in_obj(g, ch, arg)

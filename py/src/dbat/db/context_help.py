@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import sys
 
-from dbat.commands.command import acmd
 from dbat.consts import CONTEXT_HELP_FILE, CONTEXT_HELP_STRING, MAX_INPUT_LENGTH, NUM_CONTEXTS
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
@@ -17,6 +16,7 @@ from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
+lazy from dbat.commands.informative.help import CmdHelp
 
 __all__ = ["NO_HELP", "boot_context_help", "context_help"]
 
@@ -67,9 +67,9 @@ def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
     if context is not None and context < NUM_CONTEXTS and g.context_help_list[context]:
         help_ = g.context_help_list[context]
         if help_[0] == FIND_HELP_CHAR:
-            acmd("do_help")(g, nn(d.character), help_[1 : 1 + most], None, 0)
+            CmdHelp.run(nn(d.character), help_[1 : 1 + most])
         else:
             write_to_output(g, d, str_format("\r\n{}\r\n>  ", help_))
         return True
-    acmd("do_help")(g, nn(d.character), topic[:most], None, 0)
+    CmdHelp.run(nn(d.character), topic[:most])
     return True

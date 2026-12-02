@@ -192,8 +192,8 @@ def ported(name: str) -> Callable[[ACMD], ACMD]:
 
 def acmd(name: str) -> ACMD:
     """The command function called name. The table holds one per name, which runs the ported function when there is
-    one (looked up when it runs, so that ported modules can come in after the table), and refuses to run otherwise:
-    the rest of the commands are ported with P5."""
+    one (looked up when it runs, so that ported modules can come in after the table), or the class it became (with
+    run(), for the callers that still name it), and refuses to run otherwise."""
     found = _COMMANDS.get(name)
     if found is None:
 
@@ -203,9 +203,15 @@ def acmd(name: str) -> ACMD:
             del _ported
 
             real = PORTED.get(name)
-            if real is None:
+            if real is not None:
+                real(g, ch, argument, cmd, subcmd)
+                return
+            from dbat.commands.legacy import class_of
+
+            cls = class_of(name, subcmd)
+            if cls is None:
                 raise NotImplementedError(f"the command function {name} has no port")
-            real(g, ch, argument, cmd, subcmd)
+            cls.run(ch, argument, cmd)
 
         command.__name__ = command.__qualname__ = name
         found = _COMMANDS[name] = command

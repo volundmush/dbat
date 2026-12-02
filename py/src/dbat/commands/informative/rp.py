@@ -8,9 +8,8 @@ see it so too."""
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected, find_carried, find_in_room, find_inside, find_player, reject
-from dbat.commands.command import ported
 from dbat.consts import (
     ADMLVL_IMPL,
     CON_PLAYING,
@@ -18,7 +17,9 @@ from dbat.consts import (
     ITEM_BOARD,
     ITEM_NOTE,
     LOG_NRM,
+    POS_RESTING,
     POS_SITTING,
+    POS_STANDING,
     SECT_CITY,
     SECT_INSIDE,
     SHOW_OBJ_ACTION,
@@ -58,181 +59,209 @@ from dbat.util.stringutils import AN, CAP, parse_int, str_eq_nocase, until_nul
 from dbat.vnum import obj_vnum, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none, room_vnum
 
 __all__ = [
-    "do_draw",
-    "do_hand",
-    "do_intro",
-    "do_kyodaika",
-    "do_mimic",
-    "do_nickname",
-    "do_play",
-    "do_post",
-    "do_rdisplay",
-    "do_rptrans",
-    "do_showoff",
-    "do_shuffle",
-    "do_table",
+    "CmdDraw",
+    "CmdDub",
+    "CmdExchange",
+    "CmdHand",
+    "CmdKyodaika",
+    "CmdMimic",
+    "CmdNickname",
+    "CmdPlay",
+    "CmdPost",
+    "CmdRoomdisplay",
+    "CmdShow",
+    "CmdShuffle",
+    "CmdTable",
     "introCreate",
     "readIntro",
 ]
 
 
-@ported("do_mimic")
-def do_mimic(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdMimic(Command):
+    names = (Name("mimic", "mimi"),)
+    min_position = POS_STANDING
 
-    arg, _ = take_arg(argument)
-
-    if not ch.skill(Skill.MIMIC):
-        ch.send("You do not know how to mimic the appearance of other races.\r\n")
-        return
-
-    def can_mimic(r: Race) -> bool:
-        return r.mimicable and r.allows_sex(ch.sex)
-
-    if not arg:
-        ch.send("@CMimic Menu\n@c--------------------@W\r\n")
-        for r in Race.all():
-            if can_mimic(r):
-                ch.send("{}\n", r.name)
-        ch.send("Stop@n\r\n")
-        mimicked = ch.mimic
-        if mimicked is not None:
-            ch.send("You currently Mimic a {}", mimicked.pc_name)
-        return
-
-    if str_eq_nocase(arg, "stop"):
-        if ch.mimic is None:
-            ch.send("You are not imitating another race.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
             return
-        act(
-            g,
-            "@mYou concentrate for a moment and release the illusion that was mimicing another race.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@M$n@m concentrates for a moment and SUDDENLY $s appearance changes some what!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        ch.mimic = None
-        # quirk: goes on, to be told that "stop" is no race
 
-    race = partial_match(arg, [r for r in Race.all() if can_mimic(r)])
-    if race is None:
-        ch.send("That is not a race you can change into. Enter mimic without arugments for the mimic menu.\r\n")
-        return
+        arg, _ = take_arg(argument)
 
-    prob = ch.skill(Skill.MIMIC)
-    perc = axion_dice(g, 0)
-    mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
-    cost = int(ch.maximum_ki() * mult)
+        if not ch.skill(Skill.MIMIC):
+            ch.send("You do not know how to mimic the appearance of other races.\r\n")
+            return
 
-    if race is ch.mimic:
-        ch.send("You are already mimicing that race. To stop enter 'mimic stop'\r\n")
-        return
-    if ch.current_ki() < cost:
-        ch.send("You do not have enough ki to perform the technique.\r\n")
-        return
-    if prob < perc:
+        def can_mimic(r: Race) -> bool:
+            return r.mimicable and r.allows_sex(ch.sex)
+
+        if not arg:
+            ch.send("@CMimic Menu\n@c--------------------@W\r\n")
+            for r in Race.all():
+                if can_mimic(r):
+                    ch.send("{}\n", r.name)
+            ch.send("Stop@n\r\n")
+            mimicked = ch.mimic
+            if mimicked is not None:
+                ch.send("You currently Mimic a {}", mimicked.pc_name)
+            return
+
+        if str_eq_nocase(arg, "stop"):
+            if ch.mimic is None:
+                ch.send("You are not imitating another race.\r\n")
+                return
+            act(
+                g,
+                "@mYou concentrate for a moment and release the illusion that was mimicing another race.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@M$n@m concentrates for a moment and SUDDENLY $s appearance changes some what!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            ch.mimic = None
+            # quirk: goes on, to be told that "stop" is no race
+
+        race = partial_match(arg, [r for r in Race.all() if can_mimic(r)])
+        if race is None:
+            ch.send("That is not a race you can change into. Enter mimic without arugments for the mimic menu.\r\n")
+            return
+
+        prob = ch.skill(Skill.MIMIC)
+        perc = axion_dice(g, 0)
+        mult = float(1 // prob)  # quirk: whole numbers, so it's free unless the skill is 1
+        cost = int(ch.maximum_ki() * mult)
+
+        if race is ch.mimic:
+            ch.send("You are already mimicing that race. To stop enter 'mimic stop'\r\n")
+            return
+        if ch.current_ki() < cost:
+            ch.send("You do not have enough ki to perform the technique.\r\n")
+            return
+        if prob < perc:
+            ch.lose_ki(cost, 0)
+            act(
+                g,
+                "@mYou concentrate and attempt to create an illusion to obscure your racial features. However you frown as you realize you have failed.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@M$n@m concentrates and the light around them seems to shift and blur. It stops a moment later and $e frowns.@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            return
+        ch.mimic = race
         ch.lose_ki(cost, 0)
-        act(
-            g,
-            "@mYou concentrate and attempt to create an illusion to obscure your racial features. However you frown as you realize you have failed.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
+        buf = str_format(
+            "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {} @M{}!@n",
+            AN(ch.apparent_race_name(True)),
+            ch.apparent_race_name(False),
         )
-        act(
-            g,
-            "@M$n@m concentrates and the light around them seems to shift and blur. It stops a moment later and $e frowns.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
+        ch.send(
+            "@mYou concentrate for a moment and your features start to blur as you use your ki to bend the light around your body. You now appear to be {} {}.@n\r\n",
+            AN(ch.apparent_race_name(True)),
+            ch.apparent_race_name(False),
         )
-        return
-    ch.mimic = race
-    ch.lose_ki(cost, 0)
-    buf = str_format(
-        "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {} @M{}!@n",
-        AN(ch.apparent_race_name(True)),
-        ch.apparent_race_name(False),
-    )
-    ch.send(
-        "@mYou concentrate for a moment and your features start to blur as you use your ki to bend the light around your body. You now appear to be {} {}.@n\r\n",
-        AN(ch.apparent_race_name(True)),
-        ch.apparent_race_name(False),
-    )
-    act(g, buf, True, ch, None, None, act_target(act_to.room))
+        act(g, buf, True, ch, None, None, act_target(act_to.room))
 
 
-@ported("do_kyodaika")
-def do_kyodaika(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    if ch.race is not Race.NAMEK:
-        ch.send("You are not a namek!\r\n")
-        return
+class CmdKyodaika(Command):
+    names = (Name("kyodaika", "kyodaik"),)
+    min_position = POS_STANDING
 
-    if not ch.has_affect_setting(AffFlag.KYODAIKA):
-        act(
-            g,
-            "@GYou growl as your body grows to ten times its normal size!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            g,
-            "@g$n@G growls as $s body grows to ten times its normal size!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        ch.send("@cStrength@D: @C+5\r\n@cSpeed@D: @c-2@n\r\n")
-        ch.assign_affect(AffFlag.KYODAIKA, None, -1, 5, 0, 0, 0, 0, -2)
-    else:
-        act(g, "@GYou growl as your body shrinks to its normal size!@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@g$n@G growls as $s body shrinks to its normal size!@n", True, ch, None, None, act_target(act_to.room))
-        ch.send("@cStrength@D: @C-5\r\n@cSpeed@D: @c+2@n\r\n")
-        ch.remove_affects_setting(AffFlag.KYODAIKA)
-    save_char(g, ch)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            return
+        if ch.race is not Race.NAMEK:
+            ch.send("You are not a namek!\r\n")
+            return
+
+        if not ch.has_affect_setting(AffFlag.KYODAIKA):
+            act(
+                g,
+                "@GYou growl as your body grows to ten times its normal size!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@g$n@G growls as $s body grows to ten times its normal size!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            ch.send("@cStrength@D: @C+5\r\n@cSpeed@D: @c-2@n\r\n")
+            ch.assign_affect(AffFlag.KYODAIKA, None, -1, 5, 0, 0, 0, 0, -2)
+        else:
+            act(
+                g,
+                "@GYou growl as your body shrinks to its normal size!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@g$n@G growls as $s body shrinks to its normal size!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            ch.send("@cStrength@D: @C-5\r\n@cSpeed@D: @c+2@n\r\n")
+            ch.remove_affects_setting(AffFlag.KYODAIKA)
+        save_char(g, ch)
 
 
-@ported("do_table")
-def do_table(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdTable(Command):
+    names = (Name("table", "tabl"),)
+    min_position = POS_SITTING
 
-    if not arg or not arg2:
-        ch.send("Syntax: table (red | blue | green | yellow) (card name)")
-        return
-    table = find_in_room(g, ch, search_target(arg), "You don't see that table here.\r\n")
-    if reject(table, g, ch):
-        return
-    card = find_inside(g, ch, search_target(arg2), table, "That card doesn't seem to be on that table.\r\n")
-    if reject(card, g, ch):
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    buf = str_format("$n looks at {} on {}.\r\n", card.short_description, table.short_description)
-    act(g, buf, True, ch, None, None, act_target(act_to.room))
-    ch.send("{}", card.action_description)
+        if not arg or not arg2:
+            ch.send("Syntax: table (red | blue | green | yellow) (card name)")
+            return
+        table = find_in_room(g, ch, search_target(arg), "You don't see that table here.\r\n")
+        if reject(table, g, ch):
+            return
+        card = find_inside(g, ch, search_target(arg2), table, "That card doesn't seem to be on that table.\r\n")
+        if reject(card, g, ch):
+            return
+
+        buf = str_format("$n looks at {} on {}.\r\n", card.short_description, table.short_description)
+        act(g, buf, True, ch, None, None, act_target(act_to.room))
+        ch.send("{}", card.action_description)
 
 
 def _at_duel_table(g: GameWorld, ch: Character) -> bool:
@@ -255,179 +284,212 @@ def _is_card(obj: Object) -> bool:
     return has_flag(obj, ExtraFlag.ANTI_HIEROPHANT)
 
 
-@ported("do_draw")
-def do_draw(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not _at_duel_table(g, ch):
-        return
-    box = _card_case(g, ch)
-    if reject(box, g, ch):
-        return
+class CmdDraw(Command):
+    names = (Name("draw", "dra"),)
+    min_position = POS_SITTING
 
-    card = next(iter(box.inventory), None)
-    if card is None:
-        ch.send("You don't have any cards in the case!\r\n")
-        return
-    card.leave()
-    ch.inventory.add(card)
-    act(g, "$n draws a card from $s $p.\r\n", True, ch, box, None, act_target(act_to.room))
-    ch.send("You draw a card.\r\n{}\r\n", card.action_description)
-
-
-@ported("do_shuffle")
-def do_shuffle(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not _at_duel_table(g, ch):
-        return
-    box = _card_case(g, ch)
-    if reject(box, g, ch):
-        return
-
-    count = sum(1 for o in box.inventory if _is_card(o))
-    if count <= 0:
-        ch.send("You don't have any cards in the case!\r\n")
-        return
-    total = count
-    # quirk: everything in the case goes to room 48, but only the cards come back
-    for obj in box.inventory:
-        obj.leave()
-        obj_to_room(g, obj, room_vnum(48))
-    # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
-    while count > 0:
-        for card in room_contents(g, room_vnum(48)):
-            if not _is_card(card):
-                continue
-            if count > 1 and rand_number(g, 1, 4) != 3:
-                continue
-            if count < 1:
-                continue
-            count -= 1
-            card.leave()
-            box.inventory.add(card)
-    ch.send("You shuffle the cards carefully.\r\n")
-    act(g, "$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
-    send_to_room(g, ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
-
-
-@ported("do_hand")
-def do_hand(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    count = 0
-
-    if str_eq_nocase("look", arg):
-        ch.send("@CYour hand contains:\r\n@D---------------------------@n\r\n")
-        for card in ch.inventory:
-            if _is_card(card):
-                count += 1
-                ch.send("{}\r\n", card.short_description)
-        act(g, "$n looks at $s hand.", True, ch, None, None, act_target(act_to.room))
-        if count == 0:
-            ch.send("No cards.")
-            act(g, "There were no cards.", True, ch, None, None, act_target(act_to.room))
-        elif count > 7:
-            act(g, "You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
-            act(g, "$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
-        else:
-            act(
-                g, str_format("There are {:d} cards in the hand.", count), True, ch, None, None, act_target(act_to.room)
-            )
-    elif str_eq_nocase("show", arg):
-        ch.send("You show off your hand to the room.\r\n")
-        act(
-            g, "@C$n's hand contains:\r\n@D---------------------------@n", True, ch, None, None, act_target(act_to.room)
-        )
-        for card in ch.inventory:
-            if _is_card(card):
-                count += 1
-                act(g, "$p", True, ch, card, None, act_target(act_to.room))
-        if count == 0:
-            act(g, "No cards.", True, ch, None, None, act_target(act_to.room))
-        if count > 7:
-            act(g, "You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
-            act(g, "$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
-    else:
-        ch.send("Syntax: hand (look | show)\r\n")
-
-
-@ported("do_post")
-def do_post(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-
-    if not arg:
-        ch.send("Syntax: post (obj name)\n        post (obj name) (target obj name)\r\n")
-        return
-    obj = find_carried(g, ch, search_target(arg), "You don't seem to have that.\r\n")
-    if reject(obj, g, ch):
-        return
-    if obj.type_flag != ITEM_NOTE:
-        ch.send("You can only post notepaper.\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN2):
-        ch.send("You can not post on things in a garden.\r\n")
-        return
-
-    if not arg2:
-        if room_sect(g, ch.in_room) != SECT_INSIDE and room_sect(g, ch.in_room) != SECT_CITY:
-            ch.send("You are not near any general structure you can post it on.\r\n")
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if not _at_duel_table(g, ch):
             return
-        act(g, "@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
-        act(g, "@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
+        box = _card_case(g, ch)
+        if reject(box, g, ch):
+            return
+
+        card = next(iter(box.inventory), None)
+        if card is None:
+            ch.send("You don't have any cards in the case!\r\n")
+            return
+        card.leave()
+        ch.inventory.add(card)
+        act(g, "$n draws a card from $s $p.\r\n", True, ch, box, None, act_target(act_to.room))
+        ch.send("You draw a card.\r\n{}\r\n", card.action_description)
+
+
+class CmdShuffle(Command):
+    names = (Name("shuffle", "shuff"),)
+    min_position = POS_SITTING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if not _at_duel_table(g, ch):
+            return
+        box = _card_case(g, ch)
+        if reject(box, g, ch):
+            return
+
+        count = sum(1 for o in box.inventory if _is_card(o))
+        if count <= 0:
+            ch.send("You don't have any cards in the case!\r\n")
+            return
+        total = count
+        # quirk: everything in the case goes to room 48, but only the cards come back
+        for obj in box.inventory:
+            obj.leave()
+            obj_to_room(g, obj, room_vnum(48))
+        # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
+        while count > 0:
+            for card in room_contents(g, room_vnum(48)):
+                if not _is_card(card):
+                    continue
+                if count > 1 and rand_number(g, 1, 4) != 3:
+                    continue
+                if count < 1:
+                    continue
+                count -= 1
+                card.leave()
+                box.inventory.add(card)
+        ch.send("You shuffle the cards carefully.\r\n")
+        act(g, "$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
+        send_to_room(g, ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
+
+
+class CmdHand(Command):
+    names = (Name("hand", "han"),)
+    priority = 20
+    min_position = POS_SITTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        count = 0
+
+        if str_eq_nocase("look", arg):
+            ch.send("@CYour hand contains:\r\n@D---------------------------@n\r\n")
+            for card in ch.inventory:
+                if _is_card(card):
+                    count += 1
+                    ch.send("{}\r\n", card.short_description)
+            act(g, "$n looks at $s hand.", True, ch, None, None, act_target(act_to.room))
+            if count == 0:
+                ch.send("No cards.")
+                act(g, "There were no cards.", True, ch, None, None, act_target(act_to.room))
+            elif count > 7:
+                act(g, "You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
+                act(g, "$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
+            else:
+                act(
+                    g,
+                    str_format("There are {:d} cards in the hand.", count),
+                    True,
+                    ch,
+                    None,
+                    None,
+                    act_target(act_to.room),
+                )
+        elif str_eq_nocase("show", arg):
+            ch.send("You show off your hand to the room.\r\n")
+            act(
+                g,
+                "@C$n's hand contains:\r\n@D---------------------------@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            for card in ch.inventory:
+                if _is_card(card):
+                    count += 1
+                    act(g, "$p", True, ch, card, None, act_target(act_to.room))
+            if count == 0:
+                act(g, "No cards.", True, ch, None, None, act_target(act_to.room))
+            if count > 7:
+                act(g, "You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
+                act(g, "$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
+        else:
+            ch.send("Syntax: hand (look | show)\r\n")
+
+
+class CmdPost(Command):
+    names = (Name("post", "pos"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if not arg:
+            ch.send("Syntax: post (obj name)\n        post (obj name) (target obj name)\r\n")
+            return
+        obj = find_carried(g, ch, search_target(arg), "You don't seem to have that.\r\n")
+        if reject(obj, g, ch):
+            return
+        if obj.type_flag != ITEM_NOTE:
+            ch.send("You can only post notepaper.\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN2):
+            ch.send("You can not post on things in a garden.\r\n")
+            return
+
+        if not arg2:
+            if room_sect(g, ch.in_room) != SECT_INSIDE and room_sect(g, ch.in_room) != SECT_CITY:
+                ch.send("You are not near any general structure you can post it on.\r\n")
+                return
+            act(g, "@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
+            act(g, "@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
+            obj.leave()
+            obj_to_room(g, obj, ch.in_room)
+            obj.posttype = 1
+            return
+        obj2 = find_in_room(g, ch, search_target(arg2), "You can't seem to find the thing you want to post it on.\r\n")
+        if reject(obj2, g, ch):
+            return
+        if obj2.posted_to is not None:
+            ch.send("It already has something posted on it. Get that first if you want to post.\r\n")
+            return
+        if obj2.type_flag == ITEM_BOARD:
+            ch.send("Boards come with their own means of posting messages.\r\n")
+            return
+        buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)
+        ch.send("@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
+        act(g, buf, True, ch, None, None, act_target(act_to.room))
         obj.leave()
         obj_to_room(g, obj, ch.in_room)
-        obj.posttype = 1
-        return
-    obj2 = find_in_room(g, ch, search_target(arg2), "You can't seem to find the thing you want to post it on.\r\n")
-    if reject(obj2, g, ch):
-        return
-    if obj2.posted_to is not None:
-        ch.send("It already has something posted on it. Get that first if you want to post.\r\n")
-        return
-    if obj2.type_flag == ITEM_BOARD:
-        ch.send("Boards come with their own means of posting messages.\r\n")
-        return
-    buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)
-    ch.send("@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
-    act(g, buf, True, ch, None, None, act_target(act_to.room))
-    obj.leave()
-    obj_to_room(g, obj, ch.in_room)
-    obj.posttype = 2
-    obj.posted_to = obj2
-    obj2.posted_to = obj
+        obj.posttype = 2
+        obj.posted_to = obj2
+        obj2.posted_to = obj
 
 
-@ported("do_play")
-def do_play(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    sits = ch.sits
-    if (
-        ch.position != POS_SITTING
-        or sits is None
-        or opt_lt(obj_get_vnum(g, sits), obj_vnum(604))
-        or opt_gt(obj_get_vnum(g, sits), obj_vnum(607))
-    ):
-        ch.send("You need to be sitting at an official table to play.\r\n")
-        return
+class CmdPlay(Command):
+    names = (Name("play", "pla"),)
+    min_position = POS_SITTING
 
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("Syntax: play (card name)")
-        return
-    card = find_carried(g, ch, search_target(arg), "You don't have that card to play.\r\n")
-    if reject(card, g, ch):
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        sits = ch.sits
+        if (
+            ch.position != POS_SITTING
+            or sits is None
+            or opt_lt(obj_get_vnum(g, sits), obj_vnum(604))
+            or opt_gt(obj_get_vnum(g, sits), obj_vnum(607))
+        ):
+            ch.send("You need to be sitting at an official table to play.\r\n")
+            return
 
-    # the seat's own table, 4 vnums below it: the last one in the room
-    table_vnum = obj_vnum(raw_or_none(obj_get_vnum(g, sits)) - 4)
-    table: Object | None = None
-    for obj in room_contents(g, ch.in_room):
-        if obj_get_vnum(g, obj) == table_vnum:
-            table = obj
-    if table is None:
-        ch.send("Your table is missing. Inform an immortal of this problem.\r\n")
-        return
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("Syntax: play (card name)")
+            return
+        card = find_carried(g, ch, search_target(arg), "You don't have that card to play.\r\n")
+        if reject(card, g, ch):
+            return
 
-    act(g, "You play $p on your table.", True, ch, card, None, act_target(act_to.actor))
-    act(g, "$n plays $p on $s table.", True, ch, card, None, act_target(act_to.room))
-    card.leave()
-    table.inventory.add(card)
+        # the seat's own table, 4 vnums below it: the last one in the room
+        table_vnum = obj_vnum(raw_or_none(obj_get_vnum(g, sits)) - 4)
+        table: Object | None = None
+        for obj in room_contents(g, ch.in_room):
+            if obj_get_vnum(g, obj) == table_vnum:
+                table = obj
+        if table is None:
+            ch.send("Your table is missing. Inform an immortal of this problem.\r\n")
+            return
+
+        act(g, "You play $p on your table.", True, ch, card, None, act_target(act_to.actor))
+        act(g, "$n plays $p on $s table.", True, ch, card, None, act_target(act_to.room))
+        card.leave()
+        table.inventory.add(card)
 
 
 def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
@@ -457,43 +519,48 @@ def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
         obj_to_room(g, ship, was_in)
 
 
-@ported("do_nickname")
-def do_nickname(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdNickname(Command):
     """Nickname an object"""
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
 
-    if not arg or not arg2:
-        ch.send("Syntax: nickname (object) (nickname)\n")
-        ch.send("Syntax: nickname ship (nickname)\n")
-        return
-    ship = str_eq_nocase(arg, "ship")
-    item: Object | Rejected = Rejected("")
-    if not ship:
-        item = find_carried(g, ch, search_target(arg), "You don't have that item to nickname.\r\n")
-        if reject(item, g, ch):
+    names = (Name("nickname", "nicknam"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if not arg or not arg2:
+            ch.send("Syntax: nickname (object) (nickname)\n")
+            ch.send("Syntax: nickname ship (nickname)\n")
             return
-    if len(arg2) > 20:
-        ch.send("You can't nickname items with any name longer than 20 characters.\r\n")
-        return
-    if ship:
-        _nickname_ship(g, ch, arg2)
-        return
+        ship = str_eq_nocase(arg, "ship")
+        item: Object | Rejected = Rejected("")
+        if not ship:
+            item = find_carried(g, ch, search_target(arg), "You don't have that item to nickname.\r\n")
+            if reject(item, g, ch):
+                return
+        if len(arg2) > 20:
+            ch.send("You can't nickname items with any name longer than 20 characters.\r\n")
+            return
+        if ship:
+            _nickname_ship(g, ch, arg2)
+            return
 
-    assert not isinstance(item, Rejected)
-    obj = item
-    if "nicknamed" in obj.short_description:
-        ch.send("{}@w has already been nicknamed.@n\r\n", obj.short_description)
-        return
-    if "corpse" in obj.name:
-        ch.send("{}@w is a corpse!@n\r\n", obj.short_description)
-        return
-    ch.send("@wYou nickname {}@w as '@C{}@w'.@n\r\n", obj.short_description, arg2)
-    arg2 = CAP(arg2)
-    nick = str_format("{} @wnicknamed @D(@C{}@D)@n", obj.short_description, arg2)
-    nick2 = str_format("{} {}", obj.name, arg2)
-    obj.short_description = nick
-    obj.name = nick2
+        assert not isinstance(item, Rejected)
+        obj = item
+        if "nicknamed" in obj.short_description:
+            ch.send("{}@w has already been nicknamed.@n\r\n", obj.short_description)
+            return
+        if "corpse" in obj.name:
+            ch.send("{}@w is a corpse!@n\r\n", obj.short_description)
+            return
+        ch.send("@wYou nickname {}@w as '@C{}@w'.@n\r\n", obj.short_description, arg2)
+        arg2 = CAP(arg2)
+        nick = str_format("{} @wnicknamed @D(@C{}@D)@n", obj.short_description, arg2)
+        nick2 = str_format("{} {}", obj.name, arg2)
+        obj.short_description = nick
+        obj.name = nick2
 
 
 _SHOWOFF = act_msgs(
@@ -504,24 +571,27 @@ _SHOWOFF = act_msgs(
 )
 
 
-@ported("do_showoff")
-def do_showoff(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdShow(Command):
+    names = ("show",)
 
-    if not arg or not arg2:
-        ch.send("You want to show what item to what character?\r\n")
-        return
-    obj = find_carried(g, ch, search_target(arg), "You don't seem to have that.\r\n")
-    if reject(obj, g, ch):
-        return
-    vict = find_player(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "There is no such person around.\r\n")
-    if reject(vict, g, ch):
-        return
-    from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    act_triple(g, _SHOWOFF, ch, obj, vict)
-    show_obj_to_char(g, obj, vict, SHOW_OBJ_ACTION)
+        if not arg or not arg2:
+            ch.send("You want to show what item to what character?\r\n")
+            return
+        obj = find_carried(g, ch, search_target(arg), "You don't seem to have that.\r\n")
+        if reject(obj, g, ch):
+            return
+        vict = find_player(g, ch, search_target(arg2), FindFlag.CHAR_ROOM, "There is no such person around.\r\n")
+        if reject(vict, g, ch):
+            return
+        from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
+
+        act_triple(g, _SHOWOFF, ch, obj, vict)
+        show_obj_to_char(g, obj, vict, SHOW_OBJ_ACTION)
 
 
 def introCreate(ch: Character) -> None:
@@ -603,109 +673,125 @@ _DUBBED = act_msgs(
 )
 
 
-@ported("do_intro")
-def do_intro(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdDub(Command):
+    names = (Name("dub", "du"),)
+    min_position = POS_STANDING
 
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            return
 
-    if not arg:
-        ch.send("Syntax: dub (target) (name)\r\nWho do you want to dub and what do you want to name them?\r\n")
-        return
-    if not arg2:
-        ch.send("Syntax: dub (target) (name)\r\nWhat name do you wish to know them by?\r\n")
-        return
-    if len(arg2) > 20:
-        ch.send("Limit the name to 20 characters.\r\n")
-        return
-    if len(arg2) < 3:
-        ch.send("Limit the name to at least 3 characters.\r\n")
-        return
-    if any(c in arg2 for c in "$@%"):
-        ch.send("Illegal character. No symbols.\r\n")
-        return
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    vict = find_player(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "There is no such person.\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict is ch:
-        ch.send("That seems rather odd.\r\n")
-        return
-    if vict.is_npc():
-        ch.send("That seems rather unwise.\r\n")
-        return
-    if readIntro(vict, ch) == 2:
-        ch.send("There seems to have been an error, report this to Iovan.\r\n")
-        return
-    if readIntro(ch, vict) == 1 and arg in vict.apparent_race_name(True):
-        ch.send("You have already dubbed them a name. If you want to redub them target the name you know them by.\r\n")
-        return
-    _introWrite(ch, vict, arg2)
-    act_triple(g, _DUBBED, ch, None, vict)
+        if not arg:
+            ch.send("Syntax: dub (target) (name)\r\nWho do you want to dub and what do you want to name them?\r\n")
+            return
+        if not arg2:
+            ch.send("Syntax: dub (target) (name)\r\nWhat name do you wish to know them by?\r\n")
+            return
+        if len(arg2) > 20:
+            ch.send("Limit the name to 20 characters.\r\n")
+            return
+        if len(arg2) < 3:
+            ch.send("Limit the name to at least 3 characters.\r\n")
+            return
+        if any(c in arg2 for c in "$@%"):
+            ch.send("Illegal character. No symbols.\r\n")
+            return
 
-
-@ported("do_rptrans")
-def do_rptrans(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-
-    if not arg or not arg2:
-        ch.send("Syntax: exchange (target) (amount)\r\n")
-        return
-    amt = parse_int(arg2)
-    if amt <= 0:
-        ch.send("Are you being funny?\r\n")
-        return
-    if amt > ch.rp:
-        ch.send("@WYou only have @C{:d}@W RPP!@n\r\n", ch.rp)
-        return
-    if not readUserIndex(arg):
-        ch.send("That is not a recognised user file.\r\n")
-        return
-
-    # the user's character in the game, the last if there are more
-    vict: Character | None = None
-    for k in g.each_connection():
-        if k.connected == CON_PLAYING and not nn(k.character).is_npc() and str_eq_nocase(k.acct.user, arg):
-            vict = k.character
-    if vict is None:
-        reward_offline_user(g, arg, amt)
-    else:
-        vict.rp = vict.rp + amt
-        nn(vict.desc).acct.rpp += amt
-        save_account(vict.desc)
-        vict.trp = vict.trp + amt
-        save_char(g, vict)
-        vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
-    ch.rp = ch.rp - amt
-    nn(ch.desc).acct.rpp -= amt
-    save_account(ch.desc)
-    arg = CAP(arg)
-    ch.send("@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)
-    mudlog(
-        g,
-        LOG_NRM,
-        max(ADMLVL_IMPL, ch.invis_level),
-        True,
-        "EXCHANGE: {} gave {:d} RPP to user {}",
-        ch.display_name(),
-        amt,
-        arg,
-    )
-    save_char(g, ch)
+        vict = find_player(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "There is no such person.\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict is ch:
+            ch.send("That seems rather odd.\r\n")
+            return
+        if vict.is_npc():
+            ch.send("That seems rather unwise.\r\n")
+            return
+        if readIntro(vict, ch) == 2:
+            ch.send("There seems to have been an error, report this to Iovan.\r\n")
+            return
+        if readIntro(ch, vict) == 1 and arg in vict.apparent_race_name(True):
+            ch.send(
+                "You have already dubbed them a name. If you want to redub them target the name you know them by.\r\n"
+            )
+            return
+        _introWrite(ch, vict, arg2)
+        act_triple(g, _DUBBED, ch, None, vict)
 
 
-@ported("do_rdisplay")
-def do_rdisplay(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdExchange(Command):
+    names = (Name("exchange", "exchan"),)
+    priority = 10
+    min_position = POS_RESTING
 
-    text = skip_spaces(argument)
-    if not text:
-        ch.send("Clearing room display.\r\n")
-        ch.rdisplay = "Empty"
-    else:
-        ch.send("You set your display to; {}\r\n", text)
-        ch.rdisplay = text
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if not arg or not arg2:
+            ch.send("Syntax: exchange (target) (amount)\r\n")
+            return
+        amt = parse_int(arg2)
+        if amt <= 0:
+            ch.send("Are you being funny?\r\n")
+            return
+        if amt > ch.rp:
+            ch.send("@WYou only have @C{:d}@W RPP!@n\r\n", ch.rp)
+            return
+        if not readUserIndex(arg):
+            ch.send("That is not a recognised user file.\r\n")
+            return
+
+        # the user's character in the game, the last if there are more
+        vict: Character | None = None
+        for k in g.each_connection():
+            if k.connected == CON_PLAYING and not nn(k.character).is_npc() and str_eq_nocase(k.acct.user, arg):
+                vict = k.character
+        if vict is None:
+            reward_offline_user(g, arg, amt)
+        else:
+            vict.rp = vict.rp + amt
+            nn(vict.desc).acct.rpp += amt
+            save_account(vict.desc)
+            vict.trp = vict.trp + amt
+            save_char(g, vict)
+            vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
+        ch.rp = ch.rp - amt
+        nn(ch.desc).acct.rpp -= amt
+        save_account(ch.desc)
+        arg = CAP(arg)
+        ch.send("@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)
+        mudlog(
+            g,
+            LOG_NRM,
+            max(ADMLVL_IMPL, ch.invis_level),
+            True,
+            "EXCHANGE: {} gave {:d} RPP to user {}",
+            ch.display_name(),
+            amt,
+            arg,
+        )
+        save_char(g, ch)
+
+
+class CmdRoomdisplay(Command):
+    names = ("roomdisplay",)
+    priority = 10
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        if ch.is_npc():
+            return
+
+        text = skip_spaces(argument)
+        if not text:
+            ch.send("Clearing room display.\r\n")
+            ch.rdisplay = "Empty"
+        else:
+            ch.send("You set your display to; {}\r\n", text)
+            ch.rdisplay = text

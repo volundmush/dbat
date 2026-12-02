@@ -6,11 +6,10 @@ from act.informative.c)."""
 from __future__ import annotations
 
 import time
+from typing import ClassVar
 
-import dbat.consts as c
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected, find_char, reject
-from dbat.commands.command import ported
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_IMPL,
@@ -19,8 +18,8 @@ from dbat.consts import (
     HIST_LENGTH,
     LOG_NRM,
     NUM_HIST,
-    SCMD_SOCIALS,
-    SCMD_WIZHELP,
+    POS_RESTING,
+    POS_SLEEPING,
     AdminFlag,
     FindFlag,
     PrefFlag,
@@ -37,20 +36,32 @@ from dbat.structs import GameWorld
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import printf_digits, str_format
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 from dbat.util.screen import COLOR_LEV
 from dbat.util.stringutils import compare_nocase_n, levenshtein_distance, search_block, until_nul
 
 __all__ = [
+    "CmdBook",
+    "CmdClear",
+    "CmdColor",
+    "CmdCommands",
+    "CmdCredits",
+    "CmdHandbook",
+    "CmdHelp",
+    "CmdHistory",
+    "CmdImmlist",
+    "CmdImotd",
+    "CmdMotd",
+    "CmdSocials",
+    "CmdTime",
+    "CmdToggle",
+    "CmdVersion",
+    "CmdWeather",
+    "CmdWhoami",
+    "CmdWizhelp",
+    "CommandList",
+    "TextPage",
     "add_history",
-    "do_color",
-    "do_commands",
-    "do_gen_ps",
-    "do_help",
-    "do_history",
-    "do_time",
-    "do_toggle",
-    "do_weather",
     "search_help",
 ]
 
@@ -62,37 +73,46 @@ def _ordinal_suffix(n: int) -> str:
     return {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
 
 
-@ported("do_time")
-def do_time(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    t = g.time_info
-    day = t.day + 1  # day in [1..30]
-    weekday = day % 6  # 30 days in a month, 6 days a week
+class CmdTime(Command):
+    names = ("time",)
 
-    ch.send(
-        "It is {:d} o'clock {}, on {}.\r\n",
-        12 if t.hours % 12 == 0 else t.hours % 12,
-        "PM" if t.hours >= 12 else "AM",
-        weekdays[weekday],
-    )
-    ch.send("The {:d}{} Day of the {}, Year {:d}.\r\n", day, _ordinal_suffix(day), month_name[t.month], t.year)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        t = g.time_info
+        day = t.day + 1  # day in [1..30]
+        weekday = day % 6  # 30 days in a month, 6 days a week
+
+        ch.send(
+            "It is {:d} o'clock {}, on {}.\r\n",
+            12 if t.hours % 12 == 0 else t.hours % 12,
+            "PM" if t.hours >= 12 else "AM",
+            weekdays[weekday],
+        )
+        ch.send("The {:d}{} Day of the {}, Year {:d}.\r\n", day, _ordinal_suffix(day), month_name[t.month], t.year)
 
 
 _SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
 
 
-@ported("do_weather")
-def do_weather(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    w = g.weather_info
-    if ch.is_outside():
-        ch.send(
-            "The sky is {} and {}.\r\n",
-            _SKY_LOOK[w.sky],
-            "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
-        )
-        if has_flag(ch, AdminFlag.KNOWWEATHER):
-            ch.send("Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n", w.pressure, w.change, w.sky, _SKY_LOOK[w.sky])
-    else:
-        ch.send("You have no feeling about the weather at all.\r\n")
+class CmdWeather(Command):
+    names = ("weather",)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        w = g.weather_info
+        if ch.is_outside():
+            ch.send(
+                "The sky is {} and {}.\r\n",
+                _SKY_LOOK[w.sky],
+                "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
+            )
+            if has_flag(ch, AdminFlag.KNOWWEATHER):
+                ch.send(
+                    "Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n", w.pressure, w.change, w.sky, _SKY_LOOK[w.sky]
+                )
+        else:
+            ch.send("You have no feeling about the weather at all.\r\n")
 
 
 def search_help(g: GameWorld, argument: str, level: int) -> int | None:
@@ -121,105 +141,144 @@ def search_help(g: GameWorld, argument: str, level: int) -> int | None:
     return None
 
 
-@ported("do_help")
-def do_help(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.desc is None:
-        return
+class CmdHelp(Command):
+    names = (Name("help", "h"),)
 
-    text = skip_spaces(argument)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.desc is None:
+            return
 
-    if not g.help_table:
-        ch.send("No help available.\r\n")
-        return
+        text = skip_spaces(argument)
 
-    if not text:
-        ch.send(g.help if ch.admlevel < ADMLVL_IMMORT else g.ihelp)
-        return
+        if not g.help_table:
+            ch.send("No help available.\r\n")
+            return
 
-    text = text.replace(" ", "-")
+        if not text:
+            ch.send(g.help if ch.admlevel < ADMLVL_IMMORT else g.ihelp)
+            return
 
-    topic = search_help(g, until_nul(text), ch.admlevel)
-    if topic is None:
-        ch.send("There is no help on that word.\r\n")
-        if ch.admlevel < 3:
-            mudlog(
-                g,
-                LOG_NRM,
-                max(ADMLVL_IMPL, 0 if ch.is_npc() else ch.invis_level),
-                True,
-                "{} tried to get help on {}",
-                ch.display_name(),
-                text,
-            )
-        # the entries ch may read that start with the same letter and are within two edits of it
-        found = False
-        for entry in g.help_table:
-            if entry.min_level > ch.admlevel or text[0] != (entry.keywords[:1] or "\0"):
-                continue
-            if levenshtein_distance(text, entry.keywords) > 2:
-                continue
-            if not found:
-                ch.send("\r\nDid you mean:\r\n")
-            found = True
-            ch.send("  {}\r\n", entry.keywords)
-        return
-    if g.help_table[topic].min_level > ch.admlevel:
-        ch.send("There is no help on that word.\r\n")
-        return
-    buf = "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
-    buf += g.help_table[topic].entry
-    buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
-    if ch.admlevel > 0:
-        buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g.help_table[topic].min_level)
-    ch.send(buf)
+        text = text.replace(" ", "-")
+
+        topic = search_help(g, until_nul(text), ch.admlevel)
+        if topic is None:
+            ch.send("There is no help on that word.\r\n")
+            if ch.admlevel < 3:
+                mudlog(
+                    g,
+                    LOG_NRM,
+                    max(ADMLVL_IMPL, 0 if ch.is_npc() else ch.invis_level),
+                    True,
+                    "{} tried to get help on {}",
+                    ch.display_name(),
+                    text,
+                )
+            # the entries ch may read that start with the same letter and are within two edits of it
+            found = False
+            for entry in g.help_table:
+                if entry.min_level > ch.admlevel or text[0] != (entry.keywords[:1] or "\0"):
+                    continue
+                if levenshtein_distance(text, entry.keywords) > 2:
+                    continue
+                if not found:
+                    ch.send("\r\nDid you mean:\r\n")
+                found = True
+                ch.send("  {}\r\n", entry.keywords)
+            return
+        if g.help_table[topic].min_level > ch.admlevel:
+            ch.send("There is no help on that word.\r\n")
+            return
+        buf = "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
+        buf += g.help_table[topic].entry
+        buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
+        if ch.admlevel > 0:
+            buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g.help_table[topic].min_level)
+        ch.send(buf)
 
 
-@ported("do_gen_ps")
-def do_gen_ps(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """Shows one of the fixed text files (credits, news, motd, ...)"""
-    match subcmd:
-        case c.SCMD_CREDITS:
-            ch.send(g.credits)
-        case c.SCMD_NEWS:
-            ch.send(g.news)
-            ch.lastpl = game_now(g)
-        case c.SCMD_INFO:
-            ch.send(g.info)
-        case c.SCMD_WIZLIST:
-            ch.send(g.wizlist)
-        case c.SCMD_IMMLIST:
-            ch.send(g.immlist)
-        case c.SCMD_HANDBOOK:
-            ch.send(g.handbook)
-        case c.SCMD_POLICIES:
-            ch.send(str_format("--------------------\r\n{}\r\n--------------------\r\n", g.policies))
-        case c.SCMD_MOTD:
-            ch.send(g.motd)
-        case c.SCMD_IMOTD:
-            ch.send(g.imotd)
-        case c.SCMD_CLEAR:
-            ch.send("\033[H\033[J")
-        case c.SCMD_VERSION:
-            pass
-        case c.SCMD_WHOAMI:
-            ch.send("{}\r\n", ch.display_name())
-        case _:
-            mud_log("SYSERR: Unhandled case in do_gen_ps. ({:d})", subcmd)
+class TextPage(Command):
+    """Shows one of the fixed text files: the world's attribute named by page."""
+
+    priority = 10
+    page: ClassVar[str] = ""
+
+    def execute(self) -> None:
+        self.ch.send(getattr(self.g, self.page))
+
+
+class CmdCredits(TextPage):
+    names = (Name("credits", "cred"),)
+    page = "credits"
+
+
+class CmdBook(TextPage):
+    names = (Name("book", "boo"),)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
+    page = "info"
+
+
+class CmdImmlist(TextPage):
+    names = (Name("immlist", "imm"), "wizlist")
+    page = "wizlist"  # both names show the wizlist, as the C++'s table has it
+
+
+class CmdHandbook(TextPage):
+    names = (Name("handbook", "handb"),)
+    min_admin = ADMLVL_IMMORT
+    page = "handbook"
+
+
+class CmdMotd(TextPage):
+    names = ("motd",)
+    page = "motd"
+
+
+class CmdImotd(TextPage):
+    names = ("imotd",)
+    priority = 15  # over immlist, for "im"
+    min_admin = ADMLVL_IMMORT
+    page = "imotd"
+
+
+class CmdClear(TextPage):
+    names = (Name("clear", "cle"), "cls")
+
+    def execute(self) -> None:
+        self.ch.send("\033[H\033[J")
+
+
+class CmdVersion(TextPage):
+    names = (Name("version", "ver"),)
+
+    def execute(self) -> None:
+        pass
+
+
+class CmdWhoami(TextPage):
+    names = ("whoami",)
+
+    def execute(self) -> None:
+        self.ch.send("{}\r\n", self.ch.display_name())
 
 
 _CTYPES = name_table(("off", "on"))  # by C_OFF and C_ON
 
 
-@ported("do_color")
-def do_color(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_word(argument)
+class CmdColor(Command):
+    names = (Name("color", "col"),)
 
-    tp = -1 if not arg else search_block(arg, _CTYPES.names, False)
-    if tp == -1:
-        ch.send("Usage: color [ off | on ]\r\n")
-        return
-    set_flag(ch, PrefFlag.COLOR, tp == C_ON)
-    ch.send("Your color is now @o{}@n.\r\n", _CTYPES[tp])
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        arg, _ = take_word(argument)
+
+        tp = -1 if not arg else search_block(arg, _CTYPES.names, False)
+        if tp == -1:
+            ch.send("Usage: color [ off | on ]\r\n")
+            return
+        set_flag(ch, PrefFlag.COLOR, tp == C_ON)
+        ch.send("Your color is now @o{}@n.\r\n", _CTYPES[tp])
 
 
 def _onoff(a: bool) -> str:
@@ -230,131 +289,159 @@ def _yesno(a: bool) -> str:
     return "YES" if a else "NO"
 
 
-@ported("do_toggle")
-def do_toggle(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdToggle(Command):
+    names = ("toggle",)
 
-    def on(flag: PrefFlag) -> bool:
-        return has_flag(ch, flag)
-
-    wimp = "OFF" if ch.wimp_level == 0 else str_format("{:<3}", printf_digits(ch.wimp_level, 3))
-
-    if ch.admlevel:
-        ch.send(
-            "      Buildwalk: {:<3}    Clear Screen in OLC: {:<3}\r\n",
-            _onoff(on(PrefFlag.BUILDWALK)),
-            _onoff(on(PrefFlag.CLS)),
-        )
-        ch.send(
-            "      No Hassle: {:<3}          Holylight: {:<3}         Room Flags: {:<3}\r\n",
-            _onoff(on(PrefFlag.NOHASSLE)),
-            _onoff(on(PrefFlag.HOLYLIGHT)),
-            _onoff(on(PrefFlag.ROOMFLAGS)),
-        )
-
-    ch.send(
-        "Hit Pnt Display: {:<3}         Brief Mode: {:<3}     Summon Protect: {:<3}\r\n   Move Display: {:<3}       Compact Mode: {:<3}           On Quest: {:<3}\r\n    Exp Display: {:<3}             NoTell: {:<3}       Repeat Comm.: {:<3}\r\n     Ki Display: {:<3}               Deaf: {:<3}         Wimp Level: {:<3}\r\n Gossip Channel: {:<3}    Auction Channel: {:<3}      Grats Channel: {:<3}\r\n      Auto Loot: {:<3}          Auto Gold: {:<3}        Color Level: {}\r\n     Auto Split: {:<3}           Auto Sac: {:<3}           Auto Mem: {:<3}\r\n     View Order: {:<3}        Auto Assist: {:<3}     Auto Show Exit: {:<3}\r\n    TNL Display: {:<3}    ",
-        _onoff(on(PrefFlag.DISPHP)),
-        _onoff(on(PrefFlag.BRIEF)),
-        _onoff(not on(PrefFlag.SUMMONABLE)),
-        _onoff(on(PrefFlag.DISPMOVE)),
-        _onoff(on(PrefFlag.COMPACT)),
-        _yesno(on(PrefFlag.QUEST)),
-        _onoff(on(PrefFlag.DISPEXP)),
-        _onoff(on(PrefFlag.NOTELL)),
-        _yesno(not on(PrefFlag.NOREPEAT)),
-        _onoff(on(PrefFlag.DISPKI)),
-        _yesno(on(PrefFlag.DEAF)),
-        wimp,
-        _onoff(not on(PrefFlag.NOGOSS)),
-        _onoff(not on(PrefFlag.NOAUCT)),
-        _onoff(not on(PrefFlag.NOGRATZ)),
-        _onoff(on(PrefFlag.AUTOLOOT)),
-        _onoff(on(PrefFlag.AUTOGOLD)),
-        _CTYPES[COLOR_LEV(g, ch)],
-        _onoff(on(PrefFlag.AUTOSPLIT)),
-        _onoff(on(PrefFlag.AUTOSAC)),
-        _onoff(on(PrefFlag.AUTOMEM)),
-        _onoff(on(PrefFlag.VIEWORDER)),
-        _onoff(on(PrefFlag.AUTOASSIST)),
-        _onoff(on(PrefFlag.AUTOEXIT)),
-        _onoff(on(PrefFlag.DISPTNL)),
-    )
-
-    if g.config_info.play.enable_compression:
-        ch.send("    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
-
-
-@ported("do_commands")
-def do_commands(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    vict = ch
-
-    if arg:
-        who = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
-        if not isinstance(who, Rejected) and who.is_npc():
-            who = Rejected("Who is that?\r\n")
-        if reject(who, g, ch):
-            return
-        vict = who
-        if ch.total_level() < vict.total_level():
-            ch.send("You can't see the commands of people above your level.\r\n")
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
             return
 
-    socials = subcmd == SCMD_SOCIALS
-    wizhelp = subcmd == SCMD_WIZHELP
+        def on(flag: PrefFlag) -> bool:
+            return has_flag(ch, flag)
 
-    ch.send(
-        "The following {}{} are available to {}:\r\n",
-        "privileged " if wizhelp else "",
-        "socials" if socials else "commands",
-        "you" if vict is ch else vict.display_name(),
-    )
+        wimp = "OFF" if ch.wimp_level == 0 else str_format("{:<3}", printf_digits(ch.wimp_level, 3))
 
-    no = 1
-    for e in g.commands.listing:
-        if e.min_level < 0 or vict.total_level() < e.min_level:
-            continue
-        if e.min_admin < 0 or vict.admlevel < e.min_admin:
-            continue
-        if (e.min_admin >= ADMLVL_IMMORT) != wizhelp:
-            continue
-        if not wizhelp and socials != (e.data is not None):
-            continue
+        if ch.admlevel:
+            ch.send(
+                "      Buildwalk: {:<3}    Clear Screen in OLC: {:<3}\r\n",
+                _onoff(on(PrefFlag.BUILDWALK)),
+                _onoff(on(PrefFlag.CLS)),
+            )
+            ch.send(
+                "      No Hassle: {:<3}          Holylight: {:<3}         Room Flags: {:<3}\r\n",
+                _onoff(on(PrefFlag.NOHASSLE)),
+                _onoff(on(PrefFlag.HOLYLIGHT)),
+                _onoff(on(PrefFlag.ROOMFLAGS)),
+            )
 
-        label = str_format("({})", e.name) if check_disabled(g, e) else e.name
-        ch.send("{:<11}{}", label, "\r\n" if no % 7 == 0 else "")
-        no += 1
+        ch.send(
+            "Hit Pnt Display: {:<3}         Brief Mode: {:<3}     Summon Protect: {:<3}\r\n   Move Display: {:<3}       Compact Mode: {:<3}           On Quest: {:<3}\r\n    Exp Display: {:<3}             NoTell: {:<3}       Repeat Comm.: {:<3}\r\n     Ki Display: {:<3}               Deaf: {:<3}         Wimp Level: {:<3}\r\n Gossip Channel: {:<3}    Auction Channel: {:<3}      Grats Channel: {:<3}\r\n      Auto Loot: {:<3}          Auto Gold: {:<3}        Color Level: {}\r\n     Auto Split: {:<3}           Auto Sac: {:<3}           Auto Mem: {:<3}\r\n     View Order: {:<3}        Auto Assist: {:<3}     Auto Show Exit: {:<3}\r\n    TNL Display: {:<3}    ",
+            _onoff(on(PrefFlag.DISPHP)),
+            _onoff(on(PrefFlag.BRIEF)),
+            _onoff(not on(PrefFlag.SUMMONABLE)),
+            _onoff(on(PrefFlag.DISPMOVE)),
+            _onoff(on(PrefFlag.COMPACT)),
+            _yesno(on(PrefFlag.QUEST)),
+            _onoff(on(PrefFlag.DISPEXP)),
+            _onoff(on(PrefFlag.NOTELL)),
+            _yesno(not on(PrefFlag.NOREPEAT)),
+            _onoff(on(PrefFlag.DISPKI)),
+            _yesno(on(PrefFlag.DEAF)),
+            wimp,
+            _onoff(not on(PrefFlag.NOGOSS)),
+            _onoff(not on(PrefFlag.NOAUCT)),
+            _onoff(not on(PrefFlag.NOGRATZ)),
+            _onoff(on(PrefFlag.AUTOLOOT)),
+            _onoff(on(PrefFlag.AUTOGOLD)),
+            _CTYPES[COLOR_LEV(g, ch)],
+            _onoff(on(PrefFlag.AUTOSPLIT)),
+            _onoff(on(PrefFlag.AUTOSAC)),
+            _onoff(on(PrefFlag.AUTOMEM)),
+            _onoff(on(PrefFlag.VIEWORDER)),
+            _onoff(on(PrefFlag.AUTOASSIST)),
+            _onoff(on(PrefFlag.AUTOEXIT)),
+            _onoff(on(PrefFlag.DISPTNL)),
+        )
 
-    if no % 7 != 1:
-        ch.send("\r\n")
+        if g.config_info.play.enable_compression:
+            ch.send("    Compression: {:<3}\r\n", _onoff(not on(PrefFlag.NOCOMPRESS)))
 
 
-@ported("do_history")
-def do_history(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CommandList(Command):
+    """Lists the commands someone can use (or the socials, or the admin commands)."""
 
-    type_ = search_block(arg, history_types.names, False)
-    if not arg or type_ < 0:
-        ch.send("Usage: history <")
-        for i in range(NUM_HIST):
-            shown = i != 3 or ch.admlevel >= 1  # the fourth is for immortals
-            if shown:
-                ch.send(" {} ", history_types[i])
-            if i + 1 == NUM_HIST:
-                ch.send(">\r\n")
-            elif shown:
-                ch.send("|")
-        return
+    socials: ClassVar[bool] = False
+    wizhelp: ClassVar[bool] = False
 
-    ps = ch.player_data("comm_hist")
-    history = ps.comm_hist[type_] if ps is not None else None
-    if not history or not history[0]:
-        ch.send("You have no history in that channel.\r\n")
-        return
-    for line in history:
-        ch.send(line)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        vict = ch
+
+        if arg:
+            who = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
+            if not isinstance(who, Rejected) and who.is_npc():
+                who = Rejected("Who is that?\r\n")
+            if reject(who, g, ch):
+                return
+            vict = who
+            if ch.total_level() < vict.total_level():
+                ch.send("You can't see the commands of people above your level.\r\n")
+                return
+
+        socials = self.socials
+        wizhelp = self.wizhelp
+
+        ch.send(
+            "The following {}{} are available to {}:\r\n",
+            "privileged " if wizhelp else "",
+            "socials" if socials else "commands",
+            "you" if vict is ch else vict.display_name(),
+        )
+
+        no = 1
+        for e in g.commands.listing:
+            if e.min_level < 0 or vict.total_level() < e.min_level:
+                continue
+            if e.min_admin < 0 or vict.admlevel < e.min_admin:
+                continue
+            if (e.min_admin >= ADMLVL_IMMORT) != wizhelp:
+                continue
+            if not wizhelp and socials != (e.data is not None):
+                continue
+
+            label = str_format("({})", e.name) if check_disabled(g, e) else e.name
+            ch.send("{:<11}{}", label, "\r\n" if no % 7 == 0 else "")
+            no += 1
+
+        if no % 7 != 1:
+            ch.send("\r\n")
+
+
+class CmdCommands(CommandList):
+    names = (Name("commands", "com"),)
+
+
+class CmdSocials(CommandList):
+    names = ("socials",)
+    socials = True
+
+
+class CmdWizhelp(CommandList):
+    names = ("wizhelp",)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
+    wizhelp = True
+
+
+class CmdHistory(Command):
+    names = (Name("history", "hist"),)
+
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        type_ = search_block(arg, history_types.names, False)
+        if not arg or type_ < 0:
+            ch.send("Usage: history <")
+            for i in range(NUM_HIST):
+                shown = i != 3 or ch.admlevel >= 1  # the fourth is for immortals
+                if shown:
+                    ch.send(" {} ", history_types[i])
+                if i + 1 == NUM_HIST:
+                    ch.send(">\r\n")
+                elif shown:
+                    ch.send("|")
+            return
+
+        ps = ch.player_data("comm_hist")
+        history = ps.comm_hist[type_] if ps is not None else None
+        if not history or not history[0]:
+            ch.send("You have no history in that channel.\r\n")
+            return
+        for line in history:
+            ch.send(line)
 
 
 def add_history(g: GameWorld, ch: Character, text: str, type_: int) -> None:

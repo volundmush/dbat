@@ -10,9 +10,8 @@ from dataclasses import dataclass
 from enum import Enum, auto
 from typing import TYPE_CHECKING
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import ported
 from dbat.commands.informative.show import diag_char_to_char, list_obj_to_char, show_obj_to_char
 from dbat.consts import (
     BONUS_INSOMNIAC,
@@ -76,16 +75,16 @@ if TYPE_CHECKING:
     from dbat.structs import GameWorld
 
 __all__ = [
-    "do_consider",
-    "do_diagnose",
-    "do_equipment",
-    "do_evolve",
-    "do_gold",
-    "do_inventory",
-    "do_levels",
-    "do_perf",
-    "do_score",
-    "do_status",
+    "CmdConsider",
+    "CmdDiagnose",
+    "CmdEquipment",
+    "CmdEvolve",
+    "CmdGold",
+    "CmdInventory",
+    "CmdLevels",
+    "CmdPerfect",
+    "CmdScore",
+    "CmdStatus",
     "perf_skill",
     "trans_check",
 ]
@@ -141,43 +140,49 @@ def _evolution_cost(ch: Character, e: _evolution) -> int:
     return int(cost + ((ch.molt_threshold() * e.of_threshold) + (e.base(ch) * e.of_base)))
 
 
-@ported("do_evolve")
-def do_evolve(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.race is not Race.ARLIAN or ch.is_npc():
-        ch.send("You are not an arlian!\r\n")
-        return
+class CmdEvolve(Command):
+    names = (Name("evolve", "evolv"),)
+    min_position = POS_RESTING
 
-    arg, _ = take_arg(argument)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.race is not Race.ARLIAN or ch.is_npc():
+            ch.send("You are not an arlian!\r\n")
+            return
 
-    if not arg:
-        ch.send("@D-=@YConvert Evolution Points To What?@D=-@n\r\n")
-        ch.send("@D-------------------------------------@n\r\n")
-        ch.send("@CPowerlevel  @D: @Y{} @Wpts\r\n", add_commas(_evolution_cost(ch, _EVOLUTIONS[0])))
-        ch.send("@CKi          @D: @Y{} @Wpts\r\n", add_commas(_evolution_cost(ch, _EVOLUTIONS[1])))
-        ch.send("@CStamina     @D: @Y{} @Wpts\r\n", add_commas(_evolution_cost(ch, _EVOLUTIONS[2])))
-        ch.send("@D[@Y{} @Wpts currently@D]@n\r\n", add_commas(ch.moltexp))
-        return
+        arg, _ = take_arg(argument)
 
-    it = next((e for e in _EVOLUTIONS if str_eq_nocase(arg, e.word) or (e.abbr and str_eq_nocase(arg, e.abbr))), None)
-    if it is None:
-        return  # quirk: says nothing
-    cost = _evolution_cost(ch, it)
-    if cost > ch.molt_threshold():
-        ch.send("You need a few more evolution levels before you can start upgrading {}.\r\n", it.name)
-        return
-    if ch.moltexp < cost:
-        ch.send("You do not have enough evolution experience.\r\n")
-        return
-    gain = int(it.base(ch) * 0.01)
-    gain = rand_number(g, 1, 5) if gain <= 0 else rand_number(g, gain, int(gain * 0.5))
-    it.gain(ch, gain, False)
-    ch.moltexp = ch.moltexp - cost
-    ch.send(
-        "Your body evolves to make better use of the way it is now, and you feel that {} @D[{}@D: @Y+{}@D]@n\r\n",
-        it.felt,
-        it.label,
-        add_commas(gain),
-    )
+        if not arg:
+            ch.send("@D-=@YConvert Evolution Points To What?@D=-@n\r\n")
+            ch.send("@D-------------------------------------@n\r\n")
+            ch.send("@CPowerlevel  @D: @Y{} @Wpts\r\n", add_commas(_evolution_cost(ch, _EVOLUTIONS[0])))
+            ch.send("@CKi          @D: @Y{} @Wpts\r\n", add_commas(_evolution_cost(ch, _EVOLUTIONS[1])))
+            ch.send("@CStamina     @D: @Y{} @Wpts\r\n", add_commas(_evolution_cost(ch, _EVOLUTIONS[2])))
+            ch.send("@D[@Y{} @Wpts currently@D]@n\r\n", add_commas(ch.moltexp))
+            return
+
+        it = next(
+            (e for e in _EVOLUTIONS if str_eq_nocase(arg, e.word) or (e.abbr and str_eq_nocase(arg, e.abbr))), None
+        )
+        if it is None:
+            return  # quirk: says nothing
+        cost = _evolution_cost(ch, it)
+        if cost > ch.molt_threshold():
+            ch.send("You need a few more evolution levels before you can start upgrading {}.\r\n", it.name)
+            return
+        if ch.moltexp < cost:
+            ch.send("You do not have enough evolution experience.\r\n")
+            return
+        gain = int(it.base(ch) * 0.01)
+        gain = rand_number(g, 1, 5) if gain <= 0 else rand_number(g, gain, int(gain * 0.5))
+        it.gain(ch, gain, False)
+        ch.moltexp = ch.moltexp - cost
+        ch.send(
+            "Your body evolves to make better use of the way it is now, and you feel that {} @D[{}@D: @Y+{}@D]@n\r\n",
+            it.felt,
+            it.label,
+            add_commas(gain),
+        )
 
 
 # a skill entry's kind, as the C++ compares it (the enum made a one-flag set)
@@ -219,59 +224,66 @@ _PERFECTIONS = (
 )
 
 
-@ported("do_perf")
-def do_perf(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdPerfect(Command):
+    names = (Name("perfect", "perfec"),)
 
-    if ch.is_npc() or ch.admlevel > 0:
-        ch.send("I don't think so.\r\n")
-        return
-    if not arg or not arg2:
-        _perfection_types(g, ch)
-        ch.send("Syntax: perfect (skillname) (type 1/2/or 3)\r\n")
-        return
-    if len(arg) < 4:
-        ch.send("The skill name should be longer than 3 characters...\r\n")
-        return
-    # the first skill whose name has arg in it
-    part = until_nul(arg)
-    skill = next(
-        (s for s in Skill if part in s.label),
-        None,
-    )
-    if skill is None:
-        ch.send("The skill {} doesn't exist.\r\n", arg)
-        return
-    if not ch.skill(skill):
-        ch.send("You don't know {}.\r\n", arg)
-        return
-    if ch.skill(skill) < 100:
-        ch.send("You have not mastered the skill {} and thus can't perfect it.\r\n", arg)
-        return
-    if ch.skill_perfection(skill) > 0:
-        ch.send("You have already mastered the skill {} and chosen how to perfect it.\r\n", arg)
-        return
-    if not perf_skill(skill):
-        ch.send("You can't perfect that type of skill.\r\n")
-        return
-    type_ = parse_int(arg2)
-    if type_ < 1 or type_ > 3:
-        _perfection_types(g, ch)
-        ch.send("@RType must be a number between 1 and 3.@n\r\n")
-        return
-    ch.send("You perfect the skill {} {}\r\n", skill.label, _PERFECTIONS[type_ - 1])
-    ch.set_skill_perfection(skill, type_)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
+        if ch.is_npc() or ch.admlevel > 0:
+            ch.send("I don't think so.\r\n")
+            return
+        if not arg or not arg2:
+            _perfection_types(g, ch)
+            ch.send("Syntax: perfect (skillname) (type 1/2/or 3)\r\n")
+            return
+        if len(arg) < 4:
+            ch.send("The skill name should be longer than 3 characters...\r\n")
+            return
+        # the first skill whose name has arg in it
+        part = until_nul(arg)
+        skill = next(
+            (s for s in Skill if part in s.label),
+            None,
+        )
+        if skill is None:
+            ch.send("The skill {} doesn't exist.\r\n", arg)
+            return
+        if not ch.skill(skill):
+            ch.send("You don't know {}.\r\n", arg)
+            return
+        if ch.skill(skill) < 100:
+            ch.send("You have not mastered the skill {} and thus can't perfect it.\r\n", arg)
+            return
+        if ch.skill_perfection(skill) > 0:
+            ch.send("You have already mastered the skill {} and chosen how to perfect it.\r\n", arg)
+            return
+        if not perf_skill(skill):
+            ch.send("You can't perfect that type of skill.\r\n")
+            return
+        type_ = parse_int(arg2)
+        if type_ < 1 or type_ > 3:
+            _perfection_types(g, ch)
+            ch.send("@RType must be a number between 1 and 3.@n\r\n")
+            return
+        ch.send("You perfect the skill {} {}\r\n", skill.label, _PERFECTIONS[type_ - 1])
+        ch.set_skill_perfection(skill, type_)
 
 
-@ported("do_gold")
-def do_gold(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.gold == 0:
-        ch.send("You're broke!\r\n")
-    elif ch.gold == 1:
-        ch.send("You have one little zenni.\r\n")
-    else:
-        ch.send("You have {:d} zenni.\r\n", ch.gold)
+class CmdGold(Command):
+    names = (Name("gold", "gol"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        ch = self.ch
+        if ch.gold == 0:
+            ch.send("You're broke!\r\n")
+        elif ch.gold == 1:
+            ch.send("You have one little zenni.\r\n")
+        else:
+            ch.send("You have {:d} zenni.\r\n", ch.gold)
 
 
 # An android's model and version, the first flag it has; failing them all, the last (None fits anyone).
@@ -302,154 +314,157 @@ def _asks_for(view: str, arg: str) -> bool:
     return arg in view or arg in capital
 
 
-@ported("do_score")
-def do_score(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdScore(Command):
+    names = (Name("score", "sc"),)
 
-    arg, _ = take_arg(argument)
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        if ch.is_npc():
+            return
 
-    all_ = not arg
-    personal = not all_ and _asks_for("personal", arg)
-    health = not all_ and not personal and _asks_for("health", arg)
-    stats = not all_ and not personal and not health and _asks_for("statistics", arg)
-    other = not all_ and not personal and not health and not stats and _asks_for("other", arg)
-    if not all_ and not personal and not health and not stats and not other:
-        ch.send("Syntax: score, or... score (personal, health, statistics, other)\r\n")
-        return
+        arg, _ = take_arg(argument)
 
-    if all_ or personal:
-        ch.send("  @cO@D-----------------------------[  @cPersonal  @D]-----------------------------@cO@n\n")
-        ch.send("  @D|  @CName@D: @W{:>15}@D,   @CTitle@D: @W{:<38}@D|@n\n", ch.display_name(), ch.display_title())
-        if ch.race is Race.ANDROID:
+        all_ = not arg
+        personal = not all_ and _asks_for("personal", arg)
+        health = not all_ and not personal and _asks_for("health", arg)
+        stats = not all_ and not personal and not health and _asks_for("statistics", arg)
+        other = not all_ and not personal and not health and not stats and _asks_for("other", arg)
+        if not all_ and not personal and not health and not stats and not other:
+            ch.send("Syntax: score, or... score (personal, health, statistics, other)\r\n")
+            return
+
+        if all_ or personal:
+            ch.send("  @cO@D-----------------------------[  @cPersonal  @D]-----------------------------@cO@n\n")
+            ch.send("  @D|  @CName@D: @W{:>15}@D,   @CTitle@D: @W{:<38}@D|@n\n", ch.display_name(), ch.display_title())
+            if ch.race is Race.ANDROID:
+                ch.send(
+                    "  @D| @CModel@D: {:>15}@D,    @CUGP@D: @G{:>15}@D,  @CVersion@D: @r{:<12}@D|@n\n",
+                    _first_flagged(ch, _ANDROID_MODELS),
+                    add_commas(ch.upgrade),
+                    _first_flagged(ch, _ANDROID_VERSIONS),
+                )
             ch.send(
-                "  @D| @CModel@D: {:>15}@D,    @CUGP@D: @G{:>15}@D,  @CVersion@D: @r{:<12}@D|@n\n",
-                _first_flagged(ch, _ANDROID_MODELS),
-                add_commas(ch.upgrade),
-                _first_flagged(ch, _ANDROID_VERSIONS),
+                "  @D|  @CRace@D: @W{:>10}@D,  @CSensei@D: @W{:>15}@D,     @CArt@D: @W{:<17}@D|@n\n",
+                ch.true_race_name(),
+                ch.sensei_name(),
+                ch.sensei.style,
             )
-        ch.send(
-            "  @D|  @CRace@D: @W{:>10}@D,  @CSensei@D: @W{:>15}@D,     @CArt@D: @W{:<17}@D|@n\n",
-            ch.true_race_name(),
-            ch.sensei_name(),
-            ch.sensei.style,
-        )
-        hei = str_format("{:d}cm", ch.measure(ch.pc_height(), 0))
-        wei = str_format("{:d}kg", ch.measure(0, ch.pc_weight()))
-        ch.send(
-            "  @D|   @CAge@D: @W{:>10}@D,  @CHeight@D: @W{:>15}@D,  @CWeight@D: @W{:<17}@D|@n\n",
-            add_commas(ch.age_years()),
-            hei,
-            wei,
-        )
-        ch.send(
-            "  @D|@CGender@D: @W{:>10}@D,  @C  Size@D: @W{:>15}@D,  @C Align@D: @W{:<17}@D|@n\n",
-            genders[int(ch.sex)],
-            size_names[get_size(ch)],
-            ch.alignment_name(),
-        )
-    if all_ or health:
-        ch.send("  @cO@D-----------------------------@D[   @cHealth   @D]-----------------------------@cO@n\n")
-        ch.send("                 @D<@rPowerlevel@D>          <@BKi@D>             <@GStamina@D>@n\n")
-        ch.send(
-            "    @wCurrent   @D-[@R{:<16}@D]-[@R{:<16}@D]-[@R{:<16}@D]@n\n",
-            add_commas(ch.current_power_level()),
-            add_commas(ch.current_ki()),
-            add_commas(ch.current_stamina()),
-        )
-        ch.send(
-            "    @wMaximum   @D-[@r{:<16}@D]-[@r{:<16}@D]-[@r{:<16}@D]@n\n",
-            add_commas(ch.effective_maximum_power_level()),
-            add_commas(ch.maximum_ki()),
-            add_commas(ch.maximum_stamina()),
-        )
-        ch.send(
-            "    @wBase      @D-[@m{:<16}@D]-[@m{:<16}@D]-[@m{:<16}@D]@n\n",
-            add_commas(ch.effective_base_power_level()),
-            add_commas(ch.effective_base_ki()),
-            add_commas(ch.effective_base_stamina()),
-        )
-        if ch.race is not Race.ANDROID:
+            hei = str_format("{:d}cm", ch.measure(ch.pc_height(), 0))
+            wei = str_format("{:d}kg", ch.measure(0, ch.pc_weight()))
             ch.send(
-                "    @wLife Force@D-[@C{:>16}@D{}@c{:>16}@D]- @wLife Percent@D-[@Y{:>3d}{}@D]@n\n",
-                add_commas(ch.current_life_force() if ch.current_life_force() > 0 else 0),
-                "/",
-                add_commas(ch.maximum_life_force()),
-                ch.lifeperc,
-                "%",
+                "  @D|   @CAge@D: @W{:>10}@D,  @CHeight@D: @W{:>15}@D,  @CWeight@D: @W{:<17}@D|@n\n",
+                add_commas(ch.age_years()),
+                hei,
+                wei,
             )
-    if all_ or stats:
-        ch.send("  @cO@D-----------------------------@D[ @cStatistics @D]-----------------------------@cO@n\n")
-        ch.send(
-            "      @D<@wCharacter Level@D: @w{:<3d}@D> <@wRPP@D: @w{:<3d}@D> <@wRPP Bank@D: @w{:<3d}@D>@n\n",
-            ch.total_level(),
-            ch.rp,
-            ch.rbank,
-        )
-        ch.send(
-            "      @D<@wSpeed Index@D: @w{:<15}@D> <@wArmor Index@D: @w{:<15}@D>@n\n",
-            add_commas(int(ch.speed())),
-            add_commas(ch.armor),
-        )
-        ch.send(
-            "    @D[    @RStrength@D|@G{:>2d} ({:>3d})@D] [     @YAgility@D|@G{:>2d} ({:>3d})@D] [      @BSpeed@D|@G{:>2d} ({:>3d})@D]@n\n",
-            ch.real_abils.str,
-            ch.aff_abils.str,
-            ch.real_abils.dex,
-            ch.aff_abils.dex,
-            ch.real_abils.cha,
-            ch.aff_abils.cha,
-        )
-        ch.send(
-            "    @D[@gConstitution@D|@G{:>2d} ({:>3d})@D] [@CIntelligence@D|@G{:>2d} ({:>3d})@D] [     @MWisdom@D|@G{:>2d} ({:>3d})@D]@n\n",
-            ch.real_abils.con,
-            ch.aff_abils.con,
-            ch.real_abils.intel,
-            ch.aff_abils.intel,
-            ch.real_abils.wis,
-            ch.aff_abils.wis,
-        )
-    if all_ or other:
-        ch.send("  @cO@D-----------------------------@D[   @cOther    @D]-----------------------------@cO@n\n")
-        ch.send("                @D<@YZenni@D>                 <@rInventory Weight@D>@n\n")
-        ch.send(
-            "      @D[   @CCarried@D| @W{:<15}@D] [   @CCarried@D| @W{:<15}@D]@n\n",
-            add_commas(ch.gold),
-            add_commas(ch.carried_weight()),
-        )
-        ch.send(
-            "      @D[      @CBank@D| @W{:<15}@D] [ @CMax Carry@D| @W{:<15}@D]@n\n",
-            add_commas(ch.bank_gold),
-            add_commas(ch.maximum_carry_weight()),
-        )
-        ch.send("      @D[ @CMax Carry@D| @W{:<15}@D]@n\n", add_commas(ch.maximum_gold()))
-        ch.send("      @D[  @CInterest@D| @W{:<15}@D]\n", add_commas(ch.bank_interest()))
-        if ch.race is Race.ARLIAN:
-            ch.send("                             @D<@GEvolution @D>@n\n")
             ch.send(
-                "      @D[ @CEvo Level@D| @W{:<15d}@D] [   @CEvo Exp@D| @W{:<15}@D]\n",
-                ch.moltlevel,
-                add_commas(ch.moltexp),
+                "  @D|@CGender@D: @W{:>10}@D,  @C  Size@D: @W{:>15}@D,  @C Align@D: @W{:<17}@D|@n\n",
+                genders[int(ch.sex)],
+                size_names[get_size(ch)],
+                ch.alignment_name(),
             )
-            ch.send("      @D[ @CThreshold@D| @W{:<15}@D]@n\n", add_commas(ch.molt_threshold()))
-        if ch.total_level() < 100:
-            ch.send("                             @D<@gAdvancement@D>@n\n")
+        if all_ or health:
+            ch.send("  @cO@D-----------------------------@D[   @cHealth   @D]-----------------------------@cO@n\n")
+            ch.send("                 @D<@rPowerlevel@D>          <@BKi@D>             <@GStamina@D>@n\n")
             ch.send(
-                "      @D[@CExperience@D| @W{:<15}@D] [@CNext Level@D| @W{:<15}@D]@n\n",
-                add_commas(ch.exp),
-                add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp),
+                "    @wCurrent   @D-[@R{:<16}@D]-[@R{:<16}@D]-[@R{:<16}@D]@n\n",
+                add_commas(ch.current_power_level()),
+                add_commas(ch.current_ki()),
+                add_commas(ch.current_stamina()),
             )
-            ch.send("      @D[  @CRpp Cost@D| @W{:<15d}@D]@n\n", rpp_to_level(ch))
-        played = ch.time.played
-        ch.send(
-            "\n     @D<@wPlayed@D: @yYears @D(@W{:>2d}@D) @yWeeks @D(@W{:>2d}@D) @yDays @D(@W{:>2d}@D) @yHours @D(@W{:>2d}@D) @yMinutes @D(@W{:>2d}@D)>@n\n",
-            played // 31536000,
-            played % 31536000 // 604800,
-            played % 604800 // 86400,
-            played % 86400 // 3600,
-            played % 3600 // 60,
-        )
-    ch.send("  @cO@D------------------------------------------------------------------------@cO@n\n")
+            ch.send(
+                "    @wMaximum   @D-[@r{:<16}@D]-[@r{:<16}@D]-[@r{:<16}@D]@n\n",
+                add_commas(ch.effective_maximum_power_level()),
+                add_commas(ch.maximum_ki()),
+                add_commas(ch.maximum_stamina()),
+            )
+            ch.send(
+                "    @wBase      @D-[@m{:<16}@D]-[@m{:<16}@D]-[@m{:<16}@D]@n\n",
+                add_commas(ch.effective_base_power_level()),
+                add_commas(ch.effective_base_ki()),
+                add_commas(ch.effective_base_stamina()),
+            )
+            if ch.race is not Race.ANDROID:
+                ch.send(
+                    "    @wLife Force@D-[@C{:>16}@D{}@c{:>16}@D]- @wLife Percent@D-[@Y{:>3d}{}@D]@n\n",
+                    add_commas(ch.current_life_force() if ch.current_life_force() > 0 else 0),
+                    "/",
+                    add_commas(ch.maximum_life_force()),
+                    ch.lifeperc,
+                    "%",
+                )
+        if all_ or stats:
+            ch.send("  @cO@D-----------------------------@D[ @cStatistics @D]-----------------------------@cO@n\n")
+            ch.send(
+                "      @D<@wCharacter Level@D: @w{:<3d}@D> <@wRPP@D: @w{:<3d}@D> <@wRPP Bank@D: @w{:<3d}@D>@n\n",
+                ch.total_level(),
+                ch.rp,
+                ch.rbank,
+            )
+            ch.send(
+                "      @D<@wSpeed Index@D: @w{:<15}@D> <@wArmor Index@D: @w{:<15}@D>@n\n",
+                add_commas(int(ch.speed())),
+                add_commas(ch.armor),
+            )
+            ch.send(
+                "    @D[    @RStrength@D|@G{:>2d} ({:>3d})@D] [     @YAgility@D|@G{:>2d} ({:>3d})@D] [      @BSpeed@D|@G{:>2d} ({:>3d})@D]@n\n",
+                ch.real_abils.str,
+                ch.aff_abils.str,
+                ch.real_abils.dex,
+                ch.aff_abils.dex,
+                ch.real_abils.cha,
+                ch.aff_abils.cha,
+            )
+            ch.send(
+                "    @D[@gConstitution@D|@G{:>2d} ({:>3d})@D] [@CIntelligence@D|@G{:>2d} ({:>3d})@D] [     @MWisdom@D|@G{:>2d} ({:>3d})@D]@n\n",
+                ch.real_abils.con,
+                ch.aff_abils.con,
+                ch.real_abils.intel,
+                ch.aff_abils.intel,
+                ch.real_abils.wis,
+                ch.aff_abils.wis,
+            )
+        if all_ or other:
+            ch.send("  @cO@D-----------------------------@D[   @cOther    @D]-----------------------------@cO@n\n")
+            ch.send("                @D<@YZenni@D>                 <@rInventory Weight@D>@n\n")
+            ch.send(
+                "      @D[   @CCarried@D| @W{:<15}@D] [   @CCarried@D| @W{:<15}@D]@n\n",
+                add_commas(ch.gold),
+                add_commas(ch.carried_weight()),
+            )
+            ch.send(
+                "      @D[      @CBank@D| @W{:<15}@D] [ @CMax Carry@D| @W{:<15}@D]@n\n",
+                add_commas(ch.bank_gold),
+                add_commas(ch.maximum_carry_weight()),
+            )
+            ch.send("      @D[ @CMax Carry@D| @W{:<15}@D]@n\n", add_commas(ch.maximum_gold()))
+            ch.send("      @D[  @CInterest@D| @W{:<15}@D]\n", add_commas(ch.bank_interest()))
+            if ch.race is Race.ARLIAN:
+                ch.send("                             @D<@GEvolution @D>@n\n")
+                ch.send(
+                    "      @D[ @CEvo Level@D| @W{:<15d}@D] [   @CEvo Exp@D| @W{:<15}@D]\n",
+                    ch.moltlevel,
+                    add_commas(ch.moltexp),
+                )
+                ch.send("      @D[ @CThreshold@D| @W{:<15}@D]@n\n", add_commas(ch.molt_threshold()))
+            if ch.total_level() < 100:
+                ch.send("                             @D<@gAdvancement@D>@n\n")
+                ch.send(
+                    "      @D[@CExperience@D| @W{:<15}@D] [@CNext Level@D| @W{:<15}@D]@n\n",
+                    add_commas(ch.exp),
+                    add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp),
+                )
+                ch.send("      @D[  @CRpp Cost@D| @W{:<15d}@D]@n\n", rpp_to_level(ch))
+            played = ch.time.played
+            ch.send(
+                "\n     @D<@wPlayed@D: @yYears @D(@W{:>2d}@D) @yWeeks @D(@W{:>2d}@D) @yDays @D(@W{:>2d}@D) @yHours @D(@W{:>2d}@D) @yMinutes @D(@W{:>2d}@D)>@n\n",
+                played // 31536000,
+                played % 31536000 // 604800,
+                played % 604800 // 86400,
+                played % 86400 // 3600,
+                played % 3600 // 60,
+            )
+        ch.send("  @cO@D------------------------------------------------------------------------@cO@n\n")
 
 
 # A transformation a race may be in: the flag, another it needs as well, and its name.
@@ -1065,90 +1080,106 @@ def _bonus_status(g: GameWorld, ch: Character) -> None:
     ch.send("@D-----------------------------@n\r\n")
 
 
-@ported("do_status")
-def do_status(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdStatus(Command):
+    names = (Name("status", "statu"),)
 
-    if arg:
-        if str_eq_nocase(arg, "traits"):
-            _bonus_status(g, ch)
-        else:
-            ch.send(
-                "The only argument status takes is 'traits'. If you just want your status do not use an argument.\r\n"
-            )
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    from dbat.commands.informative.look import bringdesc
+        if arg:
+            if str_eq_nocase(arg, "traits"):
+                _bonus_status(g, ch)
+            else:
+                ch.send(
+                    "The only argument status takes is 'traits'. If you just want your status do not use an argument.\r\n"
+                )
+            return
 
-    ch.send("@D<@b------------------------@D[@YYour Status@D]@b-------------------------@D>@n\r\n\r\n")
-    ch.send("            @D---------------@CAppearance@D---------------\n")
-    bringdesc(g, ch, ch)
-    ch.send("            @D---------------@RAppendages@D---------------\n")
-    _appendages_status(g, ch)
+        from dbat.commands.informative.look import bringdesc
 
-    ch.send("         @D-----------------@YHunger@D/@yThirst@D-----------------@n\r\n")
-    _climb(g, ch, ch.condition(HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
-    _climb(g, ch, ch.condition(THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
-    _info_status(g, ch)
-    _condition_status(g, ch)
-    ch.send("@D<@b--------------------------------------------------------------@D>@n\r\n")
-    ch.send("To view your bonus/negative traits enter: status traits\r\n")
+        ch.send("@D<@b------------------------@D[@YYour Status@D]@b-------------------------@D>@n\r\n\r\n")
+        ch.send("            @D---------------@CAppearance@D---------------\n")
+        bringdesc(g, ch, ch)
+        ch.send("            @D---------------@RAppendages@D---------------\n")
+        _appendages_status(g, ch)
 
-
-@ported("do_inventory")
-def do_inventory(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    ch.send("@w              @YInventory\r\n@D-------------------------------------@w\r\n")
-    if not ch.is_npc() and has_flag(ch, PlayerFlag.STOLEN):
-        set_flag(ch, PlayerFlag.STOLEN, False)
-        ch.send("@r   --------------------------------------------------@n\n")
-        ch.send("@R    You notice that you have been robbed sometime recently!\n")
-        ch.send("@r   --------------------------------------------------@n\n")
-        return
-    list_obj_to_char(g, ch.carrying, ch, SHOW_OBJ_SHORT, True)
-    ch.send("\n")
+        ch.send("         @D-----------------@YHunger@D/@yThirst@D-----------------@n\r\n")
+        _climb(g, ch, ch.condition(HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
+        _climb(g, ch, ch.condition(THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
+        _info_status(g, ch)
+        _condition_status(g, ch)
+        ch.send("@D<@b--------------------------------------------------------------@D>@n\r\n")
+        ch.send("To view your bonus/negative traits enter: status traits\r\n")
 
 
-@ported("do_equipment")
-def do_equipment(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    ch.send("        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
-    for i in range(1, NUM_WEARS):
-        obj = ch.worn[i]
-        wielded = i in (WEAR_WIELD1, WEAR_WIELD2)
+class CmdInventory(Command):
+    names = (Name("inventory", "inv"), "i")
+    priority = 100  # ties with inside, by name: "i" picks inventory, "in" inside
 
-        if obj is None:
-            if ch.has_body_part(i) and (i != WEAR_WIELD2 or not has_flag(ch, PlayerFlag.THANDW)):
-                ch.send("{}@wNothing.@n\r\n", wear_where[i])
-            continue
-        if not ch.can_see_object(obj):
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        ch.send("@w              @YInventory\r\n@D-------------------------------------@w\r\n")
+        if not ch.is_npc() and has_flag(ch, PlayerFlag.STOLEN):
+            set_flag(ch, PlayerFlag.STOLEN, False)
+            ch.send("@r   --------------------------------------------------@n\n")
+            ch.send("@R    You notice that you have been robbed sometime recently!\n")
+            ch.send("@r   --------------------------------------------------@n\n")
+            return
+        list_obj_to_char(g, ch.carrying, ch, SHOW_OBJ_SHORT, True)
+        ch.send("\n")
+
+
+class CmdEquipment(Command):
+    names = (Name("equipment", "eq"),)
+    min_position = POS_SLEEPING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        ch.send("        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
+        for i in range(1, NUM_WEARS):
+            obj = ch.worn[i]
+            wielded = i in (WEAR_WIELD1, WEAR_WIELD2)
+
+            if obj is None:
+                if ch.has_body_part(i) and (i != WEAR_WIELD2 or not has_flag(ch, PlayerFlag.THANDW)):
+                    ch.send("{}@wNothing.@n\r\n", wear_where[i])
+                continue
+            if not ch.can_see_object(obj):
+                ch.send("{}", wear_where[i])
+                ch.send("Something.\r\n")
+                continue
+            if wielded and has_flag(ch, PlayerFlag.THANDW):
+                ch.send("@c<@CWielded by B. Hands@c>@n ")
+                show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
+                continue
             ch.send("{}", wear_where[i])
-            ch.send("Something.\r\n")
-            continue
-        if wielded and has_flag(ch, PlayerFlag.THANDW):
-            ch.send("@c<@CWielded by B. Hands@c>@n ")
             show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
-            continue
-        ch.send("{}", wear_where[i])
-        show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
-        if not has_flag(obj, ExtraFlag.SHEATH):
-            continue
-        for thing in obj.inventory:
-            # quirk: the arrow is coloured on a sheath worn, not on one wielded
-            ch.send("@D  ---- @YSheathed@D ----> @n" if wielded else "@D  ---- @YSheathed@D ----@c> @n")
-            show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
+            if not has_flag(obj, ExtraFlag.SHEATH):
+                continue
+            for thing in obj.inventory:
+                # quirk: the arrow is coloured on a sheath worn, not on one wielded
+                ch.send("@D  ---- @YSheathed@D ----> @n" if wielded else "@D  ---- @YSheathed@D ----@c> @n")
+                show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
 
 
-@ported("do_levels")
-def do_levels(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        ch.send("You ain't nothin' but a hound-dog.\r\n")
-        return
+class CmdLevels(Command):
+    names = (Name("levels", "lev"),)
 
-    buf = "".join(
-        str_format("[{:>2d}] {:>8}-{:<8} : \r\n", i, add_commas(level_exp(ch, i)), add_commas(level_exp(ch, i + 1) - 1))
-        for i in range(1, 100)
-    )
-    buf += str_format("[100] {:>8}          : \r\n", add_commas(level_exp(ch, 100)))
-    ch.send(buf)
+    def execute(self) -> None:
+        ch = self.ch
+        if ch.is_npc():
+            ch.send("You ain't nothin' but a hound-dog.\r\n")
+            return
+
+        buf = "".join(
+            str_format(
+                "[{:>2d}] {:>8}-{:<8} : \r\n", i, add_commas(level_exp(ch, i)), add_commas(level_exp(ch, i + 1) - 1)
+            )
+            for i in range(1, 100)
+        )
+        buf += str_format("[100] {:>8}          : \r\n", add_commas(level_exp(ch, 100)))
+        ch.send(buf)
 
 
 # What consider says, by the victim's level less ch's: the first row it is at most.
@@ -1171,33 +1202,42 @@ def _pronoun(ch: Character) -> str:
     return "He " if ch.sex == SEX_MALE else ("She " if ch.sex == SEX_FEMALE else "It ")
 
 
-@ported("do_consider")
-def do_consider(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdConsider(Command):
+    names = (Name("consider", "con"),)
+    priority = 30
+    min_position = POS_RESTING
 
-    victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
-    if reject(victim, g, ch):
-        return
-    if victim is ch:
-        ch.send("Easy!  Very easy indeed!\r\n")
-        return
-    diff = victim.total_level() - ch.total_level()
-    says = next((s for at_most, s in _CONSIDERED if diff <= at_most), "No chance.\r\n")
-    ch.send("{}", says)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-
-@ported("do_diagnose")
-def do_diagnose(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    vict = ch.fighting
-    if arg:
-        found = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
-        if reject(found, g, ch):
+        victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
+        if reject(victim, g, ch):
             return
-        vict = found
-    elif vict is None:
-        ch.send("Diagnose who?\r\n")
-        return
-    ch.send("{}", _pronoun(vict))
-    diag_char_to_char(g, vict, ch)
+        if victim is ch:
+            ch.send("Easy!  Very easy indeed!\r\n")
+            return
+        diff = victim.total_level() - ch.total_level()
+        says = next((s for at_most, s in _CONSIDERED if diff <= at_most), "No chance.\r\n")
+        ch.send("{}", says)
+
+
+class CmdDiagnose(Command):
+    names = (Name("diagnose", "diagnos"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        vict = ch.fighting
+        if arg:
+            found = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
+            if reject(found, g, ch):
+                return
+            vict = found
+        elif vict is None:
+            ch.send("Diagnose who?\r\n")
+            return
+        ch.send("{}", _pronoun(vict))
+        diag_char_to_char(g, vict, ch)

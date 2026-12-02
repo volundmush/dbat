@@ -5,8 +5,7 @@ map beside the exits (gen_map), the area map, scan, and searching a room or a di
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.consts import (
     DOWN,
     EAST,
@@ -16,6 +15,8 @@ from dbat.consts import (
     NORTHWEST,
     NUM_OF_DIRS,
     OUTDIR,
+    POS_FIGHTING,
+    POS_STANDING,
     SECT_CITY,
     SECT_DESERT,
     SECT_FIELD,
@@ -47,7 +48,7 @@ from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.vnum import room_vnum
 
-__all__ = ["do_map", "do_scan", "gen_map", "search_in_direction", "search_room"]
+__all__ = ["CmdMap", "CmdScan", "gen_map", "search_in_direction", "search_room"]
 
 
 def _terrain_bonus(g: GameWorld, ch: Character) -> float:
@@ -180,9 +181,13 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
         area[row][column] = glyph
 
 
-@ported("do_map")
-def do_map(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    gen_map(g, ch, 1)
+class CmdMap(Command):
+    names = ("map",)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        gen_map(g, ch, 1)
 
 
 # The map's glyphs as they are shown, in the order they are replaced.
@@ -322,44 +327,48 @@ _DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "North
              "Inside", "Outside")  # fmt: skip
 
 
-@ported("do_scan")
-def do_scan(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
-    from dbat.entities.room_utils import room_is_dark
-    from dbat.util.screen import C_BRI, CCCYN, CCMAG, CCNRM
+class CmdScan(Command):
+    names = (Name("scan", "sca"),)
+    min_position = POS_FIGHTING
 
-    if ch.position < POS_SLEEPING:
-        ch.send("You can't see anything but stars!\n\r")
-        return
-    if not ch.is_awake():
-        ch.send("You must be dreaming.\n\r")
-        return
-    if has_flag(ch, AffFlag.BLIND):
-        ch.send("You can't see a damn thing, you're blind!\n\r")
-        return
-    if has_flag(ch, PlayerFlag.EYEC):
-        ch.send("You can't see a damned thing, your eyes are closed!\r\n")
-        return
-    for i in range(10):
-        if ch.exit(i) is None:
-            continue
-        if room_is_dark(g, ch.in_room) and ch.admlevel < ADMLVL_IMMORT and not has_flag(ch, AffFlag.INFRAVISION):
-            ch.send("{}: DARK\n\r", _DIRNAMES[i])
-            continue
-        if not ch.can_go(i):
-            continue
-        exit_ = room_get_dir_option(g, ch.in_room, i)
-        assert exit_ is not None
-        _scan_room(g, ch, exit_.to_room, "", _DIRNAMES[i])
-        # and the room past it
-        far = ch.exit_beyond(i)
-        if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
-            continue
-        if room_is_dark(g, far.to_room):
-            ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(g, ch, C_BRI), CCCYN(g, ch, C_BRI), _DIRNAMES[i], CCMAG(g, ch, C_BRI), CCNRM(g, ch, C_BRI))  # fmt: skip
-        else:
-            _scan_room(g, ch, far.to_room, "Far ", _DIRNAMES[i])
-    ch.send("@w-----------------------------------------@n\r\n")
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
+        from dbat.entities.room_utils import room_is_dark
+        from dbat.util.screen import C_BRI, CCCYN, CCMAG, CCNRM
+
+        if ch.position < POS_SLEEPING:
+            ch.send("You can't see anything but stars!\n\r")
+            return
+        if not ch.is_awake():
+            ch.send("You must be dreaming.\n\r")
+            return
+        if has_flag(ch, AffFlag.BLIND):
+            ch.send("You can't see a damn thing, you're blind!\n\r")
+            return
+        if has_flag(ch, PlayerFlag.EYEC):
+            ch.send("You can't see a damned thing, your eyes are closed!\r\n")
+            return
+        for i in range(10):
+            if ch.exit(i) is None:
+                continue
+            if room_is_dark(g, ch.in_room) and ch.admlevel < ADMLVL_IMMORT and not has_flag(ch, AffFlag.INFRAVISION):
+                ch.send("{}: DARK\n\r", _DIRNAMES[i])
+                continue
+            if not ch.can_go(i):
+                continue
+            exit_ = room_get_dir_option(g, ch.in_room, i)
+            assert exit_ is not None
+            _scan_room(g, ch, exit_.to_room, "", _DIRNAMES[i])
+            # and the room past it
+            far = ch.exit_beyond(i)
+            if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
+                continue
+            if room_is_dark(g, far.to_room):
+                ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(g, ch, C_BRI), CCCYN(g, ch, C_BRI), _DIRNAMES[i], CCMAG(g, ch, C_BRI), CCNRM(g, ch, C_BRI))  # fmt: skip
+            else:
+                _scan_room(g, ch, far.to_room, "Far ", _DIRNAMES[i])
+        ch.send("@w-----------------------------------------@n\r\n")
 
 
 def search_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:

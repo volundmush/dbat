@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.consts import (
+    POS_RESTING,
     PULSE_2SEC,
     SONG_SAFETY,
     SONG_SHADOW_STITCH,
@@ -39,7 +39,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice
 from dbat.util.stringutils import str_eq_nocase
 
-__all__ = ["do_song", "grouped_with", "handle_songs"]
+__all__ = ["CmdSong", "grouped_with", "handle_songs"]
 
 
 def grouped_with(g: GameWorld, ch: Character, vict: Character) -> bool:
@@ -368,68 +368,74 @@ def handle_songs(g: GameWorld) -> None:
             _resolve_song(g, d.character)
 
 
-@ported("do_song")
-def do_song(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.skill(Skill.MYSTIC_MUSIC):
-        ch.send("You do not know how to play mystical music.\r\n")
-        return
+class CmdSong(Command):
+    names = (Name("song", "son"),)
+    min_position = POS_RESTING
 
-    instrument = _held_instrument(g, ch)
-    if instrument is None:
-        ch.send("You do not have an instrument.\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.skill(Skill.MYSTIC_MUSIC):
+            ch.send("You do not know how to play mystical music.\r\n")
+            return
 
-    if ch.powerattack:
-        act(g, "@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
-        ch.powerattack = 0
-        return
+        instrument = _held_instrument(g, ch)
+        if instrument is None:
+            ch.send("You do not have an instrument.\r\n")
+            return
 
-    skill = ch.skill(Skill.MYSTIC_MUSIC)
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    if not arg:
-        ch.send("@YSongs Known\n@c-------------------@n\r\n")
-        ch.send(
-            "@W{}{}{}Song of Safety\r\n",
-            "Song of Shielding\n" if skill > 99 else "",
-            "Melody of Teleportation\n" if skill > 80 else "",
-            "Shadow Stitch Minuet\n" if skill > 50 else "",
-        )
-        ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
-        return
+        if ch.powerattack:
+            act(g, "@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
+            act(g, "@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
+            ch.powerattack = 0
+            return
 
-    t = next((t for t in _TUNES if str_eq_nocase(arg, t.name)), None)
-    if t is None:
-        return  # quirk: an unknown song says nothing
-
-    cost = int(ch.maximum_ki() * 0.01)
-    cost *= t.cost
-    if instrument == obj_vnum(8802):
-        cost = int(cost - cost * 0.5)
-
-    if ch.current_ki() < cost:
-        ch.send(_NO_KI)
-        return
-    if skill < t.min_skill:
-        ch.send(_UNSKILLED)
-        return
-    if not t.song:
-        if not arg2:
+        skill = ch.skill(Skill.MYSTIC_MUSIC)
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        if not arg:
+            ch.send("@YSongs Known\n@c-------------------@n\r\n")
             ch.send(
-                "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n"
+                "@W{}{}{}Song of Safety\r\n",
+                "Song of Shielding\n" if skill > 99 else "",
+                "Melody of Teleportation\n" if skill > 80 else "",
+                "Shadow Stitch Minuet\n" if skill > 50 else "",
             )
+            ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
             return
-        if has_flag(ch, AffFlag.SPIRIT):
-            ch.send("Not while you're dead!\r\n")
+
+        t = next((t for t in _TUNES if str_eq_nocase(arg, t.name)), None)
+        if t is None:
+            return  # quirk: an unknown song says nothing
+
+        cost = int(ch.maximum_ki() * 0.01)
+        cost *= t.cost
+        if instrument == obj_vnum(8802):
+            cost = int(cost - cost * 0.5)
+
+        if ch.current_ki() < cost:
+            ch.send(_NO_KI)
             return
-        to = next((d for d in _DESTINATIONS if str_eq_nocase(arg2, d.planet)), None)
-        if to is None:
-            ch.send("Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n")
+        if skill < t.min_skill:
+            ch.send(_UNSKILLED)
             return
-        ch.powerattack = to.song
-    act(g, t.to_char, True, ch, None, None, act_target(act_to.actor))
-    act(g, t.to_room, True, ch, None, None, act_target(act_to.room))
-    if t.song:
-        ch.powerattack = t.song
-    ch.lose_ki(cost, 0)
+        if not t.song:
+            if not arg2:
+                ch.send(
+                    "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n"
+                )
+                return
+            if has_flag(ch, AffFlag.SPIRIT):
+                ch.send("Not while you're dead!\r\n")
+                return
+            to = next((d for d in _DESTINATIONS if str_eq_nocase(arg2, d.planet)), None)
+            if to is None:
+                ch.send(
+                    "Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n"
+                )
+                return
+            ch.powerattack = to.song
+        act(g, t.to_char, True, ch, None, None, act_target(act_to.actor))
+        act(g, t.to_room, True, ch, None, None, act_target(act_to.room))
+        if t.song:
+            ch.powerattack = t.song
+        ch.lose_ki(cost, 0)

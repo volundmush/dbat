@@ -8,8 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
+from dbat.commands.base import Command, Name
 from dbat.consts import (
     ADMLVL_GRGOD,
     ADMLVL_IMMORT,
@@ -28,6 +27,8 @@ from dbat.consts import (
     CURRENT_ERA,
     INTRO_FILE,
     LOG_NRM,
+    POS_RESTING,
+    POS_SLEEPING,
     SECS_PER_MUD_HOUR,
     SECS_PER_REAL_MIN,
     AdminFlag,
@@ -65,20 +66,24 @@ if TYPE_CHECKING:
     from dbat.structs import GameWorld, descriptor_data
     from dbat.vnum import room_vnum
 
-__all__ = ["do_finger", "do_toplist", "do_users", "do_where", "do_who", "do_whois"]
+__all__ = ["CmdFinger", "CmdToplist", "CmdUsers", "CmdWhere", "CmdWho", "CmdWhois"]
 
 
-@ported("do_finger")
-def do_finger(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdFinger(Command):
+    names = (Name("finger", "finge"),)
+    min_position = POS_SLEEPING
 
-    if not arg:
-        ch.send("What user are you wanting to look at?\r\n")
-        return
-    if not readUserIndex(arg):
-        ch.send("That user does not exist\r\n")
-        return
-    fingerUser(g, ch, arg)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not arg:
+            ch.send("What user are you wanting to look at?\r\n")
+            return
+        if not readUserIndex(arg):
+            ch.send("That user does not exist\r\n")
+            return
+        fingerUser(g, ch, arg)
 
 
 # The ranks who lists, by admin level: the heading, and the least and most level.
@@ -181,163 +186,176 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
     ch.send("@n\r\n")
 
 
-@ported("do_who")
-def do_who(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdWho(Command):
     """Written by Rhade"""
-    tmstr = asctime_text(g.PCOUNTDATE)
 
-    def in_view(tch: Character) -> bool:
-        return ch.can_see(tch) and 0 <= tch.total_level() <= g.config_info.play.level_cap
+    names = ("who",)
+    priority = 10
 
-    def hidden(tch: Character) -> bool:
-        return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        tmstr = asctime_text(g.PCOUNTDATE)
 
-    ch.send(
-        "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt @DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n"
-    )
+        def in_view(tch: Character) -> bool:
+            return ch.can_see(tch) and 0 <= tch.total_level() <= g.config_info.play.level_cap
 
-    # how many each rank has to show, and how many hide from mortals
-    hide = 0
-    shown_in = [0] * len(_WHO_RANKS)
-    for d in g.each_connection():
-        tch = _player_of(d)
-        if tch is None or not in_view(tch):
-            continue
-        if hidden(tch):
-            hide += 1
-            continue
-        for i, rank in enumerate(_WHO_RANKS):
-            if _in_rank(tch, rank):
-                shown_in[i] += 1
+        def hidden(tch: Character) -> bool:
+            return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT
 
-    num_can_see = 0
-    for i, rank in enumerate(_WHO_RANKS):
-        if not shown_in[i]:
-            continue
-        ch.send("{}", rank[0])
+        ch.send(
+            "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt @DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n"
+        )
+
+        # how many each rank has to show, and how many hide from mortals
+        hide = 0
+        shown_in = [0] * len(_WHO_RANKS)
         for d in g.each_connection():
             tch = _player_of(d)
-            if tch is None or not _in_rank(tch, rank) or not in_view(tch) or hidden(tch):
+            if tch is None or not in_view(tch):
                 continue
-            num_can_see += 1
-            _who_line(g, ch, d, tch)
-        ch.send("\r\n")
+            if hidden(tch):
+                hide += 1
+                continue
+            for i, rank in enumerate(_WHO_RANKS):
+                if _in_rank(tch, rank):
+                    shown_in[i] += 1
 
-    if not num_can_see:
-        ch.send("                            Nobody at all!\r\n")
-    elif num_can_see == 1:
-        ch.send("                         One lonely character displayed.\r\n")
-    else:
-        ch.send("                           @Y{:d}@w characters displayed.\r\n", num_can_see)
-        if hide > 0:
-            ch.send("                           and @Y{:d}@w character{} hidden.\r\n", hide, "s" if hide > 1 else "")
-    if 0 < g.circle_restrict <= 100:
-        ch.send("                      @rThe mud has been wizlocked to lvl {:d}@n\r\n", g.circle_restrict)
-    if g.circle_restrict == 101:
-        ch.send("                      @rThe mud has been wizlocked to IMMs only.@n\r\n")
-    ch.send("      @r{@b=================================================================@r}@n\r\n")
-    ch.send("           @cHighest Logon Count Ever@D: @Y{:d}@w, on {}\r\n", g.HIGHPCOUNT, tmstr)
-    ch.send("                        @cHighest Logon Count Today@D: @Y{:d}@n\r\n", g.PCOUNT)
+        num_can_see = 0
+        for i, rank in enumerate(_WHO_RANKS):
+            if not shown_in[i]:
+                continue
+            ch.send("{}", rank[0])
+            for d in g.each_connection():
+                tch = _player_of(d)
+                if tch is None or not _in_rank(tch, rank) or not in_view(tch) or hidden(tch):
+                    continue
+                num_can_see += 1
+                _who_line(g, ch, d, tch)
+            ch.send("\r\n")
+
+        if not num_can_see:
+            ch.send("                            Nobody at all!\r\n")
+        elif num_can_see == 1:
+            ch.send("                         One lonely character displayed.\r\n")
+        else:
+            ch.send("                           @Y{:d}@w characters displayed.\r\n", num_can_see)
+            if hide > 0:
+                ch.send(
+                    "                           and @Y{:d}@w character{} hidden.\r\n", hide, "s" if hide > 1 else ""
+                )
+        if 0 < g.circle_restrict <= 100:
+            ch.send("                      @rThe mud has been wizlocked to lvl {:d}@n\r\n", g.circle_restrict)
+        if g.circle_restrict == 101:
+            ch.send("                      @rThe mud has been wizlocked to IMMs only.@n\r\n")
+        ch.send("      @r{@b=================================================================@r}@n\r\n")
+        ch.send("           @cHighest Logon Count Ever@D: @Y{:d}@w, on {}\r\n", g.HIGHPCOUNT, tmstr)
+        ch.send("                        @cHighest Logon Count Today@D: @Y{:d}@n\r\n", g.PCOUNT)
 
 
 _USERS_FORMAT = "format: users [-l minlevel[-maxlevel]] [-n name] [-h host] [-o] [-p]\r\n"
 
 
-@ported("do_users")
-def do_users(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    name_search = ""
-    host_search = ""
-    low = 0
-    high = g.config_info.play.level_cap
-    outlaws = playing = deadweight = False
+class CmdUsers(Command):
+    names = ("users",)
+    min_admin = ADMLVL_IMMORT
 
-    rest = argument
-    while rest:
-        arg, rest = take_word(rest)
-        rest = skip_spaces(rest)
-        if arg[:1] != "-":
-            ch.send("{}", _USERS_FORMAT)
-            return
-        match arg[1:2]:  # "" for a bare "-"
-            case "o" | "k":
-                outlaws = True
-                playing = True
-            case "p":
-                playing = True
-            case "d":
-                deadweight = True
-            case "l":
-                playing = True
-                arg, rest = take_word(rest)
-                rest = skip_spaces(rest)
-                _, low, high = scan_range(arg, low, high)
-            case "n":
-                playing = True
-                name_search, rest = take_word(rest)
-                rest = skip_spaces(rest)
-            case "h":
-                playing = True
-                host_search, rest = take_word(rest)
-                rest = skip_spaces(rest)
-            case _:
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        name_search = ""
+        host_search = ""
+        low = 0
+        high = g.config_info.play.level_cap
+        outlaws = playing = deadweight = False
+
+        rest = argument
+        while rest:
+            arg, rest = take_word(rest)
+            rest = skip_spaces(rest)
+            if arg[:1] != "-":
                 ch.send("{}", _USERS_FORMAT)
                 return
-    ch.send(
-        "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- -------------------- -------------- --- -------- -\r\n"
-    )
-
-    num_can_see = 0
-    for d in g.each_connection():
-        if d.connected != CON_PLAYING and playing:
-            continue
-        if d.connected == CON_PLAYING and deadweight:
-            continue
-        if desc_is_playing(d):
-            tch = _player_of(d)
-            if tch is None:
-                continue
-            if host_search and host_search not in d.host:
-                continue
-            if name_search and not str_eq_nocase(tch.display_name(), name_search):
-                continue
-            if not ch.can_see(tch) or tch.total_level() < low or tch.total_level() > high:
-                continue
-            if has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT:
-                continue
-            if outlaws and not has_flag(tch, PlayerFlag.KILLER) and not has_flag(tch, PlayerFlag.THIEF):
-                continue
-            if tch.invis_level > ch.admlevel:
-                continue
-
-        timeptr = asctime_text(d.login_time)[11:19]  # the time of day
-
-        state = "Switched" if d.connected == CON_PLAYING and d.original is not None else connected_types[d.connected]
-        idletime = ""
-        if d.character is not None and d.connected == CON_PLAYING and d.character.admlevel <= ch.admlevel:
-            idletime = str_format("{:>3d}", d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
-
-        if d.original is not None and d.original.name:
-            alias = d.original.name
-        elif d.character is not None and d.character.name:
-            alias = d.character.name
-        else:
-            alias = "UNDEFINED"
-        user = d.acct.user or "UNKNOWN"
-        line = str_format(
-            "{:>3d} {:<20} {:<20} {:<14} {:<3} {:<8} {:>1} ", d.desc_num, alias, user, state, idletime, timeptr, "N"
+            match arg[1:2]:  # "" for a bare "-"
+                case "o" | "k":
+                    outlaws = True
+                    playing = True
+                case "p":
+                    playing = True
+                case "d":
+                    deadweight = True
+                case "l":
+                    playing = True
+                    arg, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                    _, low, high = scan_range(arg, low, high)
+                case "n":
+                    playing = True
+                    name_search, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                case "h":
+                    playing = True
+                    host_search, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                case _:
+                    ch.send("{}", _USERS_FORMAT)
+                    return
+        ch.send(
+            "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- -------------------- -------------- --- -------- -\r\n"
         )
-        if d.host:
-            line += str_format("\n{:>3d} [{} Site: {}]\r\n", d.desc_num, user, d.host)
-        else:
-            line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.desc_num, user)
 
-        if d.connected != CON_PLAYING:
-            line = str_format("@g{}@n", line)
-        if d.connected != CON_PLAYING or ch.can_see(nn(d.character)):
-            ch.send(line)
-            num_can_see += 1
+        num_can_see = 0
+        for d in g.each_connection():
+            if d.connected != CON_PLAYING and playing:
+                continue
+            if d.connected == CON_PLAYING and deadweight:
+                continue
+            if desc_is_playing(d):
+                tch = _player_of(d)
+                if tch is None:
+                    continue
+                if host_search and host_search not in d.host:
+                    continue
+                if name_search and not str_eq_nocase(tch.display_name(), name_search):
+                    continue
+                if not ch.can_see(tch) or tch.total_level() < low or tch.total_level() > high:
+                    continue
+                if has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT:
+                    continue
+                if outlaws and not has_flag(tch, PlayerFlag.KILLER) and not has_flag(tch, PlayerFlag.THIEF):
+                    continue
+                if tch.invis_level > ch.admlevel:
+                    continue
 
-    ch.send("\r\n{:d} visible sockets connected.\r\n", num_can_see)
+            timeptr = asctime_text(d.login_time)[11:19]  # the time of day
+
+            state = (
+                "Switched" if d.connected == CON_PLAYING and d.original is not None else connected_types[d.connected]
+            )
+            idletime = ""
+            if d.character is not None and d.connected == CON_PLAYING and d.character.admlevel <= ch.admlevel:
+                idletime = str_format("{:>3d}", d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
+
+            if d.original is not None and d.original.name:
+                alias = d.original.name
+            elif d.character is not None and d.character.name:
+                alias = d.character.name
+            else:
+                alias = "UNDEFINED"
+            user = d.acct.user or "UNKNOWN"
+            line = str_format(
+                "{:>3d} {:<20} {:<20} {:<14} {:<3} {:<8} {:>1} ", d.desc_num, alias, user, state, idletime, timeptr, "N"
+            )
+            if d.host:
+                line += str_format("\n{:>3d} [{} Site: {}]\r\n", d.desc_num, user, d.host)
+            else:
+                line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.desc_num, user)
+
+            if d.connected != CON_PLAYING:
+                line = str_format("@g{}@n", line)
+            if d.connected != CON_PLAYING or ch.can_see(nn(d.character)):
+                ch.send(line)
+                num_can_see += 1
+
+        ch.send("\r\n{:d} visible sockets connected.\r\n", num_can_see)
 
 
 def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
@@ -499,14 +517,20 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
         ch.send("\r\nFound {:d} matches.\r\n", num)
 
 
-@ported("do_where")
-def do_where(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdWhere(Command):
+    names = ("where",)
+    min_position = POS_RESTING
+    min_level = 1
+    min_admin = ADMLVL_IMMORT
 
-    if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel > 4:
-        _perform_immort_where(g, ch, arg)
-    else:
-        _perform_mortal_where(g, ch, arg)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel > 4:
+            _perform_immort_where(g, ch, arg)
+        else:
+            _perform_mortal_where(g, ch, arg)
 
 
 # The toplist file has five names for each, in this order; the last, roleplay points, isn't shown.
@@ -518,31 +542,34 @@ _TOPLIST_SECTIONS = (
 )
 
 
-@ported("do_toplist")
-def do_toplist(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
+class CmdToplist(Command):
+    names = (Name("toplist", "toplis"),)
 
-    path = player_path(INTRO_FILE, "toplist")
-    try:
-        file = text_reader.open(path if path is not None else "")
-    except load_error:
-        ch.send("The toplist file does not exist.")
-        return
+    def execute(self) -> None:
+        ch = self.ch
+        if ch.is_npc():
+            return
 
-    # 25 places, a line each; any the file is short of are empty
-    titles = [""] * 25
-    for count in range(len(titles)):
-        line = file.line()
-        if line is None:
-            break
-        titles[count] = fields(until_nul(line)).word(titles[count], 49)  # the name, before its number
+        path = player_path(INTRO_FILE, "toplist")
+        try:
+            file = text_reader.open(path if path is not None else "")
+        except load_error:
+            ch.send("The toplist file does not exist.")
+            return
 
-    ch.send("@D-=[@BDBAT Top Lists for @REra@C {:d}@D]=-@n\r\n", CURRENT_ERA)
-    for x in range(len(_TOPLIST_SECTIONS) * 5):
-        if x % 5 == 0:
-            ch.send("{}", _TOPLIST_SECTIONS[x // 5])
-        ch.send("    @D|@c{:d}@W: @C{:>13}@D|@n\r\n", x % 5 + 1, titles[x])
+        # 25 places, a line each; any the file is short of are empty
+        titles = [""] * 25
+        for count in range(len(titles)):
+            line = file.line()
+            if line is None:
+                break
+            titles[count] = fields(until_nul(line)).word(titles[count], 49)  # the name, before its number
+
+        ch.send("@D-=[@BDBAT Top Lists for @REra@C {:d}@D]=-@n\r\n", CURRENT_ERA)
+        for x in range(len(_TOPLIST_SECTIONS) * 5):
+            if x % 5 == 0:
+                ch.send("{}", _TOPLIST_SECTIONS[x // 5])
+            ch.send("    @D|@c{:d}@W: @C{:>13}@D|@n\r\n", x % 5 + 1, titles[x])
 
 
 _IMMLEVELS = (
@@ -556,33 +583,36 @@ _IMMLEVELS = (
 )
 
 
-@ported("do_whois")
-def do_whois(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    argument = skip_spaces(argument)
-    if not argument:
-        ch.send("Who?\r\n")
-        return
+class CmdWhois(Command):
+    names = ("whois",)
 
-    victim = Character(g)
-    clear_char(victim)
-    victim.player_specials = player_special_data()
-    if load_char(g, argument, victim) < 0:
-        ch.send("There is no such player.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        argument = skip_spaces(argument)
+        if not argument:
+            ch.send("Who?\r\n")
+            return
+
+        victim = Character(g)
+        clear_char(victim)
+        victim.player_specials = player_special_data()
+        if load_char(g, argument, victim) < 0:
+            ch.send("There is no such player.\r\n")
+            victim.free()
+            return
+        ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
+        if victim.admlevel >= ADMLVL_IMMORT:
+            ch.send("@cName     @D: @G{}\r\n", victim.display_name())
+            ch.send("@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
+            ch.send("@cTitle    @D: @G{}\r\n", victim.display_title())
+        else:
+            ch.send(
+                "@cName  @D: @w{}\r\n@cSensei@D: @w{}\r\n@cRace  @D: @w{}\r\n@cTitle @D: @w{}@n\r\n@cClan  @D: @w{}@n\r\n",
+                victim.display_name(),
+                victim.sensei_name(),
+                victim.true_race_name(),
+                victim.display_title(),
+                "None.",
+            )
+        ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
         victim.free()
-        return
-    ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
-    if victim.admlevel >= ADMLVL_IMMORT:
-        ch.send("@cName     @D: @G{}\r\n", victim.display_name())
-        ch.send("@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
-        ch.send("@cTitle    @D: @G{}\r\n", victim.display_title())
-    else:
-        ch.send(
-            "@cName  @D: @w{}\r\n@cSensei@D: @w{}\r\n@cRace  @D: @w{}\r\n@cTitle @D: @w{}@n\r\n@cClan  @D: @w{}@n\r\n",
-            victim.display_name(),
-            victim.sensei_name(),
-            victim.true_race_name(),
-            victim.display_title(),
-            "None.",
-        )
-    ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
-    victim.free()
