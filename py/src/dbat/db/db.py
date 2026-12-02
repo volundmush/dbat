@@ -3,8 +3,8 @@ steps not ported yet are listed where they go, so the order stays the C++'s."""
 
 from __future__ import annotations
 
-from dbat.commands.act_social import create_command_list
 from dbat.commands.other.dragonballs import load_shadow_dragons
+from dbat.commands.socials import create_command_list
 from dbat.consts import (
     ADMLVL_GOD,
     DB_BOOT_GLD,

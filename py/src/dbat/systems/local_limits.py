@@ -93,8 +93,8 @@ from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import opt_le, raw_or_none
-lazy from dbat.commands.act_item import auction_obj
-lazy from dbat.commands.act_movement import has_o2
+lazy from dbat.commands.movement import has_o2
+lazy from dbat.commands.objects import auction_obj
 lazy from dbat.commands.other.dragonballs import dball_count
 lazy from dbat.db.objsave import Crash_rentsave
 lazy from dbat.dg import events

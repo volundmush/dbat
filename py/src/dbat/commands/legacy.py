@@ -20,13 +20,7 @@ __all__ = ["LegacyCommand", "class_of", "disable_key", "fill", "name_of", "old_s
 # here are 0. A command that becomes a class takes its priority with it.
 # fmt: off
 PRIORITY: dict[str, int] = {
-    "north": 105, "east": 105, "south": 105, "west": 105, "up": 105, "down": 105,
-    "northwest": 100, "nw": 100, "northeast": 100, "ne": 100, "southeast": 100, "se": 100, "southwest": 100, "sw":
-    100, "inside": 100, "outside": 100,
-    "refuel": 30,
-    "combine": 20, "tell": 20, "wield": 20,
-    "build": 10, "carry": 10, "close": 10, "fill": 10, "grab": 10, "headbutt": 10, "hold": 10, "light": 10, "lock":
-    10, "open": 10, "pack": 10, "pick": 10, "pour": 10, "say": 10, "'": 10, "spiral": 10, "stand": 10, "unlock": 10,
+
 }
 # fmt: on
 

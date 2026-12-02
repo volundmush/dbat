@@ -11,7 +11,7 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
-from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon
+from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
     ADMLVL_IMMORT,
     CON_PLAYING,

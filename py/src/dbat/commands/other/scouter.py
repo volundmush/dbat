@@ -5,12 +5,12 @@ telepathy, eavesdrop, snet, scouter, and check_eq (the training commands' check 
 
 from __future__ import annotations
 
-from dbat.commands.act_item import perform_remove
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.help import add_history
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import readIntro
+from dbat.commands.objects import perform_remove
 from dbat.consts import (
     BFS_ALREADY_THERE,
     BFS_ERROR,

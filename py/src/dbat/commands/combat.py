@@ -9,7 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Match, Name
 from dbat.commands.command import ported
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -36,6 +36,8 @@ from dbat.consts import (
     MATERIAL_MITHRIL,
     MATERIAL_STEEL,
     MATERIAL_STONE,
+    POS_FIGHTING,
+    POS_RESTING,
     POS_STANDING,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
@@ -108,26 +110,26 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 
 __all__ = [
-    "do_bash",
-    "do_breaker",
+    "CmdBash",
+    "CmdCombine",
+    "CmdEnergize",
+    "CmdHeadbutt",
+    "CmdHspiral",
+    "CmdKoteiru",
+    "CmdLight",
+    "CmdMalice",
+    "CmdNova",
+    "CmdSeishou",
+    "CmdSelfdestruct",
+    "CmdSpiral",
+    "CmdStarbreaker",
+    "CmdSunder",
+    "CmdThrow",
+    "CmdWaterrazor",
+    "CmdWaterspikes",
     "do_breath",
-    "do_combine",
-    "do_energize",
-    "do_head",
-    "do_hspiral",
-    "do_koteiru",
-    "do_lightgrenade",
-    "do_malice",
-    "do_nova",
     "do_ram",
-    "do_razor",
-    "do_seishou",
-    "do_selfd",
-    "do_spike",
-    "do_spiral",
     "do_strike",
-    "do_sunder",
-    "do_throw",
 ]
 
 
@@ -1450,132 +1452,142 @@ FANG_STRIKE = beast_attack(
 )
 
 
-@ported("do_lightgrenade")
-def do_lightgrenade(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    fail = act_msgs(
-        "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Your concentration waivers however and the energy slips away from your control harmlessly!@n",
-        "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
-        "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
-        True,
-    )
-    launch = act_msgs(
-        "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. You shout @r'@YLIGHT GRENADE@r'@W as the orb launches from your hands at @C$N@W!@n",
-        "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. @C$n shouts @r'@YLIGHT GRENADE@r'@W as the orb launches from $s hands at YOU!@n",
-        "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. @C$n shouts @r'@YLIGHT GRENADE@r'@W as the orb launches from $s hands at @c$N@W!@n",
-        True,
-    )
-    dodged = act_msgs(
-        "@c$N@W manages to dodge the light grenade!@n",
-        "@WYou manages to dodge the light grenade!@n",
-        "@c$N@W manages to dodge the light grenade!@n",
-        True,
-    )
-    hit = act_msgs(
-        "@R$N@r is hit by the light grenade which explodes all around $m!@n",
-        "@RYou are hit by the light grenade which explodes all around you!@n",
-        "@R$N@r is hit by the light grenade which explodes all around $m!@n",
-        True,
-    )
-    caught = act_msgs(
-        "@R$N@r is caught by the light grenade's explosion!@n",
-        "@RYou are caught by the light grenade's explosion!@n",
-        "@R$N@r is caught by the light grenade's explosion!@n",
-        True,
-    )
-    attperc = 0.35
-    minimum = 0.15
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    targ = None
-    if not ch.can_bear_gravity() or not ch.check_skill(Skill.LIGHT_GRENADE) or not ch.limbs_usable(0):
-        return
-    ok, attperc = tech_handle_charge(g, ch, arg2, minimum, attperc)
-    if not ok:
-        return
-    if ch.maximum_ki() * attperc > ch.charge:
-        attperc = charge_share(g, ch)
-    if not ch.has_points_for(int(ch.maximum_ki() * minimum), 0):
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
-        ch.send("This room just has such a peaceful, easy feeling...\r\n")
-        return
-    if not arg or (targ := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
-        foe = ch.fighting
-        if foe is None or foe.in_room != ch.in_room:
-            ch.send("Nobody around here by that name.\r\n")
+class CmdLight(Command):
+    names = (Name("light", "ligh"),)
+    priority = 10
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        fail = act_msgs(
+            "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Your concentration waivers however and the energy slips away from your control harmlessly!@n",
+            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
+            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
+            True,
+        )
+        launch = act_msgs(
+            "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. You shout @r'@YLIGHT GRENADE@r'@W as the orb launches from your hands at @C$N@W!@n",
+            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. @C$n shouts @r'@YLIGHT GRENADE@r'@W as the orb launches from $s hands at YOU!@n",
+            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. @C$n shouts @r'@YLIGHT GRENADE@r'@W as the orb launches from $s hands at @c$N@W!@n",
+            True,
+        )
+        dodged = act_msgs(
+            "@c$N@W manages to dodge the light grenade!@n",
+            "@WYou manages to dodge the light grenade!@n",
+            "@c$N@W manages to dodge the light grenade!@n",
+            True,
+        )
+        hit = act_msgs(
+            "@R$N@r is hit by the light grenade which explodes all around $m!@n",
+            "@RYou are hit by the light grenade which explodes all around you!@n",
+            "@R$N@r is hit by the light grenade which explodes all around $m!@n",
+            True,
+        )
+        caught = act_msgs(
+            "@R$N@r is caught by the light grenade's explosion!@n",
+            "@RYou are caught by the light grenade's explosion!@n",
+            "@R$N@r is caught by the light grenade's explosion!@n",
+            True,
+        )
+        attperc = 0.35
+        minimum = 0.15
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        targ = None
+        if not ch.can_bear_gravity() or not ch.check_skill(Skill.LIGHT_GRENADE) or not ch.limbs_usable(0):
             return
-        targ = foe
-    skill = ch.skill_for_attempt(Skill.LIGHT_GRENADE)
-    if skill < ch.chance_to_hit():
-        act_triple(g, fail, ch, None, targ)
-        ch.pay_points(attperc, 0)
-        ch.improve_skill(Skill.LIGHT_GRENADE, 0)
-        return
-    act_triple(g, launch, ch, None, targ)
-    dmg = damtype(g, ch, 57, skill, attperc)
-    for vict in room_people(g, ch.in_room):
-        if vict == ch or has_flag(vict, MobFlag.NOKILL):
-            continue
-        if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict or ch.master == vict.master):
-            if vict == targ:
-                ch.send("Leave the group if you want to murder them.\r\n")
-            continue
-        if not area_fair_game(g, ch, vict):
-            continue
-        dge = handle_dodge(g, vict)
-        if area_vanishes(g, ch, vict, EXPLOSION_VANISH):
-            if vict == targ:
+        ok, attperc = tech_handle_charge(g, ch, arg2, minimum, attperc)
+        if not ok:
+            return
+        if ch.maximum_ki() * attperc > ch.charge:
+            attperc = charge_share(g, ch)
+        if not ch.has_points_for(int(ch.maximum_ki() * minimum), 0):
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
+            ch.send("This room just has such a peaceful, easy feeling...\r\n")
+            return
+        if not arg or (targ := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
+            foe = ch.fighting
+            if foe is None or foe.in_room != ch.in_room:
+                ch.send("Nobody around here by that name.\r\n")
+                return
+            targ = foe
+        skill = ch.skill_for_attempt(Skill.LIGHT_GRENADE)
+        if skill < ch.chance_to_hit():
+            act_triple(g, fail, ch, None, targ)
+            ch.pay_points(attperc, 0)
+            ch.improve_skill(Skill.LIGHT_GRENADE, 0)
+            return
+        act_triple(g, launch, ch, None, targ)
+        dmg = damtype(g, ch, 57, skill, attperc)
+        for vict in room_people(g, ch.in_room):
+            if vict == ch or has_flag(vict, MobFlag.NOKILL):
+                continue
+            if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict or ch.master == vict.master):
+                if vict == targ:
+                    ch.send("Leave the group if you want to murder them.\r\n")
+                continue
+            if not area_fair_game(g, ch, vict):
+                continue
+            dge = handle_dodge(g, vict)
+            if area_vanishes(g, ch, vict, EXPLOSION_VANISH):
+                if vict == targ:
+                    ch.pay_points(attperc, 0)
+                    handle_cooldown(g, ch, 9)
+                    return
+                continue
+            if dge > axion_dice(g, int(skill * 0.5)) and vict is targ:
+                ch.send("DGE: {:d}\n", dge)
+                act_triple(g, dodged, ch, None, vict)
+                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                vict.improve_skill(Skill.DODGE, 0)
                 ch.pay_points(attperc, 0)
                 handle_cooldown(g, ch, 9)
                 return
-            continue
-        if dge > axion_dice(g, int(skill * 0.5)) and vict is targ:
-            ch.send("DGE: {:d}\n", dge)
-            act_triple(g, dodged, ch, None, vict)
-            hurt(g, 0, 0, ch, vict, None, 0, 1)
-            vict.improve_skill(Skill.DODGE, 0)
-            ch.pay_points(attperc, 0)
-            handle_cooldown(g, ch, 9)
-            return
-        if dge > axion_dice(g, int(skill * 0.5)) and vict is not targ:
-            act_triple(g, EXPLOSION_ESCAPE, ch, None, vict)
-            hurt(g, 0, 0, ch, vict, None, 0, 1)
-            vict.improve_skill(Skill.DODGE, 0)
-            continue
-        act_triple(g, hit if vict is targ else caught, ch, None, vict)
-        if not has_flag(vict, AffFlag.FLYING) and vict.position == POS_STANDING and rand_number(g, 1, 4) == 4:
-            handle_knockdown(g, vict)
-        if vict == targ:
-            hurt(g, 0, 0, ch, vict, None, dmg, 1)
-        else:
-            hurt(g, 0, 0, ch, vict, None, int(dmg * 0.5), 1)
-    ch.pay_points(attperc, 0)
-    ch.improve_skill(Skill.LIGHT_GRENADE, 0)
-    handle_cooldown(g, ch, 9)
+            if dge > axion_dice(g, int(skill * 0.5)) and vict is not targ:
+                act_triple(g, EXPLOSION_ESCAPE, ch, None, vict)
+                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                vict.improve_skill(Skill.DODGE, 0)
+                continue
+            act_triple(g, hit if vict is targ else caught, ch, None, vict)
+            if not has_flag(vict, AffFlag.FLYING) and vict.position == POS_STANDING and rand_number(g, 1, 4) == 4:
+                handle_knockdown(g, vict)
+            if vict == targ:
+                hurt(g, 0, 0, ch, vict, None, dmg, 1)
+            else:
+                hurt(g, 0, 0, ch, vict, None, int(dmg * 0.5), 1)
+        ch.pay_points(attperc, 0)
+        ch.improve_skill(Skill.LIGHT_GRENADE, 0)
+        handle_cooldown(g, ch, 9)
 
 
-@ported("do_energize")
-def do_energize(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    if ch.preference != PREFERENCE_THROWING:
-        ch.send("You aren't dedicated to throwing!\r\n")
-        return
-    if not ch.skill(Skill.ENERGIZE_THROWING):
-        if ch.skill(Skill.FOCUS) < 30:
-            ch.send("You need a Focus skill level of 30 to figure out the basics of this technique.\r\n")
+class CmdEnergize(Command):
+    names = (Name("energize", "energiz"),)
+    min_position = POS_RESTING
+    min_level = 1
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
             return
-        ch.set_skill_base(Skill.ENERGIZE_THROWING, rand_number(g, 10, 14))
-        ch.send("You learn the basics for energizing thrown weapons! Now use the energize command again.\r\n")
-        return
-    on = not has_flag(ch, PrefFlag.ENERGIZE)
-    ch.send(
-        "{}\r\n",
-        "You start focusing your latent ki into your fingertips."
-        if on
-        else "You stop focusing ki into your fingertips.",
-    )
-    set_flag(ch, PrefFlag.ENERGIZE, on)
+        if ch.preference != PREFERENCE_THROWING:
+            ch.send("You aren't dedicated to throwing!\r\n")
+            return
+        if not ch.skill(Skill.ENERGIZE_THROWING):
+            if ch.skill(Skill.FOCUS) < 30:
+                ch.send("You need a Focus skill level of 30 to figure out the basics of this technique.\r\n")
+                return
+            ch.set_skill_base(Skill.ENERGIZE_THROWING, rand_number(g, 10, 14))
+            ch.send("You learn the basics for energizing thrown weapons! Now use the energize command again.\r\n")
+            return
+        on = not has_flag(ch, PrefFlag.ENERGIZE)
+        ch.send(
+            "{}\r\n",
+            "You start focusing your latent ki into your fingertips."
+            if on
+            else "You stop focusing ki into your fingertips.",
+        )
+        set_flag(ch, PrefFlag.ENERGIZE, on)
 
 
 @ported("do_breath")
@@ -1609,132 +1621,165 @@ def tell_group(g: GameWorld, ch: Character, say: Callable[[Character], None]) ->
             say(fol)
 
 
-@ported("do_combine")
-def do_combine(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdCombine(Command):
     """A follower readies an attack, and the leader, aiming, makes it with the attacks readied"""
-    arg, rest = take_arg(argument)
-    arg2, _ = take_arg(rest)
-    leader = ch.master
 
-    if not ch.has_group():
-        ch.send("You need to be in a group!\r\n")
-        return
-    if not arg or (leader is None and not arg2):
-        combine_syntax(g, ch, "Cancel")
-        return
-    if str_eq_nocase(arg, "stop"):
+    names = (Name("combine", "comb"),)
+    priority = 20
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, _ = take_arg(rest)
+        leader = ch.master
+
+        if not ch.has_group():
+            ch.send("You need to be in a group!\r\n")
+            return
+        if not arg or (leader is None and not arg2):
+            combine_syntax(g, ch, "Cancel")
+            return
+        if str_eq_nocase(arg, "stop"):
+            if leader is None:
+                ch.send("You do not need to stop as you haven't prepared anything.\r\n")
+                return
+            if ch.combine == -1:
+                ch.send("You are not trying to combine any attacks...\r\n")
+                return
+            ch.send("You stop your preparations to combine your attack with a group attack.\r\n")
+
+            def _tell_1(to: Character) -> None:
+                to.send(
+                    "@Y{}@C is no longer prepared to combine an attack with the group!@n\r\n", to.introduced_name(ch)
+                )
+
+            tell_group(g, ch, _tell_1)
+            ch.combine = -1
+            return
+
+        # quirk: the attack is the first word with its name in it, so those of two words (twin slash and the renzokou
+        # energy dan, and with them the sword and Nail's student checks) are never found
+        attack = next((i for i, name in enumerate(attack_names) if name in arg), -1)
+        if attack == -1:
+            combine_syntax(g, ch, "Follower Cancel")
+            return
+        if attack == 5:  # twin slash
+            weapon = ch.worn[WEAR_WIELD1]
+            if weapon is None:
+                ch.send("You need to wield a sword to use this technique.\r\n")
+                return
+            if weapon.value[VAL_WEAPON_DAMTYPE] != TYPE_SLASH - TYPE_HIT:
+                ch.send("You are not wielding a sword, you need one to use this technique.\r\n")
+                return
+        if not ch.skill(attack_skills[attack]):
+            ch.send("You do not know that skill.\r\n")
+            return
+        if attack_skills[attack] is Skill.RENZOKOU_ENERGY_DAN and ch.sensei is not Sensei.NAIL:
+            ch.send("Only students of Nail know how to combine that attack effectively.\r\n")
+            return
+        charged = ch.charge >= ch.maximum_ki() * 0.05
+        if not charged:  # quirk: and goes on
+            ch.send("You need to have the minimum of 5{} ki charged to combine.\r\n", "%")
+
         if leader is None:
-            ch.send("You do not need to stop as you haven't prepared anything.\r\n")
-            return
-        if ch.combine == -1:
-            ch.send("You are not trying to combine any attacks...\r\n")
-            return
-        ch.send("You stop your preparations to combine your attack with a group attack.\r\n")
-
-        def _tell_1(to: Character) -> None:
-            to.send("@Y{}@C is no longer prepared to combine an attack with the group!@n\r\n", to.introduced_name(ch))
-
-        tell_group(g, ch, _tell_1)
-        ch.combine = -1
-        return
-
-    # quirk: the attack is the first word with its name in it, so those of two words (twin slash and the renzokou
-    # energy dan, and with them the sword and Nail's student checks) are never found
-    attack = next((i for i, name in enumerate(attack_names) if name in arg), -1)
-    if attack == -1:
-        combine_syntax(g, ch, "Follower Cancel")
-        return
-    if attack == 5:  # twin slash
-        weapon = ch.worn[WEAR_WIELD1]
-        if weapon is None:
-            ch.send("You need to wield a sword to use this technique.\r\n")
-            return
-        if weapon.value[VAL_WEAPON_DAMTYPE] != TYPE_SLASH - TYPE_HIT:
-            ch.send("You are not wielding a sword, you need one to use this technique.\r\n")
-            return
-    if not ch.skill(attack_skills[attack]):
-        ch.send("You do not know that skill.\r\n")
-        return
-    if attack_skills[attack] is Skill.RENZOKOU_ENERGY_DAN and ch.sensei is not Sensei.NAIL:
-        ch.send("Only students of Nail know how to combine that attack effectively.\r\n")
-        return
-    charged = ch.charge >= ch.maximum_ki() * 0.05
-    if not charged:  # quirk: and goes on
-        ch.send("You need to have the minimum of 5{} ki charged to combine.\r\n", "%")
-
-    if leader is None:
-        vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
-        if vict is None:
-            ch.send("Who will your combined attack be targeting?\r\n")
-            return
-        if vict is ch:
-            ch.send("No targeting yourself...\r\n")
-            return
-        ch.combine = attack
-        readied = any(
-            has_flag(fol, AffFlag.GROUP) and fol.combine != -1 and fol.charge >= fol.maximum_ki() * 0.05
-            for fol in ch.followers
-        )
-        if readied:
-            combine_attacks(g, ch, vict)
-        else:
-            ch.send(
-                "You do not have any followers who have readied an attack to combine or they do not have enough ki anymore to combine said attack.\r\n"
+            vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
+            if vict is None:
+                ch.send("Who will your combined attack be targeting?\r\n")
+                return
+            if vict is ch:
+                ch.send("No targeting yourself...\r\n")
+                return
+            ch.combine = attack
+            readied = any(
+                has_flag(fol, AffFlag.GROUP) and fol.combine != -1 and fol.charge >= fol.maximum_ki() * 0.05
+                for fol in ch.followers
             )
-        return
+            if readied:
+                combine_attacks(g, ch, vict)
+            else:
+                ch.send(
+                    "You do not have any followers who have readied an attack to combine or they do not have enough ki anymore to combine said attack.\r\n"
+                )
+            return
 
-    if not charged:
-        ch.send("You do not have the minimum 5{} ki charged.\r\n", "%")
-        return
-    act(
-        g,
-        "@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-
-    def _tell_2(to: Character) -> None:
-        to.send(
-            "@BCOMBINE@c: @Y{}@C has prepared to combine a @c'@G{}@c'@C with the next group attack!@n\r\n",
-            to.introduced_name(ch),
-            attack_names[attack],
+        if not charged:
+            ch.send("You do not have the minimum 5{} ki charged.\r\n", "%")
+            return
+        act(
+            g,
+            "@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
         )
 
-    tell_group(g, ch, _tell_2)
-    ch.combine = attack
+        def _tell_2(to: Character) -> None:
+            to.send(
+                "@BCOMBINE@c: @Y{}@C has prepared to combine a @c'@G{}@c'@C with the next group attack!@n\r\n",
+                to.introduced_name(ch),
+                attack_names[attack],
+            )
+
+        tell_group(g, ch, _tell_2)
+        ch.combine = attack
 
 
-@ported("do_sunder")
-def do_sunder(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, SUNDER)
+class CmdSunder(Command):
+    names = (Name("sunder", "sunde"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, SUNDER)
 
 
-@ported("do_malice")
-def do_malice(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, MALICE)
+class CmdMalice(Command):
+    names = (Name("malice", "malic"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, MALICE)
 
 
-@ported("do_nova")
-def do_nova(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_area_attack(g, ch, argument, STAR_NOVA)
+class CmdNova(Command):
+    names = (Name("nova", "nov"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_area_attack(g, ch, argument, STAR_NOVA)
 
 
-@ported("do_head")
-def do_head(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, HEADBUTT)
+class CmdHeadbutt(Command):
+    names = (Name("headbutt", "headbut"),)
+    priority = 10
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_strike(g, ch, argument, HEADBUTT)
 
 
-@ported("do_bash")
-def do_bash(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_strike(g, ch, argument, BASH)
+class CmdBash(Command):
+    names = (Name("bash", "bas"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_strike(g, ch, argument, BASH)
 
 
-@ported("do_seishou")
-def do_seishou(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, SEISHOU)
+class CmdSeishou(Command):
+    names = (Name("seishou", "seisho"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, SEISHOU)
 
 
 # A thrown object's weapon level adds a share of its damage, and later a flat amount
@@ -1885,13 +1930,13 @@ def throw_follow_up(
     multithrow: bool,
 ) -> None:
     """After a throw that didn't vanish: it tires, and if it was thrown well enough (better unarmed), it is thrown
-    again, at most the times rolled, by do_throw() as typed"""
+    again, at most the times rolled, by CmdThrow as typed"""
     ch.lose_stamina(ch.effective_maximum_power_level() // 200 + weight, 0)
     if ch.worn[WEAR_WIELD1] is None and ch.worn[WEAR_WIELD2] is None:
         perc += unarmed
     throws = ch.throws
     if perc + ch.aff_abils.cha >= needed and multithrow and vict.current_power_level() > 1 and throws >= 1:
-        do_throw(g, ch, argument, None, 0)
+        CmdThrow.run(ch, argument)
         ch.throws = ch.throws - 1 if throws > 1 else -1
     else:
         ch.throws = 0
@@ -2118,43 +2163,48 @@ def throw_character(g: GameWorld, ch: Character, tch: Character, vict: Character
     ch.wait = PULSE_3SEC
 
 
-@ported("do_throw")
-def do_throw(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdThrow(Command):
     """Throws something carried, or someone in the room, at someone"""
-    ch.throws = rand_number(g, 1, 3)  # (set by the interpreter before, for any "throw")
-    arg, rest = take_word(argument)
-    arg2, rest = take_arg(rest)
-    arg3, _ = take_arg(rest)
 
-    if ch.is_playing_song():
-        return
-    if not arg:
-        ch.send("Throw what?\r\n")
-        return
-    if ch.is_sparring():
-        ch.send("You can not spar with throw.\r\n")
-        return
-    obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
-    tch = None if obj is not None else get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
-    if obj is None and tch is None:
-        ch.send("You do not have that object or character to throw!\r\n")
-        return
-    vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
-    if vict is None:
-        foe = ch.fighting
-        if foe is None or foe.in_room != ch.in_room:
-            ch.send("Who do you want to target?\r\n")
+    names = (Name("throw", "thro"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        ch.throws = rand_number(g, 1, 3)  # (set by the interpreter before, for any "throw")
+        arg, rest = take_word(argument)
+        arg2, rest = take_arg(rest)
+        arg3, _ = take_arg(rest)
+
+        if ch.is_playing_song():
             return
-        vict = foe
-    if vict.current_power_level() <= 1 or not ch.can_kill(vict, None, 1):
-        return
-    if handle_defender(g, vict, ch):
-        vict = nn(vict.defender)
+        if not arg:
+            ch.send("Throw what?\r\n")
+            return
+        if ch.is_sparring():
+            ch.send("You can not spar with throw.\r\n")
+            return
+        obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
+        tch = None if obj is not None else get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        if obj is None and tch is None:
+            ch.send("You do not have that object or character to throw!\r\n")
+            return
+        vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
+        if vict is None:
+            foe = ch.fighting
+            if foe is None or foe.in_room != ch.in_room:
+                ch.send("Who do you want to target?\r\n")
+                return
+            vict = foe
+        if vict.current_power_level() <= 1 or not ch.can_kill(vict, None, 1):
+            return
+        if handle_defender(g, vict, ch):
+            vict = nn(vict.defender)
 
-    if obj is not None:
-        throw_object(g, ch, argument, obj, vict, arg3)
-    else:
-        throw_character(g, ch, nn(tch), vict)
+        if obj is not None:
+            throw_object(g, ch, argument, obj, vict, arg3)
+        else:
+            throw_character(g, ch, nn(tch), vict)
 
 
 def selfd_calms(g: GameWorld, ch: Character) -> None:
@@ -2214,31 +2264,85 @@ SELFD_CAUGHT = act_msgs(
 )
 
 
-@ported("do_selfd")
-def do_selfd(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdSelfdestruct(Command):
     """The first time, starts to glow; the next, calms down, unless primed (player_flag::selfd2), when it explodes on
     whoever is grappled, or else on everyone around"""
-    if ch.is_npc():
-        return
-    if ch.in_arena():
-        ch.send("You can not use self destruct in the arena.\r\n")
-        return
-    if has_flag(ch, AffFlag.SPIRIT):
-        ch.send("You are already dead!\r\n")
-        return
-    if ch.total_level() < 9:
-        ch.send("You can't self destruct while protected by the newbie shield!\r\n")
-        return
-    if ch.con_sdcooldown > 0:
-        ch.send("Your body is still recovering from the last self destruct!\r\n")
-        return
-    if not ch.skill(Skill.SELF_DESTRUCT):
-        ch.set_skill_base(Skill.SELF_DESTRUCT, rand_number(g, 10, 20))
 
-    if not has_flag(ch, PlayerFlag.SELFD):
+    names = (Name("selfdestruct", "selfdest"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            return
+        if ch.in_arena():
+            ch.send("You can not use self destruct in the arena.\r\n")
+            return
+        if has_flag(ch, AffFlag.SPIRIT):
+            ch.send("You are already dead!\r\n")
+            return
+        if ch.total_level() < 9:
+            ch.send("You can't self destruct while protected by the newbie shield!\r\n")
+            return
+        if ch.con_sdcooldown > 0:
+            ch.send("Your body is still recovering from the last self destruct!\r\n")
+            return
+        if not ch.skill(Skill.SELF_DESTRUCT):
+            ch.set_skill_base(Skill.SELF_DESTRUCT, rand_number(g, 10, 20))
+
+        if not has_flag(ch, PlayerFlag.SELFD):
+            act(
+                g,
+                "@RYour body starts to glow @wwhite@R and flash. The flashes start out slowly but steadilly increase in speed. Your aura begins to burn around your body at the same time in a violent fashion!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.actor),
+            )
+            act(
+                g,
+                "@R$n's body starts to glow @wwhite@R and flash. The flashes start out slowly but steadilly increase in speed. $n's aura begins to burn around $s body at the same time in a violent fashion!@n",
+                True,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            set_flag(ch, PlayerFlag.SELFD, True)
+            return
+        if not has_flag(ch, PlayerFlag.SELFD2):
+            selfd_calms(g, ch)
+            set_flag(ch, PlayerFlag.SELFD, False)
+            return
+        held = ch.grappling
+        if held is not None and not ch.can_kill(held, None, 3):
+            selfd_calms(g, ch)
+            ch.send("You can't kill them, the immortals won't allow it!\r\n")
+            set_flag(ch, PlayerFlag.SELFD, False)
+            return
+
+        if held is not None:
+            dmg = selfd_blast(g, ch, False)
+            act_triple(g, SELFD_ON_ONE, ch, None, held)
+            hurt(g, 0, 0, ch, held, None, dmg, 1)
+            set_flag(ch, PlayerFlag.SELFD, False)
+            set_flag(ch, PlayerFlag.SELFD2, False)
+            if has_flag(ch, PlayerFlag.IMMORTAL):
+                ch.con_sdcooldown = 600
+            if (ch.race is Race.MAJIN or ch.race is Race.BIO) and ch.life > 0.5:
+                ch.lose_life_force_percent(2, -1)
+                set_flag(ch, PlayerFlag.GOOP, True)
+                ch.gooptime = 70
+            else:
+                die(g, ch, None)
+            selfd_learns(g, ch)
+            return
+
+        dmg = selfd_blast(g, ch, True)
         act(
             g,
-            "@RYour body starts to glow @wwhite@R and flash. The flashes start out slowly but steadilly increase in speed. Your aura begins to burn around your body at the same time in a violent fashion!@n",
+            "@RYou EXPLODE! The explosion expands outward burning up all surroundings for a large distance. The explosion takes on the shape of a large energy dome with you at its center!@n",
             True,
             ch,
             None,
@@ -2247,141 +2351,117 @@ def do_selfd(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subc
         )
         act(
             g,
-            "@R$n's body starts to glow @wwhite@R and flash. The flashes start out slowly but steadilly increase in speed. $n's aura begins to burn around $s body at the same time in a violent fashion!@n",
+            "@R$n EXPLODES! The explosion expands outward burning up all surroundings for a large distance. The explosion takes on the shape of a large energy dome with $n at its center!@n",
             True,
             ch,
             None,
             None,
             act_target(act_to.room),
         )
-        set_flag(ch, PlayerFlag.SELFD, True)
-        return
-    if not has_flag(ch, PlayerFlag.SELFD2):
-        selfd_calms(g, ch)
-        set_flag(ch, PlayerFlag.SELFD, False)
-        return
-    held = ch.grappling
-    if held is not None and not ch.can_kill(held, None, 3):
-        selfd_calms(g, ch)
-        ch.send("You can't kill them, the immortals won't allow it!\r\n")
-        set_flag(ch, PlayerFlag.SELFD, False)
-        return
-
-    if held is not None:
-        dmg = selfd_blast(g, ch, False)
-        act_triple(g, SELFD_ON_ONE, ch, None, held)
-        hurt(g, 0, 0, ch, held, None, dmg, 1)
-        set_flag(ch, PlayerFlag.SELFD, False)
-        set_flag(ch, PlayerFlag.SELFD2, False)
+        for vict in room_people(g, ch.in_room):
+            if vict is ch or not ch.can_kill(vict, None, 3) or has_flag(vict, MobFlag.NOKILL):
+                continue
+            act_triple(g, SELFD_CAUGHT, ch, None, vict)
+            hurt(g, 0, 0, ch, vict, None, dmg, 1)
         if has_flag(ch, PlayerFlag.IMMORTAL):
             ch.con_sdcooldown = 600
-        if (ch.race is Race.MAJIN or ch.race is Race.BIO) and ch.life > 0.5:
-            ch.lose_life_force_percent(2, -1)
-            set_flag(ch, PlayerFlag.GOOP, True)
-            ch.gooptime = 70
-        else:
-            die(g, ch, None)
+        die(g, ch, None)  # quirk: before the flags are cleared, unlike above
+        set_flag(ch, PlayerFlag.SELFD, False)
+        set_flag(ch, PlayerFlag.SELFD2, False)
         selfd_learns(g, ch)
-        return
-
-    dmg = selfd_blast(g, ch, True)
-    act(
-        g,
-        "@RYou EXPLODE! The explosion expands outward burning up all surroundings for a large distance. The explosion takes on the shape of a large energy dome with you at its center!@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        g,
-        "@R$n EXPLODES! The explosion expands outward burning up all surroundings for a large distance. The explosion takes on the shape of a large energy dome with $n at its center!@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    for vict in room_people(g, ch.in_room):
-        if vict is ch or not ch.can_kill(vict, None, 3) or has_flag(vict, MobFlag.NOKILL):
-            continue
-        act_triple(g, SELFD_CAUGHT, ch, None, vict)
-        hurt(g, 0, 0, ch, vict, None, dmg, 1)
-    if has_flag(ch, PlayerFlag.IMMORTAL):
-        ch.con_sdcooldown = 600
-    die(g, ch, None)  # quirk: before the flags are cleared, unlike above
-    set_flag(ch, PlayerFlag.SELFD, False)
-    set_flag(ch, PlayerFlag.SELFD2, False)
-    selfd_learns(g, ch)
 
 
-@ported("do_razor")
-def do_razor(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, WATER_RAZOR)
+class CmdWaterrazor(Command):
+    names = (Name("waterrazor", "waterraz"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, WATER_RAZOR)
 
 
-@ported("do_spike")
-def do_spike(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, WATER_SPIKES)
+class CmdWaterspikes(Command):
+    names = (Name("waterspikes", "waterspik"),)
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, WATER_SPIKES)
 
 
-@ported("do_koteiru")
-def do_koteiru(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, KOTEIRU)
+class CmdKoteiru(Command):
+    names = ("koteiru",)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, KOTEIRU)
 
 
-@ported("do_hspiral")
-def do_hspiral(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, HELL_SPIRAL)
+class CmdHspiral(Command):
+    names = (Name("hspiral", "hspira"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, HELL_SPIRAL)
 
 
-@ported("do_breaker")
-def do_breaker(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    perform_ki_attack(g, ch, argument, STAR_BREAKER)
+class CmdStarbreaker(Command):
+    names = (Name("starbreaker", "starbr"),)
+    min_position = POS_FIGHTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        perform_ki_attack(g, ch, argument, STAR_BREAKER)
 
 
-@ported("do_spiral")
-def do_spiral(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdSpiral(Command):
+    names = ("spiral",)
+    priority = 10
+    min_position = POS_STANDING
 
-    if not ch.can_bear_gravity() or not ch.check_skill(Skill.SPIRAL_COMET) or not ch.limbs_usable(0):
-        return
-    if not arg and ch.fighting is None:
-        ch.send("Direct it at who?\r\n")
-        return
-    if not ch.has_points_for(int(ch.maximum_ki() * 0.5), 0):
-        return
-    skill = ch.skill_for_attempt(Skill.SPIRAL_COMET)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
-    if vict is None and (vict := ch.fighting) is None:
-        ch.send("Nothing around here by that name.")
-        return
-    if not ch.can_kill(vict, None, 3):
-        return
-    if handle_defender(g, vict, ch):
-        vict = nn(vict.defender)
+        if not ch.can_bear_gravity() or not ch.check_skill(Skill.SPIRAL_COMET) or not ch.limbs_usable(0):
+            return
+        if not arg and ch.fighting is None:
+            ch.send("Direct it at who?\r\n")
+            return
+        if not ch.has_points_for(int(ch.maximum_ki() * 0.5), 0):
+            return
+        skill = ch.skill_for_attempt(Skill.SPIRAL_COMET)
 
-    set_flag(ch, PlayerFlag.SPIRAL, True)
-    ch.improve_skill(Skill.SPIRAL_COMET, 0)
-    act(
-        g,
-        "@mFlying to a spot above your intended target you begin to move so fast all that can be seen of you are trails of color. You focus your movements into a vortex and prepare to attack!@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        g,
-        "@w$n@m flies to a spot above and begins to move so fast all that can be seen of $m are trails of color. Suddenly $e focuses $s movements into a spinning vortex and you lose track of $s movements entirely!@n",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    handle_spiral(g, ch, vict, skill, True)
-    handle_cooldown(g, ch, 8)
+        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        if vict is None and (vict := ch.fighting) is None:
+            ch.send("Nothing around here by that name.")
+            return
+        if not ch.can_kill(vict, None, 3):
+            return
+        if handle_defender(g, vict, ch):
+            vict = nn(vict.defender)
+
+        set_flag(ch, PlayerFlag.SPIRAL, True)
+        ch.improve_skill(Skill.SPIRAL_COMET, 0)
+        act(
+            g,
+            "@mFlying to a spot above your intended target you begin to move so fast all that can be seen of you are trails of color. You focus your movements into a vortex and prepare to attack!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            g,
+            "@w$n@m flies to a spot above and begins to move so fast all that can be seen of $m are trails of color. Suddenly $e focuses $s movements into a spinning vortex and you lose track of $s movements entirely!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        handle_spiral(g, ch, vict, skill, True)
+        handle_cooldown(g, ch, 8)

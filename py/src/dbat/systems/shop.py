@@ -95,6 +95,7 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_range
+lazy from dbat.commands.socials import Social
 
 __all__ = [
     "assign_the_shopkeepers",
@@ -584,7 +585,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     if _buy_price(g, obj, shop, keeper, ch) > ch.gold and not money:
         _tell(g, keeper, npc_message(shop.missing_cash2, ch.display_name()))
         if shop.temper1 == 0:
-            acmd("do_action")(g, keeper, ch.display_name(), g.commands.match("puke"), 0)
+            Social.run(keeper, ch.display_name(), g.commands.match("puke"))
         elif shop.temper1 == 1:
             acmd("do_echo")(g, keeper, "smokes on his joint.", None, SCMD_EMOTE)
         return
@@ -884,7 +885,7 @@ def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)
             act(g, argm, False, ch, None, keeper, act_target(act_to.actor))
             act(g, argm, False, ch, None, keeper, act_target(act_to.room))
-            acmd("do_action")(g, keeper, ch.display_name(), g.commands.match("slap"), 0)
+            Social.run(keeper, ch.display_name(), g.commands.match("slap"))
             return True
         return False
     actions = {

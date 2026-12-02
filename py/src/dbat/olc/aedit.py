@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 
-from dbat.commands.act_social import create_command_list
+from dbat.commands.socials import create_command_list
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_IMPL,

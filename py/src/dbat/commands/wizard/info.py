@@ -7,9 +7,9 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.commands.act_item import check_insidebag
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, find_player, reject
+from dbat.commands.objects import check_insidebag
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_GOD,

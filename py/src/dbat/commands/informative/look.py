@@ -280,8 +280,8 @@ def _buoys_here(g: GameWorld, ch: Character, room: room_vnum | None) -> None:
 
 def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, exit_mode: int) -> None:
     from dbat import consts as c
-    from dbat.commands.act_item import check_saveroom_count
     from dbat.commands.informative.map import gen_map
+    from dbat.commands.objects import check_saveroom_count
     from dbat.entities.room_utils import room_get_dir_option, room_sect
     from dbat.systems.maputils import printmap
     from dbat.util.stringutils import CAP
@@ -581,8 +581,8 @@ def _room_description(g: GameWorld, ch: Character, target_room: room_vnum | None
 
 def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: Character, ignore_brief: int) -> None:
     from dbat import consts as c
-    from dbat.commands.act_item import check_saveroom_count
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
+    from dbat.commands.objects import check_saveroom_count
     from dbat.entities.room_utils import room_of
     from dbat.registry import id_list
 

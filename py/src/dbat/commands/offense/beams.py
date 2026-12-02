@@ -4,8 +4,8 @@
 
 from __future__ import annotations
 
-from dbat.commands.act_movement import do_simple_move
 from dbat.commands.base import Name
+from dbat.commands.movement import do_simple_move
 from dbat.commands.offense.ki_attack import (
     KiAttack,
     ki_absorb,

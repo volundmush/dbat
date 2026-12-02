@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.commands.act_item import do_get
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_carried, find_char, find_in_room, reject
 from dbat.commands.misc.songs import grouped_with
+from dbat.commands.objects import CmdGet
 from dbat.consts import (
     BONUS_RECIPE,
     FISH_BITE,
@@ -236,7 +236,7 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
     pole.value[(0)] = 0
     obj_to_room(g, fish, ch.in_room)
     fish_weight = fish.weight  # before the get, whose triggers may take the fish
-    do_get(g, ch, "fish", None, 0)
+    CmdGet.run(ch, "fish")
     ch.send("@D[@cFish Weight@D: @G{:d}@D]@n\r\n", fish_weight)
     _stop_fishing(ch)
 
@@ -819,7 +819,7 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
         None,
         act_target(act_to.room),
     )
-    do_get(g, ch, keyword, None, 0)
+    CmdGet.run(ch, keyword)
     obj.extract()
     ch.wait = PULSE_4SEC
 

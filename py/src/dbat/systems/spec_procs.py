@@ -18,7 +18,6 @@ from dbat.consts import (
     ADMLVL_IMPL,
     CON_PLAYING,
     LOG_NRM,
-    SCMD_DROP,
     WEAR_EYE,
     AdminFlag,
     AffFlag,
@@ -40,7 +39,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
-lazy from dbat.commands.act_item import do_drop
+lazy from dbat.commands.objects import CmdDrop
 lazy from dbat.db.etc.auction import auc_save
 lazy from dbat.db.players.accounts import rIntro
 lazy from dbat.db.players.pfile import load_char, save_char
@@ -96,7 +95,7 @@ def dump(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
     if not cmd_is(cmd, "drop"):
         return False
 
-    do_drop(g, ch, argument, cmd, SCMD_DROP)
+    CmdDrop.run(ch, argument, cmd)
 
     value = 0
     while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:

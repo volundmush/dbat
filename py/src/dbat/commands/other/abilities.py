@@ -10,10 +10,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.commands.act_movement import handle_teleport
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import acmd
+from dbat.commands.movement import handle_teleport
 from dbat.consts import (
     APPLY_NONE,
     BONUS_ARROGANT,

@@ -1,4 +1,4 @@
-"""Socials as commands, as libs/dbat/src/commands/act.social.cpp: the command list, the socials (do_action), gmote and
+"""Socials as commands, as libs/dbat/src/commands/act.social.cpp: the command list, the socials (Social), gmote and
 insult."""
 
 from __future__ import annotations
@@ -17,14 +17,7 @@ from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 
-__all__ = ["Social", "create_command_list", "do_action", "do_gmote", "do_insult"]
-
-
-class Social(Command):
-    """A social: one class for them all, each social's entry in the table holding its messages."""
-
-    def execute(self) -> None:
-        do_action(self.g, self.ch, self.args, self.match, 0)
+__all__ = ["Social", "create_command_list", "do_gmote", "do_insult"]
 
 
 def create_command_list(g: GameWorld) -> None:
@@ -60,74 +53,81 @@ def _find_action(g: GameWorld, cmd: Match | None) -> int:
     return i if i < len(socials) and socials[i].act_nr == social.act_nr else -1
 
 
-@ported("do_action")
-def do_action(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    from dbat.consts import FindFlag, act_to
-    from dbat.entities.room_utils import room_of
-    from dbat.net.messages import act, act_target
-    from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
+class Social(Command):
+    """A social: one class for them all, each social's entry in the table holding its messages."""
 
-    act_nr = _find_action(g, cmd)
-    if act_nr < 0:
-        ch.send("That action is not supported.\r\n")
-        return
-    action = g.soc_mess_list[act_nr]
-    hide = bool(action.hide)
-    if not argument:
-        ch.send("{}\r\n", _message_text(action.char_no_arg))
-        act(g, _message_text(action.others_no_arg), hide, ch, None, None, act_target(act_to.room))
-        return
+    @classmethod
+    def key(cls) -> str:
+        return ""  # it has no name of its own, only each social's
 
-    arg, rest = take_arg(argument)
-    part, rest = take_arg(rest)
-    if not action.char_body_found and part:
-        ch.send("Sorry, this social does not support body parts.\r\n")
-        return
-    if not action.char_found:  # the target word only counts for socials that take one
-        arg = ""
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        from dbat.consts import FindFlag, act_to
+        from dbat.entities.room_utils import room_of
+        from dbat.net.messages import act, act_target
+        from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 
-    t = search_target(arg)
-    vict = get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)
-    if vict is None:
-        if action.char_obj_found:
-            t.number = None
-            targ = get_obj_in_list_vis(g, ch, t, ch.carrying)
-            if targ is None:
-                room = room_of(g, ch.in_room)
-                if room is not None:
-                    t.number = None
-                    targ = get_obj_in_list_vis(g, ch, t, room.contents)
-            if targ is not None:
-                act(g, _message_text(action.char_obj_found), hide, ch, targ, None, act_target(act_to.actor))
-                act(g, _message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
-                return
-        if action.not_found:
-            ch.send("{}\r\n", _message_text(action.not_found))
-        else:
-            ch.send("I don't see anything by that name here.\r\n")
-        return
+        act_nr = _find_action(g, self.match)
+        if act_nr < 0:
+            ch.send("That action is not supported.\r\n")
+            return
+        action = g.soc_mess_list[act_nr]
+        hide = bool(action.hide)
+        if not argument:
+            ch.send("{}\r\n", _message_text(action.char_no_arg))
+            act(g, _message_text(action.others_no_arg), hide, ch, None, None, act_target(act_to.room))
+            return
 
-    if vict is ch:
-        if action.char_auto:
-            ch.send("{}\r\n", _message_text(action.char_auto))
-        else:
-            ch.send("Erm, no.\r\n")
-        act(g, _message_text(action.others_auto), hide, ch, None, None, act_target(act_to.room))
-        return
+        arg, rest = take_arg(argument)
+        part, rest = take_arg(rest)
+        if not action.char_body_found and part:
+            ch.send("Sorry, this social does not support body parts.\r\n")
+            return
+        if not action.char_found:  # the target word only counts for socials that take one
+            arg = ""
 
-    if vict.position < action.min_victim_position:
-        act(g, "$N is not in a proper position for that.", False, ch, None, vict,
+        t = search_target(arg)
+        vict = get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)
+        if vict is None:
+            if action.char_obj_found:
+                t.number = None
+                targ = get_obj_in_list_vis(g, ch, t, ch.carrying)
+                if targ is None:
+                    room = room_of(g, ch.in_room)
+                    if room is not None:
+                        t.number = None
+                        targ = get_obj_in_list_vis(g, ch, t, room.contents)
+                if targ is not None:
+                    act(g, _message_text(action.char_obj_found), hide, ch, targ, None, act_target(act_to.actor))
+                    act(g, _message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
+                    return
+            if action.not_found:
+                ch.send("{}\r\n", _message_text(action.not_found))
+            else:
+                ch.send("I don't see anything by that name here.\r\n")
+            return
+
+        if vict is ch:
+            if action.char_auto:
+                ch.send("{}\r\n", _message_text(action.char_auto))
+            else:
+                ch.send("Erm, no.\r\n")
+            act(g, _message_text(action.others_auto), hide, ch, None, None, act_target(act_to.room))
+            return
+
+        if vict.position < action.min_victim_position:
+            act(g, "$N is not in a proper position for that.", False, ch, None, vict,
+                act_target(act_to.actor, even_asleep=True))  # fmt: skip
+            return
+        # The body part, if one is named, which act() reads as $t text
+        to_part = bool(part)
+        as_t: Any = part if to_part else None
+        act(g, _message_text(action.char_body_found if to_part else action.char_found), False, ch, as_t, vict,
             act_target(act_to.actor, even_asleep=True))  # fmt: skip
-        return
-    # The body part, if one is named, which act() reads as $t text
-    to_part = bool(part)
-    as_t: Any = part if to_part else None
-    act(g, _message_text(action.char_body_found if to_part else action.char_found), False, ch, as_t, vict,
-        act_target(act_to.actor, even_asleep=True))  # fmt: skip
-    act(g, _message_text(action.others_body_found if to_part else action.others_found), hide, ch, as_t, vict,
-        act_target(act_to.notvict))  # fmt: skip
-    act(g, _message_text(action.vict_body_found if to_part else action.vict_found), hide, ch, as_t, vict,
-        act_target(act_to.vict))  # fmt: skip
+        act(g, _message_text(action.others_body_found if to_part else action.others_found), hide, ch, as_t, vict,
+            act_target(act_to.notvict))  # fmt: skip
+        act(g, _message_text(action.vict_body_found if to_part else action.vict_found), hide, ch, as_t, vict,
+            act_target(act_to.vict))  # fmt: skip
 
 
 # The first of the insults, by whether the insulter is male, then the insulted

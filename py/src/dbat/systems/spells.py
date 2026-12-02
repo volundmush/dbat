@@ -66,8 +66,8 @@ from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import fname, upper_first
 from dbat.vnum import raw_or_none
-lazy from dbat.commands.act_item import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.commands.informative.look import look_at_room
+lazy from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.dg import events
 lazy from dbat.entities.objects import read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room

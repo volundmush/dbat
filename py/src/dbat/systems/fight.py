@@ -83,10 +83,10 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import raw_or_none
-lazy from dbat.commands.act_movement import carry_drop
 lazy from dbat.commands.command import acmd
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.misc.techniques import handle_multi_merge
+lazy from dbat.commands.movement import carry_drop
 lazy from dbat.db.etc.time_file import save_mud_time
 lazy from dbat.db.objsave import Crash_delete_crashfile, Crash_rentsave
 lazy from dbat.db.players.pfile import save_char

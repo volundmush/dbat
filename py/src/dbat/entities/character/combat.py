@@ -424,7 +424,7 @@ class Combat:
 
     def cure_knockout(self: Character, announce: bool) -> None:
         g = self.world
-        from dbat.commands.act_movement import carry_drop
+        from dbat.commands.movement import carry_drop
         from dbat.net.messages import act, act_target
 
         if has_flag(self, AffFlag.KNOCKED):

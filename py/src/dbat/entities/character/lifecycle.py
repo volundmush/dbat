@@ -145,7 +145,7 @@ class Lifecycle:
             mind.mindlink = None
             self.mindlink = None
 
-        from dbat.commands.act_movement import carry_drop
+        from dbat.commands.movement import carry_drop
         from dbat.net.messages import act, act_target
 
         if (grappling := self.grappling) is not None:

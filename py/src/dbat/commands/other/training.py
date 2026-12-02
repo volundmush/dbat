@@ -9,11 +9,11 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.act_movement import carry_drop
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.command import acmd
 from dbat.commands.misc.techniques import ash_burn
+from dbat.commands.movement import carry_drop
 from dbat.commands.other.scouter import check_eq
 from dbat.consts import (
     ADMLVL_GOD,

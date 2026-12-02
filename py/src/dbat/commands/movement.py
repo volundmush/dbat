@@ -10,15 +10,15 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from enum import Enum, auto
+from enum import Enum, IntEnum, auto
+from typing import ClassVar
 
 import dbat.consts as c
-from dbat.commands.act_item import find_eq_pos
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
-from dbat.commands.command import acmd, ported
 from dbat.commands.command_interpreter import special
 from dbat.commands.informative.look import look_at_room
+from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
     ADMLVL_GOD,
     ADMLVL_GRGOD,
@@ -27,6 +27,8 @@ from dbat.consts import (
     BONUS_LATE,
     DOWN,
     DRUNK,
+    EAST,
+    INDIR,
     ITEM_BED,
     ITEM_CHAIR,
     ITEM_CONTAINER,
@@ -34,8 +36,12 @@ from dbat.consts import (
     ITEM_PORTAL,
     ITEM_VEHICLE,
     ITEM_WINDOW,
+    NORTH,
+    NORTHEAST,
+    NORTHWEST,
     NUM_OF_DIRS,
     NUM_WEARS,
+    OUTDIR,
     POS_FIGHTING,
     POS_RESTING,
     POS_SITTING,
@@ -47,19 +53,18 @@ from dbat.consts import (
     PULSE_4SEC,
     PULSE_5SEC,
     PULSE_6SEC,
-    SCMD_CLOSE,
-    SCMD_LOCK,
-    SCMD_OPEN,
-    SCMD_PICK,
-    SCMD_UNLOCK,
     SECT_FLYING,
     SECT_SPACE,
     SECT_WATER_NOSWIM,
+    SOUTH,
+    SOUTHEAST,
+    SOUTHWEST,
     UP,
     VAL_DOOR_DCLOCK,
     VAL_HATCH_DEST,
     VAL_KEY_KEYCODE,
     VAL_PORTAL_DEST,
+    WEST,
     AdminFlag,
     AffFlag,
     ContainerFlag,
@@ -135,24 +140,42 @@ from dbat.util.log import log_death_trap, mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, fname, search_block, str_eq_nocase, until_nul
 from dbat.vnum import opt_gt, vnum_or_none
+lazy from dbat.commands.offense.general import CmdFlee
 lazy from dbat.dg import events
 
 __all__ = [
+    "CmdCarry",
+    "CmdClose",
+    "CmdDown",
+    "CmdEast",
+    "CmdEnter",
+    "CmdFly",
+    "CmdFollow",
+    "CmdInside",
+    "CmdLand",
+    "CmdLeave",
+    "CmdLock",
+    "CmdNorth",
+    "CmdNortheast",
+    "CmdNorthwest",
+    "CmdOpen",
+    "CmdOutside",
+    "CmdPick",
+    "CmdRest",
+    "CmdSit",
+    "CmdSleep",
+    "CmdSouth",
+    "CmdSoutheast",
+    "CmdSouthwest",
+    "CmdStand",
+    "CmdUnlock",
+    "CmdUp",
+    "CmdWake",
+    "CmdWest",
+    "DoorCommand",
+    "Move",
     "carry_drop",
-    "do_carry",
-    "do_enter",
-    "do_fly",
-    "do_follow",
-    "do_gen_door",
-    "do_land",
-    "do_leave",
-    "do_move",
-    "do_rest",
     "do_simple_move",
-    "do_sit",
-    "do_sleep",
-    "do_stand",
-    "do_wake",
     "handle_teleport",
     "has_o2",
     "perform_move",
@@ -247,71 +270,77 @@ def handle_teleport(g: GameWorld, ch: Character, tar: Character | None, location
         ch.grap = -1
 
 
-@ported("do_carry")
-def do_carry(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdCarry(Command):
     """Let's carry someone! Why not? - Iovan"""
-    if ch.is_npc():
-        return
-    if ch.drag is not None:
-        ch.send("You are busy dragging someone at the moment.\r\n")
-        return
-    if has_flag(ch, PlayerFlag.PILOTING):
-        ch.send("You are busy piloting a ship!\r\n")
-        return
-    if ch.carried_character() is not None:  # Already carrying someone. Put them down. Simple and clean.
-        _put_down(g, ch)
-        return
 
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("You want to carry who?\r\n")
-        return
-    vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict.is_npc():
-        ch.send("There's no point in carrying them.\r\n")
-        return
-    if vict.carrier() is not None:
-        ch.send("Someone is already carrying them!\r\n")
-        return
-    if vict.position > POS_SLEEPING:
-        ch.send("They are not unconcious.\r\n")
-        return
-    if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
+    names = (Name("carry", "carr"),)
+    priority = 10
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            return
+        if ch.drag is not None:
+            ch.send("You are busy dragging someone at the moment.\r\n")
+            return
+        if has_flag(ch, PlayerFlag.PILOTING):
+            ch.send("You are busy piloting a ship!\r\n")
+            return
+        if ch.carried_character() is not None:  # Already carrying someone. Put them down. Simple and clean.
+            _put_down(g, ch)
+            return
+
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("You want to carry who?\r\n")
+            return
+        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict.is_npc():
+            ch.send("There's no point in carrying them.\r\n")
+            return
+        if vict.carrier() is not None:
+            ch.send("Someone is already carrying them!\r\n")
+            return
+        if vict.position > POS_SLEEPING:
+            ch.send("They are not unconcious.\r\n")
+            return
+        if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
+            act_triple(
+                g,
+                act_msgs(
+                    "@WYou try to pick up @C$N@W but have to put them down. They are too heavy for you at the moment.@n",
+                    "",
+                    "@C$n@W tries to pick up @c$N@W. After struggling for a moment $e has to put $M down.@n",
+                    True,
+                ),
+                ch,
+                None,
+                vict,
+            )
+            ch.wait = PULSE_1SEC
+            return
         act_triple(
             g,
             act_msgs(
-                "@WYou try to pick up @C$N@W but have to put them down. They are too heavy for you at the moment.@n",
+                "@WYou pick up @C$N@W and put $M over your shoulder.@n",
                 "",
-                "@C$n@W tries to pick up @c$N@W. After struggling for a moment $e has to put $M down.@n",
+                "@C$n@W picks up $c$N@W and puts $M over $s shoulder.@n",
                 True,
             ),
             ch,
             None,
             vict,
         )
+        chair = vict.sits
+        if chair is not None:
+            chair.sitting = None
+            vict.sits = None
+        ch.set_carried_character(vict)
+        vict.set_carrier(ch)
         ch.wait = PULSE_1SEC
-        return
-    act_triple(
-        g,
-        act_msgs(
-            "@WYou pick up @C$N@W and put $M over your shoulder.@n",
-            "",
-            "@C$n@W picks up $c$N@W and puts $M over $s shoulder.@n",
-            True,
-        ),
-        ch,
-        None,
-        vict,
-    )
-    chair = vict.sits
-    if chair is not None:
-        chair.sitting = None
-        vict.sits = None
-    ch.set_carried_character(vict)
-    vict.set_carrier(ch)
-    ch.wait = PULSE_1SEC
 
 
 # By how one is put down: gently, hastily, knocked loose by a hit, or as the one carried leaves the game
@@ -465,58 +494,62 @@ def _land_location(g: GameWorld, ch: Character, o: _orbit, arg: str) -> room_vnu
     return o.otherwise
 
 
-@ported("do_land")
-def do_land(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    argument = skip_spaces(argument)
-    o = _orbit_at(ch.in_room)
+class CmdLand(Command):
+    names = (Name("land", "lan"),)
+    min_position = POS_RESTING
 
-    if not argument:
-        if o is None:
-            ch.send("You are not even in the lower atmosphere of a planet!\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        argument = skip_spaces(argument)
+        o = _orbit_at(ch.in_room)
+
+        if not argument:
+            if o is None:
+                ch.send("You are not even in the lower atmosphere of a planet!\r\n")
+                return
+            ch.send("Land where?\n")
+            ch.send(o.shown)
             return
-        ch.send("Land where?\n")
-        ch.send(o.shown)
-        return
-    if o is None:
-        ch.send("You are not above a planet!\r\n")
-        return
+        if o is None:
+            ch.send("You are not above a planet!\r\n")
+            return
 
-    landing = _land_location(g, ch, o, argument)
-    was_in = ch.in_room
-    ch.send(
-        "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the ground below.\r\n"
-    )
-    # Where it will be, as sensed from there, told to those it leaves
-    ch.leave()
-    char_to_room(g, ch, landing)
-    where = ch.sense_location()
-    ch.leave()
-    char_to_room(g, ch, was_in)
-    act(
-        g,
-        str_format("@C$n@Y flies down through the atmosphere toward @G{}@Y!@n", where),
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    ch.leave()
-    char_to_room(g, ch, landing)
-    zone = find_zone_by_thing(g, ch.in_room)
-    if zone is not None:
-        fly_zone(g, zone, "can be seen landing from space nearby!@n\r\n", ch)
-    send_to_sense(g, 1, "landing on the planet", ch)
-    send_to_scouter(g, "A powerlevel signal has been detected landing on the planet", ch, 0, 1)
-    act(
-        g,
-        "$n comes down from high above in the sky and quickly lands on the ground.",
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
+        landing = _land_location(g, ch, o, argument)
+        was_in = ch.in_room
+        ch.send(
+            "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the ground below.\r\n"
+        )
+        # Where it will be, as sensed from there, told to those it leaves
+        ch.leave()
+        char_to_room(g, ch, landing)
+        where = ch.sense_location()
+        ch.leave()
+        char_to_room(g, ch, was_in)
+        act(
+            g,
+            str_format("@C$n@Y flies down through the atmosphere toward @G{}@Y!@n", where),
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        ch.leave()
+        char_to_room(g, ch, landing)
+        zone = find_zone_by_thing(g, ch.in_room)
+        if zone is not None:
+            fly_zone(g, zone, "can be seen landing from space nearby!@n\r\n", ch)
+        send_to_sense(g, 1, "landing on the planet", ch)
+        send_to_scouter(g, "A powerlevel signal has been detected landing on the planet", ch, 0, 1)
+        act(
+            g,
+            "$n comes down from high above in the sky and quickly lands on the ground.",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
 
 
 def _walk_cost(g: GameWorld, ch: Character) -> int:
@@ -818,7 +851,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
             act(g, "@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
             if ch.is_npc() and ch.is_humanoid() and rand_number(g, 1, 2) == 2:
-                do_fly(g, ch, "", None, 0)
+                CmdFly.run(ch)
             ch.lose_health(ch.effective_maximum_power_level() // 20, 0)
             if ch.current_power_level() <= 0:
                 act(g, "@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
@@ -1043,159 +1076,250 @@ def _get_off_seat(g: GameWorld, ch: Character) -> None:
         ch.sits = None
 
 
-@ported("do_move")
-def do_move(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        perform_move(g, ch, subcmd - 1, False)
-        return
-    if has_flag(ch, PlayerFlag.SELFD):
-        ch.send("You are preparing to blow up!\r\n")
-        return
-    if has_flag(ch, AffFlag.LIQUEFIED):
-        ch.send("You are liquefied right now!\r\n")
-        return
-    if _overcharged(g, ch):
-        ch.send("You have too much ki charged. You can't concentrate on keeping it charged while also traveling.\r\n")
-        return
+class Move(Command):
+    """Walking (or piloting, or fleeing) one of the ways out of a room."""
 
-    if ch.condition(DRUNK) > 4 and (rand_number(g, 1, 9) + ch.condition(DRUNK)) >= rand_number(g, 14, 20):
-        ch.send("You wobble around and then fall on your ass.\r\n")
-        act(g, "@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
-        ch.position = POS_SITTING
-        return
+    priority = 100  # over every other command
+    min_position = POS_RESTING
+    dir: ClassVar[int]
 
-    if ch.fighting is not None and not ch.is_npc():
-        acmd("do_flee")(g, ch, str_format("{}", dirs[subcmd - 1]), None, 0)
-        return
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.is_npc():
+            perform_move(g, ch, self.dir, False)
+            return
+        if has_flag(ch, PlayerFlag.SELFD):
+            ch.send("You are preparing to blow up!\r\n")
+            return
+        if has_flag(ch, AffFlag.LIQUEFIED):
+            ch.send("You are liquefied right now!\r\n")
+            return
+        if _overcharged(g, ch):
+            ch.send(
+                "You have too much ki charged. You can't concentrate on keeping it charged while also traveling.\r\n"
+            )
+            return
 
-    # This is basically a mapping of cmd numbers to perform_move indices. It cannot be done in perform_move because
-    # perform_move is called by other functions which do not require the remapping.
-    if has_flag(ch, PlayerFlag.PILOTING):
-        vehicle: Object | None = None
-        controls = find_control(g, ch)
-        noship = False
-        if controls is None and ch.admlevel < 1:
-            noship = True
-        else:
-            vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
-            if vehicle is None:
+        if ch.condition(DRUNK) > 4 and (rand_number(g, 1, 9) + ch.condition(DRUNK)) >= rand_number(g, 14, 20):
+            ch.send("You wobble around and then fall on your ass.\r\n")
+            act(g, "@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
+            ch.position = POS_SITTING
+            return
+
+        if ch.fighting is not None and not ch.is_npc():
+            CmdFlee.run(ch, str_format("{}", dirs[self.dir]))
+            return
+
+        if has_flag(ch, PlayerFlag.PILOTING):
+            vehicle: Object | None = None
+            controls = find_control(g, ch)
+            noship = False
+            if controls is None and ch.admlevel < 1:
                 noship = True
-        if noship:
-            ch.send("Your ship controls are not here or your ship was not found, report to Iovan!\r\n")
-            return
-        if controls is not None and vehicle is not None:
-            if controls.value[(2)] <= 0:
-                ch.send("The ship is out of fuel!\r\n")
+            else:
+                vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
+                if vehicle is None:
+                    noship = True
+            if noship:
+                ch.send("Your ship controls are not here or your ship was not found, report to Iovan!\r\n")
                 return
-            drive_in_direction(g, ch, vehicle, subcmd - 1)
-            if controls.value[(1)] == 1:
-                ch.wait = PULSE_2SEC
-            elif controls.value[(1)] == 2:
-                ch.wait = PULSE_1SEC
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if not ch.is_npc():
-        busy = False
-        for obj in room_contents(g, ch.in_room):
-            if obj.kicharge > 0 and obj.user is ch:
-                busy = True
-        if busy:
-            ch.send("You are too busy controlling your attack!\r\n")
+            if controls is not None and vehicle is not None:
+                if controls.value[(2)] <= 0:
+                    ch.send("The ship is out of fuel!\r\n")
+                    return
+                drive_in_direction(g, ch, vehicle, self.dir)
+                if controls.value[(1)] == 1:
+                    ch.wait = PULSE_2SEC
+                elif controls.value[(1)] == 2:
+                    ch.wait = PULSE_1SEC
             return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if not ch.is_npc():
+            busy = False
+            for obj in room_contents(g, ch.in_room):
+                if obj.kicharge > 0 and obj.user is ch:
+                    busy = True
+            if busy:
+                ch.send("You are too busy controlling your attack!\r\n")
+                return
 
-    limbs = [ch.limb_condition[i] for i in range(4)]
-    if not ch.is_npc() and all(c <= 0 for c in limbs) and not has_flag(ch, AffFlag.FLYING):
-        ch.send("Unless you fly, you can't get far with no limbs.\r\n")
-        return
-    if ch.grappling is not None or ch.grappled is not None:
-        ch.send("You are grappling with someone!\r\n")
-        return
-    absorbing = ch.absorbing
-    if absorbing is not None:
-        ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
-        return
-    absorbby = ch.absorbby
-    if absorbby is not None:
-        if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
-            ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
-            absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
-            ch.wait = PULSE_2SEC
+        limbs = [ch.limb_condition[i] for i in range(4)]
+        if not ch.is_npc() and all(c <= 0 for c in limbs) and not has_flag(ch, AffFlag.FLYING):
+            ch.send("Unless you fly, you can't get far with no limbs.\r\n")
             return
-        act(
-            g, "@c$N@W manages to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.notvict)
-        )
-        act(g, "@WYou manage to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.vict))
-        act(g, "@c$N@W manages to break loose of your hold!@n", True, absorbby, None, ch, act_target(act_to.actor))
-        absorbby.absorbing = None
-        ch.absorbby = None
-    if not ch.gets_past_blockers():
-        return
-    if opt_gt(ch.listenroom, room_vnum(0)):
-        ch.send("You stop eavesdropping.\r\n")
-        ch.listenroom = room_vnum(0)
-    if not ch.is_npc():
-        if has_flag(ch, PrefFlag.ARENAWATCH):
-            set_flag(ch, PrefFlag.ARENAWATCH, False)
-            ch.arenawatch = -1
-        if ch.in_room is not None and ch.in_room not in (room_vnum(0), room_vnum(1)):
-            ch.load_room = ch.in_room
-        _slowed_by_gravity(g, ch)
-        flying = has_flag(ch, AffFlag.FLYING)
-        if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.admlevel < 1:
-            ch.send("You struggle to cross the vast distance.\r\n")
-            ch.wait = PULSE_6SEC
-        elif ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0 and ch.limb_condition[(0)] <= 0 and not flying:
-            _tell_both(
-                g,
-                ch,
-                "@wYou slowly pull yourself along with your arm...@n",
-                "@C$n@w slowly pulls $mself along with one arm...@n",
-            )
-            _strain(g, ch, 1, 0, "left arm")  # quirk: whether it falls apart is the right arm's state
-            ch.wait = PULSE_5SEC
-        elif ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0 and ch.limb_condition[(1)] <= 0 and not flying:
-            _tell_both(
-                g,
-                ch,
-                "@wYou slowly pull yourself along with your arm...@n",
-                "@C$n@w slowly pulls $mself along with one arm...@n",
-            )
-            _strain(g, ch, 0, 0, "right arm")
-            ch.wait = PULSE_5SEC
-        elif ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0 and not flying:
-            _tell_both(
-                g,
-                ch,
-                "@wYou slowly pull yourself along with your arms...@n",
-                "@C$n@w slowly pulls $mself along with one arms...@n",
-            )
-            _strain(g, ch, 1, 1, "left arm")
-            _strain(g, ch, 0, 0, "right arm")
-            ch.wait = PULSE_3SEC
-        elif ch.limb_condition[(2)] <= 0 and not flying:
-            _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-            _strain(g, ch, 3, 3, "left leg")
-            ch.wait = PULSE_2SEC
-        elif ch.limb_condition[(3)] <= 0 and not flying:
-            _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-            _strain(g, ch, 2, 2, "right leg")
-            ch.wait = PULSE_2SEC
-        elif ch.position == POS_RESTING:
-            _tell_both(g, ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
-            _get_off_seat(g, ch)
-            ch.wait = PULSE_3SEC
-        elif ch.position == POS_SITTING:
-            _tell_both(g, ch, "@wYou shuffle on your hands and knees.@n", "@C$n@w shuffles on $s hands and knees.@n")
-            _get_off_seat(g, ch)
-            ch.wait = PULSE_2SEC
-        elif ch.position < POS_RESTING:
-            ch.send("You are in no condition to move! Try standing...\r\n")
+        if ch.grappling is not None or ch.grappled is not None:
+            ch.send("You are grappling with someone!\r\n")
             return
-    perform_move(g, ch, subcmd - 1, False)
-    if ch.rdisplay and ch.rdisplay != "Empty":
-        ch.rdisplay = "Empty"
+        absorbing = ch.absorbing
+        if absorbing is not None:
+            ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
+            return
+        absorbby = ch.absorbby
+        if absorbby is not None:
+            if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
+                ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
+                absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
+                ch.wait = PULSE_2SEC
+                return
+            act(
+                g,
+                "@c$N@W manages to break loose of @C$n's@W hold!@n",
+                True,
+                absorbby,
+                None,
+                ch,
+                act_target(act_to.notvict),
+            )
+            act(g, "@WYou manage to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.vict))
+            act(g, "@c$N@W manages to break loose of your hold!@n", True, absorbby, None, ch, act_target(act_to.actor))
+            absorbby.absorbing = None
+            ch.absorbby = None
+        if not ch.gets_past_blockers():
+            return
+        if opt_gt(ch.listenroom, room_vnum(0)):
+            ch.send("You stop eavesdropping.\r\n")
+            ch.listenroom = room_vnum(0)
+        if not ch.is_npc():
+            if has_flag(ch, PrefFlag.ARENAWATCH):
+                set_flag(ch, PrefFlag.ARENAWATCH, False)
+                ch.arenawatch = -1
+            if ch.in_room is not None and ch.in_room not in (room_vnum(0), room_vnum(1)):
+                ch.load_room = ch.in_room
+            _slowed_by_gravity(g, ch)
+            flying = has_flag(ch, AffFlag.FLYING)
+            if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.admlevel < 1:
+                ch.send("You struggle to cross the vast distance.\r\n")
+                ch.wait = PULSE_6SEC
+            elif (
+                ch.limb_condition[(2)] <= 0
+                and ch.limb_condition[(3)] <= 0
+                and ch.limb_condition[(0)] <= 0
+                and not flying
+            ):
+                _tell_both(
+                    g,
+                    ch,
+                    "@wYou slowly pull yourself along with your arm...@n",
+                    "@C$n@w slowly pulls $mself along with one arm...@n",
+                )
+                _strain(g, ch, 1, 0, "left arm")  # quirk: whether it falls apart is the right arm's state
+                ch.wait = PULSE_5SEC
+            elif (
+                ch.limb_condition[(2)] <= 0
+                and ch.limb_condition[(3)] <= 0
+                and ch.limb_condition[(1)] <= 0
+                and not flying
+            ):
+                _tell_both(
+                    g,
+                    ch,
+                    "@wYou slowly pull yourself along with your arm...@n",
+                    "@C$n@w slowly pulls $mself along with one arm...@n",
+                )
+                _strain(g, ch, 0, 0, "right arm")
+                ch.wait = PULSE_5SEC
+            elif ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0 and not flying:
+                _tell_both(
+                    g,
+                    ch,
+                    "@wYou slowly pull yourself along with your arms...@n",
+                    "@C$n@w slowly pulls $mself along with one arms...@n",
+                )
+                _strain(g, ch, 1, 1, "left arm")
+                _strain(g, ch, 0, 0, "right arm")
+                ch.wait = PULSE_3SEC
+            elif ch.limb_condition[(2)] <= 0 and not flying:
+                _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
+                _strain(g, ch, 3, 3, "left leg")
+                ch.wait = PULSE_2SEC
+            elif ch.limb_condition[(3)] <= 0 and not flying:
+                _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
+                _strain(g, ch, 2, 2, "right leg")
+                ch.wait = PULSE_2SEC
+            elif ch.position == POS_RESTING:
+                _tell_both(g, ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
+                _get_off_seat(g, ch)
+                ch.wait = PULSE_3SEC
+            elif ch.position == POS_SITTING:
+                _tell_both(
+                    g, ch, "@wYou shuffle on your hands and knees.@n", "@C$n@w shuffles on $s hands and knees.@n"
+                )
+                _get_off_seat(g, ch)
+                ch.wait = PULSE_2SEC
+            elif ch.position < POS_RESTING:
+                ch.send("You are in no condition to move! Try standing...\r\n")
+                return
+        perform_move(g, ch, self.dir, False)
+        if ch.rdisplay and ch.rdisplay != "Empty":
+            ch.rdisplay = "Empty"
+
+
+class Cardinal(Move):
+    """The directions that win over the diagonals: n is north, not ne."""
+
+    priority = 105
+
+
+class CmdNorth(Cardinal):
+    names = (Name("north", "n"),)
+    dir = NORTH
+
+
+class CmdEast(Cardinal):
+    names = (Name("east", "e"),)
+    dir = EAST
+
+
+class CmdSouth(Cardinal):
+    names = (Name("south", "s"),)
+    dir = SOUTH
+
+
+class CmdWest(Cardinal):
+    names = (Name("west", "w"),)
+    dir = WEST
+
+
+class CmdUp(Cardinal):
+    names = (Name("up", "u"),)
+    dir = UP
+
+
+class CmdDown(Cardinal):
+    names = (Name("down", "d"),)
+    dir = DOWN
+
+
+class CmdNorthwest(Move):
+    names = (Name("northwest", "northw"), "nw")
+    dir = NORTHWEST
+
+
+class CmdNortheast(Move):
+    names = (Name("northeast", "northe"), "ne")
+    dir = NORTHEAST
+
+
+class CmdSoutheast(Move):
+    names = (Name("southeast", "southe"), "se")
+    dir = SOUTHEAST
+
+
+class CmdSouthwest(Move):
+    names = (Name("southwest", "southw"), "sw")
+    dir = SOUTHWEST
+
+
+class CmdInside(Move):
+    names = (Name("inside", "in"),)
+    dir = INDIR
+
+
+class CmdOutside(Move):
+    names = (Name("outside", "out"),)
+    dir = OUTDIR
 
 
 def _find_door(g: GameWorld, ch: Character, type_: str, dir_: str, cmdname: str) -> int:
@@ -1247,7 +1371,17 @@ class _door_needs:
     locked: bool = False
 
 
-_CMD_DOOR = name_table(("open", "close", "unlock", "lock", "pick"))  # by SCMD_OPEN...
+class door_act(IntEnum):
+    """What a door command does, in the order the tables below have them."""
+
+    OPEN = 0
+    CLOSE = 1
+    UNLOCK = 2
+    LOCK = 3
+    PICK = 4
+
+
+_CMD_DOOR = name_table(("open", "close", "unlock", "lock", "pick"))  # by door_act
 
 _FLAGS_DOOR = (
     _door_needs(closed=True, unlocked=True),  # open
@@ -1326,7 +1460,7 @@ def _send_to_room_of(g: GameWorld, room: room_vnum | None, fmt: str, about: Obje
     send_to_room(g, room, str_format(fmt, about.short_description))
 
 
-def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd: int) -> None:
+def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd: door_act) -> None:
     num: room_vnum | None = room_vnum(0)
     other_room: room_vnum | None = None
     back: room_direction_data | None = None
@@ -1354,7 +1488,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
             if back is not None and back.to_room != ch.in_room:
                 back = None
 
-    if scmd == SCMD_PICK:
+    if scmd == door_act.PICK:
         _change_door(g, ch.in_room, obj, door, _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         if back is not None:
             _change_door(g, other_room, obj, rev_dir[door], _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
@@ -1418,7 +1552,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
         act(g, buf, False, ch, obj, keyword or None, act_target(act_to.room))
 
     # Notify the other room
-    if back is not None and scmd in (SCMD_OPEN, SCMD_CLOSE):
+    if back is not None and scmd in (door_act.OPEN, door_act.CLOSE):
         send_to_room(
             g,
             nn(ch.exit(door)).to_room,
@@ -1427,10 +1561,10 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
                 "door" if not back.keyword else fname(back.keyword),
                 dbuf,
                 _CMD_DOOR[scmd],
-                "d" if scmd == SCMD_CLOSE else "ed",
+                "d" if scmd == door_act.CLOSE else "ed",
             ),
         )
-    elif back is not None and scmd in (SCMD_LOCK, SCMD_UNLOCK):
+    elif back is not None and scmd in (door_act.LOCK, door_act.UNLOCK):
         send_to_room(
             g,
             nn(ch.exit(door)).to_room,
@@ -1449,10 +1583,10 @@ def _ok_pick(
     keynum: obj_vnum | None,
     pickproof: bool,
     dclock: int,
-    scmd: int,
+    scmd: door_act,
     hatch: Object | None,
 ) -> bool:
-    if scmd != SCMD_PICK:
+    if scmd != door_act.PICK:
         return True
     # PICKING_LOCKS is not an untrained skill
     if not ch.skill(Skill.OPEN_LOCK):
@@ -1511,54 +1645,92 @@ def _door_openable(g: GameWorld, ch: Character, obj: Object | None, door: int) -
     ) and has_flag(obj, ContainerFlag.CLOSEABLE)
 
 
-@ported("do_gen_door")
-def do_gen_door(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    door = -1
-    argument = skip_spaces(argument)
-    if not argument:
-        word = _CMD_DOOR[subcmd]
-        ch.send("{}{} what?\r\n", upper(word[0]), word[1:])
-        return
-    type_, rest = take_arg(argument)
-    dir_, rest = take_arg(rest)
-    found, _, obj = generic_find(g, type_, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM, ch)
-    if found is None:
-        door = _find_door(g, ch, type_, dir_, _CMD_DOOR[subcmd])
-    if obj is not None and obj.type_flag not in (ITEM_CONTAINER, ITEM_VEHICLE, ITEM_HATCH):
-        obj = None
-        door = _find_door(g, ch, type_, dir_, _CMD_DOOR[subcmd])
-    if obj is None and door < 0:
-        return
+class DoorCommand(Command):
+    """Opens, closes, unlocks, locks or picks a door, or a container."""
 
-    keynum = vnum_or_none(obj_vnum, obj.value[VAL_KEY_KEYCODE]) if obj is not None else nn(ch.exit(door)).key
-    if not (obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(door)).dclock):
-        if obj is not None:
-            obj.value[VAL_DOOR_DCLOCK] = 20
+    priority = 10
+    min_position = POS_SITTING
+    act: ClassVar[door_act]
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        door = -1
+        argument = skip_spaces(argument)
+        if not argument:
+            word = _CMD_DOOR[self.act]
+            ch.send("{}{} what?\r\n", upper(word[0]), word[1:])
+            return
+        type_, rest = take_arg(argument)
+        dir_, rest = take_arg(rest)
+        found, _, obj = generic_find(g, type_, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM, ch)
+        if found is None:
+            door = _find_door(g, ch, type_, dir_, _CMD_DOOR[self.act])
+        if obj is not None and obj.type_flag not in (ITEM_CONTAINER, ITEM_VEHICLE, ITEM_HATCH):
+            obj = None
+            door = _find_door(g, ch, type_, dir_, _CMD_DOOR[self.act])
+        if obj is None and door < 0:
+            return
+
+        keynum = vnum_or_none(obj_vnum, obj.value[VAL_KEY_KEYCODE]) if obj is not None else nn(ch.exit(door)).key
+        if not (obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(door)).dclock):
+            if obj is not None:
+                obj.value[VAL_DOOR_DCLOCK] = 20
+            else:
+                nn(ch.exit(door)).dclock = 20
+        closed = _door_flagged(g, ch, obj, door, ContainerFlag.CLOSED, ExitFlag.CLOSED)
+        locked = _door_flagged(g, ch, obj, door, ContainerFlag.LOCKED, ExitFlag.LOCKED)
+        needs = _FLAGS_DOOR[self.act]
+
+        if not _door_openable(g, ch, obj, door):
+            act(g, "You can't $F that!", False, ch, None, _CMD_DOOR[self.act], act_target(act_to.actor))
+        elif closed and needs.open:
+            ch.send("But it's already closed!\r\n")
+        elif not closed and needs.closed:
+            ch.send("But it's currently open!\r\n")
+        elif not locked and needs.locked:
+            ch.send("Oh.. it wasn't locked, after all..\r\n")
+        elif locked and needs.unlocked:
+            ch.send("It seems to be locked.\r\n")
+        elif (
+            not _has_key(g, ch, keynum)
+            and not has_flag(ch, AdminFlag.NOKEYS)
+            and self.act in (door_act.LOCK, door_act.UNLOCK)
+        ):
+            ch.send("You don't seem to have the proper key.\r\n")
         else:
-            nn(ch.exit(door)).dclock = 20
-    closed = _door_flagged(g, ch, obj, door, ContainerFlag.CLOSED, ExitFlag.CLOSED)
-    locked = _door_flagged(g, ch, obj, door, ContainerFlag.LOCKED, ExitFlag.LOCKED)
-    needs = _FLAGS_DOOR[subcmd]
+            pickproof = _door_flagged(g, ch, obj, door, ContainerFlag.PICKPROOF, ExitFlag.PICKPROOF)
+            dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(door)).dclock
+            if _ok_pick(g, ch, keynum, pickproof, dclock, self.act, obj):
+                _do_doorcmd(g, ch, obj, door, self.act)
+            elif obj is None:  # quirk: a door that fails to be picked is tried again, to no end
+                _ok_pick(g, ch, keynum, pickproof, dclock, self.act, None)
 
-    if not _door_openable(g, ch, obj, door):
-        act(g, "You can't $F that!", False, ch, None, _CMD_DOOR[subcmd], act_target(act_to.actor))
-    elif closed and needs.open:
-        ch.send("But it's already closed!\r\n")
-    elif not closed and needs.closed:
-        ch.send("But it's currently open!\r\n")
-    elif not locked and needs.locked:
-        ch.send("Oh.. it wasn't locked, after all..\r\n")
-    elif locked and needs.unlocked:
-        ch.send("It seems to be locked.\r\n")
-    elif not _has_key(g, ch, keynum) and not has_flag(ch, AdminFlag.NOKEYS) and subcmd in (SCMD_LOCK, SCMD_UNLOCK):
-        ch.send("You don't seem to have the proper key.\r\n")
-    else:
-        pickproof = _door_flagged(g, ch, obj, door, ContainerFlag.PICKPROOF, ExitFlag.PICKPROOF)
-        dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(door)).dclock
-        if _ok_pick(g, ch, keynum, pickproof, dclock, subcmd, obj):
-            _do_doorcmd(g, ch, obj, door, subcmd)
-        elif obj is None:  # quirk: a door that fails to be picked is tried again, to no end
-            _ok_pick(g, ch, keynum, pickproof, dclock, subcmd, None)
+
+class CmdOpen(DoorCommand):
+    names = (Name("open", "ope"),)
+    act = door_act.OPEN
+
+
+class CmdClose(DoorCommand):
+    names = (Name("close", "cl"),)
+    act = door_act.CLOSE
+
+
+class CmdUnlock(DoorCommand):
+    names = ("unlock",)
+    act = door_act.UNLOCK
+
+
+class CmdLock(DoorCommand):
+    names = (Name("lock", "loc"),)
+    act = door_act.LOCK
+
+
+class CmdPick(DoorCommand):
+    names = (Name("pick", "pi"),)
+    min_position = POS_STANDING
+    min_level = 1
+    act = door_act.PICK
 
 
 def _portal_move_cost(g: GameWorld, ch: Character, dest_room: room_vnum | None, need_specials_check: bool) -> int:
@@ -1703,50 +1875,54 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
     return could_move
 
 
-@ported("do_enter")
-def do_enter(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    move_dir = -1
-    buf, _ = take_arg(argument)
+class CmdEnter(Command):
+    names = (Name("enter", "ent"),)
+    min_position = POS_STANDING
 
-    if buf:  # an argument was supplied, search for door keyword
-        t = search_target(buf)
-        # Is the object in the room? In the character's inventory? Is the character carrying (wearing) it?
-        obj = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
-        if obj is None:
-            t.number = None
-            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-        if obj is None:
-            t.number = None
-            obj = get_obj_in_equip_vis(g, ch, t, ch.worn)
-        if obj is not None:  # We have an object to enter
-            _perform_enter_obj(g, ch, obj, False)
-        else:  # Is there a door to enter?
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        move_dir = -1
+        buf, _ = take_arg(argument)
+
+        if buf:  # an argument was supplied, search for door keyword
+            t = search_target(buf)
+            # Is the object in the room? In the character's inventory? Is the character carrying (wearing) it?
+            obj = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
+            if obj is None:
+                t.number = None
+                obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            if obj is None:
+                t.number = None
+                obj = get_obj_in_equip_vis(g, ch, t, ch.worn)
+            if obj is not None:  # We have an object to enter
+                _perform_enter_obj(g, ch, obj, False)
+            else:  # Is there a door to enter?
+                for door in range(NUM_OF_DIRS):
+                    ex = ch.exit(door)
+                    if ex is not None and ex.keyword and isname(buf, ex.keyword):
+                        move_dir = door
+                # Did we find what they wanted to enter.
+                if move_dir > -1:
+                    perform_move(g, ch, move_dir, True)
+                else:
+                    ch.send("There is no {} here.\r\n", buf)
+        elif has_flag(room_of(g, ch.in_room), RoomFlag.INDOORS):
+            ch.send("You are already indoors.\r\n")
+        else:
+            # try to locate an entrance
             for door in range(NUM_OF_DIRS):
                 ex = ch.exit(door)
-                if ex is not None and ex.keyword and isname(buf, ex.keyword):
+                if (
+                    ex is not None
+                    and ex.to_room is not None
+                    and not has_flag(ex, ExitFlag.CLOSED)
+                    and has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
+                ):
                     move_dir = door
-            # Did we find what they wanted to enter.
             if move_dir > -1:
                 perform_move(g, ch, move_dir, True)
             else:
-                ch.send("There is no {} here.\r\n", buf)
-    elif has_flag(room_of(g, ch.in_room), RoomFlag.INDOORS):
-        ch.send("You are already indoors.\r\n")
-    else:
-        # try to locate an entrance
-        for door in range(NUM_OF_DIRS):
-            ex = ch.exit(door)
-            if (
-                ex is not None
-                and ex.to_room is not None
-                and not has_flag(ex, ExitFlag.CLOSED)
-                and has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
-            ):
-                move_dir = door
-        if move_dir > -1:
-            perform_move(g, ch, move_dir, True)
-        else:
-            ch.send("You can't seem to find anything to enter.\r\n")
+                ch.send("You can't seem to find anything to enter.\r\n")
 
 
 def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_check: bool) -> bool:
@@ -1844,31 +2020,35 @@ def _perform_leave_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
     return could_move
 
 
-@ported("do_leave")
-def do_leave(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
+class CmdLeave(Command):
+    names = (Name("leave", "lea"),)
+    min_position = POS_STANDING
 
-    for obj in room_contents(g, ch.in_room):
-        if ch.can_see_object(obj) and obj.type_flag in (ITEM_HATCH, ITEM_PORTAL):
-            _perform_leave_obj(g, ch, obj, False)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
             return
 
-    if ch.is_outside():
-        ch.send("You are outside.. where do you want to go?\r\n")
-        return
-    for door in range(NUM_OF_DIRS):
-        ex = ch.exit(door)
-        if (
-            ex is not None
-            and ex.to_room is not None
-            and not has_flag(ex, ExitFlag.CLOSED)
-            and not has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
-        ):
-            perform_move(g, ch, door, True)
+        for obj in room_contents(g, ch.in_room):
+            if ch.can_see_object(obj) and obj.type_flag in (ITEM_HATCH, ITEM_PORTAL):
+                _perform_leave_obj(g, ch, obj, False)
+                return
+
+        if ch.is_outside():
+            ch.send("You are outside.. where do you want to go?\r\n")
             return
-    ch.send("I see no obvious exits to the outside.\r\n")
+        for door in range(NUM_OF_DIRS):
+            ex = ch.exit(door)
+            if (
+                ex is not None
+                and ex.to_room is not None
+                and not has_flag(ex, ExitFlag.CLOSED)
+                and not has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
+            ):
+                perform_move(g, ch, door, True)
+                return
+        ch.send("I see no obvious exits to the outside.\r\n")
 
 
 def _handle_fall(g: GameWorld, ch: Character) -> None:
@@ -2033,49 +2213,55 @@ def _stop_flying(ch: Character) -> None:
     ch.altitude = 0
 
 
-@ported("do_fly")
-def do_fly(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdFly(Command):
+    names = ("fly",)
+    min_position = POS_RESTING
 
-    if ch.absorbing is not None or ch.absorbby is not None or ch.grappling is not None or ch.grappled is not None:
-        ch.send("You can't fly, you are struggling with someone right now!")
-        return
-    if not ch.is_npc() and has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if not ch.is_npc() and has_flag(ch, PlayerFlag.PILOTING):
-        ch.send("You are busy piloting a ship!\r\n")
-        return
-    if not ch.is_npc() and ch.skill(Skill.FOCUS) < 30 and ch.race is not Race.ANDROID:
-        ch.send("You do not have enough focus to hold yourself aloft.\r\n")
-        ch.send("@wOOC@D: @WYou need the skill Focus at @m30@W.@n\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    if not arg:
-        sect = room_sect(g, ch.in_room)
-        if has_flag(ch, AffFlag.FLYING) and sect == SECT_FLYING:
-            _tell_both(g, ch, "@WYou begin to plummet to the ground!@n", "@W$n starts to pummet to the ground below!@n")
-            _stop_flying(ch)
-            _handle_fall(g, ch)
+        if ch.absorbing is not None or ch.absorbby is not None or ch.grappling is not None or ch.grappled is not None:
+            ch.send("You can't fly, you are struggling with someone right now!")
             return
-        if has_flag(ch, AffFlag.FLYING):
-            if sect == SECT_SPACE:
-                _tell_both(
-                    g, ch, "@WYou let yourself drift aimlessly through space.@n", "@W$n starts to drift slowly.!@n"
-                )
-            else:
-                _tell_both(
-                    g, ch, "@WYou slowly settle down to the ground.@n", "@W$n slowly settles down to the ground.@n"
-                )
-            _stop_flying(ch)
+        if not ch.is_npc() and has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
             return
-        _take_off(g, ch, 1, "@WYou slowly take off into the sky.@n", "@W$n slowly takes off into the sky.@n")
-        return
-    # quirk: any other word does nothing
-    if str_eq_nocase("high", arg):
-        _take_off(g, ch, 2, "@WYou rocket high into the sky.@n", "@W$n rockets high into the sky.@n")
-    elif str_eq_nocase("space", arg):
-        _fly_space(g, ch)
+        if not ch.is_npc() and has_flag(ch, PlayerFlag.PILOTING):
+            ch.send("You are busy piloting a ship!\r\n")
+            return
+        if not ch.is_npc() and ch.skill(Skill.FOCUS) < 30 and ch.race is not Race.ANDROID:
+            ch.send("You do not have enough focus to hold yourself aloft.\r\n")
+            ch.send("@wOOC@D: @WYou need the skill Focus at @m30@W.@n\r\n")
+            return
+
+        if not arg:
+            sect = room_sect(g, ch.in_room)
+            if has_flag(ch, AffFlag.FLYING) and sect == SECT_FLYING:
+                _tell_both(
+                    g, ch, "@WYou begin to plummet to the ground!@n", "@W$n starts to pummet to the ground below!@n"
+                )
+                _stop_flying(ch)
+                _handle_fall(g, ch)
+                return
+            if has_flag(ch, AffFlag.FLYING):
+                if sect == SECT_SPACE:
+                    _tell_both(
+                        g, ch, "@WYou let yourself drift aimlessly through space.@n", "@W$n starts to drift slowly.!@n"
+                    )
+                else:
+                    _tell_both(
+                        g, ch, "@WYou slowly settle down to the ground.@n", "@W$n slowly settles down to the ground.@n"
+                    )
+                _stop_flying(ch)
+                return
+            _take_off(g, ch, 1, "@WYou slowly take off into the sky.@n", "@W$n slowly takes off into the sky.@n")
+            return
+        # quirk: any other word does nothing
+        if str_eq_nocase("high", arg):
+            _take_off(g, ch, 2, "@WYou rocket high into the sky.@n", "@W$n rockets high into the sky.@n")
+        elif str_eq_nocase("space", arg):
+            _fly_space(g, ch)
 
 
 def _leave_seat(g: GameWorld, ch: Character, but_chairs: bool) -> None:
@@ -2133,7 +2319,7 @@ def _can_settle(g: GameWorld, ch: Character) -> bool:
     if ch.carried_character() is not None:
         return False
     if has_flag(ch, AffFlag.FLYING):
-        do_fly(g, ch, "", None, 0)
+        CmdFly.run(ch)
     return True
 
 
@@ -2144,240 +2330,257 @@ def _fury_subsides(g: GameWorld, ch: Character) -> None:
     set_flag(ch, PlayerFlag.FURY, False)
 
 
-@ported("do_stand")
-def do_stand(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if has_flag(ch, AffFlag.KNOCKED):
-        ch.send("You are knocked out cold for right now!\r\n")
-        return
-    if not ch.is_npc() and ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0:
-        ch.send("With what legs will you be standing up on?\r\n")
-        return
-    if has_flag(ch, PlayerFlag.PILOTING):
-        ch.send("You are busy piloting a ship!\r\n")
-        return
-    match ch.position:
-        case c.POS_STANDING:
-            ch.send("You are already standing.\r\n")
-        case c.POS_SITTING:
-            ch.reveal_hiding(0)
-            ch.send("You stand up.\r\n")
-            act(g, "$n clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
-            _leave_seat(g, ch, True)
-            # May be sitting for some reason and may still be fighting.
-            ch.position = POS_FIGHTING if ch.fighting is not None else POS_STANDING
-        case c.POS_RESTING:
-            ch.send("You stop resting, and stand up.\r\n")
-            act(g, "$n stops resting, and clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
-            _leave_seat(g, ch, False)  # quirk: a chair rested on is picked up, one sat on isn't
-            ch.position = POS_STANDING
-        case c.POS_SLEEPING:
-            ch.send("You have to wake up first!\r\n")
-        case _:
-            ch.send("You stop floating around, and put your feet on the ground.\r\n")
-            act(
-                g,
-                "$n stops floating around, and puts $s feet on the ground.",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
-            ch.position = POS_STANDING
+class CmdStand(Command):
+    names = (Name("stand", "st"),)
+    priority = 10
+    min_position = POS_RESTING
 
-
-@ported("do_sit")
-def do_sit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    if has_flag(ch, PlayerFlag.PILOTING):
-        ch.send("You are busy piloting a ship!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if not _can_settle(g, ch):
-        ch.send("You are busy carrying someone!\r\n")
-        return
-
-    chair: Object | None = None
-    if arg:
-        chair = _seat_named(g, ch, arg, True, "You can't sit on that!\r\n")
-        if chair is None:
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if has_flag(ch, AffFlag.KNOCKED):
+            ch.send("You are knocked out cold for right now!\r\n")
             return
-    match ch.position:
-        case c.POS_STANDING:
-            ch.reveal_hiding(0)
-            if chair is not None:
-                act_triple(g, act_msgs("You sit down on $p.", "", "$n sits down on $p."), ch, chair, None)
-                _sit_on(ch, chair, POS_SITTING)
-            else:
-                ch.send("You sit down.\r\n")
-                act(g, "$n sits down.", False, ch, None, None, act_target(act_to.room))
+        if not ch.is_npc() and ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0:
+            ch.send("With what legs will you be standing up on?\r\n")
+            return
+        if has_flag(ch, PlayerFlag.PILOTING):
+            ch.send("You are busy piloting a ship!\r\n")
+            return
+        match ch.position:
+            case c.POS_STANDING:
+                ch.send("You are already standing.\r\n")
+            case c.POS_SITTING:
+                ch.reveal_hiding(0)
+                ch.send("You stand up.\r\n")
+                act(g, "$n clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
+                _leave_seat(g, ch, True)
+                # May be sitting for some reason and may still be fighting.
+                ch.position = POS_FIGHTING if ch.fighting is not None else POS_STANDING
+            case c.POS_RESTING:
+                ch.send("You stop resting, and stand up.\r\n")
+                act(g, "$n stops resting, and clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
+                _leave_seat(g, ch, False)  # quirk: a chair rested on is picked up, one sat on isn't
+                ch.position = POS_STANDING
+            case c.POS_SLEEPING:
+                ch.send("You have to wake up first!\r\n")
+            case _:
+                ch.send("You stop floating around, and put your feet on the ground.\r\n")
+                act(
+                    g,
+                    "$n stops floating around, and puts $s feet on the ground.",
+                    True,
+                    ch,
+                    None,
+                    None,
+                    act_target(act_to.room),
+                )
+                ch.position = POS_STANDING
+
+
+class CmdSit(Command):
+    names = ("sit",)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if has_flag(ch, PlayerFlag.PILOTING):
+            ch.send("You are busy piloting a ship!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if not _can_settle(g, ch):
+            ch.send("You are busy carrying someone!\r\n")
+            return
+
+        chair: Object | None = None
+        if arg:
+            chair = _seat_named(g, ch, arg, True, "You can't sit on that!\r\n")
+            if chair is None:
+                return
+        match ch.position:
+            case c.POS_STANDING:
+                ch.reveal_hiding(0)
+                if chair is not None:
+                    act_triple(g, act_msgs("You sit down on $p.", "", "$n sits down on $p."), ch, chair, None)
+                    _sit_on(ch, chair, POS_SITTING)
+                else:
+                    ch.send("You sit down.\r\n")
+                    act(g, "$n sits down.", False, ch, None, None, act_target(act_to.room))
+                    ch.position = POS_SITTING
+            case c.POS_SITTING:
+                ch.send("You should stand up first.\r\n" if chair is not None else "You're sitting already.\r\n")
+            case c.POS_RESTING:
+                if chair is not None:
+                    ch.send("You should stand up first.\r\n")
+                    return
+                ch.send("You stop resting, and sit up.\r\n")
+                act(g, "$n stops resting.", True, ch, None, None, act_target(act_to.room))
                 ch.position = POS_SITTING
-        case c.POS_SITTING:
-            ch.send("You should stand up first.\r\n" if chair is not None else "You're sitting already.\r\n")
-        case c.POS_RESTING:
-            if chair is not None:
-                ch.send("You should stand up first.\r\n")
+            case c.POS_SLEEPING:
+                ch.send("You have to wake up first.\r\n")
+            case c.POS_FIGHTING:
+                ch.send("Sit down while fighting? Are you MAD?\r\n")
+            case _:
+                ch.send("You stop floating around, and sit down.\r\n")
+                act(g, "$n stops floating around, and sits down.", True, ch, None, None, act_target(act_to.room))
+                ch.position = POS_SITTING
+
+
+class CmdRest(Command):
+    names = (Name("rest", "re"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if has_flag(ch, PlayerFlag.PILOTING):
+            ch.send("You are busy piloting a ship!\r\n")
+            return
+        if room_sect(g, ch.in_room) == SECT_WATER_NOSWIM:
+            ch.send("You can't rest here!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if has_flag(ch, AffFlag.SANCTUARY):
+            if ch.skill(Skill.BARRIER):
+                ch.send("You have a barrier around you and can't rest.\r\n")
                 return
-            ch.send("You stop resting, and sit up.\r\n")
-            act(g, "$n stops resting.", True, ch, None, None, act_target(act_to.room))
-            ch.position = POS_SITTING
-        case c.POS_SLEEPING:
-            ch.send("You have to wake up first.\r\n")
-        case c.POS_FIGHTING:
-            ch.send("Sit down while fighting? Are you MAD?\r\n")
-        case _:
-            ch.send("You stop floating around, and sit down.\r\n")
-            act(g, "$n stops floating around, and sits down.", True, ch, None, None, act_target(act_to.room))
-            ch.position = POS_SITTING
-
-
-@ported("do_rest")
-def do_rest(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    if has_flag(ch, PlayerFlag.PILOTING):
-        ch.send("You are busy piloting a ship!\r\n")
-        return
-    if room_sect(g, ch.in_room) == SECT_WATER_NOSWIM:
-        ch.send("You can't rest here!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if has_flag(ch, AffFlag.SANCTUARY):
-        if ch.skill(Skill.BARRIER):
-            ch.send("You have a barrier around you and can't rest.\r\n")
+            ch.barrier = 0
+            set_flag(ch, AffFlag.SANCTUARY, False)
+        if ch.fighting is not None:
+            ch.send("You are a bit busy at the moment!\r\n")
             return
-        ch.barrier = 0
-        set_flag(ch, AffFlag.SANCTUARY, False)
-    if ch.fighting is not None:
-        ch.send("You are a bit busy at the moment!\r\n")
-        return
-    if ch.kaioken > 0:
-        ch.send("You are utilizing kaioken and can't rest!\r\n")
-        return
-    if not _can_settle(g, ch):
-        ch.send("You are carrying someone!\r\n")
-        return
+        if ch.kaioken > 0:
+            ch.send("You are utilizing kaioken and can't rest!\r\n")
+            return
+        if not _can_settle(g, ch):
+            ch.send("You are carrying someone!\r\n")
+            return
 
-    bed: Object | None = None
-    if not arg:
-        seat = ch.sits
-        if seat is not None and seat.type_flag != ITEM_BED:
-            ch.send("You can't lay on that!\r\n")
+        bed: Object | None = None
+        if not arg:
+            seat = ch.sits
+            if seat is not None and seat.type_flag != ITEM_BED:
+                ch.send("You can't lay on that!\r\n")
+                return
+        else:
+            bed = _seat_named(g, ch, arg, False, "You can't lay on that!\r\n")
+            if bed is None:
+                return
+        match ch.position:
+            case c.POS_STANDING:
+                ch.reveal_hiding(0)
+                if bed is not None:
+                    _tell_both(g, ch, "You lay down and rest on $p.", "$n lays down and rests on $p.", bed)
+                    _sit_on(ch, bed, POS_RESTING)
+                else:
+                    ch.send("You lay down and rest your tired bones.\r\n")
+                    act(g, "$n lays down and rests.", True, ch, None, None, act_target(act_to.room))
+                    ch.position = POS_RESTING
+            case c.POS_SITTING:
+                if bed is not None:
+                    ch.send("You should get up first.\r\n")
+                    return
+                ch.send("You rest your tired bones.\r\n")
+                act(g, "$n rests.", True, ch, None, None, act_target(act_to.room))
+                ch.position = POS_RESTING
+            case c.POS_RESTING:
+                ch.send("You are already resting.\r\n")
+            case c.POS_SLEEPING:
+                ch.send("You have to wake up first.\r\n")
+            case c.POS_FIGHTING:
+                ch.send("Rest while fighting?  Are you MAD?\r\n")
+            case _:
+                ch.send("You stop floating around, and stop to rest your tired bones.\r\n")
+                act(g, "$n stops floating around, and rests.", False, ch, None, None, act_target(act_to.room))
+                ch.position = POS_RESTING
+
+
+class CmdSleep(Command):
+    names = (Name("sleep", "sl"),)
+    min_position = POS_SLEEPING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
+            set_flag(ch, PrefFlag.ARENAWATCH, False)
+            ch.arenawatch = -1
+            ch.send("You stop watching the arena action.\r\n")
+        if ch.bonuses[BONUS_INSOMNIAC]:
+            ch.send("You don't feel the least bit tired.\r\n")
             return
-    else:
-        bed = _seat_named(g, ch, arg, False, "You can't lay on that!\r\n")
-        if bed is None:
+        if room_sect(g, ch.in_room) == SECT_WATER_NOSWIM:
+            ch.send("You can't rest here!\r\n")
             return
-    match ch.position:
-        case c.POS_STANDING:
+        if has_flag(ch, PlayerFlag.PILOTING):
+            ch.send("You are busy piloting a ship!\r\n")
+            return
+        if ch.fighting is not None:
+            ch.send("You are a bit busy at the moment!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.POWERUP):
+            ch.send("You are busy powering up!\r\n")
+            return
+        if has_flag(ch, AffFlag.SANCTUARY):
+            if ch.skill(Skill.BARRIER) > 0:
+                ch.send("You have a barrier around you and can't sleep.\r\n")
+                return
+            ch.barrier = 0
+            set_flag(ch, AffFlag.SANCTUARY, False)
+        if ch.kaioken > 0:
+            ch.send("You are utilizing kaioken and can't sleep!\r\n")
+            return
+        if ch.sleeptime > 0:
+            ch.send("You aren't sleepy enough.\r\n")
+            return
+        if not _can_settle(g, ch):
+            ch.send("You are carrying someone!\r\n")
+            return
+
+        bed: Object | None = None
+        if not arg:
+            seat = ch.sits
+            if seat is not None and seat.type_flag != ITEM_BED:
+                ch.send("You can't sleep on {}.\r\n", seat.short_description)
+                return
+        else:
+            bed = _seat_named(g, ch, arg, False, "You can't sleep on that!\r\n")
+            if bed is None:
+                return
+        pos = ch.position
+        if pos in (POS_SITTING, POS_RESTING) and bed is not None:
+            ch.send("You need to get up first!\r\n")
+        elif pos in (POS_SITTING, POS_RESTING, POS_STANDING):
             ch.reveal_hiding(0)
             if bed is not None:
-                _tell_both(g, ch, "You lay down and rest on $p.", "$n lays down and rests on $p.", bed)
-                _sit_on(ch, bed, POS_RESTING)
+                act_triple(
+                    g, act_msgs("You lay down on $p and sleep.", "", "$n lays down on $p and sleeps."), ch, bed, None
+                )
+                _fury_subsides(g, ch)
+                _sit_on(ch, bed, POS_SLEEPING)
             else:
-                ch.send("You lay down and rest your tired bones.\r\n")
-                act(g, "$n lays down and rests.", True, ch, None, None, act_target(act_to.room))
-                ch.position = POS_RESTING
-        case c.POS_SITTING:
-            if bed is not None:
-                ch.send("You should get up first.\r\n")
-                return
-            ch.send("You rest your tired bones.\r\n")
-            act(g, "$n rests.", True, ch, None, None, act_target(act_to.room))
-            ch.position = POS_RESTING
-        case c.POS_RESTING:
-            ch.send("You are already resting.\r\n")
-        case c.POS_SLEEPING:
-            ch.send("You have to wake up first.\r\n")
-        case c.POS_FIGHTING:
-            ch.send("Rest while fighting?  Are you MAD?\r\n")
-        case _:
-            ch.send("You stop floating around, and stop to rest your tired bones.\r\n")
-            act(g, "$n stops floating around, and rests.", False, ch, None, None, act_target(act_to.room))
-            ch.position = POS_RESTING
-
-
-@ported("do_sleep")
-def do_sleep(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
-        set_flag(ch, PrefFlag.ARENAWATCH, False)
-        ch.arenawatch = -1
-        ch.send("You stop watching the arena action.\r\n")
-    if ch.bonuses[BONUS_INSOMNIAC]:
-        ch.send("You don't feel the least bit tired.\r\n")
-        return
-    if room_sect(g, ch.in_room) == SECT_WATER_NOSWIM:
-        ch.send("You can't rest here!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.PILOTING):
-        ch.send("You are busy piloting a ship!\r\n")
-        return
-    if ch.fighting is not None:
-        ch.send("You are a bit busy at the moment!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.POWERUP):
-        ch.send("You are busy powering up!\r\n")
-        return
-    if has_flag(ch, AffFlag.SANCTUARY):
-        if ch.skill(Skill.BARRIER) > 0:
-            ch.send("You have a barrier around you and can't sleep.\r\n")
-            return
-        ch.barrier = 0
-        set_flag(ch, AffFlag.SANCTUARY, False)
-    if ch.kaioken > 0:
-        ch.send("You are utilizing kaioken and can't sleep!\r\n")
-        return
-    if ch.sleeptime > 0:
-        ch.send("You aren't sleepy enough.\r\n")
-        return
-    if not _can_settle(g, ch):
-        ch.send("You are carrying someone!\r\n")
-        return
-
-    bed: Object | None = None
-    if not arg:
-        seat = ch.sits
-        if seat is not None and seat.type_flag != ITEM_BED:
-            ch.send("You can't sleep on {}.\r\n", seat.short_description)
-            return
-    else:
-        bed = _seat_named(g, ch, arg, False, "You can't sleep on that!\r\n")
-        if bed is None:
-            return
-    pos = ch.position
-    if pos in (POS_SITTING, POS_RESTING) and bed is not None:
-        ch.send("You need to get up first!\r\n")
-    elif pos in (POS_SITTING, POS_RESTING, POS_STANDING):
-        ch.reveal_hiding(0)
-        if bed is not None:
-            act_triple(
-                g, act_msgs("You lay down on $p and sleep.", "", "$n lays down on $p and sleeps."), ch, bed, None
-            )
-            _fury_subsides(g, ch)
-            _sit_on(ch, bed, POS_SLEEPING)
+                ch.send("You go to sleep.\r\n")
+                act(g, "$n lies down and falls asleep.", True, ch, None, None, act_target(act_to.room))
+                ch.position = POS_SLEEPING
+                _fury_subsides(g, ch)
+        elif pos == POS_SLEEPING:
+            ch.send("You are already sound asleep.\r\n")
+        elif pos == POS_FIGHTING:
+            ch.send("Sleep while fighting?  Are you MAD?\r\n")
         else:
-            ch.send("You go to sleep.\r\n")
-            act(g, "$n lies down and falls asleep.", True, ch, None, None, act_target(act_to.room))
+            ch.send("You stop floating around, and lie down to sleep.\r\n")
+            act(g, "$n stops floating around, and lie down to sleep.", True, ch, None, None, act_target(act_to.room))
             ch.position = POS_SLEEPING
-            _fury_subsides(g, ch)
-    elif pos == POS_SLEEPING:
-        ch.send("You are already sound asleep.\r\n")
-    elif pos == POS_FIGHTING:
-        ch.send("Sleep while fighting?  Are you MAD?\r\n")
-    else:
-        ch.send("You stop floating around, and lie down to sleep.\r\n")
-        act(g, "$n stops floating around, and lie down to sleep.", True, ch, None, None, act_target(act_to.room))
-        ch.position = POS_SLEEPING
 
 
 def _woken_and_let_go(g: GameWorld, vict: Character) -> None:
@@ -2411,86 +2614,97 @@ def _wake_someone(g: GameWorld, ch: Character, vict: Character) -> None:
         _woken_and_let_go(g, vict)
 
 
-@ported("do_wake")
-def do_wake(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdWake(Command):
+    names = (Name("wake", "wa"),)
+    min_position = POS_SLEEPING
 
-    if has_flag(ch, AffFlag.KNOCKED):
-        ch.send("You are knocked out cold for right now!\r\n")
-        return
-    if ch.bonuses[BONUS_LATE] and ch.position == POS_SLEEPING:
-        ch.send("Nah you're enjoying sleeping too much.\r\n")
-        return
-    if arg:
-        if ch.position == POS_SLEEPING:
-            ch.send("Maybe you should wake yourself up first.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if has_flag(ch, AffFlag.KNOCKED):
+            ch.send("You are knocked out cold for right now!\r\n")
             return
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
-        if vict is None:
+        if ch.bonuses[BONUS_LATE] and ch.position == POS_SLEEPING:
+            ch.send("Nah you're enjoying sleeping too much.\r\n")
+            return
+        if arg:
+            if ch.position == POS_SLEEPING:
+                ch.send("Maybe you should wake yourself up first.\r\n")
+                return
+            vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+            if vict is None:
+                ch.send(g.config_info.play.NOPERSON)
+                return
+            if vict is not ch:
+                _wake_someone(g, ch, vict)
+                return
+        if has_flag(ch, AffFlag.SLEEP):
+            ch.send("You can't wake up!\r\n")
+            return
+        if ch.position > POS_SLEEPING:
+            ch.send("You are already awake...\r\n")
+            return
+        ch.send("You awaken, and sit up.\r\n")
+        act(g, "$n awakens.", True, ch, None, None, act_target(act_to.room))
+        dragger = ch.dragged
+        if dragger is not None:
+            act_triple(
+                g,
+                act_msgs(
+                    "@WYou stop dragging @C$N@W!@n",
+                    "@C$n@W stops dragging you!@n",
+                    "@C$n@W stops dragging @c$N@W!@n",
+                    True,
+                ),
+                dragger,
+                None,
+                ch,
+            )
+            dragger.drag = None
+            ch.dragged = None
+        carrier = ch.carrier()
+        if carrier is not None:
+            _put_down(g, carrier)
+        ch.position = POS_SITTING
+
+
+class CmdFollow(Command):
+    names = (Name("follow", "fol"),)
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, _ = take_arg(argument)
+
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if not buf:
+            ch.send("Whom do you wish to follow?\r\n")
+            return
+        leader = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
+        if leader is None:
             ch.send(g.config_info.play.NOPERSON)
             return
-        if vict is not ch:
-            _wake_someone(g, ch, vict)
+        master = ch.master
+        if master is leader:
+            act(g, "You are already following $M.", False, ch, None, leader, act_target(act_to.actor))
             return
-    if has_flag(ch, AffFlag.SLEEP):
-        ch.send("You can't wake up!\r\n")
-        return
-    if ch.position > POS_SLEEPING:
-        ch.send("You are already awake...\r\n")
-        return
-    ch.send("You awaken, and sit up.\r\n")
-    act(g, "$n awakens.", True, ch, None, None, act_target(act_to.room))
-    dragger = ch.dragged
-    if dragger is not None:
-        act_triple(
-            g,
-            act_msgs(
-                "@WYou stop dragging @C$N@W!@n", "@C$n@W stops dragging you!@n", "@C$n@W stops dragging @c$N@W!@n", True
-            ),
-            dragger,
-            None,
-            ch,
-        )
-        dragger.drag = None
-        ch.dragged = None
-    carrier = ch.carrier()
-    if carrier is not None:
-        _put_down(g, carrier)
-    ch.position = POS_SITTING
-
-
-@ported("do_follow")
-def do_follow(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, _ = take_arg(argument)
-
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if not buf:
-        ch.send("Whom do you wish to follow?\r\n")
-        return
-    leader = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
-    if leader is None:
-        ch.send(g.config_info.play.NOPERSON)
-        return
-    master = ch.master
-    if master is leader:
-        act(g, "You are already following $M.", False, ch, None, leader, act_target(act_to.actor))
-        return
-    if has_flag(ch, AffFlag.CHARM) and master is not None:
-        act(g, "But you only feel like following $N!", False, ch, None, master, act_target(act_to.actor))
-        return
-    if leader is ch:
-        if master is None:
-            ch.send("You are already following yourself.\r\n")
-        else:
+        if has_flag(ch, AffFlag.CHARM) and master is not None:
+            act(g, "But you only feel like following $N!", False, ch, None, master, act_target(act_to.actor))
+            return
+        if leader is ch:
+            if master is None:
+                ch.send("You are already following yourself.\r\n")
+            else:
+                ch.stop_following()
+            return
+        if ch.would_follow_in_circle(leader):
+            ch.send("Sorry, but following in loops is not allowed.\r\n")
+            return
+        if master is not None:
             ch.stop_following()
-        return
-    if ch.would_follow_in_circle(leader):
-        ch.send("Sorry, but following in loops is not allowed.\r\n")
-        return
-    if master is not None:
-        ch.stop_following()
-    set_flag(ch, AffFlag.GROUP, False)
-    ch.reveal_hiding(0)
-    ch.follow(leader)
+        set_flag(ch, AffFlag.GROUP, False)
+        ch.reveal_hiding(0)
+        ch.follow(leader)

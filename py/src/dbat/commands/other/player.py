@@ -10,10 +10,10 @@ from __future__ import annotations
 import sys
 from typing import ClassVar
 
-from dbat.commands.act_item import auction_seller, stop_auction
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.look import look_at_room
+from dbat.commands.objects import auction_seller, stop_auction
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
     ADMLVL_IMMORT,

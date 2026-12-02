@@ -5,9 +5,9 @@ make in a fight, and the mob memory routines."""
 
 from __future__ import annotations
 
-from dbat.commands.act_item import perform_get_from_room
-from dbat.commands.act_movement import perform_move
 from dbat.commands.command import acmd
+from dbat.commands.movement import perform_move
+from dbat.commands.objects import perform_get_from_room
 from dbat.consts import (
     ITEM_BED,
     NUM_OF_DIRS,

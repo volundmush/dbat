@@ -3,8 +3,8 @@ flee."""
 
 from __future__ import annotations
 
-from dbat.commands.act_movement import do_simple_move
 from dbat.commands.base import Command, Name
+from dbat.commands.movement import do_simple_move
 from dbat.consts import (
     ADMLVL_IMMORT,
     NUM_OF_DIRS,

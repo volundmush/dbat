@@ -1,23 +1,25 @@
-"""Item commands, as libs/dbat/src/commands/act.item.cpp: so far the naming of drink containers, which loading rent
-files uses, and counting what a house room holds. (The commands themselves are P5e.)"""
+"""Item commands, as libs/dbat/src/commands/act.item.cpp: getting, putting, dropping, giving, eating and drinking, wearing,
+auctions and the rest; the naming of drink containers, and counting what a house room holds."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from enum import Enum
+from typing import ClassVar
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Match, Name
 from dbat.commands.cmdargs import find_carried, find_in_room, reject
 from dbat.commands.command import acmd, ported
 from dbat.commands.informative.look import find_exdesc
-from dbat.commands.legacy import name_of
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     ADMLVL_GRGOD,
     APPLY_FEAT,
     APPLY_NONE,
     APPLY_SKILL,
+    ASSM_BREW,
     AUC_GOING_ONCE,
     AUC_GOING_TWICE,
     AUC_LAST_CALL,
@@ -54,20 +56,14 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     NUM_LIQ_TYPES,
     NUM_WEARS,
+    POS_RESTING,
+    POS_SITTING,
+    POS_STANDING,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
     PULSE_6SEC,
-    SCMD_DONATE,
-    SCMD_DRINK,
-    SCMD_DROP,
-    SCMD_EAT,
-    SCMD_FILL,
-    SCMD_JUNK,
-    SCMD_POUR,
-    SCMD_SIP,
-    SCMD_TASTE,
     SECT_FIELD,
     SECT_FOREST,
     SECT_HILLS,
@@ -392,25 +388,30 @@ def _fuel_capacity(controls: obj_vnum | None) -> int:
     return 0
 
 
-@ported("do_refuel")
-def do_refuel(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    controls = find_control(g, ch)
-    if controls is None:
-        ch.send("@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
-        return
-    fuel = _last_carried(g, ch, lambda obj: obj_get_vnum(g, obj) == _FUEL_CANISTER)
-    if fuel is None:
-        ch.send("You do not have any fuel canisters on you.\r\n")
-        return
-    max_ = _fuel_capacity(obj_get_vnum(g, controls))
-    if controls.value[(2)] == max_:
-        ch.send("The ship is full on fuel!\r\n")
-        return
-    controls.value[(2)] = min(controls.value[(2)] + fuel.weight * 4, max_)
-    fuel.extract()
-    ch.send(
-        "You place the fuel canister into the ship. Within seconds the fuel has been extracted from the canister into the ships' internal tanks.\r\n"
-    )
+class CmdRefuel(Command):
+    names = (Name("refuel", "refue"),)
+    priority = 30
+    min_position = POS_SITTING
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        controls = find_control(g, ch)
+        if controls is None:
+            ch.send("@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
+            return
+        fuel = _last_carried(g, ch, lambda obj: obj_get_vnum(g, obj) == _FUEL_CANISTER)
+        if fuel is None:
+            ch.send("You do not have any fuel canisters on you.\r\n")
+            return
+        max_ = _fuel_capacity(obj_get_vnum(g, controls))
+        if controls.value[(2)] == max_:
+            ch.send("The ship is full on fuel!\r\n")
+            return
+        controls.value[(2)] = min(controls.value[(2)] + fuel.weight * 4, max_)
+        fuel.extract()
+        ch.send(
+            "You place the fuel canister into the ship. Within seconds the fuel has been extracted from the canister into the ships' internal tanks.\r\n"
+        )
 
 
 # garden
@@ -789,46 +790,52 @@ _GARDEN_ACTIONS: tuple[tuple[str, Callable[[_tending], None]], ...] = (
 )
 
 
-@ported("do_garden")
-def do_garden(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdGarden(Command):
+    names = (Name("garden", "garde"),)
+    min_position = POS_STANDING
 
-    if not _knows_gardening(g, ch):
-        return
-    if str_eq_nocase(arg, "collect"):
-        _collect_soil(g, ch)
-        return
-    if not arg or not arg2:
-        _garden_syntax(g, ch)
-        return
-    if not _in_garden(g, ch.in_room):
-        ch.send("You are not even in a garden!\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    # A plant to plant is carried; any other is in the room.
-    if str_eq_nocase(arg2, "plant"):
-        obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
-        if obj is None:
-            ch.send("What are you trying to plant?\r\n")
-            ch.send("Syntax: garden (plant in inventory) plant\r\n")
+        if not _knows_gardening(g, ch):
             return
-    else:
-        obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
-        if obj is None:
-            ch.send("That plant doesn't seem to be here.\r\n")
+        if str_eq_nocase(arg, "collect"):
+            _collect_soil(g, ch)
+            return
+        if not arg or not arg2:
+            _garden_syntax(g, ch)
+            return
+        if not _in_garden(g, ch.in_room):
+            ch.send("You are not even in a garden!\r\n")
             return
 
-    t = _tending(g, ch, obj, int((ch.maximum_stamina() * 0.005) + rand_number(g, 50, 150)), ch.skill(Skill.GARDENING))
-    if ch.current_stamina() < t.cost:
-        ch.send("@WYou need at least @G{}@W stamina to garden.\r\n", add_commas(t.cost))
-        return
+        # A plant to plant is carried; any other is in the room.
+        if str_eq_nocase(arg2, "plant"):
+            obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
+            if obj is None:
+                ch.send("What are you trying to plant?\r\n")
+                ch.send("Syntax: garden (plant in inventory) plant\r\n")
+                return
+        else:
+            obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+            if obj is None:
+                ch.send("That plant doesn't seem to be here.\r\n")
+                return
 
-    action = next((tend for word, tend in _GARDEN_ACTIONS if str_eq_nocase(arg2, word)), None)
-    if action is None:
-        _garden_syntax(g, ch)
-        return
-    action(t)
+        t = _tending(
+            g, ch, obj, int((ch.maximum_stamina() * 0.005) + rand_number(g, 50, 150)), ch.skill(Skill.GARDENING)
+        )
+        if ch.current_stamina() < t.cost:
+            ch.send("@WYou need at least @G{}@W stamina to garden.\r\n", add_commas(t.cost))
+            return
+
+        action = next((tend for word, tend in _GARDEN_ACTIONS if str_eq_nocase(arg2, word)), None)
+        if action is None:
+            _garden_syntax(g, ch)
+            return
+        action(t)
 
 
 # pack, and the counting of what a house holds
@@ -899,34 +906,39 @@ def _sell_house(g: GameWorld, ch: Character, house: Object) -> None:
     house.extract()
 
 
-@ported("do_pack")
-def do_pack(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdPack(Command):
+    names = (Name("pack", "pac"),)
+    priority = 10
+    min_position = POS_STANDING
 
-    if not arg:
-        ch.send("Pack up which type of house capsule?\nSyntax: pack (target)\r\n")
-        return
-    obj = find_in_room(g, ch, search_target(arg), "That house item doesn't seem to be around.\r\n")
-    if reject(obj, g, ch):
-        return
-    vnum = obj_get_vnum(g, obj)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    if (opt_ge(vnum, obj_vnum(19090)) and opt_le(vnum, obj_vnum(19099))) or vnum == obj_vnum(11):
-        _pack_furniture(g, ch, obj)
-        return
-    if opt_lt(vnum, obj_vnum(18800)) or opt_gt(vnum, obj_vnum(19199)) or obj.type_flag != ITEM_VEHICLE:
-        ch.send("That isn't something you can pack up!\r\n")
-        return
-    if not str_eq_nocase(arg2, "yes"):
-        ch.send(
-            "This will sell off your house and delete everything inside. Are you sure? If you are then enter the command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
-        )
-        return
-    if not _has_housekey(g, ch, obj):
-        ch.send("You do not own this house.\r\n")
-        return
-    _sell_house(g, ch, obj)
+        if not arg:
+            ch.send("Pack up which type of house capsule?\nSyntax: pack (target)\r\n")
+            return
+        obj = find_in_room(g, ch, search_target(arg), "That house item doesn't seem to be around.\r\n")
+        if reject(obj, g, ch):
+            return
+        vnum = obj_get_vnum(g, obj)
+
+        if (opt_ge(vnum, obj_vnum(19090)) and opt_le(vnum, obj_vnum(19099))) or vnum == obj_vnum(11):
+            _pack_furniture(g, ch, obj)
+            return
+        if opt_lt(vnum, obj_vnum(18800)) or opt_gt(vnum, obj_vnum(19199)) or obj.type_flag != ITEM_VEHICLE:
+            ch.send("That isn't something you can pack up!\r\n")
+            return
+        if not str_eq_nocase(arg2, "yes"):
+            ch.send(
+                "This will sell off your house and delete everything inside. Are you sure? If you are then enter the command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
+            )
+            return
+        if not _has_housekey(g, ch, obj):
+            ch.send("You do not own this house.\r\n")
+            return
+        _sell_house(g, ch, obj)
 
 
 # deploy
@@ -1004,71 +1016,78 @@ def _deploy_house(g: GameWorld, ch: Character, capsule: Object) -> None:
     )
 
 
-@ported("do_deploy")
-def do_deploy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    here = ch.in_room
+class CmdDeploy(Command):
+    names = (Name("deploy", "deplo"),)
+    min_position = POS_STANDING
 
-    if not arg:
-        capsule = _last_carried(g, ch, lambda obj: _is_house_capsule(g, obj))
-        if capsule is None:
-            ch.send("You do not have any house type capsules to deploy.@n\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        here = ch.in_room
+
+        if not arg:
+            capsule = _last_carried(g, ch, lambda obj: _is_house_capsule(g, obj))
+            if capsule is None:
+                ch.send("You do not have any house type capsules to deploy.@n\r\n")
+                return
+            if ch.rp < 10:
+                ch.send("You are required to have (not spend) 10 RPP in order to place a house.\r\n")
+                return
+            if room_sect(g, here) in (SECT_INSIDE, SECT_WATER_NOSWIM, SECT_WATER_SWIM, SECT_SPACE):
+                ch.send("You can not deploy that in this kind of area. Try an area more suitable for a house.\r\n")
+                return
+            _deploy_house(g, ch, capsule)
             return
-        if ch.rp < 10:
-            ch.send("You are required to have (not spend) 10 RPP in order to place a house.\r\n")
+
+        found = find_carried(
+            g,
+            ch,
+            search_target(arg),
+            "Syntax: deploy (no argument for houses)\nSyntax: deploy (target) <-- For furniture\r\n",
+        )
+        if reject(found, g, ch):
             return
-        if room_sect(g, here) in (SECT_INSIDE, SECT_WATER_NOSWIM, SECT_WATER_SWIM, SECT_SPACE):
-            ch.send("You can not deploy that in this kind of area. Try an area more suitable for a house.\r\n")
+        if opt_lt(obj_get_vnum(g, found), obj_vnum(19080)) or opt_gt(obj_get_vnum(g, found), obj_vnum(19099)):
+            ch.send("That is not a furniture capsule!\r\n")
             return
-        _deploy_house(g, ch, capsule)
-        return
-
-    found = find_carried(
-        g,
-        ch,
-        search_target(arg),
-        "Syntax: deploy (no argument for houses)\nSyntax: deploy (target) <-- For furniture\r\n",
-    )
-    if reject(found, g, ch):
-        return
-    if opt_lt(obj_get_vnum(g, found), obj_vnum(19080)) or opt_gt(obj_get_vnum(g, found), obj_vnum(19099)):
-        ch.send("That is not a furniture capsule!\r\n")
-        return
-    if (
-        not has_flag(room_of(g, here), RoomFlag.HOUSE)
-        or has_flag(room_of(g, here), RoomFlag.SHIP)
-        or _in_garden(g, here)
-    ):
-        ch.send("You can't deploy house furniture capsules here.\r\n")
-        return
-    _deploy_furniture(g, ch, found)
+        if (
+            not has_flag(room_of(g, here), RoomFlag.HOUSE)
+            or has_flag(room_of(g, here), RoomFlag.SHIP)
+            or _in_garden(g, here)
+        ):
+            ch.send("You can't deploy house furniture capsules here.\r\n")
+            return
+        _deploy_furniture(g, ch, found)
 
 
-@ported("do_twohand")
-def do_twohand(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.grappling is not None or ch.grappled is not None:
-        ch.send("You are busy grappling with someone!\r\n")
-        return
-    if ch.absorbing is not None or ch.absorbby is not None:
-        ch.send("You are busy struggling with someone!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.THANDW):
-        ch.send("You stop wielding your weapon with both hands.\r\n")
-        act(g, "$n stops wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
-        set_flag(ch, PlayerFlag.THANDW, False)
-        return
-    if ch.worn[WEAR_WIELD1] is None:
-        ch.send("You need to wield a sword to use this.\r\n")
-        return
-    if ch.worn[WEAR_WIELD2] is not None:
-        ch.send("You have something in your offhand already and can't two hand wield your main weapon.\r\n")
-        return
-    if ch.limb_condition[(0)] <= 0 or ch.limb_condition[(1)] <= 0:
-        ch.send("Kind of hard with only one arm...\r\n")
-        return
-    ch.send("You grab your weapon with both hands.\r\n")
-    act(g, "$n starts wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
-    set_flag(ch, PlayerFlag.THANDW, True)
+class CmdTwohand(Command):
+    names = ("twohand",)
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.grappling is not None or ch.grappled is not None:
+            ch.send("You are busy grappling with someone!\r\n")
+            return
+        if ch.absorbing is not None or ch.absorbby is not None:
+            ch.send("You are busy struggling with someone!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.THANDW):
+            ch.send("You stop wielding your weapon with both hands.\r\n")
+            act(g, "$n stops wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
+            set_flag(ch, PlayerFlag.THANDW, False)
+            return
+        if ch.worn[WEAR_WIELD1] is None:
+            ch.send("You need to wield a sword to use this.\r\n")
+            return
+        if ch.worn[WEAR_WIELD2] is not None:
+            ch.send("You have something in your offhand already and can't two hand wield your main weapon.\r\n")
+            return
+        if ch.limb_condition[(0)] <= 0 or ch.limb_condition[(1)] <= 0:
+            ch.send("Kind of hard with only one arm...\r\n")
+            return
+        ch.send("You grab your weapon with both hands.\r\n")
+        act(g, "$n starts wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
+        set_flag(ch, PlayerFlag.THANDW, True)
 
 
 # The auction, for which there's no command any more
@@ -1462,55 +1481,59 @@ def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
             )
 
 
-@ported("do_bid")
-def do_bid(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.is_npc():
-        return
-    if ch.worn[WEAR_EYE] is None:
-        ch.send("You need a scouter to make an auction bid.\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
-        ch.send("This is a different dimension!\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.PAST):
-        ch.send("This is the past, nothing is being auctioned!\r\n")
-        return
+class CmdBid(Command):
+    names = (Name("bid", "bi"),)
+    min_position = POS_RESTING
 
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if ch.is_npc():
+            return
+        if ch.worn[WEAR_EYE] is None:
+            ch.send("You need a scouter to make an auction bid.\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
+            ch.send("This is a different dimension!\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.PAST):
+            ch.send("This is the past, nothing is being auctioned!\r\n")
+            return
 
-    if not arg:
-        ch.send("Syntax: bid [ list | # ] (amt)\r\nOr...\r\nSyntax: bid appraise (list number)\r\n")
-        return
-    things = sum(1 for _ in room_contents(g, _AUCTION_HOUSE))
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    if str_eq_nocase(arg, "list"):
-        _list_lots(g, ch)
-        return
-    if str_eq_nocase(arg, "appraise"):
+        if not arg:
+            ch.send("Syntax: bid [ list | # ] (amt)\r\nOr...\r\nSyntax: bid appraise (list number)\r\n")
+            return
+        things = sum(1 for _ in room_contents(g, _AUCTION_HOUSE))
+
+        if str_eq_nocase(arg, "list"):
+            _list_lots(g, ch)
+            return
+        if str_eq_nocase(arg, "appraise"):
+            if not arg2:
+                _bid_syntax(g, ch, "What item number did you want to appraise?\r\n")
+                return
+            if parse_int(arg2) < 0 or parse_int(arg2) > things:
+                _bid_syntax(g, ch, "That item number doesn't exist.\r\n")
+                return
+            lot = _auction_lot(g, parse_int(arg2))
+            if lot is None:
+                ch.send("That item number is not found.\r\n")
+                return
+            _appraise(g, ch, lot)
+            return
         if not arg2:
-            _bid_syntax(g, ch, "What item number did you want to appraise?\r\n")
+            _bid_syntax(g, ch, "What amount did you want to bid?\r\n")
             return
-        if parse_int(arg2) < 0 or parse_int(arg2) > things:
-            _bid_syntax(g, ch, "That item number doesn't exist.\r\n")
+        if parse_int(arg) < 0 or parse_int(arg) > things:
+            _bid_syntax(g, ch, "That item number is not found.\r\n")
             return
-        lot = _auction_lot(g, parse_int(arg2))
+        lot = _auction_lot(g, parse_int(arg))
         if lot is None:
             ch.send("That item number is not found.\r\n")
             return
-        _appraise(g, ch, lot)
-        return
-    if not arg2:
-        _bid_syntax(g, ch, "What amount did you want to bid?\r\n")
-        return
-    if parse_int(arg) < 0 or parse_int(arg) > things:
-        _bid_syntax(g, ch, "That item number is not found.\r\n")
-        return
-    lot = _auction_lot(g, parse_int(arg))
-    if lot is None:
-        ch.send("That item number is not found.\r\n")
-        return
-    _place_bid(g, ch, lot, parse_int(arg2))
+        _place_bid(g, ch, lot, parse_int(arg2))
 
 
 # build, and the other ways of assembling things
@@ -1588,107 +1611,120 @@ def _truffle_bonus(g: GameWorld, ch: Character) -> None:
         ch.send("@RExp Bonus@D: @G{}@n\r\n", add_commas(1375000))
 
 
-@ported("do_assemble")
-def do_assemble(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    text = skip_spaces(argument)
-    tool: Object | None = None
+class CmdBuild(Command):
+    names = (Name("build", "bui"),)
+    priority = 10
+    min_position = POS_SITTING
 
-    for kit in ch.inventory:
-        if obj_get_vnum(g, kit) != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
-            continue
-        tool = kit
-        _tell_both(
-            g,
-            ch,
-            None,
-            "@WYou open up your toolkit and take out the necessary tools.@n",
-            "@C$n@W opens up $s toolkit and takes out the necessary tools.@n",
-        )
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        text = skip_spaces(argument)
+        tool: Object | None = None
 
-    verb = name_of(cmd)
-    if not text:
-        ch.send("What would you like to {}?\r\n", verb)
-        return
-    m = _making(g, ch, verb, text)
-    assembly = assemblyFindAssembly(g, until_nul(text))
-    if assembly is None or assemblyGetType(g, assembly) != subcmd:
-        m.cant()
-        return
-    m.vnum = assembly
-    if not assemblyCheckComponents(g, m.vnum, ch, False):
-        ch.send("You haven't got all the things you need.\r\n")
-        return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
-        ch.send("You can't do that in space.")
-        return
-    campfire = str_eq_nocase(text, "campfire")
-    if not ch.skill(Skill.SURVIVAL) and campfire:
-        ch.send("You know nothing about building campfires.\r\n")
-        return
-    if ("Signal" in text or "signal" in text) and ch.skill(Skill.BUILD) < 70:
-        ch.send("You need at least a build skill level of 70.\r\n")
-        return
+        for kit in ch.inventory:
+            if obj_get_vnum(g, kit) != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
+                continue
+            tool = kit
+            _tell_both(
+                g,
+                ch,
+                None,
+                "@WYou open up your toolkit and take out the necessary tools.@n",
+                "@C$n@W opens up $s toolkit and takes out the necessary tools.@n",
+            )
 
-    roll = 0
-    if tool is None:
-        ch.send("You wish you had tools, but make the best out of what you do have anyway...\r\n")
-        roll = 20
-    if not campfire:
-        # quirk: everything but a campfire needs a place a fire could burn
-        if (
-            has_flag(room_of(g, ch.in_room), RoomFlag.SPACE)
-            or room_sect(g, ch.in_room) == SECT_WATER_NOSWIM
-            or room_sunken(g, ch.in_room)
-        ):
-            ch.send("This area will not allow a fire to burn properly.\r\n")
+        verb = self.name
+        if not text:
+            ch.send("What would you like to {}?\r\n", verb)
             return
-        roll += axion_dice(g, 0)
-        ch.improve_skill(Skill.BUILD, 1)
-        if ch.skill(Skill.BUILD) <= roll:
-            if m.botch("but mess up royally!"):
-                assemblyCheckComponents(g, m.vnum, ch, True)
+        m = _making(g, ch, verb, text)
+        assembly = assemblyFindAssembly(g, until_nul(text))
+        if assembly is None or assemblyGetType(g, assembly) != ASSM_BREW:
+            m.cant()
             return
-    else:
-        roll += axion_dice(g, 0 if ch.skill(Skill.SURVIVAL) >= 90 else -10)
-        ch.improve_skill(Skill.BUILD, 1)
-        if ch.skill(Skill.SURVIVAL) <= roll:
-            if not m.botch("but mess up royally!"):
+        m.vnum = assembly
+        if not assemblyCheckComponents(g, m.vnum, ch, False):
+            ch.send("You haven't got all the things you need.\r\n")
+            return
+        if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
+            ch.send("You can't do that in space.")
+            return
+        campfire = str_eq_nocase(text, "campfire")
+        if not ch.skill(Skill.SURVIVAL) and campfire:
+            ch.send("You know nothing about building campfires.\r\n")
+            return
+        if ("Signal" in text or "signal" in text) and ch.skill(Skill.BUILD) < 70:
+            ch.send("You need at least a build skill level of 70.\r\n")
+            return
+
+        roll = 0
+        if tool is None:
+            ch.send("You wish you had tools, but make the best out of what you do have anyway...\r\n")
+            roll = 20
+        if not campfire:
+            # quirk: everything but a campfire needs a place a fire could burn
+            if (
+                has_flag(room_of(g, ch.in_room), RoomFlag.SPACE)
+                or room_sect(g, ch.in_room) == SECT_WATER_NOSWIM
+                or room_sunken(g, ch.in_room)
+            ):
+                ch.send("This area will not allow a fire to burn properly.\r\n")
                 return
-            if tool is not None and rand_number(g, 1, 3) == 3 and tool.value[VAL_ALL_HEALTH] > 0:
-                tool.value[VAL_ALL_HEALTH] = tool.value[VAL_ALL_HEALTH] - rand_number(g, 1, 5)
-                act(g, "@RYour toolset is looking a bit more worn.@n", True, ch, None, None, act_target(act_to.actor))
-                if tool.value[VAL_ALL_HEALTH] <= 0:
-                    tool.value[VAL_ALL_HEALTH] = 0
-            assemblyCheckComponents(g, m.vnum, ch, True)
+            roll += axion_dice(g, 0)
+            ch.improve_skill(Skill.BUILD, 1)
+            if ch.skill(Skill.BUILD) <= roll:
+                if m.botch("but mess up royally!"):
+                    assemblyCheckComponents(g, m.vnum, ch, True)
+                return
+        else:
+            roll += axion_dice(g, 0 if ch.skill(Skill.SURVIVAL) >= 90 else -10)
+            ch.improve_skill(Skill.BUILD, 1)
+            if ch.skill(Skill.SURVIVAL) <= roll:
+                if not m.botch("but mess up royally!"):
+                    return
+                if tool is not None and rand_number(g, 1, 3) == 3 and tool.value[VAL_ALL_HEALTH] > 0:
+                    tool.value[VAL_ALL_HEALTH] = tool.value[VAL_ALL_HEALTH] - rand_number(g, 1, 5)
+                    act(
+                        g,
+                        "@RYour toolset is looking a bit more worn.@n",
+                        True,
+                        ch,
+                        None,
+                        None,
+                        act_target(act_to.actor),
+                    )
+                    if tool.value[VAL_ALL_HEALTH] <= 0:
+                        tool.value[VAL_ALL_HEALTH] = 0
+                assemblyCheckComponents(g, m.vnum, ch, True)
+                return
+
+        if axion_dice(g, 0) - ch.aff_abils.intel // 5 > 95:
+            if m.botch("but forget a couple of steps. You take it apart and give up."):
+                ch.wait = PULSE_6SEC
+            return
+        if rand_number(g, 1, 100) >= 92:
+            if m.botch("but put it together wrong and have to stop. You take it apart and give up."):
+                ch.wait = PULSE_4SEC
             return
 
-    if axion_dice(g, 0) - ch.aff_abils.intel // 5 > 95:
-        if m.botch("but forget a couple of steps. You take it apart and give up."):
-            ch.wait = PULSE_6SEC
-        return
-    if rand_number(g, 1, 100) >= 92:
-        if m.botch("but put it together wrong and have to stop. You take it apart and give up."):
-            ch.wait = PULSE_4SEC
-        return
-
-    made = read_object(g, m.vnum)
-    if made is None:
-        m.cant()
-        return
-    made.add_unique_id()
-    if obj_get_vnum(g, made) != _CAMPFIRE:
-        ch.inventory.add(made)
-        if ch.race is Race.TRUFFLE:
-            _truffle_touch(g, ch, made)
-    else:
-        obj_to_room(g, made, ch.in_room)
-        made.timer = int(ch.skill(Skill.SURVIVAL) * 0.12)
-    act(g, str_format("You {} $p.", m.verb), False, ch, made, None, act_target(act_to.actor))
-    act(g, str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
-    assemblyCheckComponents(g, m.vnum, ch, True)
-    _quality(g, ch, made)
-    if ch.race is Race.TRUFFLE and rand_number(g, 1, 5) >= 4 and made.cost >= 500:
-        _truffle_bonus(g, ch)
+        made = read_object(g, m.vnum)
+        if made is None:
+            m.cant()
+            return
+        made.add_unique_id()
+        if obj_get_vnum(g, made) != _CAMPFIRE:
+            ch.inventory.add(made)
+            if ch.race is Race.TRUFFLE:
+                _truffle_touch(g, ch, made)
+        else:
+            obj_to_room(g, made, ch.in_room)
+            made.timer = int(ch.skill(Skill.SURVIVAL) * 0.12)
+        act(g, str_format("You {} $p.", m.verb), False, ch, made, None, act_target(act_to.actor))
+        act(g, str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
+        assemblyCheckComponents(g, m.vnum, ch, True)
+        _quality(g, ch, made)
+        if ch.race is Race.TRUFFLE and rand_number(g, 1, 5) >= 4 and made.cost >= 500:
+            _truffle_bonus(g, ch)
 
 
 # put
@@ -1826,48 +1862,53 @@ def _put_all(g: GameWorld, ch: Character, what: str, dotmode: find_dots, cont: O
         ch.send("You don't seem to have any {}s.\r\n", what)
 
 
-@ported("do_put")
-def do_put(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdPut(Command):
     """The put modes: put <object> <container>, put all.<object> <container>, put all <container>. The container must
     be carried or on the ground; what goes in it must be carried."""
-    arg1, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    arg3, rest = take_arg(rest)
 
-    if not ch.has_arms():
-        ch.send("You have no arms!\r\n")
-        return
+    names = ("put",)
+    min_position = POS_RESTING
 
-    counted = bool(arg3) and is_number(arg1)  # put <count> <thing> <container>
-    howmany = parse_int(arg1) if counted else 1
-    theobj = arg2 if counted else arg1
-    thecont = arg3 if counted else arg2
-    obj_dotmode, theobj = find_all_dots(theobj)
-    cont_dotmode, thecont = find_all_dots(thecont)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg1, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        arg3, rest = take_arg(rest)
 
-    if not theobj:
-        ch.send("Put what in what?\r\n")
-        return
-    if cont_dotmode != find_dots.indiv:
-        ch.send("You can only put things into one container at a time.\r\n")
-        return
-    if not thecont:
-        ch.send("What do you want to put {} in?\r\n", "it" if obj_dotmode == find_dots.indiv else "them")
-        return
-    _, _, cont = generic_find(g, thecont, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
-    if cont is None:
-        ch.send("You don't see {} {} here.\r\n", AN(thecont), thecont)
-        return
-    if cont.type_flag not in (ITEM_CONTAINER, ITEM_PORTAL, ITEM_VEHICLE):
-        act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
-        return
-    if has_flag(cont, ContainerFlag.CLOSED):
-        ch.send("You'd better open it first!\r\n")
-        return
-    if obj_dotmode == find_dots.indiv:
-        _put_some(g, ch, theobj, cont, howmany)
-    else:
-        _put_all(g, ch, theobj, obj_dotmode, cont)
+        if not ch.has_arms():
+            ch.send("You have no arms!\r\n")
+            return
+
+        counted = bool(arg3) and is_number(arg1)  # put <count> <thing> <container>
+        howmany = parse_int(arg1) if counted else 1
+        theobj = arg2 if counted else arg1
+        thecont = arg3 if counted else arg2
+        obj_dotmode, theobj = find_all_dots(theobj)
+        cont_dotmode, thecont = find_all_dots(thecont)
+
+        if not theobj:
+            ch.send("Put what in what?\r\n")
+            return
+        if cont_dotmode != find_dots.indiv:
+            ch.send("You can only put things into one container at a time.\r\n")
+            return
+        if not thecont:
+            ch.send("What do you want to put {} in?\r\n", "it" if obj_dotmode == find_dots.indiv else "them")
+            return
+        _, _, cont = generic_find(g, thecont, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
+        if cont is None:
+            ch.send("You don't see {} {} here.\r\n", AN(thecont), thecont)
+            return
+        if cont.type_flag not in (ITEM_CONTAINER, ITEM_PORTAL, ITEM_VEHICLE):
+            act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
+            return
+        if has_flag(cont, ContainerFlag.CLOSED):
+            ch.send("You'd better open it first!\r\n")
+            return
+        if obj_dotmode == find_dots.indiv:
+            _put_some(g, ch, theobj, cont, howmany)
+        else:
+            _put_all(g, ch, theobj, obj_dotmode, cont)
 
 
 # get
@@ -2164,37 +2205,41 @@ def perform_get_from_room(g: GameWorld, ch: Character, obj: Object) -> bool:
     return False
 
 
-@ported("do_get")
-def do_get(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg1, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    arg3, rest = take_arg(rest)
+class CmdGet(Command):
+    names = ("get", Name("take", "tak"))
+    min_position = POS_RESTING
 
-    if not ch.has_arms():
-        ch.send("You have no arms!\r\n")
-        return
-    if not arg1:
-        ch.send("Get what?\r\n")
-        return
-    if not arg2:
-        _get_from_room(g, ch, arg1, 1)
-        return
-    if is_number(arg1) and not arg3:
-        _get_from_room(g, ch, arg2, parse_int(arg1))
-        return
-    amount = 1
-    if is_number(arg1):
-        amount = parse_int(arg1)
-        arg1 = arg2
-        arg2 = arg3
-    cont_dotmode, arg2 = find_all_dots(arg2)
-    if cont_dotmode == find_dots.indiv:
-        _get_from_one(g, ch, arg1, arg2, amount)
-        return
-    if cont_dotmode == find_dots.alldot and not arg2:
-        ch.send("Get from all of what?\r\n")
-        return
-    _get_from_all(g, ch, arg1, arg2, cont_dotmode, amount)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg1, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        arg3, rest = take_arg(rest)
+
+        if not ch.has_arms():
+            ch.send("You have no arms!\r\n")
+            return
+        if not arg1:
+            ch.send("Get what?\r\n")
+            return
+        if not arg2:
+            _get_from_room(g, ch, arg1, 1)
+            return
+        if is_number(arg1) and not arg3:
+            _get_from_room(g, ch, arg2, parse_int(arg1))
+            return
+        amount = 1
+        if is_number(arg1):
+            amount = parse_int(arg1)
+            arg1 = arg2
+            arg2 = arg3
+        cont_dotmode, arg2 = find_all_dots(arg2)
+        if cont_dotmode == find_dots.indiv:
+            _get_from_one(g, ch, arg1, arg2, amount)
+            return
+        if cont_dotmode == find_dots.alldot and not arg2:
+            ch.send("Get from all of what?\r\n")
+            return
+        _get_from_all(g, ch, arg1, arg2, cont_dotmode, amount)
 
 
 # drop, junk and donate
@@ -2213,14 +2258,22 @@ def _log_imm_drop(g: GameWorld, ch: Character, obj: Object) -> None:
     log_imm_action(g, text)
 
 
-def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: int, rdr: room_vnum | None) -> None:
+class drop_mode(Enum):
+    """What becomes of things let go of. (A donation may turn out junk.)"""
+
+    DROP = 0
+    JUNK = 1
+    DONATE = 2
+
+
+def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: drop_mode, rdr: room_vnum | None) -> None:
     if amount <= 0:
         ch.send("Heh heh heh.. we are jolly funny today, eh?\r\n")
         return
     if ch.gold < amount:
         ch.send("You don't have that many zenni!\r\n")
         return
-    if mode == SCMD_JUNK:
+    if mode == drop_mode.JUNK:
         act(
             g,
             str_format("$n drops {} which disappears in a puff of smoke!", money_desc(amount)),
@@ -2234,7 +2287,7 @@ def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: int, rdr:
     else:
         ch.wait = PULSE_1SEC  # to prevent zenni-bombing
         obj = nn(create_money(g, amount))
-        if mode == SCMD_DONATE:
+        if mode == drop_mode.DONATE:
             ch.send("You throw some zenni into the air where it disappears in a puff of smoke!\r\n")
             act(
                 g,
@@ -2258,7 +2311,7 @@ def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: int, rdr:
     ch.gold = ch.gold - amount
 
 
-def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: int, sname: str) -> bool:
+def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: drop_mode, sname: str) -> bool:
     """Whether a dragon ball may be let go of here, saying why not."""
     here = ch.in_room
 
@@ -2279,7 +2332,7 @@ def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: int, s
             act_target(act_to.actor),
         )
         return False
-    if mode == SCMD_DROP and has_flag(obj, ExtraFlag.NORENT):
+    if mode == drop_mode.DROP and has_flag(obj, ExtraFlag.NORENT):
         act(g, "You drop $p but it gets lost on the ground!", False, ch, obj, None, act_target(act_to.actor))
         obj.leave()
         obj.extract()
@@ -2293,8 +2346,8 @@ def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: int, s
     return True
 
 
-def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: str, rdr: room_vnum | None) -> None:
-    if not events.drop(obj, ch, to_floor=mode == SCMD_DROP):
+def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: drop_mode, sname: str, rdr: room_vnum | None) -> None:
+    if not events.drop(obj, ch, to_floor=mode == drop_mode.DROP):
         return
 
     def refuse(why: str) -> None:
@@ -2308,7 +2361,7 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: st
     if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < 1:
         refuse(str_format("You can't {} $p, it must be CURSED!", sname))
         return
-    if mode in (SCMD_DONATE, SCMD_JUNK) and has_flag(obj, ExtraFlag.NODONATE):
+    if mode in (drop_mode.DONATE, drop_mode.JUNK) and has_flag(obj, ExtraFlag.NODONATE):
         refuse(str_format("You can't {} $p!", sname))
         return
 
@@ -2316,11 +2369,11 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: st
     act(g, str_format("$n {}s $p.", sname), True, ch, obj, None, act_target(act_to.room))
     obj.leave()
 
-    if mode == SCMD_DONATE:
+    if mode == drop_mode.DONATE:
         obj_to_room(g, obj, rdr)
         act(g, "$p suddenly appears in a puff a smoke!", False, None, obj, None, act_target(act_to.room))
         return
-    if mode == SCMD_JUNK:
+    if mode == drop_mode.JUNK:
         obj.extract()
         return
     if room_get_geffect(g, ch.in_room) == 6:
@@ -2335,7 +2388,9 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: int, sname: st
     _log_imm_drop(g, ch, obj)
 
 
-def _donating(g: GameWorld, ch: Character, mode: int, rdr: room_vnum | None) -> tuple[bool, int, room_vnum | None]:
+def _donating(
+    g: GameWorld, ch: Character, mode: drop_mode, rdr: room_vnum | None
+) -> tuple[bool, drop_mode, room_vnum | None]:
     """Where donations go: a donation room, or the junk, by a roll; False if there's nowhere. (And the mode and room,
     as the C++ changes them.)"""
     rooms = g.config_info.room_nums
@@ -2349,7 +2404,7 @@ def _donating(g: GameWorld, ch: Character, mode: int, rdr: room_vnum | None) -> 
     # quirk: the roll is of more rooms than there may be, and past them it leaves room 0
     match rand_number(g, 0, num_don_rooms):
         case 0:
-            mode = SCMD_JUNK
+            mode = drop_mode.JUNK
         case 1 | 2:
             rdr = rooms.donation_room_1
         case 3:
@@ -2367,122 +2422,142 @@ def _donating(g: GameWorld, ch: Character, mode: int, rdr: room_vnum | None) -> 
 _SAVE_ROOM_FULL = "Some of the items couldn't be dropped into this save room. It is too full. (150 max, containers half the count inside)\r\n"
 
 
-@ported("do_drop")
-def do_drop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if not ch.has_arms():
-        ch.send("You have no arms!\r\n")
-        return
-    if _in_garden(g, ch.in_room):
-        ch.send("You can not do that in a garden.\r\n")
-        return
+class DropBase(Command):
+    """Lets go of things: dropped, junked or donated."""
 
-    rdr: room_vnum | None = room_vnum(0)
-    mode = SCMD_DROP
-    sname = "drop"
-    if subcmd == SCMD_JUNK:
-        sname = "junk"
-        mode = SCMD_JUNK
-    elif subcmd == SCMD_DONATE:
-        sname = "donate"
-        mode = SCMD_DONATE
-        ok, mode, rdr = _donating(g, ch, mode, rdr)
-        if not ok:
+    min_position = POS_RESTING
+    mode: ClassVar[drop_mode]
+    sname: ClassVar[str]
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        if not ch.has_arms():
+            ch.send("You have no arms!\r\n")
+            return
+        if _in_garden(g, ch.in_room):
+            ch.send("You can not do that in a garden.\r\n")
             return
 
-    arg, rest = take_arg(argument)
+        rdr: room_vnum | None = room_vnum(0)
+        mode = self.mode
+        sname = self.sname
+        if mode is drop_mode.DONATE:
+            ok, mode, rdr = _donating(g, ch, mode, rdr)
+            if not ok:
+                return
 
-    if not arg:
-        ch.send("What do you want to {}?\r\n", sname)
-        return
-    if is_number(arg):
-        multi = parse_int(arg)
-        arg, rest = take_arg(rest)
-        if str_eq_nocase("zenni", arg) or str_eq_nocase("gold", arg):
-            _perform_drop_gold(g, ch, multi, mode, rdr)
-            return
-        if multi <= 0:
-            ch.send("Yeah, that makes sense.\r\n")
-            return
+        arg, rest = take_arg(argument)
+
         if not arg:
-            ch.send("What do you want to {} {:d} of?\r\n", sname, multi)
+            ch.send("What do you want to {}?\r\n", sname)
             return
-        t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-        arg = t.name  # the finder takes off a "2."
-        if obj is None:
-            ch.send("You don't seem to have any {}s.\r\n", arg)
+        if is_number(arg):
+            multi = parse_int(arg)
+            arg, rest = take_arg(rest)
+            if str_eq_nocase("zenni", arg) or str_eq_nocase("gold", arg):
+                _perform_drop_gold(g, ch, multi, mode, rdr)
+                return
+            if multi <= 0:
+                ch.send("Yeah, that makes sense.\r\n")
+                return
+            if not arg:
+                ch.send("What do you want to {} {:d} of?\r\n", sname, multi)
+                return
+            t = search_target(arg)
+            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            arg = t.name  # the finder takes off a "2."
+            if obj is None:
+                ch.send("You don't seem to have any {}s.\r\n", arg)
+                return
+            if check_saveroom_count(g, ch, obj) > 150:
+                ch.send(
+                    "The save room you are in can not hold anymore items! (150 max, count of items in containers is halved)\r\n"
+                )
+                return
+            for match in ch.inventory.starting_at(obj):
+                if not obj_named_and_visible(g, ch, arg, match):
+                    continue
+                _perform_drop(g, ch, match, mode, sname, rdr)
+                multi -= 1
+                if not multi:
+                    break
             return
-        if check_saveroom_count(g, ch, obj) > 150:
+
+        dotmode, arg = find_all_dots(arg)
+        # Can't junk or donate all
+        if dotmode == find_dots.all and self.mode in (drop_mode.JUNK, drop_mode.DONATE):
             ch.send(
-                "The save room you are in can not hold anymore items! (150 max, count of items in containers is halved)\r\n"
+                "Go to the dump if you want to junk EVERYTHING!\r\n"
+                if self.mode is drop_mode.JUNK
+                else "Go do the donation room if you want to donate EVERYTHING!\r\n"
             )
             return
-        for match in ch.inventory.starting_at(obj):
-            if not obj_named_and_visible(g, ch, arg, match):
-                continue
-            _perform_drop(g, ch, match, mode, sname, rdr)
-            multi -= 1
-            if not multi:
-                break
-        return
 
-    dotmode, arg = find_all_dots(arg)
-    # Can't junk or donate all
-    if dotmode == find_dots.all and subcmd in (SCMD_JUNK, SCMD_DONATE):
-        ch.send(
-            "Go to the dump if you want to junk EVERYTHING!\r\n"
-            if subcmd == SCMD_JUNK
-            else "Go do the donation room if you want to donate EVERYTHING!\r\n"
-        )
-        return
+        # Each thing dropped, unless the save room here is full
+        full = False
 
-    # Each thing dropped, unless the save room here is full
-    full = False
+        def drop_or_note(thing: Object) -> None:
+            nonlocal full
+            if check_saveroom_count(g, ch, thing) > 150:
+                full = True
+            else:
+                _perform_drop(g, ch, thing, mode, sname, rdr)
 
-    def drop_or_note(thing: Object) -> None:
-        nonlocal full
-        if check_saveroom_count(g, ch, thing) > 150:
-            full = True
-        else:
-            _perform_drop(g, ch, thing, mode, sname, rdr)
-
-    if dotmode == find_dots.all:
-        if not ch.carrying:
-            ch.send("You don't seem to be carrying anything.\r\n")
+        if dotmode == find_dots.all:
+            if not ch.carrying:
+                ch.send("You don't seem to be carrying anything.\r\n")
+                return
+            for thing in ch.inventory:
+                drop_or_note(thing)
+            if full:
+                ch.send(_SAVE_ROOM_FULL)
             return
-        for thing in ch.inventory:
-            drop_or_note(thing)
-        if full:
-            ch.send(_SAVE_ROOM_FULL)
-        return
-    if dotmode == find_dots.alldot:
-        if not arg:
-            ch.send("What do you want to {} all of?\r\n", sname)
+        if dotmode == find_dots.alldot:
+            if not arg:
+                ch.send("What do you want to {} all of?\r\n", sname)
+                return
+            t = search_target(arg)
+            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            arg = t.name
+            if obj is None:
+                ch.send("You don't seem to have any {}s.\r\n", arg)
+                return
+            for match in ch.inventory.starting_at(obj):
+                if obj_named_and_visible(g, ch, arg, match):
+                    drop_or_note(match)
+            if full:
+                ch.send(_SAVE_ROOM_FULL)
             return
+
         t = search_target(arg)
         obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
         arg = t.name
         if obj is None:
-            ch.send("You don't seem to have any {}s.\r\n", arg)
-            return
-        for match in ch.inventory.starting_at(obj):
-            if obj_named_and_visible(g, ch, arg, match):
-                drop_or_note(match)
-        if full:
-            ch.send(_SAVE_ROOM_FULL)
-        return
+            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+        elif check_saveroom_count(g, ch, obj) > 150:
+            ch.send(
+                "The item couldn't be dropped into this save room. It is too full. (150 max, containers half the count inside)\r\n"
+            )
+        else:
+            _perform_drop(g, ch, obj, mode, sname, rdr)
 
-    t = search_target(arg)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    arg = t.name
-    if obj is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
-    elif check_saveroom_count(g, ch, obj) > 150:
-        ch.send(
-            "The item couldn't be dropped into this save room. It is too full. (150 max, containers half the count inside)\r\n"
-        )
-    else:
-        _perform_drop(g, ch, obj, mode, sname, rdr)
+
+class CmdDrop(DropBase):
+    names = (Name("drop", "dro"),)
+    mode = drop_mode.DROP
+    sname = "drop"
+
+
+class CmdJunk(DropBase):
+    names = ("junk",)
+    mode = drop_mode.JUNK
+    sname = "junk"
+
+
+class CmdDonate(DropBase):
+    names = (Name("donate", "don"),)
+    mode = drop_mode.DONATE
+    sname = "donate"
 
 
 # give
@@ -2634,44 +2709,48 @@ def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
         _give_and_log(g, ch, vict, match)
 
 
-@ported("do_give")
-def do_give(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
+class CmdGive(Command):
+    names = (Name("give", "giv"),)
+    min_position = POS_RESTING
 
-    if not ch.has_arms():
-        ch.send("You have no arms!\r\n")
-        return
-    ch.reveal_hiding(0)
-    if not arg:
-        ch.send("Give what to who?\r\n")
-        return
-    if is_number(arg):
-        _give_counted(g, ch, parse_int(arg), rest)
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
 
-    who, rest = take_arg(rest)
-    vict = _give_find_vict(g, ch, who)
-    if vict is None:
-        return
-    dotmode, arg = find_all_dots(arg)
-    if dotmode == find_dots.indiv:
-        t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-        arg = t.name
-        if obj is None:
-            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
-        else:
-            _give_and_log(g, ch, vict, obj)
-        return
-    if dotmode == find_dots.alldot and not arg:
-        ch.send("All of what?\r\n")
-        return
-    if not ch.carrying:
-        ch.send("You don't seem to be holding anything.\r\n")
-        return
-    for item in ch.inventory:
-        if ch.can_see_object(item) and (dotmode == find_dots.all or isname(arg, item.name)):
-            _give_and_log(g, ch, vict, item)
+        if not ch.has_arms():
+            ch.send("You have no arms!\r\n")
+            return
+        ch.reveal_hiding(0)
+        if not arg:
+            ch.send("Give what to who?\r\n")
+            return
+        if is_number(arg):
+            _give_counted(g, ch, parse_int(arg), rest)
+            return
+
+        who, rest = take_arg(rest)
+        vict = _give_find_vict(g, ch, who)
+        if vict is None:
+            return
+        dotmode, arg = find_all_dots(arg)
+        if dotmode == find_dots.indiv:
+            t = search_target(arg)
+            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            arg = t.name
+            if obj is None:
+                ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            else:
+                _give_and_log(g, ch, vict, obj)
+            return
+        if dotmode == find_dots.alldot and not arg:
+            ch.send("All of what?\r\n")
+            return
+        if not ch.carrying:
+            ch.send("You don't seem to be holding anything.\r\n")
+            return
+        for item in ch.inventory:
+            if ch.can_see_object(item) and (dotmode == find_dots.all or isname(arg, item.name)):
+                _give_and_log(g, ch, vict, item)
 
 
 def weight_change_object(g: GameWorld, obj: Object, weight: int) -> None:
@@ -2716,7 +2795,7 @@ def _quenched(g: GameWorld, ch: Character) -> None:
         ch.send("You don't feel thirsty anymore.\r\n")
 
 
-def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, subcmd: int) -> None:
+def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, sipping: bool) -> None:
     """A drink from the water around ch, if there is any."""
     water = room_sect(g, ch.in_room) in (SECT_WATER_SWIM, SECT_WATER_NOSWIM, SECT_UNDERWATER)
     if not water and not room_sunken(g, ch.in_room):
@@ -2729,7 +2808,7 @@ def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, subcmd: int) -> 
         ch.skill(Skill.WELLSPRING)
         and (ch.current_ki() < ch.maximum_ki() if water else not ch.is_full_ki())
         and wasthirsty <= 30
-        and subcmd != SCMD_SIP
+        and not sipping
     ):
         _wellspring(g, ch, water)
     _quenched(g, ch)
@@ -2780,105 +2859,120 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
     return True
 
 
-@ported("do_drink")
-def do_drink(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class DrinkBase(Command):
+    """Drinks, or sips, from something or the water around."""
 
-    if ch.is_npc():
-        return
-    if ch.race is Race.ANDROID or ch.condition(THIRST) < 0:
-        ch.send("You need not drink!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if (
-        ch.condition(HUNGER) <= 1
-        and ch.condition(THIRST) >= 2
-        and ch.race is not Race.NAMEK
-        and ch.genome[(0)] != 3
-        and ch.genome[(1)] != 3
-    ):
-        ch.send("You need to eat first!\r\n")
-        return
-    wasthirsty = ch.condition(THIRST)
-    if not arg:
-        _drink_around(g, ch, wasthirsty, subcmd)
-        return
+    min_position = POS_RESTING
+    sipping: ClassVar[bool] = False
 
-    on_ground = False
-    t = search_target(arg)
-    temp = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    if temp is None:
-        t.number = None
-        temp = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if ch.is_npc():
+            return
+        if ch.race is Race.ANDROID or ch.condition(THIRST) < 0:
+            ch.send("You need not drink!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if (
+            ch.condition(HUNGER) <= 1
+            and ch.condition(THIRST) >= 2
+            and ch.race is not Race.NAMEK
+            and ch.genome[(0)] != 3
+            and ch.genome[(1)] != 3
+        ):
+            ch.send("You need to eat first!\r\n")
+            return
+        wasthirsty = ch.condition(THIRST)
+        if not arg:
+            _drink_around(g, ch, wasthirsty, self.sipping)
+            return
+
+        on_ground = False
+        t = search_target(arg)
+        temp = get_obj_in_list_vis(g, ch, t, ch.carrying)
         if temp is None:
-            ch.send("You can't find it!\r\n")
+            t.number = None
+            temp = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
+            if temp is None:
+                ch.send("You can't find it!\r\n")
+                return
+            on_ground = True
+        if not _drinkable(g, ch, temp, on_ground) or not events.consume(temp, ch, consume_cmd.drink):
             return
-        on_ground = True
-    if not _drinkable(g, ch, temp, on_ground) or not events.consume(temp, ch, consume_cmd.drink):
-        return
 
-    if subcmd == SCMD_DRINK:
-        act(
-            g,
-            str_format("$n drinks {} from $p.", drinks[temp.value[VAL_DRINKCON_LIQUID]]),
-            True,
-            ch,
-            temp,
-            None,
-            act_target(act_to.room),
-        )
-        ch.send("You drink the {}.\r\n", drinks[temp.value[VAL_DRINKCON_LIQUID]])
-        if temp.action_description:
-            act(g, temp.action_description, True, ch, temp, None, act_target(act_to.actor))
-        amount = 4
-    else:
-        act(g, "$n sips from $p.", True, ch, temp, None, act_target(act_to.room))
-        ch.send("It tastes like {}.\r\n", drinks[temp.value[VAL_DRINKCON_LIQUID]])
-        if temp.value[VAL_DRINKCON_POISON]:
-            ch.send("It has a sickening taste! Better not eat it...")
-            return
-        amount = 1
-    amount = min(amount, temp.value[VAL_DRINKCON_HOWFULL])
+        if not self.sipping:
+            act(
+                g,
+                str_format("$n drinks {} from $p.", drinks[temp.value[VAL_DRINKCON_LIQUID]]),
+                True,
+                ch,
+                temp,
+                None,
+                act_target(act_to.room),
+            )
+            ch.send("You drink the {}.\r\n", drinks[temp.value[VAL_DRINKCON_LIQUID]])
+            if temp.action_description:
+                act(g, temp.action_description, True, ch, temp, None, act_target(act_to.actor))
+            amount = 4
+        else:
+            act(g, "$n sips from $p.", True, ch, temp, None, act_target(act_to.room))
+            ch.send("It tastes like {}.\r\n", drinks[temp.value[VAL_DRINKCON_LIQUID]])
+            if temp.value[VAL_DRINKCON_POISON]:
+                ch.send("It has a sickening taste! Better not eat it...")
+                return
+            amount = 1
+        amount = min(amount, temp.value[VAL_DRINKCON_HOWFULL])
 
-    # What's eternal (of no capacity) weighs no less
-    if temp.value[VAL_DRINKCON_CAPACITY] > 0:
-        weight_change_object(g, temp, -min(amount, temp.weight))
+        # What's eternal (of no capacity) weighs no less
+        if temp.value[VAL_DRINKCON_CAPACITY] > 0:
+            weight_change_object(g, temp, -min(amount, temp.weight))
 
-    liquid = temp.value[VAL_DRINKCON_LIQUID]
-    gain_condition(g, ch, DRUNK, drink_aff[liquid][DRUNK] * amount)
-    gain_condition(g, ch, HUNGER, drink_aff[liquid][HUNGER] * amount)
-    gain_condition(g, ch, THIRST, drink_aff[liquid][THIRST] * amount)
-    if ch.foodr == 0 and subcmd != SCMD_SIP:
-        ch.gain_stamina(ch.maximum_stamina() // 100 * amount, True)
-        ch.foodr = 2
-        ch.send("You feel rejuvinated by it.\r\n")
-    if (
-        ch.skill(Skill.WELLSPRING)
-        and ch.current_ki() < ch.maximum_ki()
-        and wasthirsty <= 30
-        and subcmd != SCMD_SIP
-        and liquid in (LIQ_WATER, 14, 15)
-    ):
-        _wellspring(g, ch, False)
+        liquid = temp.value[VAL_DRINKCON_LIQUID]
+        gain_condition(g, ch, DRUNK, drink_aff[liquid][DRUNK] * amount)
+        gain_condition(g, ch, HUNGER, drink_aff[liquid][HUNGER] * amount)
+        gain_condition(g, ch, THIRST, drink_aff[liquid][THIRST] * amount)
+        if ch.foodr == 0 and not self.sipping:
+            ch.gain_stamina(ch.maximum_stamina() // 100 * amount, True)
+            ch.foodr = 2
+            ch.send("You feel rejuvinated by it.\r\n")
+        if (
+            ch.skill(Skill.WELLSPRING)
+            and ch.current_ki() < ch.maximum_ki()
+            and wasthirsty <= 30
+            and not self.sipping
+            and liquid in (LIQ_WATER, 14, 15)
+        ):
+            _wellspring(g, ch, False)
 
-    if ch.condition(DRUNK) > 10:
-        ch.send("You feel drunk.\r\n")
-    _quenched(g, ch)
+        if ch.condition(DRUNK) > 10:
+            ch.send("You feel drunk.\r\n")
+        _quenched(g, ch)
 
-    if temp.value[VAL_DRINKCON_POISON] and (
-        ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)
-    ):
-        ch.send("Oops, it tasted rather strange!\r\n")
-        act(g, "$n chokes and utters some strange sounds.", True, ch, None, None, act_target(act_to.room))
-        _poison(g, ch, amount * 3)
-    # What's eternal doesn't empty, nor is it unpoisoned
-    if temp.value[VAL_DRINKCON_CAPACITY] > 0:
-        temp.value[VAL_DRINKCON_HOWFULL] = temp.value[VAL_DRINKCON_HOWFULL] - amount
-        if not temp.value[VAL_DRINKCON_HOWFULL]:  # The last bit
-            name_from_drinkcon(g, temp)
-            temp.value[VAL_DRINKCON_POISON] = 0
+        if temp.value[VAL_DRINKCON_POISON] and (
+            ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)
+        ):
+            ch.send("Oops, it tasted rather strange!\r\n")
+            act(g, "$n chokes and utters some strange sounds.", True, ch, None, None, act_target(act_to.room))
+            _poison(g, ch, amount * 3)
+        # What's eternal doesn't empty, nor is it unpoisoned
+        if temp.value[VAL_DRINKCON_CAPACITY] > 0:
+            temp.value[VAL_DRINKCON_HOWFULL] = temp.value[VAL_DRINKCON_HOWFULL] - amount
+            if not temp.value[VAL_DRINKCON_HOWFULL]:  # The last bit
+                name_from_drinkcon(g, temp)
+                temp.value[VAL_DRINKCON_POISON] = 0
+
+
+class CmdDrink(DrinkBase):
+    names = (Name("drink", "dri"),)
+
+
+class CmdSip(DrinkBase):
+    names = ("sip",)
+    sipping = True
 
 
 @dataclass(frozen=True, slots=True)
@@ -2951,94 +3045,111 @@ def _nourished(g: GameWorld, ch: Character, food: Object, percent_eaten: float) 
     ch.send("@MYou feel some of your strength return!@n\r\n")
 
 
-@ported("do_eat")
-def do_eat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class EatBase(Command):
+    """Eats, or tastes, something carried."""
 
-    if ch.is_npc():  # Cannot use GET_COND() on mobs.
-        return
-    if ch.race is Race.ANDROID or ch.condition(HUNGER) < 0:
-        ch.send("You need not eat!\r\n")
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("You are inside a healing tank!\r\n")
-        return
-    if has_flag(ch, AffFlag.POISON):
-        ch.send("You feel too sick from the poison to eat!\r\n")
-        return
-    if not arg:
-        ch.send("Eat what?\r\n")
-        return
-    t = search_target(arg)
-    food = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    arg = t.name
-    if food is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
-        return
-    if ch.condition(THIRST) <= 1 and ch.condition(HUNGER) >= 2:
-        ch.send("You need to drink first!\r\n")
-        return
-    if subcmd == SCMD_TASTE and food.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN):
-        do_drink(g, ch, argument, None, SCMD_SIP)
-        return
-    if food.type_flag not in (ITEM_FOOD, ITEM_YUM):
-        ch.send("You can't eat THAT!\r\n")
-        return
-    if not events.consume(food, ch, consume_cmd.eat):  # check trigger
-        return
+    min_position = POS_RESTING
+    tasting: ClassVar[bool] = False
 
-    sweet = next((c for c in _CANDIES if c.vnum == obj_get_vnum(g, food)), None)
-    if sweet is not None:
-        ch.gain_life_force_percent(0.01, True)
-        ch.gain_stamina_percent(sweet.stamina, True)
-        if has_flag(food, ExtraFlag.FORGED):
-            ch.send("This is a forgery. You gain nothing!\r\n")
-        else:
-            ch.send("You feel more energetic!\r\n")
-            _majin_gain(g, ch, sweet)
-        food.extract()
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    if ch.condition(HUNGER) >= 48:
-        _full(g, ch)
-        return
-    if subcmd == SCMD_EAT:
-        act(g, "You eat some of $p.", False, ch, food, None, act_target(act_to.actor))
-        if food.action_description:
-            act(g, food.action_description, False, ch, food, None, act_target(act_to.actor))
-        act(g, "$n eats some of $p.", True, ch, food, None, act_target(act_to.room))
-    else:
-        _tell_both(g, ch, food, "You nibble a little bit of $p.", "$n tastes a little bit of $p.")
-        if food.value[VAL_FOOD_POISON]:
-            ch.send("It has a sickening taste! Better not eat it...")
+        if ch.is_npc():  # Cannot use GET_COND() on mobs.
+            return
+        if ch.race is Race.ANDROID or ch.condition(HUNGER) < 0:
+            ch.send("You need not eat!\r\n")
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("You are inside a healing tank!\r\n")
+            return
+        if has_flag(ch, AffFlag.POISON):
+            ch.send("You feel too sick from the poison to eat!\r\n")
+            return
+        if not arg:
+            ch.send("Eat what?\r\n")
+            return
+        t = search_target(arg)
+        food = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        arg = t.name
+        if food is None:
+            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            return
+        if ch.condition(THIRST) <= 1 and ch.condition(HUNGER) >= 2:
+            ch.send("You need to drink first!\r\n")
+            return
+        if self.tasting and food.type_flag in (ITEM_DRINKCON, ITEM_FOUNTAIN):
+            CmdSip.run(ch, argument)
+            return
+        if food.type_flag not in (ITEM_FOOD, ITEM_YUM):
+            ch.send("You can't eat THAT!\r\n")
+            return
+        if not events.consume(food, ch, consume_cmd.eat):  # check trigger
             return
 
-    # Tasting takes 1 point of the food's nourishment, eating as much as there's room for
-    foob = 48 - ch.condition(HUNGER)
-    maxfval = max(1, food.value[VAL_FOOD_MAXFOODVAL])
-    amount = max(1, min(foob, food.value[VAL_FOOD_FOODVAL] if subcmd == SCMD_EAT else 1))
-    percent_eaten = float(amount) / float(maxfval)
+        sweet = next((c for c in _CANDIES if c.vnum == obj_get_vnum(g, food)), None)
+        if sweet is not None:
+            ch.gain_life_force_percent(0.01, True)
+            ch.gain_stamina_percent(sweet.stamina, True)
+            if has_flag(food, ExtraFlag.FORGED):
+                ch.send("This is a forgery. You gain nothing!\r\n")
+            else:
+                ch.send("You feel more energetic!\r\n")
+                _majin_gain(g, ch, sweet)
+            food.extract()
+            return
 
-    gain_condition(g, ch, HUNGER, amount)
-    if ch.foodr == 0 and subcmd != SCMD_TASTE:
-        ch.gain_stamina_percent(0.01 * float(amount), True)
-        ch.foodr = 2
-        if has_flag(food, ExtraFlag.ONLY_WIZARD):  # quirk: reads extra flag ONLY_WIZARD (33), meant item type YUM (33)
-            ch.gain_stamina_percent(0.25, True)
-        ch.send("You feel rejuvinated by it.\r\n")
-    if subcmd != SCMD_TASTE:
-        _nourished(g, ch, food, percent_eaten)
-    if ch.condition(HUNGER) >= 48:
-        _full(g, ch)
+        if ch.condition(HUNGER) >= 48:
+            _full(g, ch)
+            return
+        if not self.tasting:
+            act(g, "You eat some of $p.", False, ch, food, None, act_target(act_to.actor))
+            if food.action_description:
+                act(g, food.action_description, False, ch, food, None, act_target(act_to.actor))
+            act(g, "$n eats some of $p.", True, ch, food, None, act_target(act_to.room))
+        else:
+            _tell_both(g, ch, food, "You nibble a little bit of $p.", "$n tastes a little bit of $p.")
+            if food.value[VAL_FOOD_POISON]:
+                ch.send("It has a sickening taste! Better not eat it...")
+                return
 
-    if food.value[VAL_FOOD_POISON] and not has_flag(ch, AdminFlag.NOPOISON):
-        ch.send("Oops, that tasted rather strange!\r\n")
-        act(g, "$n coughs and utters some strange sounds.", False, ch, None, None, act_target(act_to.room))
-        _poison(g, ch, amount * 2)
-    food.value[VAL_FOOD_FOODVAL] = food.value[VAL_FOOD_FOODVAL] - amount
-    if food.value[VAL_FOOD_FOODVAL] <= 0:
-        ch.send("You finish the last bite.\r\n")
-        food.extract()
+        # Tasting takes 1 point of the food's nourishment, eating as much as there's room for
+        foob = 48 - ch.condition(HUNGER)
+        maxfval = max(1, food.value[VAL_FOOD_MAXFOODVAL])
+        amount = max(1, min(foob, food.value[VAL_FOOD_FOODVAL] if not self.tasting else 1))
+        percent_eaten = float(amount) / float(maxfval)
+
+        gain_condition(g, ch, HUNGER, amount)
+        if ch.foodr == 0 and not self.tasting:
+            ch.gain_stamina_percent(0.01 * float(amount), True)
+            ch.foodr = 2
+            if has_flag(
+                food, ExtraFlag.ONLY_WIZARD
+            ):  # quirk: reads extra flag ONLY_WIZARD (33), meant item type YUM (33)
+                ch.gain_stamina_percent(0.25, True)
+            ch.send("You feel rejuvinated by it.\r\n")
+        if not self.tasting:
+            _nourished(g, ch, food, percent_eaten)
+        if ch.condition(HUNGER) >= 48:
+            _full(g, ch)
+
+        if food.value[VAL_FOOD_POISON] and not has_flag(ch, AdminFlag.NOPOISON):
+            ch.send("Oops, that tasted rather strange!\r\n")
+            act(g, "$n coughs and utters some strange sounds.", False, ch, None, None, act_target(act_to.room))
+            _poison(g, ch, amount * 2)
+        food.value[VAL_FOOD_FOODVAL] = food.value[VAL_FOOD_FOODVAL] - amount
+        if food.value[VAL_FOOD_FOODVAL] <= 0:
+            ch.send("You finish the last bite.\r\n")
+            food.extract()
+
+
+class CmdEat(EatBase):
+    names = (Name("eat", "ea"),)
+
+
+class CmdTaste(EatBase):
+    names = (Name("taste", "tas"),)
+    tasting = True
 
 
 def _emptied(g: GameWorld, obj: Object) -> None:
@@ -3106,91 +3217,107 @@ def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Objec
     return to_obj, from_obj
 
 
-@ported("do_pour")
-def do_pour(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg1, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
-    from_obj: Object | None = None
-    to_obj: Object | None = None
+class PourBase(Command):
+    """Pours a liquid from one thing into another, or fills one from a fountain."""
 
-    if subcmd == SCMD_POUR:
-        from_obj = _pour_from(g, ch, arg1)
-        if from_obj is None:
-            return
-    if subcmd == SCMD_FILL:
-        filling = _fill_from(g, ch, arg1, arg2)
-        if filling is None:
-            return
-        to_obj, from_obj = filling
-    from_obj = nn(from_obj)
-    if from_obj.value[VAL_DRINKCON_HOWFULL] == 0:
-        act(g, "The $p is empty.", False, ch, from_obj, None, act_target(act_to.actor))
-        return
-    if subcmd == SCMD_POUR:
-        if not arg2:
-            ch.send("Where do you want it?  Out or in what?\r\n")
-            return
-        if str_eq_nocase(arg2, "out"):
-            _pour_out(g, ch, from_obj)
-            return
-        t = search_target(arg2)
-        to_obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-        arg2 = t.name
-        if to_obj is None:
-            ch.send("You can't find it!\r\n")
-            return
-        if to_obj.type_flag not in (ITEM_DRINKCON, ITEM_FOUNTAIN):
-            ch.send("You can't pour anything into that.\r\n")
-            return
-    to_obj = nn(to_obj)
-    if to_obj is from_obj:
-        ch.send("A most unproductive effort.\r\n")
-        return
-    if (
-        to_obj.value[VAL_DRINKCON_HOWFULL] != 0
-        and to_obj.value[VAL_DRINKCON_LIQUID] != from_obj.value[VAL_DRINKCON_LIQUID]
-    ):
-        ch.send("There is already another liquid in it!\r\n")
-        return
-    if (
-        to_obj.value[VAL_DRINKCON_CAPACITY] < 0
-        or to_obj.value[VAL_DRINKCON_HOWFULL] >= to_obj.value[VAL_DRINKCON_CAPACITY]
-    ):
-        ch.send("There is no room for more.\r\n")
-        return
-    if subcmd == SCMD_POUR:  # quirk: with no newline
-        ch.send("You pour the {} into the {}.", drinks[from_obj.value[VAL_DRINKCON_LIQUID]], arg2)
-    if subcmd == SCMD_FILL:
-        act(g, "You gently fill $p from $P.", False, ch, to_obj, from_obj, act_target(act_to.actor))
-        act(g, "$n gently fills $p from $P.", True, ch, to_obj, from_obj, act_target(act_to.room))
+    priority = 10
+    min_position = POS_STANDING
+    filling: ClassVar[bool] = False
 
-    # New alias, and the same liquid
-    if to_obj.value[VAL_DRINKCON_HOWFULL] == 0:
-        name_to_drinkcon(g, to_obj, from_obj.value[VAL_DRINKCON_LIQUID])
-    to_obj.value[VAL_DRINKCON_LIQUID] = from_obj.value[VAL_DRINKCON_LIQUID]
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg1, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+        from_obj: Object | None = None
+        to_obj: Object | None = None
 
-    # Then how much to pour: as much as there's room for, or all there is
-    amount = 0
-    if from_obj.value[VAL_DRINKCON_CAPACITY] > 0:
-        amount = to_obj.value[VAL_DRINKCON_CAPACITY] - to_obj.value[VAL_DRINKCON_HOWFULL]
-        from_obj.value[VAL_DRINKCON_HOWFULL] = from_obj.value[VAL_DRINKCON_HOWFULL] - amount
-        to_obj.value[VAL_DRINKCON_HOWFULL] = to_obj.value[VAL_DRINKCON_CAPACITY]
-        if from_obj.value[VAL_DRINKCON_HOWFULL] < 0:  # There was too little
-            to_obj.value[VAL_DRINKCON_HOWFULL] = (
-                to_obj.value[VAL_DRINKCON_HOWFULL] + from_obj.value[VAL_DRINKCON_HOWFULL]
-            )
-            amount += from_obj.value[VAL_DRINKCON_HOWFULL]
-            _emptied(g, from_obj)
-    else:
-        to_obj.value[VAL_DRINKCON_HOWFULL] = to_obj.value[VAL_DRINKCON_CAPACITY]
+        if not self.filling:
+            from_obj = _pour_from(g, ch, arg1)
+            if from_obj is None:
+                return
+        if self.filling:
+            filling = _fill_from(g, ch, arg1, arg2)
+            if filling is None:
+                return
+            to_obj, from_obj = filling
+        from_obj = nn(from_obj)
+        if from_obj.value[VAL_DRINKCON_HOWFULL] == 0:
+            act(g, "The $p is empty.", False, ch, from_obj, None, act_target(act_to.actor))
+            return
+        if not self.filling:
+            if not arg2:
+                ch.send("Where do you want it?  Out or in what?\r\n")
+                return
+            if str_eq_nocase(arg2, "out"):
+                _pour_out(g, ch, from_obj)
+                return
+            t = search_target(arg2)
+            to_obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            arg2 = t.name
+            if to_obj is None:
+                ch.send("You can't find it!\r\n")
+                return
+            if to_obj.type_flag not in (ITEM_DRINKCON, ITEM_FOUNTAIN):
+                ch.send("You can't pour anything into that.\r\n")
+                return
+        to_obj = nn(to_obj)
+        if to_obj is from_obj:
+            ch.send("A most unproductive effort.\r\n")
+            return
+        if (
+            to_obj.value[VAL_DRINKCON_HOWFULL] != 0
+            and to_obj.value[VAL_DRINKCON_LIQUID] != from_obj.value[VAL_DRINKCON_LIQUID]
+        ):
+            ch.send("There is already another liquid in it!\r\n")
+            return
+        if (
+            to_obj.value[VAL_DRINKCON_CAPACITY] < 0
+            or to_obj.value[VAL_DRINKCON_HOWFULL] >= to_obj.value[VAL_DRINKCON_CAPACITY]
+        ):
+            ch.send("There is no room for more.\r\n")
+            return
+        if not self.filling:  # quirk: with no newline
+            ch.send("You pour the {} into the {}.", drinks[from_obj.value[VAL_DRINKCON_LIQUID]], arg2)
+        if self.filling:
+            act(g, "You gently fill $p from $P.", False, ch, to_obj, from_obj, act_target(act_to.actor))
+            act(g, "$n gently fills $p from $P.", True, ch, to_obj, from_obj, act_target(act_to.room))
 
-    # Then the poison boogie, and the weight boogie for what isn't eternal
-    to_obj.value[VAL_DRINKCON_POISON] = int(
-        bool(to_obj.value[VAL_DRINKCON_POISON] or from_obj.value[VAL_DRINKCON_POISON])
-    )
-    if from_obj.value[VAL_DRINKCON_CAPACITY] > 0:
-        weight_change_object(g, from_obj, -amount)
-    weight_change_object(g, to_obj, amount)  # Add weight
+        # New alias, and the same liquid
+        if to_obj.value[VAL_DRINKCON_HOWFULL] == 0:
+            name_to_drinkcon(g, to_obj, from_obj.value[VAL_DRINKCON_LIQUID])
+        to_obj.value[VAL_DRINKCON_LIQUID] = from_obj.value[VAL_DRINKCON_LIQUID]
+
+        # Then how much to pour: as much as there's room for, or all there is
+        amount = 0
+        if from_obj.value[VAL_DRINKCON_CAPACITY] > 0:
+            amount = to_obj.value[VAL_DRINKCON_CAPACITY] - to_obj.value[VAL_DRINKCON_HOWFULL]
+            from_obj.value[VAL_DRINKCON_HOWFULL] = from_obj.value[VAL_DRINKCON_HOWFULL] - amount
+            to_obj.value[VAL_DRINKCON_HOWFULL] = to_obj.value[VAL_DRINKCON_CAPACITY]
+            if from_obj.value[VAL_DRINKCON_HOWFULL] < 0:  # There was too little
+                to_obj.value[VAL_DRINKCON_HOWFULL] = (
+                    to_obj.value[VAL_DRINKCON_HOWFULL] + from_obj.value[VAL_DRINKCON_HOWFULL]
+                )
+                amount += from_obj.value[VAL_DRINKCON_HOWFULL]
+                _emptied(g, from_obj)
+        else:
+            to_obj.value[VAL_DRINKCON_HOWFULL] = to_obj.value[VAL_DRINKCON_CAPACITY]
+
+        # Then the poison boogie, and the weight boogie for what isn't eternal
+        to_obj.value[VAL_DRINKCON_POISON] = int(
+            bool(to_obj.value[VAL_DRINKCON_POISON] or from_obj.value[VAL_DRINKCON_POISON])
+        )
+        if from_obj.value[VAL_DRINKCON_CAPACITY] > 0:
+            weight_change_object(g, from_obj, -amount)
+        weight_change_object(g, to_obj, amount)  # Add weight
+
+
+class CmdPour(PourBase):
+    names = ("pour",)
+
+
+class CmdFill(PourBase):
+    names = (Name("fill", "fil"),)
+    filling = True
 
 
 # wear, wield, grab and remove
@@ -3385,120 +3512,139 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
     ch.equipment.equip(obj, where)
 
 
-@ported("do_wear")
-def do_wear(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg1, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdWear(Command):
+    names = (Name("wear", "wea"),)
+    min_position = POS_RESTING
 
-    if not arg1:
-        ch.send("Wear what?\r\n")
-        return
-    dotmode, arg1 = find_all_dots(arg1)
-    if arg2 and dotmode != find_dots.indiv:
-        ch.send("You can't specify the same body location for more than one item!\r\n")
-        return
-    if dotmode == find_dots.all:
-        _wear_all(g, ch)
-        return
-    if dotmode == find_dots.alldot:
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg1, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
+
         if not arg1:
-            ch.send("Wear all of what?\r\n")
-        else:
-            _wear_all_of(g, ch, arg1)
-        return
-    t = search_target(arg1)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    arg1 = t.name
-    if obj is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg1), arg1)
-        return
-    if _unworn_why(g, ch, obj):
-        return
-    where = find_eq_pos(g, ch, obj, arg2)
-    if where >= 0:
-        _wear_warned(g, ch, obj, where)
-    elif not arg2:
-        act(g, "You can't wear $p.", False, ch, obj, None, act_target(act_to.actor))
+            ch.send("Wear what?\r\n")
+            return
+        dotmode, arg1 = find_all_dots(arg1)
+        if arg2 and dotmode != find_dots.indiv:
+            ch.send("You can't specify the same body location for more than one item!\r\n")
+            return
+        if dotmode == find_dots.all:
+            _wear_all(g, ch)
+            return
+        if dotmode == find_dots.alldot:
+            if not arg1:
+                ch.send("Wear all of what?\r\n")
+            else:
+                _wear_all_of(g, ch, arg1)
+            return
+        t = search_target(arg1)
+        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        arg1 = t.name
+        if obj is None:
+            ch.send("You don't seem to have {} {}.\r\n", AN(arg1), arg1)
+            return
+        if _unworn_why(g, ch, obj):
+            return
+        where = find_eq_pos(g, ch, obj, arg2)
+        if where >= 0:
+            _wear_warned(g, ch, obj, where)
+        elif not arg2:
+            act(g, "You can't wear $p.", False, ch, obj, None, act_target(act_to.actor))
 
 
-@ported("do_wield")
-def do_wield(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdWield(Command):
+    names = (Name("wield", "wie"),)
+    priority = 20
+    min_position = POS_RESTING
 
-    if not arg:
-        ch.send("Wield what?\r\n")
-        return
-    t = search_target(arg)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    arg = t.name
-    if obj is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
-        return
-    if not has_flag(obj, WearFlag.WIELD):
-        ch.send("You can't wield that.\r\n")
-        return
-    if obj.weight > _max_carry_weight(g, ch):
-        ch.send("It's too heavy for you to use.\r\n")
-        return
-    if _unworn_why(g, ch, obj):
-        return
-    if has_flag(ch, PlayerFlag.THANDW):
-        ch.send("You are holding a weapon with two hands right now!\r\n")
-        return
-    # quirk: warns of an unfamiliar weapon only when it's armor
-    if (
-        not ch.is_npc()
-        and not is_proficient_with_weapon(ch, obj.value[VAL_WEAPON_SKILL])
-        and obj.type_flag == ITEM_ARMOR
-    ):
-        ch.send(
-            "You have no proficiency with this type of weapon.\r\nYour attack accuracy will be greatly reduced.\r\n"
-        )
-    perform_wear(g, ch, obj, WEAR_WIELD1)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-
-@ported("do_grab")
-def do_grab(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-
-    if not arg:
-        ch.send("Hold what?\r\n")
-        return
-    t = search_target(arg)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
-    arg = t.name
-    if obj is None:
-        ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
-        return
-    if ch.total_level() < obj.level:
-        ch.send("You are not experienced enough to use that.\r\n")
-        return
-    if has_flag(ch, PlayerFlag.THANDW):
-        ch.send("You are wielding a weapon with both hands currently.\r\n")
-        return
-    if obj.type_flag == ITEM_LIGHT:
-        perform_wear(g, ch, obj, WEAR_WIELD2)
-        # quirk: lit, or not, though it couldn't be held
-        if obj.value[VAL_LIGHT_HOURS] != 0:
-            _tell_both(g, ch, obj, "@wYou light $p@w.", "@C$n@w lights $p@w.")
-        else:
-            _tell_both(
-                g,
-                ch,
-                obj,
-                "@wYou try to light $p@w but it is burnt out.",
-                "@C$n@w tries to light $p@w but nothing happens.",
+        if not arg:
+            ch.send("Wield what?\r\n")
+            return
+        t = search_target(arg)
+        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        arg = t.name
+        if obj is None:
+            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            return
+        if not has_flag(obj, WearFlag.WIELD):
+            ch.send("You can't wield that.\r\n")
+            return
+        if obj.weight > _max_carry_weight(g, ch):
+            ch.send("It's too heavy for you to use.\r\n")
+            return
+        if _unworn_why(g, ch, obj):
+            return
+        if has_flag(ch, PlayerFlag.THANDW):
+            ch.send("You are holding a weapon with two hands right now!\r\n")
+            return
+        # quirk: warns of an unfamiliar weapon only when it's armor
+        if (
+            not ch.is_npc()
+            and not is_proficient_with_weapon(ch, obj.value[VAL_WEAPON_SKILL])
+            and obj.type_flag == ITEM_ARMOR
+        ):
+            ch.send(
+                "You have no proficiency with this type of weapon.\r\nYour attack accuracy will be greatly reduced.\r\n"
             )
-        return
-    if not has_flag(obj, WearFlag.HOLD) and obj.type_flag not in (
-        ITEM_WAND,
-        ITEM_STAFF,
-        ITEM_SCROLL,
-        ITEM_POTION,
-    ):
-        ch.send("You can't hold that.\r\n")
-    else:
-        perform_wear(g, ch, obj, WEAR_WIELD2)
+        perform_wear(g, ch, obj, WEAR_WIELD1)
+
+
+class CmdGrab(Command):
+    names = ("grab",)
+    priority = 10
+    min_position = POS_RESTING
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if not arg:
+            ch.send("Hold what?\r\n")
+            return
+        t = search_target(arg)
+        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        arg = t.name
+        if obj is None:
+            ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
+            return
+        if ch.total_level() < obj.level:
+            ch.send("You are not experienced enough to use that.\r\n")
+            return
+        if has_flag(ch, PlayerFlag.THANDW):
+            ch.send("You are wielding a weapon with both hands currently.\r\n")
+            return
+        if obj.type_flag == ITEM_LIGHT:
+            perform_wear(g, ch, obj, WEAR_WIELD2)
+            # quirk: lit, or not, though it couldn't be held
+            if obj.value[VAL_LIGHT_HOURS] != 0:
+                _tell_both(g, ch, obj, "@wYou light $p@w.", "@C$n@w lights $p@w.")
+            else:
+                _tell_both(
+                    g,
+                    ch,
+                    obj,
+                    "@wYou try to light $p@w but it is burnt out.",
+                    "@C$n@w tries to light $p@w but nothing happens.",
+                )
+            return
+        if not has_flag(obj, WearFlag.HOLD) and obj.type_flag not in (
+            ITEM_WAND,
+            ITEM_STAFF,
+            ITEM_SCROLL,
+            ITEM_POTION,
+        ):
+            ch.send("You can't hold that.\r\n")
+        else:
+            perform_wear(g, ch, obj, WEAR_WIELD2)
+
+
+class CmdHold(CmdGrab):
+    names = ("hold",)
+    min_level = 1
 
 
 def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
@@ -3536,45 +3682,51 @@ def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
         )
 
 
-@ported("do_remove")
-def do_remove(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdRemove(Command):
+    names = (Name("remove", "rem"),)
+    min_position = POS_RESTING
 
-    if not arg:
-        ch.send("Remove what?\r\n")
-        return
-    # A board's message, by its number, first
-    board = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
-    if board is None:
-        board = next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
-    if board is not None and is_digit(arg[0]):
-        msg = parse_int(arg)
-        if msg:
-            remove_board_msg(g, board_vnum_of(g, board), ch, msg)
-            return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-    dotmode, arg = find_all_dots(arg)
-    if dotmode == find_dots.alldot and not arg:
-        ch.send("Remove all of what?\r\n")
-        return
-    if dotmode in (find_dots.all, find_dots.alldot):
-        found = False
-        for i in range(NUM_WEARS):
-            worn = ch.worn[i]
-            if worn is not None and (dotmode == find_dots.all or (ch.can_see_object(worn) and isname(arg, worn.name))):
-                perform_remove(g, ch, i)
-                found = True
-        if found:
+        if not arg:
+            ch.send("Remove what?\r\n")
             return
-        if dotmode == find_dots.all:
-            ch.send("You're not using anything.\r\n")
+        # A board's message, by its number, first
+        board = next((o for o in ch.inventory if o.type_flag == ITEM_BOARD), None)
+        if board is None:
+            board = next((o for o in room_contents(g, ch.in_room) if o.type_flag == ITEM_BOARD), None)
+        if board is not None and is_digit(arg[0]):
+            msg = parse_int(arg)
+            if msg:
+                remove_board_msg(g, board_vnum_of(g, board), ch, msg)
+                return
+
+        dotmode, arg = find_all_dots(arg)
+        if dotmode == find_dots.alldot and not arg:
+            ch.send("Remove all of what?\r\n")
+            return
+        if dotmode in (find_dots.all, find_dots.alldot):
+            found = False
+            for i in range(NUM_WEARS):
+                worn = ch.worn[i]
+                if worn is not None and (
+                    dotmode == find_dots.all or (ch.can_see_object(worn) and isname(arg, worn.name))
+                ):
+                    perform_remove(g, ch, i)
+                    found = True
+            if found:
+                return
+            if dotmode == find_dots.all:
+                ch.send("You're not using anything.\r\n")
+            else:
+                ch.send("You don't seem to be using any {}s.\r\n", arg)
+            return
+        t = search_target(arg)
+        i = get_obj_pos_in_equip_vis(g, ch, t, ch.worn)
+        arg = t.name
+        if i < 0:
+            ch.send("You don't seem to be using {} {}.\r\n", AN(arg), arg)
         else:
-            ch.send("You don't seem to be using any {}s.\r\n", arg)
-        return
-    t = search_target(arg)
-    i = get_obj_pos_in_equip_vis(g, ch, t, ch.worn)
-    arg = t.name
-    if i < 0:
-        ch.send("You don't seem to be using {} {}.\r\n", AN(arg), arg)
-    else:
-        perform_remove(g, ch, i)
+            perform_remove(g, ch, i)

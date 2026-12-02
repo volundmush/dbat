@@ -138,10 +138,10 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, large_rand, rand_number
 from dbat.util.stringutils import add_commas
-lazy from dbat.commands.act_item import perform_remove
-lazy from dbat.commands.act_movement import carry_drop
 lazy from dbat.commands.command import acmd
 lazy from dbat.commands.informative.look import look_at_room
+lazy from dbat.commands.movement import carry_drop
+lazy from dbat.commands.objects import perform_remove
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg import events
 lazy from dbat.dg.messages import send_to_zone

@@ -11,9 +11,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.act_item import do_wear
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_carried, find_char, reject
+from dbat.commands.objects import CmdWear
 from dbat.consts import (
     ADMLVL_IMMORT,
     ADMLVL_NONE,
@@ -302,7 +302,7 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
         _boost_obj(g, obj, ch)
         vict.inventory.add(obj)
         obj.size = get_size(vict)
-    do_wear(g, vict, "all", None, 0)
+    CmdWear.run(vict, "all")
     _created(g, ch, nn(obj), cost)
 
 

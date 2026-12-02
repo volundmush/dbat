@@ -264,7 +264,7 @@ def _handle_songs(g: GameWorld) -> None:
 
 
 def _check_auction(g: GameWorld) -> None:
-    from dbat.commands.act_item import check_auction
+    from dbat.commands.objects import check_auction
 
     check_auction(g)
 

@@ -28,7 +28,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from dbat.commands.act_item import find_eq_pos
+from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
     ADMLVL_IMPL,
     ALIAS_FILE,

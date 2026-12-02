@@ -13,11 +13,11 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 
-from dbat.commands.act_movement import do_simple_move, handle_teleport
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.misc.crafting import valid_silk
 from dbat.commands.misc.songs import grouped_with
+from dbat.commands.movement import do_simple_move, handle_teleport
 from dbat.consts import (
     APPLY_NONE,
     POS_FIGHTING,
