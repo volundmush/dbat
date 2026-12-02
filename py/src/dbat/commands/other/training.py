@@ -71,6 +71,7 @@ from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, player_special_data, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import group_bonus, set_fighting
+from dbat.systems.guild import do_teach
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.systems.weather import oozaru_transform
 from dbat.util.args import take_arg
@@ -1216,3 +1217,12 @@ def base_update(g: GameWorld) -> None:
         g.PCOUNTDAY = game_now(g)
     if g.TOPCOUNTDOWN <= 0:
         g.TOPCOUNTDOWN = 60
+
+
+class CmdTeach(Command):
+    names = (Name("teach", "teac"),)
+    priority = 20
+    min_position = POS_STANDING
+
+    def execute(self) -> None:
+        do_teach(self.g, self.ch, self.args)

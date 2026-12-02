@@ -4,7 +4,6 @@
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     ITEM_CONTROL,
@@ -547,7 +546,7 @@ def _warp_to(g: GameWorld, ch: Character, vehicle: Object, to: room_vnum | None)
         "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", vehicle.short_description))  # fmt: skip
 
 
-def do_warp(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_warp(g: GameWorld, ch: Character, argument: str) -> None:
     """Drive out vehicle in a certain direction."""
     arg, _ = take_arg(argument)
     if ch.is_npc():
@@ -843,7 +842,7 @@ def _launch(g: GameWorld, ch: Character, controls: Object, vehicle: Object) -> N
     ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
 
 
-def do_drive(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_drive(g: GameWorld, ch: Character, argument: str) -> None:
     arg3, _ = take_arg(argument)
 
     if not ch.has_arms():

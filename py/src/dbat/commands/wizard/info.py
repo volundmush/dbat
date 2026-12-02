@@ -8,9 +8,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.commands.act_item import check_insidebag
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, find_player, reject
-from dbat.commands.command import ported
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_GOD,
@@ -49,8 +48,9 @@ from dbat.consts import (
     NUM_OF_DIRS,
     NUM_WEARS,
     OBJ_TRIGGER,
+    POS_RESTING,
+    POS_SLEEPING,
     ROOM_ID_BASE,
-    SCMD_DATE,
     THIRST,
     UID_CHAR,
     VAL_ALL_HEALTH,
@@ -228,44 +228,50 @@ def _next_obj_in(g: GameWorld, lst: id_list, j: Object) -> bool:
     return nxt != 0 and g.objects.find(nxt) is not None
 
 
-@ported("do_finddoor")
-def do_finddoor(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdFinddoor(Command):
     """finds the door(s) that a key goes to"""
-    num = 0
-    vnum: obj_vnum | None = None
-    obj: ObjectTemplate | None = None
 
-    arg, _ = take_arg(argument)
+    names = (Name("finddoor", "findd"),)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
 
-    if not arg:
-        ch.send("Format: finddoor <obj/vnum>\r\n")
-    elif is_number(arg):
-        vnum = obj_vnum(parse_int(arg))
-        if obj_proto_of(g, vnum) is None:
-            ch.send("There is no object with that vnum.\r\n")
-            return
-        obj = obj_proto_of(g, vnum)
-    else:
-        _, _, obj = generic_find(
-            g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_WORLD | FindFlag.OBJ_EQUIP, ch
-        )
-        if obj is None:
-            ch.send("What key do you want to find a door for?\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        num = 0
+        vnum: obj_vnum | None = None
+        obj: ObjectTemplate | None = None
+
+        arg, _ = take_arg(argument)
+
+        if not arg:
+            ch.send("Format: finddoor <obj/vnum>\r\n")
+        elif is_number(arg):
+            vnum = obj_vnum(parse_int(arg))
+            if obj_proto_of(g, vnum) is None:
+                ch.send("There is no object with that vnum.\r\n")
+                return
+            obj = obj_proto_of(g, vnum)
         else:
-            vnum = obj_get_vnum(g, obj)
-    if vnum is not None:
-        assert obj is not None
-        buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj.short_description)
-        for i in g.rooms.vnums():
-            for d in range(NUM_OF_DIRS):
-                ex = room_get_dir_option(g, i, d)
-                if ex is not None and ex.key != obj_vnum(0) and ex.key == vnum:  # a key of 0 is passed over
-                    num += 1
-                    buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n", num, i.value, dirs[d], ex.keyword)
-        if num > 0:
-            ch.send(buf)
-        else:
-            ch.send("No doors were found for key [{:d}] {}.\r\n", vnum.value, obj.short_description)
+            _, _, obj = generic_find(
+                g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_WORLD | FindFlag.OBJ_EQUIP, ch
+            )
+            if obj is None:
+                ch.send("What key do you want to find a door for?\r\n")
+            else:
+                vnum = obj_get_vnum(g, obj)
+        if vnum is not None:
+            assert obj is not None
+            buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj.short_description)
+            for i in g.rooms.vnums():
+                for d in range(NUM_OF_DIRS):
+                    ex = room_get_dir_option(g, i, d)
+                    if ex is not None and ex.key != obj_vnum(0) and ex.key == vnum:  # a key of 0 is passed over
+                        num += 1
+                        buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n", num, i.value, dirs[d], ex.keyword)
+            if num > 0:
+                ch.send(buf)
+            else:
+                ch.send("No doors were found for key [{:d}] {}.\r\n", vnum.value, obj.short_description)
 
 
 # What vnum lists, by the word for it: every kind the word abbreviates is listed
@@ -278,18 +284,22 @@ _VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, Character], int], str], 
 )
 
 
-@ported("do_vnum")
-def do_vnum(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    kind, rest = take_word(argument)
-    name = skip_spaces(rest)
+class CmdVnum(Command):
+    names = ("vnum",)
+    min_admin = ADMLVL_IMMORT
 
-    named = [k for k in _VNUM_KINDS if is_abbrev(kind, k[0])]
-    if not kind or not name or not named:
-        ch.send("Usage: vnum { atype | material | mob | obj | wtype } <name>\r\n")
-        return
-    for _, list_, none in named:
-        if not list_(g, name, ch):
-            ch.send(none)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        kind, rest = take_word(argument)
+        name = skip_spaces(rest)
+
+        named = [k for k in _VNUM_KINDS if is_abbrev(kind, k[0])]
+        if not kind or not name or not named:
+            ch.send("Usage: vnum { atype | material | mob | obj | wtype } <name>\r\n")
+            return
+        for _, list_, none in named:
+            if not list_(g, name, ch):
+                ch.send(none)
 
 
 def _trigger_target(arg1: int) -> str:
@@ -722,29 +732,33 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         ch.send("To see player variables use varstat now.\r\n")
 
 
-@ported("do_varstat")
-def do_varstat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdVarstat(Command):
+    names = (Name("varstat", "varst"),)
+    min_admin = ADMLVL_IMMORT
 
-    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
-    if vict is None:
-        ch.send("That player is not in the game.\r\n")
-        return
-    if vict.is_npc():
-        ch.send("Just use stat for an NPC\r\n")
-        return
-    # Display their global variables
-    sc = vict.script
-    if sc is not None and not sc.global_vars.empty():
-        ch.send("{}'s Global Variables:\r\n", vict.display_name())
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
 
-        # currently, variable context for players is always 0, so it is not displayed here. in the future, this might
-        # change
-        for tv in sc.global_vars:
-            if tv.value[:1] == chr(UID_CHAR):
-                ch.send("    {:>10}:  [UID]: {}\r\n", tv.name, name_of_uid(g, tv.value))
-            else:
-                ch.send("    {:>10}:  {}\r\n", tv.name, tv.value)
+        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+        if vict is None:
+            ch.send("That player is not in the game.\r\n")
+            return
+        if vict.is_npc():
+            ch.send("Just use stat for an NPC\r\n")
+            return
+        # Display their global variables
+        sc = vict.script
+        if sc is not None and not sc.global_vars.empty():
+            ch.send("{}'s Global Variables:\r\n", vict.display_name())
+
+            # currently, variable context for players is always 0, so it is not displayed here. in the future, this might
+            # change
+            for tv in sc.global_vars:
+                if tv.value[:1] == chr(UID_CHAR):
+                    ch.send("    {:>10}:  [UID]: {}\r\n", tv.name, name_of_uid(g, tv.value))
+                else:
+                    ch.send("    {:>10}:  {}\r\n", tv.name, tv.value)
 
 
 # stat <kind> <name>, kind by kind
@@ -846,81 +860,104 @@ _STAT_KINDS: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...]
 )  # fmt: skip
 
 
-@ported("do_stat")
-def do_stat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    kind, rest = take_word(argument)
-    name = skip_spaces(rest)
+class CmdStat(Command):
+    names = ("stat",)
+    min_admin = ADMLVL_IMMORT
 
-    if not kind:
-        ch.send("Stats on who or what or where?\r\n")
-        return
-    for word, stat in _STAT_KINDS:
-        if is_abbrev(kind, word):
-            stat(g, ch, name)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        kind, rest = take_word(argument)
+        name = skip_spaces(rest)
+
+        if not kind:
+            ch.send("Stats on who or what or where?\r\n")
             return
-    _stat_anything(g, ch, kind)
+        for word, stat in _STAT_KINDS:
+            if is_abbrev(kind, word):
+                stat(g, ch, name)
+                return
+        _stat_anything(g, ch, kind)
 
 
-@ported("do_vstat")
-def do_vstat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, rest = take_arg(argument)
-    buf2, _ = take_arg(rest)
+class CmdVstat(Command):
+    names = ("vstat",)
+    min_admin = ADMLVL_IMMORT
 
-    if not buf or not buf2 or not is_digit(buf2[0]):
-        ch.send("Usage: vstat { obj | mob } <number>\r\n")
-        return
-    if not is_number(buf2):
-        ch.send("That's not a valid number.\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, rest = take_arg(argument)
+        buf2, _ = take_arg(rest)
 
-    if is_abbrev(buf, "mob"):
-        mr_num = mob_vnum(parse_int(buf2))
-        if mob_proto_of(g, mr_num) is None:
-            ch.send("There is no monster with that number.\r\n")
+        if not buf or not buf2 or not is_digit(buf2[0]):
+            ch.send("Usage: vstat { obj | mob } <number>\r\n")
             return
-        mob = nn(read_mobile(g, mr_num))
-        char_to_room(g, mob, room_vnum(0))
-        _do_stat_character(g, ch, mob)
-        mob.extract()
-    elif is_abbrev(buf, "obj"):
-        or_num = obj_vnum(parse_int(buf2))
-        if obj_proto_of(g, or_num) is None:
-            ch.send("There is no object with that number.\r\n")
+        if not is_number(buf2):
+            ch.send("That's not a valid number.\r\n")
             return
-        obj = nn(read_object(g, or_num))
-        _do_stat_object(g, ch, obj)
-        obj.extract()
-    else:
-        ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
+
+        if is_abbrev(buf, "mob"):
+            mr_num = mob_vnum(parse_int(buf2))
+            if mob_proto_of(g, mr_num) is None:
+                ch.send("There is no monster with that number.\r\n")
+                return
+            mob = nn(read_mobile(g, mr_num))
+            char_to_room(g, mob, room_vnum(0))
+            _do_stat_character(g, ch, mob)
+            mob.extract()
+        elif is_abbrev(buf, "obj"):
+            or_num = obj_vnum(parse_int(buf2))
+            if obj_proto_of(g, or_num) is None:
+                ch.send("There is no object with that number.\r\n")
+                return
+            obj = nn(read_object(g, or_num))
+            _do_stat_object(g, ch, obj)
+            obj.extract()
+        else:
+            ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
 
 
-@ported("do_date")
-def do_date(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if subcmd == SCMD_DATE:
-        ch.send("Current machine time: {}\r\n", asctime_text(game_now(g)))
-        return
-    up = game_now(g) - g.boot_time
-    d, h, m = up // 86400, up // 3600 % 24, up // 60 % 60
-    ch.send("Up since {}: {:d} day{}, {:d}:{:02d}\r\n", asctime_text(g.boot_time), d, "" if d == 1 else "s", h, m)
+class CmdDate(Command):
+    names = (Name("date", "da"),)
+    priority = 10
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        self.ch.send("Current machine time: {}\r\n", asctime_text(game_now(self.g)))
 
 
-@ported("do_last")
-def do_last(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    if not arg:
-        ch.send("For whom do you wish to search?\r\n")
-        return
+class CmdUptime(Command):
+    names = ("uptime",)
+    priority = 10
+    min_admin = ADMLVL_IMMORT
 
-    vict = _new_player_specials(g)
-    if load_char(g, arg, vict) < 0:
-        ch.send("There is no such player.\r\n")
-    elif vict.admlevel > ch.admlevel and ch.admlevel < ADMLVL_IMPL:
-        ch.send("You are not sufficiently godly for that!\r\n")
-    else:
-        logon = vict.time.logon
-        host = nn(vict.player_specials).host
-        ch.send("[{:>5d}] [{:>2d} {} {}] {:<12} : {:<18} : {:<20}\r\n", vict.idnum, vict.total_level(), vict.race_abbreviation(), vict.sensei_abbreviation(), vict.display_name(), host if host else "(NOHOST)", asctime_text(logon) + "\n")  # fmt: skip
-    vict.free()  # refused or not
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        up = game_now(g) - g.boot_time
+        d, h, m = up // 86400, up // 3600 % 24, up // 60 % 60
+        ch.send("Up since {}: {:d} day{}, {:d}:{:02d}\r\n", asctime_text(g.boot_time), d, "" if d == 1 else "s", h, m)
+
+
+class CmdLast(Command):
+    names = ("last",)
+    min_admin = ADMLVL_GOD
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        if not arg:
+            ch.send("For whom do you wish to search?\r\n")
+            return
+
+        vict = _new_player_specials(g)
+        if load_char(g, arg, vict) < 0:
+            ch.send("There is no such player.\r\n")
+        elif vict.admlevel > ch.admlevel and ch.admlevel < ADMLVL_IMPL:
+            ch.send("You are not sufficiently godly for that!\r\n")
+        else:
+            logon = vict.time.logon
+            host = nn(vict.player_specials).host
+            ch.send("[{:>5d}] [{:>2d} {} {}] {:<12} : {:<18} : {:<20}\r\n", vict.idnum, vict.total_level(), vict.race_abbreviation(), vict.sensei_abbreviation(), vict.display_name(), host if host else "(NOHOST)", asctime_text(logon) + "\n")  # fmt: skip
+        vict.free()  # refused or not
 
 
 def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
@@ -1145,112 +1182,121 @@ _SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, Character, str], None] 
 )
 
 
-@ported("do_show")
-def do_show(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    rest = skip_spaces(argument)
+class CmdGame(Command):
+    names = (Name("game", "gam"),)
+    min_position = POS_RESTING
+    min_admin = ADMLVL_IMMORT
 
-    if not rest:
-        ch.send("Game Info options:\r\n")
-        shown = 0
-        for name, level, _ in _SHOW_FIELDS[1:]:
-            if level <= ch.admlevel:
-                shown += 1
-                ch.send("{:<15}{}", name, "\r\n" if not shown % 5 else "")
-        ch.send("\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        rest = skip_spaces(argument)
 
-    field, rest = take_arg(rest)
-    value, _ = take_arg(rest)
+        if not rest:
+            ch.send("Game Info options:\r\n")
+            shown = 0
+            for name, level, _ in _SHOW_FIELDS[1:]:
+                if level <= ch.admlevel:
+                    shown += 1
+                    ch.send("{:<15}{}", name, "\r\n" if not shown % 5 else "")
+            ch.send("\r\n")
+            return
 
-    it = next((f for f in _SHOW_FIELDS if f[0].startswith(field)), None)
-    if it is not None and ch.admlevel < it[1]:
-        ch.send("You are not godly enough for that!\r\n")
-        return
-    if it is None or it[2] is None:
-        ch.send("Sorry, I don't understand that.\r\n")
-        return
-    it[2](g, ch, value)
+        field, rest = take_arg(rest)
+        value, _ = take_arg(rest)
+
+        it = next((f for f in _SHOW_FIELDS if f[0].startswith(field)), None)
+        if it is not None and ch.admlevel < it[1]:
+            ch.send("You are not godly enough for that!\r\n")
+            return
+        if it is None or it[2] is None:
+            ch.send("Sorry, I don't understand that.\r\n")
+            return
+        it[2](g, ch, value)
 
 
 _PLIST_FORMAT = "players [minlev[-maxlev]] [-n name] [-d days] [-h hours] [-m]"
 
 
-@ported("do_plist")
-def do_plist(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    count = 0
-    low, high, low_day, high_day, low_hr, high_hr = 0, 100, 0, 10000, 0, 24
+class CmdPlayers(Command):
+    names = (Name("players", "play"),)
+    min_admin = ADMLVL_IMPL
 
-    name_search = ""
-    rest = skip_spaces(argument)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        count = 0
+        low, high, low_day, high_day, low_hr, high_hr = 0, 100, 0, 10000, 0, 24
 
-    while rest:
-        arg, rest = take_word(rest)
-        rest = skip_spaces(rest)
-        if is_digit(arg[0]):
-            read, low, high = scan_range(arg, low, high)
-            if read == 1:
-                high = low
-        elif arg[0] == "-":
-            mode = arg[1] if len(arg) > 1 else "\0"  # '\0' for a bare "-"
-            if mode == "l":
-                arg, rest = take_word(rest)
-                rest = skip_spaces(rest)
-                _, low, high = scan_range(arg, low, high)
-            elif mode == "n":
-                name_search, rest = take_word(rest)
-                rest = skip_spaces(rest)
-            elif mode == "i":
-                low = 1
-            elif mode == "m":
-                high = 100
-            elif mode == "d":
-                arg, rest = take_word(rest)
-                rest = skip_spaces(rest)
-                read, low_day, high_day = scan_range(arg, low_day, high_day)
+        name_search = ""
+        rest = skip_spaces(argument)
+
+        while rest:
+            arg, rest = take_word(rest)
+            rest = skip_spaces(rest)
+            if is_digit(arg[0]):
+                read, low, high = scan_range(arg, low, high)
                 if read == 1:
-                    high_day = low_day
-            elif mode == "h":
-                arg, rest = take_word(rest)
-                rest = skip_spaces(rest)
-                read, low_hr, high_hr = scan_range(arg, low_hr, high_hr)
-                if read == 1:
-                    high_hr = low_hr
+                    high = low
+            elif arg[0] == "-":
+                mode = arg[1] if len(arg) > 1 else "\0"  # '\0' for a bare "-"
+                if mode == "l":
+                    arg, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                    _, low, high = scan_range(arg, low, high)
+                elif mode == "n":
+                    name_search, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                elif mode == "i":
+                    low = 1
+                elif mode == "m":
+                    high = 100
+                elif mode == "d":
+                    arg, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                    read, low_day, high_day = scan_range(arg, low_day, high_day)
+                    if read == 1:
+                        high_day = low_day
+                elif mode == "h":
+                    arg, rest = take_word(rest)
+                    rest = skip_spaces(rest)
+                    read, low_hr, high_hr = scan_range(arg, low_hr, high_hr)
+                    if read == 1:
+                        high_hr = low_hr
+                else:
+                    ch.send("{}\r\n", _PLIST_FORMAT)
+                    return
             else:
                 ch.send("{}\r\n", _PLIST_FORMAT)
                 return
-        else:
-            ch.send("{}\r\n", _PLIST_FORMAT)
-            return
 
-    buf = str_format("@W[ Id] (Lv) Name         Last@n\r\n{}-----------------------------------------------{}\r\n",
-                     CCCYN(g, ch, C_NRM), CCNRM(g, ch, C_NRM))  # fmt: skip
+        buf = str_format("@W[ Id] (Lv) Name         Last@n\r\n{}-----------------------------------------------{}\r\n",
+                         CCCYN(g, ch, C_NRM), CCNRM(g, ch, C_NRM))  # fmt: skip
 
-    for i in range(g.top_of_p_table + 1):
-        p = g.player_table[i]
-        if PindexFlag.DELETED in p.flags:
-            buf += str_format("[{:>3d}] <DELETED> --Will be removed next boot.\r\n", p.id)
-            continue
+        for i in range(g.top_of_p_table + 1):
+            p = g.player_table[i]
+            if PindexFlag.DELETED in p.flags:
+                buf += str_format("[{:>3d}] <DELETED> --Will be removed next boot.\r\n", p.id)
+                continue
 
-        if p.level < low or p.level > high:
-            continue
+            if p.level < low or p.level > high:
+                continue
 
-        time_away = real_time_passed(game_now(g), p.last)
+            time_away = real_time_passed(game_now(g), p.last)
 
-        if name_search and not str_eq_nocase(name_search, p.name):
-            continue
+            if name_search and not str_eq_nocase(name_search, p.name):
+                continue
 
-        if time_away.day > high_day or time_away.day < low_day:
-            continue
-        if time_away.hours > high_hr or time_away.hours < low_hr:
-            continue
+            if time_away.day > high_day or time_away.day < low_day:
+                continue
+            if time_away.hours > high_hr or time_away.hours < low_hr:
+                continue
 
-        time_str = asctime_text(p.last)
+            time_str = asctime_text(p.last)
 
-        buf += str_format("[{:>3d}] ({:>2d}) {:<12} {}\r\n", p.id, p.level, CAP(p.name), time_str)
-        count += 1
-    buf += str_format("{}-----------------------------------------------{}\r\n{:d} players listed.\r\n",
-                      CCCYN(g, ch, C_NRM), CCNRM(g, ch, C_NRM), count)  # fmt: skip
-    ch.send(buf)
+            buf += str_format("[{:>3d}] ({:>2d}) {:<12} {}\r\n", p.id, p.level, CAP(p.name), time_str)
+            count += 1
+        buf += str_format("{}-----------------------------------------------{}\r\n{:d} players listed.\r\n",
+                          CCCYN(g, ch, C_NRM), CCNRM(g, ch, C_NRM), count)  # fmt: skip
+        ch.send(buf)
 
 
 # Zone Checker Code below
@@ -1321,277 +1367,283 @@ def _unformatted(descs: list[extra_descr_data]) -> bool:
     return any(not until_nul(ext.description).startswith("   ") for ext in descs)
 
 
-@ported("do_zcheck")
-def do_zcheck(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    mob: MobPrototype | None = None
-    found = False  # found is used as a 'send now' flag
-    buf = ""
+class CmdZcheck(Command):
+    names = ("zcheck",)
+    min_admin = ADMLVL_GOD
 
-    zarg, _ = take_arg(argument)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        mob: MobPrototype | None = None
+        found = False  # found is used as a 'send now' flag
+        buf = ""
 
-    zrnum = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else find_zone(g, zone_vnum(parse_int(zarg)))
+        zarg, _ = take_arg(argument)
 
-    if zrnum is None:
-        ch.send("Check what zone ?\r\n")
-        return
-    ch.send("Checking zone {:d}!\r\n", zrnum.number.value)
+        zrnum = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else find_zone(g, zone_vnum(parse_int(zarg)))
 
-    # Check mobs
-    ch.send("Checking Mobs for limits...\r\n")
-    # check mobs first
-    for mvnum in g.mob_prototypes.vnums():
-        if find_zone_by_thing(g, nn(mob_proto_of(g, mvnum)).vnum) is zrnum:  # is mob in this zone?
-            mob = nn(mob_proto_of(g, mvnum))
-            if mob.name == "mob unfinished":
-                found = True
-                buf += "- Alias hasn't been set.\r\n"
+        if zrnum is None:
+            ch.send("Check what zone ?\r\n")
+            return
+        ch.send("Checking zone {:d}!\r\n", zrnum.number.value)
 
-            if mob.short_descr == "the unfinished mob":
-                found = True
-                buf += "- Short description hasn't been set.\r\n"
-
-            if mob.long_descr.startswith("An unfinished mob stands here."):
-                found = True
-                buf += "- Long description hasn't been set.\r\n"
-
-            if mob.description:
-                if mob.description.startswith("It looks unfinished."):
+        # Check mobs
+        ch.send("Checking Mobs for limits...\r\n")
+        # check mobs first
+        for mvnum in g.mob_prototypes.vnums():
+            if find_zone_by_thing(g, nn(mob_proto_of(g, mvnum)).vnum) is zrnum:  # is mob in this zone?
+                mob = nn(mob_proto_of(g, mvnum))
+                if mob.name == "mob unfinished":
                     found = True
-                    buf += "- Description hasn't been set.\r\n"
-                elif not mob.description.startswith("   "):
+                    buf += "- Alias hasn't been set.\r\n"
+
+                if mob.short_descr == "the unfinished mob":
                     found = True
-                    buf += "- Description hasn't been formatted. (/fi)\r\n"
+                    buf += "- Short description hasn't been set.\r\n"
 
-            if mob.total_level() > _MAX_LEVEL_ALLOWED:
-                found = True
-                buf += str_format("- Is level {:d} (limit: 1-{:d})\r\n", mob.total_level(), _MAX_LEVEL_ALLOWED)
+                if mob.long_descr.startswith("An unfinished mob stands here."):
+                    found = True
+                    buf += "- Long description hasn't been set.\r\n"
 
-            # avg. dam per round of combat
-            avg_dam = (mob.mob_specials.damsizedice / 2.0) * mob.mob_specials.damnodice
-            if avg_dam > _MAX_MOB_DAM_ALLOWED:
-                found = True
-                buf += str_format(
-                    "- average damage of {:>4.1f} is too high (limit: {:d})\r\n", avg_dam, _MAX_MOB_DAM_ALLOWED
-                )
+                if mob.description:
+                    if mob.description.startswith("It looks unfinished."):
+                        found = True
+                        buf += "- Description hasn't been set.\r\n"
+                    elif not mob.description.startswith("   "):
+                        found = True
+                        buf += "- Description hasn't been formatted. (/fi)\r\n"
 
-            if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
-                found = True
-                buf += str_format(
-                    "- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(g, ch, C_NRM), CCNRM(g, ch, C_NRM)
-                )
+                if mob.total_level() > _MAX_LEVEL_ALLOWED:
+                    found = True
+                    buf += str_format("- Is level {:d} (limit: 1-{:d})\r\n", mob.total_level(), _MAX_LEVEL_ALLOWED)
 
-            # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
-            if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
-                found = True
-                buf += "- Both aggresive and agressive to align.\r\n"
-
-            if mob.gold > _max_gold_allowed(mob):
-                found = True
-                buf += str_format("- Set to {:d} Gold (limit : {:d}).\r\n", mob.gold, _max_gold_allowed(mob))
-
-            if mob.exp > _max_exp_allowed(mob):
-                found = True
-                buf += str_format("- Has {:d} experience (limit: {:d})\r\n", mob.exp, _max_exp_allowed(mob))
-            # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their
-            # numbers or-ed as bits, 9 | 22 | 12 is 31
-            if has_flag(mob, AffFlag.TAMED):
-                found = True
-                buf += str_format("- Has illegal affection bits set ({} {} {})\r\n",
-                                  "GROUP" if has_flag(mob, AffFlag.GROUP) else "",
-                                  "CHARM" if has_flag(mob, AffFlag.CHARM) else "",
-                                  "POISON" if has_flag(mob, AffFlag.POISON) else "")  # fmt: skip
-
-            if has_flag(mob, MobFlag.SPEC):
-                found = True
-                buf += "- SPEC flag needs to be removed.\r\n"
-
-            # ADDITIONAL MOB CHECKS HERE
-            if found:
-                ch.send("{}[{:>5d}]{} {:<30}: {}\r\n{}", CCCYN(g, ch, C_NRM), raw_or_none(mob.mob_vnum()), CCYEL(g, ch, C_NRM), mob.display_name(), CCNRM(g, ch, C_NRM), buf)  # fmt: skip
-            buf = ""
-            found = False
-
-    # Check objects
-    ch.send("\r\nChecking Objects for limits...\r\n")
-    for ovnum in g.object_prototypes.vnums():
-        if find_zone_by_thing(g, nn(obj_proto_of(g, ovnum)).vnum) is zrnum:  # is object in this zone?
-            obj = nn(obj_proto_of(g, ovnum))
-            t = obj.type_flag
-            if t == ITEM_MONEY:
-                value = obj.value[(1)]
-                if value > _max_gold_allowed(nn(mob)):  # quirk: the last mob checked's limit (none crashes the C++)
+                # avg. dam per round of combat
+                avg_dam = (mob.mob_specials.damsizedice / 2.0) * mob.mob_specials.damnodice
+                if avg_dam > _MAX_MOB_DAM_ALLOWED:
                     found = True
                     buf += str_format(
-                        "- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(mob))
+                        "- average damage of {:>4.1f} is too high (limit: {:d})\r\n", avg_dam, _MAX_MOB_DAM_ALLOWED
                     )
-            elif t == ITEM_WEAPON:
-                if obj.value[(3)] >= NUM_ATTACK_TYPES:
-                    found = True
-                    buf += str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)])
 
-                if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
-                    found = True
-                    buf += str_format("- Damroll is {:>2.1f} (limit {:d})\r\n", _obj_avg_dam(obj), _MAX_DAM_ALLOWED)
-            elif t == ITEM_ARMOR:
-                ac = obj.value[(0)]
-                for j in range(_TOTAL_WEAR_CHECKS):
-                    bit, ac_allowed, message = _ZARMOR[j]
-                    if has_flag(obj, bit) and ac > ac_allowed:
-                        found = True
-                        buf += str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed)
-
-            if not has_flag(obj, WearFlag.TAKE):
-                if obj.cost or (obj.weight and obj.type_flag != ITEM_FOUNTAIN) or obj.cost_per_day:
-                    found = True
-                    buf += str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
-                                      obj.cost, obj.weight, obj.cost_per_day)  # fmt: skip
-            else:
-                if obj.cost == 0:
-                    found = True
-                    buf += "- has 0 cost (min. 1).\r\n"
-
-                if obj.weight == 0:
-                    found = True
-                    buf += "- has 0 weight (min. 1).\r\n"
-
-                if obj.weight > _MAX_OBJ_WEIGHT:
-                    found = True
-                    buf += str_format("  Weight is too high: {:d} (limit  {:d}).\r\n", obj.weight, _MAX_OBJ_WEIGHT)
-
-                if obj.cost > _MAX_OBJ_COST:
-                    found = True
-                    buf += str_format("- has {:d} cost (max {:d}).\r\n", obj.cost, _MAX_OBJ_COST)
-
-            if obj.level > ADMLVL_IMMORT - 1:
-                found = True
-                buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, ADMLVL_IMMORT - 1)
-
-            if obj.action_description and obj.type_flag not in (ITEM_STAFF, ITEM_WAND, ITEM_SCROLL, ITEM_NOTE):
-                found = True
-                buf += "- has action_description set, but is inappropriate type.\r\n"
-
-            # first check for over-all affections
-            affs = sum(1 for j in range(MAX_OBJ_AFFECT) if obj.affected[j].modifier)
-
-            if affs > _MAX_AFFECTS_ALLOWED:
-                found = True
-                buf += str_format("- has {:d} affects (limit {:d}).\r\n", affs, _MAX_AFFECTS_ALLOWED)
-
-            # check for out of range affections.
-            for j in range(MAX_OBJ_AFFECT):
-                aff = obj.affected[j]
-                min_aff, max_aff, message = _ZAFFS[aff.location]
-                if max_aff != -99 and (
-                    aff.modifier > max_aff or aff.modifier < min_aff or min_aff == max_aff
-                ):  # only care if a range is set
+                if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
                     found = True
                     buf += str_format(
-                        "- apply to {} is {:d} (limit {:d} - {:d}).\r\n", message, aff.modifier, min_aff, max_aff
+                        "- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(g, ch, C_NRM), CCNRM(g, ch, C_NRM)
                     )
 
-            # special handling of +hit and +dam because of +hit_n_dam
-            todam = 0
-            tohit = 0
-            for j in range(MAX_OBJ_AFFECT):
-                if obj.affected[j].location == APPLY_DAMAGE:
-                    todam += obj.affected[j].modifier
-            if abs(todam) > _MAX_APPLY_DAMAGE_MOD_TOTAL:
-                found = True
-                buf += str_format(
-                    "- total damage mod {:d} out of range (limit +/-{:d}.\r\n", todam, _MAX_APPLY_DAMAGE_MOD_TOTAL
-                )
-            if abs(tohit) > _MAX_APPLY_ACCURCY_MOD_TOTAL:
-                found = True
-                buf += str_format(
-                    "- total accurcy mod {:d} out of range (limit +/-{:d}).\r\n", tohit, _MAX_APPLY_ACCURCY_MOD_TOTAL
-                )
+                # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
+                if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
+                    found = True
+                    buf += "- Both aggresive and agressive to align.\r\n"
 
-            if _unformatted(obj.ex_description):
-                found = True
-                buf += "- has unformatted extra description\r\n"
-            # ADDITIONAL OBJ CHECKS HERE
-            if found:
-                ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(g, obj)), obj.short_description, buf)
-            buf = ""
-            found = False
+                if mob.gold > _max_gold_allowed(mob):
+                    found = True
+                    buf += str_format("- Set to {:d} Gold (limit : {:d}).\r\n", mob.gold, _max_gold_allowed(mob))
 
-    # Check rooms
-    ch.send("\r\nChecking Rooms for limits...\r\n")
-    for i in g.rooms.vnums():
-        if room_get_zone(g, i) is zrnum:
-            for j in range(NUM_OF_DIRS):
-                # check for exit, but ignore off limits if you're in an offlimit zone
-                ex = room_get_dir_option(g, i, j)
-                if ex is None:
-                    continue
-                exroom = ex.to_room
-                if exroom is None:
-                    continue
-                if room_get_zone(g, exroom) is zrnum:
-                    continue
-                if room_get_zone(g, exroom) is room_get_zone(g, i):
-                    continue
+                if mob.exp > _max_exp_allowed(mob):
+                    found = True
+                    buf += str_format("- Has {:d} experience (limit: {:d})\r\n", mob.exp, _max_exp_allowed(mob))
+                # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their
+                # numbers or-ed as bits, 9 | 22 | 12 is 31
+                if has_flag(mob, AffFlag.TAMED):
+                    found = True
+                    buf += str_format("- Has illegal affection bits set ({} {} {})\r\n",
+                                      "GROUP" if has_flag(mob, AffFlag.GROUP) else "",
+                                      "CHARM" if has_flag(mob, AffFlag.CHARM) else "",
+                                      "POISON" if has_flag(mob, AffFlag.POISON) else "")  # fmt: skip
 
-                k = 0
-                while _OFFLIMIT_ZONES[k] != -1:
-                    if room_get_zone(g, exroom) is find_zone(g, zone_vnum(_OFFLIMIT_ZONES[k])):
-                        found = True
-                        buf += str_format(
-                            "- Exit {} cannot connect to {:d} (zone off limits).\r\n", dirs[j], raw_or_none(exroom)
-                        )
-                    k += 1
+                if has_flag(mob, MobFlag.SPEC):
+                    found = True
+                    buf += "- SPEC flag needs to be removed.\r\n"
 
-            # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they
-            # were bits, and 11 | 12 | 13 | 14 | 15 is 15
-            if has_flag(room_of(g, i), RoomFlag.BFS_MARK):
-                buf += str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
-                                  "ATRIUM" if has_flag(room_of(g, i), RoomFlag.ATRIUM) else "",
-                                  "HOUSE" if has_flag(room_of(g, i), RoomFlag.HOUSE) else "",
-                                  "HCRSH" if has_flag(room_of(g, i), RoomFlag.HOUSE_CRASH) else "",
-                                  "OLC" if has_flag(room_of(g, i), RoomFlag.OLC) else "",
-                                  "*" if has_flag(room_of(g, i), RoomFlag.BFS_MARK) else "")  # fmt: skip
-
-            rm = nn(room_of(g, i))
-            description = rm.description
-            if len(description) < _MIN_ROOM_DESC_LENGTH:
-                found = True
-                buf += str_format("- Room description is too short. ({:>4} of min. {:d} characters).\r\n",
-                                  printf_digits(len(description), 4), _MIN_ROOM_DESC_LENGTH)  # fmt: skip
-
-            if not description.startswith("   "):
-                found = True
-                buf += "- Room description not formatted with indent (/fi in the editor).\r\n"
-
-            # the length of the first line
-            first_end = min(
-                (p for p in (description.find("\r"), description.find("\n")) if p != -1), default=len(description)
-            )
-            if first_end > _MAX_COLOUMN_WIDTH:
-                found = True
-                buf += str_format(
-                    "- Room description not wrapped at {:d} chars (/fi in the editor).\r\n", _MAX_COLOUMN_WIDTH
-                )
-
-            if _unformatted(rm.ex_description):
-                found = True
-                buf += "- has unformatted extra description\r\n"
-
-            if found:
-                ch.send("[{:>5d}] {:<30}: \r\n{}", i.value, rm.name or "An unnamed room", buf)
+                # ADDITIONAL MOB CHECKS HERE
+                if found:
+                    ch.send("{}[{:>5d}]{} {:<30}: {}\r\n{}", CCCYN(g, ch, C_NRM), raw_or_none(mob.mob_vnum()), CCYEL(g, ch, C_NRM), mob.display_name(), CCNRM(g, ch, C_NRM), buf)  # fmt: skip
                 buf = ""
                 found = False
 
-    m = 0
-    l = 0  # noqa: E741 - the C++'s name
-    for i in g.rooms.vnums():
-        if room_get_zone(g, i) is zrnum:
-            m += 1
-            k = sum(1 for j in range(NUM_OF_DIRS) if room_get_dir_option(g, i, j) is None)
+        # Check objects
+        ch.send("\r\nChecking Objects for limits...\r\n")
+        for ovnum in g.object_prototypes.vnums():
+            if find_zone_by_thing(g, nn(obj_proto_of(g, ovnum)).vnum) is zrnum:  # is object in this zone?
+                obj = nn(obj_proto_of(g, ovnum))
+                t = obj.type_flag
+                if t == ITEM_MONEY:
+                    value = obj.value[(1)]
+                    if value > _max_gold_allowed(nn(mob)):  # quirk: the last mob checked's limit (none crashes the C++)
+                        found = True
+                        buf += str_format(
+                            "- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(mob))
+                        )
+                elif t == ITEM_WEAPON:
+                    if obj.value[(3)] >= NUM_ATTACK_TYPES:
+                        found = True
+                        buf += str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)])
 
-            if k == NUM_OF_DIRS:
-                l += 1  # noqa: E741
-    if l * 3 > m:
-        ch.send("More than 1/3 of the rooms are not linked.\r\n")
+                    if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
+                        found = True
+                        buf += str_format("- Damroll is {:>2.1f} (limit {:d})\r\n", _obj_avg_dam(obj), _MAX_DAM_ALLOWED)
+                elif t == ITEM_ARMOR:
+                    ac = obj.value[(0)]
+                    for j in range(_TOTAL_WEAR_CHECKS):
+                        bit, ac_allowed, message = _ZARMOR[j]
+                        if has_flag(obj, bit) and ac > ac_allowed:
+                            found = True
+                            buf += str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed)
+
+                if not has_flag(obj, WearFlag.TAKE):
+                    if obj.cost or (obj.weight and obj.type_flag != ITEM_FOUNTAIN) or obj.cost_per_day:
+                        found = True
+                        buf += str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
+                                          obj.cost, obj.weight, obj.cost_per_day)  # fmt: skip
+                else:
+                    if obj.cost == 0:
+                        found = True
+                        buf += "- has 0 cost (min. 1).\r\n"
+
+                    if obj.weight == 0:
+                        found = True
+                        buf += "- has 0 weight (min. 1).\r\n"
+
+                    if obj.weight > _MAX_OBJ_WEIGHT:
+                        found = True
+                        buf += str_format("  Weight is too high: {:d} (limit  {:d}).\r\n", obj.weight, _MAX_OBJ_WEIGHT)
+
+                    if obj.cost > _MAX_OBJ_COST:
+                        found = True
+                        buf += str_format("- has {:d} cost (max {:d}).\r\n", obj.cost, _MAX_OBJ_COST)
+
+                if obj.level > ADMLVL_IMMORT - 1:
+                    found = True
+                    buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, ADMLVL_IMMORT - 1)
+
+                if obj.action_description and obj.type_flag not in (ITEM_STAFF, ITEM_WAND, ITEM_SCROLL, ITEM_NOTE):
+                    found = True
+                    buf += "- has action_description set, but is inappropriate type.\r\n"
+
+                # first check for over-all affections
+                affs = sum(1 for j in range(MAX_OBJ_AFFECT) if obj.affected[j].modifier)
+
+                if affs > _MAX_AFFECTS_ALLOWED:
+                    found = True
+                    buf += str_format("- has {:d} affects (limit {:d}).\r\n", affs, _MAX_AFFECTS_ALLOWED)
+
+                # check for out of range affections.
+                for j in range(MAX_OBJ_AFFECT):
+                    aff = obj.affected[j]
+                    min_aff, max_aff, message = _ZAFFS[aff.location]
+                    if max_aff != -99 and (
+                        aff.modifier > max_aff or aff.modifier < min_aff or min_aff == max_aff
+                    ):  # only care if a range is set
+                        found = True
+                        buf += str_format(
+                            "- apply to {} is {:d} (limit {:d} - {:d}).\r\n", message, aff.modifier, min_aff, max_aff
+                        )
+
+                # special handling of +hit and +dam because of +hit_n_dam
+                todam = 0
+                tohit = 0
+                for j in range(MAX_OBJ_AFFECT):
+                    if obj.affected[j].location == APPLY_DAMAGE:
+                        todam += obj.affected[j].modifier
+                if abs(todam) > _MAX_APPLY_DAMAGE_MOD_TOTAL:
+                    found = True
+                    buf += str_format(
+                        "- total damage mod {:d} out of range (limit +/-{:d}.\r\n", todam, _MAX_APPLY_DAMAGE_MOD_TOTAL
+                    )
+                if abs(tohit) > _MAX_APPLY_ACCURCY_MOD_TOTAL:
+                    found = True
+                    buf += str_format(
+                        "- total accurcy mod {:d} out of range (limit +/-{:d}).\r\n",
+                        tohit,
+                        _MAX_APPLY_ACCURCY_MOD_TOTAL,
+                    )
+
+                if _unformatted(obj.ex_description):
+                    found = True
+                    buf += "- has unformatted extra description\r\n"
+                # ADDITIONAL OBJ CHECKS HERE
+                if found:
+                    ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(g, obj)), obj.short_description, buf)
+                buf = ""
+                found = False
+
+        # Check rooms
+        ch.send("\r\nChecking Rooms for limits...\r\n")
+        for i in g.rooms.vnums():
+            if room_get_zone(g, i) is zrnum:
+                for j in range(NUM_OF_DIRS):
+                    # check for exit, but ignore off limits if you're in an offlimit zone
+                    ex = room_get_dir_option(g, i, j)
+                    if ex is None:
+                        continue
+                    exroom = ex.to_room
+                    if exroom is None:
+                        continue
+                    if room_get_zone(g, exroom) is zrnum:
+                        continue
+                    if room_get_zone(g, exroom) is room_get_zone(g, i):
+                        continue
+
+                    k = 0
+                    while _OFFLIMIT_ZONES[k] != -1:
+                        if room_get_zone(g, exroom) is find_zone(g, zone_vnum(_OFFLIMIT_ZONES[k])):
+                            found = True
+                            buf += str_format(
+                                "- Exit {} cannot connect to {:d} (zone off limits).\r\n", dirs[j], raw_or_none(exroom)
+                            )
+                        k += 1
+
+                # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they
+                # were bits, and 11 | 12 | 13 | 14 | 15 is 15
+                if has_flag(room_of(g, i), RoomFlag.BFS_MARK):
+                    buf += str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
+                                      "ATRIUM" if has_flag(room_of(g, i), RoomFlag.ATRIUM) else "",
+                                      "HOUSE" if has_flag(room_of(g, i), RoomFlag.HOUSE) else "",
+                                      "HCRSH" if has_flag(room_of(g, i), RoomFlag.HOUSE_CRASH) else "",
+                                      "OLC" if has_flag(room_of(g, i), RoomFlag.OLC) else "",
+                                      "*" if has_flag(room_of(g, i), RoomFlag.BFS_MARK) else "")  # fmt: skip
+
+                rm = nn(room_of(g, i))
+                description = rm.description
+                if len(description) < _MIN_ROOM_DESC_LENGTH:
+                    found = True
+                    buf += str_format("- Room description is too short. ({:>4} of min. {:d} characters).\r\n",
+                                      printf_digits(len(description), 4), _MIN_ROOM_DESC_LENGTH)  # fmt: skip
+
+                if not description.startswith("   "):
+                    found = True
+                    buf += "- Room description not formatted with indent (/fi in the editor).\r\n"
+
+                # the length of the first line
+                first_end = min(
+                    (p for p in (description.find("\r"), description.find("\n")) if p != -1), default=len(description)
+                )
+                if first_end > _MAX_COLOUMN_WIDTH:
+                    found = True
+                    buf += str_format(
+                        "- Room description not wrapped at {:d} chars (/fi in the editor).\r\n", _MAX_COLOUMN_WIDTH
+                    )
+
+                if _unformatted(rm.ex_description):
+                    found = True
+                    buf += "- has unformatted extra description\r\n"
+
+                if found:
+                    ch.send("[{:>5d}] {:<30}: \r\n{}", i.value, rm.name or "An unnamed room", buf)
+                    buf = ""
+                    found = False
+
+        m = 0
+        l = 0  # noqa: E741 - the C++'s name
+        for i in g.rooms.vnums():
+            if room_get_zone(g, i) is zrnum:
+                m += 1
+                k = sum(1 for j in range(NUM_OF_DIRS) if room_get_dir_option(g, i, j) is None)
+
+                if k == NUM_OF_DIRS:
+                    l += 1  # noqa: E741
+        if l * 3 > m:
+            ch.send("More than 1/3 of the rooms are not linked.\r\n")
 
 
 def _mob_checkload(g: GameWorld, ch: Character, mvnum: mob_vnum) -> None:
@@ -1749,67 +1801,87 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
         ch.send("This trigger is not attached to anything.\r\n")
 
 
-@ported("do_checkloadstatus")
-def do_checkloadstatus(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    kind, rest = take_arg(argument)
-    number, _ = take_arg(rest)
+class CmdCheckload(Command):
+    names = (Name("checkload", "checkl"),)
+    min_admin = ADMLVL_GOD
 
-    if not kind or not number or not is_digit(number[0]):
-        ch.send("Checkload <M | O | T> <vnum>\r\n")
-        return
-    c = lower(kind[0])
-    if c == "m":
-        _mob_checkload(g, ch, mob_vnum(parse_int(number)))
-    elif c == "o":
-        _obj_checkload(g, ch, obj_vnum(parse_int(number)))
-    elif c == "t":
-        _trg_checkload(g, ch, trig_vnum(parse_int(number)))
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        kind, rest = take_arg(argument)
+        number, _ = take_arg(rest)
+
+        if not kind or not number or not is_digit(number[0]):
+            ch.send("Checkload <M | O | T> <vnum>\r\n")
+            return
+        c = lower(kind[0])
+        if c == "m":
+            _mob_checkload(g, ch, mob_vnum(parse_int(number)))
+        elif c == "o":
+            _obj_checkload(g, ch, obj_vnum(parse_int(number)))
+        elif c == "t":
+            _trg_checkload(g, ch, trig_vnum(parse_int(number)))
 
 
 # Zone Checker code above
 
 
-@ported("do_findkey")
-def do_findkey(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+class CmdFindkey(Command):
     """finds where the key to a door loads to using do_checkloadstatus()"""
-    arg, _ = take_word(argument)  # not take_arg(): "in" is a valid direction
 
-    if not arg:
-        ch.send("Format: findkey <dir>\r\n")
-    elif (dir_ := search_block(arg, dirs, False)) >= 0 or (dir_ := search_block(arg, abbr_dirs, False)) >= 0:
-        ex = ch.exit(dir_)
-        if ex is None:
-            ch.send("There's no exit in that direction!\r\n")
-        elif (key := ex.key) is None or key == obj_vnum(0):
-            ch.send("There's no key for that exit.\r\n")
+    names = (Name("findkey", "findk"),)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        ch, argument = self.ch, self.args
+        arg, _ = take_word(argument)  # not take_arg(): "in" is a valid direction
+
+        if not arg:
+            ch.send("Format: findkey <dir>\r\n")
+        elif (dir_ := search_block(arg, dirs, False)) >= 0 or (dir_ := search_block(arg, abbr_dirs, False)) >= 0:
+            ex = ch.exit(dir_)
+            if ex is None:
+                ch.send("There's no exit in that direction!\r\n")
+            elif (key := ex.key) is None or key == obj_vnum(0):
+                ch.send("There's no key for that exit.\r\n")
+            else:
+                buf = str_format("obj {:d}", key.value)
+                CmdCheckload.run(ch, buf)
         else:
-            buf = str_format("obj {:d}", key.value)
-            do_checkloadstatus(g, ch, buf, None, 0)
-    else:
-        ch.send("What direction is that?!?\r\n")
+            ch.send("What direction is that?!?\r\n")
 
 
-@ported("do_spells")
-def do_spells(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    ch.send("The following spells are in the game:\r\n")
+class CmdSpells(Command):
+    names = (Name("spells", "spel"),)
+    min_position = POS_RESTING
+    min_admin = ADMLVL_IMMORT
 
-    qend = 0
-    for i in range(MAX_SPELLS):
-        if label_of(i) == UNUSED_LABEL:  # This is valid.
-            continue
-        ch.send("{:>18}", label_of(i))
-        if qend % 4 == 3:
+    def execute(self) -> None:
+        ch = self.ch
+        ch.send("The following spells are in the game:\r\n")
+
+        qend = 0
+        for i in range(MAX_SPELLS):
+            if label_of(i) == UNUSED_LABEL:  # This is valid.
+                continue
+            ch.send("{:>18}", label_of(i))
+            if qend % 4 == 3:
+                ch.send("\r\n")
+            qend += 1
+        if qend % 4 != 0:
             ch.send("\r\n")
-        qend += 1
-    if qend % 4 != 0:
-        ch.send("\r\n")
 
 
-@ported("do_audit")
-def do_audit(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    def report(problem: str) -> None:
-        ch.send("{}\r\n", problem)
+class CmdAudit(Command):
+    names = ("audit",)
+    min_admin = ADMLVL_GOD
 
-    problems = world_audit(g, report)
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
 
-    ch.send("World audit: {:d} problem{} found.\r\n", problems, "" if problems == 1 else "s")
+        def report(problem: str) -> None:
+            ch.send("{}\r\n", problem)
+
+        problems = world_audit(g, report)
+
+        ch.send("World audit: {:d} problem{} found.\r\n", problems, "" if problems == 1 else "s")

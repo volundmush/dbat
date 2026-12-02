@@ -7,7 +7,7 @@ from __future__ import annotations
 import contextlib
 import os
 
-from dbat.commands.base import Entry, Match, all_commands
+from dbat.commands.base import Entry, all_commands
 from dbat.commands.legacy import disable_key, old_subcmd
 from dbat.commands.table import CommandTable
 from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
@@ -67,7 +67,7 @@ def check_disabled(g: GameWorld, command: Entry) -> bool:
     return False
 
 
-def do_disable(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
     if ch.is_npc():
         ch.send("Monsters can't disable commands, silly.\r\n")
         return

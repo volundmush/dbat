@@ -39,7 +39,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
-from dbat.db.players.aliases import write_aliases
+from dbat.db.players.aliases import do_alias, write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
@@ -696,3 +696,10 @@ class CmdFile(Command):
                 buf += str_format("{}\r\n", again.line)
             again.next()
         ch.send(buf)
+
+
+class CmdAlias(Command):
+    names = (Name("alias", "ali"),)
+
+    def execute(self) -> None:
+        do_alias(self.g, self.ch, self.args)

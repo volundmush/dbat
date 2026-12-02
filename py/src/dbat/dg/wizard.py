@@ -7,7 +7,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from dbat.commands.base import Match
 from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, MobTrig, ObjTrig, WldTrig
 from dbat.entities import Character, Object, Room
 from dbat.structs import GameWorld, script_data
@@ -97,7 +96,7 @@ def _room_ids(g: GameWorld, ch: Character) -> list[int]:
     return room.contents.ids() if room is not None else []
 
 
-def do_attach(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_attach(g: GameWorld, ch: Character, argument: str) -> None:
     from dbat.commands.wizard.world import find_target_room
     from dbat.consts import FindFlag
     from dbat.olc.genolc import can_edit_zone
@@ -179,7 +178,7 @@ def do_attach(g: GameWorld, ch: Character, argument: str, cmd: Match | None, sub
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
 
 
-def do_detach(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_detach(g: GameWorld, ch: Character, argument: str) -> None:
     from dbat.consts import FindFlag
     from dbat.olc.genolc import can_edit_zone
     from dbat.olc.genzon import find_zone_by_thing
@@ -461,7 +460,7 @@ def _instances_text(g: GameWorld, rnum: TriggerPrototype) -> str:
     return str_format("Live instances: {:d}\r\n", found) + out
 
 
-def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_vdelete(g: GameWorld, ch: Character, argument: str) -> None:
     """named vdelete so people didn't think it was to delete rooms"""
     var, rest = take_arg(argument)
     uid_s, rest = take_arg(rest)
@@ -498,7 +497,7 @@ def do_vdelete(g: GameWorld, ch: Character, argument: str, cmd: Match | None, su
     ch.send("Deleted.\r\n")
 
 
-def do_tstat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_tstat(g: GameWorld, ch: Character, argument: str) -> None:
     s, _ = take_word(argument)
     if s:
         rnum = g.trigger_prototypes.find(trig_vnum(parse_int(s)))
@@ -511,7 +510,7 @@ def do_tstat(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subc
         ch.send("Usage: tstat <vnum>\r\n")
 
 
-def do_tcheck(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_tcheck(g: GameWorld, ch: Character, argument: str) -> None:
     """tcheck: the triggers whose scripts do not compile, and so never run; or with a vnum, all of one's errors"""
     arg, _ = take_word(argument)
 

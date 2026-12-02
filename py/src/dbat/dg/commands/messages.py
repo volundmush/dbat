@@ -5,8 +5,6 @@ one command each."""
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
-from dbat.commands.command import ported
 from dbat.consts import NUM_OF_DIRS, act_to
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
@@ -116,8 +114,7 @@ def recho(r: AnyRunner, argument: str) -> None:
 # ---- a mob's --------------------------------------------------------------------------------------------------------
 
 
-@ported("do_mecho")
-def do_mecho(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_mecho(g: GameWorld, ch: Character, argument: str) -> None:
     """The message to the room at large."""
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -127,8 +124,7 @@ def do_mecho(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subc
     write_with_names(g, skip_spaces(argument), ch, act_to.room)
 
 
-@ported("do_masound")
-def do_masound(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_masound(g: GameWorld, ch: Character, argument: str) -> None:
     """The message to all the rooms around the mob."""
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -161,8 +157,7 @@ def _named(g: GameWorld, ch: Character, argument: str, command: str) -> tuple[Ch
     return victim, msg
 
 
-@ported("do_msend")
-def do_msend(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_msend(g: GameWorld, ch: Character, argument: str) -> None:
     """The message to the victim only."""
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -171,8 +166,7 @@ def do_msend(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subc
         write_with_names(g, msg, victim, act_to.actor)
 
 
-@ported("do_mechoaround")
-def do_mechoaround(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_mechoaround(g: GameWorld, ch: Character, argument: str) -> None:
     """The message to everyone in the room other than the mob and victim."""
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -181,13 +175,11 @@ def do_mechoaround(g: GameWorld, ch: Character, argument: str, cmd: Match | None
         echo_around(g, msg, victim)
 
 
-@ported("do_mzoneecho")
-def do_mzoneecho(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_mzoneecho(g: GameWorld, ch: Character, argument: str) -> None:
     if mob_cmd_allowed(g, ch, True):
         zoneecho(MobRunner(ch), argument)
 
 
-@ported("do_mrecho")
-def do_mrecho(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_mrecho(g: GameWorld, ch: Character, argument: str) -> None:
     if mob_cmd_allowed(g, ch, False):
         recho(MobRunner(ch), argument)

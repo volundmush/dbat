@@ -5,21 +5,12 @@ slist, glist, zlist), links, and print_zone(), which stat and show use too."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    LOG_BRF,
     NUM_OF_DIRS,
     OBJ_TRIGGER,
-    SCMD_OASIS_GLIST,
-    SCMD_OASIS_MLIST,
-    SCMD_OASIS_OLIST,
-    SCMD_OASIS_RLIST,
-    SCMD_OASIS_SLIST,
-    SCMD_OASIS_TLIST,
-    SCMD_OASIS_ZLIST,
     WLD_TRIGGER,
     dirs,
     item_types,
@@ -35,11 +26,21 @@ from dbat.systems.shop import count_shops
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import printf_width
-from dbat.util.log import mudlog
 from dbat.util.stringutils import count_color_chars, is_number, parse_int, until_nul
 from dbat.vnum import raw_or_none, vnum, vnum_range, zone_vnum
 
-__all__ = ["do_oasis_links", "do_oasis_list", "print_zone"]
+__all__ = [
+    "do_oasis_links",
+    "do_oasis_list",
+    "do_oasis_zlist",
+    "list_guilds_in",
+    "list_mobiles",
+    "list_objects",
+    "list_rooms",
+    "list_shops",
+    "list_triggers",
+    "print_zone",
+]
 
 
 def print_zone(g: GameWorld, ch: Character, vnum: zone_vnum) -> None:
@@ -78,16 +79,20 @@ class _listing:
         return self.bottom() <= n <= self.top()
 
 
-def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_oasis_zlist(g: GameWorld, ch: Character, argument: str) -> None:
+    number, _ = take_arg(argument)
+    if number and is_number(number):
+        print_zone(g, ch, zone_vnum(parse_int(number)))
+    else:
+        list_zones(g, ch)
+
+
+def do_oasis_list(
+    g: GameWorld, ch: Character, argument: str, list_: Callable[[GameWorld, Character, _listing], None]
+) -> None:
+    """Lists, with list_, what's in the zone or range of vnums argument names (the zone ch is in, if none)."""
     smin, rest = take_arg(argument)
     smax, rest = take_arg(rest)
-
-    if subcmd == SCMD_OASIS_ZLIST:  # special case
-        if smin and is_number(smin):
-            print_zone(g, ch, zone_vnum(parse_int(smin)))
-        else:
-            _list_zones(g, ch)
-        return
 
     range_ = _listing()
     if not smin or smin[0] == ".":
@@ -107,23 +112,10 @@ def do_oasis_list(g: GameWorld, ch: Character, argument: str, cmd: Match | None,
             ch.send("List from {:d} to {:d} - Aren't we funny today!\r\n", range_.asked_min, range_.asked_max)
             return
 
-    lists = {
-        SCMD_OASIS_RLIST: _list_rooms,
-        SCMD_OASIS_OLIST: _list_objects,
-        SCMD_OASIS_MLIST: _list_mobiles,
-        SCMD_OASIS_TLIST: _list_triggers,
-        SCMD_OASIS_SLIST: _list_shops,
-        SCMD_OASIS_GLIST: _list_guilds_in,
-    }
-    list_ = lists.get(subcmd)
-    if list_ is None:
-        ch.send("You can't list that!\r\n")
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "SYSERR: do_oasis_list: Unknown list option: {:d}", subcmd)
-        return
     list_(g, ch, range_)
 
 
-def do_oasis_links(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_oasis_links(g: GameWorld, ch: Character, argument: str) -> None:
     arg, _ = take_arg(argument)
 
     if arg == "." or not arg:
@@ -151,7 +143,7 @@ def do_oasis_links(g: GameWorld, ch: Character, argument: str, cmd: Match | None
                     ch.send("{:>3d} {:<30} at {:>5d} ({:<5}) ---> {:>5d}\r\n", other.number, other.name, nr, dirs[j], raw_or_none(to_room))  # fmt: skip
 
 
-def _list_rooms(g: GameWorld, ch: Character, range_: _listing) -> None:
+def list_rooms(g: GameWorld, ch: Character, range_: _listing) -> None:
     ch.send(
         "@nIndex VNum    Room Name                                Exits\r\n----- ------- ---------------------------------------- -----@n\r\n"
     )
@@ -173,7 +165,7 @@ def _list_rooms(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch.send("No rooms found for zone/range specified.\r\n")
 
 
-def _list_mobiles(g: GameWorld, ch: Character, range_: _listing) -> None:
+def list_mobiles(g: GameWorld, ch: Character, range_: _listing) -> None:
     ch.send(
         "@nIndex VNum    Mobile Name                    Race      Class     Level\r\n----- ------- -------------------------      --------- --------- -----\r\n"
     )
@@ -190,7 +182,7 @@ def _list_mobiles(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch.send("None found.\r\n")
 
 
-def _list_objects(g: GameWorld, ch: Character, range_: _listing) -> None:
+def list_objects(g: GameWorld, ch: Character, range_: _listing) -> None:
     ch.send(
         "@nIndex VNum    Object Name                                  Object Type\r\n----- ------- -------------------------------------------- ----------------\r\n"
     )
@@ -207,7 +199,7 @@ def _list_objects(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch.send("None found.\r\n")
 
 
-def _list_shops(g: GameWorld, ch: Character, range_: _listing) -> None:
+def list_shops(g: GameWorld, ch: Character, range_: _listing) -> None:
     ch.send("Index VNum    Shop Room(s)\r\n----- ------- ---------------------------------------------\r\n")
     counter = 0
     for shop in g.shops.all():
@@ -225,7 +217,7 @@ def _list_shops(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch.send("None found.\r\n")
 
 
-def _list_zones(g: GameWorld, ch: Character) -> None:
+def list_zones(g: GameWorld, ch: Character) -> None:
     """Every zone in the world (sort of like 'show zones')."""
     ch.send(
         "VNum  Zone Name                      Builder(s)\r\n----- ------------------------------ --------------------------------------\r\n"
@@ -234,7 +226,7 @@ def _list_zones(g: GameWorld, ch: Character) -> None:
         ch.send("[@g{:>3d}@n] @c{} @y{:<1}@n\r\n", zone.number, printf_width(until_nul(zone.name), count_color_chars(until_nul(zone.name)) + 30, True), zone.builders)  # fmt: skip
 
 
-def _list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
+def list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
     """List code by Ronald Evers - dlanor@xs4all.nl"""
     ch.send(
         "Index VNum    Trigger Name                        Type\r\n----- ------- -------------------------------------------------------\r\n"
@@ -257,5 +249,5 @@ def _list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
         ch.send("No triggers found from {:d} to {:d}.\r\n", range_.asked_min, range_.asked_max)
 
 
-def _list_guilds_in(g: GameWorld, ch: Character, range_: _listing) -> None:
+def list_guilds_in(g: GameWorld, ch: Character, range_: _listing) -> None:
     list_guilds(g, ch, range_.zone, vnum_range(range_.asked_min, range_.asked_max))

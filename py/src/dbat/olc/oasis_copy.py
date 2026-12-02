@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import copy
 
-from dbat.commands.base import Match
 from dbat.consts import ADMLVL_IMMORT, SL_WLD, PrefFlag, abbr_dirs, dirs, rev_dir
 from dbat.entities import Character, Room, Zone
 from dbat.entities.character_utils import (
@@ -92,7 +91,7 @@ def buildwalk(g: GameWorld, ch: Character, dir_: int) -> bool:
     return False
 
 
-def do_dig(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
     from dbat.olc.oasis import send_cannot_edit
 
     # Grab the room's name (if available).
@@ -183,7 +182,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd
         save_rooms(g, room_get_zone(g, rrnum))
 
 
-def do_rcopy(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_rcopy(g: GameWorld, ch: Character, argument: str) -> None:
     from dbat.olc.oasis import send_cannot_edit
 
     arg, rest = take_arg(argument)

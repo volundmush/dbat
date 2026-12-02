@@ -8,7 +8,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.commands.base import Match
-from dbat.commands.command import acmd, ported
+from dbat.commands.command import acmd
 from dbat.commands.legacy import name_of
 from dbat.consts import (
     BONUS_MASOCHISTIC,
@@ -202,8 +202,7 @@ def handle_ingest_learn(g: GameWorld, ch: Character, vict: Character) -> None:
             ch.ingestLearned = 1
 
 
-@ported("do_teach")
-def do_teach(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
     if ch.is_npc():
         return
 

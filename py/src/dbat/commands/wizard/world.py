@@ -4,9 +4,8 @@ snoop_check()."""
 
 from __future__ import annotations
 
-from dbat.commands.base import Match
+from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_carried, find_char, find_player, reject
-from dbat.commands.command import ported
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
@@ -22,6 +21,7 @@ from dbat.consts import (
     LOG_NRM,
     NUM_WEARS,
     POS_SITTING,
+    POS_SLEEPING,
     POS_STANDING,
     AdminFlag,
     AffFlag,
@@ -59,22 +59,22 @@ from dbat.vnum import raw_or_none, room_vnum
 lazy from dbat.dg import events
 
 __all__ = [
-    "do_at",
-    "do_force",
-    "do_goto",
-    "do_load",
-    "do_peace",
-    "do_purge",
-    "do_raise",
-    "do_recall",
-    "do_return",
-    "do_snoop",
-    "do_switch",
-    "do_teleport",
-    "do_trans",
-    "do_transobj",
-    "do_zpurge",
-    "do_zreset",
+    "CmdAt",
+    "CmdForce",
+    "CmdGoto",
+    "CmdLoad",
+    "CmdPeace",
+    "CmdPurge",
+    "CmdRaise",
+    "CmdRecall",
+    "CmdReturn",
+    "CmdSnoop",
+    "CmdSwitch",
+    "CmdTeleport",
+    "CmdTransfer",
+    "CmdTranso",
+    "CmdZpurge",
+    "CmdZreset",
     "find_target_room",
     "snoop_check",
 ]
@@ -159,188 +159,220 @@ def _stop_snooping(g: GameWorld, ch: Character) -> None:
     d.snooping = None
 
 
-@ported("do_transobj")
-def do_transobj(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_arg(argument)
-    arg2, rest = take_arg(rest)
+class CmdTranso(Command):
+    names = (Name("transo", "trans"),)
+    min_position = POS_STANDING
+    min_admin = ADMLVL_GRGOD
 
-    if not ch.is_npc() and ch.admlevel < 1:
-        ch.send("Huh!?")
-        return
-    if not arg or not arg2:
-        ch.send("Syntax: transo (object) (target)\r\n")
-        return
-    obj = find_carried(g, ch, search_target(arg), "You want to send what?\r\n")
-    if reject(obj, g, ch):
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_arg(argument)
+        arg2, rest = take_arg(rest)
 
-    if not str_eq_nocase("all", arg2):
-        to = find_char(g, ch, search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
-        if reject(to, g, ch):
+        if not ch.is_npc() and ch.admlevel < 1:
+            ch.send("Huh!?")
             return
-        act(g, "You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
-        act(g, "$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
-        obj.leave()
-        to.inventory.add(obj)
-        return
+        if not arg or not arg2:
+            ch.send("Syntax: transo (object) (target)\r\n")
+            return
+        obj = find_carried(g, ch, search_target(arg), "You want to send what?\r\n")
+        if reject(obj, g, ch):
+            return
 
-    # Everyone gets a copy, made from its prototype
-    num = obj_get_vnum(g, obj) or obj_vnum(
-        -1
-    )  # quirk: for something with none, everyone is told of it but gets nothing
-    act(g, "You send $p to everyone in the game.", True, ch, obj, None, act_target(act_to.actor))
-    for d in g.each_connection():
-        who = d.character
-        if not desc_is_playing(d) or who is None or who.is_npc() or who is ch:
-            continue
-        act(g, "$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
-        who.inventory.add(read_object(g, num))
+        if not str_eq_nocase("all", arg2):
+            to = find_char(g, ch, search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
+            if reject(to, g, ch):
+                return
+            act(g, "You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
+            act(g, "$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
+            obj.leave()
+            to.inventory.add(obj)
+            return
 
-
-@ported("do_recall")
-def do_recall(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    if ch.admlevel < 1:
-        ch.send("You are not an immortal!\r\n")
-        return
-    ch.send("You disappear in a burst of light!\r\n")
-    act(g, "$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
-    if room_of(g, room_vnum(2)) is None:
-        return
-    ch.leave()
-    char_to_room(g, ch, room_vnum(2))
-    look_at_room(g, ch.in_room, ch, 0)
-    ch.load_room = ch.in_room
+        # Everyone gets a copy, made from its prototype
+        num = obj_get_vnum(g, obj) or obj_vnum(
+            -1
+        )  # quirk: for something with none, everyone is told of it but gets nothing
+        act(g, "You send $p to everyone in the game.", True, ch, obj, None, act_target(act_to.actor))
+        for d in g.each_connection():
+            who = d.character
+            if not desc_is_playing(d) or who is None or who.is_npc() or who is ch:
+                continue
+            act(g, "$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
+            who.inventory.add(read_object(g, num))
 
 
-@ported("do_at")
-def do_at(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, rest = take_word(argument)
-    command = skip_spaces(rest)
+class CmdRecall(Command):
+    names = (Name("recall", "reca"),)
+    priority = 10
+    min_position = POS_STANDING
+    min_admin = ADMLVL_IMMORT
 
-    if not buf:
-        ch.send("You must supply a room number or a name.\r\n")
-        return
-    if not command:
-        ch.send("What do you want to do there?\r\n")
-        return
-    location = find_target_room(g, ch, buf)
-    if location is None:
-        return
-
-    original_loc = ch.in_room
-    ch.leave()
-    char_to_room(g, ch, location)
-    ch.execute_command(command)
-    if ch.in_room == location:  # unless the command took them elsewhere
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        if ch.admlevel < 1:
+            ch.send("You are not an immortal!\r\n")
+            return
+        ch.send("You disappear in a burst of light!\r\n")
+        act(g, "$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
+        if room_of(g, room_vnum(2)) is None:
+            return
         ch.leave()
-        char_to_room(g, ch, original_loc)
+        char_to_room(g, ch, room_vnum(2))
+        look_at_room(g, ch.in_room, ch, 0)
+        ch.load_room = ch.in_room
 
 
-@ported("do_goto")
-def do_goto(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    location = find_target_room(g, ch, argument)
-    if location is None:
-        return
-    if has_flag(ch, PlayerFlag.HEALT):
-        ch.send("They are inside a healing tank!\r\n")
-        return
+class CmdAt(Command):
+    names = ("at",)
+    priority = 10
+    min_admin = ADMLVL_BUILDER
 
-    act(
-        g,
-        str_format("$n {}", ch.poofout or "disappears in a puff of smoke."),
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    ch.leave()
-    char_to_room(g, ch, location)
-    act(
-        g,
-        str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."),
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
-    look_at_room(g, ch.in_room, ch, 0)
-    events.enter(nn(room_of(g, ch.in_room)), ch, -1)
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, rest = take_word(argument)
+        command = skip_spaces(rest)
 
-
-@ported("do_trans")
-def do_trans(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, _ = take_arg(argument)
-
-    if not buf:
-        ch.send("Whom do you wish to transfer?\r\n")
-        return
-    if str_eq_nocase("all", buf):
-        if not has_flag(ch, AdminFlag.TRANSALL):
-            ch.send("I think not.\r\n")
+        if not buf:
+            ch.send("You must supply a room number or a name.\r\n")
             return
-        for i in g.each_connection():
-            if (
-                i.connected == CON_PLAYING
-                and i.character is not None
-                and i.character is not ch
-                and i.character.admlevel < ch.admlevel
-            ):
-                _transfer(g, ch, i.character)
+        if not command:
+            ch.send("What do you want to do there?\r\n")
+            return
+        location = find_target_room(g, ch, buf)
+        if location is None:
+            return
+
+        original_loc = ch.in_room
+        ch.leave()
+        char_to_room(g, ch, location)
+        ch.execute_command(command)
+        if ch.in_room == location:  # unless the command took them elsewhere
+            ch.leave()
+            char_to_room(g, ch, original_loc)
+
+
+class CmdGoto(Command):
+    names = (Name("goto", "go"),)
+    priority = 10
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        location = find_target_room(g, ch, argument)
+        if location is None:
+            return
+        if has_flag(ch, PlayerFlag.HEALT):
+            ch.send("They are inside a healing tank!\r\n")
+            return
+
+        act(
+            g,
+            str_format("$n {}", ch.poofout or "disappears in a puff of smoke."),
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        ch.leave()
+        char_to_room(g, ch, location)
+        act(
+            g,
+            str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."),
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        look_at_room(g, ch.in_room, ch, 0)
+        events.enter(nn(room_of(g, ch.in_room)), ch, -1)
+
+
+class CmdTransfer(Command):
+    names = ("transfer",)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, _ = take_arg(argument)
+
+        if not buf:
+            ch.send("Whom do you wish to transfer?\r\n")
+            return
+        if str_eq_nocase("all", buf):
+            if not has_flag(ch, AdminFlag.TRANSALL):
+                ch.send("I think not.\r\n")
+                return
+            for i in g.each_connection():
+                if (
+                    i.connected == CON_PLAYING
+                    and i.character is not None
+                    and i.character is not ch
+                    and i.character.admlevel < ch.admlevel
+                ):
+                    _transfer(g, ch, i.character)
+            ch.send(g.config_info.play.OK)
+            return
+
+        victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        if reject(victim, g, ch):
+            return
+        if victim is ch:
+            ch.send("That doesn't make much sense, does it?\r\n")
+            return
+        if ch.admlevel < victim.admlevel and not victim.is_npc():
+            ch.send("Go transfer someone your own size.\r\n")
+            return
+        if has_flag(victim, PlayerFlag.HEALT):
+            ch.send("They are inside a healing tank!\r\n")
+            return
+        _transfer(g, ch, victim)
+
+
+class CmdTeleport(Command):
+    names = (Name("teleport", "tele"),)
+    priority = 10
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, rest = take_arg(argument)
+        buf2, rest = take_arg(rest)
+
+        if not buf:
+            ch.send("Whom do you wish to teleport?\r\n")
+            return
+        victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        if reject(victim, g, ch):
+            return
+        refusal = ""
+        if victim is ch:
+            refusal = "Use 'goto' to teleport yourself.\r\n"
+        elif victim.admlevel >= ch.admlevel:
+            refusal = "Maybe you shouldn't do that.\r\n"
+        elif not buf2:
+            refusal = "Where do you wish to send this person?\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        target = find_target_room(g, ch, buf2)
+        if target is None:
+            return
+        if has_flag(victim, PlayerFlag.HEALT):
+            ch.send("They are inside a healing tank!\r\n")
+            return
         ch.send(g.config_info.play.OK)
-        return
-
-    victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-    if reject(victim, g, ch):
-        return
-    if victim is ch:
-        ch.send("That doesn't make much sense, does it?\r\n")
-        return
-    if ch.admlevel < victim.admlevel and not victim.is_npc():
-        ch.send("Go transfer someone your own size.\r\n")
-        return
-    if has_flag(victim, PlayerFlag.HEALT):
-        ch.send("They are inside a healing tank!\r\n")
-        return
-    _transfer(g, ch, victim)
-
-
-@ported("do_teleport")
-def do_teleport(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    buf, rest = take_arg(argument)
-    buf2, rest = take_arg(rest)
-
-    if not buf:
-        ch.send("Whom do you wish to teleport?\r\n")
-        return
-    victim = find_char(g, ch, search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-    if reject(victim, g, ch):
-        return
-    refusal = ""
-    if victim is ch:
-        refusal = "Use 'goto' to teleport yourself.\r\n"
-    elif victim.admlevel >= ch.admlevel:
-        refusal = "Maybe you shouldn't do that.\r\n"
-    elif not buf2:
-        refusal = "Where do you wish to send this person?\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    target = find_target_room(g, ch, buf2)
-    if target is None:
-        return
-    if has_flag(victim, PlayerFlag.HEALT):
-        ch.send("They are inside a healing tank!\r\n")
-        return
-    ch.send(g.config_info.play.OK)
-    act(g, "$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-    victim.leave()
-    char_to_room(g, victim, target)
-    act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-    act(g, "$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
-    look_at_room(g, victim.in_room, victim, 0)
-    events.enter(nn(room_of(g, victim.in_room)), victim, -1)
+        act(g, "$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
+        victim.leave()
+        char_to_room(g, victim, target)
+        act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
+        act(g, "$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
+        look_at_room(g, victim.in_room, victim, 0)
+        events.enter(nn(room_of(g, victim.in_room)), victim, -1)
 
 
 def snoop_check(ch: Character | None) -> None:
@@ -356,362 +388,425 @@ def snoop_check(ch: Character | None) -> None:
         d.snoop_by = None
 
 
-@ported("do_snoop")
-def do_snoop(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    d = ch.desc
-    if d is None:
-        return
+class CmdSnoop(Command):
+    names = ("snoop",)
+    min_admin = ADMLVL_IMMORT
 
-    arg, _ = take_arg(argument)
-    if not arg:
-        _stop_snooping(g, ch)
-        return
-    victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
-    if reject(victim, g, ch):
-        return
-    vd = victim.desc
-    if vd is None:
-        ch.send("There's no link.. nothing to snoop.\r\n")
-        return
-    if victim is ch:
-        _stop_snooping(g, ch)
-        return
-    if vd.snoop_by is not None:
-        ch.send("Busy already. \r\n")
-        return
-    if vd.snooping is d:
-        ch.send("Don't be stupid.\r\n")
-        return
-    tch = vd.original if vd.original is not None else victim  # whoever is really playing
-    if tch.admlevel >= ch.admlevel:
-        ch.send("You can't.\r\n")
-        return
-    ch.send(g.config_info.play.OK)
-    if d.snooping is not None:
-        d.snooping.snoop_by = None
-    d.snooping = vd
-    vd.snoop_by = d
-
-
-@ported("do_switch")
-def do_switch(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    d = nn(ch.desc)
-
-    if d.original is not None:
-        ch.send("You're already switched.\r\n")
-        return
-    if not arg:
-        ch.send("Switch with who?\r\n")
-        return
-    victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
-    if reject(victim, g, ch):
-        return
-    refusal = ""
-    if ch is victim:
-        refusal = "Hee hee... we are jolly funny today, eh?\r\n"
-    elif victim.desc is not None:
-        refusal = "You can't do that, the body is already in use!\r\n"
-    elif not victim.is_npc() and not has_flag(ch, AdminFlag.SWITCHMORTAL):
-        refusal = "You aren't holy enough to use a mortal's body.\r\n"
-    elif ch.admlevel < ADMLVL_VICE and has_flag(room_of(g, victim.in_room), RoomFlag.GODROOM):
-        refusal = "You are not godly enough to use that room!\r\n"
-    if refusal:
-        ch.send(refusal)
-        return
-    ch.send(g.config_info.play.OK)
-    d.character = victim
-    d.original = ch
-    victim.desc = d
-    ch.desc = None
-
-
-@ported("do_return")
-def do_return(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    d = ch.desc
-    if d is None or d.original is None:
-        return
-
-    ch.send("You return to your original body.\r\n")
-    # Whoever switched into the original body is disconnected, and let go of it, so that closing their connection
-    # doesn't take the body's away (JE 2/22/95, Zmey 12/17/99)
-    usurper = d.original.desc
-    if usurper is not None:
-        usurper.character = None
-        usurper.connected = CON_DISCONNECT
-    d.character = d.original
-    d.original = None
-    d.character.desc = d
-    ch.desc = None
-
-
-@ported("do_load")
-def do_load(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    kind, rest = take_arg(argument)
-    number, rest = take_arg(rest)
-    amount, rest = take_arg(rest)
-
-    if not kind or not number or not is_digit(number[0]):
-        ch.send("Usage: load { obj | mob } <vnum> (amt)\r\n")
-        return
-    if not is_number(number) or not is_number(amount):
-        ch.send("That is not a number.\r\n")
-        return
-    n = min(max(parse_int(amount), 1), 100)
-
-    if is_abbrev(kind, "mob"):
-        mvnum = mob_vnum(parse_int(number))
-        if mob_proto_of(g, mvnum) is None:
-            ch.send("There is no monster with that number.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        d = ch.desc
+        if d is None:
             return
-        for _ in range(n):
-            mob = nn(read_mobile(g, mvnum))
-            char_to_room(g, mob, ch.in_room)
-            act(g, "$n makes a quaint, magical gesture with one hand.", True, ch, None, None, act_target(act_to.room))
-            act(g, "$n has created $N!", False, ch, None, mob, act_target(act_to.room))
-            act(g, "You create $N.", False, ch, None, mob, act_target(act_to.actor))
-            events.load(mob)
-        return
-    if not is_abbrev(kind, "obj"):
-        ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
-        return
-    ovnum = obj_vnum(parse_int(number))
-    if obj_proto_of(g, ovnum) is None:
-        ch.send("There is no object with that number.\r\n")
-        return
-    for _ in range(n):
-        obj = nn(read_object(g, ovnum))
-        obj.add_unique_id()
-        if ch.admlevel > 0:
-            send_to_imm(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
-            log_imm_action(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
-        if g.config_info.play.load_into_inventory:
-            ch.inventory.add(obj)
-        else:
-            obj_to_room(g, obj, ch.in_room)
-        act(g, "$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
-        act(g, "$n has created $p!", False, ch, obj, None, act_target(act_to.room))
-        act(g, "You create $p.", False, ch, obj, None, act_target(act_to.actor))
-        events.load(obj)
 
-
-@ported("do_purge")
-def do_purge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    """clean a room of all mobiles and objects"""
-    buf, _ = take_arg(argument)
-
-    if not buf:
-        act(g, "$n gestures... You are surrounded by scorching flames!", False, ch, None, None, act_target(act_to.room))
-        send_to_room(g, ch.in_room, "The world seems a little cleaner.\r\n")
-        for tch in room_people(g, ch.in_room):
-            if not tch.is_npc():
-                continue
-            delete_inv_backup(tch)
-            while inventory := tch.carrying:
-                nn(first_obj(g, inventory)).extract()
-            for i in range(NUM_WEARS):
-                worn = tch.worn[i]
-                if worn is not None:
-                    worn.extract()
-            tch.extract()
-        while contents := room_contents_slot(g, ch.in_room):
-            nn(first_obj(g, contents)).extract()
-        return
-
-    vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_WORLD)
-    if vict is not None:
-        if not vict.is_npc() and ch.admlevel <= vict.admlevel:
-            ch.send("Fuuuuuuuuu!\r\n")
+        arg, _ = take_arg(argument)
+        if not arg:
+            _stop_snooping(g, ch)
             return
-        act(g, "$n disintegrates $N.", False, ch, None, vict, act_target(act_to.notvict))
-        if not vict.is_npc():
-            send_to_all(
-                g,
-                str_format(
-                    "@R{}@r purges @R{}'s@r sorry ass right off the MUD!@n\r\n", ch.display_name(), vict.display_name()
-                ),
-            )
-            mudlog(
-                g,
-                LOG_BRF,
-                max(ADMLVL_GOD, ch.invis_level),
-                True,
-                "(GC) {} has purged {}.",
-                ch.display_name(),
-                vict.display_name(),
-            )
-            log_imm_action(
-                g, str_format("PURGED: {} burned {}'s sorry ass off the MUD!", ch.display_name(), vict.display_name())
-            )
-            d = vict.desc
-            if d is not None:
-                d.connected = CON_CLOSE
-                d.character = None
-                vict.desc = None
-        vict.extract()
-    else:
-        obj = get_obj_in_list_vis(g, ch, search_target(buf), room_contents_slot(g, ch.in_room) or id_list())
-        if obj is None:
-            ch.send("Nothing here by that name.\r\n")
+        victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
+        if reject(victim, g, ch):
             return
-        act(g, "$n destroys $p.", False, ch, obj, None, act_target(act_to.room))
-        obj.extract()
-    ch.send(g.config_info.play.OK)
-
-
-@ported("do_force")
-def do_force(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, rest = take_word(argument)
-    to_force = skip_spaces(rest)
-    forced = str_format("$n has forced you to '{}'.", to_force)
-    log_level = max(ADMLVL_GOD, ch.invis_level)
-
-    if not arg or not to_force:
-        ch.send("Whom do you wish to force do what?\r\n")
-        return
-    mass = has_flag(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
-    if not mass:
-        vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
-        if reject(vict, g, ch):
+        vd = victim.desc
+        if vd is None:
+            ch.send("There's no link.. nothing to snoop.\r\n")
             return
-        if not vict.is_npc() and ch.admlevel <= vict.admlevel:
-            ch.send("No, no, no!\r\n")
+        if victim is ch:
+            _stop_snooping(g, ch)
+            return
+        if vd.snoop_by is not None:
+            ch.send("Busy already. \r\n")
+            return
+        if vd.snooping is d:
+            ch.send("Don't be stupid.\r\n")
+            return
+        tch = vd.original if vd.original is not None else victim  # whoever is really playing
+        if tch.admlevel >= ch.admlevel:
+            ch.send("You can't.\r\n")
             return
         ch.send(g.config_info.play.OK)
-        act(g, forced, True, ch, None, vict, act_target(act_to.vict))
-        mudlog(g, LOG_NRM, log_level, True, "(GC) {} forced {} to {}", ch.display_name(), vict.display_name(), to_force)
-        vict.execute_command(to_force)
-        return
-
-    ch.send(g.config_info.play.OK)
-    if str_eq_nocase("room", arg):
-        mudlog(
-            g,
-            LOG_NRM,
-            log_level,
-            True,
-            "(GC) {} forced room {:d} to {}",
-            ch.display_name(),
-            raw_or_none(ch.in_room),
-            to_force,
-        )
-        for tch in room_people(g, ch.in_room):
-            if not tch.is_npc() and tch.admlevel >= ch.admlevel:
-                continue
-            act(g, forced, True, ch, None, tch, act_target(act_to.vict))
-            tch.execute_command(to_force)
-        return
-    mudlog(g, LOG_NRM, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
-    for i in g.each_connection():
-        vict = i.character
-        if i.connected != CON_PLAYING or vict is None or (not vict.is_npc() and vict.admlevel >= ch.admlevel):
-            continue
-        act(g, forced, True, ch, None, vict, act_target(act_to.vict))
-        vict.execute_command(to_force)
+        if d.snooping is not None:
+            d.snooping.snoop_by = None
+        d.snooping = vd
+        vd.snoop_by = d
 
 
-@ported("do_zreset")
-def do_zreset(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
+class CmdSwitch(Command):
+    names = ("switch",)
+    min_admin = ADMLVL_VICE
 
-    if arg[:1] == "*":
-        if ch.admlevel < ADMLVL_VICE:
-            ch.send("You do not have permission to reset the entire world.\r\n")
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        d = nn(ch.desc)
+
+        if d.original is not None:
+            ch.send("You're already switched.\r\n")
             return
-        for place, zone in enumerate(g.zones.all()):  # the first 200 zones in vnum order, as when zones were an array
-            if place < 200:
-                zone.reset()
-        ch.send("Reset world.\r\n")
+        if not arg:
+            ch.send("Switch with who?\r\n")
+            return
+        victim = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
+        if reject(victim, g, ch):
+            return
+        refusal = ""
+        if ch is victim:
+            refusal = "Hee hee... we are jolly funny today, eh?\r\n"
+        elif victim.desc is not None:
+            refusal = "You can't do that, the body is already in use!\r\n"
+        elif not victim.is_npc() and not has_flag(ch, AdminFlag.SWITCHMORTAL):
+            refusal = "You aren't holy enough to use a mortal's body.\r\n"
+        elif ch.admlevel < ADMLVL_VICE and has_flag(room_of(g, victim.in_room), RoomFlag.GODROOM):
+            refusal = "You are not godly enough to use that room!\r\n"
+        if refusal:
+            ch.send(refusal)
+            return
+        ch.send(g.config_info.play.OK)
+        d.character = victim
+        d.original = ch
+        victim.desc = d
+        ch.desc = None
+
+
+class CmdReturn(Command):
+    names = (Name("return", "retu"),)
+
+    def execute(self) -> None:
+        ch = self.ch
+        d = ch.desc
+        if d is None or d.original is None:
+            return
+
+        ch.send("You return to your original body.\r\n")
+        # Whoever switched into the original body is disconnected, and let go of it, so that closing their connection
+        # doesn't take the body's away (JE 2/22/95, Zmey 12/17/99)
+        usurper = d.original.desc
+        if usurper is not None:
+            usurper.character = None
+            usurper.connected = CON_DISCONNECT
+        d.character = d.original
+        d.original = None
+        d.character.desc = d
+        ch.desc = None
+
+
+class CmdLoad(Command):
+    names = ("load",)
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        kind, rest = take_arg(argument)
+        number, rest = take_arg(rest)
+        amount, rest = take_arg(rest)
+
+        if not kind or not number or not is_digit(number[0]):
+            ch.send("Usage: load { obj | mob } <vnum> (amt)\r\n")
+            return
+        if not is_number(number) or not is_number(amount):
+            ch.send("That is not a number.\r\n")
+            return
+        n = min(max(parse_int(amount), 1), 100)
+
+        if is_abbrev(kind, "mob"):
+            mvnum = mob_vnum(parse_int(number))
+            if mob_proto_of(g, mvnum) is None:
+                ch.send("There is no monster with that number.\r\n")
+                return
+            for _ in range(n):
+                mob = nn(read_mobile(g, mvnum))
+                char_to_room(g, mob, ch.in_room)
+                act(
+                    g,
+                    "$n makes a quaint, magical gesture with one hand.",
+                    True,
+                    ch,
+                    None,
+                    None,
+                    act_target(act_to.room),
+                )
+                act(g, "$n has created $N!", False, ch, None, mob, act_target(act_to.room))
+                act(g, "You create $N.", False, ch, None, mob, act_target(act_to.actor))
+                events.load(mob)
+            return
+        if not is_abbrev(kind, "obj"):
+            ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
+            return
+        ovnum = obj_vnum(parse_int(number))
+        if obj_proto_of(g, ovnum) is None:
+            ch.send("There is no object with that number.\r\n")
+            return
+        for _ in range(n):
+            obj = nn(read_object(g, ovnum))
+            obj.add_unique_id()
+            if ch.admlevel > 0:
+                send_to_imm(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
+                log_imm_action(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
+            if g.config_info.play.load_into_inventory:
+                ch.inventory.add(obj)
+            else:
+                obj_to_room(g, obj, ch.in_room)
+            act(g, "$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
+            act(g, "$n has created $p!", False, ch, obj, None, act_target(act_to.room))
+            act(g, "You create $p.", False, ch, obj, None, act_target(act_to.actor))
+            events.load(obj)
+
+
+class CmdPurge(Command):
+    """clean a room of all mobiles and objects"""
+
+    names = ("purge",)
+    min_admin = ADMLVL_BUILDER
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        buf, _ = take_arg(argument)
+
+        if not buf:
+            act(
+                g,
+                "$n gestures... You are surrounded by scorching flames!",
+                False,
+                ch,
+                None,
+                None,
+                act_target(act_to.room),
+            )
+            send_to_room(g, ch.in_room, "The world seems a little cleaner.\r\n")
+            for tch in room_people(g, ch.in_room):
+                if not tch.is_npc():
+                    continue
+                delete_inv_backup(tch)
+                while inventory := tch.carrying:
+                    nn(first_obj(g, inventory)).extract()
+                for i in range(NUM_WEARS):
+                    worn = tch.worn[i]
+                    if worn is not None:
+                        worn.extract()
+                tch.extract()
+            while contents := room_contents_slot(g, ch.in_room):
+                nn(first_obj(g, contents)).extract()
+            return
+
+        vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_WORLD)
+        if vict is not None:
+            if not vict.is_npc() and ch.admlevel <= vict.admlevel:
+                ch.send("Fuuuuuuuuu!\r\n")
+                return
+            act(g, "$n disintegrates $N.", False, ch, None, vict, act_target(act_to.notvict))
+            if not vict.is_npc():
+                send_to_all(
+                    g,
+                    str_format(
+                        "@R{}@r purges @R{}'s@r sorry ass right off the MUD!@n\r\n",
+                        ch.display_name(),
+                        vict.display_name(),
+                    ),
+                )
+                mudlog(
+                    g,
+                    LOG_BRF,
+                    max(ADMLVL_GOD, ch.invis_level),
+                    True,
+                    "(GC) {} has purged {}.",
+                    ch.display_name(),
+                    vict.display_name(),
+                )
+                log_imm_action(
+                    g,
+                    str_format("PURGED: {} burned {}'s sorry ass off the MUD!", ch.display_name(), vict.display_name()),
+                )
+                d = vict.desc
+                if d is not None:
+                    d.connected = CON_CLOSE
+                    d.character = None
+                    vict.desc = None
+            vict.extract()
+        else:
+            obj = get_obj_in_list_vis(g, ch, search_target(buf), room_contents_slot(g, ch.in_room) or id_list())
+            if obj is None:
+                ch.send("Nothing here by that name.\r\n")
+                return
+            act(g, "$n destroys $p.", False, ch, obj, None, act_target(act_to.room))
+            obj.extract()
+        ch.send(g.config_info.play.OK)
+
+
+class CmdForce(Command):
+    names = ("force",)
+    min_position = POS_SLEEPING
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, rest = take_word(argument)
+        to_force = skip_spaces(rest)
+        forced = str_format("$n has forced you to '{}'.", to_force)
+        log_level = max(ADMLVL_GOD, ch.invis_level)
+
+        if not arg or not to_force:
+            ch.send("Whom do you wish to force do what?\r\n")
+            return
+        mass = has_flag(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
+        if not mass:
+            vict = find_char(g, ch, search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+            if reject(vict, g, ch):
+                return
+            if not vict.is_npc() and ch.admlevel <= vict.admlevel:
+                ch.send("No, no, no!\r\n")
+                return
+            ch.send(g.config_info.play.OK)
+            act(g, forced, True, ch, None, vict, act_target(act_to.vict))
+            mudlog(
+                g, LOG_NRM, log_level, True, "(GC) {} forced {} to {}", ch.display_name(), vict.display_name(), to_force
+            )
+            vict.execute_command(to_force)
+            return
+
+        ch.send(g.config_info.play.OK)
+        if str_eq_nocase("room", arg):
+            mudlog(
+                g,
+                LOG_NRM,
+                log_level,
+                True,
+                "(GC) {} forced room {:d} to {}",
+                ch.display_name(),
+                raw_or_none(ch.in_room),
+                to_force,
+            )
+            for tch in room_people(g, ch.in_room):
+                if not tch.is_npc() and tch.admlevel >= ch.admlevel:
+                    continue
+                act(g, forced, True, ch, None, tch, act_target(act_to.vict))
+                tch.execute_command(to_force)
+            return
+        mudlog(g, LOG_NRM, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
+        for i in g.each_connection():
+            vict = i.character
+            if i.connected != CON_PLAYING or vict is None or (not vict.is_npc() and vict.admlevel >= ch.admlevel):
+                continue
+            act(g, forced, True, ch, None, vict, act_target(act_to.vict))
+            vict.execute_command(to_force)
+
+
+class CmdZreset(Command):
+    names = ("zreset",)
+    min_admin = ADMLVL_IMMORT
+
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+
+        if arg[:1] == "*":
+            if ch.admlevel < ADMLVL_VICE:
+                ch.send("You do not have permission to reset the entire world.\r\n")
+                return
+            for place, zone in enumerate(
+                g.zones.all()
+            ):  # the first 200 zones in vnum order, as when zones were an array
+                if place < 200:
+                    zone.reset()
+            ch.send("Reset world.\r\n")
+            mudlog(
+                g,
+                LOG_NRM,
+                max(ADMLVL_GRGOD, ch.invis_level),
+                True,
+                "(GC) {} reset all MUD zones.",
+                ch.display_name(),
+            )
+            log_imm_action(g, str_format("RESET: {} has reset all MUD zones.", ch.display_name()))
+            return
+
+        zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else find_zone(g, zone_vnum(parse_int(arg)))
+        if zone is None or (not can_edit_zone(g, ch, zone) and ch.admlevel <= ADMLVL_IMMORT):
+            ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
+            return
+        zone.reset()
+        ch.send("Reset zone #{:d}: {}.\r\n", zone.number, zone.name)
         mudlog(
             g,
             LOG_NRM,
             max(ADMLVL_GRGOD, ch.invis_level),
             True,
-            "(GC) {} reset all MUD zones.",
+            "(GC) {} reset zone {:d} ({})",
             ch.display_name(),
+            zone.number,
+            zone.name,
         )
-        log_imm_action(g, str_format("RESET: {} has reset all MUD zones.", ch.display_name()))
-        return
-
-    zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else find_zone(g, zone_vnum(parse_int(arg)))
-    if zone is None or (not can_edit_zone(g, ch, zone) and ch.admlevel <= ADMLVL_IMMORT):
-        ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
-        return
-    zone.reset()
-    ch.send("Reset zone #{:d}: {}.\r\n", zone.number, zone.name)
-    mudlog(
-        g,
-        LOG_NRM,
-        max(ADMLVL_GRGOD, ch.invis_level),
-        True,
-        "(GC) {} reset zone {:d} ({})",
-        ch.display_name(),
-        zone.number,
-        zone.name,
-    )
-    log_imm_action(g, str_format("RESET: {} has reset zone #{:d}: {}.", ch.display_name(), zone.number, zone.name))
+        log_imm_action(g, str_format("RESET: {} has reset zone #{:d}: {}.", ch.display_name(), zone.number, zone.name))
 
 
-@ported("do_peace")
-def do_peace(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    send_to_room(g, ch.in_room, "Everything is quite peaceful now.\r\n")
-    for vict in room_people(g, ch.in_room):
-        if vict.admlevel > ch.admlevel:
-            continue
-        stop_fighting(g, vict)
-        vict.position = POS_SITTING
-    stop_fighting(g, ch)
-    ch.position = POS_STANDING
+class CmdPeace(Command):
+    names = (Name("peace", "pea"),)
+    min_admin = ADMLVL_BUILDER
+
+    def execute(self) -> None:
+        g, ch = self.g, self.ch
+        send_to_room(g, ch.in_room, "Everything is quite peaceful now.\r\n")
+        for vict in room_people(g, ch.in_room):
+            if vict.admlevel > ch.admlevel:
+                continue
+            stop_fighting(g, vict)
+            vict.position = POS_SITTING
+        stop_fighting(g, ch)
+        ch.position = POS_STANDING
 
 
-@ported("do_raise")
-def do_raise(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    name, _ = take_arg(argument)
+class CmdRaise(Command):
+    names = (Name("raise", "rai"),)
 
-    if ch.admlevel < ADMLVL_BUILDER and not ch.is_npc():
-        return
-    vict = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
-    if reject(vict, g, ch):
-        return
-    if vict.is_npc():
-        ch.send("Sorry, only players get spirits.\r\n")
-        return
-    if not has_flag(vict, AffFlag.SPIRIT):
-        ch.send("But they aren't even dead!\r\n")
-        return
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        name, _ = take_arg(argument)
 
-    vict.resurrect(1 if ch.admlevel > 0 else 0)
-    ch.send("@wYou return {} from the @Bspirit@w world, to the world of the living!@n\r\n", vict.display_name())
-    vict.send("@wYour @Bspirit@w has been returned to the world of the living by {}!@n\r\n", ch.display_name())
-    send_to_imm(g, str_format("Log: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
-    log_imm_action(g, str_format("RAISE: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
+        if ch.admlevel < ADMLVL_BUILDER and not ch.is_npc():
+            return
+        vict = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
+        if reject(vict, g, ch):
+            return
+        if vict.is_npc():
+            ch.send("Sorry, only players get spirits.\r\n")
+            return
+        if not has_flag(vict, AffFlag.SPIRIT):
+            ch.send("But they aren't even dead!\r\n")
+            return
+
+        vict.resurrect(1 if ch.admlevel > 0 else 0)
+        ch.send("@wYou return {} from the @Bspirit@w world, to the world of the living!@n\r\n", vict.display_name())
+        vict.send("@wYour @Bspirit@w has been returned to the world of the living by {}!@n\r\n", ch.display_name())
+        send_to_imm(g, str_format("Log: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
+        log_imm_action(g, str_format("RAISE: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
 
 
-@ported("do_zpurge")
-def do_zpurge(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
-    arg, _ = take_arg(argument)
-    zone = nn(room_get_zone(g, ch.in_room)).number if not arg else zone_vnum(parse_int(arg))
-    stored = find_zone(g, zone)
+class CmdZpurge(Command):
+    names = ("zpurge",)
+    min_admin = ADMLVL_GRGOD
 
-    if stored is None or not can_edit_zone(g, ch, stored):
-        ch.send("You cannot purge that zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
-        return
-    room = genolc_zone_bottom(g, stored)
-    while room <= stored.top:
-        if room_of(g, room_vnum(room)) is not None:
-            for mob in room_people(g, room_vnum(room)):
-                if mob.is_npc():
-                    mob.extract()
-            for obj in room_contents(g, room_vnum(room)):
-                obj.extract()
-        room += 1
-    ch.send("All mobiles and objects in zone {:d} purged.\r\n", raw_or_none(zone))
-    mudlog(
-        g,
-        LOG_NRM,
-        max(ADMLVL_GOD, ch.invis_level),
-        True,
-        "(GC) {} has purged zone {:d}.",
-        ch.display_name(),
-        raw_or_none(zone),
-    )
+    def execute(self) -> None:
+        g, ch, argument = self.g, self.ch, self.args
+        arg, _ = take_arg(argument)
+        zone = nn(room_get_zone(g, ch.in_room)).number if not arg else zone_vnum(parse_int(arg))
+        stored = find_zone(g, zone)
+
+        if stored is None or not can_edit_zone(g, ch, stored):
+            ch.send("You cannot purge that zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
+            return
+        room = genolc_zone_bottom(g, stored)
+        while room <= stored.top:
+            if room_of(g, room_vnum(room)) is not None:
+                for mob in room_people(g, room_vnum(room)):
+                    if mob.is_npc():
+                        mob.extract()
+                for obj in room_contents(g, room_vnum(room)):
+                    obj.extract()
+            room += 1
+        ch.send("All mobiles and objects in zone {:d} purged.\r\n", raw_or_none(zone))
+        mudlog(
+            g,
+            LOG_NRM,
+            max(ADMLVL_GOD, ch.invis_level),
+            True,
+            "(GC) {} has purged zone {:d}.",
+            ch.display_name(),
+            raw_or_none(zone),
+        )

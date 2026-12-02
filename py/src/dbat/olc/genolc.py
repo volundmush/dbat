@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 
-from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_BUILDER,
     ADMLVL_GRGOD,
@@ -189,7 +188,7 @@ def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
     return True
 
 
-def do_show_save_list(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_show_save_list(g: GameWorld, ch: Character, argument: str) -> None:
     if not g.save_list:
         ch.send("All world files are up to date.\r\n")
         return

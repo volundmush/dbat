@@ -6,7 +6,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_IMMORT,
     BOARD_MAGIC,
@@ -52,7 +51,7 @@ lazy from dbat.systems.guild import print_skills_by_type
 __all__ = ["do_skillset", "smash_tilde", "string_add", "string_edit_begin", "string_write", "text_slot"]
 
 
-def do_skillset(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_skillset(g: GameWorld, ch: Character, argument: str) -> None:
     name, rest = take_arg(argument)
 
     if not name:  # no arguments. print an informative text

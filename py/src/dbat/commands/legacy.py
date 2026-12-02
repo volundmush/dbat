@@ -23,14 +23,10 @@ PRIORITY: dict[str, int] = {
     "north": 105, "east": 105, "south": 105, "west": 105, "up": 105, "down": 105,
     "northwest": 100, "nw": 100, "northeast": 100, "ne": 100, "southeast": 100, "se": 100, "southwest": 100, "sw":
     100, "inside": 100, "outside": 100,
-    "radar": 30, "refuel": 30,
-    "combine": 20, "hindex": 20, "teach": 20, "tell": 20, "wield": 20, "wiznet": 20, ";": 20,
-    "at": 10, "aedit": 10, "build": 10, "carry": 10, "cedit": 10, "close": 10, "date": 10, "fill": 10, "gedit": 10,
-    "glist": 10, "goto": 10, "grab": 10, "headbutt": 10, "hedit": 10, "hold": 10, "hsedit": 10, "light": 10,
-    "links": 10, "lock": 10, "medit": 10, "mlist": 10, "open": 10, "olc": 10, "olist": 10, "oedit": 10, "pack": 10,
-    "pick": 10, "poofin": 10, "poofout": 10, "pour": 10, "program": 10, "recall": 10, "redit": 10, "rlist": 10,
-    "say": 10, "'": 10, "sedit": 10, "slist": 10, "spiral": 10, "stand": 10, "teleport": 10, "trigedit": 10,
-    "unlock": 10, "uptime": 10, "zedit": 10, "zlist": 10, "tlist": 10, "masound": 10, "mforce": 10, "mremember": 10,
+    "refuel": 30,
+    "combine": 20, "tell": 20, "wield": 20,
+    "build": 10, "carry": 10, "close": 10, "fill": 10, "grab": 10, "headbutt": 10, "hold": 10, "light": 10, "lock":
+    10, "open": 10, "pack": 10, "pick": 10, "pour": 10, "say": 10, "'": 10, "spiral": 10, "stand": 10, "unlock": 10,
 }
 # fmt: on
 

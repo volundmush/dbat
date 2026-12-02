@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import os
 
-from dbat.commands.base import Match
 from dbat.consts import (
     ADMLVL_GOD,
     BAN_ALL,
@@ -120,7 +119,7 @@ def isbanned(g: GameWorld, hostname: str) -> int:
 _BAN_LIST_FORMAT = "{:<40.40}  {:<8.8}  {:<10.10}  {:<16.16}\r\n"
 
 
-def do_ban(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     if not argument:
         if g.ban_list is None:
             ch.send("No sites are banned.\r\n")
@@ -167,7 +166,7 @@ def do_ban(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd
     save_ban_list(g)
 
 
-def do_unban(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_unban(g: GameWorld, ch: Character, argument: str) -> None:
     site, _ = take_arg(argument)
     if not site:
         ch.send("A site to unban might help.\r\n")

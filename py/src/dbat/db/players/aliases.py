@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import os
 
-from dbat.commands.base import Match
 from dbat.consts import (
     ALIAS_COMPLEX,
     ALIAS_FILE,
@@ -141,7 +140,7 @@ def find_alias(aliases: list[alias_data], s: str) -> alias_data | None:
     return next((a for a in aliases if a.alias == s), None)
 
 
-def do_alias(g: GameWorld, ch: Character, argument: str, cmd: Match | None, subcmd: int) -> None:
+def do_alias(g: GameWorld, ch: Character, argument: str) -> None:
     aliases = ch.aliases() if not ch.is_npc() else None
     if aliases is None:
         return
