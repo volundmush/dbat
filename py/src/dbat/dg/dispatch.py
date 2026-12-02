@@ -333,12 +333,6 @@ def _memory_of(ch: Character) -> list[script_memory]:
     return ch.memory
 
 
-def _command_interpreter(g: GameWorld, ch: Character, line: str) -> None:
-    from dbat.commands.command_interpreter import command_interpreter
-
-    command_interpreter(g, ch, line)
-
-
 # ---- mob triggers ----------------------------------------------------------------------------------------------
 
 
@@ -373,7 +367,7 @@ def mob_greet_remembered(g: GameWorld, actor: Character) -> None:
             continue
         mid = mem.id
         if mem.cmd:
-            _command_interpreter(g, ch, mem.cmd)  # a copy: the command can forget the memory; no script
+            ch.execute_command(mem.cmd)  # a copy: the command can forget the memory; no script
         else:  # if a command was not performed execute the memory script
             mob = ch
             _fire(
@@ -445,7 +439,7 @@ def mob_entry_remembered(g: GameWorld, ch: Character) -> None:
             # unlink it first: the command or trigger below may change ch->memory (mforget) or purge ch
             ch.memory.remove(mem)
             if mem.cmd:
-                _command_interpreter(g, ch, mem.cmd)
+                ch.execute_command(mem.cmd)
             else:
                 who = actor
                 _fire(

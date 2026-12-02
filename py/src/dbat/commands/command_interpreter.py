@@ -25,7 +25,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld
+from dbat.structs import GameWorld, social_messg
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
@@ -157,21 +157,19 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
     if events.command(ch, arg, line):
         return  # yes, command trigger took over, or forced them away
 
-    cmds = g.complete_cmd_info
-    cmd = 0
-    while cmds[cmd].command != "\n":
-        c = cmds[cmd]
-        if c.command.startswith(arg) and ch.total_level() >= c.minimum_level and ch.admlevel >= c.minimum_admlevel:
-            break
-        cmd += 1
-    info = cmds[cmd]
-
-    if info.command == "\n":
+    match = g.commands.find(ch, arg)
+    if match is None:
         ch.send("Huh!?!\r\n")
+        return
+    entry = match.entry
+    # the old number, for the disabled list and the specials (K2 removes it)
+    social = match.data
+    cmd: int = social.act_nr if isinstance(social, social_messg) else g.commands.legacy_index[entry.name]
+
     # immortals ignore their condition, so don't even test it (it has messages and a die roll)
-    elif ch.admlevel < 1 and not _command_pass(g, info.command, ch):
+    if ch.admlevel < 1 and not _command_pass(g, entry.name, ch):
         ch.send("It's unfortunate...\r\n")
-    elif check_disabled(g, info):  # is it disabled?
+    elif check_disabled(g, g.complete_cmd_info[cmd]):  # is it disabled?
         ch.send("This command has been temporarily disabled.\r\n")
     elif not ch.is_npc() and has_flag(ch, PlayerFlag.GOOP) and ch.admlevel < ADMLVL_IMPL:
         ch.send("You only have your internal thoughts until your body has finished regenerating!\r\n")
@@ -179,13 +177,11 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("You try, but the mind-numbing cold prevents you...\r\n")
     elif not ch.is_npc() and has_flag(ch, PlayerFlag.SPIRAL):
         ch.send("You are occupied with your Spiral Comet attack!\r\n")
-    elif info.command_pointer is None:
-        ch.send("Sorry, that command hasn't been implemented yet.\r\n")
-    elif ch.is_npc() and info.minimum_admlevel >= ADMLVL_IMMORT:
+    elif ch.is_npc() and entry.min_admin >= ADMLVL_IMMORT:
         ch.send("You can't use immortal commands while switched.\r\n")
-    elif ch.position < info.minimum_position and ch.position != POS_FIGHTING:
+    elif ch.position < entry.min_position and ch.position != POS_FIGHTING:
         pos = ch.position
         if 0 <= pos < len(TOO_LOW):
             ch.send(TOO_LOW[pos])
     elif g.no_specials or not special(g, ch, cmd, line):
-        info.command_pointer(g, ch, line, cmd, info.subcmd)  # type: ignore[operator]
+        match.command.run(ch, line, match)

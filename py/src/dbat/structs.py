@@ -27,6 +27,7 @@ from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
+lazy from dbat.commands.table import CommandTable
 lazy from dbat.dg.scheduler import Scheduler
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype
 lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
@@ -1029,6 +1030,7 @@ class GameWorld:
     level_vernum: int = 0
     save_classes: list[list[int]] = field(default_factory=lambda: [[0] * 31 for _ in range(3)])
     basehit_classes: list[int] = field(default_factory=lambda: [0] * 31)
+    commands: CommandTable = field(default_factory=lambda: CommandTable(()))  # what a typed word names
     complete_cmd_info: list[command_info] = field(default_factory=lambda: [])
     cmd_sort_info: list[int] = field(default_factory=lambda: [])
     spell_sort_info: list[int] = field(default_factory=lambda: [0] * 600)

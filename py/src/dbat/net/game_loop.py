@@ -7,7 +7,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.commands.command_interpreter import command_interpreter
 from dbat.consts import (
     ALIAS_SIMPLE,
     CON_PLAYING,
@@ -120,7 +119,7 @@ def game_process_commands(g: GameWorld) -> None:
                 if nxt is not None:
                     comm = nxt.text
         assert ch is not None
-        command_interpreter(g, ch, comm)  # Send it to interpreter
+        ch.execute_command(comm)  # Send it to interpreter
 
 
 def game_finish_descriptors(g: GameWorld) -> None:

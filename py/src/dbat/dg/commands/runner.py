@@ -241,7 +241,6 @@ class ObjectRunner(Runner["Object"]):
 
     def run_at(self, loc: room_vnum, command: str) -> None:
         """oat: a copy of the object, made in loc, runs the command there, and goes if it is still there."""
-        from dbat.dg.commands.tables import obj_command_interpreter
         from dbat.entities.objects import obj_get_vnum, read_object
         from dbat.entities.relocate import obj_to_room
         from dbat.vnum import obj_vnum
@@ -252,7 +251,7 @@ class ObjectRunner(Runner["Object"]):
             return
         copy.add_unique_id()
         obj_to_room(self.g, copy, loc)
-        obj_command_interpreter(self.g, copy, command)
+        copy.execute_command(command)
         if copy.in_room == loc:
             copy.extract()
 
@@ -313,11 +312,10 @@ class RoomRunner(Runner["Room"]):
 
     def run_at(self, loc: room_vnum, command: str) -> None:
         """wat: the room at loc runs the command."""
-        from dbat.dg.commands.tables import wld_command_interpreter
 
         at = room_of(self.g, loc)
         assert at is not None
-        wld_command_interpreter(self.g, at, command)
+        at.execute_command(command)
 
 
 type AnyRunner = MobRunner | ObjectRunner | RoomRunner

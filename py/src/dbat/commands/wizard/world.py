@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dbat.commands.cmdargs import find_carried, find_char, find_player, reject
 from dbat.commands.command import ported
-from dbat.commands.command_interpreter import command_interpreter
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
@@ -230,7 +229,7 @@ def do_at(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> 
     original_loc = ch.in_room
     ch.leave()
     char_to_room(g, ch, location)
-    command_interpreter(g, ch, command)
+    ch.execute_command(command)
     if ch.in_room == location:  # unless the command took them elsewhere
         ch.leave()
         char_to_room(g, ch, original_loc)
@@ -580,7 +579,7 @@ def do_force(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         ch.send(g.config_info.play.OK)
         act(g, forced, True, ch, None, vict, act_target(act_to.vict))
         mudlog(g, LOG_NRM, log_level, True, "(GC) {} forced {} to {}", ch.display_name(), vict.display_name(), to_force)
-        command_interpreter(g, vict, to_force)
+        vict.execute_command(to_force)
         return
 
     ch.send(g.config_info.play.OK)
@@ -599,7 +598,7 @@ def do_force(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
             if not tch.is_npc() and tch.admlevel >= ch.admlevel:
                 continue
             act(g, forced, True, ch, None, tch, act_target(act_to.vict))
-            command_interpreter(g, tch, to_force)
+            tch.execute_command(to_force)
         return
     mudlog(g, LOG_NRM, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
     for i in g.each_connection():
@@ -607,7 +606,7 @@ def do_force(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) 
         if i.connected != CON_PLAYING or vict is None or (not vict.is_npc() and vict.admlevel >= ch.admlevel):
             continue
         act(g, forced, True, ch, None, vict, act_target(act_to.vict))
-        command_interpreter(g, vict, to_force)
+        vict.execute_command(to_force)
 
 
 @ported("do_zreset")

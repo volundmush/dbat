@@ -700,7 +700,7 @@ def run_command(c: CommandCall) -> CommandResult:
         if len(c.cmd) >= len(prefix) and str_eq_nocase(c.cmd[: len(prefix)], prefix):
             return run(c)
 
-    c.go.run_script_command(c.cmd)
+    c.go.execute_command(c.cmd)
     if c.g.dg_owner_purged:
         c.runner.gone[0] = True
         return CommandResult.stop

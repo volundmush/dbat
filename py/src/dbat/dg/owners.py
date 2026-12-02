@@ -36,7 +36,7 @@ class ScriptOwner(Protocol):
     def owner_kind(self) -> OwnerKind: ...
     def script_room(self) -> room_vnum | None: ...
     def script_label(self) -> tuple[str, int]: ...
-    def run_script_command(self, line: str) -> None: ...
+    def execute_command(self, line: str) -> None: ...
     def find_for_script(self, name: str) -> Character | Object | Room | None: ...
     def script_field(self, name: str, arg: str, reader: FieldReader) -> str: ...
 
@@ -95,8 +95,9 @@ class CharacterOwner(_HasScripts):
         return str_format("mob '{}' #{:d} uid {:d} in room {:d}", self.display_name(), raw_or_none(self.mob_vnum()),
                           self.id, raw_or_none(self.in_room))  # fmt: skip
 
-    def run_script_command(self: Character, line: str) -> None:
-        """A script line that isn't a DG command: run as a command of the mob's."""
+    def execute_command(self: Character, line: str) -> None:
+        """Runs a line as the character's command, as if typed: command triggers, specials and the checks first.
+        (Objects and rooms have the same method, for the script commands they run.)"""
         from dbat.commands.command_interpreter import command_interpreter
 
         command_interpreter(self.world, self, line)
@@ -202,7 +203,8 @@ class ObjectOwner(_HasScripts):
         return str_format("obj '{}' #{:d} uid {:d} in room {:d}", self.short_description, vnum, self.id,
                           raw_or_none(obj_room(self)))  # fmt: skip
 
-    def run_script_command(self: Object, line: str) -> None:
+    def execute_command(self: Object, line: str) -> None:
+        """Runs a line as the object's script command (oecho, oforce, ...)."""
         from dbat.dg.commands.tables import obj_command_interpreter
 
         obj_command_interpreter(self.world, self, line)
@@ -279,7 +281,8 @@ class RoomOwner(_HasScripts):
 
         return str_format("room '{}' #{:d}", self.name, self.number)
 
-    def run_script_command(self: Room, line: str) -> None:
+    def execute_command(self: Room, line: str) -> None:
+        """Runs a line as the room's script command (wecho, wforce, ...)."""
         from dbat.dg.commands.tables import wld_command_interpreter
 
         wld_command_interpreter(self.world, self, line)

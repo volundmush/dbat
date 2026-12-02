@@ -16,7 +16,6 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
-lazy from dbat.commands.command_interpreter import command_interpreter
 lazy from dbat.dg.dispatch import Gods, is_valid_target
 
 __all__ = ["damage", "do_mdamage", "do_mforce", "do_mforget", "do_mheal", "do_mkill", "do_mremember", "force"]
@@ -57,13 +56,13 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
             return
         for tch in room_people(g, room):
             if is_valid_target(g, tch, Gods.refuse):
-                command_interpreter(g, tch, line)
+                tch.execute_command(line)
         return
     ch, _ = r.target(arg1)
     if ch is None:
         r.log(str_format("{}force: no target found", r.letter))
     elif is_valid_target(g, ch, Gods.refuse):
-        command_interpreter(g, ch, line)
+        ch.execute_command(line)
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------
@@ -99,7 +98,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
                 and ch.can_see(vch)
                 and is_valid_target(g, vch, Gods.refuse)
             ):
-                command_interpreter(g, vch, rest)
+                vch.execute_command(rest)
         return
     t = search_target(arg)
     by_uid = first_char(t.name) == _UID
@@ -111,7 +110,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int)
         r.log("mforce: forcing self")
         return
     if is_valid_target(g, victim, Gods.refuse):
-        command_interpreter(g, victim, rest)
+        victim.execute_command(rest)
 
 
 @ported("do_mkill")

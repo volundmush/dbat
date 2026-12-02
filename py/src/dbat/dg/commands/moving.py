@@ -152,7 +152,6 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: i
 @ported("do_mat")
 def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) -> None:
     """Lets the mobile do a command at another location. Very useful."""
-    from dbat.commands.command_interpreter import command_interpreter
     from dbat.commands.wizard.world import find_target_room
 
     if not mob_cmd_allowed(g, ch, True):
@@ -168,7 +167,7 @@ def do_mat(g: GameWorld, ch: Character, argument: str, cmd: int, subcmd: int) ->
     original = ch.in_room
     ch.leave()
     char_to_room(g, ch, location)
-    command_interpreter(g, ch, rest)
+    ch.execute_command(rest)
     # See if 'ch' still exists before continuing! Handles 'at XXXX quit' case.
     if ch.in_room == location:
         ch.leave()

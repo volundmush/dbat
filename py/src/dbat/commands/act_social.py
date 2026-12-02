@@ -6,22 +6,33 @@ from __future__ import annotations
 import copy
 from typing import Any
 
+from dbat.commands.base import Command, load
 from dbat.commands.command import CMD_INFO, acmd, ported
+from dbat.commands.table import CommandTable
 from dbat.consts import ADMLVL_NONE
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld, command_info
+from dbat.structs import GameWorld, command_info, social_messg
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 
-__all__ = ["create_command_list", "do_action", "do_gmote", "do_insult"]
+__all__ = ["Social", "create_command_list", "do_action", "do_gmote", "do_insult"]
+
+
+class Social(Command):
+    """A social: one class for them all, each social's entry in the table holding its messages."""
+
+    def execute(self) -> None:
+        social = self.match.data if self.match is not None else None
+        do_action(self.g, self.ch, self.args, social.act_nr if isinstance(social, social_messg) else 0, 0)
 
 
 def create_command_list(g: GameWorld) -> None:
-    """The commands and the socials sorted into one list, complete_cmd_info, each social's act_nr its place there."""
+    """The command table, g.commands: the commands, then the socials. (And the old list, complete_cmd_info, with each
+    social's act_nr its place there, for the code that still takes a command's number.)"""
     # re check the sort on the socials, ignoring case (stable, as glibc's qsort() sorted them)
     socials = g.soc_mess_list[: g.top_of_socialt + 1]
     socials.sort(key=lambda s: lower(s.sort_as))
@@ -46,6 +57,10 @@ def create_command_list(g: GameWorld) -> None:
         k += 1
     cmds.append(command_info(command="\n", sort_as="zzzzzzz"))
     g.complete_cmd_info = cmds
+    table = CommandTable(load(), g.soc_mess_list[: g.top_of_socialt + 1], Social)
+    for i, info in enumerate(cmds):
+        table.legacy_index.setdefault(info.command, i)
+    g.commands = table
     mud_log("Command info rebuilt, {:d} total commands.", k)
 
 
