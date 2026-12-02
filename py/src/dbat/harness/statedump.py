@@ -158,11 +158,11 @@ def mobiles(g: GameWorld, out: TextIO) -> None:
                 m.total_level(),
                 m.race.id,
                 m.sensei.id,
-                m.sex,
-                m.size,
+                m.sex.id,
+                m.size.id if m.size is not None else -1,
                 m.alignment,
-                m.position,
-                m.mob_specials.default_pos,
+                m.position.id,
+                m.mob_specials.default_pos.id,
             )
         )
         out.write(
@@ -223,7 +223,7 @@ def objects(g: GameWorld, out: TextIO) -> None:
                 o.cost,
                 o.cost_per_day,
                 o.level,
-                o.size,
+                o.size.id,
                 o.timer,
                 values,
             )
@@ -290,7 +290,7 @@ def socials(g: GameWorld, out: TextIO) -> None:
         s = g.soc_mess_list[i]
         out.write(
             f"social {s.act_nr:d} {text(s.command)} as {text(s.sort_as)} hide {s.hide:d} "
-            f"pos {s.min_victim_position:d}/{s.min_char_position:d} level {s.min_level_char:d}\n"
+            f"pos {s.min_victim_position.id:d}/{s.min_char_position.id:d} level {s.min_level_char:d}\n"
         )
         for name in _SOCIAL_MESSAGES:
             m = getattr(s, name)
@@ -459,7 +459,7 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
                 o.cost,
                 o.cost_per_day,
                 o.timer,
-                o.size,
+                o.size.id,
                 o.unique_id,
                 o.generation,
                 o.lload,
@@ -500,12 +500,12 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
                 raw_or_none(c.nr),
                 raw_or_none(c.in_room),
                 raw_or_none(c.hometown),
-                c.position,
+                c.position.id,
                 c.level,
                 c.race.id,
                 c.sensei.id,
-                c.sex,
-                c.size,
+                c.sex.id,
+                c.size.id if c.size is not None else -1,
                 c.alignment,
                 text(c.short_descr),
             )

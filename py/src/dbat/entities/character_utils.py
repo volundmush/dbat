@@ -10,11 +10,12 @@ import math
 
 from dbat.consts import (
     CON_PLAYING,
-    POS_STANDING,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -135,7 +136,7 @@ def send_to_imm(g: GameWorld, text: str) -> None:
         c = i.character
         if i.connected != CON_PLAYING or c is None:
             continue
-        if c.admlevel == 0 or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
+        if c.admlevel == AdminLevel.MORTAL or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
             continue
         write_to_output(g, i, "@g[ Log: ")
         write_to_output(g, i, text)
@@ -213,7 +214,7 @@ def planet_check(g: GameWorld, ch: Character | None, vict: Character | None) -> 
     if vict is None:
         mud_log("ERROR: planet_check called without vict!")
         return False
-    if vict.admlevel > 0:
+    if vict.admlevel >= AdminLevel.IMMORTAL:
         return False
     here, there = ch.in_room, vict.in_room
     for flag in (
@@ -310,7 +311,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         if ch.follower_ids:
             for fol in ch.followers:
                 if (
-                    fol.in_room == inroom and fol.position >= POS_STANDING
+                    fol.in_room == inroom and fol.position >= Position.STANDING
                     and (not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)))
                 ):  # fmt: skip
                     act(g, "You follow $N.", True, fol, None, ch, act_target(act_to.actor))

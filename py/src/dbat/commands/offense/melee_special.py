@@ -9,9 +9,6 @@ from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
 from dbat.commands.offense.strike import Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
     BONUS_SOFT,
-    POS_FIGHTING,
-    POS_SITTING,
-    POS_STANDING,
     SECT_INSIDE,
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
@@ -19,6 +16,7 @@ from dbat.consts import (
     AffFlag,
     FindFlag,
     MobFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -171,8 +169,10 @@ def slam_crater(s: strike_shot, where: int) -> None:
             vict,
         )
         vict.knock_out()
-    elif (vict.position == POS_STANDING or vict.position == POS_FIGHTING) and not has_flag(vict, AffFlag.KNOCKED):
-        vict.position = POS_SITTING
+    elif (vict.position == Position.STANDING or vict.position == Position.FIGHTING) and not has_flag(
+        vict, AffFlag.KNOCKED
+    ):
+        vict.position = Position.SITTING
     if room_get_dmg(g, here()) > 95 or has_flag(room_of(g, here()), RoomFlag.SPACE):
         return
     act_triple(
@@ -214,7 +214,7 @@ def tailwhip_knockdown(s: strike_shot, where: int) -> None:
     if (
         where <= 3
         and not has_flag(nn(s.vict), AffFlag.FLYING)
-        and nn(s.vict).position == POS_STANDING
+        and nn(s.vict).position == Position.STANDING
         and rand_number(s.g, 1, 8) >= (6 if where == 2 else 7)
     ):
         handle_knockdown(s.g, nn(s.vict))
@@ -717,19 +717,19 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
 
 class CmdRogafufuken(KiAttack):
     names = (Name("rogafufuken", "rogafu"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = ROGAFUFUKEN
 
 
 class CmdHeeldrop(Strike):
     names = (Name("heeldrop", "heeldr"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = HEELDROP
 
 
 class CmdBite(Command):
     names = (Name("bite", "bit"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -775,11 +775,11 @@ class CmdBite(Command):
 class CmdSlam(Strike):
     names = (Name("slam", "sla"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = SLAM
 
 
 class CmdTailwhip(Strike):
     names = (Name("tailwhip", "tailw"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = TAILWHIP

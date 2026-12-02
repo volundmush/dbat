@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import ADMLVL_BUILDER, LOG_BRF, OBJ_TRIGGER
+from dbat.consts import LOG_BRF, OBJ_TRIGGER, AdminLevel
 from dbat.dg.program import Program
 from dbat.dg.variables import Variables
 from dbat.vnum import trig_vnum
@@ -130,13 +130,13 @@ def read_trigger_line(g: GameWorld, line: str, proto: Character | ObjectTemplate
             mudlog(
                 g,
                 LOG_BRF,
-                ADMLVL_BUILDER,
+                AdminLevel.BUILDER,
                 True,
                 "SYSERR: dg_obj_trigger() : Error assigning trigger! - Line was:\n  {}",
                 line,
             )
         else:
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: Error assigning trigger! - Line was\n  {}", line)
+            mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: Error assigning trigger! - Line was\n  {}", line)
         return
 
     trigger = g.trigger_prototypes.find(vnum)

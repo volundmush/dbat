@@ -5,7 +5,7 @@ for each byte (as Latin-1 reads it), so the C++'s byte limits hold; a typed line
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_GOD, HISTORY_SIZE, LOG_CMP, MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH
+from dbat.consts import HISTORY_SIZE, LOG_CMP, MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.structs import GameWorld, descriptor_data, txt_line, txt_q
 from dbat.util.args import skip_spaces
@@ -185,7 +185,7 @@ def _handle_typed(g: GameWorld, t: descriptor_data, tmp: str, cut: bool) -> bool
         # commands run at most one per pulse; a client sending far faster is flooding
         if t.input.typed >= MAX_QUEUED_INPUT:
             write_to_descriptor(handle, "\r\nToo many commands waiting to run; disconnecting.\r\n")
-            mudlog(g, LOG_CMP, ADMLVL_GOD, True, "Input flood from [{}]: more than {:d} commands queued; disconnecting.",
+            mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Input flood from [{}]: more than {:d} commands queued; disconnecting.",
                    t.host, MAX_QUEUED_INPUT)  # fmt: skip
             return False
         write_to_q(tmp, t.input, False)

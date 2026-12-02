@@ -10,9 +10,6 @@ from typing import TYPE_CHECKING
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     CON_AEDIT,
     CON_CEDIT,
     CON_HEDIT,
@@ -27,16 +24,15 @@ from dbat.consts import (
     CURRENT_ERA,
     INTRO_FILE,
     LOG_NRM,
-    POS_RESTING,
-    POS_SLEEPING,
     SECS_PER_MUD_HOUR,
     SECS_PER_REAL_MIN,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
-    admin_level_names,
     connected_types,
 )
 from dbat.db.fileop import player_path
@@ -71,7 +67,7 @@ __all__ = ["CmdFinger", "CmdToplist", "CmdUsers", "CmdWhere", "CmdWho", "CmdWhoi
 
 class CmdFinger(Command):
     names = (Name("finger", "finge"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -90,13 +86,13 @@ class CmdFinger(Command):
 _WHO_RANKS: tuple[tuple[str, int, int], ...] = (
     (
         "\r\n               @c------------  @D[    @gI@Gm@Wm@Do@Gr@Dt@Wa@Gl@gs   @D]  @c------------@n\r\n",
-        ADMLVL_IMMORT,
-        ADMLVL_IMPL,
+        AdminLevel.IMMORTAL,
+        AdminLevel.IMPLEMENTOR,
     ),
     (
         "\r\n               @c------------  @D[     @DM@ro@Rr@wt@Ra@rl@Ds    ]  @c------------@n\r\n",
         0,
-        ADMLVL_IMMORT - 1,
+        AdminLevel.IMMORTAL - 1,
     ),
 )
 
@@ -153,14 +149,16 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
     ch.send(
         "{}               @D<@C{:<12}@D> {}@w{}",
         line_color,
-        tch.display_name() if ch.admlevel > 0 or tch.admlevel > 0 else tch.account_name(),
-        usr if ch.admlevel > 0 else "",
+        tch.display_name()
+        if ch.admlevel >= AdminLevel.IMMORTAL or tch.admlevel >= AdminLevel.IMMORTAL
+        else tch.account_name(),
+        usr if ch.admlevel >= AdminLevel.IMMORTAL else "",
         line_color,
     )
 
     if tch.admlevel:
-        ch.send(" ({})", admin_level_names[tch.admlevel])
-    if d.snooping is not None and d.snooping.character is not ch and ch.admlevel >= 3:
+        ch.send(" ({})", tch.admlevel.label)
+    if d.snooping is not None and d.snooping.character is not ch and ch.admlevel >= AdminLevel.GOD:
         ch.send(" (Snoop: {})", nn(d.snooping.character).display_name())
     if tch.invis_level:
         ch.send(" (i{:d})", tch.invis_level)
@@ -181,7 +179,7 @@ def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -
         ch.send("{}", tag)
     for flag, tag, immortals_see_only in _WHO_FLAGS:
         has = has_flag(tch, flag)
-        if has and (not immortals_see_only or ch.admlevel >= ADMLVL_IMMORT):
+        if has and (not immortals_see_only or ch.admlevel >= AdminLevel.IMMORTAL):
             ch.send("{}", tag)
     ch.send("@n\r\n")
 
@@ -200,7 +198,7 @@ class CmdWho(Command):
             return ch.can_see(tch) and 0 <= tch.total_level() <= g.config_info.play.level_cap
 
         def hidden(tch: Character) -> bool:
-            return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT
+            return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < AdminLevel.IMMORTAL
 
         ch.send(
             "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt @DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n"
@@ -257,7 +255,7 @@ _USERS_FORMAT = "format: users [-l minlevel[-maxlevel]] [-n name] [-h host] [-o]
 
 class CmdUsers(Command):
     names = ("users",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -318,7 +316,7 @@ class CmdUsers(Command):
                     continue
                 if not ch.can_see(tch) or tch.total_level() < low or tch.total_level() > high:
                     continue
-                if has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < ADMLVL_IMMORT:
+                if has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < AdminLevel.IMMORTAL:
                     continue
                 if outlaws and not has_flag(tch, PlayerFlag.KILLER) and not has_flag(tch, PlayerFlag.THIEF):
                     continue
@@ -445,7 +443,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_GRGOD, ch.invis_level),
+            max(AdminLevel.GREATER_GOD, ch.invis_level),
             True,
             "GODCMD: {} has checked where to check player locations",
             ch.display_name(),
@@ -481,7 +479,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_GRGOD, ch.invis_level),
+        max(AdminLevel.GREATER_GOD, ch.invis_level),
         True,
         "GODCMD: {} has checked where for the location of {}",
         ch.display_name(),
@@ -519,15 +517,15 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
 
 class CmdWhere(Command):
     names = ("where",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         arg, _ = take_arg(argument)
 
-        if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel > 4:
+        if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel >= AdminLevel.GREATER_GOD:
             _perform_immort_where(g, ch, arg)
         else:
             _perform_mortal_where(g, ch, arg)
@@ -601,7 +599,7 @@ class CmdWhois(Command):
             victim.free()
             return
         ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
-        if victim.admlevel >= ADMLVL_IMMORT:
+        if victim.admlevel >= AdminLevel.IMMORTAL:
             ch.send("@cName     @D: @G{}\r\n", victim.display_name())
             ch.send("@cImm Level@D: @G{}\r\n", _IMMLEVELS[victim.admlevel])
             ch.send("@cTitle    @D: @G{}\r\n", victim.display_title())

@@ -7,7 +7,8 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-lazy from dbat.consts import SEX_MALE, PlayerFlag
+from dbat.consts import Sex
+lazy from dbat.consts import PlayerFlag
 lazy from dbat.entities import Character, MobTemplate
 lazy from dbat.entities.character_utils import align_name
 lazy from dbat.entities.flags import has_flag
@@ -97,26 +98,24 @@ class AppearanceTemplate:
         return self.short_descr if self.is_npc() else self.name
 
     def is_female(self: MobTemplate) -> bool:
-        from dbat.consts import SEX_FEMALE
 
-        return self.sex == SEX_FEMALE
+        return self.sex == Sex.FEMALE
 
     def is_male(self: MobTemplate) -> bool:
-        from dbat.consts import SEX_MALE
 
-        return self.sex == SEX_MALE
+        return self.sex == Sex.MALE
 
     def his_her(self: MobTemplate) -> str:
-        return ("his" if self.sex == SEX_MALE else "her") if self.sex else "its"
+        return self.sex.his
 
     def he_she(self: MobTemplate) -> str:
-        return ("he" if self.sex == SEX_MALE else "she") if self.sex else "it"
+        return self.sex.he
 
     def him_her(self: MobTemplate) -> str:
-        return ("him" if self.sex == SEX_MALE else "her") if self.sex else "it"
+        return self.sex.him
 
     def male_female(self: MobTemplate) -> str:
-        return ("male" if self.sex == SEX_MALE else "female") if self.sex else "questionably gendered"
+        return self.sex.described
 
     def true_race_name(self: MobTemplate) -> str:
         return self.race.pc_name

@@ -31,6 +31,7 @@ from dbat.consts import (
     VAL_BOARD_ERASE,
     VAL_BOARD_READ,
     VAL_BOARD_WRITE,
+    AdminLevel,
     ExtraFlag,
     PlayerFlag,
     PrefFlag,
@@ -442,7 +443,7 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
         tch = nn(d.character)
         if has_flag(tch, PlayerFlag.WRITING):
             continue
-        if admin_only and tch.admlevel < 1:
+        if admin_only and tch.admlevel < AdminLevel.IMMORTAL:
             continue
         if getattr(g, newest) > tch.lboard[lboard]:
             tch.send("\r\n@GThere is a new {} Board Post.@n\r\n", label)
@@ -450,7 +451,7 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
 
 def board_login_notices(g: GameWorld, ch: Character) -> None:
     """The new posts ch is told of as they come into the game."""
-    admin = ch.admlevel >= 1
+    admin = ch.admlevel >= AdminLevel.IMMORTAL
     if admin and ch.lboard[(1)] < g.BOARDNEWIMM:
         ch.send("\r\n@GMake sure to check the immortal board, there is a new post there.@n\r\n")
     if admin and ch.lboard[(2)] < g.BOARDNEWCOD:

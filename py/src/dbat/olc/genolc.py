@@ -7,8 +7,6 @@ from __future__ import annotations
 from collections.abc import Callable, Sequence
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GRGOD,
     AEDIT_PERMISSION,
     HEDIT_PERMISSION,
     SL_ACT,
@@ -21,6 +19,7 @@ from dbat.consts import (
     SL_SHP,
     SL_WLD,
     SL_ZON,
+    AdminLevel,
 )
 from dbat.entities import Character, Zone
 from dbat.entities.character_utils import find_zone
@@ -114,7 +113,7 @@ def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
     if ch.desc is None or ch.is_npc() or rnum is None:
         return False
     # always access if ch is high enough level
-    if ch.admlevel >= ADMLVL_GRGOD:
+    if ch.admlevel >= AdminLevel.GREATER_GOD:
         return True
     # always access if a player helped build the zone in the first place
     if is_name(ch.display_name(), rnum.builders):
@@ -124,7 +123,7 @@ def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
     if zone is None:
         return False
     # no access if you're not at least LVL_BUILDER
-    if ch.admlevel < ADMLVL_BUILDER:
+    if ch.admlevel < AdminLevel.BUILDER:
         return False
     # always access if you're assigned to this zone
     return g.zones.find(zone) is rnum

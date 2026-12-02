@@ -7,7 +7,6 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.consts import (
-    ADMLVL_IMPL,
     GLD_PREFIX,
     LOG_BRF,
     MOB_PREFIX,
@@ -17,6 +16,7 @@ from dbat.consts import (
     TRG_PREFIX,
     WLD_PREFIX,
     ZON_PREFIX,
+    AdminLevel,
     ZoneFlag,
 )
 from dbat.entities import Zone
@@ -53,7 +53,7 @@ def create_world_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
     try:
         oldfile = text_reader.open(old_name)
     except load_error:
-        mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "SYSERR: OLC: Failed to open {}.", old_name)
+        mudlog(g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "SYSERR: OLC: Failed to open {}.", old_name)
         return
     newfile = text_writer(old_name)
     # Index contents must be in order: search through the old file for the right place, insert the new file, then
@@ -167,7 +167,7 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
     )  # fmt: skip
     for path, text, log, error in files:
         if not replace_file(path, text, False):
-            mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "{}", log)
+            mudlog(g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "{}", log)
             return error
 
     # Update index files.
@@ -185,7 +185,7 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
     zone.reset_mode = 2
     zone.zone_flags = ZoneFlag(0)
     zone.min_level = 0
-    zone.max_level = ADMLVL_IMPL
+    zone.max_level = AdminLevel.IMPLEMENTOR
     zone.cmd = empty_cmd_list()  # No zone commands, just terminate it with an 'S'
 
     for v in range(bottom.value, top.value + 1):  # rooms already in its range now belong to it

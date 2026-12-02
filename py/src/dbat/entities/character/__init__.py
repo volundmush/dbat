@@ -13,7 +13,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import POS_STANDING, SIZE_UNDEFINED, AdminFlag, AffFlag, BodyPart, Direction, MobFlag
+from dbat.consts import (
+    AdminFlag,
+    AdminLevel,
+    AffFlag,
+    BodyPart,
+    Direction,
+    MobFlag,
+    Position,
+    Sex,
+    Size,
+)
 from dbat.dg.owners import CharacterOwner
 from dbat.entities.character.affects import Affects, AffectsTemplate
 from dbat.entities.character.appearance import Appearance, AppearanceTemplate
@@ -57,8 +67,8 @@ class MobTemplate(
     short_descr: str = ""
     long_descr: str = ""
     description: str = ""
-    size: int = 0
-    sex: int = 0
+    size: Size | None = None  # none: its race's (get_size())
+    sex: Sex = Sex.NEUTRAL
     race: Race = Race.HUMAN
     sensei: Sensei = Sensei.ROSHI
     weight: int = 0
@@ -68,7 +78,7 @@ class MobTemplate(
     aff_abils: abil_data = field(default_factory=lambda: abil_data())
     mob_specials: mob_special_data = field(default_factory=lambda: mob_special_data())
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
-    position: int = 0
+    position: Position = Position.DEAD
     mob_flags: MobFlag = field(default_factory=lambda: MobFlag(0))
     affected_by: AffFlag = field(default_factory=lambda: AffFlag(0))
     gold: int = 0
@@ -142,7 +152,7 @@ class Character(
     was_in_room: room_vnum | None = room_vnum(0)
     wait: int = 0
     title: str = ""
-    admlevel: int = 0
+    admlevel: AdminLevel = AdminLevel.MORTAL
     admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
     hometown: room_vnum | None = room_vnum(0)
     time: time_data = field(default_factory=lambda: time_data())
@@ -710,9 +720,9 @@ class Character(
         self.pfilepos = -1
         self.nr = None
         self.was_in_room = None
-        self.position = POS_STANDING
-        self.mob_specials.default_pos = POS_STANDING
-        self.size = SIZE_UNDEFINED
+        self.position = Position.STANDING
+        self.mob_specials.default_pos = Position.STANDING
+        self.size = None
 
     def from_prototype(self, proto: MobTemplate) -> None:
         """self made what the C++'s `*mob = *proto` made it: the template's fields, and everything else a fresh

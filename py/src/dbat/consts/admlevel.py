@@ -1,37 +1,39 @@
-"""Generated from dbat/consts/admlevel.hpp by tools/gen_py_consts.py: don't edit."""
+"""The ranks of the game's staff."""
 
 from __future__ import annotations
 
-from typing import Final
+from enum import IntEnum
+from typing import Self
 
-from dbat.name_table import name_table
+__all__ = ["AdminLevel"]
 
-__all__ = [
-    "ADMLVL_BUILDER",
-    "ADMLVL_GOD",
-    "ADMLVL_GRGOD",
-    "ADMLVL_IMMORT",
-    "ADMLVL_IMPL",
-    "ADMLVL_NONE",
-    "ADMLVL_VICE",
-    "admin_level_names",
-]
 
-ADMLVL_NONE: Final = 0
-ADMLVL_IMMORT: Final = 1
-ADMLVL_BUILDER: Final = 2
-ADMLVL_GOD: Final = 3
-ADMLVL_VICE: Final = 4
-ADMLVL_GRGOD: Final = 5
-ADMLVL_IMPL: Final = 6
-admin_level_names: Final = name_table(
-    (
-        "Mortal",
-        "Enforcer",
-        "1st C. Enforcer",
-        "High Enforcer",
-        "Vice-Admin",
-        "Admin",
-        "Implementor",
-    )
-)
+class AdminLevel(IntEnum):
+    """A rank, from a mortal's. A member is `NAME = number, label`. It is an amount as much as a name (a board's, a help
+    entry's and a log line's least level are numbers), so it is an IntEnum, unlike the other families."""
+
+    _value_: int
+    label: str
+
+    def __new__(cls, n: int, label: str) -> Self:
+        obj = int.__new__(cls, n)
+        obj._value_ = n
+        obj.label = label
+        return obj
+
+    MORTAL = 0, "Mortal"
+    IMMORTAL = 1, "Enforcer"
+    BUILDER = 2, "1st C. Enforcer"
+    GOD = 3, "High Enforcer"
+    VICE_ADMIN = 4, "Vice-Admin"
+    GREATER_GOD = 5, "Admin"
+    IMPLEMENTOR = 6, "Implementor"
+
+    @property
+    def id(self) -> int:
+        return int(self)
+
+    @classmethod
+    def by_id(cls, n: int) -> Self | None:
+        """The rank of that number; None for a number without one."""
+        return cls._value2member_map_.get(n)  # type: ignore[return-value]

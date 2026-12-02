@@ -11,21 +11,19 @@ from __future__ import annotations
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected, find_carried
 from dbat.consts import (
-    ADMLVL_IMPL,
     CON_PLAYING,
     INTRO_FILE,
     ITEM_BOARD,
     ITEM_NOTE,
     LOG_NRM,
-    POS_RESTING,
-    POS_SITTING,
-    POS_STANDING,
     SECT_CITY,
     SECT_INSIDE,
     SHOW_OBJ_ACTION,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -79,7 +77,7 @@ __all__ = [
 
 class CmdMimic(Command):
     names = (Name("mimic", "mimi"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -185,7 +183,7 @@ class CmdMimic(Command):
 
 class CmdKyodaika(Command):
     names = (Name("kyodaika", "kyodaik"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -242,7 +240,7 @@ class CmdKyodaika(Command):
 
 class CmdTable(Command):
     names = (Name("table", "tabl"),)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -286,7 +284,7 @@ def _is_card(obj: Object) -> bool:
 
 class CmdDraw(Command):
     names = (Name("draw", "dra"),)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -308,7 +306,7 @@ class CmdDraw(Command):
 
 class CmdShuffle(Command):
     names = (Name("shuffle", "shuff"),)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -347,7 +345,7 @@ class CmdShuffle(Command):
 class CmdHand(Command):
     names = (Name("hand", "han"),)
     priority = 20
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -403,7 +401,7 @@ class CmdHand(Command):
 
 class CmdPost(Command):
     names = (Name("post", "pos"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -454,13 +452,13 @@ class CmdPost(Command):
 
 class CmdPlay(Command):
     names = (Name("play", "pla"),)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         sits = ch.sits
         if (
-            ch.position != POS_SITTING
+            ch.position != Position.SITTING
             or sits is None
             or opt_lt(obj_get_vnum(g, sits), obj_vnum(604))
             or opt_gt(obj_get_vnum(g, sits), obj_vnum(607))
@@ -523,7 +521,7 @@ class CmdNickname(Command):
     """Nickname an object"""
 
     names = (Name("nickname", "nicknam"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -675,7 +673,7 @@ _DUBBED = act_msgs(
 
 class CmdDub(Command):
     names = (Name("dub", "du"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -725,7 +723,7 @@ class CmdDub(Command):
 class CmdExchange(Command):
     names = (Name("exchange", "exchan"),)
     priority = 10
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -768,7 +766,7 @@ class CmdExchange(Command):
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_IMPL, ch.invis_level),
+            max(AdminLevel.IMPLEMENTOR, ch.invis_level),
             True,
             "EXCHANGE: {} gave {:d} RPP to user {}",
             ch.display_name(),
@@ -781,7 +779,7 @@ class CmdExchange(Command):
 class CmdRoomdisplay(Command):
     names = ("roomdisplay",)
     priority = 10
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args

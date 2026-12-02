@@ -10,9 +10,10 @@ from __future__ import annotations
 import os
 import time
 
-from dbat.consts import ADMLVL_NONE, INDEX_FILE, LIB_PLRFILES, MAX_FILES, SECS_PER_REAL_DAY, PindexFlag
+from dbat.consts import INDEX_FILE, LIB_PLRFILES, MAX_FILES, SECS_PER_REAL_DAY, AdminLevel, PindexFlag
 from dbat.db.fileop import player_path
 from dbat.entities.game_world import game_now
+from dbat.game_enum import member_or
 from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, fields, text_reader
 from dbat.io.writer import text_writer
@@ -66,7 +67,7 @@ def build_player_index(g: GameWorld) -> None:
     name = bits = ""
     for i in range(rec_count):
         p = g.player_table[i]
-        p.admlevel = ADMLVL_NONE  # in case they're not in the index yet
+        p.admlevel = AdminLevel.MORTAL  # in case they're not in the index yet
         f = fields(lines[i])
         idn = f.number64(-1)
         if f.count == 1:
@@ -75,7 +76,7 @@ def build_player_index(g: GameWorld) -> None:
         p.level = f.number(p.level)
         bits = f.word(bits, 63)
         last = f.number64(0)
-        p.admlevel = f.number(p.admlevel)
+        p.admlevel = member_or(AdminLevel, f.number(p.admlevel), AdminLevel.MORTAL, f"the player index, {name}")
         p.ship = f.number(p.ship)
         p.shiproom = f.number(p.shiproom)
         played = f.number64(0)
@@ -162,7 +163,7 @@ def clean_pfiles(g: GameWorld) -> None:
         for level, days in PCLEAN_CRITERIA:
             if level <= -1:
                 break
-            if p.admlevel > 1:
+            if p.admlevel >= AdminLevel.BUILDER:
                 continue
             if p.level <= level and game_now(g) - p.last >= days * SECS_PER_REAL_DAY:
                 remove_player(g, i)

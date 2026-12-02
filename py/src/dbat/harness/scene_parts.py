@@ -13,7 +13,6 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dbat.consts import (
-    ADMLVL_IMPL,
     APPLY_STR,
     ASSM_BREW,
     DRUNK,
@@ -27,8 +26,6 @@ from dbat.consts import (
     ITEM_OTHER,
     ITEM_VEHICLE,
     LIQ_WATER,
-    POS_SITTING,
-    POS_SLEEPING,
     SECT_FIELD,
     SECT_WATER_SWIM,
     THIRST,
@@ -43,14 +40,17 @@ from dbat.consts import (
     VAL_SOILQ,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AdminLevel,
     AffFlag,
     ContainerFlag,
     Direction,
     ExitFlag,
     ExtraFlag,
     MobFlag,
+    Position,
     PrefFlag,
     RoomFlag,
+    Sex,
     WearFlag,
     ZoneFlag,
 )
@@ -128,7 +128,7 @@ def party(g: GameWorld, att: Character, victim: Character, asleep: bool = False)
     kit.group(g, att, victim)
     kit.group(g, att, cast.helper)
     if asleep:
-        cast.helper.position = POS_SLEEPING
+        cast.helper.position = Position.SLEEPING
 
 
 def listeners(victim: Character, skill: int) -> None:
@@ -763,7 +763,7 @@ def orbiting(g: GameWorld, att: Character, above: room_vnum, landings: list[int]
 
 
 def asleep(ch: Character) -> None:
-    ch.position = POS_SLEEPING
+    ch.position = Position.SLEEPING
 
 
 def carrying(g: GameWorld, att: Character, victim: Character) -> None:
@@ -786,7 +786,7 @@ def thing_named(g: GameWorld, name: str, type_: int, values: list[tuple[int, int
     return obj
 
 
-def _movement_seated_on(g: GameWorld, ch: Character, type_: int, position: int = POS_SITTING,
+def _movement_seated_on(g: GameWorld, ch: Character, type_: int, position: Position = Position.SITTING,
                         name: str = "seat") -> Object:  # fmt: skip
     """... sitting on a seat of this type."""
 
@@ -877,7 +877,7 @@ def without(g: GameWorld, text: str) -> None:
     setattr(nod(g), text, None)
 
 
-def sexes(att: Character, victim: Character, a: int, v: int) -> None:
+def sexes(att: Character, victim: Character, a: Sex, v: Sex) -> None:
     att.sex = a
     victim.sex = v
 
@@ -888,7 +888,7 @@ NEWS = ("#1 First news\nThe first.\nThe first.\nTHE FIRST.\nAnd more.\n#2 Second
         "Nothing.\n#3 Third\nThe third.\n")  # fmt: skip
 
 
-def imm(g: GameWorld, att: Character, level: int = ADMLVL_IMPL) -> None:
+def imm(g: GameWorld, att: Character, level: AdminLevel = AdminLevel.IMPLEMENTOR) -> None:
     """... an immortal of this level, with the powers it brings."""
 
     att.set_admin_level(level)

@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from dbat.commands.base import Match
+from dbat.consts import AdminLevel
 from dbat.flags import GameFlag
 from dbat.game_enum import GameEnum
 from dbat.harness.scenes import (
@@ -248,7 +249,7 @@ def convert(v: Any, a: Any, where: str) -> Any:
         if found is None:
             raise _NoSuchSkill
         return found
-    if isinstance(a, type) and issubclass(a, GameEnum):
+    if isinstance(a, type) and issubclass(a, (GameEnum, AdminLevel)):
         if isinstance(v, a):
             return v
         i = _integer(v)

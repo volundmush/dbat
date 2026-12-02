@@ -18,13 +18,12 @@ from dbat.consts import (
     BONUS_HEALER,
     BONUS_INSOMNIAC,
     BONUS_WIMP,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_2SEC,
     AffFlag,
     FindFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -716,7 +715,7 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         None,
         vict,
     )
-    vict.position = POS_SLEEPING
+    vict.position = Position.SLEEPING
     if has_flag(vict, AffFlag.FLYING):
         set_flag(vict, AffFlag.FLYING, False)
         vict.altitude = 0
@@ -961,7 +960,7 @@ _FOCUSES: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = 
 
 class CmdFocus(Command):
     names = (Name("focus", "foc"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

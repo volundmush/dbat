@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 
-from dbat.consts import ADMLVL_IMMORT, SL_WLD, Direction, PrefFlag
+from dbat.consts import SL_WLD, AdminLevel, Direction, PrefFlag
 from dbat.entities import Character, Room, Zone
 from dbat.entities.character_utils import (
     send_to_imm,
@@ -65,7 +65,7 @@ def buildwalk(g: GameWorld, ch: Character, dir_: Direction) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     from dbat.olc.oasis import send_cannot_edit
 
-    if not ch.is_npc() and has_flag(ch, PrefFlag.BUILDWALK) and ch.admlevel >= ADMLVL_IMMORT:
+    if not ch.is_npc() and has_flag(ch, PrefFlag.BUILDWALK) and ch.admlevel >= AdminLevel.IMMORTAL:
         here_zone = nn(room_get_zone(g, ch.in_room))
         if not can_edit_zone(g, ch, here_zone):
             send_cannot_edit(g, ch, here_zone.number)

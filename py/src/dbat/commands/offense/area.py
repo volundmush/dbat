@@ -14,7 +14,7 @@ from typing import ClassVar
 
 from dbat.commands.base import Command
 from dbat.commands.offense.ki_attack import charge_share
-from dbat.consts import POS_SLEEPING, POS_STANDING, AffFlag, MobFlag, RoomFlag, act_to
+from dbat.consts import AffFlag, MobFlag, Position, RoomFlag, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
@@ -92,7 +92,7 @@ def area_vanishes(g: GameWorld, ch: Character, vict: Character, msgs: act_msgs) 
     """vict vanishes from it with a zanzoken, or as a fast icer might, saying so by msgs and paying for it; or doesn't"""
     if (
         not ((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-        or vict.current_stamina() < 1 or vict.position == POS_SLEEPING
+        or vict.current_stamina() < 1 or vict.position == Position.SLEEPING
     ):  # fmt: skip
         return False
     act_triple(g, msgs, ch, None, vict)
@@ -195,7 +195,7 @@ def _catch_everyone(s: area_shot) -> None:
             continue
         act_triple(g, atk.hit, ch, None, vict)
         if (
-            atk.knockdown != area_knockdown.never and not has_flag(vict, AffFlag.FLYING) and vict.position == POS_STANDING
+            atk.knockdown != area_knockdown.never and not has_flag(vict, AffFlag.FLYING) and vict.position == Position.STANDING
             and (atk.knockdown == area_knockdown.always or rand_number(g, 1, 4) == 4)
         ):  # fmt: skip
             handle_knockdown(g, vict)

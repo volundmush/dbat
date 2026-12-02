@@ -22,34 +22,24 @@ from dbat.consts import (
     DRUNK,
     HUNGER,
     NUM_WEARS,
-    POS_DEAD,
-    POS_FIGHTING,
-    POS_INCAP,
-    POS_MORTALLYW,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
-    POS_STUNNED,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PREFERENCE_WEAPON,
-    SEX_FEMALE,
-    SEX_MALE,
     SHOW_OBJ_SHORT,
     THIRST,
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
+    Sex,
     aura_types,
-    genders,
-    size_names,
     song_types,
     wear_where,
 )
@@ -141,7 +131,7 @@ def _evolution_cost(ch: Character, e: _evolution) -> int:
 
 class CmdEvolve(Command):
     names = (Name("evolve", "evolv"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -231,7 +221,7 @@ class CmdPerfect(Command):
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
-        if ch.is_npc() or ch.admlevel > 0:
+        if ch.is_npc() or ch.admlevel >= AdminLevel.IMMORTAL:
             ch.send("I don't think so.\r\n")
             return
         if not arg or not arg2:
@@ -273,7 +263,7 @@ class CmdPerfect(Command):
 
 class CmdGold(Command):
     names = (Name("gold", "gol"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         ch = self.ch
@@ -358,8 +348,8 @@ class CmdScore(Command):
             )
             ch.send(
                 "  @D|@CGender@D: @W{:>10}@D,  @C  Size@D: @W{:>15}@D,  @C Align@D: @W{:<17}@D|@n\n",
-                genders[int(ch.sex)],
-                size_names[get_size(ch)],
+                ch.sex.label,
+                get_size(ch).label,
                 ch.alignment_name(),
             )
         if all_ or health:
@@ -925,7 +915,7 @@ def _sleep_status(g: GameWorld, ch: Character) -> None:
 
     if ch.bonuses[BONUS_INSOMNIAC]:
         ch.send("You can not sleep.\r\n")
-    elif sleep > 6 and ch.position != POS_SLEEPING:
+    elif sleep > 6 and ch.position != Position.SLEEPING:
         ch.send("You are well rested.\r\n")
     elif sleep > 6:
         ch.send("You are getting the rest you need.\r\n")
@@ -940,20 +930,20 @@ def _sleep_status(g: GameWorld, ch: Character) -> None:
 
 
 _POSITIONS = {
-    POS_DEAD: "You are DEAD!\r\n",
-    POS_MORTALLYW: "You are mortally wounded! You should seek help!\r\n",
-    POS_INCAP: "You are incapacitated, slowly fading away...\r\n",
-    POS_STUNNED: "You are stunned! You can't move!\r\n",
-    POS_SLEEPING: "You are sleeping.\r\n",
-    POS_RESTING: "You are resting.\r\n",
-    POS_SITTING: "You are sitting.\r\n",
-    POS_STANDING: "You are standing.\r\n",
+    Position.DEAD: "You are DEAD!\r\n",
+    Position.MORTALLY_WOUNDED: "You are mortally wounded! You should seek help!\r\n",
+    Position.INCAPACITATED: "You are incapacitated, slowly fading away...\r\n",
+    Position.STUNNED: "You are stunned! You can't move!\r\n",
+    Position.SLEEPING: "You are sleeping.\r\n",
+    Position.RESTING: "You are resting.\r\n",
+    Position.SITTING: "You are sitting.\r\n",
+    Position.STANDING: "You are standing.\r\n",
 }
 
 
 def _position_status(g: GameWorld, ch: Character) -> None:
     pos = ch.position
-    if pos == POS_FIGHTING:
+    if pos == Position.FIGHTING:
         fighting = ch.fighting
         ch.send("You are fighting {}.\r\n", fighting.name_seen_by(ch) if fighting is not None else "thin air")
     else:
@@ -1131,7 +1121,7 @@ class CmdInventory(Command):
 
 class CmdEquipment(Command):
     names = (Name("equipment", "eq"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1198,13 +1188,13 @@ _CONSIDERED: tuple[tuple[int, str], ...] = (
 
 
 def _pronoun(ch: Character) -> str:
-    return "He " if ch.sex == SEX_MALE else ("She " if ch.sex == SEX_FEMALE else "It ")
+    return "He " if ch.sex == Sex.MALE else ("She " if ch.sex == Sex.FEMALE else "It ")
 
 
 class CmdConsider(Command):
     names = (Name("consider", "con"),)
     priority = 30
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -1223,7 +1213,7 @@ class CmdConsider(Command):
 
 class CmdDiagnose(Command):
     names = (Name("diagnose", "diagnos"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

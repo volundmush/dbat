@@ -9,8 +9,6 @@ import copy
 
 from dbat.commands.informative.help import search_help
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     CON_HEDIT,
     DB_BOOT_HLP,
     HEDIT_PERMISSION,
@@ -18,6 +16,7 @@ from dbat.consts import (
     MAX_HELP_KEYWORDS,
     MAX_MESSAGE_LENGTH,
     SL_HLP,
+    AdminLevel,
 )
 from dbat.db.text.help import save_help
 from dbat.db.world.boot import index_boot
@@ -61,7 +60,9 @@ class help_editor(olc_session):
         g.HEDITS = False
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} stops editing help files.", nn(d.character).display_name())
+        mudlog(
+            g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} stops editing help files.", nn(d.character).display_name()
+        )
 
     def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
         if self.asking == _ENTRY:
@@ -223,7 +224,7 @@ class help_editor(olc_session):
                 return
         elif a == _MIN_LEVEL:
             number = parse_int(line)
-            if 0 <= number <= ADMLVL_IMPL:
+            if 0 <= number <= AdminLevel.IMPLEMENTOR:
                 h.min_level = number
             else:
                 write_to_output(g, d, "That is not a valid choice!\r\nEnter min level:-\r\n] ")
@@ -239,7 +240,7 @@ def start_help_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     editor = help_editor(g, arg)
     open_session(g, d, editor, "do_oasis")
-    editor.index = search_help(g, arg, ADMLVL_IMPL)
+    editor.index = search_help(g, arg, AdminLevel.IMPLEMENTOR)
     if editor.index is None:
         editor.ask_add(g, d)
         editor.asking = _CONFIRM_ADD
@@ -247,4 +248,4 @@ def start_help_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
         editor.ask_edit(g, d)
         editor.asking = _CONFIRM_EDIT
     begin_editing(g, d, CON_HEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing help files.", ch.display_name())
+    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing help files.", ch.display_name())

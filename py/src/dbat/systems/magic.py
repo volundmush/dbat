@@ -17,7 +17,6 @@ from dbat.consts import (
     ITEM_FOOD,
     ITEM_FOUNTAIN,
     ITEM_WEAPON,
-    POS_SLEEPING,
     VAL_FOOD_POISON,
     VAL_WEAPON_DAMSIZE,
     AdminFlag,
@@ -25,6 +24,7 @@ from dbat.consts import (
     ExtraFlag,
     MagSave,
     MobFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -254,10 +254,10 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
             return
         af[0].duration = 4 + level // 4
         af[0].bitvector = AffFlag.SLEEP
-        if victim.position > POS_SLEEPING:
+        if victim.position > Position.SLEEPING:
             victim.send("You feel very sleepy...  Zzzz......\r\n")
             act(g, "$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
-            victim.position = POS_SLEEPING
+            victim.position = Position.SLEEPING
     elif spellnum == Spell.BULL_STRENGTH:
         af[0].location = APPLY_STR
         af[0].duration = level

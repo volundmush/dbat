@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.consts import AdminLevel
 lazy from dbat.consts import INTRO_FILE, SENSE_FILE, AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -64,7 +65,7 @@ class Senses:
         return self is obj or (
             self.admlevel >= (0 if obj.is_npc() else obj.invis_level)
             and self._immortal_can_see(obj)
-            and (not has_flag(obj, AffFlag.HIDE) or self.admlevel > 0)
+            and (not has_flag(obj, AffFlag.HIDE) or self.admlevel >= AdminLevel.IMMORTAL)
         )
 
     def can_see_object(self: Character, obj: Object) -> bool:
@@ -458,18 +459,28 @@ class Senses:
         from dbat.commands.informative.rp import readIntro
 
         disguised = has_flag(self, PlayerFlag.DISGUISED)
-        if disguised and not (vict.admlevel > 0 or vict.is_npc()):
+        if disguised and not (vict.admlevel >= AdminLevel.IMMORTAL or vict.is_npc()):
             return self.true_race_name()
         if not vict.can_see(self):
             return "Someone"
         introd = (
             vict is self
             or readIntro(vict, self) == 1
-            or (self.is_npc() or vict.is_npc() or (vict.admlevel > 0 or self.admlevel > 0))
+            or (
+                self.is_npc()
+                or vict.is_npc()
+                or (vict.admlevel >= AdminLevel.IMMORTAL or self.admlevel >= AdminLevel.IMMORTAL)
+            )
         )
         if not introd:
             return self.unintroduced_description()
-        iswiz = self is vict or self.admlevel > 0 or vict.admlevel > 0 or vict.is_npc() or self.is_npc()
+        iswiz = (
+            self is vict
+            or self.admlevel >= AdminLevel.IMMORTAL
+            or vict.admlevel >= AdminLevel.IMMORTAL
+            or vict.is_npc()
+            or self.is_npc()
+        )
         if not iswiz:
             return vict.introduced_name(self)
         return self.display_name()  # empty for a mob with no short description

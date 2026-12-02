@@ -11,6 +11,7 @@ from dbat.consts import (
     CON_PLAYING,
     PULSE_2SEC,
     SECT_SPACE,
+    AdminLevel,
     AffFlag,
     Direction,
     ExitFlag,
@@ -137,14 +138,14 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
     noship = False
     arg, _ = take_arg(argument)
 
-    if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel < 1:
+    if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("You are not flying a ship, maybe you want detect?\r\n")
         return
     controls = find_control(g, ch)
-    if controls is None and ch.admlevel < 1:
+    if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("@wYou have nothing to control here!\r\n")
         return
-    if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= 1:
+    if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= AdminLevel.IMMORTAL:
         noship = True
     else:
         vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
@@ -160,7 +161,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     if not arg:
-        if ch.admlevel >= 1 and noship:
+        if ch.admlevel >= AdminLevel.IMMORTAL and noship:
             printmap(g, ch.in_room, ch, 0, None)
         else:
             printmap(g, nn(vehicle).in_room, ch, 0, obj_get_vnum(g, nn(vehicle)))

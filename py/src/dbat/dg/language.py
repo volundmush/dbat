@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from enum import Enum
 from typing import TYPE_CHECKING
 
+from dbat.consts import AdminLevel
 from dbat.structs import GameWorld
 from dbat.vnum import trig_vnum
 lazy from dbat.dg.triggers import Trigger
@@ -662,10 +663,10 @@ def _detach(c: CommandCall) -> CommandResult:
 
 
 def _version(c: CommandCall) -> CommandResult:
-    from dbat.consts import ADMLVL_GOD, DG_SCRIPT_VERSION, LOG_NRM
+    from dbat.consts import DG_SCRIPT_VERSION, LOG_NRM
     from dbat.util.log import mudlog
 
-    mudlog(c.g, LOG_NRM, ADMLVL_GOD, True, "{}", DG_SCRIPT_VERSION)
+    mudlog(c.g, LOG_NRM, AdminLevel.GOD, True, "{}", DG_SCRIPT_VERSION)
     return CommandResult.next
 
 

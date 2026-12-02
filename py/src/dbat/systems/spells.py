@@ -3,8 +3,6 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
     APPLY_ACCURACY,
     APPLY_DAMAGE,
     APPLY_FEAT,
@@ -23,7 +21,6 @@ from dbat.consts import (
     LIQ_WATER,
     LOG_BRF,
     MAX_OBJ_AFFECT,
-    SEX_MALE,
     VAL_ARMOR_APPLYAC,
     VAL_DRINKCON_CAPACITY,
     VAL_DRINKCON_HOWFULL,
@@ -40,12 +37,14 @@ from dbat.consts import (
     VAL_WAND_SPELL,
     VAL_WEAPON_DAMDICE,
     VAL_WEAPON_DAMSIZE,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     MobFlag,
     PlayerFlag,
     PrefFlag,
     RoomFlag,
+    Sex,
     SkillFlag,
     ZoneFlag,
     act_to,
@@ -232,10 +231,10 @@ def spell_summon(
                 "{} just tried to summon you to: {}.\r\n{} failed because you have summon protection on.\r\nType "
                 "NOSUMMON to allow other players to summon you.\r\n",
                 ch.display_name(), room_get_name(g, ch.in_room),
-                "He" if ch.sex == SEX_MALE else "She"))  # fmt: skip
+                "He" if ch.sex == Sex.MALE else "She"))  # fmt: skip
             ch.send(str_format("You failed because {} has summon protection on.\r\n",
                                            victim.display_name()))  # fmt: skip
-            mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, str_format("{} failed summoning {} to {}.", ch.display_name(),
+            mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, str_format("{} failed summoning {} to {}.", ch.display_name(),
                    victim.display_name(), room_get_name(g, ch.in_room)))  # fmt: skip
             return
 
@@ -469,10 +468,10 @@ def spell_portal(
     if not can_edit_zone(g, ch, zone) and has_flag(nn(zone), ZoneFlag.QUEST):
         ch.send("That target is in a quest zone.\r\n")
         return
-    if has_flag(nn(zone), ZoneFlag.CLOSED) and ch.admlevel < ADMLVL_IMMORT:
+    if has_flag(nn(zone), ZoneFlag.CLOSED) and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("That target is in a closed zone.\r\n")
         return
-    if has_flag(nn(zone), ZoneFlag.NOIMMORT) and ch.admlevel < ADMLVL_GRGOD:
+    if has_flag(nn(zone), ZoneFlag.NOIMMORT) and ch.admlevel < AdminLevel.GREATER_GOD:
         ch.send("That target is in a zone closed to all.\r\n")
         return
 

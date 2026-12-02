@@ -20,10 +20,12 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dbat.consts import AdminLevel
 from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.harness import th
 from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
+from dbat.harness.legacy_api import SCENE_CONSTANTS
 from dbat.harness.login import seed_for
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Statement, load_entries
@@ -41,13 +43,12 @@ MADE_BY_LOGIN = ("plrfiles/", "intro/", "sense/", "user/", "test.log")
 @dataclass(slots=True)
 class journey:
     name: str
-    admlevel: int
+    admlevel: AdminLevel
     lines: list[str] = field(default_factory=list[str])
     setup: list[Statement] | None = None  # after the builder is made
 
 
 def load_grid() -> list[journey]:
-    from dbat.consts import ADMLVL_IMPL
     from dbat.harness.scenes import SceneError
 
     out: list[journey] = []
@@ -55,7 +56,9 @@ def load_grid() -> list[journey]:
         args, _ = entry_args(e)
         if e.kind == "journey":
             level = e.options.get("level")
-            j = journey(str(args[0]), ADMLVL_IMPL if level is None else int(_option_value(level)))
+            j = journey(
+                str(args[0]), AdminLevel.IMPLEMENTOR if level is None else AdminLevel(int(_option_value(level)))
+            )
             if e.setup:
                 j.setup = e.setup
             out.append(j)
@@ -74,7 +77,11 @@ def _option_value(v: object) -> int:
         return v
     named = getattr(v, "name", None)  # a constant's name, as the scene language reads it
     text = named if isinstance(named, str) else str(v)
-    return int(text) if text.lstrip("-").isdigit() else int(getattr(consts, text))
+    return (
+        int(text)
+        if text.lstrip("-").isdigit()
+        else int(SCENE_CONSTANTS[text] if text in SCENE_CONSTANTS else getattr(consts, text))
+    )
 
 
 def _hash_of(data: bytes) -> int:
@@ -134,7 +141,7 @@ def _changed_files(original: str, out: list[str]) -> None:
         out.append(f"== gone {name}\n")
 
 
-def _builder(g: GameWorld, name: str, admlevel: int) -> Character:
+def _builder(g: GameWorld, name: str, admlevel: AdminLevel) -> Character:
     """A builder, who sees the whole of the game's log"""
     from dbat.consts import PrefFlag
 
@@ -204,7 +211,7 @@ def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
     os.chdir(os.path.join(own, "data"))
 
     circle_srandom(g, seed_for(j.name))
-    watcher = _builder(g, "Watcher", _option_value("ADMLVL_IMPL"))
+    watcher = _builder(g, "Watcher", AdminLevel.IMPLEMENTOR)
     ch = _builder(g, "Builder", j.admlevel)
     second: Character | None = None
     if j.setup is not None:
@@ -220,7 +227,7 @@ def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
             continue
         if line.startswith("@2 "):
             if second is None:
-                second = _builder(g, "Second", _option_value("ADMLVL_IMPL"))
+                second = _builder(g, "Second", AdminLevel.IMPLEMENTOR)
             out.append(f"2> {line[3:]}\n")
             assert second.desc is not None
             th.th_type_at(g, second.desc, line[3:])

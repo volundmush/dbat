@@ -20,6 +20,7 @@ from dbat.consts import (
     MAX_INPUT_LENGTH,
     NEW_OBJ_FILES,
     PLR_FILE,
+    AdminLevel,
 )
 from dbat.db.db import boot_db
 from dbat.db.etc.config_file import load_config
@@ -193,12 +194,12 @@ def _new_test_descriptor(g: GameWorld) -> descriptor_data:
     return d
 
 
-def th_player(g: GameWorld, name: str, admlevel: int) -> Character:
+def th_player(g: GameWorld, name: str, admlevel: AdminLevel) -> Character:
     """Logs a new player in, the way character creation and the menus do."""
     return th_player_as(g, name, admlevel, Race.HUMAN, Sensei.ROSHI)
 
 
-def th_player_as(g: GameWorld, name: str, admlevel: int, race: Race, sensei: Sensei) -> Character:
+def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sensei: Sensei) -> Character:
     d = _new_test_descriptor(g)
     ch = Character(g)
     clear_char(ch)
@@ -373,7 +374,7 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
                 who.current_power_level(),
                 who.current_ki(),
                 who.current_stamina(),
-                who.position,
+                who.position.id,
                 " fighting " if fighting is not None else "",
                 fighting.display_name() if fighting is not None else "",
             )

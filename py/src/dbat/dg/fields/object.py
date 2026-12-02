@@ -9,8 +9,8 @@ from dbat.consts import (
     VAL_ALL_HEALTH,
     AffFlag,
     ExtraFlag,
+    Size,
     item_types,
-    size_names,
 )
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.fields import FieldQuery, FieldTable
@@ -21,7 +21,7 @@ from dbat.entities.flags import set_flag
 from dbat.flags import GameFlag
 from dbat.name_table import type_name
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import parse_int, search_block, str_eq_nocase
+from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 
 __all__ = ["fields"]
@@ -104,10 +104,10 @@ def _next_in_list(q: FieldQuery, o: Object) -> str:
 
 def _size_obj(q: FieldQuery, o: Object) -> str:
     if q.has_arg():
-        ns = search_block(q.subfield, size_names, False)
-        if ns > -1:
-            o.size = ns
-    return type_name(size_names, o.size)
+        size = Size.find(q.subfield)
+        if size is not None:
+            o.size = size
+    return o.size.label
 
 
 def _vnum_obj(q: FieldQuery, o: Object) -> str:

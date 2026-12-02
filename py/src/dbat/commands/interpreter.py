@@ -5,19 +5,13 @@ from __future__ import annotations
 
 from dbat.commands.base import Match
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     MAX_INPUT_LENGTH,
     NUM_WEARS,
-    POS_DEAD,
-    POS_FIGHTING,
-    POS_INCAP,
-    POS_MORTALLYW,
-    POS_SITTING,
-    POS_STUNNED,
+    AdminLevel,
     AffFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     act_to,
 )
 from dbat.db.disabled import check_disabled
@@ -128,8 +122,8 @@ def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
 
 def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
     """Runs a line of input as ch's command."""
-    if ch.position in (POS_DEAD, POS_INCAP, POS_MORTALLYW, POS_STUNNED):
-        ch.position = POS_SITTING
+    if ch.position in (Position.DEAD, Position.INCAPACITATED, Position.MORTALLY_WOUNDED, Position.STUNNED):
+        ch.position = Position.SITTING
 
     # just drop to next line for hitting CR
     argument = skip_spaces(argument)
@@ -165,21 +159,21 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
     entry = match.entry
 
     # immortals ignore their condition, so don't even test it (it has messages and a die roll)
-    if ch.admlevel < 1 and not _command_pass(g, entry.name, ch):
+    if ch.admlevel < AdminLevel.IMMORTAL and not _command_pass(g, entry.name, ch):
         ch.send("It's unfortunate...\r\n")
     elif check_disabled(g, entry):  # is it disabled?
         ch.send("This command has been temporarily disabled.\r\n")
-    elif not ch.is_npc() and has_flag(ch, PlayerFlag.GOOP) and ch.admlevel < ADMLVL_IMPL:
+    elif not ch.is_npc() and has_flag(ch, PlayerFlag.GOOP) and ch.admlevel < AdminLevel.IMPLEMENTOR:
         ch.send("You only have your internal thoughts until your body has finished regenerating!\r\n")
-    elif not ch.is_npc() and has_flag(ch, PlayerFlag.FROZEN) and ch.admlevel < ADMLVL_IMPL:
+    elif not ch.is_npc() and has_flag(ch, PlayerFlag.FROZEN) and ch.admlevel < AdminLevel.IMPLEMENTOR:
         ch.send("You try, but the mind-numbing cold prevents you...\r\n")
     elif not ch.is_npc() and has_flag(ch, PlayerFlag.SPIRAL):
         ch.send("You are occupied with your Spiral Comet attack!\r\n")
-    elif ch.is_npc() and entry.min_admin >= ADMLVL_IMMORT:
+    elif ch.is_npc() and entry.min_admin >= AdminLevel.IMMORTAL:
         ch.send("You can't use immortal commands while switched.\r\n")
-    elif ch.position < entry.min_position and ch.position != POS_FIGHTING:
-        pos = ch.position
-        if 0 <= pos < len(TOO_LOW):
+    elif ch.position < entry.min_position and ch.position != Position.FIGHTING:
+        pos = ch.position.id
+        if pos < len(TOO_LOW):
             ch.send(TOO_LOW[pos])
     elif g.no_specials or not special(g, ch, match, line):
         match.command.run(ch, line, match)

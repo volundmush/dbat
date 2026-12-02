@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from dbat.consts import ADMLVL_IMPL, UID_CHAR, AffFlag, Direction, FindFlag, RoomFlag, act_to
+from dbat.consts import UID_CHAR, AdminLevel, AffFlag, Direction, FindFlag, RoomFlag, act_to
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.uids import (
     find_character_anywhere,
@@ -101,7 +101,7 @@ def mob_cmd_allowed(g: GameWorld, ch: Character, check_charm: bool) -> bool:
     implementor. check_charm also refuses a charmed mob, so players can't order their followers to run these."""
     desc = ch.desc
     mob_or_impl = ch.is_npc() and (
-        desc is None or (desc.original is not None and desc.original.admlevel >= ADMLVL_IMPL)
+        desc is None or (desc.original is not None and desc.original.admlevel >= AdminLevel.IMPLEMENTOR)
     )
     if not mob_or_impl:
         ch.send("Huh?!?\r\n")

@@ -26,9 +26,8 @@ from dbat.commands.offense.ki_attack import (
     ki_spot,
 )
 from dbat.consts import (
-    POS_FIGHTING,
-    POS_STANDING,
     AffFlag,
+    Position,
     act_to,
 )
 from dbat.entities.flags import has_flag
@@ -669,25 +668,25 @@ KIBLAST = ki_attack(
 
 class CmdEraser(KiAttack):
     names = (Name("eraser", "eras"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = ERASER
 
 
 class CmdBigbang(KiAttack):
     names = (Name("bigbang", "bigban"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = BIG_BANG
 
 
 class CmdBalefire(KiAttack):
     names = (Name("balefire", "balef"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = BALEFIRE
 
 
 class CmdHellflash(KiAttack):
     names = (Name("hellflash", "hellflas"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = HELL_FLASH
 
 
@@ -737,17 +736,17 @@ BAKUHATSUHA = area_attack(
 class CmdBakuhatsuha(AreaAttack):
     names = (Name("bakuhatsuha", "baku"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = BAKUHATSUHA
 
 
 class CmdShogekiha(KiAttack):
     names = (Name("shogekiha", "shog"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     attack = SHOGEKIHA
 
 
 class CmdKiblast(KiAttack):
     names = (Name("kiblast", "kiblas"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KIBLAST

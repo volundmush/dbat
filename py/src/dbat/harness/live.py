@@ -20,6 +20,7 @@ import sys
 import tempfile
 import time
 
+from dbat.consts import AdminLevel
 from dbat.harness import th
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -32,14 +33,13 @@ ACCOUNT = "Probe\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty
 def _prepare(dest: str, world: str | None) -> None:
     """The world (the fixture if None), with the account Probe (no "test": the real data bans names with it) and its
     first character, Builder, an implementor."""
-    from dbat.consts import ADMLVL_IMPL
     from dbat.db.players.index import save_player_index
     from dbat.db.players.pfile import save_char
 
     here = os.getcwd()
     th.th_use_world(os.path.abspath(world) if world else None)
     g = th.th_boot_at(int(time.time()))  # now, or the server's boot cleans Builder out as too old
-    ch = th.th_player_as(g, "Builder", ADMLVL_IMPL, Race.HUMAN, Sensei.ROSHI)
+    ch = th.th_player_as(g, "Builder", AdminLevel.IMPLEMENTOR, Race.HUMAN, Sensei.ROSHI)
     # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
     save_char(g, ch)
     save_player_index(g)

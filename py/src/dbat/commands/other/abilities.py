@@ -20,19 +20,17 @@ from dbat.consts import (
     BONUS_HEALER,
     BONUS_INSOMNIAC,
     BONUS_SLOW,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -113,7 +111,7 @@ __all__ = [
 
 class CmdWill(Command):
     names = (Name("will", "wil"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -185,7 +183,7 @@ class CmdWill(Command):
 
 class CmdInfuse(Command):
     names = (Name("infuse", "infus"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -208,7 +206,7 @@ class CmdInfuse(Command):
 
 class CmdParalyze(Command):
     names = (Name("paralyze", "paralyz"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -289,7 +287,7 @@ class CmdParalyze(Command):
 
 class CmdTaisha(Command):
     names = (Name("taisha", "taish"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -353,7 +351,7 @@ class CmdTaisha(Command):
 
 class CmdKuraiiro(Command):
     names = (Name("kuraiiro", "kuraiir"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -426,7 +424,7 @@ class CmdKuraiiro(Command):
 
 class CmdCandy(Command):
     names = (Name("candy", "cand"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -507,7 +505,7 @@ class CmdCandy(Command):
 
 class CmdFuture(Command):
     names = (Name("future", "futu"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -579,13 +577,13 @@ class CmdFuture(Command):
         set_flag(vict, AffFlag.FUTURE, True)
         vict.real_abils.cha = vict.real_abils.cha + 5
         vict.real_abils.intel = vict.real_abils.intel + 2
-        vict.position = POS_SLEEPING
+        vict.position = Position.SLEEPING
         save_char(g, vict)
 
 
 class CmdSuppress(Command):
     names = (Name("suppress", "suppres"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -646,7 +644,7 @@ class CmdSuppress(Command):
 
 class CmdHasshuken(Command):
     names = (Name("hasshuken", "hasshuke"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -725,7 +723,7 @@ def _sound_kit(g: GameWorld, ch: Character, vnum: int) -> Object | None:
 
 class CmdImplant(Command):
     names = (Name("implant", "implan"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -810,7 +808,7 @@ class CmdFury(Command):
     """do_fury for halfbreeds to release their raaaage, rawrg!"""
 
     names = ("fury",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -864,7 +862,7 @@ class CmdFury(Command):
 class CmdMajinize(Command):
     names = (Name("majinize", "majini"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -945,7 +943,7 @@ class CmdMajinize(Command):
 
 class CmdSpit(Command):
     names = (Name("spit", "spi"), Name("stone", "ston"))
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -992,7 +990,7 @@ class CmdSpit(Command):
             ch.improve_skill(Skill.STONE_SPIT, 1)
             ch.wait = PULSE_2SEC
             return
-        if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING:
+        if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING:
             ch.lose_ki(cost, 0)
             ch.reveal_hiding(0)
             act_triple(
@@ -1219,7 +1217,7 @@ def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
 class CmdAbsorb(Command):
     names = (Name("absorb", "absor"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1339,7 +1337,7 @@ def _regrow_limbs(g: GameWorld, ch: Character) -> None:
 
 class CmdRegenerate(Command):
     names = (Name("regenerate", "regen"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1470,7 +1468,7 @@ _KAIOKEN_LEVELS = (
 
 class CmdKaioken(Command):
     names = ("kaioken",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1548,7 +1546,7 @@ class CmdKaioken(Command):
 class CmdZanzoken(Command):
     names = (Name("zanzoken", "zanzo"),)
     priority = 20
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1590,7 +1588,7 @@ class CmdZanzoken(Command):
 
 class CmdCloseeyes(Command):
     names = (Name("closeeyes", "closeey"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1621,7 +1619,7 @@ class CmdCloseeyes(Command):
 
 class CmdSolarflare(Command):
     names = ("solarflare",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1680,7 +1678,7 @@ class CmdSolarflare(Command):
                 vict is ch
                 or has_flag(vict, PlayerFlag.EYEC)
                 or has_flag(vict, AffFlag.BLIND)
-                or vict.position == POS_SLEEPING
+                or vict.position == Position.SLEEPING
             ):
                 continue
             vict.assign_affect(AffFlag.BLIND, Skill.SOLAR_FLARE, 1, 0, 0, 0, 0, 0, 0)
@@ -1747,7 +1745,7 @@ def _mend(g: GameWorld, ch: Character, vict: Character, heal: int) -> None:
 class CmdHeal(Command):
     names = (Name("heal", "hea"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1857,7 +1855,7 @@ class CmdHeal(Command):
 
 class CmdBarrier(Command):
     names = (Name("barrier", "barri"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1995,7 +1993,7 @@ def _unreachable(g: GameWorld, ch: Character, tar: Character) -> str:
         return "You are already in the same room with them and are grappling with them!\r\n"
     if not ch.read_sense_memory(tar):
         return "You've never sensed them up close so you do not have a good bearing on their ki signal.\r\n"
-    if tar.admlevel > 0 and ch.admlevel < 1:
+    if tar.admlevel >= AdminLevel.IMMORTAL and ch.admlevel < AdminLevel.IMMORTAL:
         return "That immortal prevents you from reaching them.\r\n"
     if tar.race is Race.ANDROID or tar.current_power_level() < ch.current_power_level() * 0.001 + 1:
         return "You can't sense them well enough.\r\n"
@@ -2031,7 +2029,7 @@ def _cannot_transmit(g: GameWorld, ch: Character) -> str:
 class CmdInstant(Command):
     names = (Name("instant", "insta"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2140,7 +2138,7 @@ class CmdInstant(Command):
 
 class CmdTransform(Command):
     names = ("transform",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2363,7 +2361,7 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
 
 class CmdAid(Command):
     names = ("aid",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2396,7 +2394,7 @@ class CmdAid(Command):
 
 class CmdAura(Command):
     names = ("aura",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

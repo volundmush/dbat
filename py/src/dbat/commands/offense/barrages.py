@@ -21,8 +21,8 @@ from dbat.commands.offense.ki_attack import (
     ki_shot,
 )
 from dbat.consts import (
-    POS_FIGHTING,
     AffFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -460,13 +460,13 @@ TSUIHIDAN = ki_attack(
 
 class CmdBarrage(KiAttack):
     names = ("barrage",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = PSYCHIC_BARRAGE
 
 
 class CmdScatter(KiAttack):
     names = (Name("scatter", "scatte"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = SCATTER_SHOT
 
 
@@ -554,19 +554,19 @@ KAKUSANHA = area_attack(
 
 class CmdKakusanha(AreaAttack):
     names = (Name("kakusanha", "kakusan"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KAKUSANHA
 
 
 class CmdRenzokou(KiAttack):
     names = (Name("renzokou", "renzo"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = RENZOKOU
 
 
 class CmdTsuihidan(KiAttack):
     names = (Name("tsuihidan", "tsuihida"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = TSUIHIDAN

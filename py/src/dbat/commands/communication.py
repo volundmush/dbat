@@ -11,8 +11,6 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
     BONUS_MUTE,
     CON_PLAYING,
     HIST_AUCTION,
@@ -29,17 +27,16 @@ from dbat.consts import (
     MAX_NOTE_LENGTH,
     MIN_LANGUAGES,
     NO_LAST_TELL,
-    POS_RESTING,
-    POS_SLEEPING,
-    POS_STANDING,
     SKILL_LANG_DWARVEN,
     SKILL_LANG_ELVEN,
     WEAR_WIELD2,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -100,7 +97,7 @@ def _ok(g: GameWorld) -> str:
 
 def _public_name(ch: Character) -> str:
     """How ch is named on the channels and in tells: by name if an immortal, else by account."""
-    return ch.display_name() if ch.admlevel > 0 else ch.account_name()
+    return ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()
 
 
 def _tongue(listener: Character, ch: Character) -> str:
@@ -136,7 +133,7 @@ def _garble_text(g: GameWorld, text: list[str], known: int, lang: int) -> None:
 
 class CmdVoice(Command):
     names = (Name("voice", "voic"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -174,7 +171,7 @@ class CmdVoice(Command):
 
 class CmdLanguages(Command):
     names = (Name("languages", "lang"), Name("speak", "spe"))
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -195,7 +192,7 @@ class CmdLanguages(Command):
 
 class CmdOsay(Command):
     names = ("osay",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -249,7 +246,7 @@ def _say_verb(text: str) -> str:
 class CmdSay(Command):
     names = ("say", "'")
     priority = 10
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -332,7 +329,7 @@ def _tell_group_member(
 
 class CmdGsay(Command):
     names = ("gsay", Name("gtell", "gt"))
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -372,7 +369,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
         )
     elif ch.is_npc():
         heard = str_format("@Y{}@Y tells you '{}'@n\r\n", ch.display_name(), arg)
-    elif vict.admlevel < 1:
+    elif vict.admlevel < AdminLevel.IMMORTAL:
         heard = str_format("@Y{}@Y tells you '{}'@n\r\n", _public_name(ch), arg)
     else:
         heard = str_format("@Y{}({})@Y tells you '{}'@n\r\n", ch.account_name(), ch.display_name(), arg)
@@ -385,7 +382,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
         ch.send(_ok(g))
     else:
         told = str_format("@YYou tell {}, '{}'@n\r\n", _public_name(vict), arg)
-        if ch.admlevel < 5 and vict.admlevel < 5 and not vict.is_npc():
+        if ch.admlevel < AdminLevel.GREATER_GOD and vict.admlevel < AdminLevel.GREATER_GOD and not vict.is_npc():
             send_to_imm(
                 g, str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
             )
@@ -398,7 +395,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
 
 def _is_tell_ok(g: GameWorld, ch: Character, vict: Character) -> bool:
     """Whether ch may tell vict something, saying why not."""
-    mortal, to_mortal, player = ch.admlevel < 1, vict.admlevel < 1, not ch.is_npc()
+    mortal, to_mortal, player = ch.admlevel < AdminLevel.IMMORTAL, vict.admlevel < AdminLevel.IMMORTAL, not ch.is_npc()
     asleep_too = act_target(act_to.actor, even_asleep=True)
     if ch is vict:
         ch.send("You try to tell yourself something.\r\n")
@@ -444,7 +441,10 @@ def _player_by_account(g: GameWorld, name: str) -> Character | None:
         return (
             str_eq_nocase(k.acct.user, name)
             or _until_nul(name) in _until_nul(k.acct.user)
-            or ((str_eq_nocase(c.display_name(), name) or name in c.display_name()) and c.admlevel > 0)
+            or (
+                (str_eq_nocase(c.display_name(), name) or name in c.display_name())
+                and c.admlevel >= AdminLevel.IMMORTAL
+            )
         )
 
     d = next((k for k in g.each_connection() if matches(k)), None)
@@ -482,7 +482,7 @@ class CmdTell(Command):
 
 class CmdReply(Command):
     names = (Name("reply", "rep"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -561,7 +561,7 @@ def _handle_whisper(g: GameWorld, buf: list[str], ch: Character, vict: Character
 class PrivateSay(Command):
     """Something said to one person in the room."""
 
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     sing: ClassVar[str]
     plur: ClassVar[str]
     others: ClassVar[str]
@@ -670,7 +670,7 @@ def _writing_things(
 
 class CmdWrite(Command):
     names = ("write",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     min_level = 1
 
     def execute(self) -> None:
@@ -709,7 +709,7 @@ class CmdWrite(Command):
 
 class CmdPage(Command):
     names = (Name("page", "pag"),)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -824,27 +824,27 @@ def _heard_as(g: GameWorld, ch: Character, who: Character, c: _channel, text: li
         return str_format("{}@WSomeone nearby {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
     if c is _SHOUT:
         return str_format("{}@W$n@W {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
-    if ch.admlevel > 0:
+    if ch.admlevel >= AdminLevel.IMMORTAL:
         return str_format("{}@W$n {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
     if not ch.is_npc() and has_flag(ch, PrefFlag.HIDE) and ch is not who:
-        if who.admlevel < ADMLVL_IMMORT:
+        if who.admlevel < AdminLevel.IMMORTAL:
             return str_format("{}@WAnonymous Player {}s@W, '@w{}@W'@n{}", c.colour, c.name, t, c.colour)
         return str_format(
             "{}@W{}(H) {}s@W, '@w{}@W'@n{}",
             c.colour,
-            ch.display_name() if who.admlevel > 0 else ch.account_name(),
+            ch.display_name() if who.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
             c.name,
             t,
             c.colour,
         )
-    if who.admlevel > 0:
+    if who.admlevel >= AdminLevel.IMMORTAL:
         return str_format("{}@W{} ($n) {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
     return str_format("{}@W{} {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
 
 
 def _count_spam(g: GameWorld, ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
-    if ch.spam >= 3 and ch.admlevel < 1:
+    if ch.spam >= 3 and ch.admlevel < AdminLevel.IMMORTAL:
         send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", ch.display_name()))
         send_to_all(
             g,
@@ -924,44 +924,44 @@ class Channel(Command):
 
 class CmdMusic(Channel):
     names = (Name("music", "musi"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
     channel = _MUSIC
 
 
 class CmdShout(Channel):
     names = (Name("shout", "sho"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     channel = _SHOUT
 
 
 class CmdOoc(Channel):
     names = ("ooc",)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
     channel = _GOSSIP
 
 
 class CmdNewbie(Channel):
     names = ("newbie",)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
     channel = _NEWBIE
 
 
 class CmdGrats(Channel):
     names = (Name("grats", "grat"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
     channel = _GRATS
 
 
 class CmdGemote(Channel):
     names = (Name("gemote", "gem"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
     channel = _GEMOTE
 
 
 class CmdRespond(Command):
     names = (Name("respond", "resp"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
 
     def execute(self) -> None:

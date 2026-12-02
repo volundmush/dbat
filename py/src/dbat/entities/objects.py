@@ -7,7 +7,6 @@ import dataclasses
 from collections.abc import Callable
 
 from dbat.consts import (
-    ADMLVL_GOD,
     ITEM_ARMOR,
     ITEM_FOOD,
     ITEM_WEAPON,
@@ -16,6 +15,7 @@ from dbat.consts import (
     VAL_ARMOR_SKILL,
     VAL_FOOD_FOODVAL,
     VAL_WEAPON_SKILL,
+    AdminLevel,
     ExtraFlag,
     armor_type,
     material_names,
@@ -116,7 +116,7 @@ def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
     mudlog(
         g,
         LOG_BRF,
-        ADMLVL_GOD,
+        AdminLevel.GOD,
         True,
         "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
         obj1.short_description or "<No name>",
@@ -129,7 +129,7 @@ def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
         mudlog(
             g,
             LOG_BRF,
-            ADMLVL_GOD,
+            AdminLevel.GOD,
             True,
             "DUPE: " + which + ": In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",
             raw_or_none(o.in_room),

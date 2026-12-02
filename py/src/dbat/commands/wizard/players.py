@@ -14,14 +14,6 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_FREEZE,
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
-    ADMLVL_NONE,
-    ADMLVL_VICE,
     AEDIT_PERMISSION,
     CON_CLOSE,
     CON_PLAYING,
@@ -30,16 +22,15 @@ from dbat.consts import (
     LOG_BRF,
     LOG_NRM,
     NUM_WEARS,
-    POS_RESTING,
-    POS_SLEEPING,
-    POS_STANDING,
     SECS_PER_MUD_YEAR,
+    AdminLevel,
     AffFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
+    Sex,
     act_to,
-    genders,
 )
 from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_rentsave
@@ -79,7 +70,6 @@ from dbat.util.stringutils import (
     is_abbrev,
     is_number,
     parse_int,
-    search_block,
     str_eq_nocase,
     until_nul,
 )
@@ -215,8 +205,8 @@ _SENIOR_IMMORTALS = ("Iovan", "Fahl", "Xyron", "Samael")
 
 class CmdApprove(Command):
     names = ("approve",)
-    min_position = POS_STANDING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.STANDING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -237,8 +227,8 @@ class CmdApprove(Command):
 
 class CmdReward(Command):
     names = (Name("reward", "rewar"),)
-    min_position = POS_RESTING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.RESTING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -325,7 +315,7 @@ class CmdReward(Command):
 
 class CmdPermission(Command):
     names = (Name("permission", "permiss"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -354,11 +344,11 @@ class CmdPermission(Command):
 
 class CmdInterest(Command):
     names = (Name("interest", "inter"),)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if ch.admlevel < 5:
+        if ch.admlevel < AdminLevel.GREATER_GOD:
             ch.send("Huh!?\r\n")
             return
         if g.INTERESTTIME > 0:
@@ -371,8 +361,8 @@ class CmdInterest(Command):
 
 class CmdLockout(Command):
     names = (Name("lockout", "lock"),)
-    min_position = POS_STANDING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.STANDING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -404,7 +394,7 @@ class CmdLockout(Command):
 
 class CmdAdvance(Command):
     names = (Name("advance", "adv"),)
-    min_admin = ADMLVL_GRGOD
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -481,17 +471,23 @@ class CmdAdvance(Command):
 
 class CmdHandout(Command):
     names = (Name("handout", "hand"),)
-    min_position = POS_STANDING
-    min_admin = ADMLVL_GOD
+    min_position = Position.STANDING
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if ch.admlevel < 3:
+        if ch.admlevel < AdminLevel.GOD:
             ch.send("You can't do that.\r\n")
             return
         for j in g.each_connection():
             who = j.character
-            if desc_is_playing(j) and who is not None and ch is not who and who.admlevel <= 0 and not who.is_npc():
+            if (
+                desc_is_playing(j)
+                and who is not None
+                and ch is not who
+                and who.admlevel < AdminLevel.IMMORTAL
+                and not who.is_npc()
+            ):
                 who.practice_points = who.practice_points + 10
 
         send_to_all(g, str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", ch.display_name()))
@@ -501,7 +497,7 @@ class CmdHandout(Command):
 
 class CmdRestore(Command):
     names = (Name("restore", "resto"),)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -536,7 +532,7 @@ def perform_immort_vis(g: GameWorld, ch: Character) -> None:
 
 class CmdInvis(Command):
     names = (Name("invis", "invi"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -561,7 +557,7 @@ class CmdInvis(Command):
 
 
 def _wiz_log_level(g: GameWorld, ch: Character) -> int:
-    return max(ADMLVL_GOD, ch.invis_level)
+    return max(AdminLevel.GOD, ch.invis_level)
 
 
 class WizUtil(Command):
@@ -593,7 +589,7 @@ class WizUtil(Command):
 
 class CmdReroll(WizUtil):
     names = (Name("reroll", "rero"),)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def change(self, vict: Character) -> bool:
         ch = self.ch
@@ -605,7 +601,7 @@ class CmdReroll(WizUtil):
 
 class CmdNotitle(WizUtil):
     names = ("notitle",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def change(self, vict: Character) -> bool:
         g, ch = self.g, self.ch
@@ -626,7 +622,7 @@ class CmdNotitle(WizUtil):
 
 class CmdMute(WizUtil):
     names = ("mute",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def change(self, vict: Character) -> bool:
         g, ch = self.g, self.ch
@@ -656,7 +652,7 @@ class CmdMute(WizUtil):
 
 class CmdFreeze(WizUtil):
     names = ("freeze",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def change(self, vict: Character) -> bool:
         g, ch = self.g, self.ch
@@ -681,7 +677,7 @@ class CmdFreeze(WizUtil):
 
 class CmdThaw(WizUtil):
     names = ("thaw",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def change(self, vict: Character) -> bool:
         g, ch = self.g, self.ch
@@ -708,7 +704,7 @@ class CmdThaw(WizUtil):
 
 class CmdUnaffect(WizUtil):
     names = ("unaffect",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def change(self, vict: Character) -> bool:
         ch = self.ch
@@ -753,7 +749,7 @@ class _setting:
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_GOD, ch.invis_level),
+            max(AdminLevel.GOD, ch.invis_level),
             True,
             "SET: {} has set {} for {}.",
             ch.display_name(),
@@ -766,7 +762,7 @@ class _setting:
         return True
 
     def not_godly_enough(self) -> bool:
-        if self.ch.admlevel >= ADMLVL_IMPL or self.ch is self.vict:
+        if self.ch.admlevel >= AdminLevel.IMPLEMENTOR or self.ch is self.vict:
             return False
         self.ch.send("You aren't godly enough for that!\r\n")
         return True
@@ -920,8 +916,8 @@ def _set_passwd(s: _setting) -> bool:
 
 
 def _set_sex(s: _setting) -> bool:
-    sex = search_block(s.val, genders, False)
-    if sex < 0:
+    sex = Sex.find(s.val)
+    if sex is None:
         return s.says("Must be 'male', 'female', or 'neutral'.\r\n", False)
     s.vict.sex = sex
     return True
@@ -972,10 +968,9 @@ def _set_race(s: _setting) -> bool:
 def _set_adminlevel(s: _setting) -> bool:
     if s.vict.admlevel >= s.ch.admlevel and s.vict is not s.ch:
         return s.says("Permission denied.\r\n", False)
-    if s.value < ADMLVL_NONE or s.value > s.ch.admlevel:
+    if s.value < AdminLevel.MORTAL or s.value > s.ch.admlevel:
         return s.says("You can't set it to that.\r\n", False)
-    if s.vict.admlevel != s.value:
-        s.vict.set_admin_level(s.value)
+    s.vict.set_admin_level(AdminLevel(s.value))
     return True
 
 
@@ -1029,107 +1024,139 @@ class _set_field:
 
 # Matched exactly, then by prefix, in this order.
 _SET_FIELDS = (
-    _set_field("brief", ADMLVL_GOD, _PC, _BINARY, _pref(PrefFlag.BRIEF)),
-    _set_field("invstart", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.INVSTART)),
-    _set_field("title", ADMLVL_GOD, _PC, _MISC, _set_title),
-    _set_field("nosummon", ADMLVL_GRGOD, _PC, _BINARY, _set_nosummon),
-    _set_field("maxpl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_hit"), "maxpl")),
-    _set_field("maxki", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_mana"), "maxki")),
-    _set_field("maxst", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_move"), "maxsta")),
-    _set_field("pl", ADMLVL_BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy hit field it set no longer exists
-    _set_field("ki", ADMLVL_BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy mana field it set no longer exists
-    _set_field("sta", ADMLVL_BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy move field it set no longer exists
-    _set_field("align", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("alignment"), "align", -1000, 1000, True)),
-    _set_field("str", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.str"), "str", 0, 100, True)),
-    _set_field("stradd", ADMLVL_IMPL, _BOTH, _NUMBER, lambda s: s.says("Setting str_add does nothing now.\r\n", True)),
-    _set_field("int", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.intel"), "intel", 0, 100, True)),
-    _set_field("wis", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.wis"), "wis", 0, 100, True)),
-    _set_field("dex", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.dex"), "dex", 0, 100, True)),
-    _set_field("con", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.con"), "con", 0, 100, True)),
-    _set_field("cha", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.cha"), "speed", 0, 100, True)),
-    _set_field("ac", ADMLVL_IMPL, _BOTH, _NUMBER, _logged_set(setter("armor"), "armor index", -100, 500, True)),
-    _set_field("zenni", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("gold"), "zenni", 0, 100000000)),
-    _set_field("bank", ADMLVL_BUILDER, _PC, _NUMBER, _logged_set(setter("bank_gold"), "bank", 0, 100000000)),
-    _set_field("exp", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("exp"), "exp", 0, 50000000)),
-    _set_field("accuracy", ADMLVL_VICE, _BOTH, _NUMBER, _does_nothing),
-    _set_field("damage", ADMLVL_VICE, _BOTH, _NUMBER, _does_nothing),  # damage mod no longer exists
-    _set_field("invis", ADMLVL_IMPL, _PC, _NUMBER, _set_invis),
+    _set_field("brief", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.BRIEF)),
+    _set_field("invstart", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.INVSTART)),
+    _set_field("title", AdminLevel.GOD, _PC, _MISC, _set_title),
+    _set_field("nosummon", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_nosummon),
+    _set_field("maxpl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_hit"), "maxpl")),
+    _set_field("maxki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_mana"), "maxki")),
+    _set_field("maxst", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_move"), "maxsta")),
+    _set_field("pl", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy hit field it set no longer exists
     _set_field(
-        "nohassle", ADMLVL_VICE, _PC, _BINARY, lambda s: not s.not_godly_enough() and _pref(PrefFlag.NOHASSLE)(s)
+        "ki", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing
+    ),  # the legacy mana field it set no longer exists
+    _set_field(
+        "sta", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing
+    ),  # the legacy move field it set no longer exists
+    _set_field(
+        "align", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("alignment"), "align", -1000, 1000, True)
     ),
-    _set_field("frozen", ADMLVL_FREEZE, _PC, _BINARY, _set_frozen),
-    _set_field("practices", ADMLVL_BUILDER, _PC, _NUMBER, _practices),
-    _set_field("lessons", ADMLVL_IMPL, _PC, _NUMBER, _practices),
-    _set_field("drunk", ADMLVL_GOD, _BOTH, _MISC, _condition(0)),
-    _set_field("hunger", ADMLVL_BUILDER, _BOTH, _MISC, _condition(1)),
-    _set_field("thirst", ADMLVL_BUILDER, _BOTH, _MISC, _condition(2)),
-    _set_field("killer", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.KILLER)),
-    _set_field("thief", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.THIEF)),
-    _set_field("level", ADMLVL_GRGOD, _BOTH, _NUMBER, _set_level),
-    _set_field("room", ADMLVL_IMPL, _BOTH, _NUMBER, _set_room),
-    _set_field("roomflag", ADMLVL_VICE, _PC, _BINARY, _pref(PrefFlag.ROOMFLAGS)),
-    _set_field("siteok", ADMLVL_VICE, _PC, _BINARY, _act_flag(PlayerFlag.SITEOK)),
-    _set_field("deleted", ADMLVL_IMPL, _PC, _BINARY, _act_flag(PlayerFlag.DELETED)),
-    _set_field("class", ADMLVL_VICE, _BOTH, _MISC, _set_class),
-    _set_field("nowizlist", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.NOWIZLIST)),
-    _set_field("quest", ADMLVL_GOD, _PC, _BINARY, _pref(PrefFlag.QUEST)),
-    _set_field("loadroom", ADMLVL_VICE, _PC, _MISC, _set_loadroom),
-    _set_field("color", ADMLVL_GOD, _PC, _BINARY, _pref(PrefFlag.COLOR)),
-    _set_field("idnum", ADMLVL_IMPL, _PC, _NUMBER, _set_idnum),
-    _set_field("passwd", ADMLVL_IMPL, _PC, _MISC, _set_passwd),
-    _set_field("nodelete", ADMLVL_GOD, _PC, _BINARY, _act_flag(PlayerFlag.NODELETE)),
-    _set_field("sex", ADMLVL_VICE, _BOTH, _MISC, _set_sex),
-    _set_field("age", ADMLVL_VICE, _BOTH, _NUMBER, _set_age),
-    _set_field("height", ADMLVL_GOD, _BOTH, _NUMBER, _set_height),
-    _set_field("weight", ADMLVL_GOD, _BOTH, _NUMBER, _set_weight),
-    _set_field("olc", ADMLVL_GRGOD, _PC, _MISC, _set_olc),
-    _set_field("race", ADMLVL_VICE, _PC, _MISC, _set_race),
+    _set_field("str", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.str"), "str", 0, 100, True)),
     _set_field(
-        "trains", ADMLVL_VICE, _PC, _NUMBER, lambda s: (set_path(s.vict, "ability_trains", s.clamp(0, 500)), True)[1]
+        "stradd",
+        AdminLevel.IMPLEMENTOR,
+        _BOTH,
+        _NUMBER,
+        lambda s: s.says("Setting str_add does nothing now.\r\n", True),
     ),
     _set_field(
-        "feats", ADMLVL_VICE, _PC, _NUMBER, lambda s: (set_path(s.vict, "feat_points", s.clamp(0, 500)), True)[1]
+        "int", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.intel"), "intel", 0, 100, True)
     ),
-    _set_field("ethic", ADMLVL_GOD, _BOTH, _NUMBER, _affects_again),
-    _set_field("unused1", ADMLVL_GRGOD, _BOTH, _NUMBER, _affects_again),
-    _set_field("unused2", ADMLVL_GRGOD, _BOTH, _NUMBER, _affects_again),
-    _set_field("adminlevel", ADMLVL_GRGOD, _PC, _NUMBER, _set_adminlevel),
-    _set_field("hairl", ADMLVL_VICE, _PC, _NUMBER, _look(setter("hairl"), 6)),
-    _set_field("hairs", ADMLVL_VICE, _PC, _NUMBER, _look(setter("hairs"), 13)),
-    _set_field("hairc", ADMLVL_VICE, _PC, _NUMBER, _look(setter("hairc"), 15)),
-    _set_field("skin", ADMLVL_VICE, _PC, _NUMBER, _look(setter("skin"), 12)),
-    _set_field("eye", ADMLVL_VICE, _PC, _NUMBER, _look(setter("eye"), 13)),
-    _set_field("basepl", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
-    _set_field("baseki", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
-    _set_field("basest", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
+    _set_field("wis", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.wis"), "wis", 0, 100, True)),
+    _set_field("dex", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.dex"), "dex", 0, 100, True)),
+    _set_field("con", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.con"), "con", 0, 100, True)),
+    _set_field("cha", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.cha"), "speed", 0, 100, True)),
+    _set_field(
+        "ac", AdminLevel.IMPLEMENTOR, _BOTH, _NUMBER, _logged_set(setter("armor"), "armor index", -100, 500, True)
+    ),
+    _set_field("zenni", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("gold"), "zenni", 0, 100000000)),
+    _set_field("bank", AdminLevel.BUILDER, _PC, _NUMBER, _logged_set(setter("bank_gold"), "bank", 0, 100000000)),
+    _set_field("exp", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("exp"), "exp", 0, 50000000)),
+    _set_field("accuracy", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _does_nothing),
+    _set_field("damage", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _does_nothing),  # damage mod no longer exists
+    _set_field("invis", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _set_invis),
+    _set_field(
+        "nohassle",
+        AdminLevel.VICE_ADMIN,
+        _PC,
+        _BINARY,
+        lambda s: not s.not_godly_enough() and _pref(PrefFlag.NOHASSLE)(s),
+    ),
+    _set_field("frozen", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_frozen),
+    _set_field("practices", AdminLevel.BUILDER, _PC, _NUMBER, _practices),
+    _set_field("lessons", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _practices),
+    _set_field("drunk", AdminLevel.GOD, _BOTH, _MISC, _condition(0)),
+    _set_field("hunger", AdminLevel.BUILDER, _BOTH, _MISC, _condition(1)),
+    _set_field("thirst", AdminLevel.BUILDER, _BOTH, _MISC, _condition(2)),
+    _set_field("killer", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.KILLER)),
+    _set_field("thief", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.THIEF)),
+    _set_field("level", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _set_level),
+    _set_field("room", AdminLevel.IMPLEMENTOR, _BOTH, _NUMBER, _set_room),
+    _set_field("roomflag", AdminLevel.VICE_ADMIN, _PC, _BINARY, _pref(PrefFlag.ROOMFLAGS)),
+    _set_field("siteok", AdminLevel.VICE_ADMIN, _PC, _BINARY, _act_flag(PlayerFlag.SITEOK)),
+    _set_field("deleted", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.DELETED)),
+    _set_field("class", AdminLevel.VICE_ADMIN, _BOTH, _MISC, _set_class),
+    _set_field("nowizlist", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.NOWIZLIST)),
+    _set_field("quest", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.QUEST)),
+    _set_field("loadroom", AdminLevel.VICE_ADMIN, _PC, _MISC, _set_loadroom),
+    _set_field("color", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.COLOR)),
+    _set_field("idnum", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _set_idnum),
+    _set_field("passwd", AdminLevel.IMPLEMENTOR, _PC, _MISC, _set_passwd),
+    _set_field("nodelete", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.NODELETE)),
+    _set_field("sex", AdminLevel.VICE_ADMIN, _BOTH, _MISC, _set_sex),
+    _set_field("age", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _set_age),
+    _set_field("height", AdminLevel.GOD, _BOTH, _NUMBER, _set_height),
+    _set_field("weight", AdminLevel.GOD, _BOTH, _NUMBER, _set_weight),
+    _set_field("olc", AdminLevel.GREATER_GOD, _PC, _MISC, _set_olc),
+    _set_field("race", AdminLevel.VICE_ADMIN, _PC, _MISC, _set_race),
+    _set_field(
+        "trains",
+        AdminLevel.VICE_ADMIN,
+        _PC,
+        _NUMBER,
+        lambda s: (set_path(s.vict, "ability_trains", s.clamp(0, 500)), True)[1],
+    ),
+    _set_field(
+        "feats",
+        AdminLevel.VICE_ADMIN,
+        _PC,
+        _NUMBER,
+        lambda s: (set_path(s.vict, "feat_points", s.clamp(0, 500)), True)[1],
+    ),
+    _set_field("ethic", AdminLevel.GOD, _BOTH, _NUMBER, _affects_again),
+    _set_field("unused1", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
+    _set_field("unused2", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
+    _set_field("adminlevel", AdminLevel.GREATER_GOD, _PC, _NUMBER, _set_adminlevel),
+    _set_field("hairl", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("hairl"), 6)),
+    _set_field("hairs", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("hairs"), 13)),
+    _set_field("hairc", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("hairc"), 15)),
+    _set_field("skin", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("skin"), 12)),
+    _set_field("eye", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(setter("eye"), 13)),
+    _set_field("basepl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
+    _set_field("baseki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
+    _set_field("basest", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
     _set_field(
         "droom",
-        ADMLVL_GRGOD,
+        AdminLevel.GREATER_GOD,
         _BOTH,
         _NUMBER,
         lambda s: (set_path(s.vict, "droom", room_vnum(s.clamp(0, 20000))), True)[1],
     ),
-    _set_field("absorbs", ADMLVL_GRGOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
+    _set_field("absorbs", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
     _set_field(
         "ugp",
-        ADMLVL_GRGOD,
+        AdminLevel.GREATER_GOD,
         _BOTH,
         _NUMBER,
         lambda s: (set_path(s.vict, "upgrade", s.vict.upgrade + s.clamp(1, 1000)), s.logged("upgrade points"))[1],
     ),
-    _set_field("aura", ADMLVL_IMMORT, _BOTH, _NUMBER, _logged_set(setter("aura"), "aura", 0, 8)),
-    _set_field("trp", ADMLVL_GRGOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
-    _set_field("boost", ADMLVL_GRGOD, _BOTH, _NUMBER, _quiet_set(setter("boosts"), -1000, 1000)),
-    _set_field("multi", ADMLVL_IMPL, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),
-    _set_field("deaths", ADMLVL_BUILDER, _BOTH, _NUMBER, _logged_set(setter("dcount"), "death count", -1000, 1000)),
-    _set_field("user", ADMLVL_IMPL, _PC, _MISC, lambda s: s.says("No.", True)),
-    _set_field("phase", ADMLVL_IMMORT, _PC, _NUMBER, _set_phase),
-    _set_field("racial", ADMLVL_IMMORT, _PC, _NUMBER, lambda s: (s.vict.set_racial_preference(s.clamp(1, 3)), True)[1]),
-    _set_field("slots", ADMLVL_IMMORT, _PC, _NUMBER, _logged_set(setter("skill_slots"), "skill slots", 1, 1000)),
-    _set_field("feature", ADMLVL_IMMORT, _PC, _BINARY, lambda s: (set_path(s.vict, "feature", ""), True)[1]),
-    _set_field("tclass", ADMLVL_VICE, _PC, _NUMBER, _logged_set(setter("transclass"), "transformation class", 1, 3)),
-    _set_field("clones", ADMLVL_IMPL, _PC, _NUMBER, _done_set(setter("clones"), 1, 3)),
-    _set_field("armor", ADMLVL_IMPL, _PC, _NUMBER, _done_set(setter("armor"), 0, 1000000)),
+    _set_field("aura", AdminLevel.IMMORTAL, _BOTH, _NUMBER, _logged_set(setter("aura"), "aura", 0, 8)),
+    _set_field("trp", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
+    _set_field("boost", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _quiet_set(setter("boosts"), -1000, 1000)),
+    _set_field("multi", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),
+    _set_field("deaths", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("dcount"), "death count", -1000, 1000)),
+    _set_field("user", AdminLevel.IMPLEMENTOR, _PC, _MISC, lambda s: s.says("No.", True)),
+    _set_field("phase", AdminLevel.IMMORTAL, _PC, _NUMBER, _set_phase),
+    _set_field(
+        "racial", AdminLevel.IMMORTAL, _PC, _NUMBER, lambda s: (s.vict.set_racial_preference(s.clamp(1, 3)), True)[1]
+    ),
+    _set_field("slots", AdminLevel.IMMORTAL, _PC, _NUMBER, _logged_set(setter("skill_slots"), "skill slots", 1, 1000)),
+    _set_field("feature", AdminLevel.IMMORTAL, _PC, _BINARY, lambda s: (set_path(s.vict, "feature", ""), True)[1]),
+    _set_field(
+        "tclass", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _logged_set(setter("transclass"), "transformation class", 1, 3)
+    ),
+    _set_field("clones", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _done_set(setter("clones"), 1, 3)),
+    _set_field("armor", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _done_set(setter("armor"), 0, 1000000)),
 )
 
 # What a field no one has heard of is taken as.
@@ -1164,7 +1191,7 @@ def _strtoll(s: str) -> int:
 
 def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
     # Check to make sure all the levels are correct
-    if ch.admlevel != ADMLVL_IMPL and not vict.is_npc() and ch.admlevel <= vict.admlevel and vict is not ch:
+    if ch.admlevel != AdminLevel.IMPLEMENTOR and not vict.is_npc() and ch.admlevel <= vict.admlevel and vict is not ch:
         ch.send("Maybe that's not such a great idea...\r\n")
         return False
     if ch.admlevel < f.level:
@@ -1198,7 +1225,7 @@ def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, va
 
 class CmdSet(Command):
     names = ("set",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1271,7 +1298,7 @@ class CmdSet(Command):
 class CmdChown(Command):
     names = (Name("chown", "cho"),)
     min_level = 1
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1349,8 +1376,8 @@ class CmdChown(Command):
 
 class CmdSkillset(Command):
     names = ("skillset",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_GRGOD
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         do_skillset(self.g, self.ch, self.args)

@@ -8,10 +8,6 @@ from __future__ import annotations
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import introCreate, readIntro
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_NONE,
     BAN_NEW,
     BAN_SELECT,
     CON_AEDIT,
@@ -54,6 +50,7 @@ from dbat.consts import (
     MAX_NAME_LENGTH,
     MAX_PWD_LENGTH,
     WEAR_WIELD1,
+    AdminLevel,
     AffFlag,
     PindexFlag,
     PlayerFlag,
@@ -248,7 +245,7 @@ def enter_player_game(g: GameWorld, d: descriptor_data) -> int:
         introCreate(ch)
     if ch.read_sense_memory(ch) == 2:
         ch.create_sense_memory()
-    if ch.admlevel > 0:
+    if ch.admlevel >= AdminLevel.IMMORTAL:
         d.acct.level = 1
     ch.rp = d.acct.rpp
     ch.rbank = d.acct.rbank
@@ -412,7 +409,7 @@ def _reconnected(g: GameWorld, d: descriptor_data) -> None:
     _pay_player_count_rewards(g, _update_player_count(g))
     ch.time.logon = game_now(g)
     act(g, "$n has reconnected.", True, ch, None, None, act_target(act_to.room))
-    mudlog(g, LOG_NRM, max(ADMLVL_NONE, ch.invis_level), True, "{} [{}] has reconnected.",
+    mudlog(g, LOG_NRM, max(AdminLevel.MORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
            ch.display_name(), d.host)  # fmt: skip
     ch.rp = d.acct.rpp
     _login_notices(g, d, True)
@@ -424,14 +421,14 @@ def _usurped(g: GameWorld, d: descriptor_data) -> None:
     act(g, "$n suddenly keels over in pain, surrounded by a white aura...\r\n$n's body has been taken over by a new spirit!",
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
     ch.rp = d.acct.rpp
-    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True,
+    mudlog(g, LOG_NRM, max(AdminLevel.IMMORTAL, ch.invis_level), True,
            "{} has re-logged in ... disconnecting old socket.", ch.display_name())  # fmt: skip
 
 
 def _unswitched(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     write_to_output(g, d, "Reconnecting to unswitched char.")
-    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True, "{} [{}] has reconnected.",
+    mudlog(g, LOG_NRM, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
            ch.display_name(), d.host)  # fmt: skip
 
 
@@ -480,7 +477,7 @@ def _payout(g: GameWorld, num: int) -> None:
     rpp = min(num, 2) + 1
     for k in g.each_connection():
         ch = k.character
-        if desc_is_playing(k) and ch is not None and ch.admlevel <= 0 and ch.rewtime < g.LASTPAYOUT:
+        if desc_is_playing(k) and ch is not None and ch.admlevel < AdminLevel.IMMORTAL and ch.rewtime < g.LASTPAYOUT:
             k.acct.rpp += rpp
             ch.rp = k.acct.rpp
             ch.trp = ch.trp + rpp
@@ -569,7 +566,7 @@ def _log_in_character(g: GameWorld, d: descriptor_data) -> None:
     set_flag(ch, AffFlag.GROUP, False)
     if isbanned(g, d.host) == BAN_SELECT and not has_flag(ch, PlayerFlag.SITEOK):
         write_to_output(g, d, "Sorry, this char has not been cleared for login from your site!\r\n")
-        mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Connection attempt for {} denied from {}", ch.display_name(), d.host)
+        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Connection attempt for {} denied from {}", ch.display_name(), d.host)
         d.connected = CON_CLOSE
         return
     if ch.total_level() < g.circle_restrict < 101:
@@ -577,7 +574,7 @@ def _log_in_character(g: GameWorld, d: descriptor_data) -> None:
         write_to_output(
             g, d, str_format("The game is temporarily restricted to at least {:d} level.\r\n", g.circle_restrict)
         )
-        mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Request for character load denied for {} [{}] (wizlock)", ch.display_name(),
+        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Request for character load denied for {} [{}] (wizlock)", ch.display_name(),
                d.host)  # fmt: skip
         return
     # check and make sure no other copies of this player are logged in
@@ -630,13 +627,17 @@ def _state_name_cnfrm(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     if _first_char(arg).upper() == "Y":
         if isbanned(g, d.host) >= BAN_NEW:
-            mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Request for new char {} denied from [{}] (siteban)", ch.name, d.host)
+            mudlog(
+                g, LOG_NRM, AdminLevel.GOD, True, "Request for new char {} denied from [{}] (siteban)", ch.name, d.host
+            )
             write_to_output(g, d, "Sorry, new characters are not allowed from your site!\r\n")
             d.connected = CON_CLOSE
             return
         if g.circle_restrict:
             write_to_output(g, d, "Sorry, new players can't be created at the moment.\r\n")
-            mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Request for new char {} denied from [{}] (wizlock)", ch.name, d.host)
+            mudlog(
+                g, LOG_NRM, AdminLevel.GOD, True, "Request for new char {} denied from [{}] (wizlock)", ch.name, d.host
+            )
             d.connected = CON_CLOSE
             return
         d.idle_tics = 0
@@ -811,7 +812,7 @@ def _state_password(g: GameWorld, d: descriptor_data, arg: str) -> None:
     d.bad_pws += 1
     if d.bad_pws >= g.config_info.operation.max_bad_pws:
         write_to_output(g, d, "Too many wrong passwords. Disconnecting.\r\n")
-        mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Disconnecting [{}] after {:d} wrong passwords (last tried for {}).", d.host,
+        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Disconnecting [{}] after {:d} wrong passwords (last tried for {}).", d.host,
                d.bad_pws, CAP(d.acct.user))  # fmt: skip
         d.connected = CON_CLOSE
         return
@@ -1042,7 +1043,7 @@ def _state_delcnf2(g: GameWorld, d: descriptor_data, arg: str) -> None:
             write_to_output(g, d, "You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
             d.connected = CON_CLOSE
             return
-        if ch.admlevel < ADMLVL_GRGOD:
+        if ch.admlevel < AdminLevel.GREATER_GOD:
             set_flag(ch, PlayerFlag.DELETED, True)
         save_char(g, ch)
         Crash_delete_file(ch.display_name())
@@ -1057,7 +1058,7 @@ def _state_delcnf2(g: GameWorld, d: descriptor_data, arg: str) -> None:
         delete_inv_backup(ch)
         write_to_output(g, d, str_format("Character '{}' deleted!\r\n", ch.display_name()))
         _refund_deleted_character(g, d)
-        mudlog(g, LOG_NRM, ADMLVL_GOD, True, "User {} has deleted character {} (lev {:d}).", d.acct.user,
+        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "User {} has deleted character {} (lev {:d}).", d.acct.user,
                ch.display_name(), ch.total_level())  # fmt: skip
         empty_account_slots_named(d, ch.display_name())
         save_account(d)

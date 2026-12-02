@@ -20,5 +20,5 @@ def test_same_names() -> None:
 def test_entry(case: Case) -> None:
     name, sort_as, position, _, level, admin, _ = case.r
     e = ENTRIES[name]
-    assert [fixture(e.name), fixture(e.sort_as), e.min_position, e.min_level, e.min_admin] == [
+    assert [fixture(e.name), fixture(e.sort_as), e.min_position.id, e.min_level, e.min_admin] == [
         name, sort_as, position, level, admin]  # fmt: skip

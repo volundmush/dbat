@@ -6,13 +6,12 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    NUM_SEX,
     NUM_WEARS,
-    SEX_NEUTRAL,
-    SIZE_UNDEFINED,
+    AdminLevel,
     ExtraFlag,
     PlayerFlag,
+    Sex,
+    Size,
     act_to,
 )
 from dbat.entities import Character, MobTemplate, Object
@@ -20,7 +19,6 @@ from dbat.net.messages import act, act_target
 from dbat.races import SOFTCAP_FIXED, Race
 from dbat.structs import GameWorld, transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
-from dbat.util.log import mud_log
 from dbat.util.match import partial_match
 from dbat.util.rng import dice
 from dbat.util.stringutils import add_commas, str_eq_nocase
@@ -53,10 +51,7 @@ def set_height_and_weight_by_race(g: GameWorld, ch: Character) -> None:
     if not ch.is_npc():
         return
     race = ch.race
-    sex = ch.sex
-    if sex < SEX_NEUTRAL or sex >= NUM_SEX:
-        mud_log("Invalid gender in set_height_and_weight_by_race: {:d}", sex)
-        sex = SEX_NEUTRAL
+    sex = ch.sex.id
     height, heightdie, weight, weightfac = race.heights, race.height_die, race.weights, race.weight_factor
     mod = dice(g, 2, heightdie)
     ch.height = height[sex] + mod
@@ -65,9 +60,9 @@ def set_height_and_weight_by_race(g: GameWorld, ch: Character) -> None:
     ch.weight = weight[sex] + mod
 
 
-def get_size(ch: MobTemplate) -> int:
+def get_size(ch: MobTemplate) -> Size:
     """ch's size, its race's if it has none of its own (which is then its own)."""
-    if ch.size == SIZE_UNDEFINED:
+    if ch.size is None:
         ch.size = ch.race.size
     return ch.size
 
@@ -231,7 +226,7 @@ def race_current_form(g: GameWorld, ch: Character) -> transform_bonus:
 
 def invalid_race(ch: Character, obj: Object) -> bool:
     """Whether obj is barred to ch's race, by its anti- and only- flags (never for an immortal)."""
-    if ch.admlevel >= ADMLVL_IMMORT:
+    if ch.admlevel >= AdminLevel.IMMORTAL:
         return False
     if ExtraFlag.ANTI_HUMAN in obj.extra_flags and ch.race is Race.HUMAN:
         return True
@@ -293,21 +288,15 @@ def bring_to_cap(ch: Character) -> None:
             ch.gain_base_stamina(cap - ch.basest - 1, p_trans)
 
 
-def wield_type(chsize: int, weap: Object) -> int:
+def wield_type(chsize: Size, weap: Object) -> int:
     """How one of chsize holds weap: light, one-handed or two-handed."""
     from dbat import consts as c
-    from dbat.util.log import mud_log
 
     if weap.type_flag != c.ITEM_WEAPON:
         return c.WIELD_TWOHAND if c.ExtraFlag.TWO_HANDED in weap.extra_flags else c.WIELD_ONEHAND
     if chsize > weap.size:
         return c.WIELD_LIGHT
-    if chsize >= weap.size - 1:
-        return c.WIELD_ONEHAND
-    if chsize < weap.size - 1:
-        return c.WIELD_TWOHAND
-    mud_log("unknown size vector in wield_type: chsize={:d}, weapsize={:d}", chsize, weap.size)
-    return c.WIELD_NONE
+    return c.WIELD_ONEHAND if chsize.id >= weap.size.id - 1 else c.WIELD_TWOHAND
 
 
 def race_check_can_transform(g: GameWorld, ch: Character) -> bool:
@@ -421,7 +410,7 @@ def race_echo_revert(g: GameWorld, ch: Character, tier: int) -> None:
         act(g, echo[1], True, ch, None, None, act_target(act_to.room))
 
 
-def race_find(arg: str, sex: int, pc_only: bool) -> Race | None:
+def race_find(arg: str, sex: Sex, pc_only: bool) -> Race | None:
     """The race named exactly arg (ignoring case) that may have sex, and be played if pc_only; None for none."""
     return partial_match(arg, [r for r in Race.all() if (r.playable or not pc_only) and r.allows_sex(sex)], exact=True)
 

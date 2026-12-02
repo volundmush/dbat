@@ -9,15 +9,13 @@ from __future__ import annotations
 from dbat.consts import (
     BONUS_FIREPRONE,
     BONUS_FIREPROOF,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
     SECT_INSIDE,
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
     AffFlag,
     FindFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -51,7 +49,7 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     if (
         ((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-        and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING
+        and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING
     ):  # fmt: skip
         if not has_flag(ch, AffFlag.ZANZOKEN) or (
             has_flag(ch, AffFlag.ZANZOKEN) and ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5)
@@ -123,13 +121,13 @@ def tech_handle_posmodifier(vict: Character, pry: int, blk: int, dge: int, prob:
     """The defenses and the attack's chance, as vict's position changes them: (pry, blk, dge, prob). Sleeping falls
     through to resting, and resting to sitting."""
     pos = vict.position
-    if pos == POS_SLEEPING:
+    if pos == Position.SLEEPING:
         pry = blk = dge = 0
         prob += 50
-    if pos in (POS_SLEEPING, POS_RESTING):
+    if pos in (Position.SLEEPING, Position.RESTING):
         pry, blk, dge = pry // 4, blk // 4, dge // 4
         prob += 25
-    if pos in (POS_SLEEPING, POS_RESTING, POS_SITTING):
+    if pos in (Position.SLEEPING, Position.RESTING, Position.SITTING):
         pry, blk, dge = pry // 2, blk // 2, dge // 2
         prob += 10
     return pry, blk, dge, prob
@@ -350,7 +348,7 @@ def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
         act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.notvict))
         set_flag(vict, AffFlag.FLYING, False)
         vict.altitude = 0
-        vict.position = POS_SITTING
+        vict.position = Position.SITTING
     else:
         handle_knockdown(g, vict)
 

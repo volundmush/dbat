@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import INTRO_FILE
+from dbat.consts import INTRO_FILE, AdminLevel
 from dbat.entities import Character
 from dbat.io.load_error import load_error
 from dbat.io.paths import player_file
@@ -79,7 +79,7 @@ def _set_place(g: GameWorld, x: int, points: int, name: str) -> None:
 def topWrite(g: GameWorld, ch: Character) -> None:
     """Puts ch on the toplist where they now belong, moving those below down a place, and saves it if anything
     changed."""
-    if ch.admlevel > 0 or ch.is_npc():
+    if ch.admlevel >= AdminLevel.IMMORTAL or ch.is_npc():
         return
     if not g.TOPLOADED:
         return

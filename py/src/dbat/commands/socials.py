@@ -7,6 +7,7 @@ from typing import Any
 
 from dbat.commands.base import Command, Match, load
 from dbat.commands.table import CommandTable
+from dbat.consts import AdminLevel, Sex
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_of
@@ -141,7 +142,7 @@ _SEXED_INSULTS = (
 
 def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
     """No command calls this any more: insult is out of the command table."""
-    from dbat.consts import SEX_MALE, FindFlag, act_to
+    from dbat.consts import FindFlag, act_to
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
     from dbat.util.rng import rand_number
@@ -159,7 +160,7 @@ def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
         return
     ch.send("You insult {}.\r\n", victim.display_name())
     roll = rand_number(g, 0, 2)
-    insult = (_SEXED_INSULTS[int(ch.sex == SEX_MALE)][int(victim.sex == SEX_MALE)] if roll == 0
+    insult = (_SEXED_INSULTS[int(ch.sex == Sex.MALE)][int(victim.sex == Sex.MALE)] if roll == 0
               else "$n calls your mother a bitch!" if roll == 1 else "$n tells you to get lost!")  # fmt: skip
     act(g, insult, False, ch, None, victim, act_target(act_to.vict))
     act(g, "$n insults $N.", True, ch, None, victim, act_target(act_to.notvict))
@@ -178,7 +179,8 @@ def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
     # the first command or social the word starts, whatever its limits
     act_nr = _find_action(g, g.commands.find(None, buf))
     if act_nr < 0:
-        out = str_format("@D[@BOOC@D: @g{} {}@n@D]", ch.account_name() if ch.admlevel < 1 else ch.display_name(),
+        out = str_format("@D[@BOOC@D: @g{} {}@n@D]",
+                         ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
                          argument)  # fmt: skip
         act(g, out, False, ch, None, vict, act_target(act_to.gmote))
         return

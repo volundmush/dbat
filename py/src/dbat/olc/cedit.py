@@ -14,15 +14,13 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     CON_CEDIT,
     LOG_BRF,
     LOG_CMP,
     MAX_INPUT_LENGTH,
     NUM_CREATION_METHODS,
     SL_CFG,
+    AdminLevel,
     creation_methods,
 )
 from dbat.entities import Zone
@@ -696,7 +694,7 @@ CEDIT_OPTIONS: tuple[cedit_option, ...] = (
         old_admlevel=True,
         range=True,
         min=0,
-        max=ADMLVL_IMPL,
+        max=AdminLevel.IMPLEMENTOR,
         menu="A",
         choice="B",
         label="Minimum wizlist level  ",
@@ -1012,7 +1010,7 @@ class config_editor(olc_session):
         mudlog(
             g,
             LOG_BRF,
-            ADMLVL_IMMORT,
+            AdminLevel.IMMORTAL,
             True,
             "OLC: {} stops editing the game configuration",
             nn(d.character).display_name(),
@@ -1180,7 +1178,7 @@ class config_editor(olc_session):
         mudlog(
             g,
             LOG_CMP,
-            max(ADMLVL_BUILDER, ch.invis_level),
+            max(AdminLevel.BUILDER, ch.invis_level),
             True,
             "OLC: {} modifies the game configuration.",
             ch.display_name(),
@@ -1218,4 +1216,4 @@ def start_config_editor(g: GameWorld, d: descriptor_data) -> None:
     open_session(g, d, editor, "")
     editor.menu(g, d)
     begin_editing(g, d, CON_CEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing the game configuration.", ch.display_name())
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing the game configuration.", ch.display_name())

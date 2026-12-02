@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import ITEM_LIGHT, NUM_WEARS, FindFlag, find_dots
+from dbat.consts import ITEM_LIGHT, NUM_WEARS, AdminLevel, FindFlag, find_dots
 from dbat.entities import Character, Object
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
@@ -118,14 +118,14 @@ def _goes_by(ch: Character, i: Character, name: str) -> bool:
     def named(known: str) -> bool:
         return str_eq_nocase(known, name) or _contains(known, name)
 
-    if ch.admlevel < 1 and i.admlevel < 1 and not ch.is_npc() and not i.is_npc():  # noqa: SIM102
+    if ch.admlevel < AdminLevel.IMMORTAL and i.admlevel < AdminLevel.IMMORTAL and not ch.is_npc() and not i.is_npc():  # noqa: SIM102
         if not named(i.apparent_race_name(True)):
             if readIntro(ch, i) == 1:
                 if not named(ch.introduced_name(i)):
                     return False
             else:
                 return False
-    if ch.admlevel >= 1 or i.admlevel >= 1 or ch.is_npc() or i.is_npc():  # noqa: SIM102
+    if ch.admlevel >= AdminLevel.IMMORTAL or i.admlevel >= AdminLevel.IMMORTAL or ch.is_npc() or i.is_npc():  # noqa: SIM102
         if not named(i.name) and not named(i.apparent_race_name(True)):
             if not ch.is_npc() and not i.is_npc() and readIntro(ch, i) == 1:
                 if not named(ch.introduced_name(i)):
@@ -182,7 +182,9 @@ def get_char_room_vis(g: GameWorld, ch: Character, t: search_target) -> Characte
             continue
         if not t.number:
             break
-        npc_or_imm = i.is_npc() or ch.is_npc() or i.admlevel > 0 or ch.admlevel > 0
+        npc_or_imm = (
+            i.is_npc() or ch.is_npc() or i.admlevel >= AdminLevel.IMMORTAL or ch.admlevel >= AdminLevel.IMMORTAL
+        )
         if str_eq_nocase(t.name, "last") and i.lasthit != 0 and i.lasthit == ch.idnum:
             if found(i):
                 return i

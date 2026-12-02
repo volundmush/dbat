@@ -8,9 +8,6 @@ from __future__ import annotations
 import time
 
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     BACKGROUND_FILE,
     CON_PLAYING,
     CON_TEDIT,
@@ -27,6 +24,7 @@ from dbat.consts import (
     POLICIES_FILE,
     STRINGADD_ABORT,
     STRINGADD_SAVE,
+    AdminLevel,
     PlayerFlag,
     act_to,
 )
@@ -57,14 +55,14 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
     ch = nn(d.character)
     if terminator == STRINGADD_SAVE:
         if not d.draft:
-            mudlog(g, LOG_CMP, ADMLVL_IMPL, True, "SYSERR: Can't write file '{}'.", storage)
+            mudlog(g, LOG_CMP, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
         else:
             tmstr = asctime_text(game_now(g))
             draft = d.draft.replace("\r", "")
             entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.newsbuf,
                                ch.display_name(), tmstr, draft)  # fmt: skip
             if not append_file(storage, entry):
-                mudlog(g, LOG_CMP, ADMLVL_IMPL, True, "SYSERR: Can't write file '{}'.", storage)
+                mudlog(g, LOG_CMP, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
                 write_to_output(g, d, "The news file couldn't be opened; your entry was not saved.\r\n")
             else:
                 d.newsbuf = ""
@@ -100,7 +98,9 @@ class text_file_editor(olc_session):
         pass  # the text editor has every line
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing text files.", nn(d.character).display_name())
+        mudlog(
+            g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing text files.", nn(d.character).display_name()
+        )
 
     def save(self, g: GameWorld, d: descriptor_data, slot: text_slot) -> bool:
         """Writes the text to the file (the news with a heading); False, and the builder told, if it couldn't"""
@@ -120,7 +120,7 @@ class text_file_editor(olc_session):
         if not fl.commit():
             write_to_output(g, d, "Could not write the file; nothing was changed.\r\n")
             return False
-        mudlog(g, LOG_CMP, ADMLVL_GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
+        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
         write_to_output(g, d, "Saved.\r\n")
         if news:
             g.NEWSUPDATE = game_now(g)

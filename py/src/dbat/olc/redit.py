@@ -10,8 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
     CON_REDIT,
     CONTEXT_REDIT_CONFIRM_SAVESTRING,
     CONTEXT_REDIT_DESC,
@@ -32,6 +30,7 @@ from dbat.consts import (
     LOG_CMP,
     NUM_ROOM_SECTORS,
     WLD_TRIGGER,
+    AdminLevel,
     Direction,
     ExitFlag,
     RoomFlag,
@@ -155,7 +154,7 @@ _EXTRA_DESCS = extra_desc_style(
 
 
 def _is_mortal(d: descriptor_data) -> bool:
-    return nn(d.character).admlevel < 1
+    return nn(d.character).admlevel < AdminLevel.IMMORTAL
 
 
 # What the editor is asking
@@ -342,7 +341,7 @@ class room_editor(olc_session):
         ch = nn(d.character)
         if not save:
             leave_olc(g, d)
-            if ch.admlevel < 1:
+            if ch.admlevel < AdminLevel.IMMORTAL:
                 write_to_output(
                     g, d, "@GYou close the droids interface and put it back among the rest of your things.@n\r\n"
                 )
@@ -362,7 +361,7 @@ class room_editor(olc_session):
         mudlog(
             g,
             LOG_CMP,
-            max(ADMLVL_BUILDER, ch.invis_level),
+            max(AdminLevel.BUILDER, ch.invis_level),
             True,
             "OLC: {} edits room {:d}.",
             ch.display_name(),
@@ -534,5 +533,5 @@ def start_room_editor(g: GameWorld, d: descriptor_data, editor: room_editor, num
 
     editor.menu(g, d)
     begin_editing(g, d, CON_REDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

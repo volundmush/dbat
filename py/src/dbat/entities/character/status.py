@@ -6,10 +6,9 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
+from dbat.consts import AdminLevel, Position
 lazy from dbat.consts import (
-    ADMLVL_IMMORT,
     LOG_BRF,
-    POS_SLEEPING,
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
     SHADOW_DRAGON3_VNUM,
@@ -20,7 +19,6 @@ lazy from dbat.consts import (
     MobFlag,
     PlayerFlag,
     PrefFlag,
-    admin_level_names,
 )
 lazy from dbat.entities import Character, MobTemplate
 lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS, mob_proto_of
@@ -105,7 +103,7 @@ class Status:
         assert ix is not None
         return ix.func
 
-    def set_admin_level(self: Character, value: int) -> None:
+    def set_admin_level(self: Character, value: AdminLevel) -> None:
         """ch promoted or demoted to admin level value, a level at a time, with each level's flags."""
         g = self.world
         from dbat.systems.local_limits import run_autowiz
@@ -114,30 +112,30 @@ class Status:
         if self.admlevel == value:
             return
         if self.admlevel < value:  # Promotion
-            mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, self.invis_level), True, "{} promoted from {} to {}",
-                   self.display_name(), admin_level_names[self.admlevel], admin_level_names[value])  # fmt: skip
+            mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} promoted from {} to {}",
+                   self.display_name(), self.admlevel.label, value.label)  # fmt: skip
             while self.admlevel < value:
-                self.admlevel += 1
+                self.admlevel = AdminLevel(self.admlevel + 1)
                 for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:
                     set_flag(self, f, True)
             run_autowiz(g)
-            if orig < ADMLVL_IMMORT <= value:
+            if orig < AdminLevel.IMMORTAL <= value:
                 for f in (PrefFlag.LOG2, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS, PrefFlag.AUTOEXIT):
                     set_flag(self, f, True)
-            if self.admlevel >= ADMLVL_IMMORT:
+            if self.admlevel >= AdminLevel.IMMORTAL:
                 for i in range(3):
                     self.set_condition(i, -1)
                 set_flag(self, PrefFlag.HOLYLIGHT, True)
             return
         # Demotion
-        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, self.invis_level), True, "{} demoted from {} to {}",
-               self.display_name(), admin_level_names[self.admlevel], admin_level_names[value])  # fmt: skip
+        mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} demoted from {} to {}",
+               self.display_name(), self.admlevel.label, value.label)  # fmt: skip
         while self.admlevel > value:
             for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:
                 set_flag(self, f, False)
-            self.admlevel -= 1
+            self.admlevel = AdminLevel(self.admlevel - 1)
         run_autowiz(g)
-        if orig >= ADMLVL_IMMORT > value:
+        if orig >= AdminLevel.IMMORTAL > value:
             for f in (PrefFlag.LOG1, PrefFlag.LOG2, PrefFlag.NOHASSLE, PrefFlag.HOLYLIGHT, PrefFlag.ROOMFLAGS):
                 set_flag(self, f, False)
 
@@ -171,7 +169,7 @@ class StatusTemplate:
         return self.level + self.level_adj + self.race_level
 
     def is_awake(self: MobTemplate) -> bool:
-        return self.position > POS_SLEEPING
+        return self.position > Position.SLEEPING
 
     def player_data(self: Character, field: str) -> player_special_data | None:
         """A PC's player_specials; for an NPC, logs which field was wanted and gives None (ps_of(); the C++ logs a

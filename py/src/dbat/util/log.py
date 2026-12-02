@@ -7,6 +7,7 @@ import sys
 import time
 from typing import TYPE_CHECKING, TextIO
 
+from dbat.consts import AdminLevel
 from dbat.util.formatting import Formattable, str_format
 
 if TYPE_CHECKING:
@@ -43,7 +44,7 @@ def mud_log(text: str, *args: Formattable) -> None:
 
 def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Formattable) -> None:
     """mud_log() if file, and the text to the immortals playing at level or above whose log setting takes type_."""
-    from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, PlayerFlag, PrefFlag
+    from dbat.consts import CON_PLAYING, PlayerFlag, PrefFlag
     from dbat.structs import GameWorld
 
     if args:
@@ -51,7 +52,7 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
     if file:
         mud_log(text)
     assert isinstance(g, GameWorld)
-    level = max(level, ADMLVL_IMMORT)
+    level = max(level, AdminLevel.IMMORTAL)
     for _, i in g.descriptors.visit():
         ch = i.character
         if i.connected != CON_PLAYING or ch is None or ch.player_specials is None:  # switch
@@ -66,14 +67,14 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
 
 def log_death_trap(g: GameWorld, ch: Character) -> None:
     """A death trap hit, logged."""
-    from dbat.consts import ADMLVL_IMMORT, LOG_BRF
+    from dbat.consts import LOG_BRF
     from dbat.entities.room_utils import room_get_name
     from dbat.vnum import raw_or_none
 
     mudlog(
         g,
         LOG_BRF,
-        ADMLVL_IMMORT,
+        AdminLevel.IMMORTAL,
         True,
         "{} hit death trap #{:d} ({})",
         ch.display_name(),

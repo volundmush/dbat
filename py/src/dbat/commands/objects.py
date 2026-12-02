@@ -13,7 +13,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import find_exdesc
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    ADMLVL_GRGOD,
     APPLY_FEAT,
     APPLY_NONE,
     APPLY_SKILL,
@@ -54,9 +53,6 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     NUM_LIQ_TYPES,
     NUM_WEARS,
-    POS_RESTING,
-    POS_SITTING,
-    POS_STANDING,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -113,11 +109,13 @@ from dbat.consts import (
     WEAR_WRIST_R,
     WIELD_TWOHAND,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     ContainerFlag,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     WearFlag,
@@ -128,7 +126,6 @@ from dbat.consts import (
     drinknames,
     drinks,
     find_dots,
-    size_names,
 )
 from dbat.db.boards import board_vnum_of, remove_board_msg
 from dbat.db.etc.auction import auc_save
@@ -391,7 +388,7 @@ def _fuel_capacity(controls: obj_vnum | None) -> int:
 class CmdRefuel(Command):
     names = (Name("refuel", "refue"),)
     priority = 30
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -792,7 +789,7 @@ _GARDEN_ACTIONS: tuple[tuple[str, Callable[[_tending], None]], ...] = (
 
 class CmdGarden(Command):
     names = (Name("garden", "garde"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -909,7 +906,7 @@ def _sell_house(g: GameWorld, ch: Character, house: Object) -> None:
 class CmdPack(Command):
     names = (Name("pack", "pac"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1018,7 +1015,7 @@ def _deploy_house(g: GameWorld, ch: Character, capsule: Object) -> None:
 
 class CmdDeploy(Command):
     names = (Name("deploy", "deplo"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1263,7 +1260,7 @@ def do_auction(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("[ Auction: <item> | <cancel> ]\r\n")
         return
     if is_abbrev(arg1, "cancel") or is_abbrev(arg1, "stop"):
-        if (ch is not auction_seller(g) and ch.admlevel <= ADMLVL_GRGOD) or g.aucstat == AUC_NULL_STATE:
+        if (ch is not auction_seller(g) and ch.admlevel <= AdminLevel.GREATER_GOD) or g.aucstat == AUC_NULL_STATE:
             ch.send("You're not even selling anything!\r\n")
         elif ch is auction_seller(g):
             stop_auction(g, AUC_NORMAL_CANCEL, None)
@@ -1397,7 +1394,7 @@ def _appraisal(g: GameWorld, ch: Character, lot: Object) -> None:
         # quirk: every grade shows as level 1
         if bonus is not None:
             ch.send("@GWeapon Level@W: @D[@C1@D]\n@GDamage Bonus@W: @D[@w{:d}%@D]@n\r\n", bonus)
-    ch.send("@GItem Size   @W:@w {}@n\r\n", size_names[lot.size])
+    ch.send("@GItem Size   @W:@w {}@n\r\n", lot.size.label)
     ch.send("@GItem Bonuses@W:@w")
     found_bonus = 0
     for aff in lot.affected[:MAX_OBJ_AFFECT]:
@@ -1480,7 +1477,7 @@ def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
 
 class CmdBid(Command):
     names = (Name("bid", "bi"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1611,7 +1608,7 @@ def _truffle_bonus(g: GameWorld, ch: Character) -> None:
 class CmdBuild(Command):
     names = (Name("build", "bui"),)
     priority = 10
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1864,7 +1861,7 @@ class CmdPut(Command):
     be carried or on the ground; what goes in it must be carried."""
 
     names = ("put",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2204,7 +2201,7 @@ def perform_get_from_room(g: GameWorld, ch: Character, obj: Object) -> bool:
 
 class CmdGet(Command):
     names = ("get", Name("take", "tak"))
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2243,7 +2240,7 @@ class CmdGet(Command):
 
 
 def _log_imm_drop(g: GameWorld, ch: Character, obj: Object) -> None:
-    if ch.admlevel <= 0:
+    if ch.admlevel < AdminLevel.IMMORTAL:
         return
     text = str_format(
         "IMM DROP: {} dropped {} in room [{:d}]",
@@ -2355,7 +2352,7 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: drop_mode, sna
         return
     if _is_dragon_ball(g, obj) and not _can_drop_dragon_ball(g, ch, obj, mode, sname):
         return
-    if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < 1:
+    if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < AdminLevel.IMMORTAL:
         refuse(str_format("You can't {} $p, it must be CURSED!", sname))
         return
     if mode in (drop_mode.DONATE, drop_mode.JUNK) and has_flag(obj, ExtraFlag.NODONATE):
@@ -2422,7 +2419,7 @@ _SAVE_ROOM_FULL = "Some of the items couldn't be dropped into this save room. It
 class DropBase(Command):
     """Lets go of things: dropped, junked or donated."""
 
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     mode: ClassVar[drop_mode]
     sname: ClassVar[str]
 
@@ -2561,7 +2558,7 @@ class CmdDonate(DropBase):
 
 
 def _log_imm_give(g: GameWorld, ch: Character, vict: Character, what: str) -> None:
-    if ch.admlevel <= 0 or vict.is_npc():
+    if ch.admlevel < AdminLevel.IMMORTAL or vict.is_npc():
         return
     text = str_format("IMM GIVE: {} has given {} to {}.", ch.display_name(), what, vict.display_name())
     send_to_imm(g, text)
@@ -2708,7 +2705,7 @@ def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
 
 class CmdGive(Command):
     names = (Name("give", "giv"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2859,7 +2856,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
 class DrinkBase(Command):
     """Drinks, or sips, from something or the water around."""
 
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     sipping: ClassVar[bool] = False
 
     def execute(self) -> None:
@@ -3045,7 +3042,7 @@ def _nourished(g: GameWorld, ch: Character, food: Object, percent_eaten: float) 
 class EatBase(Command):
     """Eats, or tastes, something carried."""
 
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     tasting: ClassVar[bool] = False
 
     def execute(self) -> None:
@@ -3218,7 +3215,7 @@ class PourBase(Command):
     """Pours a liquid from one thing into another, or fills one from a fountain."""
 
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     filling: ClassVar[bool] = False
 
     def execute(self) -> None:
@@ -3511,7 +3508,7 @@ def perform_wear(g: GameWorld, ch: Character, obj: Object, where: int) -> None:
 
 class CmdWear(Command):
     names = (Name("wear", "wea"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -3552,7 +3549,7 @@ class CmdWear(Command):
 class CmdWield(Command):
     names = (Name("wield", "wie"),)
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -3593,7 +3590,7 @@ class CmdWield(Command):
 class CmdGrab(Command):
     names = ("grab",)
     priority = 10
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -3652,7 +3649,7 @@ def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
     if obj is None:
         mud_log("SYSERR: perform_remove: bad pos {:d} passed.", pos)
         return
-    if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < 1:
+    if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < AdminLevel.IMMORTAL:
         act(g, "You can't remove $p, it must be CURSED!", False, ch, obj, None, act_target(act_to.actor))
         return
     if ch.carry_items >= ch.maximum_carried_items():
@@ -3681,7 +3678,7 @@ def perform_remove(g: GameWorld, ch: Character, pos: int) -> None:
 
 class CmdRemove(Command):
     names = (Name("remove", "rem"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

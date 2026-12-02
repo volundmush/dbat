@@ -4,14 +4,9 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     CON_PLAYING,
-    POS_SLEEPING,
-    POS_STANDING,
+    AdminLevel,
+    Position,
 )
 from dbat.olc.genolc import do_show_save_list
 from dbat.olc.oasis import (
@@ -70,7 +65,7 @@ class OasisCommand(Command):
 
 class CmdAedit(OasisCommand):
     names = (Name("aedit", "aed"),)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def edit(self) -> None:
         do_oasis_aedit(self.g, self.ch, self.args)
@@ -78,7 +73,7 @@ class CmdAedit(OasisCommand):
 
 class CmdCedit(OasisCommand):
     names = ("cedit",)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def edit(self) -> None:
         do_oasis_cedit(self.g, self.ch, self.args)
@@ -86,7 +81,7 @@ class CmdCedit(OasisCommand):
 
 class CmdGedit(OasisCommand):
     names = ("gedit",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def edit(self) -> None:
         do_oasis_gedit(self.g, self.ch, self.args)
@@ -94,8 +89,8 @@ class CmdGedit(OasisCommand):
 
 class CmdGlist(OasisCommand):
     names = ("glist",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_BUILDER
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.BUILDER
 
     def edit(self) -> None:
         do_oasis_list(self.g, self.ch, self.args, list_guilds_in)
@@ -103,7 +98,7 @@ class CmdGlist(OasisCommand):
 
 class CmdHedit(OasisCommand):
     names = ("hedit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_hedit(self.g, self.ch, self.args)
@@ -111,7 +106,7 @@ class CmdHedit(OasisCommand):
 
 class CmdHsedit(OasisCommand):
     names = ("hsedit",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def edit(self) -> None:
         do_oasis_hsedit(self.g, self.ch, self.args)
@@ -119,7 +114,7 @@ class CmdHsedit(OasisCommand):
 
 class CmdLinks(OasisCommand):
     names = (Name("links", "lin"),)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def edit(self) -> None:
         do_oasis_links(self.g, self.ch, self.args)
@@ -127,7 +122,7 @@ class CmdLinks(OasisCommand):
 
 class CmdMedit(OasisCommand):
     names = ("medit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_medit(self.g, self.ch, self.args)
@@ -135,7 +130,7 @@ class CmdMedit(OasisCommand):
 
 class CmdMlist(OasisCommand):
     names = ("mlist",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_list(self.g, self.ch, self.args, list_mobiles)
@@ -143,7 +138,7 @@ class CmdMlist(OasisCommand):
 
 class CmdOlist(OasisCommand):
     names = ("olist",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_list(self.g, self.ch, self.args, list_objects)
@@ -151,7 +146,7 @@ class CmdOlist(OasisCommand):
 
 class CmdOedit(OasisCommand):
     names = ("oedit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_oedit(self.g, self.ch, self.args)
@@ -166,7 +161,7 @@ class CmdProgram(OasisCommand):
 
 class CmdRedit(OasisCommand):
     names = ("redit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_redit(self.g, self.ch, self.args)
@@ -174,7 +169,7 @@ class CmdRedit(OasisCommand):
 
 class CmdRlist(OasisCommand):
     names = ("rlist",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_list(self.g, self.ch, self.args, list_rooms)
@@ -182,7 +177,7 @@ class CmdRlist(OasisCommand):
 
 class CmdSedit(OasisCommand):
     names = ("sedit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_sedit(self.g, self.ch, self.args)
@@ -190,8 +185,8 @@ class CmdSedit(OasisCommand):
 
 class CmdSlist(OasisCommand):
     names = ("slist",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_list(self.g, self.ch, self.args, list_shops)
@@ -199,7 +194,7 @@ class CmdSlist(OasisCommand):
 
 class CmdTrigedit(OasisCommand):
     names = ("trigedit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_trigedit(self.g, self.ch, self.args)
@@ -207,7 +202,7 @@ class CmdTrigedit(OasisCommand):
 
 class CmdZedit(OasisCommand):
     names = ("zedit",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_zedit(self.g, self.ch, self.args)
@@ -215,7 +210,7 @@ class CmdZedit(OasisCommand):
 
 class CmdZlist(OasisCommand):
     names = ("zlist",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_zlist(self.g, self.ch, self.args)
@@ -223,7 +218,7 @@ class CmdZlist(OasisCommand):
 
 class CmdTlist(OasisCommand):
     names = ("tlist",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def edit(self) -> None:
         do_oasis_list(self.g, self.ch, self.args, list_triggers)
@@ -231,7 +226,7 @@ class CmdTlist(OasisCommand):
 
 class CmdIedit(Command):
     names = (Name("iedit", "ie"),)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def execute(self) -> None:
         do_iedit(self.g, self.ch, self.args)
@@ -239,8 +234,8 @@ class CmdIedit(Command):
 
 class CmdAssedit(Command):
     names = (Name("assedit", "assed"),)
-    min_position = POS_STANDING
-    min_admin = ADMLVL_GOD
+    min_position = Position.STANDING
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         do_assedit(self.g, self.ch, self.args)
@@ -248,7 +243,7 @@ class CmdAssedit(Command):
 
 class CmdTedit(Command):
     names = ("tedit",)
-    min_admin = ADMLVL_GRGOD
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         do_tedit(self.g, self.ch, self.args)
@@ -256,7 +251,7 @@ class CmdTedit(Command):
 
 class CmdAstat(Command):
     names = (Name("astat", "ast"),)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         do_astat(self.g, self.ch, self.args)
@@ -280,7 +275,7 @@ class CmdHelpcheck(Command):
 class CmdOlc(Command):
     names = ("olc",)
     priority = 10
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         do_show_save_list(self.g, self.ch, self.args)
@@ -288,7 +283,7 @@ class CmdOlc(Command):
 
 class CmdTunnel(Command):
     names = (Name("tunnel", "tunne"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         do_dig(self.g, self.ch, self.args)
@@ -296,7 +291,7 @@ class CmdTunnel(Command):
 
 class CmdRcopy(Command):
     names = ("rcopy", Name("rclone", "rclon"))
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         do_rcopy(self.g, self.ch, self.args)

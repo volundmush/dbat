@@ -11,8 +11,6 @@ from collections.abc import Callable
 
 from dbat.commands.other.rp import hint_system
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_IMMORT,
     BONUS_DESTROYER,
     BONUS_HEALTHY,
     BONUS_LATE,
@@ -26,14 +24,6 @@ from dbat.consts import (
     LOG_BRF,
     LOG_CMP,
     NUM_WEARS,
-    POS_FIGHTING,
-    POS_INCAP,
-    POS_MORTALLYW,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
-    POS_STUNNED,
     PREFERENCE_KI,
     SECT_WATER_NOSWIM,
     SKY_RAINING,
@@ -43,12 +33,14 @@ from dbat.consts import (
     VAL_LIGHT_TIME,
     WEAR_SH,
     WIZLIST_FILE,
+    AdminLevel,
     AffFlag,
     Direction,
     ExtraFlag,
     MobFlag,
     ObjTrig,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -120,8 +112,8 @@ def run_autowiz(g: GameWorld) -> None:
     """Rewrites the wizlist and immlist with the autowiz program, if the config says to."""
     if g.config_info.autowiz.use_autowiz:
         cmd = str_format("nice ../bin/autowiz {:d} {} {:d} {} {:d} &", g.config_info.autowiz.min_wizlist_lev, WIZLIST_FILE,
-                         ADMLVL_IMMORT, IMMLIST_FILE, os.getpid())  # fmt: skip
-        mudlog(g, LOG_CMP, ADMLVL_IMMORT, False, "Initiating autowiz.")
+                         AdminLevel.IMMORTAL, IMMLIST_FILE, os.getpid())  # fmt: skip
+        mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, False, "Initiating autowiz.")
         subprocess.run(cmd, shell=True, check=False)  # the C++'s system(): a program of the game's own
         reboot_wizlists(g)
 
@@ -145,7 +137,7 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
 
     if room_get_timed(g, ch.in_room) == 0:
         for vict in room_people(g, ch.in_room):
-            if vict.is_npc() or vict.admlevel >= ADMLVL_IMMORT:
+            if vict.is_npc() or vict.admlevel >= AdminLevel.IMMORTAL:
                 continue
             if has_flag(vict, PlayerFlag.NOTDEADYET):  # the dead already: extract_char() just sets it
                 continue
@@ -229,7 +221,7 @@ def gain_exp(g: GameWorld, ch: Character, gain: int) -> None:
         if ch.total_level() < 100 and ch.exp >= level_exp(ch, ch.total_level() + 1):
             ch.send("@rYou have earned enough experience to gain a @ylevel@r.@n\r\n")
 
-        if ch.total_level() == 100 and ch.admlevel < 1:
+        if ch.total_level() == 100 and ch.admlevel < AdminLevel.IMMORTAL:
             if ch.race is Race.KANASSAN or ch.race is Race.DEMON:
                 diff = int(diff * 1.3)
             if ch.race is Race.ANDROID:
@@ -300,7 +292,7 @@ def gain_level(g: GameWorld, ch: Character, whichclass: Sensei | None) -> None:
     if ch.total_level() < 100 and ch.exp >= level_exp(ch, ch.total_level() + 1):
         ch.level = ch.level + 1
         advance_level(g, ch, whichclass)
-        mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, ch.invis_level), True, "{} advanced level to level {:d}.",
+        mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} advanced level to level {:d}.",
                ch.display_name(), ch.total_level())  # fmt: skip
         ch.send("You rise a level!\r\n")
         ch.exp = ch.exp - level_exp(ch, ch.total_level())
@@ -326,7 +318,7 @@ def gain_exp_regardless(g: GameWorld, ch: Character, gain: int) -> None:
             is_altered = True
 
         if is_altered:
-            mudlog(g, LOG_BRF, max(ADMLVL_IMMORT, ch.invis_level), True,
+            mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, ch.invis_level), True,
                    "{} advanced {:d} level{} to level {:d}.", ch.display_name(), num_levels,
                    "" if num_levels == 1 else "s", ch.total_level())  # fmt: skip
             if num_levels == 1:
@@ -385,7 +377,7 @@ _BARRIER_RATES = ((100, 0.01), (95, 0.02), (90, 0.04), (80, 0.08), (70, 0.10), (
 
 def _healthy_check(g: GameWorld, ch: Character) -> None:
     """If they have the Healthy trait then they have a chance to lose each of these"""
-    if not ch.bonuses[BONUS_HEALTHY] or ch.position != POS_SLEEPING:
+    if not ch.bonuses[BONUS_HEALTHY] or ch.position != Position.SLEEPING:
         return
     roll = rand_number(g, 1, 100)
     lucky = roll >= 70
@@ -421,7 +413,7 @@ def _healthy_check(g: GameWorld, ch: Character) -> None:
         change = True
     if has_flag(ch, AffFlag.KNOCKED) and lucky:
         set_flag(ch, AffFlag.KNOCKED, False)
-        ch.position = POS_SITTING
+        ch.position = Position.SITTING
         change = True
     if change:
         ch.send("@CYou feel your body recover from all its ailments!@n\r\n")
@@ -504,11 +496,11 @@ def _mana_gain(g: GameWorld, ch: Character) -> int:
         # Position calculations
         pos = ch.position
         sits = ch.sits
-        if pos == POS_STANDING:
+        if pos == Position.STANDING:
             gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
-        elif pos == POS_FIGHTING:
+        elif pos == Position.FIGHTING:
             gain = gain // 4
-        elif pos == POS_SLEEPING:
+        elif pos == Position.SLEEPING:
             if sits is None:
                 gain *= 2
             elif _sits_on(g, ch, 19090):
@@ -519,7 +511,7 @@ def _mana_gain(g: GameWorld, ch: Character) -> int:
                 gain = _plus(gain, gain * 0.3)
             else:
                 gain *= 3
-        elif pos == POS_RESTING:
+        elif pos == Position.RESTING:
             if sits is None:
                 gain += gain // 2
             elif _sits_on(g, ch, 19090) and ch.race is not Race.ARLIAN:
@@ -530,7 +522,7 @@ def _mana_gain(g: GameWorld, ch: Character) -> int:
                 gain = _plus(gain, gain * 0.3)
             else:
                 gain *= 2
-        elif pos == POS_SITTING:
+        elif pos == Position.SITTING:
             if sits is None:
                 gain += gain // 4
             elif _sits_on(g, ch, 19090):
@@ -613,16 +605,16 @@ def _hit_gain(g: GameWorld, ch: Character) -> int:
         pos = ch.position
         sits = ch.sits
         absorber = ch.race is Race.ANDROID and has_flag(ch, PlayerFlag.ABSORB)
-        if pos == POS_STANDING:
+        if pos == Position.STANDING:
             if not _standing_hoshijin_bonus(ch):
                 gain = gain // 4
             elif absorber:
                 gain = gain // 3
             else:
                 gain += gain // 2
-        elif pos == POS_FIGHTING:
+        elif pos == Position.FIGHTING:
             gain = gain // 4
-        elif pos == POS_SLEEPING:
+        elif pos == Position.SLEEPING:
             if ch.race is Race.ARLIAN:
                 gain *= 3
             elif sits is None:
@@ -632,7 +624,7 @@ def _hit_gain(g: GameWorld, ch: Character) -> int:
                 gain = _plus(gain, gain * 0.1)
             else:
                 gain *= 3
-        elif pos == POS_RESTING:
+        elif pos == Position.RESTING:
             if sits is None:
                 gain += gain // 2
             elif absorber:
@@ -641,7 +633,7 @@ def _hit_gain(g: GameWorld, ch: Character) -> int:
                 gain = _plus(gain, gain * 1.1)
             else:
                 gain *= 2
-        elif pos == POS_SITTING:
+        elif pos == Position.SITTING:
             if sits is None:
                 gain += gain // 4
             elif absorber:
@@ -697,11 +689,11 @@ def _move_gain(g: GameWorld, ch: Character) -> int:
         pos = ch.position
         sits = ch.sits
         arlian = ch.race is Race.ARLIAN
-        if pos == POS_STANDING:
+        if pos == Position.STANDING:
             gain = gain + gain // 2 if _standing_hoshijin_bonus(ch) else gain // 4
-        elif pos == POS_FIGHTING:
+        elif pos == Position.FIGHTING:
             gain = gain // 4
-        elif pos == POS_SLEEPING:
+        elif pos == Position.SLEEPING:
             if sits is None:
                 gain *= 2
             elif _sits_on(g, ch, 19090) and not arlian:
@@ -712,7 +704,7 @@ def _move_gain(g: GameWorld, ch: Character) -> int:
                 gain = _plus(gain, gain * 0.3)
             else:
                 gain *= 3
-        elif pos == POS_RESTING:
+        elif pos == Position.RESTING:
             if sits is None:
                 gain += gain // 2
             elif _sits_on(g, ch, 19090) and not arlian:
@@ -721,7 +713,7 @@ def _move_gain(g: GameWorld, ch: Character) -> int:
                 gain = _plus(gain, gain * 1.3)
             else:
                 gain += gain
-        elif pos == POS_SITTING:
+        elif pos == Position.SITTING:
             if sits is None:
                 gain += gain // 4
             elif _sits_on(g, ch, 19090) and not arlian:
@@ -776,7 +768,7 @@ def _lose_int_wis(g: GameWorld, ch: Character) -> None:
 
 
 def _update_flags(g: GameWorld, ch: Character) -> None:
-    if ch.bonuses[BONUS_LATE] and ch.position == POS_SLEEPING and rand_number(g, 1, 3) == 3:
+    if ch.bonuses[BONUS_LATE] and ch.position == Position.SLEEPING and rand_number(g, 1, 3) == 3:
         if (
             ch.current_power_level() >= ch.effective_maximum_power_level()
             and ch.current_stamina() >= ch.maximum_stamina()
@@ -784,7 +776,7 @@ def _update_flags(g: GameWorld, ch: Character) -> None:
         ):
             ch.send("You FINALLY wake up.\r\n")
             act(g, "$n wakes up.", True, ch, None, None, act_target(act_to.room))
-            ch.position = POS_SITTING
+            ch.position = Position.SITTING
 
     if has_flag(ch, AffFlag.KNOCKED) and ch.fighting is None:
         ch.cure_knockout(True)
@@ -916,7 +908,7 @@ def _check_idling(g: GameWorld, ch: Character) -> None:
             d.character = None
             ch.desc = None
         Crash_rentsave(g, ch, 0)
-        mudlog(g, LOG_CMP, ADMLVL_GOD, True, "{} force-rented and extracted (idle).", ch.display_name())
+        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "{} force-rented and extracted (idle).", ch.display_name())
         ch.extract()
 
 
@@ -932,11 +924,11 @@ def _heal_limb(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PlayerFlag.BANDAGED):
         healrate += 10
     pos = ch.position
-    if pos == POS_SITTING:
+    if pos == Position.SITTING:
         healrate += 1
-    elif pos == POS_RESTING:
+    elif pos == Position.RESTING:
         healrate += 3
-    elif pos == POS_SLEEPING:
+    elif pos == Position.SLEEPING:
         healrate += 5
 
     if healrate > 0:
@@ -1067,9 +1059,9 @@ def _aura_light(g: GameWorld, i: Character) -> None:
 
 def _sleep_and_kaioken(g: GameWorld, i: Character) -> None:
     x = i.kaioken * 5 + 5
-    if i.sleeptime > 0 and i.position != POS_SLEEPING:
+    if i.sleeptime > 0 and i.position != Position.SLEEPING:
         i.sleeptime = i.sleeptime - 1
-    if i.sleeptime < 8 and i.position == POS_SLEEPING:
+    if i.sleeptime < 8 and i.position == Position.SLEEPING:
         i.sleeptime = i.sleeptime + rand_number(g, 2, 4)
         if i.sleeptime > 8:
             i.sleeptime = 8
@@ -1160,11 +1152,11 @@ def _feel_better(g: GameWorld, i: Character) -> None:
             _leave_tank(g, i, chair)
     elif has_flag(i, PlayerFlag.HEALT) and chair is None:
         set_flag(i, PlayerFlag.HEALT, False)
-    elif i.position == POS_SLEEPING:
+    elif i.position == Position.SLEEPING:
         i.send("@wYour sleep does you some good.@n\r\n")
         if i.race is not Race.ANDROID and i.fighting is None:
             i.restore_life_force(False)
-    elif i.position == POS_RESTING:
+    elif i.position == Position.RESTING:
         i.send("@wYou feel relaxed and better.@n\r\n")
         if (
             not i.is_full_life_force()
@@ -1175,7 +1167,7 @@ def _feel_better(g: GameWorld, i: Character) -> None:
         ):
             i.gain_life_force_percent(0.15, True)
             i.send("@CYou feel more lively.@n\r\n")
-    elif i.position == POS_SITTING:
+    elif i.position == Position.SITTING:
         i.send("@wYou feel rested and better.@n\r\n")
     else:
         i.send("You feel slightly better.\r\n")
@@ -1239,7 +1231,7 @@ def _awake_update(g: GameWorld, i: Character) -> None:
         _feel_better(g, i)
     if has_flag(i, AffFlag.POISON):
         _poison(g, i)
-    if i.position <= POS_STUNNED:
+    if i.position <= Position.STUNNED:
         update_pos(g, i)
 
 
@@ -1256,9 +1248,9 @@ def _point_update_characters(g: GameWorld) -> None:
         if i.is_npc():
             i.aggtimer = 0
 
-        if i.position >= POS_STUNNED:
+        if i.position >= Position.STUNNED:
             _awake_update(g, i)
-        elif i.position in (POS_INCAP, POS_MORTALLYW):
+        elif i.position in (Position.INCAPACITATED, Position.MORTALLY_WOUNDED):
             continue
         max_ki = i.maximum_ki()
         if (float(i.current_ki()) >= max_ki * 0.5 and float(i.charge) < max_ki * 0.1

@@ -4,7 +4,7 @@ leaving an editor share."""
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, LOG_BRF, PlayerFlag, act_to
+from dbat.consts import CON_PLAYING, LOG_BRF, AdminLevel, PlayerFlag, act_to
 from dbat.entities.flags import set_flag
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, descriptor_data, zone_vnum
@@ -42,7 +42,7 @@ def open_session(g: GameWorld, d: descriptor_data, session: olc_session, who: st
     """Gives d its session for an editor about to open; one it still has is freed, and logged as `who` noticing it
     unless who is empty."""
     if d.olc is not None and who:
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "SYSERR: {}: Player already had olc structure.", who)
+        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "SYSERR: {}: Player already had olc structure.", who)
     if isinstance(d.olc, olc_session):
         d.olc.release(g)
     d.olc = session
@@ -73,8 +73,8 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
 def log_stops_editing(g: GameWorld, d: descriptor_data, zone: zone_vnum | None) -> None:
     """The "OLC: ... stops editing zone ..." line most editors log when the builder leaves them"""
     ch = nn(d.character)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
-           raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
+           ch.display_name(), raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
 def olc_parse(g: GameWorld, d: descriptor_data, arg: str) -> None:

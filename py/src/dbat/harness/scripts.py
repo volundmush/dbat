@@ -30,7 +30,6 @@ from pathlib import Path
 
 from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
-    ADMLVL_IMPL,
     ALIAS_FILE,
     MAX_INPUT_LENGTH,
     MOB_TRIGGER,
@@ -40,6 +39,7 @@ from dbat.consts import (
     PLR_FILE,
     SCRIPT_VARS_FILE,
     SECS_PER_MUD_DAY,
+    AdminLevel,
     Direction,
     MobTrig,
     ObjTrig,
@@ -229,7 +229,7 @@ def _remove_player_files(name: str) -> None:
             os.unlink(path)
 
 
-def _player_in(g: GameWorld, name: str, admlevel: int, room: room_vnum) -> Character:
+def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -> Character:
     _remove_player_files(name)
     path = player_path(SCRIPT_VARS_FILE, name)
     if saved_variables and name == "Actor" and path is not None:
@@ -457,7 +457,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     if away == s.room:
         away = room_vnum(_first_room_from(g, s.room.value + 1, 999999))
 
-    builder = _player_in(g, "Builder", ADMLVL_IMPL, s.room)
+    builder = _player_in(g, "Builder", AdminLevel.IMPLEMENTOR, s.room)
     if t.attach == MOB_TRIGGER:
         v = _in_zone_or_world(g, t.vnum, _first_mob_from)
         if v == -1:
@@ -487,8 +487,8 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     builder.leave()
     char_to_room(g, builder, away)
 
-    s.actor = _player_in(g, "Actor", 0, s.room)
-    s.witness = _player_in(g, "Witness", 0, s.room)
+    s.actor = _player_in(g, "Actor", AdminLevel.MORTAL, s.room)
+    s.witness = _player_in(g, "Witness", AdminLevel.MORTAL, s.room)
     prop = _first_obj_from(g, 0, 999999)
     if prop != -1:
         s.prop = read_object(g, obj_vnum(prop))

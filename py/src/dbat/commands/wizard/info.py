@@ -11,11 +11,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, find_player, reject
 from dbat.commands.objects import check_insidebag
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     AEDIT_PERMISSION,
     APPLY_DAMAGE,
     APPLY_FEAT,
@@ -47,8 +42,6 @@ from dbat.consts import (
     NUM_ATTACK_TYPES,
     NUM_WEARS,
     OBJ_TRIGGER,
-    POS_RESTING,
-    POS_SLEEPING,
     ROOM_ID_BASE,
     THIRST,
     UID_CHAR,
@@ -88,26 +81,24 @@ from dbat.consts import (
     VAL_WEAPON_DAMTYPE,
     VAL_WEAPON_SKILL,
     WLD_TRIGGER,
+    AdminLevel,
     AffFlag,
     BodyPart,
     Direction,
     FindFlag,
     MobFlag,
     PindexFlag,
+    Position,
     RoomFlag,
     WearFlag,
-    admin_level_names,
     apply_types,
     armor_type,
     connected_types,
     crit_type,
     drinks,
-    genders,
     item_types,
     material_names,
-    position_types,
     sector_types,
-    size_names,
     weapon_type,
 )
 from dbat.db.house import hcontrol_list_houses
@@ -229,8 +220,8 @@ class CmdFinddoor(Command):
     """finds the door(s) that a key goes to"""
 
     names = (Name("finddoor", "findd"),)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -283,7 +274,7 @@ _VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, Character], int], str], 
 
 class CmdVnum(Command):
     names = ("vnum",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -429,7 +420,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
         ch.send("LOADED DROPPED: [{}]\r\n", asctime_text(j.lload))
     if obj_get_vnum(g, j) == obj_vnum(65):
         ch.send("Healing Tank Charge Level: [{:d}]\r\n", j.healcharge)
-    ch.send("Name: '{}', Keywords: {}, Size: {}\r\n", j.short_description or "<None>", j.name, size_names[j.size])  # fmt: skip
+    ch.send("Name: '{}', Keywords: {}, Size: {}\r\n", j.short_description or "<None>", j.name, j.size.label)  # fmt: skip
 
     buf = type_name(item_types, j.type_flag)
     ch.send("VNum: [@g{:>5d}@n], RNum: [{:>5d}], Idnum: [{:>5d}], Type: {}, SpecProc: {}\r\n", vnum, raw_or_none(j.item_number), j.id, buf, "Exists" if j.special_procedure() else "None")  # fmt: skip
@@ -558,7 +549,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
     if k.is_npc():
         ch.send("LOADED AT: [{}]\r\n", asctime_text(k.lastpl))
-    buf = type_name(genders, k.sex)
+    buf = k.sex.label
     ch.send("{} {} '{}'  IDNum: [{:>5d}], In room [{:>5d}], Loadroom : [{:>5d}]\r\n", buf, "PC" if not k.is_npc() else ("NPC" if not k.is_mob() else "MOB"), k.display_name(), k.id if k.is_npc() else k.idnum, raw_or_none(k.in_room), raw_or_none(k.hometown) if k.is_npc() else raw_or_none(k.load_room))  # fmt: skip
 
     ch.send("DROOM: [{:>5d}]\r\n", raw_or_none(k.droom))
@@ -590,7 +581,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         ch.send("Hometown: [{:d}], Align: [{:>4d}]", raw_or_none(k.hometown), k.alignment)
 
         # Display OLC zone for immorts
-        if k.admlevel >= ADMLVL_BUILDER:
+        if k.admlevel >= AdminLevel.BUILDER:
             olc_zone = k.olc_zone
             if olc_zone == AEDIT_PERMISSION:
                 ch.send(", OLC[@cActions@n]")
@@ -609,13 +600,13 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     ch.send("LF :[@g{:>12}@n]  MLF:[@g{:>12}@n]  LFP:[@g{:>3d}@n]\r\n", add_commas(k.current_life_force()), add_commas(k.maximum_life_force()), k.lifeperc)  # fmt: skip
 
     if k.admlevel:
-        ch.send("Admin Level: [@y{:d} - {}@n]\r\n", k.admlevel, admin_level_names[k.admlevel])
+        ch.send("Admin Level: [@y{:d} - {}@n]\r\n", k.admlevel, k.admlevel.label)
 
     ch.send("Coins: [{:>9d}], Bank: [{:>9d}] (Total: {:d})\r\n", k.gold, k.bank_gold, k.gold + k.bank_gold)  # fmt: skip
 
     ch.send("Armor: [{:d} ]\r\n", k.armor)
 
-    buf = type_name(position_types, k.position)
+    buf = k.position.label
     fighting = k.fighting
     ch.send("Pos: {}, Fighting: {}", buf, fighting.display_name() if fighting is not None else "Nobody")
 
@@ -625,7 +616,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         ch.send(", Connected: {}", buf)
 
     if k.is_npc():
-        buf = type_name(position_types, k.mob_specials.default_pos)
+        buf = k.mob_specials.default_pos.label
         ch.send(", Default position: {}\r\n", buf)
         buf = k.mob_flags.label_list() or "None "
         ch.send("NPC flags: @c{}@n\r\n", buf)
@@ -731,7 +722,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
 class CmdVarstat(Command):
     names = (Name("varstat", "varst"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -859,7 +850,7 @@ _STAT_KINDS: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...]
 
 class CmdStat(Command):
     names = ("stat",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -878,7 +869,7 @@ class CmdStat(Command):
 
 class CmdVstat(Command):
     names = ("vstat",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -916,7 +907,7 @@ class CmdVstat(Command):
 class CmdDate(Command):
     names = (Name("date", "da"),)
     priority = 10
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         self.ch.send("Current machine time: {}\r\n", asctime_text(game_now(self.g)))
@@ -925,7 +916,7 @@ class CmdDate(Command):
 class CmdUptime(Command):
     names = ("uptime",)
     priority = 10
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -936,7 +927,7 @@ class CmdUptime(Command):
 
 class CmdLast(Command):
     names = ("last",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -948,7 +939,7 @@ class CmdLast(Command):
         vict = _new_player_specials(g)
         if load_char(g, arg, vict) < 0:
             ch.send("There is no such player.\r\n")
-        elif vict.admlevel > ch.admlevel and ch.admlevel < ADMLVL_IMPL:
+        elif vict.admlevel > ch.admlevel and ch.admlevel < AdminLevel.IMPLEMENTOR:
             ch.send("You are not sufficiently godly for that!\r\n")
         else:
             logon = vict.time.logon
@@ -1007,7 +998,7 @@ def _show_player(g: GameWorld, ch: Character, value: str) -> None:
         ch.send("There is no such player.\r\n")
         vict.free()
         return
-    ch.send("Player: {:<12} ({}) [{:>2d} {} {}]\r\n", vict.display_name(), genders[vict.sex], vict.total_level(), vict.sensei_abbreviation(), vict.race_abbreviation())  # fmt: skip
+    ch.send("Player: {:<12} ({}) [{:>2d} {} {}]\r\n", vict.display_name(), vict.sex.label, vict.total_level(), vict.sensei_abbreviation(), vict.race_abbreviation())  # fmt: skip
     ch.send("Au: {:<8d}  Bal: {:<8d}  Exp: {:d}  Align: {:<5d}\r\n", vict.gold, vict.bank_gold, vict.exp, vict.alignment)  # fmt: skip
     if g.config_info.advance.allow_multiclass:
         ch.send("Class ranks: {}\r\n", class_desc_str(vict, 1, False))
@@ -1160,29 +1151,33 @@ def _show_affects(unit: str) -> Callable[[GameWorld, Character, str], None]:
 # Matched by prefix, in this order. "nothing" is there to be matched, and understood as nothing.
 _SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, Character, str], None] | None], ...] = (
     ("nothing", 0, None),
-    ("zones", ADMLVL_IMMORT, _show_zones),
-    ("player", ADMLVL_GOD, _show_player),
-    ("rent", ADMLVL_GRGOD, _show_rent),
-    ("stats", ADMLVL_IMMORT, _show_stats),
-    ("errors", ADMLVL_IMPL, _show_errors),
-    ("death", ADMLVL_GOD, _show_flagged_rooms("Death Traps\r\n-----------\r\n", RoomFlag.DEATH)),
-    ("godrooms", ADMLVL_IMMORT, _show_flagged_rooms("Godrooms\r\n--------------------------\r\n", RoomFlag.GODROOM)),
-    ("shops", ADMLVL_IMMORT, show_shops),
-    ("houses", ADMLVL_GOD, _show_houses),
-    ("snoop", ADMLVL_GRGOD, _show_snoop),
-    ("assemblies", ADMLVL_IMMORT, _show_assemblies),
-    ("guilds", ADMLVL_GOD, show_guild),
-    ("levels", ADMLVL_GRGOD, _show_levels),
-    ("uniques", ADMLVL_GRGOD, _show_uniques),
-    ("affect", ADMLVL_GRGOD, _show_affects("hr")),
-    ("affectv", ADMLVL_GRGOD, _show_affects("rd")),
+    ("zones", AdminLevel.IMMORTAL, _show_zones),
+    ("player", AdminLevel.GOD, _show_player),
+    ("rent", AdminLevel.GREATER_GOD, _show_rent),
+    ("stats", AdminLevel.IMMORTAL, _show_stats),
+    ("errors", AdminLevel.IMPLEMENTOR, _show_errors),
+    ("death", AdminLevel.GOD, _show_flagged_rooms("Death Traps\r\n-----------\r\n", RoomFlag.DEATH)),
+    (
+        "godrooms",
+        AdminLevel.IMMORTAL,
+        _show_flagged_rooms("Godrooms\r\n--------------------------\r\n", RoomFlag.GODROOM),
+    ),
+    ("shops", AdminLevel.IMMORTAL, show_shops),
+    ("houses", AdminLevel.GOD, _show_houses),
+    ("snoop", AdminLevel.GREATER_GOD, _show_snoop),
+    ("assemblies", AdminLevel.IMMORTAL, _show_assemblies),
+    ("guilds", AdminLevel.GOD, show_guild),
+    ("levels", AdminLevel.GREATER_GOD, _show_levels),
+    ("uniques", AdminLevel.GREATER_GOD, _show_uniques),
+    ("affect", AdminLevel.GREATER_GOD, _show_affects("hr")),
+    ("affectv", AdminLevel.GREATER_GOD, _show_affects("rd")),
 )
 
 
 class CmdGame(Command):
     names = (Name("game", "gam"),)
-    min_position = POS_RESTING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.RESTING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1216,7 +1211,7 @@ _PLIST_FORMAT = "players [minlev[-maxlev]] [-n name] [-d days] [-h hours] [-m]"
 
 class CmdPlayers(Command):
     names = (Name("players", "play"),)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1366,7 +1361,7 @@ def _unformatted(descs: list[extra_descr_data]) -> bool:
 
 class CmdZcheck(Command):
     names = ("zcheck",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1509,9 +1504,9 @@ class CmdZcheck(Command):
                         found = True
                         buf += str_format("- has {:d} cost (max {:d}).\r\n", obj.cost, _MAX_OBJ_COST)
 
-                if obj.level > ADMLVL_IMMORT - 1:
+                if obj.level > AdminLevel.IMMORTAL - 1:
                     found = True
-                    buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, ADMLVL_IMMORT - 1)
+                    buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, AdminLevel.IMMORTAL - 1)
 
                 if obj.action_description and obj.type_flag not in (ITEM_STAFF, ITEM_WAND, ITEM_SCROLL, ITEM_NOTE):
                     found = True
@@ -1800,7 +1795,7 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
 
 class CmdCheckload(Command):
     names = (Name("checkload", "checkl"),)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1826,8 +1821,8 @@ class CmdFindkey(Command):
     """finds where the key to a door loads to using do_checkloadstatus()"""
 
     names = (Name("findkey", "findk"),)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -1850,8 +1845,8 @@ class CmdFindkey(Command):
 
 class CmdSpells(Command):
     names = (Name("spells", "spel"),)
-    min_position = POS_RESTING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.RESTING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         ch = self.ch
@@ -1871,7 +1866,7 @@ class CmdSpells(Command):
 
 class CmdAudit(Command):
     names = ("audit",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch = self.g, self.ch

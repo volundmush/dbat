@@ -7,12 +7,12 @@ from pathlib import Path
 
 import pytest
 
-from dbat.consts import Direction, SearchResult
-from dbat.game_enum import GameEnum, OrderedEnum
+from dbat.consts import AdminLevel, Direction, Position, SearchResult, Sex, Size
+from dbat.game_enum import GameEnum, OrderedEnum, member_or
 from dbat.util.stringutils import search_block
 
 FROZEN = json.loads((Path(__file__).parent / "reference" / "enums.json").read_text())
-FAMILIES: list[type[GameEnum]] = [Direction, SearchResult]
+FAMILIES: list[type[GameEnum]] = [Direction, SearchResult, Position, Sex, Size]
 
 
 class _Rank(OrderedEnum):
@@ -61,3 +61,21 @@ def test_finding_a_direction() -> None:
         assert (found.id if found is not None else -1) == (short if short >= 0 else full), word  # tunnel's order
         only = Direction.find(word, abbreviations=False)
         assert (only.id if only is not None else -1) == full, word
+
+
+def test_admin_levels_are_numbers_too() -> None:
+    was = FROZEN["AdminLevel"]
+    assert {m.name: m.id for m in AdminLevel} == was["members"]
+    assert [m.label for m in AdminLevel] == was["labels"]
+    assert AdminLevel.by_id(3) is AdminLevel.GOD and AdminLevel.by_id(99) is None
+    assert AdminLevel.GOD >= 3 and f"{AdminLevel.GOD:d} {AdminLevel.GOD}" == "3 3"
+
+
+def test_pronouns() -> None:
+    assert [(s.he, s.him, s.his) for s in Sex] == [("it", "it", "its"), ("he", "him", "his"), ("she", "her", "her")]
+
+
+def test_a_files_number_without_a_member_is_the_fallback() -> None:
+    assert member_or(Size, 3, Size.MEDIUM, "x") is Size.SMALL
+    assert member_or(Size, 77, Size.MEDIUM, "x") is Size.MEDIUM
+    assert member_or(AdminLevel, -1, AdminLevel.MORTAL, "x") is AdminLevel.MORTAL

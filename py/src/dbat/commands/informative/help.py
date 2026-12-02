@@ -11,17 +11,15 @@ from typing import ClassVar
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     C_ON,
     HIST_ALL,
     HIST_LENGTH,
     LOG_NRM,
     NUM_HIST,
-    POS_RESTING,
-    POS_SLEEPING,
     AdminFlag,
+    AdminLevel,
     FindFlag,
+    Position,
     PrefFlag,
     history_types,
     month_name,
@@ -96,7 +94,7 @@ _SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
 
 class CmdWeather(Command):
     names = ("weather",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -156,7 +154,7 @@ class CmdHelp(Command):
             return
 
         if not text:
-            ch.send(g.help if ch.admlevel < ADMLVL_IMMORT else g.ihelp)
+            ch.send(g.help if ch.admlevel < AdminLevel.IMMORTAL else g.ihelp)
             return
 
         text = text.replace(" ", "-")
@@ -164,11 +162,11 @@ class CmdHelp(Command):
         topic = search_help(g, until_nul(text), ch.admlevel)
         if topic is None:
             ch.send("There is no help on that word.\r\n")
-            if ch.admlevel < 3:
+            if ch.admlevel < AdminLevel.GOD:
                 mudlog(
                     g,
                     LOG_NRM,
-                    max(ADMLVL_IMPL, 0 if ch.is_npc() else ch.invis_level),
+                    max(AdminLevel.IMPLEMENTOR, 0 if ch.is_npc() else ch.invis_level),
                     True,
                     "{} tried to get help on {}",
                     ch.display_name(),
@@ -192,7 +190,7 @@ class CmdHelp(Command):
         buf = "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
         buf += g.help_table[topic].entry
         buf += "@b~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n"
-        if ch.admlevel > 0:
+        if ch.admlevel >= AdminLevel.IMMORTAL:
             buf += str_format("@WHelp File Level@w: @D(@R{:d}@D)@n\n", g.help_table[topic].min_level)
         ch.send(buf)
 
@@ -214,8 +212,8 @@ class CmdCredits(TextPage):
 
 class CmdBook(TextPage):
     names = (Name("book", "boo"),)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
     page = "info"
 
 
@@ -226,7 +224,7 @@ class CmdImmlist(TextPage):
 
 class CmdHandbook(TextPage):
     names = (Name("handbook", "handb"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     page = "handbook"
 
 
@@ -238,7 +236,7 @@ class CmdMotd(TextPage):
 class CmdImotd(TextPage):
     names = ("imotd",)
     priority = 15  # over immlist, for "im"
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     page = "imotd"
 
 
@@ -384,9 +382,9 @@ class CommandList(Command):
         for e in g.commands.listing:
             if e.min_level < 0 or vict.total_level() < e.min_level:
                 continue
-            if e.min_admin < 0 or vict.admlevel < e.min_admin:
+            if vict.admlevel < e.min_admin:
                 continue
-            if (e.min_admin >= ADMLVL_IMMORT) != wizhelp:
+            if (e.min_admin >= AdminLevel.IMMORTAL) != wizhelp:
                 continue
             if not wizhelp and socials != (e.data is not None):
                 continue
@@ -410,8 +408,8 @@ class CmdSocials(CommandList):
 
 class CmdWizhelp(CommandList):
     names = ("wizhelp",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
     wizhelp = True
 
 
@@ -426,7 +424,7 @@ class CmdHistory(Command):
         if not arg or type_ < 0:
             ch.send("Usage: history <")
             for i in range(NUM_HIST):
-                shown = i != 3 or ch.admlevel >= 1  # the fourth is for immortals
+                shown = i != 3 or ch.admlevel >= AdminLevel.IMMORTAL  # the fourth is for immortals
                 if shown:
                     ch.send(" {} ", history_types[i])
                 if i + 1 == NUM_HIST:

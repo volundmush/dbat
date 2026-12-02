@@ -17,11 +17,11 @@ from __future__ import annotations
 import os
 from enum import Enum
 from functools import cache
-from typing import Self
+from typing import Protocol, Self
 
 from dbat.name_table import name_table
 
-__all__ = ["GameEnum", "OrderedEnum"]
+__all__ = ["Family", "GameEnum", "OrderedEnum", "member_or"]
 
 
 class GameEnum(Enum):
@@ -100,3 +100,21 @@ class OrderedEnum(GameEnum):
 
     def __ge__(self, other: Self) -> bool:
         return self.id >= other.id if other.__class__ is self.__class__ else NotImplemented
+
+
+class Family(Protocol):
+    """What a file's number can be a member of: a GameEnum family, or AdminLevel."""
+
+    @classmethod
+    def by_id(cls, n: int) -> Self | None: ...
+
+
+def member_or[F: Family, D](family: type[F], n: int, fallback: D, where: str) -> F | D:
+    """The member of a number from a file; fallback, logged, for a number without one."""
+    from dbat.util.log import mud_log
+
+    m = family.by_id(n)
+    if m is None:
+        mud_log("SYSERR: {}: there is no {} {:d}", where, family.__name__, n)
+        return fallback
+    return m

@@ -9,16 +9,12 @@ from dbat.consts import (
     HUNGER,
     MOB_TRIGGER,
     NUM_WEARS,
-    POS_SLEEPING,
-    POS_STANDING,
-    SEX_MALE,
     THIRST,
     AffFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
-    genders,
-    position_types,
-    size_names,
+    Size,
 )
 from dbat.dg.diagnostics import script_log
 from dbat.dg.fields import FieldQuery, FieldTable
@@ -37,7 +33,6 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
-from dbat.name_table import type_name
 from dbat.net.messages import send_to_room
 from dbat.skills import Skill
 from dbat.structs import GameWorld
@@ -45,8 +40,7 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.fight import update_pos
 from dbat.systems.races import get_size
 from dbat.util.args import skip_spaces, take_quoted
-from dbat.util.formatting import str_format
-from dbat.util.stringutils import compare_nocase_n, is_number, parse_int, search_block, str_eq_nocase
+from dbat.util.stringutils import compare_nocase_n, is_number, parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 
 __all__ = ["fields"]
@@ -135,11 +129,11 @@ def _inventory(q: FieldQuery, c: Character) -> str:
 
 def _pos(q: FieldQuery, c: Character) -> str:
     if q.has_arg():  # sleeping, resting, sitting, fighting or standing, or the start of one
-        for i in range(POS_SLEEPING, POS_STANDING + 1):
-            if not compare_nocase_n(q.subfield, position_types[i], len(q.subfield)):
+        for i in Position:
+            if i >= Position.SLEEPING and not compare_nocase_n(q.subfield, i.label, len(q.subfield)):
                 c.position = i
                 break
-    return str_format("{}", position_types[c.position])
+    return c.position.label
 
 
 def _prac(q: FieldQuery, c: Character) -> str:
@@ -155,10 +149,10 @@ def _prac(q: FieldQuery, c: Character) -> str:
 
 def _size(q: FieldQuery, c: Character) -> str:
     if q.has_arg():
-        ns = search_block(q.subfield, size_names, False)
-        if ns > -1:
-            c.size = ns
-    return type_name(size_names, get_size(c))
+        size = Size.find(q.subfield)
+        if size is not None:
+            c.size = size
+    return get_size(c).label
 
 
 def _skillset(q: FieldQuery, c: Character) -> str:
@@ -212,10 +206,6 @@ def _next_in_room(q: FieldQuery, c: Character) -> str:
     room = q.g.rooms.find(c.in_room) if c.in_room is not None else None
     nxt = room.people.after(c.id) if room is not None else 0
     return _uid_or_none(q.g.characters.find(nxt) if nxt else None)
-
-
-def _pronoun(c: Character, he: str, she: str, it: str) -> str:
-    return (he if c.sex == SEX_MALE else she) if c.sex else it
 
 
 def _plus(q: FieldQuery, get: Callable[[], int], set_: Callable[[int], None]) -> None:
@@ -313,9 +303,9 @@ fields("follower", lambda q, c: character_uid(c.follower_ids.newest()) if c.foll
 fields("global", _global_char)
 fields("gold", _zenni)
 fields("has_item", lambda q, c: _number(int(_char_has_item(q.g, q.subfield, c))) if q.has_arg() else "")
-fields("heshe", lambda q, c: _pronoun(c, "he", "she", "it"))
-fields("himher", lambda q, c: _pronoun(c, "him", "her", "it"))
-fields("hisher", lambda q, c: _pronoun(c, "his", "her", "its"))
+fields("heshe", lambda q, c: c.sex.he)
+fields("himher", lambda q, c: c.sex.him)
+fields("hisher", lambda q, c: c.sex.his)
 fields("hitp", _hitp)
 fields("hunger", lambda q, c: _condition(q, c, HUNGER))
 fields.path("id", "id")
@@ -341,7 +331,7 @@ fields("pref", lambda q, c: _named_flag(q, PrefFlag, lambda f: has_flag(c, f)))
 fields("race", lambda q, c: c.race.pc_name)
 fields("room", lambda q, c: room_uid(c.in_room))
 fields("rpp", _rpp)
-fields("sex", lambda q, c: genders[c.sex])
+fields("sex", lambda q, c: c.sex.label)
 fields("size", _size)
 fields("skill", lambda q, c: _skill_percent(q.g, c, q.subfield))
 fields("skillset", _skillset)

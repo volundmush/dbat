@@ -7,7 +7,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
     BOARD_MAGIC,
     CON_CEDIT,
     CON_EXDESC,
@@ -27,6 +26,7 @@ from dbat.consts import (
     STRINGADD_ACTION,
     STRINGADD_OK,
     STRINGADD_SAVE,
+    AdminLevel,
     FindFlag,
     PlayerFlag,
     SkillKind,
@@ -114,7 +114,7 @@ def do_skillset(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     vict.set_skill_base(skill, value)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
            vict.display_name(), skill.label, value)  # fmt: skip
     ch.send("You change {}'s {} to {:d}.\r\n", vict.display_name(), skill.label, value)
 

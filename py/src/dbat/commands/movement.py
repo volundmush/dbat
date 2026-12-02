@@ -13,15 +13,11 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum, auto
 from typing import ClassVar
 
-import dbat.consts as c
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.interpreter import special
 from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
     BONUS_INSOMNIAC,
     BONUS_LATE,
     DRUNK,
@@ -33,11 +29,6 @@ from dbat.consts import (
     ITEM_VEHICLE,
     ITEM_WINDOW,
     NUM_WEARS,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -52,6 +43,7 @@ from dbat.consts import (
     VAL_KEY_KEYCODE,
     VAL_PORTAL_DEST,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     ContainerFlag,
     Direction,
@@ -59,6 +51,7 @@ from dbat.consts import (
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     WearFlag,
@@ -259,7 +252,7 @@ class CmdCarry(Command):
 
     names = (Name("carry", "carr"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -288,7 +281,7 @@ class CmdCarry(Command):
         if vict.carrier() is not None:
             ch.send("Someone is already carrying them!\r\n")
             return
-        if vict.position > POS_SLEEPING:
+        if vict.position > Position.SLEEPING:
             ch.send("They are not unconcious.\r\n")
             return
         if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
@@ -480,7 +473,7 @@ def _land_location(g: GameWorld, ch: Character, o: _orbit, arg: str) -> room_vnu
 
 class CmdLand(Command):
     names = (Name("land", "lan"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -705,27 +698,36 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
             ch.send("There isn't enough room there for more than one person!\r\n")
         return False
     # Mortals and low level gods cannot enter greater god rooms.
-    if has_flag(room_of(g, to_room()), RoomFlag.GODROOM) and ch.admlevel < ADMLVL_GRGOD:
+    if has_flag(room_of(g, to_room()), RoomFlag.GODROOM) and ch.admlevel < AdminLevel.GREATER_GOD:
         ch.send("You aren't godly enough to use that room!\r\n")
         return False
 
     # Zone flag checks
     zone = nn(nn(room_of(g, to_room())).zone)
 
-    if not ch.is_npc() and ch.admlevel < ADMLVL_IMMORT and ch.total_level() < zone.min_level and zone.min_level > 0:
+    if (
+        not ch.is_npc()
+        and ch.admlevel < AdminLevel.IMMORTAL
+        and ch.total_level() < zone.min_level
+        and zone.min_level > 0
+    ):
         ch.send("Sorry, you are too low a level to enter this zone.\r\n")
         return False
-    if ch.admlevel < ADMLVL_IMMORT and ch.total_level() > zone.max_level and zone.max_level > 0:
+    if ch.admlevel < AdminLevel.IMMORTAL and ch.total_level() > zone.max_level and zone.max_level > 0:
         ch.send("Sorry, you are too high a level to enter this zone.\r\n")
         return False
-    if ch.admlevel < ADMLVL_IMMORT and has_flag(zone, ZoneFlag.CLOSED):
+    if ch.admlevel < AdminLevel.IMMORTAL and has_flag(zone, ZoneFlag.CLOSED):
         ch.send("This zone is currently closed to mortals.\r\n")
         return False
-    if ADMLVL_IMMORT <= ch.admlevel < ADMLVL_GRGOD and has_flag(zone, ZoneFlag.NOIMMORT):
+    if AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GREATER_GOD and has_flag(zone, ZoneFlag.NOIMMORT):
         ch.send("This zone is closed to all.\r\n")
         return False
     # No low level immortal scouting
-    if ADMLVL_IMMORT <= ch.admlevel < ADMLVL_GOD and not can_edit_zone(g, ch, zone) and has_flag(zone, ZoneFlag.QUEST):
+    if (
+        AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GOD
+        and not can_edit_zone(g, ch, zone)
+        and has_flag(zone, ZoneFlag.QUEST)
+    ):
         ch.send("This is a Quest zone.\r\n")
         return False
 
@@ -918,7 +920,7 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
             return False
 
         for fol in ch.followers:
-            if fol.in_room != was_in or fol.position < POS_STANDING:
+            if fol.in_room != was_in or fol.position < Position.STANDING:
                 continue
             if not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)):
                 act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
@@ -1062,7 +1064,7 @@ class Move(Command):
     """Walking (or piloting, or fleeing) one of the ways out of a room."""
 
     priority = 100  # over every other command
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     dir: ClassVar[Direction]
 
     def execute(self) -> None:
@@ -1085,7 +1087,7 @@ class Move(Command):
         if ch.condition(DRUNK) > 4 and (rand_number(g, 1, 9) + ch.condition(DRUNK)) >= rand_number(g, 14, 20):
             ch.send("You wobble around and then fall on your ass.\r\n")
             act(g, "@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
-            ch.position = POS_SITTING
+            ch.position = Position.SITTING
             return
 
         if ch.fighting is not None and not ch.is_npc():
@@ -1096,7 +1098,7 @@ class Move(Command):
             vehicle: Object | None = None
             controls = find_control(g, ch)
             noship = False
-            if controls is None and ch.admlevel < 1:
+            if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
                 noship = True
             else:
                 vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
@@ -1171,7 +1173,7 @@ class Move(Command):
                 ch.load_room = ch.in_room
             _slowed_by_gravity(g, ch)
             flying = has_flag(ch, AffFlag.FLYING)
-            if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.admlevel < 1:
+            if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.admlevel < AdminLevel.IMMORTAL:
                 ch.send("You struggle to cross the vast distance.\r\n")
                 ch.wait = PULSE_6SEC
             elif (
@@ -1220,17 +1222,17 @@ class Move(Command):
                 _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
                 _strain(g, ch, 2, 2, "right leg")
                 ch.wait = PULSE_2SEC
-            elif ch.position == POS_RESTING:
+            elif ch.position == Position.RESTING:
                 _tell_both(g, ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
                 _get_off_seat(g, ch)
                 ch.wait = PULSE_3SEC
-            elif ch.position == POS_SITTING:
+            elif ch.position == Position.SITTING:
                 _tell_both(
                     g, ch, "@wYou shuffle on your hands and knees.@n", "@C$n@w shuffles on $s hands and knees.@n"
                 )
                 _get_off_seat(g, ch)
                 ch.wait = PULSE_2SEC
-            elif ch.position < POS_RESTING:
+            elif ch.position < Position.RESTING:
                 ch.send("You are in no condition to move! Try standing...\r\n")
                 return
         perform_move(g, ch, self.dir, False)
@@ -1632,7 +1634,7 @@ class DoorCommand(Command):
     """Opens, closes, unlocks, locks or picks a door, or a container."""
 
     priority = 10
-    min_position = POS_SITTING
+    min_position = Position.SITTING
     act: ClassVar[door_act]
 
     def execute(self) -> None:
@@ -1711,7 +1713,7 @@ class CmdLock(DoorCommand):
 
 class CmdPick(DoorCommand):
     names = (Name("pick", "pi"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     min_level = 1
     act = door_act.PICK
 
@@ -1787,7 +1789,7 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
     if need_movement < 0:
         return False
     # Mortals and low level gods cannot enter greater god rooms.
-    if has_flag(room_of(g, dest_room), RoomFlag.GODROOM) and ch.admlevel < ADMLVL_GRGOD:
+    if has_flag(room_of(g, dest_room), RoomFlag.GODROOM) and ch.admlevel < AdminLevel.GREATER_GOD:
         ch.send("You aren't godly enough to use that room!\r\n")
         return False
     # Now we know we're allowed to go into the room.
@@ -1848,7 +1850,7 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
             could_move = _do_simple_enter(g, ch, obj, need_specials_check)
             if could_move:
                 for fol in ch.followers:
-                    if fol.in_room == was_in and fol.position >= POS_STANDING:
+                    if fol.in_room == was_in and fol.position >= Position.STANDING:
                         act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                         _perform_enter_obj(g, fol, obj, True)
         else:
@@ -1860,7 +1862,7 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
 
 class CmdEnter(Command):
     names = (Name("enter", "ent"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1997,7 +1999,7 @@ def _perform_leave_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
         could_move = _do_simple_leave(g, ch, obj, need_specials_check)
         if could_move:
             for fol in ch.followers:
-                if fol.in_room == was_in and fol.position >= POS_STANDING:
+                if fol.in_room == was_in and fol.position >= Position.STANDING:
                     act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                     _perform_leave_obj(g, fol, obj, True)
     return could_move
@@ -2005,7 +2007,7 @@ def _perform_leave_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
 
 class CmdLeave(Command):
     names = (Name("leave", "lea"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -2184,8 +2186,8 @@ def _take_off(g: GameWorld, ch: Character, altitude: int, to_char: str, to_room:
     if seat is not None:
         seat.sitting = None
         ch.sits = None
-    if ch.position < POS_STANDING:
-        ch.position = POS_STANDING
+    if ch.position < Position.STANDING:
+        ch.position = Position.STANDING
     set_flag(ch, AffFlag.FLYING, True)
     ch.altitude = altitude
     ch.lose_ki(ch.maximum_ki() // 100, 0)
@@ -2198,7 +2200,7 @@ def _stop_flying(ch: Character) -> None:
 
 class CmdFly(Command):
     names = ("fly",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2282,13 +2284,13 @@ def _seat_named(g: GameWorld, ch: Character, arg: str, chairs_too: bool, not_tha
     if seat.type_flag != ITEM_BED and not (chairs_too and seat.type_flag == ITEM_CHAIR):
         ch.send(not_that)
         return None
-    if seat.size + 1 < get_size(ch):
+    if seat.size.id + 1 < get_size(ch).id:
         ch.send("You are too large for it!\r\n")
         return None
     return seat
 
 
-def _sit_on(ch: Character, seat: Object, position: int) -> None:
+def _sit_on(ch: Character, seat: Object, position: Position) -> None:
     ch.position = position
     ch.sits = seat
     seat.sitting = ch
@@ -2316,7 +2318,7 @@ def _fury_subsides(g: GameWorld, ch: Character) -> None:
 class CmdStand(Command):
     names = (Name("stand", "st"),)
     priority = 10
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -2330,21 +2332,21 @@ class CmdStand(Command):
             ch.send("You are busy piloting a ship!\r\n")
             return
         match ch.position:
-            case c.POS_STANDING:
+            case Position.STANDING:
                 ch.send("You are already standing.\r\n")
-            case c.POS_SITTING:
+            case Position.SITTING:
                 ch.reveal_hiding(0)
                 ch.send("You stand up.\r\n")
                 act(g, "$n clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
                 _leave_seat(g, ch, True)
                 # May be sitting for some reason and may still be fighting.
-                ch.position = POS_FIGHTING if ch.fighting is not None else POS_STANDING
-            case c.POS_RESTING:
+                ch.position = Position.FIGHTING if ch.fighting is not None else Position.STANDING
+            case Position.RESTING:
                 ch.send("You stop resting, and stand up.\r\n")
                 act(g, "$n stops resting, and clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
                 _leave_seat(g, ch, False)  # quirk: a chair rested on is picked up, one sat on isn't
-                ch.position = POS_STANDING
-            case c.POS_SLEEPING:
+                ch.position = Position.STANDING
+            case Position.SLEEPING:
                 ch.send("You have to wake up first!\r\n")
             case _:
                 ch.send("You stop floating around, and put your feet on the ground.\r\n")
@@ -2357,12 +2359,12 @@ class CmdStand(Command):
                     None,
                     act_target(act_to.room),
                 )
-                ch.position = POS_STANDING
+                ch.position = Position.STANDING
 
 
 class CmdSit(Command):
     names = ("sit",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2384,37 +2386,37 @@ class CmdSit(Command):
             if chair is None:
                 return
         match ch.position:
-            case c.POS_STANDING:
+            case Position.STANDING:
                 ch.reveal_hiding(0)
                 if chair is not None:
                     act_triple(g, act_msgs("You sit down on $p.", "", "$n sits down on $p."), ch, chair, None)
-                    _sit_on(ch, chair, POS_SITTING)
+                    _sit_on(ch, chair, Position.SITTING)
                 else:
                     ch.send("You sit down.\r\n")
                     act(g, "$n sits down.", False, ch, None, None, act_target(act_to.room))
-                    ch.position = POS_SITTING
-            case c.POS_SITTING:
+                    ch.position = Position.SITTING
+            case Position.SITTING:
                 ch.send("You should stand up first.\r\n" if chair is not None else "You're sitting already.\r\n")
-            case c.POS_RESTING:
+            case Position.RESTING:
                 if chair is not None:
                     ch.send("You should stand up first.\r\n")
                     return
                 ch.send("You stop resting, and sit up.\r\n")
                 act(g, "$n stops resting.", True, ch, None, None, act_target(act_to.room))
-                ch.position = POS_SITTING
-            case c.POS_SLEEPING:
+                ch.position = Position.SITTING
+            case Position.SLEEPING:
                 ch.send("You have to wake up first.\r\n")
-            case c.POS_FIGHTING:
+            case Position.FIGHTING:
                 ch.send("Sit down while fighting? Are you MAD?\r\n")
             case _:
                 ch.send("You stop floating around, and sit down.\r\n")
                 act(g, "$n stops floating around, and sits down.", True, ch, None, None, act_target(act_to.room))
-                ch.position = POS_SITTING
+                ch.position = Position.SITTING
 
 
 class CmdRest(Command):
     names = (Name("rest", "re"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2456,37 +2458,37 @@ class CmdRest(Command):
             if bed is None:
                 return
         match ch.position:
-            case c.POS_STANDING:
+            case Position.STANDING:
                 ch.reveal_hiding(0)
                 if bed is not None:
                     _tell_both(g, ch, "You lay down and rest on $p.", "$n lays down and rests on $p.", bed)
-                    _sit_on(ch, bed, POS_RESTING)
+                    _sit_on(ch, bed, Position.RESTING)
                 else:
                     ch.send("You lay down and rest your tired bones.\r\n")
                     act(g, "$n lays down and rests.", True, ch, None, None, act_target(act_to.room))
-                    ch.position = POS_RESTING
-            case c.POS_SITTING:
+                    ch.position = Position.RESTING
+            case Position.SITTING:
                 if bed is not None:
                     ch.send("You should get up first.\r\n")
                     return
                 ch.send("You rest your tired bones.\r\n")
                 act(g, "$n rests.", True, ch, None, None, act_target(act_to.room))
-                ch.position = POS_RESTING
-            case c.POS_RESTING:
+                ch.position = Position.RESTING
+            case Position.RESTING:
                 ch.send("You are already resting.\r\n")
-            case c.POS_SLEEPING:
+            case Position.SLEEPING:
                 ch.send("You have to wake up first.\r\n")
-            case c.POS_FIGHTING:
+            case Position.FIGHTING:
                 ch.send("Rest while fighting?  Are you MAD?\r\n")
             case _:
                 ch.send("You stop floating around, and stop to rest your tired bones.\r\n")
                 act(g, "$n stops floating around, and rests.", False, ch, None, None, act_target(act_to.room))
-                ch.position = POS_RESTING
+                ch.position = Position.RESTING
 
 
 class CmdSleep(Command):
     names = (Name("sleep", "sl"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2541,29 +2543,29 @@ class CmdSleep(Command):
             if bed is None:
                 return
         pos = ch.position
-        if pos in (POS_SITTING, POS_RESTING) and bed is not None:
+        if pos in (Position.SITTING, Position.RESTING) and bed is not None:
             ch.send("You need to get up first!\r\n")
-        elif pos in (POS_SITTING, POS_RESTING, POS_STANDING):
+        elif pos in (Position.SITTING, Position.RESTING, Position.STANDING):
             ch.reveal_hiding(0)
             if bed is not None:
                 act_triple(
                     g, act_msgs("You lay down on $p and sleep.", "", "$n lays down on $p and sleeps."), ch, bed, None
                 )
                 _fury_subsides(g, ch)
-                _sit_on(ch, bed, POS_SLEEPING)
+                _sit_on(ch, bed, Position.SLEEPING)
             else:
                 ch.send("You go to sleep.\r\n")
                 act(g, "$n lies down and falls asleep.", True, ch, None, None, act_target(act_to.room))
-                ch.position = POS_SLEEPING
+                ch.position = Position.SLEEPING
                 _fury_subsides(g, ch)
-        elif pos == POS_SLEEPING:
+        elif pos == Position.SLEEPING:
             ch.send("You are already sound asleep.\r\n")
-        elif pos == POS_FIGHTING:
+        elif pos == Position.FIGHTING:
             ch.send("Sleep while fighting?  Are you MAD?\r\n")
         else:
             ch.send("You stop floating around, and lie down to sleep.\r\n")
             act(g, "$n stops floating around, and lie down to sleep.", True, ch, None, None, act_target(act_to.room))
-            ch.position = POS_SLEEPING
+            ch.position = Position.SLEEPING
 
 
 def _woken_and_let_go(g: GameWorld, vict: Character) -> None:
@@ -2584,7 +2586,7 @@ def _wake_someone(g: GameWorld, ch: Character, vict: Character) -> None:
         act(g, "$E is already awake.", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.SLEEP):
         act(g, "You can't wake $M up!", False, ch, None, vict, act_target(act_to.actor))
-    elif vict.position < POS_SLEEPING:
+    elif vict.position < Position.SLEEPING:
         act(g, "$E's in pretty bad shape!", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.KNOCKED):
         ch.send("They are knocked out cold for right now!\r\n")
@@ -2593,13 +2595,13 @@ def _wake_someone(g: GameWorld, ch: Character, vict: Character) -> None:
     else:
         act(g, "You wake $M up.", False, ch, None, vict, act_target(act_to.actor))
         act(g, "You are awakened by $n.", False, ch, None, vict, act_target(act_to.vict, even_asleep=True))
-        vict.position = POS_SITTING
+        vict.position = Position.SITTING
         _woken_and_let_go(g, vict)
 
 
 class CmdWake(Command):
     names = (Name("wake", "wa"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2608,11 +2610,11 @@ class CmdWake(Command):
         if has_flag(ch, AffFlag.KNOCKED):
             ch.send("You are knocked out cold for right now!\r\n")
             return
-        if ch.bonuses[BONUS_LATE] and ch.position == POS_SLEEPING:
+        if ch.bonuses[BONUS_LATE] and ch.position == Position.SLEEPING:
             ch.send("Nah you're enjoying sleeping too much.\r\n")
             return
         if arg:
-            if ch.position == POS_SLEEPING:
+            if ch.position == Position.SLEEPING:
                 ch.send("Maybe you should wake yourself up first.\r\n")
                 return
             vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
@@ -2625,7 +2627,7 @@ class CmdWake(Command):
         if has_flag(ch, AffFlag.SLEEP):
             ch.send("You can't wake up!\r\n")
             return
-        if ch.position > POS_SLEEPING:
+        if ch.position > Position.SLEEPING:
             ch.send("You are already awake...\r\n")
             return
         ch.send("You awaken, and sit up.\r\n")
@@ -2649,12 +2651,12 @@ class CmdWake(Command):
         carrier = ch.carrier()
         if carrier is not None:
             _put_down(g, carrier)
-        ch.position = POS_SITTING
+        ch.position = Position.SITTING
 
 
 class CmdFollow(Command):
     names = (Name("follow", "fol"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

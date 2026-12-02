@@ -25,7 +25,6 @@ A record has no end marker: it runs to the next "#<vnum>", or the "$" that ends 
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
     APPLY_NONE,
     APPLY_UNUSED3,
     APPLY_UNUSED4,
@@ -39,10 +38,11 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     NUM_OBJ_VAL_POSITIONS,
     OBJ_PREFIX,
-    SIZE_MEDIUM,
     SKILL_TABLE_SIZE,
     SL_OBJ,
     SPELLBOOK_SIZE,
+    AdminLevel,
+    Size,
 )
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import (
@@ -57,6 +57,7 @@ from dbat.dg.triggers import read_trigger_line
 from dbat.entities import ObjectTemplate, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import clear_object
+from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -169,7 +170,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
     if (line := reader.line()) is None or scan_ints(line, t) < 3:
         raise reader.fail(f"object #{vnum.value:d}: expected its weight, cost, rent and level")
     obj.weight, obj.cost, obj.cost_per_day, obj.level = t
-    obj.size = SIZE_MEDIUM
+    obj.size = Size.MEDIUM
     drink_container_weight(obj)
     portal_timer(obj)
 
@@ -214,7 +215,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
             case "Z":
                 z = [0]
                 _read_after(reader, vnum, "Z", z, 1, "its size")
-                obj.size = z[0]
+                obj.size = member_or(Size, z[0], obj.size, f"object #{vnum.value:d}")
             case "$" | "#":  # the end of the object, and the start of what is next
                 reader.go_back(before)
                 object_charm_cleared(obj, vnum)
@@ -246,10 +247,10 @@ def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
     out.write(f"\n{obj.weight:d} {obj.cost:d} {obj.cost_per_day:d} {obj.level:d}\n")
     for trigger in obj.proto_script:
         out.write(f"T {trigger.value:d}\n")
-    out.write(f"Z\n{obj.size:d}\n")
+    out.write(f"Z\n{obj.size.id:d}\n")
     for descr in obj.ex_description:
         if not descr.keyword or not descr.description:
-            mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "SYSERR: OLC: oedit_save_to_disk: Corrupt ex_desc!")
+            mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: oedit_save_to_disk: Corrupt ex_desc!")
             continue
         out.write(f"E\n{descr.keyword}~\n{descr.description.replace(chr(13), '')}~\n")
     for af in obj.affected:
@@ -275,7 +276,7 @@ def save_objects(g: GameWorld, zone: Zone | None) -> bool:
             _write_object(g, out, obj)
     out.write("$~\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "SYSERR: OLC: Cannot open objects file {}!", out.path)
+        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: Cannot open objects file {}!", out.path)
         return False
     if in_save_list(g, zone.number, SL_OBJ):
         remove_from_save_list(g, zone.number, SL_OBJ)

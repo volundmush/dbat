@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from dbat.consts import ADMLVL_GOD, LOG_BRF, SL_WLD, Direction
+from dbat.consts import LOG_BRF, SL_WLD, AdminLevel, Direction
 from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room
@@ -141,7 +141,7 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
                 if room_vnum(cmd.arg1) == vnum:
                     cmd.command = Char.of("*")  # Cancel command.
             elif c not in "GPE*":
-                mudlog(g, LOG_BRF, ADMLVL_GOD, True, "SYSERR: GenOLC: delete_room: Unknown zone entry found!")
+                mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: GenOLC: delete_room: Unknown zone entry found!")
             j += 1
 
     # Remove this room from all shop lists.

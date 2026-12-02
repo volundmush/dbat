@@ -26,8 +26,8 @@ from dbat.consts import (
     MAX_BAG_ROWS,
     MAX_OBJ_AFFECT,
     NUM_WEARS,
-    SIZE_MEDIUM,
     SPELLBOOK_SIZE,
+    Size,
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
@@ -35,6 +35,7 @@ from dbat.entities.objects import create_obj, obj_get_vnum, read_object
 from dbat.entities.relocate import (
     obj_to_room,
 )
+from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, fields, line_cursor
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
@@ -76,7 +77,7 @@ def read_object_records(
             temp = create_obj(g)
             temp.item_number = None
             if kind == record_kind.rent:
-                temp.size = SIZE_MEDIUM
+                temp.size = Size.MEDIUM
         elif nr < 0 or nr >= 999999 or (temp := read_object(g, obj_vnum(nr))) is None:
             in_.next()
             continue
@@ -206,7 +207,7 @@ def read_object_records(
                     in_.next()
                 elif letter == "Z":
                     in_.next()
-                    temp.size = fields(in_.line).number(temp.size)
+                    temp.size = member_or(Size, fields(in_.line).number(temp.size.id), temp.size, "an object's record")
                     in_.next()
                 else:  # '#', '$' or anything else ends the object
                     done = True
@@ -250,7 +251,7 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
         out.print("G\n{:d}\n", obj.generation)
     if obj.unique_id:
         out.print("U\n{:d}\n", obj.unique_id)
-    out.print("Z\n{:d}\n", obj.size)
+    out.print("Z\n{:d}\n", obj.size.id)
 
     for i in range(MAX_OBJ_AFFECT):
         a = obj.affected[i]

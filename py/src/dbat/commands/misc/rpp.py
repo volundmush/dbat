@@ -11,16 +11,14 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     CON_PLAYING,
-    POS_RESTING,
-    POS_STANDING,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PREFERENCE_WEAPON,
-    SEX_FEMALE,
-    SEX_MALE,
     ExtraFlag,
+    Position,
     PrefFlag,
+    Sex,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -170,7 +168,7 @@ def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
         return
 
     change = bool(ch.feature)
-    sex = "She" if ch.sex == SEX_FEMALE else "He" if ch.sex == SEX_MALE else "It"
+    sex = "She" if ch.sex == Sex.FEMALE else "He" if ch.sex == Sex.MALE else "It"
     line = str_format("...{} has {}.", sex, arg)
     ch.rbank = ch.rbank - cost
     ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", cost)
@@ -190,7 +188,7 @@ def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
 
 class CmdInstill(Command):
     names = (Name("instill", "instil"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -272,7 +270,7 @@ class CmdInstill(Command):
 
 class CmdArena(Command):
     names = (Name("arena", "aren"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

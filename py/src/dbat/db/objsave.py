@@ -13,7 +13,6 @@ from dataclasses import dataclass
 
 from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
-    ADMLVL_IMMORT,
     CON_PLAYING,
     ITEM_DRINKCON,
     LOC_INVENTORY,
@@ -50,6 +49,7 @@ from dbat.consts import (
     WEAR_WIELD2,
     WEAR_WRIST_L,
     WEAR_WRIST_R,
+    AdminLevel,
     ExtraFlag,
     PlayerFlag,
     WearFlag,
@@ -224,7 +224,7 @@ def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
                 mudlog(
                     g,
                     LOG_BRF,
-                    ADMLVL_IMMORT,
+                    AdminLevel.IMMORTAL,
                     True,
                     "SYSERR: autoeq: '{}' already equipped in position {:d}.",
                     ch.display_name(),
@@ -360,7 +360,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_IMMORT, ch.invis_level),
+            max(AdminLevel.IMMORTAL, ch.invis_level),
             True,
             "{} loading backup object file {}.",
             ch.display_name(),
@@ -378,7 +378,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_IMMORT, ch.invis_level),
+        max(AdminLevel.IMMORTAL, ch.invis_level),
         True,
         "{} entering game with no equipment. Loading backup failed.",
         ch.display_name(),
@@ -409,7 +409,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     level, message = _RENT_MESSAGES.get(
         orig_rent_code, (LOG_BRF, "WARNING: {} entering game with undefined rent code.")
     )
-    mudlog(g, level, max(ADMLVL_IMMORT, ch.invis_level), True, message, ch.display_name())
+    mudlog(g, level, max(AdminLevel.IMMORTAL, ch.invis_level), True, message, ch.display_name())
 
     if not in_.eof:
         in_.next()
@@ -442,7 +442,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_IMMORT, ch.invis_level),
+        max(AdminLevel.IMMORTAL, ch.invis_level),
         True,
         "{} (level {:d}) has {:d} objects (max {:d}).",
         ch.display_name(),

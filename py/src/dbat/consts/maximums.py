@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Final
 
 __all__ = [
-    "ADMLVL_FREEZE",
     "EXDSCR_LENGTH",
     "GARBAGE_SPACE",
     "HISTORY_SIZE",
@@ -43,7 +42,6 @@ __all__ = [
 SG_MIN: Final = 2
 READ_SIZE: Final = 256
 LVL_EPICSTART: Final = 101
-ADMLVL_FREEZE: Final = 5
 MAX_SOCK_BUF: Final = 98304
 MAX_PROMPT_LENGTH: Final = 1024
 GARBAGE_SPACE: Final = 512

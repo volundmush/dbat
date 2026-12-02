@@ -6,7 +6,7 @@ import contextlib
 import copy
 import os
 
-from dbat.consts import MAX_ACCOUNT_SLOTS, USER_FILE
+from dbat.consts import MAX_ACCOUNT_SLOTS, USER_FILE, AdminLevel
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import customRead, read_account_file, write_account
 from dbat.db.players.index import get_ptable_by_name, remove_player
@@ -72,13 +72,13 @@ def fingerUser(g: GameWorld, ch: Character, name: str) -> None:
 
     ch.send("@D[@gUsername   @D: @w{:<30}@D]@n\r\n", a.user)
     ch.send("@D[@gEmail      @D: @w{:<30}@D]@n\r\n", a.email)
-    if ch.admlevel > 4:
+    if ch.admlevel >= AdminLevel.GREATER_GOD:
         ch.send("@D[@gPass       @D: @w{:<30}@D]@n\r\n", a.pass_)
-    elif ch.admlevel > 0:
+    elif ch.admlevel >= AdminLevel.IMMORTAL:
         ch.send("@D[@gPass       @D: @w{:<30}@D]@n\r\n", "??????????")
     ch.send("@D[@gTotal Slots@D: @w{:<30d}@D]@n\r\n", a.total)
     ch.send("@D[@gRP Points  @D: @w{:<30d}@D]@n\r\n", a.rpp)
-    if ch.admlevel > 0:
+    if ch.admlevel >= AdminLevel.IMMORTAL:
         ch.send("@D[@gRP Bank    @D: @w{:<30d}@D]@n (unused!)\r\n", a.rbank)
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
             ch.send("@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])

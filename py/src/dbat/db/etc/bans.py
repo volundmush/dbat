@@ -7,7 +7,6 @@ from __future__ import annotations
 import os
 
 from dbat.consts import (
-    ADMLVL_GOD,
     BAN_ALL,
     BAN_FILE,
     BAN_NEW,
@@ -18,6 +17,7 @@ from dbat.consts import (
     MAX_INVALID_NAMES,
     MAX_NAME_LENGTH,
     XNAME_FILE,
+    AdminLevel,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
@@ -160,7 +160,7 @@ def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     ban_node.next = g.ban_list
     g.ban_list = ban_node
 
-    mudlog(g, LOG_NRM, max(ADMLVL_GOD, ch.invis_level), True, "{} has banned {} for {} players.",
+    mudlog(g, LOG_NRM, max(AdminLevel.GOD, ch.invis_level), True, "{} has banned {} for {} players.",
            ch.display_name(), site, BAN_TYPES[ban_node.type])  # fmt: skip
     ch.send("Site banned.\r\n")
     save_ban_list(g)
@@ -187,7 +187,7 @@ def do_unban(g: GameWorld, ch: Character, argument: str) -> None:
         if before is not None:
             before.next = ban_node.next
     ch.send("Site unbanned.\r\n")
-    mudlog(g, LOG_NRM, max(ADMLVL_GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
+    mudlog(g, LOG_NRM, max(AdminLevel.GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
            ch.display_name(), BAN_TYPES[ban_node.type], ban_node.site)  # fmt: skip
     save_ban_list(g)
 

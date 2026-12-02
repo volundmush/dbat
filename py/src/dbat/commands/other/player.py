@@ -15,8 +15,6 @@ from dbat.commands.informative.look import look_at_room
 from dbat.commands.objects import auction_seller, stop_auction
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     AUC_QUIT_CANCEL,
     BONUS_LONER,
     BUG_FILE,
@@ -24,15 +22,12 @@ from dbat.consts import (
     LOG_BRF,
     LOG_NRM,
     MAX_TITLE_LENGTH,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STUNNED,
     TYPO_FILE,
+    AdminLevel,
     AffFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -98,7 +93,7 @@ __all__ = [
 
 class CmdSpar(Command):
     names = (Name("spar", "spa"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -169,9 +164,9 @@ class CmdQuit(Command):
         desc = nn(ch.desc)
         if self.name != self.key():
             ch.send("You have to type quit--no less, to quit!\r\n")
-        elif ch.position == POS_FIGHTING:
+        elif ch.position == Position.FIGHTING:
             ch.send("No way!  You're fighting for your life!\r\n")
-        elif ch.position < POS_STUNNED:
+        elif ch.position < Position.STUNNED:
             ch.send("You die before your time...\r\n")
             die(g, ch, None)
         else:
@@ -179,7 +174,7 @@ class CmdQuit(Command):
             mudlog(
                 g,
                 LOG_NRM,
-                max(ADMLVL_IMMORT, ch.invis_level),
+                max(AdminLevel.IMMORTAL, ch.invis_level),
                 True,
                 "{} has quit the game.",
                 ch.display_name(),
@@ -202,7 +197,7 @@ class CmdQuit(Command):
 
 class CmdSave(Command):
     names = (Name("save", "sav"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -214,7 +209,7 @@ class CmdSave(Command):
             # This prevents item duplication by two PC's using coordinated saves (or one PC with a house) and system
             # crashes. Note that houses are still automatically saved without this enabled. This code assumes that guest
             # immortals aren't trustworthy.
-            if g.config_info.csd.auto_save and ch.admlevel < 1:
+            if g.config_info.csd.auto_save and ch.admlevel < AdminLevel.IMMORTAL:
                 write_aliases(g, ch)
                 save_char(g, ch)
                 Crash_crashsave(g, ch)
@@ -228,7 +223,7 @@ class CmdSave(Command):
 
 class CmdPractice(Command):
     names = (Name("practice", "pra"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
 
     def execute(self) -> None:
@@ -242,7 +237,7 @@ class CmdPractice(Command):
 
 class CmdSkills(Command):
     names = ("skills",)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -264,7 +259,7 @@ def _appear(g: GameWorld, ch: Character) -> None:
 
 class CmdVisible(Command):
     names = (Name("visible", "vis"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
 
     def execute(self) -> None:
@@ -377,7 +372,7 @@ def _print_group(g: GameWorld, ch: Character) -> None:
 class CmdGroup(Command):
     names = (Name("group", "gro"),)
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
 
     def execute(self) -> None:
@@ -465,9 +460,9 @@ class CmdUngroup(Command):
 
 class CmdSplit(Command):
     names = ("split",)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
     min_level = 1
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -624,9 +619,9 @@ class CmdReport(Report):
 # What file can show, to immortals of at least the level
 _FILES: tuple[tuple[str, int, str], ...] = (
     ("none", 6, "Does Nothing"),
-    ("bug", ADMLVL_IMMORT, "../data/misc/bugs"),
-    ("typo", ADMLVL_IMMORT, "../data/misc/typos"),
-    ("report", ADMLVL_IMMORT, "../data/misc/ideas"),
+    ("bug", AdminLevel.IMMORTAL, "../data/misc/bugs"),
+    ("typo", AdminLevel.IMMORTAL, "../data/misc/typos"),
+    ("report", AdminLevel.IMMORTAL, "../data/misc/ideas"),
     ("xnames", 4, "../data/misc/xnames"),
     ("levels", 4, "../log/levels"),
     ("rip", 4, "../log/rip"),
@@ -634,18 +629,18 @@ _FILES: tuple[tuple[str, int, str], ...] = (
     ("rentgone", 4, "../log/rentgone"),
     ("errors", 4, "../log/errors"),
     ("godcmds", 4, "../log/godcmds"),
-    ("syslog", ADMLVL_IMMORT, "../syslog"),
-    ("crash", ADMLVL_IMMORT, "../syslog.CRASH"),
-    ("immlog", ADMLVL_IMMORT, "../data/misc/request"),
-    ("customs", ADMLVL_IMMORT, "../data/misc/customs"),
+    ("syslog", AdminLevel.IMMORTAL, "../syslog"),
+    ("crash", AdminLevel.IMMORTAL, "../syslog.CRASH"),
+    ("immlog", AdminLevel.IMMORTAL, "../data/misc/request"),
+    ("customs", AdminLevel.IMMORTAL, "../data/misc/customs"),
     ("todo", 5, "../todo"),
 )
 
 
 class CmdFile(Command):
     names = (Name("file", "fi"),)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -672,7 +667,9 @@ class CmdFile(Command):
         try:
             req_file = text_reader.open(f[2])
         except load_error:
-            mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "SYSERR: Error opening file {} using 'file' command.", f[2])
+            mudlog(
+                g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "SYSERR: Error opening file {} using 'file' command.", f[2]
+            )
             return
         # Counted as the get_line() loop counted them: a line with no line end at the end of the file isn't (quirk)
         start = req_file.here()

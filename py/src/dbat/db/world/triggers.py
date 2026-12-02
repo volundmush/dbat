@@ -12,7 +12,7 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_GOD, LOG_BRF, STRING_TERMINATOR, TRG_PREFIX
+from dbat.consts import LOG_BRF, STRING_TERMINATOR, TRG_PREFIX, AdminLevel
 from dbat.db.world.boot import read_records
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
@@ -93,7 +93,7 @@ def save_triggers(g: GameWorld, in_zone: Zone) -> bool:
     out.write(f"${_TERMINATOR}\n")
 
     if not out.commit():
-        mudlog(g, LOG_BRF, ADMLVL_GOD, True, 'SYSERR: OLC: Can\'t write trig file "{}"', out.path)
+        mudlog(g, LOG_BRF, AdminLevel.GOD, True, 'SYSERR: OLC: Can\'t write trig file "{}"', out.path)
         return False
     create_world_index(g, zone, "trg")
     return True

@@ -8,16 +8,13 @@ import copy
 
 from dbat.commands.socials import create_command_list
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     AEDIT_PERMISSION,
     CON_AEDIT,
     LOG_BRF,
     LOG_CMP,
-    POS_DEAD,
-    POS_STANDING,
     SL_ACT,
-    position_types,
+    AdminLevel,
+    Position,
 )
 from dbat.db.text.socials import save_socials
 from dbat.net.output import write_to_output
@@ -110,7 +107,7 @@ class social_editor(olc_session):
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
+        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
                raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -119,7 +116,7 @@ class social_editor(olc_session):
                            for key, label, _, field in _MESSAGES)  # fmt: skip
         write_to_output(g, d, str_format(
             "@n-- Action editor\r\n@gn@n) Command         : @y{:<15.15}@n @g1@n) Sort as Command  : @y{:<15.15}@n\r\n@g2@n) Min Position[CH]: @c{:<8.8}        @g3@n) Min Position [VT]: @c{:<8.8}\r\n@g4@n) Min Level   [CH]: @c{:<3d}             @g5@n) Show if Invisible: @c{}\r\n{}@gq@n) Quit\r\nEnter Choice:",
-            a.command, a.sort_as, position_types[a.min_char_position], position_types[a.min_victim_position], a.min_level_char,
+            a.command, a.sort_as, a.min_char_position.label, a.min_victim_position.label, a.min_level_char,
             "HIDDEN" if a.hide else "NOT HIDDEN", messages))  # fmt: skip
         self.asking = _MAIN_MENU
 
@@ -147,8 +144,8 @@ class social_editor(olc_session):
         a = self.action
         a.command = self.keyword
         a.sort_as = self.keyword
-        a.min_victim_position = POS_STANDING
-        a.min_char_position = POS_STANDING
+        a.min_victim_position = Position.STANDING
+        a.min_char_position = Position.STANDING
         a.char_no_arg = "This action is unfinished."
         a.others_no_arg = "This action is unfinished."
 
@@ -172,8 +169,8 @@ class social_editor(olc_session):
         write_to_output(
             g, d, str_format("Enter the minimum position the {} has to be in to activate social:\r\n", whose)
         )
-        for i in range(POS_DEAD, POS_STANDING + 1):
-            write_to_output(g, d, str_format("   {:d}) {}\r\n", i, position_types[i]))
+        for i in Position:
+            write_to_output(g, d, str_format("   {:d}) {}\r\n", i.id, i.label))
         write_to_output(g, d, "Enter choice: ")
         self.asking = following
 
@@ -187,7 +184,7 @@ class social_editor(olc_session):
             if answer in ("y", "Y"):
                 command = action.command
                 self.save(g)
-                mudlog(g, LOG_CMP, ADMLVL_IMPL, True, "OLC: {} edits action {}", ch.display_name(), command)
+                mudlog(g, LOG_CMP, AdminLevel.IMPLEMENTOR, True, "OLC: {} edits action {}", ch.display_name(), command)
                 leave_olc(g, d)
                 write_to_output(g, d, "Action saved to disk.\r\n")
             elif answer in ("n", "N"):
@@ -273,8 +270,8 @@ class social_editor(olc_session):
             else:
                 action.sort_as = text
         elif a in (_MIN_CHAR_POS, _MIN_VICT_POS):
-            position = parse_int(text)
-            if not text or position < POS_DEAD or position > POS_STANDING:
+            position = Position.by_id(parse_int(text))
+            if not text or position is None:
                 self.menu(g, d)
                 return
             if a == _MIN_CHAR_POS:
@@ -306,4 +303,4 @@ def start_social_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
             return
     editor.ask(g, d)
     begin_editing(g, d, CON_AEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing actions.", ch.display_name())
+    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", ch.display_name())

@@ -4,7 +4,6 @@ skill_name() for numbers from files. (The skills and spells themselves are dbat.
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_IMPL,
     CAST_POTION,
     CAST_SCROLL,
     CAST_STAFF,
@@ -25,6 +24,7 @@ from dbat.consts import (
     VAL_WAND_CHARGES,
     VAL_WAND_LEVEL,
     VAL_WAND_SPELL,
+    AdminLevel,
     AffFlag,
     FindFlag,
     MagRoutine,
@@ -93,7 +93,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
         return 1
     if (
         has_flag(room_of(g, caster.in_room), RoomFlag.PEACEFUL)
-        and caster.admlevel < ADMLVL_IMPL
+        and caster.admlevel < AdminLevel.IMPLEMENTOR
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
         caster.send("A flash of white light fills the room, dispelling your violent magic!\r\n")

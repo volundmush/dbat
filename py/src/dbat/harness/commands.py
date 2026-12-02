@@ -18,6 +18,7 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 
+from dbat.consts import AdminLevel
 from dbat.entities import Character
 from dbat.harness import th
 from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
@@ -79,7 +80,6 @@ def seed_for(command: str, player: int, state: int, argument: int) -> int:
 
 def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
     """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
-    from dbat.consts import ADMLVL_NONE
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room
     from dbat.entities.world_audit import world_audit
@@ -98,11 +98,11 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
             ch.leave()
             char_to_room(g, ch, vnum)
 
-        victim = th.th_player(g, "Victim", ADMLVL_NONE)
+        victim = th.th_player(g, "Victim", AdminLevel.MORTAL)
         place(victim, room_vnum(301))
         players: list[Character] = []
         for i, level in enumerate(gr.levels):
-            ch = th.th_player(g, f"Tester{chr(ord('A') + i)}", level)
+            ch = th.th_player(g, f"Tester{chr(ord('A') + i)}", AdminLevel(level))
             place(ch, room_vnum(301))
             for vnum in (301, 302, 300):
                 obj = read_object(g, obj_vnum(vnum))

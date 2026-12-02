@@ -9,7 +9,6 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    POS_RESTING,
     PULSE_2SEC,
     SONG_SAFETY,
     SONG_SHADOW_STITCH,
@@ -23,6 +22,7 @@ from dbat.consts import (
     SONG_TELEPORT_NAMEK,
     SONG_TELEPORT_VEGETA,
     AffFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character
@@ -370,7 +370,7 @@ def handle_songs(g: GameWorld) -> None:
 
 class CmdSong(Command):
     names = (Name("song", "son"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

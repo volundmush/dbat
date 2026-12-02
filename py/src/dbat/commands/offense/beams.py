@@ -15,11 +15,11 @@ from dbat.commands.offense.ki_attack import (
     ki_shot,
 )
 from dbat.consts import (
-    POS_FIGHTING,
     PULSE_2SEC,
     PULSE_3SEC,
     AffFlag,
     Direction,
+    Position,
     act_to,
 )
 from dbat.entities.flags import has_flag
@@ -714,49 +714,49 @@ BEAM = ki_attack(
 
 class CmdGalikgun(KiAttack):
     names = (Name("galikgun", "galik"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = GALIKGUN
 
 
 class CmdFinalflash(KiAttack):
     names = ("finalflash",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = FINAL_FLASH
 
 
 class CmdTribeam(KiAttack):
     names = (Name("tribeam", "tribe"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = TRIBEAM
 
 
 class CmdDualbeam(KiAttack):
     names = (Name("dualbeam", "dualbea"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = DUALBEAM
 
 
 class CmdDodonpa(KiAttack):
     names = (Name("dodonpa", "dodon"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = DODONPA
 
 
 class CmdMasenko(KiAttack):
     names = (Name("masenko", "masenk"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = MASENKO
 
 
 class CmdKamehameha(KiAttack):
     names = (Name("kamehameha", "kame"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KAMEHAMEHA
 
 
 class CmdBeam(KiAttack):
     names = (Name("beam", "bea"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = BEAM

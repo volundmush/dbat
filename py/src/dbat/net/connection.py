@@ -8,8 +8,6 @@ from __future__ import annotations
 import sys
 
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_IMMORT,
     BAN_ALL,
     CON_CLOSE,
     CON_DISCONNECT,
@@ -25,6 +23,7 @@ from dbat.consts import (
     LOG_NRM,
     MAX_CONNECTIONS_PER_IP,
     NUM_RESERVED_DESCS,
+    AdminLevel,
     PlayerFlag,
     PrefFlag,
     act_to,
@@ -183,14 +182,14 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
         write_to_descriptor(desc, "Too many connections from your address. Please close some and try again.\r\n")
         platform.close(desc)
-        mudlog(g, LOG_CMP, ADMLVL_GOD, True, "Connection from [{}] refused: already {:d} connections from it", site,
+        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Connection from [{}] refused: already {:d} connections from it", site,
                from_same_ip)  # fmt: skip
         return 0
 
     # determine if the site is banned
     if isbanned(g, site) == BAN_ALL:
         platform.close(desc)
-        mudlog(g, LOG_CMP, ADMLVL_GOD, True, "Connection attempt denied from [{}]", site)
+        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Connection attempt denied from [{}]", site)
         return 0
 
     newd = descriptor_data()
@@ -231,13 +230,13 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
             # We are guaranteed to have a person.
             act(g, "$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
             save_char(g, link_challenged)
-            mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, link_challenged.invis_level), True, "Closing link to: {}.",
+            mudlog(g, LOG_NRM, max(AdminLevel.IMMORTAL, link_challenged.invis_level), True, "Closing link to: {}.",
                    link_challenged.display_name())  # fmt: skip
         else:
             d.character.free()
             d.character = None  # (free_char() can't clear it: ->desc was cut above)
     else:
-        mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "Losing descriptor without char.")
+        mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "Losing descriptor without char.")
 
     # JE 2/22/95 -- part of my unending quest to make switch stable
     if d.original is not None and d.original.desc is not None:

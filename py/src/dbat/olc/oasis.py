@@ -13,9 +13,6 @@ from collections.abc import Callable
 
 from dbat.commands.informative.help import search_help
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GRGOD,
-    ADMLVL_IMPL,
     AEDIT_PERMISSION,
     CON_AEDIT,
     CON_ASSEDIT,
@@ -34,10 +31,10 @@ from dbat.consts import (
     LOG_CMP,
     SL_ACT,
     SL_HLP,
+    AdminLevel,
     PrefFlag,
     RoomFlag,
     act_to,
-    position_types,
 )
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.text.help import save_help
@@ -136,7 +133,7 @@ def send_cannot_edit(g: GameWorld, ch: Character, zone: zone_vnum | None) -> Non
     if own is not None:
         ch.send("  Try zone {:d}.", own)
     ch.send("\r\n")
-    mudlog(g, LOG_BRF, ADMLVL_IMPL, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
+    mudlog(g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
            raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
@@ -173,7 +170,7 @@ def zone_to_edit(g: GameWorld, ch: Character, number: int, by_zone_number: bool)
 def save_zone_files(g: GameWorld, ch: Character, zone: Zone, things: str, info: str,
                     save: Callable[[GameWorld, Zone], bool]) -> None:  # fmt: skip
     ch.send("Saving all {} in zone {:d}.\r\n", things, zone.number)
-    mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
+    mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
            ch.display_name(), info, zone.number)  # fmt: skip
     save(g, zone)
 
@@ -190,7 +187,7 @@ def _number_or_save(g: GameWorld, ch: Character, buf1: str, buf2: str) -> tuple[
 
 
 def do_oasis_redit(g: GameWorld, ch: Character, argument: str) -> None:
-    builder = ch.admlevel > 0
+    builder = ch.admlevel >= AdminLevel.IMMORTAL
     buf1 = buf2 = ""
     if builder:
         buf1, rest = take_arg(argument)
@@ -354,7 +351,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
             chosen = zone_to_save(g, ch, buf2)
             if chosen is None:
                 return
-        elif ch.admlevel >= ADMLVL_IMPL:
+        elif ch.admlevel >= AdminLevel.IMPLEMENTOR:
             if not str_eq_nocase("new", buf1) or not skip_spaces(rest):
                 ch.send("Format: zedit new <zone number> <bottom-room> <upper-room>\r\n")
             else:
@@ -391,7 +388,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
         return
     if save:
         ch.send("Saving all zone information for zone {:d}.\r\n", zone.number)
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True,
+        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True,
                "OLC: {} saves zone information for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
         save_zone(g, zone)
         d.olc = None
@@ -474,7 +471,11 @@ def do_oasis_hedit(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Sorry, only one person can edit help files at a time.\r\n")
         return
     # quirk: no one is both, so no one is refused
-    if ch.admlevel < 4 and str_eq_nocase("Tepsih", ch.display_name()) and str_eq_nocase("Rogoshen", ch.display_name()):
+    if (
+        ch.admlevel < AdminLevel.VICE_ADMIN
+        and str_eq_nocase("Tepsih", ch.display_name())
+        and str_eq_nocase("Rogoshen", ch.display_name())
+    ):
         ch.send("Sorry you are incapable of editing help files at this time.\r\n")
         return
 
@@ -483,7 +484,7 @@ def do_oasis_hedit(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Please specify a help entry to edit.\r\n")
         return
     if str_eq_nocase("save", arg):
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
+        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
                ch.display_name())  # fmt: skip
         if save_help(g):  # otherwise still listed as unsaved
             remove_from_save_list(g, HEDIT_PERMISSION, SL_HLP)
@@ -536,13 +537,13 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
     # Everyone but IMPLs can only edit zones they have been assigned.
     if not can_edit_zone(g, ch, zone):
         ch.send(" You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
-        mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
+        mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
                zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
         d.olc = None
         return
     if save:
         ch.send("Saving all houses in zone {:d}.\r\n", zone.number)
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True,
+        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True,
                "OLC: {} saves house info for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
         House_save_control(g)
         d.olc = None
@@ -554,7 +555,7 @@ def do_oasis_aedit(g: GameWorld, ch: Character, argument: str) -> None:
     if not g.config_info.operation.use_new_socials:
         ch.send("Socials cannot be edited at the moment.\r\n")
         return
-    if ch.olc_zone != AEDIT_PERMISSION and ch.admlevel < ADMLVL_BUILDER:
+    if ch.olc_zone != AEDIT_PERMISSION and ch.admlevel < AdminLevel.BUILDER:
         ch.send("You don't have access to editing socials.\r\n")
         return
     for dd in g.each_connection():
@@ -569,7 +570,7 @@ def do_oasis_aedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     if str_eq_nocase("save", arg):
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
+        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
                ch.display_name())  # fmt: skip
         ch.send("Writing social file..\r\n")
         if save_socials(g):  # otherwise still listed as unsaved
@@ -618,7 +619,7 @@ def do_astat(g: GameWorld, ch: Character, argument: str) -> None:
     for key, label, field in _MESSAGES:
         text: str | None = getattr(social, field)
         messages += str_format("{}) {}: @c{}@n\r\n", key, label, text if text is not None else "")
-    ch.send("n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n{}", social.command, social.sort_as, position_types[social.min_char_position], position_types[social.min_victim_position], social.min_level_char, "HIDDEN" if social.hide else "NOT HIDDEN", messages)  # fmt: skip
+    ch.send("n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n{}", social.command, social.sort_as, social.min_char_position.label, social.min_victim_position.label, social.min_level_char, "HIDDEN" if social.hide else "NOT HIDDEN", messages)  # fmt: skip
 
 
 def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str) -> None:
@@ -647,7 +648,7 @@ def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str) -> None:
 def do_oasis_cedit(g: GameWorld, ch: Character, argument: str) -> None:
     buf1, _ = take_arg(argument)
 
-    if ch.admlevel < ADMLVL_GRGOD:
+    if ch.admlevel < AdminLevel.GREATER_GOD:
         ch.send("You can't modify the game configuration.\r\n")
         return
     if not buf1:
@@ -658,7 +659,7 @@ def do_oasis_cedit(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     ch.send("Saving the game configuration.\r\n")
-    mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} saves the game configuration.",
+    mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves the game configuration.",
            ch.display_name())  # fmt: skip
     save_config(g, None)
 
@@ -706,16 +707,16 @@ def do_assedit(g: GameWorld, ch: Character, argument: str) -> None:
 def do_tedit(g: GameWorld, ch: Character, argument: str) -> None:
     # (cmd, level): edit the lvls to your own needs
     fields = (
-        ("credits", ADMLVL_IMPL),
+        ("credits", AdminLevel.IMPLEMENTOR),
         ("donottouch", 6),
-        ("motd", ADMLVL_IMPL),
-        ("imotd", ADMLVL_IMPL),
-        ("help", ADMLVL_GRGOD),
-        ("info", ADMLVL_GRGOD),
-        ("background", ADMLVL_IMPL),
-        ("handbook", ADMLVL_IMPL),
-        ("update", ADMLVL_IMPL),
-        ("ihelp", ADMLVL_GRGOD),
+        ("motd", AdminLevel.IMPLEMENTOR),
+        ("imotd", AdminLevel.IMPLEMENTOR),
+        ("help", AdminLevel.GREATER_GOD),
+        ("info", AdminLevel.GREATER_GOD),
+        ("background", AdminLevel.IMPLEMENTOR),
+        ("handbook", AdminLevel.IMPLEMENTOR),
+        ("update", AdminLevel.IMPLEMENTOR),
+        ("ihelp", AdminLevel.GREATER_GOD),
     )
     if ch.desc is None:
         return
@@ -754,7 +755,7 @@ def do_helpcheck(g: GameWorld, ch: Character, argument: str) -> None:
     count = 0
     ch.send("Commands without help entries:\r\n")
     for e in sorted(g.commands.commands(), key=lambda e: e.name):  # not the socials
-        if e.min_level >= 0 and search_help(g, e.name, ADMLVL_IMPL) is None:
+        if e.min_level >= 0 and search_help(g, e.name, AdminLevel.IMPLEMENTOR) is None:
             count += 1
             buf += str_format("{:<20.20}{}", e.name, "" if count % 3 else "\r\n")
     if count % 3:
@@ -767,7 +768,7 @@ def do_hindex(g: GameWorld, ch: Character, argument: str) -> None:
     text = skip_spaces(argument)
     if not text:
         ch.send("Usage: hindex <string>\r\n")
-        if g.help_table and ch.admlevel > 0:
+        if g.help_table and ch.admlevel >= AdminLevel.IMMORTAL:
             ch.send("\r\n@D[@Y{:d}@y Help files in index.@D]@n\r\n", len(g.help_table))
         return
 
@@ -781,6 +782,6 @@ def do_hindex(g: GameWorld, ch: Character, argument: str) -> None:
         buf += "\r\n"
     if not count:
         buf += "  None.\r\n"
-    if count > 0 and ch.admlevel > 0:
+    if count > 0 and ch.admlevel >= AdminLevel.IMMORTAL:
         buf += str_format("  {:d} Help files in index.\r\n", count)
     ch.send(buf)

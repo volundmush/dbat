@@ -9,12 +9,11 @@ from dbat.consts import (
     CON_PLAYING,
     HUNGER,
     MAX_PROMPT_LENGTH,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
     THIRST,
+    AdminLevel,
     AffFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     song_types,
 )
@@ -70,19 +69,19 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY) and has_flag(ch, PrefFlag.FURY):
                 prompt += "@D[@mFury@W: @rENGAGED@D]@w"
                 flagged = True
-            if has_mail(g, ch.idnum) and not has_flag(ch, PrefFlag.NMWARN) and (ch.admlevel > 0):
+            if has_mail(g, ch.idnum) and not has_flag(ch, PrefFlag.NMWARN) and (ch.admlevel >= AdminLevel.IMMORTAL):
                 prompt += "CHECK MAIL - "
                 flagged = True
-            if ch.kaioken > 0 and ch.admlevel > 0:
+            if ch.kaioken > 0 and ch.admlevel >= AdminLevel.IMMORTAL:
                 prompt += str_format("KAIOKEN X{:d} - ", ch.kaioken)
                 flagged = True
             if ch.powerattack > 0:
                 prompt += str_format("{} - ", song_types[ch.powerattack])
                 flagged = True
-            if ch.kaioken > 0 and ch.admlevel <= 0:
+            if ch.kaioken > 0 and ch.admlevel < AdminLevel.IMMORTAL:
                 prompt += str_format("KAIOKEN X{:d} - ", ch.kaioken)
                 flagged = True
-            if has_mail(g, ch.idnum) and (ch.admlevel <= 0) and not has_flag(ch, PrefFlag.NMWARN):
+            if has_mail(g, ch.idnum) and (ch.admlevel < AdminLevel.IMMORTAL) and not has_flag(ch, PrefFlag.NMWARN):
                 prompt += "CHECK MAIL - "
                 flagged = True
             if d.snooping and d.snooping.character is not None:
@@ -151,13 +150,13 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if (ch.sits and has_flag(ch, PlayerFlag.HEALT)) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += "@c<@CFloating inside a healing tank@c>@n\r\n"
                 flagged = True
-            if (ch.sits and ch.position == POS_SITTING) and not has_flag(ch, PrefFlag.NODEC):
+            if (ch.sits and ch.position == Position.SITTING) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += str_format("Sitting on: {}\r\n", nn(ch.sits).short_description)
                 flagged = True
-            if (ch.sits and ch.position == POS_RESTING) and not has_flag(ch, PrefFlag.NODEC):
+            if (ch.sits and ch.position == Position.RESTING) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += str_format("Resting on: {}\r\n", nn(ch.sits).short_description)
                 flagged = True
-            if (ch.sits and ch.position == POS_SLEEPING) and not has_flag(ch, PrefFlag.NODEC):
+            if (ch.sits and ch.position == Position.SLEEPING) and not has_flag(ch, PrefFlag.NODEC):
                 prompt += str_format("Sleeping on: {}\r\n", nn(ch.sits).short_description)
                 flagged = True
             if has_flag(ch, AffFlag.POSITION) and not has_flag(ch, PrefFlag.NODEC):

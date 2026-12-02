@@ -6,7 +6,6 @@ from __future__ import annotations
 from dbat.commands.other.dragonballs import load_shadow_dragons
 from dbat.commands.socials import create_command_list
 from dbat.consts import (
-    ADMLVL_GOD,
     DB_BOOT_GLD,
     DB_BOOT_HLP,
     DB_BOOT_MOB,
@@ -26,6 +25,7 @@ from dbat.consts import (
     SUN_LIGHT,
     SUN_RISE,
     SUN_SET,
+    AdminLevel,
     Direction,
     auto_pwipe,
 )
@@ -277,9 +277,9 @@ def renum_world(g: GameWorld) -> None:
 
 def log_zone_error(g: GameWorld, zone: Zone, cmd_no: int, message: str) -> None:
     """(reset.cpp)"""
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: zone file: {}", message)
+    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     cmd = zone.cmd[cmd_no]
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
+    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
            cmd.command, zone.number, cmd.line)  # fmt: skip
 
 

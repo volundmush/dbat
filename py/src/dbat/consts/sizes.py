@@ -1,47 +1,21 @@
-"""Generated from dbat/consts/sizes.hpp by tools/gen_py_consts.py: don't edit."""
+"""How big a character is, and what a thing is made for."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import OrderedEnum
 
-from dbat.name_table import name_table
+__all__ = ["Size"]
 
-__all__ = [
-    "NUM_SIZES",
-    "SIZE_COLOSSAL",
-    "SIZE_DIMINUTIVE",
-    "SIZE_FINE",
-    "SIZE_GARGANTUAN",
-    "SIZE_HUGE",
-    "SIZE_LARGE",
-    "SIZE_MEDIUM",
-    "SIZE_SMALL",
-    "SIZE_TINY",
-    "SIZE_UNDEFINED",
-    "size_names",
-]
 
-SIZE_UNDEFINED: Final = -1
-SIZE_FINE: Final = 0
-SIZE_DIMINUTIVE: Final = 1
-SIZE_TINY: Final = 2
-SIZE_SMALL: Final = 3
-SIZE_MEDIUM: Final = 4
-SIZE_LARGE: Final = 5
-SIZE_HUGE: Final = 6
-SIZE_GARGANTUAN: Final = 7
-SIZE_COLOSSAL: Final = 8
-NUM_SIZES: Final = 9
-size_names: Final = name_table(
-    (
-        "fine",
-        "diminutive",
-        "tiny",
-        "small",
-        "medium",
-        "large",
-        "huge",
-        "gargantuan",
-        "colossal",
-    )
-)
+class Size(OrderedEnum):
+    """A size, from the smallest. A member is `NAME = id, label`. (A mob of no size, None, is its race's.)"""
+
+    FINE = 0, "fine"
+    DIMINUTIVE = 1, "diminutive"
+    TINY = 2, "tiny"
+    SMALL = 3, "small"
+    MEDIUM = 4, "medium"
+    LARGE = 5, "large"
+    HUGE = 6, "huge"
+    GARGANTUAN = 7, "gargantuan"
+    COLOSSAL = 8, "colossal"

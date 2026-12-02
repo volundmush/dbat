@@ -13,10 +13,10 @@ from dbat.consts import (
     BONUS_FIREPROOF,
     BONUS_SOFT,
     DTYPE_HEAD,
-    POS_FIGHTING,
     WEAR_WIELD1,
     AffFlag,
     ExtraFlag,
+    Position,
     PrefFlag,
     act_to,
 )
@@ -732,30 +732,30 @@ ZEN = ki_attack(
 
 class CmdTwinslash(KiAttack):
     names = (Name("twinslash", "twins"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = TWIN_SLASH
 
 
 class CmdPhoenix(KiAttack):
     names = (Name("phoenix", "phoeni"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = PHOENIX_SLASH
 
 
 class CmdDarkness(KiAttack):
     names = (Name("darkness", "darknes"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = DARKNESS_DRAGON_SLASH
 
 
 class CmdKienzan(KiAttack):
     names = (Name("kienzan", "kienza"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KIENZAN
 
 
 class CmdZen(KiAttack):
     names = (Name("zen", "ze"),)
     priority = 20
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = ZEN

@@ -51,9 +51,6 @@ from dbat.consts import (
     HAIRS_PONYTAIL,
     HAIRS_SPIKY,
     HAIRS_UNEVEN,
-    POS_RESTING,
-    POS_SITTING,
-    POS_STANDING,
     SKIN_AQUA,
     SKIN_BLACK,
     SKIN_BLUE,
@@ -66,9 +63,11 @@ from dbat.consts import (
     SKIN_TAN,
     SKIN_WHITE,
     SKIN_YELLOW,
+    AdminLevel,
     Direction,
     ExitFlag,
     PlayerFlag,
+    Position,
 )
 from dbat.db.boards import board_display_msg, board_vnum_of, show_board
 from dbat.entities import Character, Object
@@ -320,7 +319,7 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
     has_light = any(
         eq is not None and eq.type_flag == c.ITEM_LIGHT and eq.value[c.VAL_LIGHT_HOURS] for eq in ch.worn[: c.NUM_WEARS]
     ) or has_flag(ch, PlayerFlag.AURALIGHT)
-    sees_all = has_flag(ch, c.AdminFlag.SEESECRET) or ch.admlevel > 4  # Immortals see everything
+    sees_all = has_flag(ch, c.AdminFlag.SEESECRET) or ch.admlevel >= AdminLevel.GREATER_GOD  # Immortals see everything
 
     lines = dict.fromkeys(Direction, "")
     door_found = 0
@@ -374,7 +373,7 @@ def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: Character) 
 
 class CmdExits(Command):
     names = (Name("exits", "ex"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1026,7 +1025,7 @@ class LookBase(Command):
     something, and searching looks harder at the room and the directions."""
 
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     reading: ClassVar[bool] = False
     searching: ClassVar[bool] = False
 
@@ -1042,7 +1041,7 @@ class LookBase(Command):
 
         if ch.desc is None:
             return
-        if ch.position < c.POS_SLEEPING:
+        if ch.position < Position.SLEEPING:
             ch.send("You can't see anything but stars!\r\n")
             return
         if has_flag(ch, c.AffFlag.BLIND):
@@ -1123,13 +1122,13 @@ class CmdRead(LookBase):
 
 class CmdSearch(LookBase):
     names = (Name("search", "sea"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     searching = True
 
 
 class CmdExamine(Command):
     names = (Name("examine", "exa"),)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

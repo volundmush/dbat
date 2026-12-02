@@ -53,10 +53,6 @@ from dbat.consts import (
     MATERIAL_VELVET,
     MATERIAL_WAX,
     NUM_WEARS,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
@@ -107,6 +103,7 @@ from dbat.consts import (
     ExtraFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -777,7 +774,7 @@ def handle_knockdown(g: GameWorld, ch: Character) -> None:
     else:
         act(g, "@mYou are knocked off your feet!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@W$n@m is knocked off $s feet!@n", True, ch, None, None, act_target(act_to.room))
-        ch.position = POS_SITTING
+        ch.position = Position.SITTING
 
 
 def boom_headshot(g: GameWorld, ch: Character) -> bool:
@@ -1472,7 +1469,7 @@ def huge_update(g: GameWorld) -> None:
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
                                 and (vict.current_stamina()) >= 1
-                                and vict.position != POS_SLEEPING
+                                and vict.position != Position.SLEEPING
                             ):
                                 act(
                                     g,
@@ -1628,7 +1625,7 @@ def huge_update(g: GameWorld) -> None:
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
                             and (vict.current_stamina()) >= 1
-                            and vict.position != POS_SLEEPING
+                            and vict.position != Position.SLEEPING
                         ):
                             act(
                                 g,
@@ -1775,7 +1772,7 @@ def huge_update(g: GameWorld) -> None:
                                     or has_flag(vict, AffFlag.ZANZOKEN)
                                 )
                                 and (vict.current_stamina()) >= 1
-                                and vict.position != POS_SLEEPING
+                                and vict.position != Position.SLEEPING
                             ):
                                 act(
                                     g,
@@ -1930,7 +1927,7 @@ def huge_update(g: GameWorld) -> None:
                                 or has_flag(vict, AffFlag.ZANZOKEN)
                             )
                             and (vict.current_stamina()) >= 1
-                            and vict.position != POS_SLEEPING
+                            and vict.position != Position.SLEEPING
                         ):
                             act(
                                 g,
@@ -3607,7 +3604,7 @@ def hurt(
                     dmg = int(dmg - (dmg * 0.01) * 5)
         if (
             not has_flag(vict, AffFlag.KNOCKED)
-            and (vict.position == POS_SITTING or vict.position == POS_RESTING)
+            and (vict.position == Position.SITTING or vict.position == Position.RESTING)
             and vict.skill(Skill.ROLL) > axion_dice(g, 0)
         ):
             rollcost = vict.maximum_health() // 300 * (ch.aff_abils.str // 2)
@@ -3644,7 +3641,7 @@ def hurt(
             vict.cure_knockout(True)
             if vict.is_npc() and rand_number(g, 1, 20) >= 12:
                 act(g, "@W$n@W stands up.@n", False, vict, None, None, act_target(act_to.room))
-                vict.position = POS_STANDING
+                vict.position = Position.STANDING
         if ch.is_npc():
             if ch.total_level() > 10:
                 if dmg - index > 0:
@@ -3686,7 +3683,7 @@ def hurt(
         ):
             carry_drop(g, vict, 2)
         if (
-            vict.position == POS_SITTING
+            vict.position == Position.SITTING
             and vict.is_npc()
             and vict.current_health() >= (vict.effective_maximum_power_level()) * 0.98
         ):
@@ -3729,7 +3726,7 @@ def hurt(
                     stop_fighting(g, vict)
                 if ch.fighting:
                     stop_fighting(g, ch)
-                vict.position = POS_SLEEPING
+                vict.position = Position.SLEEPING
                 if not ch.is_npc():
                     set_flag(vict, AffFlag.KNOCKED, True)
             else:
@@ -3796,7 +3793,7 @@ def hurt(
                 stop_fighting(g, vict)
             if ch.fighting:
                 stop_fighting(g, ch)
-            vict.position = POS_SLEEPING
+            vict.position = Position.SLEEPING
             if not ch.is_npc():
                 set_flag(vict, AffFlag.KNOCKED, True)
         elif ch.is_sparring() and not vict.is_sparring() and ch.is_npc():
@@ -3868,7 +3865,7 @@ def hurt(
                 stop_fighting(g, vict)
             if ch.fighting:
                 stop_fighting(g, ch)
-            vict.position = POS_SITTING
+            vict.position = Position.SITTING
             vict.leave()
             char_to_room(g, vict, vict.sensei.start_room())
             return
@@ -4166,7 +4163,7 @@ def hurt(
             and not ch.is_npc()
             and ((ch.is_sparring() and vict.is_sparring()) or (not ch.is_sparring() and not vict.is_sparring()))
         ):
-            if ch.position != POS_RESTING and vict.position != POS_RESTING and dmg > 1:
+            if ch.position != Position.RESTING and vict.position != Position.RESTING and dmg > 1:
                 _saiyan_gain(g, ch, vict)
         if vict.race is Race.ARLIAN and not dead and not vict.is_sparring() and not ch.is_sparring():
             vict.evolve(dmg)
@@ -6585,7 +6582,7 @@ def handle_defender(g: GameWorld, vict: Character, ch: Character) -> bool:
         if (
             defender.speed() + defnum > ch.speed() + chnum
             and defender.in_room == vict.in_room
-            and defender.position > POS_SITTING
+            and defender.position > Position.SITTING
         ):
             act(
                 g,
@@ -6615,7 +6612,7 @@ def handle_defender(g: GameWorld, vict: Character, ch: Character) -> bool:
                 act_target(act_to.notvict),
             )
             result = True
-        elif defender.in_room == vict.in_room and defender.position > POS_SITTING:
+        elif defender.in_room == vict.in_room and defender.position > Position.SITTING:
             act(
                 g,
                 "@YYou move to intercept the attack aimed at @y$N@Y, but just not fast enough!@n",

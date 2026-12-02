@@ -7,11 +7,10 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
+from dbat.consts import Position
 lazy from dbat.consts import (
     BONUS_COWARD,
     DRUNK,
-    POS_SITTING,
-    POS_SLEEPING,
     AffFlag,
     ExtraFlag,
     MobFlag,
@@ -207,7 +206,7 @@ class Combat:
         if blocker is None:
             return True
 
-        if self.speed() < blocker.speed() and blocker.position > POS_SITTING:
+        if self.speed() < blocker.speed() and blocker.position > Position.SITTING:
             if not has_flag(blocker, AffFlag.BLIND) and not has_flag(blocker, PlayerFlag.EYEC):
                 minimum = min(blocker.aff_abils.cha + rand_number(g, 5, 20), 100)
                 escape = self.skill(Skill.ESCAPE)
@@ -245,7 +244,7 @@ class Combat:
                         blocker.altitude = self.altitude
                     return False
             self._escapes(blocker, "'s attempted block")
-        elif blocker.position <= POS_SITTING:
+        elif blocker.position <= Position.SITTING:
             self._escapes(blocker, "")
         else:
             self._escapes(blocker, "'s attempted block")
@@ -420,7 +419,7 @@ class Combat:
         if has_flag(self, AffFlag.FLYING):
             set_flag(self, AffFlag.FLYING, False)
             self.altitude = 0
-        self.position = POS_SLEEPING
+        self.position = Position.SLEEPING
 
     def cure_knockout(self: Character, announce: bool) -> None:
         g = self.world
@@ -443,7 +442,7 @@ class Combat:
             if carrier is not None:
                 carry_drop(g, carrier, 0 if carrier.alignment > 50 else 1)
             set_flag(self, AffFlag.KNOCKED, False)
-            self.position = POS_SITTING
+            self.position = Position.SITTING
 
     def _cure_burn(self: Character, announce: bool) -> None:
         g = self.world

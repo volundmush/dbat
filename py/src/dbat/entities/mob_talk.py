@@ -5,7 +5,7 @@ hello, spar, goodbye and train."""
 
 from __future__ import annotations
 
-from dbat.consts import SEX_FEMALE, SEX_MALE, MobFlag, act_to
+from dbat.consts import MobFlag, Sex, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.iterate import room_people
@@ -426,8 +426,8 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
             if "goodbye" in speech or "Goodbye" in speech or "bye" in speech or "Bye" in speech:
                 send_to_room(g, vict.in_room, "\r\n")
                 if vict.alignment >= 0:
-                    if vict.sex == SEX_MALE:
-                        if ch.sex == SEX_FEMALE:
+                    if vict.sex == Sex.MALE:
+                        if ch.sex == Sex.FEMALE:
                             act(
                                 g,
                                 "@w$n@W says, '@C$N, goodbye babe.@W'@n",
@@ -439,16 +439,16 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                         else:
                             act(g, "@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif vict.sex == SEX_FEMALE:
-                        if ch.sex == SEX_MALE:
+                    elif vict.sex == Sex.FEMALE:
+                        if ch.sex == Sex.MALE:
                             act(g, "@w$n@W says, '@C$N, goodbye...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         else:
                             act(g, "@w$n@W says, '@C$N, bye.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     else:
                         act(g, "@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
                 if vict.alignment < 0:
-                    if vict.sex == SEX_MALE:
-                        if ch.sex == SEX_FEMALE:
+                    if vict.sex == Sex.MALE:
+                        if ch.sex == Sex.FEMALE:
                             act(
                                 g,
                                 "@w$n@W says, '@CGoodbye. Eh heh heh.@W'@n",
@@ -468,8 +468,8 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                                 ch,
                                 act_target(act_to.room),
                             )
-                    elif vict.sex == SEX_FEMALE:
-                        if ch.sex == SEX_MALE:
+                    elif vict.sex == Sex.FEMALE:
+                        if ch.sex == Sex.MALE:
                             act(
                                 g, "@w$n@W says, '@CGoodbye then...@W'@n", True, vict, None, ch, act_target(act_to.room)
                             )

@@ -6,7 +6,6 @@ the star's phases, gardens and the weather), and the moon's and the star's effec
 from __future__ import annotations
 
 from dbat.consts import (
-    POS_SLEEPING,
     SKY_CLOUDLESS,
     SKY_CLOUDY,
     SKY_LIGHTNING,
@@ -22,6 +21,7 @@ from dbat.consts import (
     VAL_WATERLEVEL,
     AffFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -63,7 +63,7 @@ def oozaru_revert(g: GameWorld, ch: Character) -> None:
         "asleep shortly after returning to normal!@n", True, ch, None, None, act_target(act_to.actor))  # fmt: skip
     act(g, "@c$n@C's body begins to shrink and return to normal. Their giant ape features fading back into humanoid "
         "features until $e is left normal and asleep.@n", True, ch, None, None, act_target(act_to.room))  # fmt: skip
-    ch.position = POS_SLEEPING
+    ch.position = Position.SLEEPING
     set_flag(ch, PlayerFlag.OOZARU, False)
 
 

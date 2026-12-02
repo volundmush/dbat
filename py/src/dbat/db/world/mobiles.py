@@ -22,16 +22,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_GOD,
     LOG_BRF,
     MIN_LANGUAGES,
     MOB_PREFIX,
-    NUM_SIZES,
-    SIZE_UNDEFINED,
     SKILL_LANG_COMMON,
     SL_MOB,
+    AdminLevel,
     AffFlag,
     MobFlag,
+    Position,
+    Sex,
+    Size,
 )
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import (
@@ -50,6 +51,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
+from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -104,7 +106,7 @@ class _espec:
 
 
 def _set_size(g: GameWorld, m: Character, v: str, n: int) -> None:
-    m.size = _clamp(n, SIZE_UNDEFINED, NUM_SIZES - 1)
+    m.size = Size.by_id(_clamp(n, -1, len(Size) - 1))
 
 
 def _set_attack(g: GameWorld, m: Character, v: str, n: int) -> None:
@@ -134,7 +136,7 @@ _IGNORED = ("Hit", "Mana", "Moves", "AffectV", "Feat", "Skill", "SkillMod", "Cla
 
 _ESPECS = (
     # written, in this order
-    _espec("Size", _set_size, lambda m: get_size(m) if get_size(m) != m.race.size else None),
+    _espec("Size", _set_size, lambda m: get_size(m).id if get_size(m) is not m.race.size else None),
     _espec("BareHandAttack", _set_attack, lambda m: _unless_zero(m.mob_specials.attack_type)),
     _espec("Str", _set_abil("str"), _get_abil("str")),
     _espec("Dex", _set_abil("dex"), _get_abil("dex")),
@@ -228,9 +230,9 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: m
     three = four[:3]
     if (line := reader.line()) is None or scan_ints(line, three) != 3:
         raise reader.fail(f"mob #{vnum.value:d}: expected its position, default position and sex, as '# # #'")
-    mob.position = three[0]
-    mob.mob_specials.default_pos = three[1]
-    mob.sex = three[2]
+    mob.position = member_or(Position, three[0], Position.STANDING, f"mob #{vnum.value:d}")
+    mob.mob_specials.default_pos = member_or(Position, three[1], Position.STANDING, f"mob #{vnum.value:d}")
+    mob.sex = member_or(Sex, three[2], Sex.NEUTRAL, f"mob #{vnum.value:d}")
 
     mob.set_speaking(MIN_LANGUAGES)
     set_height_and_weight_by_race(g, mob)
@@ -323,7 +325,7 @@ def check_mobile_strings(g: GameWorld, mob: MobTemplate) -> None:
         ("short_descr", "short description"),
     ):
         if not getattr(mob, field):
-            mudlog(g, LOG_BRF, ADMLVL_GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what)
+            mudlog(g, LOG_BRF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what)
             setattr(mob, field, "An undefined string.")
 
 
@@ -344,7 +346,7 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: MobPrototype
         f"{made.current_power_level():d}d{made.current_ki():d}+{made.current_stamina():d} "
         f"{mob.mob_specials.damnodice:d}d{mob.mob_specials.damsizedice:d}+0\n"
         f"{mob.gold:d} 0 {mob.race.id:d} {mob.sensei.id:d}\n"
-        f"{mob.position:d} {mob.mob_specials.default_pos:d} {mob.sex:d}\n"
+        f"{mob.position.id:d} {mob.mob_specials.default_pos.id:d} {mob.sex.id:d}\n"
     )
     for e in _ESPECS:
         if e.write is not None and (value := e.write(mob)) is not None:
@@ -366,7 +368,7 @@ def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
             _write_mob(g, out, vnum, mob)
     out.write("$\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, ADMLVL_GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
+        mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
         return False
     if in_save_list(g, zone.number, SL_MOB):
         remove_from_save_list(g, zone.number, SL_MOB)

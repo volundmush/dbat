@@ -15,11 +15,13 @@ lazy from collections.abc import Iterator
 
 from dbat.c_enum import c_enum
 from dbat.consts import (
+    AdminLevel,
     AffFlag,
     ExitFlag,
     HouseFlag,
     PindexFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
 )
 from dbat.dg.variables import Variables
@@ -401,7 +403,7 @@ class mob_special_data:
     memory: id_list = field(default_factory=lambda: id_list())
     newitem: int = 0
     attack_type: int = 0
-    default_pos: int = 0
+    default_pos: Position = Position.DEAD
     damnodice: int = 0
     damsizedice: int = 0
 
@@ -1132,7 +1134,7 @@ class player_index_element:
     name: str = ""
     id: int = 0
     level: int = 0
-    admlevel: int = 0
+    admlevel: AdminLevel = AdminLevel.MORTAL
     flags: PindexFlag = field(default_factory=lambda: PindexFlag(0))
     last: int = 0
     ship: int = 0
@@ -1156,8 +1158,8 @@ class social_messg:
     command: str = ""
     sort_as: str = ""
     hide: int = 0
-    min_victim_position: int = 0
-    min_char_position: int = 0
+    min_victim_position: Position = Position.DEAD
+    min_char_position: Position = Position.DEAD
     min_level_char: int = 0
     char_no_arg: str | None = None
     others_no_arg: str | None = None

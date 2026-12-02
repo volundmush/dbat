@@ -9,10 +9,10 @@ from dataclasses import dataclass
 from dbat.consts import (
     CON_PLAYING,
     MAX_STRING_LENGTH,
-    POS_SLEEPING,
     AffFlag,
     MobTrig,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -124,7 +124,7 @@ def sendok(ch: Character, to_sleeping: bool) -> bool:
     """act()/sub_write(): should ch receive this message? (to_sleeping: deliver even to sleeping characters)"""
     listens = ch.desc is not None or (ch.script is not None and bool(ch.script.types & _ACT_BIT))
     writing = ch.player_specials is not None and PlayerFlag.WRITING in ch.player_specials.player_flags
-    return listens and (to_sleeping or ch.position > POS_SLEEPING) and not writing
+    return listens and (to_sleeping or ch.position > Position.SLEEPING) and not writing
 
 
 def _text_in(slot: object | None) -> str:

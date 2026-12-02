@@ -9,7 +9,7 @@ import os
 
 from dbat.commands.base import Entry
 from dbat.commands.table import commands_table
-from dbat.consts import ADMLVL_IMMORT, DISABLED_FILE, END_MARKER, LOG_BRF
+from dbat.consts import DISABLED_FILE, END_MARKER, LOG_BRF, AdminLevel
 from dbat.entities import Character
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
@@ -100,7 +100,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
             if before is not None:
                 before.next = p.next
         ch.send("Command '{}' enabled.\r\n", nn(p.command).name)
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
+        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
                nn(p.command).name)  # fmt: skip
         _save_disabled(g)  # save to disk
         return
@@ -122,7 +122,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
     p.next = g.disabled_first
     g.disabled_first = p  # add before the current first element
     ch.send("Command '{}' disabled.\r\n", found.name)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
            found.name)  # fmt: skip
     _save_disabled(g)  # save to disk
 

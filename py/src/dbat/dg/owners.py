@@ -11,7 +11,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any, ClassVar, Protocol
 
-lazy from dbat.consts import ADMLVL_BUILDER, LOG_BRF, MOB_TRIGGER, OBJ_TRIGGER, WLD_TRIGGER
+from dbat.consts import AdminLevel
+lazy from dbat.consts import LOG_BRF, MOB_TRIGGER, OBJ_TRIGGER, WLD_TRIGGER
 lazy from dbat.util.log import mud_log, mudlog
 lazy from dbat.vnum import raw_or_none
 
@@ -153,11 +154,13 @@ class CharacterOwner(_HasScripts):
         g = self.world
         index = g.mob_prototypes.find(self.nr) if self.nr is not None else None
         assert index is not None
-        mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for mob #{:d}", vnum, index.vnum)
+        mudlog(
+            g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: trigger #{:d} non-existant, for mob #{:d}", vnum, index.vnum
+        )
 
     def log_missing_prototype_trigger(self: Character, vnum: trig_vnum) -> None:
         """A "T <vnum>" line of the mob file naming no trigger."""
-        mudlog(self.world, LOG_BRF, ADMLVL_BUILDER, True,
+        mudlog(self.world, LOG_BRF, AdminLevel.BUILDER, True,
                "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (mob: {} - {:d})",
                vnum, self.name, raw_or_none(self.nr))  # fmt: skip
 
@@ -237,7 +240,7 @@ class ObjectOwner(_HasScripts):
         mud_log("SYSERR: trigger #{:d} non-existant, for obj #{:d}", vnum, oindex.vnum)
 
     def log_missing_prototype_trigger(self: ObjectTemplate, vnum: trig_vnum) -> None:
-        mudlog(self.world, LOG_BRF, ADMLVL_BUILDER, True,
+        mudlog(self.world, LOG_BRF, AdminLevel.BUILDER, True,
                "SYSERR: Trigger vnum #{:d} asked for but non-existant! (Object: {} - {:d})",
                vnum, self.short_description, raw_or_none(self.item_number))  # fmt: skip
 
@@ -309,11 +312,11 @@ class RoomOwner(_HasScripts):
         return is_valid_target(self.world, who, Gods.allow)
 
     def log_missing_trigger(self: Room, vnum: trig_vnum) -> None:
-        mudlog(self.world, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: trigger #{:d} non-existant, for room #{:d}",
+        mudlog(self.world, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: trigger #{:d} non-existant, for room #{:d}",
                vnum, self.number)  # fmt: skip
 
     def log_missing_prototype_trigger(self: Room, vnum: trig_vnum) -> None:
-        mudlog(self.world, LOG_BRF, ADMLVL_BUILDER, True,
+        mudlog(self.world, LOG_BRF, AdminLevel.BUILDER, True,
                "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (room:{:d})",
                vnum, self.number)  # fmt: skip
 

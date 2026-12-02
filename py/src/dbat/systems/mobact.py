@@ -9,13 +9,12 @@ from dbat.commands.movement import perform_move
 from dbat.commands.objects import perform_get_from_room
 from dbat.consts import (
     ITEM_BED,
-    POS_SLEEPING,
-    POS_STANDING,
     AffFlag,
     Direction,
     ExtraFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     ShopFlag,
@@ -119,7 +118,7 @@ def mobile_activity(g: GameWorld) -> None:
         # Mob Movement
         if (
             not has_flag(ch, MobFlag.SENTINEL)
-            and ch.position == POS_STANDING
+            and ch.position == Position.STANDING
             and not ch.fighting
             and not has_flag(ch, AffFlag.TAMED)
             and not ch.absorbby
@@ -243,7 +242,7 @@ def mobile_activity(g: GameWorld) -> None:
         # Absorb protection
         if ch.absorbby and rand_number(g, 1, 3) == 3:
             CmdEscape.run(ch)
-        if ch.position == POS_SLEEPING and rand_number(g, 1, 3) == 3:
+        if ch.position == Position.SLEEPING and rand_number(g, 1, 3) == 3:
             CmdWake.run(ch)
 
         # Shopkeep 24-hour Purge

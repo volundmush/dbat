@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from dbat.consts import (
     ITEM_PLANT,
     MATERIAL_STEEL,
-    POS_SITTING,
     TYPE_HIT,
     TYPE_SLASH,
     VAL_ALL_MATERIAL,
@@ -27,6 +26,7 @@ from dbat.consts import (
     ExtraFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     WearFlag,
@@ -223,7 +223,7 @@ def to_lift(g: GameWorld, att: Character, weight: int = 1) -> Object:
     obj = _obj(g, 70)
     obj.weight = weight
     obj_to_room(g, obj, att.in_room)
-    att.position = POS_SITTING
+    att.position = Position.SITTING
     return obj
 
 
@@ -376,7 +376,7 @@ def at_duel_table(g: GameWorld, att: Character, cards: int) -> Object:
     obj_to_room(g, seat, att.in_room)
     att.sits = seat
     seat.sitting = att
-    att.position = POS_SITTING
+    att.position = Position.SITTING
     table = _obj(g, 70)
     renumber(g, table, obj_vnum(600))
     table.name = "table"

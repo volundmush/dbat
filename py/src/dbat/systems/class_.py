@@ -4,7 +4,6 @@ loading a player uses, and which objects a class can wear."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
     BONUS_AGILE,
     BONUS_BMEMORY,
     BONUS_BRAWNY,
@@ -22,6 +21,7 @@ from dbat.consts import (
     LVL_EPICSTART,
     SKILL_LANG_COMMON,
     THIRST,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     PlayerFlag,
@@ -479,7 +479,7 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
     if ch.level < LVL_EPICSTART:
         ch.feat_points = ch.feat_points + add_gen_feats
 
-    if ch.admlevel >= ADMLVL_IMMORT:
+    if ch.admlevel >= AdminLevel.IMMORTAL:
         for i in range(3):
             ch.set_condition(i, -1)
         set_flag(ch, PrefFlag.HOLYLIGHT, True)

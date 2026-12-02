@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import CON_PLAYING, NUM_WEARS, POS_STANDING, Direction
+from dbat.consts import CON_PLAYING, NUM_WEARS, Direction
 from dbat.entities import Character, Object
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
@@ -147,8 +147,6 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
 def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
 
     name = ch.display_name()
-    if ch.position < 0 or ch.position > POS_STANDING:
-        a.problem("{}: position {:d} doesn't exist", name, ch.position)
     if ch.gold < 0:
         a.problem("{}: has negative gold", name)
     if ch.bank_gold < 0:

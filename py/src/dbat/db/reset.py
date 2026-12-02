@@ -6,7 +6,6 @@ rooms after them. (zone_update(), which queues zones as they age, comes with the
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_GOD,
     BLOCK_NORMAL_RESET,
     LOG_CMP,
     LOG_NRM,
@@ -14,6 +13,7 @@ from dbat.consts import (
     PASSES_PER_SEC,
     PERFORM_NORMAL_RESET,
     RESET_GAUNTLET,
+    AdminLevel,
 )
 from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.character_utils import find_zone
@@ -72,11 +72,11 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
 
 
 def log_zone_error(g: GameWorld, zone: Zone, cmd: reset_com, message: str) -> None:
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: zone file: {}", message)
+    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     mudlog(
         g,
         LOG_NRM,
-        ADMLVL_GOD,
+        AdminLevel.GOD,
         True,
         "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
         cmd.command,
@@ -99,7 +99,7 @@ def attach(g: GameWorld, owner: Character | Object | Room, vnum: int) -> None:
 def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
     """For zone_update() and the random triggers: whether the zone is free of players (an immortal with nohassle on
     doesn't count; one with it off counts as present, added for testing zone reset triggers - Welcor)."""
-    from dbat.consts import ADMLVL_IMMORT, CON_PLAYING, PrefFlag
+    from dbat.consts import CON_PLAYING, PrefFlag
 
     for i in g.each_connection():
         if i.connected != CON_PLAYING:
@@ -113,7 +113,7 @@ def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
             continue
         if ch.is_npc():
             continue  # immortal switched into a mob
-        if ch.admlevel >= ADMLVL_IMMORT and has_flag(ch, PrefFlag.NOHASSLE):
+        if ch.admlevel >= AdminLevel.IMMORTAL and has_flag(ch, PrefFlag.NOHASSLE):
             continue
         return False
     return True
@@ -146,5 +146,5 @@ def zone_update(g: GameWorld) -> None:
         if zone.reset_mode == 2 or is_empty(g, zone):
             del g.reset_q[n]
             zone.reset()
-            mudlog(g, LOG_CMP, ADMLVL_GOD, False, "Auto zone reset: {} (Zone {:d})", zone.name, zone.number)
+            mudlog(g, LOG_CMP, AdminLevel.GOD, False, "Auto zone reset: {} (Zone {:d})", zone.name, zone.number)
             break

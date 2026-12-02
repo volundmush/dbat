@@ -9,10 +9,10 @@ from collections.abc import Callable
 from enum import IntEnum
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
     NUM_WEARS,
     SCRIPT_ERROR_CODE,
     TRIG_NEW,
+    AdminLevel,
     AffFlag,
     Direction,
     ExtraFlag,
@@ -193,9 +193,9 @@ def is_valid_target(g: GameWorld, ch: Character, gods: Gods) -> bool:
         return False  # on the way out of the game, such as someone who has just quit
     if ch.is_npc():
         return True  # all npcs are allowed as targets
-    if ch.admlevel < ADMLVL_IMMORT:
+    if ch.admlevel < AdminLevel.IMMORTAL:
         return True  # as well as all mortals
-    if gods == Gods.refuse and ch.admlevel >= 2 and not has_flag(ch, PrefFlag.TEST):
+    if gods == Gods.refuse and ch.admlevel >= AdminLevel.BUILDER and not has_flag(ch, PrefFlag.TEST):
         return False  # LVL_GOD has the advance command. Can't allow them to be forced.
     return not has_flag(ch, PrefFlag.NOHASSLE) or has_flag(ch, PrefFlag.TEST)
 
@@ -225,9 +225,9 @@ def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
     """Whether t has the text it needs; if not, that's logged as a 'what' trigger with none."""
     if t.arglist:
         return True
-    from dbat.consts import ADMLVL_BUILDER, LOG_NRM
+    from dbat.consts import LOG_NRM
 
-    mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum())
+    mudlog(g, LOG_NRM, AdminLevel.BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum())
     return False
 
 

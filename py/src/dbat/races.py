@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, ClassVar, NamedTuple, cast
 
-from dbat.consts import SEX_NEUTRAL, PlayerFlag
+from dbat.consts import PlayerFlag, Sex, Size
 
 if TYPE_CHECKING:
     from dbat.entities import Character
@@ -63,7 +63,7 @@ class Race:
     can_transform: ClassVar[bool] = False
     can_revert: ClassVar[bool] = False
     noisy_transformations: ClassVar[bool] = True
-    size: ClassVar[int]
+    size: ClassVar[Size]
     # Taken from the SRD under OGL, in metric: heights (cm) by sex; 2d(height_die) added; weights (kg) by sex; the
     # added height * weight_factor / 100 added to the weight
     heights: ClassVar[tuple[int, int, int]] = (141, 147, 135)
@@ -143,7 +143,7 @@ class Race:
     def __repr__(self) -> str:
         return f"Race.{self.key.upper()}"
 
-    def allows_sex(self, sex: int) -> bool:
+    def allows_sex(self, sex: Sex) -> bool:
         return True
 
     def soft_caps(self, ch: Character) -> tuple[int, ...]:
@@ -203,7 +203,7 @@ class Human(Race):
     pc_name, lower_name, abbrev = "Human", "human", "Hum"
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 4
 
@@ -265,7 +265,7 @@ class Saiyan(Race):
     pc_name, lower_name, abbrev = "Saiyan", "saiyan", "Sai"
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (140, 147, 135), 26, (46, 54, 39), 89
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
@@ -363,7 +363,7 @@ class Icer(Race):
     mimicable = False
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (100, 111, 95), 10, (17, 18, 16), 18
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 4
@@ -426,7 +426,7 @@ class Konatsu(Race):
     pc_name, lower_name, abbrev = "Konatsu", "konatsu", "Kon"
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (121, 124, 109), 20, (52, 59, 45), 125
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
@@ -481,13 +481,13 @@ class Namekian(Race):
     mimicable = False
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (137, 140, 135), 20, (40, 45, 36), 89
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 4
 
-    def allows_sex(self, sex: int) -> bool:
-        return sex == SEX_NEUTRAL
+    def allows_sex(self, sex: Sex) -> bool:
+        return sex == Sex.NEUTRAL
 
     def trans_table(self, ch: Character) -> list[transform_bonus]:
         return _table("namekian_trans_bonus")
@@ -547,7 +547,7 @@ class Mutant(Race):
     pc_name, lower_name, abbrev = "Mutant", "mutant", "Mut"
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (141, 150, 140), 10, (46, 54, 39), 89
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
@@ -599,7 +599,7 @@ class Mutant(Race):
 class Kanassan(Race):
     id, key, name = 6, "kanassan", "Kanassan"
     pc_name, lower_name, abbrev = "Kanassan", "kanassan", "Kan"
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (135, 135, 135), 15, (37, 39, 36), 63
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
@@ -612,7 +612,7 @@ class Halfbreed(Race):
     pc_name, lower_name, abbrev = "Halfbreed", "halfbreed", "H-B"
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     heights, height_die, weights, weight_factor = (141, 147, 135), 30, (59, 68, 50), 125
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
@@ -648,7 +648,7 @@ class BioAndroid(Race):
     pc_name, lower_name, abbrev = "Bioandroid", "bioandroid", "Bio"
     mimicable = False
     can_transform = True
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 4
 
@@ -703,7 +703,7 @@ class Android(Race):
     pc_name, lower_name, abbrev = "Android", "android", "And"
     can_transform = True
     noisy_transformations = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 6
 
@@ -750,7 +750,7 @@ class Demon(Race):
     id, key, name = 10, "demon", "Demon"
     pc_name, lower_name, abbrev = "Demon", "demon", "Dem"
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
     def soft_caps(self, ch: Character) -> tuple[int, ...]:
@@ -762,7 +762,7 @@ class Majin(Race):
     pc_name, lower_name, abbrev = "Majin", "majin", "Maj"
     mimicable = False
     can_transform = True
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
@@ -821,7 +821,7 @@ class Kai(Race):
     pc_name, lower_name, abbrev = "Kai", "kai", "Kai"
     can_transform = True
     can_revert = True
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
@@ -873,7 +873,7 @@ class Truffle(Race):
     id, key, name = 13, "truffle", "Truffle"
     pc_name, lower_name, abbrev = "Truffle", "truffle", "Tru"
     can_transform = True
-    size = 3
+    size = Size.SMALL
     heights, height_die, weights, weight_factor = (40, 50, 45), 16, (16, 24, 9), 8
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
@@ -911,7 +911,7 @@ class Hoshijin(Race):
     id, key, name = 14, "hoshijin", "Hoshijin"
     pc_name, lower_name, abbrev = "Hoshijin", "hoshijin", "Hos"
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
 
@@ -920,7 +920,7 @@ class Animal(Race):
     pc_name, lower_name, abbrev = "animal", "animal", "Ict"
     playable = False
     mimicable = False
-    size = 0
+    size = Size.FINE
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
 
@@ -929,7 +929,7 @@ class Saiba(Race):
     pc_name, lower_name, abbrev = "Saiba", "saiba", "Sab"
     playable = False
     mimicable = False
-    size = 5
+    size = Size.LARGE
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
 
@@ -938,7 +938,7 @@ class Serpent(Race):
     pc_name, lower_name, abbrev = "Serpent", "serpent", "Ser"
     playable = False
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
 
@@ -947,7 +947,7 @@ class Ogre(Race):
     pc_name, lower_name, abbrev = "Ogre", "ogre", "Trl"
     playable = False
     mimicable = False
-    size = 5
+    size = Size.LARGE
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
 
@@ -956,7 +956,7 @@ class Yardratian(Race):
     pc_name, lower_name, abbrev = "Yardratian", "yardratian", "Dra"
     playable = False
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
 
@@ -964,7 +964,7 @@ class Arlian(Race):
     id, key, name = 20, "arlian", "Arlian"
     pc_name, lower_name, abbrev = "Arlian", "arlian", "Arl"
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
 
@@ -973,7 +973,7 @@ class Dragon(Race):
     pc_name, lower_name, abbrev = "Dragon", "dragon", "Mnd"
     playable = False
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1)
 
 
@@ -982,7 +982,7 @@ class Mechanical(Race):
     pc_name, lower_name, abbrev = "mechanical", "mechanical", "Mec"
     playable = False
     mimicable = False
-    size = 4
+    size = Size.MEDIUM
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
 
@@ -991,7 +991,7 @@ class Spirit(Race):
     pc_name, lower_name, abbrev = "Spirit", "spirit", "Spi"
     playable = False
     mimicable = False
-    size = 2
+    size = Size.TINY
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
 
 

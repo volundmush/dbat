@@ -9,28 +9,7 @@ from dbat.consts.adminflags import (
     AdminFlag as AdminFlag,
 )
 from dbat.consts.admlevel import (
-    ADMLVL_BUILDER as ADMLVL_BUILDER,
-)
-from dbat.consts.admlevel import (
-    ADMLVL_GOD as ADMLVL_GOD,
-)
-from dbat.consts.admlevel import (
-    ADMLVL_GRGOD as ADMLVL_GRGOD,
-)
-from dbat.consts.admlevel import (
-    ADMLVL_IMMORT as ADMLVL_IMMORT,
-)
-from dbat.consts.admlevel import (
-    ADMLVL_IMPL as ADMLVL_IMPL,
-)
-from dbat.consts.admlevel import (
-    ADMLVL_NONE as ADMLVL_NONE,
-)
-from dbat.consts.admlevel import (
-    ADMLVL_VICE as ADMLVL_VICE,
-)
-from dbat.consts.admlevel import (
-    admin_level_names as admin_level_names,
+    AdminLevel as AdminLevel,
 )
 from dbat.consts.affflags import (
     AffFlag as AffFlag,
@@ -2571,9 +2550,6 @@ from dbat.consts.materials import (
     NUM_MATERIALS as NUM_MATERIALS,
 )
 from dbat.consts.maximums import (
-    ADMLVL_FREEZE as ADMLVL_FREEZE,
-)
-from dbat.consts.maximums import (
     EXDSCR_LENGTH as EXDSCR_LENGTH,
 )
 from dbat.consts.maximums import (
@@ -5052,37 +5028,7 @@ from dbat.consts.playerflags import (
     PlayerFlag as PlayerFlag,
 )
 from dbat.consts.positions import (
-    NUM_POSITIONS as NUM_POSITIONS,
-)
-from dbat.consts.positions import (
-    POS_DEAD as POS_DEAD,
-)
-from dbat.consts.positions import (
-    POS_FIGHTING as POS_FIGHTING,
-)
-from dbat.consts.positions import (
-    POS_INCAP as POS_INCAP,
-)
-from dbat.consts.positions import (
-    POS_MORTALLYW as POS_MORTALLYW,
-)
-from dbat.consts.positions import (
-    POS_RESTING as POS_RESTING,
-)
-from dbat.consts.positions import (
-    POS_SITTING as POS_SITTING,
-)
-from dbat.consts.positions import (
-    POS_SLEEPING as POS_SLEEPING,
-)
-from dbat.consts.positions import (
-    POS_STANDING as POS_STANDING,
-)
-from dbat.consts.positions import (
-    POS_STUNNED as POS_STUNNED,
-)
-from dbat.consts.positions import (
-    position_types as position_types,
+    Position as Position,
 )
 from dbat.consts.prefflags import (
     PrefFlag as PrefFlag,
@@ -5472,19 +5418,7 @@ from dbat.consts.senseis import (
     NUM_CLASSES as NUM_CLASSES,
 )
 from dbat.consts.sex import (
-    NUM_SEX as NUM_SEX,
-)
-from dbat.consts.sex import (
-    SEX_FEMALE as SEX_FEMALE,
-)
-from dbat.consts.sex import (
-    SEX_MALE as SEX_MALE,
-)
-from dbat.consts.sex import (
-    SEX_NEUTRAL as SEX_NEUTRAL,
-)
-from dbat.consts.sex import (
-    genders as genders,
+    Sex as Sex,
 )
 from dbat.consts.shadowdragons import (
     SHADOW_DRAGON1_VNUM as SHADOW_DRAGON1_VNUM,
@@ -5511,40 +5445,7 @@ from dbat.consts.shopflags import (
     ShopFlag as ShopFlag,
 )
 from dbat.consts.sizes import (
-    NUM_SIZES as NUM_SIZES,
-)
-from dbat.consts.sizes import (
-    SIZE_COLOSSAL as SIZE_COLOSSAL,
-)
-from dbat.consts.sizes import (
-    SIZE_DIMINUTIVE as SIZE_DIMINUTIVE,
-)
-from dbat.consts.sizes import (
-    SIZE_FINE as SIZE_FINE,
-)
-from dbat.consts.sizes import (
-    SIZE_GARGANTUAN as SIZE_GARGANTUAN,
-)
-from dbat.consts.sizes import (
-    SIZE_HUGE as SIZE_HUGE,
-)
-from dbat.consts.sizes import (
-    SIZE_LARGE as SIZE_LARGE,
-)
-from dbat.consts.sizes import (
-    SIZE_MEDIUM as SIZE_MEDIUM,
-)
-from dbat.consts.sizes import (
-    SIZE_SMALL as SIZE_SMALL,
-)
-from dbat.consts.sizes import (
-    SIZE_TINY as SIZE_TINY,
-)
-from dbat.consts.sizes import (
-    SIZE_UNDEFINED as SIZE_UNDEFINED,
-)
-from dbat.consts.sizes import (
-    size_names as size_names,
+    Size as Size,
 )
 from dbat.consts.skills import (
     SKILL_FIRST as SKILL_FIRST,

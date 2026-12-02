@@ -18,7 +18,8 @@ buffer reads it, losing its last character as though it were the line end.
 
 from __future__ import annotations
 
-from dbat.consts import MAX_INPUT_LENGTH, MAX_STRING_LENGTH, POS_RESTING, SOCMESS_FILE, SOCMESS_FILE_NEW
+from dbat.consts import MAX_INPUT_LENGTH, MAX_STRING_LENGTH, SOCMESS_FILE, SOCMESS_FILE_NEW, Position
+from dbat.game_enum import member_or
 from dbat.io.load_error import load_error
 from dbat.io.reader import chopped_piece, fgets_piece, fields, text_reader
 from dbat.io.writer import text_writer
@@ -146,7 +147,7 @@ def read_socials(g: GameWorld) -> None:
             raise r.fail(f"more socials than were counted in the file, near '{word}'")
         social = social_messg()
         if new_form:
-            numbers = [0, POS_RESTING, 0, 0]  # hide, min_char_pos, min_pos, min_lvl
+            numbers = [0, Position.RESTING.id, 0, 0]  # hide, min_char_pos, min_pos, min_lvl
             read, sort_as = r.fields(True, numbers)
             if read != 5:
                 raise r.fail(f"format error in the social near '{word}'")
@@ -161,10 +162,10 @@ def read_socials(g: GameWorld) -> None:
             social.command = word
             social.sort_as = word
             hide, min_pos = numbers
-            min_char_pos, min_lvl = POS_RESTING, 0
+            min_char_pos, min_lvl = Position.RESTING.id, 0
         social.hide = hide
-        social.min_char_position = min_char_pos
-        social.min_victim_position = min_pos
+        social.min_char_position = member_or(Position, min_char_pos, Position.RESTING, f"social {social.command}")
+        social.min_victim_position = member_or(Position, min_pos, Position.DEAD, f"social {social.command}")
         social.min_level_char = min_lvl
 
         curr_soc += 1
@@ -183,7 +184,7 @@ def save_socials(g: GameWorld) -> bool:
     for i in range(g.top_of_socialt + 1):
         s = g.soc_mess_list[i]
         out.write(
-            f"~{s.command} {s.sort_as} {s.hide:d} {s.min_char_position:d} {s.min_victim_position:d} "
+            f"~{s.command} {s.sort_as} {s.hide:d} {s.min_char_position.id:d} {s.min_victim_position.id:d} "
             f"{s.min_level_char:d}\n"
         )
         for name in _MESSAGES:

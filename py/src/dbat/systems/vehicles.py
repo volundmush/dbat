@@ -10,9 +10,6 @@ from dbat.consts import (
     ITEM_HATCH,
     ITEM_VEHICLE,
     NUM_WEARS,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_1SEC,
     PULSE_2SEC,
     AffFlag,
@@ -20,6 +17,7 @@ from dbat.consts import (
     Direction,
     ExitFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -852,7 +850,7 @@ def do_drive(g: GameWorld, ch: Character, argument: str) -> None:
             return
         act(g, "@w$n stands up and stops piloting the ship.", True, ch, None, None, act_target(act_to.room))
         ch.send("@wYou stand up from the pilot's seat.\r\n")
-        ch.position = POS_STANDING
+        ch.position = Position.STANDING
         set_flag(ch, PlayerFlag.PILOTING, False)
         return
     if str_eq_nocase(arg3, "ready") and not ch.is_npc():
@@ -879,14 +877,14 @@ def do_drive(g: GameWorld, ch: Character, argument: str) -> None:
                 return
         set_flag(ch, PlayerFlag.PILOTING, True)
         act(g, "@w$n sits down and begins piloting the ship.", True, ch, None, None, act_target(act_to.room))
-        ch.position = POS_SITTING
+        ch.position = Position.SITTING
         ch.send("@wYou take a seat in the pilot's chair.\r\n")
         return
 
     if not has_flag(ch, PlayerFlag.PILOTING):
         ch.send("@wYou need to be seated in the pilot's seat.\r\n[Enter: Pilot ready/unready]\r\n")
         return
-    if ch.position < POS_SLEEPING:
+    if ch.position < Position.SLEEPING:
         ch.send("@wYou can't see anything but stars!\r\n")
         return
     if has_flag(ch, AffFlag.BLIND):

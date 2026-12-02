@@ -12,26 +12,21 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ADMLVL_GRGOD,
-    ADMLVL_NONE,
     ITEM_KEY,
     LOG_NRM,
     NUM_WEARS,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -84,7 +79,7 @@ def _zanzoken_escape(g: GameWorld, ch: Character, vict: Character, msgs: _zanzok
     """An icer (sometimes) or anyone prepared with zanzoken slips away unless ch's own zanzoken is faster, which
     costs both theirs. Returns True if vict got away, having charged ch for trying."""
     if not (((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-             and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING):  # fmt: skip
+             and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING):  # fmt: skip
         return False
     if not has_flag(ch, AffFlag.ZANZOKEN) or ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5):
         ch.reveal_hiding(0)
@@ -223,7 +218,7 @@ def _cannot_grapple(g: GameWorld, ch: Character) -> str:
 
 class CmdGrapple(Command):
     names = (Name("grapple", "grapp"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -331,7 +326,7 @@ _TRIP_ZANZOKEN = _zanzoken_msgs(
 
 class CmdTrip(Command):
     names = ("trip",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -359,7 +354,7 @@ class CmdTrip(Command):
         refusal = ""
         if has_flag(vict, AffFlag.FLYING):
             refusal = "They are flying and are not on their feet!\r\n"
-        elif vict.position == POS_SITTING:
+        elif vict.position == Position.SITTING:
             refusal = "They are not on their feet!\r\n"
         elif has_flag(vict, PlayerFlag.HEALT):
             refusal = "They are inside a healing tank!\r\n"
@@ -406,7 +401,7 @@ class CmdTrip(Command):
         )
         ch.improve_skill(Skill.TRIP, 0)
         ch.lose_stamina(cost, 0)
-        vict.position = POS_SITTING
+        vict.position = Position.SITTING
         ch.wait = PULSE_4SEC
         if ch.fighting is None:
             set_fighting(g, ch, vict)
@@ -441,7 +436,7 @@ class CmdRip(Command):
         if ch.current_stamina() < ch.maximum_stamina() // 20:
             ch.send("You are too tired to manage to grab their tail!\r\n")
             return
-        if ch.position <= POS_SLEEPING:  # reaching over in their sleep; quirk: costs stamina by their max ki
+        if ch.position <= Position.SLEEPING:  # reaching over in their sleep; quirk: costs stamina by their max ki
             ch.lose_stamina(ch.maximum_ki() // 20, 0)
             ch.reveal_hiding(0)
             act_triple(
@@ -504,7 +499,7 @@ class CmdRip(Command):
 
 class CmdDrag(Command):
     names = (Name("drag", "dra"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -546,7 +541,7 @@ class CmdDrag(Command):
             ch.send(refusal)
             return
         ch.reveal_hiding(0)
-        if vict.position != POS_SLEEPING:
+        if vict.position != Position.SLEEPING:
             act_triple(
                 g,
                 act_msgs(
@@ -600,7 +595,7 @@ class CmdDrag(Command):
 
 class CmdStop(Command):
     names = (Name("stop", "sto"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -649,7 +644,7 @@ def _struggle(
         hurt(g, 0, 0, ch, holder, None, int(ch.effective_maximum_power_level() * 0.025), 0)
         # the blow can end the hold itself, knocking out or killing the holder; it used to crash here then
         still = holder_now()
-        if still is not None and still.position == POS_SLEEPING:
+        if still is not None and still.position == Position.SLEEPING:
             _tell_of_hold(g, _BROKE_LOOSE, still, ch)
             release(still)
     ch.wait = PULSE_2SEC
@@ -664,7 +659,7 @@ def _fight_back(g: GameWorld, ch: Character, holder: Character) -> None:
 
 class CmdEscape(Command):
     names = (Name("escape", "esca"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -756,7 +751,7 @@ def _stop_blocking(g: GameWorld, ch: Character, blocked: Character) -> None:
 
 class CmdBlock(Command):
     names = ("block",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -843,7 +838,7 @@ def _caught_stealing(g: GameWorld, ch: Character, vict: Character, stands: bool)
     ch.wait = PULSE_3SEC
     if vict.is_npc():
         if stands:
-            vict.position = POS_STANDING
+            vict.position = Position.STANDING
         set_fighting(g, vict, ch)
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 2)
     vict.improve_skill(Skill.SPOT, 1)
@@ -856,7 +851,7 @@ def _theft_logged(g: GameWorld, ch: Character, vict: Character, what: str) -> No
     mudlog(
         g,
         LOG_NRM,
-        max(ADMLVL_GRGOD, ch.invis_level),
+        max(AdminLevel.GREATER_GOD, ch.invis_level),
         True,
         "THEFT: {} has stolen {}@n from {}",
         ch.display_name(),
@@ -919,7 +914,7 @@ def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: in
         act(g, "$E isn't wearing that item.", False, ch, None, vict, act_target(act_to.actor))
         return
     obj = nn(vict.worn[eq_pos])
-    if vict.position > POS_SLEEPING:
+    if vict.position > Position.SLEEPING:
         ch.send("Steal worn equipment from them while they are awake? That's a stupid idea...\r\n")
         return
     why = _cannot_take(g, ch, vict, obj, True)
@@ -928,7 +923,7 @@ def _steal_worn(g: GameWorld, ch: Character, vict: Character, arg: str, prob: in
         return
     if prob <= perc:
         ch.reveal_hiding(0)
-        vict.position = POS_SITTING
+        vict.position = Position.SITTING
         act_triple(
             g,
             act_msgs(
@@ -993,7 +988,7 @@ def _steal_carried(g: GameWorld, ch: Character, vict: Character, obj: Object, pr
 
 class CmdSteal(Command):
     names = (Name("steal", "ste"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     min_level = 1
 
     def execute(self) -> None:
@@ -1025,7 +1020,7 @@ class CmdSteal(Command):
         refusal = ""
         if ch.total_level() <= 8:
             refusal = "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and better than you. Awww...\r\n"
-        elif has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
+        elif has_flag(vict, MobFlag.NOKILL) and ch.admlevel == AdminLevel.MORTAL:
             refusal = "That isn't such a good idea...\r\n"
         elif ch.current_stamina() < ch.maximum_stamina() // 40 + ch.carry_weight:
             refusal = "You do not have enough stamina.\r\n"
@@ -1040,17 +1035,17 @@ class CmdSteal(Command):
             perc = rand_number(g, vict.aff_abils.intel, vict.aff_abils.intel + 10)
             if vict.is_npc():
                 perc = int(perc + vict.total_level() * 0.25)
-        if vict.position == POS_SITTING:
+        if vict.position == Position.SITTING:
             perc -= 5
-        if vict.position == POS_RESTING:
+        if vict.position == Position.RESTING:
             perc -= 10
-        if vict.position <= POS_SLEEPING:
+        if vict.position <= Position.SLEEPING:
             perc -= 25
         prob += ch.aff_abils.dex
         perc += rand_number(g, -5, 5)
         prob += rand_number(g, -5, 5)
 
-        awake = vict.position != POS_SLEEPING
+        awake = vict.position != Position.SLEEPING
         if axion_dice(g, 0) > 100 and awake:  # Unlucky!
             ch.reveal_hiding(0)
             act_triple(

@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import AffFlag, Direction, ExtraFlag, WearFlag
+from dbat.consts import AffFlag, Direction, ExtraFlag, Size, WearFlag
 from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
@@ -72,7 +72,7 @@ class ObjectTemplate(Entity, ObjectOwner):
     cost: int = 0
     timer: int = 0
     bitvector: AffFlag = field(default_factory=lambda: AffFlag(0))
-    size: int = 0
+    size: Size = Size.FINE
     affected: list[obj_affected_type] = field(default_factory=lambda: [obj_affected_type() for _ in range(6)])
     name: str = ""
     description: str = ""

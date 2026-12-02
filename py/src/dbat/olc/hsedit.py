@@ -8,8 +8,6 @@ from __future__ import annotations
 import copy
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GRGOD,
     CON_HSEDIT,
     HOUSE_NUM_FLAGS,
     HOUSE_PRIVATE,
@@ -19,6 +17,7 @@ from dbat.consts import (
     MAX_GUESTS,
     MAX_HOUSES,
     NUM_HOUSE_TYPES,
+    AdminLevel,
     Direction,
     HouseFlag,
     RoomFlag,
@@ -109,7 +108,9 @@ class house_editor(olc_session):
     def dir_menu(self, g: GameWorld, d: descriptor_data) -> None:
         house = self.house
         ch = nn(d.character)
-        mudlog(g, LOG_CMP, ADMLVL_BUILDER, True, "(LOG) hsedit_dir_menu: house vnum = {:d}", raw_or_none(house.vnum))
+        mudlog(
+            g, LOG_CMP, AdminLevel.BUILDER, True, "(LOG) hsedit_dir_menu: house vnum = {:d}", raw_or_none(house.vnum)
+        )
         if house.vnum is None or house.vnum < room_vnum(0) or room_of(g, house.vnum) is None:
             ch.send(
                 "WARNING: You cannot set an atium direction before selecting a valid room vnum\r\n(Press Enter)\r\n"
@@ -177,7 +178,9 @@ class house_editor(olc_session):
                 g.house_control[added].vnum = self.number
             else:
                 nn(d.character).send("MAX House limit reached - Unable to save this house!")
-                mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "HSEDIT: Max houses limit reached - Unable to save OLC data")
+                mudlog(
+                    g, LOG_NRM, AdminLevel.BUILDER, True, "HSEDIT: Max houses limit reached - Unable to save OLC data"
+                )
         if room_of(g, house.vnum) is not None:
             set_flag(room_of(g, house.vnum), RoomFlag.HOUSE, True)
         if room_of(g, house.atrium) is not None:
@@ -186,7 +189,7 @@ class house_editor(olc_session):
     def delete_house(self, g: GameWorld, d: descriptor_data) -> None:
         found = find_house(g, self.house.vnum)
         if found is None:
-            mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: hsedit: Invalid house vnum in hedit_delete_house\r\n")
+            mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: hsedit: Invalid house vnum in hedit_delete_house\r\n")
             leave_olc(g, d)
             return
         i = found
@@ -283,11 +286,11 @@ class house_editor(olc_session):
         ch = nn(d.character)
         house = self.house
         a = self.asking
-        mudlog(g, LOG_CMP, ADMLVL_BUILDER, False, "(LOG) hsedit_parse: OLC mode {:d}", a)
+        mudlog(g, LOG_CMP, AdminLevel.BUILDER, False, "(LOG) hsedit_parse: OLC mode {:d}", a)
         if a == _CONFIRM_SAVE:
             if answer in ("y", "Y"):
                 self.save(g, d)
-                mudlog(g, LOG_CMP, ADMLVL_BUILDER, True, "OLC: {} edits house {:d}", ch.display_name(), self.number)
+                mudlog(g, LOG_CMP, AdminLevel.BUILDER, True, "OLC: {} edits house {:d}", ch.display_name(), self.number)
                 if g.config_info.operation.auto_save_olc:
                     House_save_control(g)
                     write_to_output(g, d, "House saved to disk.\r\n")
@@ -315,7 +318,7 @@ class house_editor(olc_session):
                     mudlog(
                         g,
                         LOG_NRM,
-                        ADMLVL_GRGOD if answer == "2" else ADMLVL_BUILDER,
+                        AdminLevel.GREATER_GOD if answer == "2" else AdminLevel.BUILDER,
                         True,
                         "SYSERR: Invalid house VNUM in hsedit",
                     )
@@ -449,11 +452,11 @@ def start_house_editor(g: GameWorld, d: descriptor_data, editor: house_editor, n
     elif g.num_of_houses >= MAX_HOUSES:
         # quirk: the session is left behind, though the builder isn't editing
         ch.send("MAX houses limit reached ({:d}) - Unable to create more.\r\n", MAX_HOUSES)
-        mudlog(g, LOG_NRM, ADMLVL_BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
+        mudlog(g, LOG_NRM, AdminLevel.BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
         return
     else:
         editor.house = house_control_rec(vnum=editor.number, exit_num=-1, built_on=game_now(g), mode=HOUSE_PRIVATE)
     editor.menu(g, d)
     begin_editing(g, d, CON_HSEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_BUILDER, True, "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_CMP, AdminLevel.BUILDER, True, "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

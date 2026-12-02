@@ -10,7 +10,6 @@ import dataclasses
 import os
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
     HCONTROL_FILE,
     HOUSE_CLAN,
     HOUSE_PRIVATE,
@@ -20,6 +19,7 @@ from dbat.consts import (
     MAX_GUESTS,
     MAX_HOUSES,
     AdminFlag,
+    AdminLevel,
     Direction,
     ExtraFlag,
     RoomFlag,
@@ -398,7 +398,7 @@ def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     if i is None:
         ch.send("Unknown house.\r\n")
         return
-    mudlog(g, LOG_NRM, max(ADMLVL_IMMORT, ch.invis_level), True, "Payment for house {} collected by {}.",
+    mudlog(g, LOG_NRM, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
            arg, ch.display_name())  # fmt: skip
     g.house_control[i].last_payment = game_now(g)
     House_save_control(g)

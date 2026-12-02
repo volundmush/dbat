@@ -14,8 +14,6 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.objects import CmdWear
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_NONE,
     APPLY_FEAT,
     APPLY_LIFEMAX,
     APPLY_REGEN,
@@ -31,10 +29,6 @@ from dbat.consts import (
     MATERIAL_PAPER,
     MAX_OBJ_AFFECT,
     NUM_WEARS,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_5SEC,
@@ -45,15 +39,16 @@ from dbat.consts import (
     VAL_WEAPON_DAMSIZE,
     WEAR_HEAD,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     act_to,
     apply_types,
-    size_names,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -383,7 +378,7 @@ _FORMS = (
 class CmdCreate(Command):
     names = (Name("create", "crea"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -416,7 +411,7 @@ class CmdCreate(Command):
 class CmdRecharge(Command):
     names = (Name("recharge", "rechar"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -459,7 +454,7 @@ class CmdRecharge(Command):
 
 class CmdRepair(Command):
     names = (Name("repair", "repai"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -585,7 +580,7 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
 
 class CmdUpgrade(Command):
     names = (Name("upgrade", "upgrad"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -689,7 +684,7 @@ def _takes_after(g: GameWorld, ch: Character, vict: Character) -> None:
 
 class CmdIngest(Command):
     names = (Name("ingest", "inges"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -714,7 +709,7 @@ class CmdIngest(Command):
             ch.send(why)
             return
         ch.reveal_hiding(0)
-        if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != POS_SLEEPING:
+        if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING:
             act_triple(
                 g,
                 act_msgs(
@@ -786,7 +781,7 @@ class CmdIngest(Command):
 
 class CmdPlant(Command):
     names = (Name("plant", "plan"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -802,15 +797,17 @@ class CmdPlant(Command):
         if vict is ch:
             ch.send("Come on now, that's rather stupid!\r\n")
             return
-        if has_flag(vict, MobFlag.NOKILL) and ch.admlevel == ADMLVL_NONE:
+        if has_flag(vict, MobFlag.NOKILL) and ch.admlevel == AdminLevel.MORTAL:
             ch.send("That isn't such a good idea...\r\n")
             return
 
         roll = roll_skill(g, ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
         fail = rand_number(g, 1, 105)
-        detect = 0 if vict.position < POS_SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
+        detect = 0 if vict.position < Position.SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
         # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
-        if (has_flag(vict, AdminFlag.NOSTEAL) or vict.special_procedure() is shop_keeper) and ch.admlevel < 5:
+        if (
+            has_flag(vict, AdminFlag.NOSTEAL) or vict.special_procedure() is shop_keeper
+        ) and ch.admlevel < AdminLevel.GREATER_GOD:
             roll = -10
 
         obj = self.find_carried(search_target(obj_name), "You don't have that to plant on them.\r\n")
@@ -931,7 +928,7 @@ def _usable_kit(g: GameWorld, ch: Character, vnum: obj_vnum) -> Object | None:
 
 class CmdForgery(Command):
     names = (Name("forgery", "forg"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1064,7 +1061,7 @@ def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
 
 class CmdAppraise(Command):
     names = (Name("appraise", "apprais"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1107,7 +1104,7 @@ class CmdAppraise(Command):
             line = next((line for flag, line in _WEAPON_LEVELS if has_flag(obj, flag)), None)
             if line is not None:
                 ch.send(line)
-        ch.send("Size: {}\r\n", size_names[obj.size])
+        ch.send("Size: {}\r\n", obj.size.label)
         slots = _token_slots(obj)
         if slots:
             ch.send(slots)
@@ -1302,7 +1299,7 @@ class UseBase(Command):
 
 class CmdUse(UseBase):
     names = ("use",)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
     min_level = 1
 
     def use(self, item: Object, rest: str) -> None:
@@ -1314,7 +1311,7 @@ class CmdUse(UseBase):
 
 class CmdSwallow(UseBase):
     names = (Name("swallow", "swall"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def use(self, item: Object, rest: str) -> None:
         ch = self.ch
@@ -1379,7 +1376,7 @@ def _comparable_worth(obj: Object) -> int:
 class CmdCompare(Command):
     names = (Name("compare", "comp"),)
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1411,8 +1408,8 @@ class CmdCompare(Command):
 class CmdBreak(Command):
     names = ("break",)
     priority = 10
-    min_position = POS_STANDING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.STANDING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1506,7 +1503,7 @@ def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
 
 class CmdFix(Command):
     names = ("fix",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

@@ -11,7 +11,7 @@ from functools import cache
 from typing import TYPE_CHECKING
 
 from dbat.commands.base import Command, Entry, Match, all_commands
-from dbat.consts import ADMLVL_NONE
+from dbat.consts import AdminLevel
 
 if TYPE_CHECKING:
     from dbat.entities import Character
@@ -39,7 +39,7 @@ class CommandTable:
         entries.sort(key=lambda e: (-e.command.priority, e.name))
         if social is not None:
             entries += [
-                Entry(s.command, s.sort_as, social, s.min_char_position, s.min_level_char, ADMLVL_NONE, s)
+                Entry(s.command, s.sort_as, social, s.min_char_position, s.min_level_char, AdminLevel.MORTAL, s)
                 for s in socials
             ]
         self.entries: tuple[Entry, ...] = tuple(entries)

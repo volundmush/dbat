@@ -10,10 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     APPLY_FEAT,
     APPLY_SKILL,
     CON_IEDIT,
@@ -80,18 +76,18 @@ from dbat.consts import (
     NUM_LIQ_TYPES,
     NUM_MATERIALS,
     NUM_OBJ_VAL_POSITIONS,
-    NUM_SIZES,
     OBJ_TRIGGER,
-    SIZE_MEDIUM,
     SKILL_TABLE_SIZE,
     SPELLBOOK_SIZE,
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
     VAL_ALL_MAXHEALTH,
     WEAPON_TYPE_UNARMED,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     PlayerFlag,
+    Size,
     WearFlag,
     act_to,
     apply_types,
@@ -100,7 +96,6 @@ from dbat.consts import (
     drinks,
     item_types,
     material_names,
-    size_names,
     weapon_type,
 )
 from dbat.db.boards import create_new_board, locate_board, save_board
@@ -289,7 +284,7 @@ def _perm_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
 
 def _size_menu(g: GameWorld, d: descriptor_data, e: object_editor) -> None:
     clear_screen(g, d)
-    olc_list_columns(g, d, size_names, NUM_SIZES, 1, "", 3)
+    olc_list_columns(g, d, Size.labels(), len(Size), 1, "", 3)
     write_to_output(g, d, "\r\nEnter object size : ")
 
 
@@ -525,7 +520,7 @@ class object_editor(olc_session):
         obj.value[VAL_ALL_HEALTH] = 100
         obj.value[VAL_ALL_MAXHEALTH] = 100
         obj.value[VAL_ALL_MATERIAL] = MATERIAL_STEEL
-        obj.size = SIZE_MEDIUM
+        obj.size = Size.MEDIUM
         self.script.triggers.clear()
         self.changed = False
 
@@ -555,7 +550,7 @@ class object_editor(olc_session):
             (obj.wear_flags.label_list() or "None "), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
             "Set.",  # quirk: always; it once asked whether the extra flags (an array) were there
             obj.level, material_names[obj.value[7]], (obj.bitvector.label_list() or "None "), "Set." if self.script.triggers else "Not Set.",
-            size_names[obj.size]))  # fmt: skip
+            obj.size.label))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def list(self, g: GameWorld, d: descriptor_data, shown: int, show: _list_menu) -> None:
@@ -646,7 +641,7 @@ class object_editor(olc_session):
                 obj.bitvector = obj.bitvector.toggled_bit(n)
             _perm_menu(g, d, self)
         elif a == _SIZE:
-            obj.size = _limit(n - 1, 0, NUM_SIZES - 1)
+            obj.size = nn(Size.by_id(_limit(n - 1, 0, len(Size) - 1)))
             self.done(g, d)
         elif a == _VALUE:
             if self.value_number == 2:
@@ -710,7 +705,7 @@ class object_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, ch.invis_level),
+                max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits obj {:d}",
                 ch.display_name(),
@@ -766,7 +761,7 @@ class object_editor(olc_session):
         if proto_vnum is not None:
             live.scripts.assign_from_prototype(nn(obj_proto_of(g, proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
-        mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
+        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
@@ -943,7 +938,7 @@ class object_editor(olc_session):
             self.apply_list(g, d)
         else:
             # deny builders another of an apply already there
-            if nn(d.character).admlevel < ADMLVL_GRGOD and any(a.location == n for a in applies):
+            if nn(d.character).admlevel < AdminLevel.GREATER_GOD and any(a.location == n for a in applies):
                 write_to_output(g, d, "Object already has that apply.")
                 return
             applies[self.slot].location = n
@@ -1019,7 +1014,11 @@ class object_editor(olc_session):
             return
         # deny builders another of a spell already there (quirk: by their level, not their admin level)
         book = self.obj.spellbook()
-        if nn(d.character).total_level() < ADMLVL_IMPL and book is not None and any(s.spellname == n for s in book):
+        if (
+            nn(d.character).total_level() < AdminLevel.IMPLEMENTOR
+            and book is not None
+            and any(s.spellname == n for s in book)
+        ):
             write_to_output(g, d, "Object already has that spell.")
             return
         book = self.obj.make_spellbook()
@@ -1054,7 +1053,7 @@ def start_object_editor(g: GameWorld, d: descriptor_data, editor: object_editor,
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_OEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 

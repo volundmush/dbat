@@ -14,7 +14,6 @@ from dbat.commands.misc.techniques import ash_burn
 from dbat.commands.movement import carry_drop
 from dbat.commands.other.scouter import check_eq
 from dbat.consts import (
-    ADMLVL_GOD,
     BONUS_AGILE,
     BONUS_BRAWNY,
     BONUS_CLUMSY,
@@ -32,17 +31,17 @@ from dbat.consts import (
     BONUS_STURDY,
     BONUS_WIMP,
     LOG_NRM,
-    POS_SITTING,
-    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
     PULSE_5SEC,
     PULSE_6SEC,
     PULSE_7SEC,
+    AdminLevel,
     AffFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -219,7 +218,7 @@ def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
 class CmdTrain(Command):
     names = ("train",)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -346,7 +345,7 @@ class CmdTrain(Command):
 
 class CmdPotential(Command):
     names = (Name("potential", "poten"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -591,7 +590,7 @@ def _fit_to_exercise(g: GameWorld, ch: Character, cost: int, limb: int, what: st
 
 class CmdSitup(Command):
     names = ("situp",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -636,7 +635,7 @@ class CmdSitup(Command):
 
 class CmdPushup(Command):
     names = (Name("pushup", "pushu"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -754,7 +753,7 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
 class CmdMeditate(Command):
     names = (Name("meditate", "medita"),)
     priority = 10
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -784,7 +783,7 @@ class CmdMeditate(Command):
         if ch.fighting:
             ch.send("You are fighting you moron!\r\n")
             return
-        if ch.position != POS_SITTING:
+        if ch.position != Position.SITTING:
             ch.send("You need to be sitting to meditate.\r\n")
             return
 
@@ -1149,7 +1148,7 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
         ch.ping = ch.ping - 1
         if has_flag(ch, PlayerFlag.PILOTING) and ch.ping == 0:
             ch.send("Your radar is ready to calculate the direction of another destination.\r\n")
-    if ch.admlevel < 1 and g.TOPCOUNTDOWN <= 0 and ch.total_level() > 0:
+    if ch.admlevel < AdminLevel.IMMORTAL and g.TOPCOUNTDOWN <= 0 and ch.total_level() > 0:
         topWrite(g, ch)
     if has_flag(ch, PlayerFlag.SELFD) and not has_flag(ch, PlayerFlag.SELFD2):
         if rand_number(g, 4, 100) < ch.skill(Skill.SELF_DESTRUCT):
@@ -1178,7 +1177,7 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
         mudlog(
             g,
             LOG_NRM,
-            ADMLVL_GOD,
+            AdminLevel.GOD,
             True,
             "OVERFLOW: {} has caused an overflow, check for illegal activity.",
             ch.display_name(),
@@ -1221,7 +1220,7 @@ def base_update(g: GameWorld) -> None:
 class CmdTeach(Command):
     names = (Name("teach", "teac"),)
     priority = 20
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         do_teach(self.g, self.ch, self.args)

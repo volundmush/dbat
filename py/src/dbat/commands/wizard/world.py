@@ -8,24 +8,18 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_VICE,
     CON_CLOSE,
     CON_DISCONNECT,
     CON_PLAYING,
     LOG_BRF,
     LOG_NRM,
     NUM_WEARS,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     ZoneFlag,
     act_to,
@@ -119,16 +113,16 @@ def find_target_room(g: GameWorld, ch: Character, rawroomstr: str) -> room_vnum 
             return None
 
     # a location has been found -- if you're >= GRGOD, no restrictions.
-    if ch.admlevel >= ADMLVL_VICE:
+    if ch.admlevel >= AdminLevel.VICE_ADMIN:
         return location
     rm = room_of(g, location)
     assert rm is not None
     zone = rm.zone
     assert zone is not None
-    if not can_edit_zone(g, ch, zone) and ch.admlevel < ADMLVL_GOD and ZoneFlag.QUEST in zone.zone_flags:
+    if not can_edit_zone(g, ch, zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
         ch.send("This target is in a quest zone.\r\n")
         return None
-    if ch.admlevel < ADMLVL_VICE and ZoneFlag.NOIMMORT in zone.zone_flags:
+    if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
         ch.send("This target is in a zone closed to all.\r\n")
         return None
     if has_flag(room_of(g, location), RoomFlag.GODROOM):
@@ -160,15 +154,15 @@ def _stop_snooping(g: GameWorld, ch: Character) -> None:
 
 class CmdTranso(Command):
     names = (Name("transo", "trans"),)
-    min_position = POS_STANDING
-    min_admin = ADMLVL_GRGOD
+    min_position = Position.STANDING
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
-        if not ch.is_npc() and ch.admlevel < 1:
+        if not ch.is_npc() and ch.admlevel < AdminLevel.IMMORTAL:
             ch.send("Huh!?")
             return
         if not arg or not arg2:
@@ -204,12 +198,12 @@ class CmdTranso(Command):
 class CmdRecall(Command):
     names = (Name("recall", "reca"),)
     priority = 10
-    min_position = POS_STANDING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.STANDING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if ch.admlevel < 1:
+        if ch.admlevel < AdminLevel.IMMORTAL:
             ch.send("You are not an immortal!\r\n")
             return
         ch.send("You disappear in a burst of light!\r\n")
@@ -225,7 +219,7 @@ class CmdRecall(Command):
 class CmdAt(Command):
     names = ("at",)
     priority = 10
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -254,8 +248,8 @@ class CmdAt(Command):
 class CmdGoto(Command):
     names = (Name("goto", "go"),)
     priority = 10
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -292,8 +286,8 @@ class CmdGoto(Command):
 
 class CmdTransfer(Command):
     names = ("transfer",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -335,7 +329,7 @@ class CmdTransfer(Command):
 class CmdTeleport(Command):
     names = (Name("teleport", "tele"),)
     priority = 10
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -389,7 +383,7 @@ def snoop_check(ch: Character | None) -> None:
 
 class CmdSnoop(Command):
     names = ("snoop",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -430,7 +424,7 @@ class CmdSnoop(Command):
 
 class CmdSwitch(Command):
     names = ("switch",)
-    min_admin = ADMLVL_VICE
+    min_admin = AdminLevel.VICE_ADMIN
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -453,7 +447,7 @@ class CmdSwitch(Command):
             refusal = "You can't do that, the body is already in use!\r\n"
         elif not victim.is_npc() and not has_flag(ch, AdminFlag.SWITCHMORTAL):
             refusal = "You aren't holy enough to use a mortal's body.\r\n"
-        elif ch.admlevel < ADMLVL_VICE and has_flag(room_of(g, victim.in_room), RoomFlag.GODROOM):
+        elif ch.admlevel < AdminLevel.VICE_ADMIN and has_flag(room_of(g, victim.in_room), RoomFlag.GODROOM):
             refusal = "You are not godly enough to use that room!\r\n"
         if refusal:
             ch.send(refusal)
@@ -489,7 +483,7 @@ class CmdReturn(Command):
 
 class CmdLoad(Command):
     names = ("load",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -536,7 +530,7 @@ class CmdLoad(Command):
         for _ in range(n):
             obj = nn(read_object(g, ovnum))
             obj.add_unique_id()
-            if ch.admlevel > 0:
+            if ch.admlevel >= AdminLevel.IMMORTAL:
                 send_to_imm(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
                 log_imm_action(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
             if g.config_info.play.load_into_inventory:
@@ -553,7 +547,7 @@ class CmdPurge(Command):
     """clean a room of all mobiles and objects"""
 
     names = ("purge",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -603,7 +597,7 @@ class CmdPurge(Command):
                 mudlog(
                     g,
                     LOG_BRF,
-                    max(ADMLVL_GOD, ch.invis_level),
+                    max(AdminLevel.GOD, ch.invis_level),
                     True,
                     "(GC) {} has purged {}.",
                     ch.display_name(),
@@ -631,15 +625,15 @@ class CmdPurge(Command):
 
 class CmdForce(Command):
     names = ("force",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         arg, rest = take_word(argument)
         to_force = skip_spaces(rest)
         forced = str_format("$n has forced you to '{}'.", to_force)
-        log_level = max(ADMLVL_GOD, ch.invis_level)
+        log_level = max(AdminLevel.GOD, ch.invis_level)
 
         if not arg or not to_force:
             ch.send("Whom do you wish to force do what?\r\n")
@@ -689,14 +683,14 @@ class CmdForce(Command):
 
 class CmdZreset(Command):
     names = ("zreset",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         arg, _ = take_arg(argument)
 
         if arg[:1] == "*":
-            if ch.admlevel < ADMLVL_VICE:
+            if ch.admlevel < AdminLevel.VICE_ADMIN:
                 ch.send("You do not have permission to reset the entire world.\r\n")
                 return
             for place, zone in enumerate(
@@ -708,7 +702,7 @@ class CmdZreset(Command):
             mudlog(
                 g,
                 LOG_NRM,
-                max(ADMLVL_GRGOD, ch.invis_level),
+                max(AdminLevel.GREATER_GOD, ch.invis_level),
                 True,
                 "(GC) {} reset all MUD zones.",
                 ch.display_name(),
@@ -717,7 +711,7 @@ class CmdZreset(Command):
             return
 
         zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else find_zone(g, zone_vnum(parse_int(arg)))
-        if zone is None or (not can_edit_zone(g, ch, zone) and ch.admlevel <= ADMLVL_IMMORT):
+        if zone is None or (not can_edit_zone(g, ch, zone) and ch.admlevel <= AdminLevel.IMMORTAL):
             ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
         zone.reset()
@@ -725,7 +719,7 @@ class CmdZreset(Command):
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_GRGOD, ch.invis_level),
+            max(AdminLevel.GREATER_GOD, ch.invis_level),
             True,
             "(GC) {} reset zone {:d} ({})",
             ch.display_name(),
@@ -737,7 +731,7 @@ class CmdZreset(Command):
 
 class CmdPeace(Command):
     names = (Name("peace", "pea"),)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -746,9 +740,9 @@ class CmdPeace(Command):
             if vict.admlevel > ch.admlevel:
                 continue
             stop_fighting(g, vict)
-            vict.position = POS_SITTING
+            vict.position = Position.SITTING
         stop_fighting(g, ch)
-        ch.position = POS_STANDING
+        ch.position = Position.STANDING
 
 
 class CmdRaise(Command):
@@ -758,7 +752,7 @@ class CmdRaise(Command):
         g, ch, argument = self.g, self.ch, self.args
         name, _ = take_arg(argument)
 
-        if ch.admlevel < ADMLVL_BUILDER and not ch.is_npc():
+        if ch.admlevel < AdminLevel.BUILDER and not ch.is_npc():
             return
         vict = self.find_player(search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
         if self.reject(vict):
@@ -770,7 +764,7 @@ class CmdRaise(Command):
             ch.send("But they aren't even dead!\r\n")
             return
 
-        vict.resurrect(1 if ch.admlevel > 0 else 0)
+        vict.resurrect(1 if ch.admlevel >= AdminLevel.IMMORTAL else 0)
         ch.send("@wYou return {} from the @Bspirit@w world, to the world of the living!@n\r\n", vict.display_name())
         vict.send("@wYour @Bspirit@w has been returned to the world of the living by {}!@n\r\n", ch.display_name())
         send_to_imm(g, str_format("Log: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
@@ -779,7 +773,7 @@ class CmdRaise(Command):
 
 class CmdZpurge(Command):
     names = ("zpurge",)
-    min_admin = ADMLVL_GRGOD
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -803,7 +797,7 @@ class CmdZpurge(Command):
         mudlog(
             g,
             LOG_NRM,
-            max(ADMLVL_GOD, ch.invis_level),
+            max(AdminLevel.GOD, ch.invis_level),
             True,
             "(GC) {} has purged zone {:d}.",
             ch.display_name(),

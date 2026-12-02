@@ -3,7 +3,7 @@ they went), and the rules that depend on the character."""
 
 from __future__ import annotations
 
-from dbat.consts import SEX_FEMALE, SEX_MALE, SEX_NEUTRAL, PlayerFlag
+from dbat.consts import PlayerFlag, Sex
 from dbat.entities import Character
 from dbat.entities.game_world import game_world_create
 from dbat.races import SOFT_CAP_DEMON, SOFT_CAP_FIXED, SOFT_CAP_VARIABLE, Race
@@ -43,8 +43,8 @@ def test_what_players_may_choose() -> None:
         "Animal", "Saiba", "Serpent", "Ogre", "Yardratian", "Dragon", "Mechanical", "Spirit"]  # fmt: skip
     assert [r.name for r in Race.all() if r.mimicable] == [
         "Human", "Saiyan", "Konatsu", "Mutant", "Kanassan", "Halfbreed", "Android", "Kai", "Truffle"]  # fmt: skip
-    assert Race.NAMEK.allows_sex(SEX_NEUTRAL) and not Race.NAMEK.allows_sex(SEX_MALE)
-    assert Race.HUMAN.allows_sex(SEX_FEMALE)
+    assert Race.NAMEK.allows_sex(Sex.NEUTRAL) and not Race.NAMEK.allows_sex(Sex.MALE)
+    assert Race.HUMAN.allows_sex(Sex.FEMALE)
     assert not Sensei.COMMONER.pc_ok and Sensei.ROSHI.pc_ok
     assert Sensei.DABURA.available_for(Race.DEMON) and not Sensei.DABURA.available_for(Race.HUMAN)
     assert Sensei.ROSHI.available_for(Race.HUMAN) and not Sensei.ROSHI.available_for(Race.ANDROID)
@@ -75,7 +75,7 @@ def test_partial_names_in_chargen_and_mimic() -> None:
     first alphabetically)."""
     from dbat.util.match import partial_match
 
-    playable = [r for r in Race.all() if r.playable and r.allows_sex(SEX_MALE)]
+    playable = [r for r in Race.all() if r.playable and r.allows_sex(Sex.MALE)]
     assert partial_match("sai", playable) is Race.SAIYAN
     assert partial_match("ka", playable) is Race.KAI  # Kai before Kanassan
     assert partial_match("kan", playable) is Race.KANASSAN
@@ -85,7 +85,7 @@ def test_partial_names_in_chargen_and_mimic() -> None:
     assert partial_match("ro", senseis) is Sensei.ROSHI
     assert partial_match("dab", senseis) is None  # Dabura teaches only demons
     assert partial_match("com", senseis) is None  # nobody chooses Commoner
-    mimicable = [r for r in Race.all() if r.mimicable and r.allows_sex(SEX_MALE)]
+    mimicable = [r for r in Race.all() if r.mimicable and r.allows_sex(Sex.MALE)]
     assert partial_match("hum", mimicable) is Race.HUMAN and partial_match("ice", mimicable) is None
 
 

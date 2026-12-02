@@ -7,8 +7,6 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    POS_FIGHTING,
-    POS_STANDING,
     SECT_CITY,
     SECT_DESERT,
     SECT_FIELD,
@@ -22,8 +20,10 @@ from dbat.consts import (
     SECT_SPACE,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
+    AdminLevel,
     Direction,
     ExitFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character
@@ -171,7 +171,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
 
 class CmdMap(Command):
     names = ("map",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -317,15 +317,15 @@ _DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "North
 
 class CmdScan(Command):
     names = (Name("scan", "sca"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        from dbat.consts import ADMLVL_IMMORT, POS_SLEEPING, AffFlag, PlayerFlag
+        from dbat.consts import AffFlag, PlayerFlag
         from dbat.entities.room_utils import room_is_dark
         from dbat.util.screen import C_BRI, CCCYN, CCMAG, CCNRM
 
-        if ch.position < POS_SLEEPING:
+        if ch.position < Position.SLEEPING:
             ch.send("You can't see anything but stars!\n\r")
             return
         if not ch.is_awake():
@@ -340,7 +340,11 @@ class CmdScan(Command):
         for way in tuple(Direction)[:10]:  # (not inside and outside)
             if ch.exit(way) is None:
                 continue
-            if room_is_dark(g, ch.in_room) and ch.admlevel < ADMLVL_IMMORT and not has_flag(ch, AffFlag.INFRAVISION):
+            if (
+                room_is_dark(g, ch.in_room)
+                and ch.admlevel < AdminLevel.IMMORTAL
+                and not has_flag(ch, AffFlag.INFRAVISION)
+            ):
                 ch.send("{}: DARK\n\r", _DIRNAMES[way.id])
                 continue
             if not ch.can_go(way):

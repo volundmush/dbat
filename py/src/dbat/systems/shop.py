@@ -55,7 +55,6 @@ from dbat.consts import (
     act_to,
     apply_types,
     item_types,
-    size_names,
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.character_utils import (
@@ -516,7 +515,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
     ch.send("@GItem Min LVL@W: @w{:d}@n\n", displevel)
     colour = "@C" if health >= 100 else "@y" if health >= 50 else "@r" if health >= 1 else "@D"
     ch.send("@GCondition   @W: " + colour + "{:d}{}@n\n", health, "%")
-    ch.send("@GItem Size   @W:@w {}@n\n", size_names[obj.size])
+    ch.send("@GItem Size   @W:@w {}@n\n", obj.size.label)
     ch.send("@GItem Weight @W: @w{}@n\n", add_commas(obj.weight))
     slot1, slot2 = has_flag(obj, ExtraFlag.SLOT1), has_flag(obj, ExtraFlag.SLOT2)
     slot_one, filled = has_flag(obj, ExtraFlag.SLOT_ONE), has_flag(obj, ExtraFlag.SLOTS_FILLED)

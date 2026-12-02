@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """One-off (PYTHON_PORT.md §8.11): moves the code from a family's constants and tables to its GameEnum class.
 
-usage: enums_codemod.py direction   (run from py/; what's left is pyright's and a hand pass's)
+usage: enums_codemod.py direction|position|sex|size|adminlevel   (run from py/; what's left is pyright's and a hand pass's)
 
 Renames each constant to its member, and drops the tables: `dirs[x]` is `x.label`, `rev_dir[x]` `x.reverse()`,
 `range(NUM_OF_DIRS)` `Direction`. Imports are fixed by rewriting the from-imports of dbat.consts."""
@@ -29,6 +29,63 @@ FAMILIES: dict[str, dict[str, object]] = {
         "drop": ["NUM_OF_DIRS", "dirs", "abbr_dirs", "rev_dir"],
         "exits": True,
         "params": {"dir_", "door", "direction", "curr_dir"},
+    },
+    "position": {
+        "class": "Position",
+        "members": {
+            "POS_DEAD": "DEAD",
+            "POS_MORTALLYW": "MORTALLY_WOUNDED",
+            "POS_INCAP": "INCAPACITATED",
+            "POS_STUNNED": "STUNNED",
+            "POS_SLEEPING": "SLEEPING",
+            "POS_RESTING": "RESTING",
+            "POS_SITTING": "SITTING",
+            "POS_FIGHTING": "FIGHTING",
+            "POS_STANDING": "STANDING",
+        },
+        "tables": {"position_types": ".label"},
+        "count": "NUM_POSITIONS",
+    },
+    "sex": {
+        "class": "Sex",
+        "members": {
+            "SEX_NEUTRAL": "NEUTRAL",
+            "SEX_MALE": "MALE",
+            "SEX_FEMALE": "FEMALE",
+        },
+        "tables": {"genders": ".label"},
+        "count": "NUM_SEX",
+    },
+    "size": {
+        "class": "Size",
+        "members": {
+            "SIZE_FINE": "FINE",
+            "SIZE_DIMINUTIVE": "DIMINUTIVE",
+            "SIZE_TINY": "TINY",
+            "SIZE_SMALL": "SMALL",
+            "SIZE_MEDIUM": "MEDIUM",
+            "SIZE_LARGE": "LARGE",
+            "SIZE_HUGE": "HUGE",
+            "SIZE_GARGANTUAN": "GARGANTUAN",
+            "SIZE_COLOSSAL": "COLOSSAL",
+        },
+        "tables": {"size_names": ".label"},
+        "count": "NUM_SIZES",
+    },
+    "adminlevel": {
+        "class": "AdminLevel",
+        "members": {
+            "ADMLVL_NONE": "MORTAL",
+            "ADMLVL_IMMORT": "IMMORTAL",
+            "ADMLVL_BUILDER": "BUILDER",
+            "ADMLVL_GOD": "GOD",
+            "ADMLVL_VICE": "VICE_ADMIN",
+            "ADMLVL_GRGOD": "GREATER_GOD",
+            "ADMLVL_IMPL": "IMPLEMENTOR",
+            "ADMLVL_FREEZE": "GREATER_GOD",
+        },
+        "tables": {"admin_level_names": ".label"},
+        "count": "NUM_ADMLVLS",
     },
 }
 

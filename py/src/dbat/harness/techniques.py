@@ -26,6 +26,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from dbat.consts import AdminLevel
 from dbat.entities import Character
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
@@ -92,12 +93,15 @@ def entry_args(e: Entry) -> tuple[list[Any], set[str]]:
 
     args: list[Any] = []
     flags: set[str] = set()
+    from dbat.harness.legacy_api import SCENE_CONSTANTS
     from dbat.harness.scene_bindings import renamed_constant
 
     for w in e.words:
         if isinstance(w, Name):
             if (rs := renamed_constant(w.name)) is not None:
                 args.append(rs)
+            elif w.name in SCENE_CONSTANTS:
+                args.append(SCENE_CONSTANTS[w.name])
             elif hasattr(consts, w.name):
                 args.append(getattr(consts, w.name))
             else:
@@ -172,7 +176,7 @@ class Driver:
     """One booted game, the cast in the arena, and the grid."""
 
     def __init__(self, gr: grid) -> None:
-        from dbat.consts import ADMLVL_NONE, WEAR_WIELD1
+        from dbat.consts import WEAR_WIELD1
         from dbat.entities.objects import read_object
         from dbat.entities.relocate import char_to_room, obj_to_room
         from dbat.harness.scene_kit import ARENA, cast
@@ -185,12 +189,12 @@ class Driver:
             ch.leave()
             char_to_room(g, ch, vnum)
 
-        self.victim = th.th_player_as(g, "Victim", ADMLVL_NONE, Race.NAMEK, Sensei.PICCOLO)
+        self.victim = th.th_player_as(g, "Victim", AdminLevel.MORTAL, Race.NAMEK, Sensei.PICCOLO)
         self.victim.level = 20  # past the newbie shield
         place(self.victim, ARENA)
         self.att: list[Character] = []
         for a in gr.attackers:
-            ch = th.th_player_as(g, a.name, ADMLVL_NONE, a.race, a.sensei)
+            ch = th.th_player_as(g, a.name, AdminLevel.MORTAL, a.race, a.sensei)
             ch.level = 20
             place(ch, ARENA)
             if a.armed:
@@ -202,7 +206,7 @@ class Driver:
         th.th_take_output(g, self.victim)
         cast.chest = read_object(g, obj_vnum(300))  # to aim at
         obj_to_room(g, cast.chest, ARENA)
-        cast.android = th.th_player_as(g, "Andy", ADMLVL_NONE, Race.ANDROID, Sensei.ANDSIX)
+        cast.android = th.th_player_as(g, "Andy", AdminLevel.MORTAL, Race.ANDROID, Sensei.ANDSIX)
         cast.android.level = 20
         place(cast.android, room_vnum(300))
         th.th_take_output(g, cast.android)

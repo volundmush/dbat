@@ -5,9 +5,8 @@ from __future__ import annotations
 from dbat.commands.base import Name
 from dbat.commands.offense.strike import LEG_THEN_ARM, Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
-    POS_FIGHTING,
-    POS_STANDING,
     AffFlag,
+    Position,
 )
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
@@ -51,7 +50,7 @@ def roundhouse_knockdown(s: strike_shot, where: int) -> None:
     if (
         where == 2
         and not has_flag(nn(s.vict), AffFlag.FLYING)
-        and nn(s.vict).position == POS_STANDING
+        and nn(s.vict).position == Position.STANDING
         and rand_number(s.g, 1, 8) >= 7
     ):
         handle_knockdown(s.g, nn(s.vict))
@@ -517,35 +516,35 @@ PUNCH = strike_attack(
 
 class CmdUppercut(Strike):
     names = (Name("uppercut", "upperc"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = UPPERCUT
 
 
 class CmdRoundhouse(Strike):
     names = (Name("roundhouse", "roundhou"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = ROUNDHOUSE
 
 
 class CmdElbow(Strike):
     names = (Name("elbow", "elb"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = ELBOW
 
 
 class CmdKick(Strike):
     names = (Name("kick", "kic"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KICK
 
 
 class CmdKnee(Strike):
     names = (Name("knee", "kne"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KNEE
 
 
 class CmdPunch(Strike):
     names = (Name("punch", "punc"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = PUNCH

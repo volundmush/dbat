@@ -7,8 +7,6 @@ Jacobson, Mark A. Heilpern, egreen and Welcor.)"""
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
     CON_TRIGEDIT,
     CONTEXT_TRIGEDIT_ARGUMENT,
     CONTEXT_TRIGEDIT_COMMANDS,
@@ -23,6 +21,7 @@ from dbat.consts import (
     NUM_TRIG_TYPE_FLAGS,
     OBJ_TRIGGER,
     WLD_TRIGGER,
+    AdminLevel,
     MobTrig,
     ObjTrig,
     WldTrig,
@@ -190,7 +189,7 @@ class TriggerEditor(olc_session):
                 mudlog(
                     g,
                     LOG_CMP,
-                    max(ADMLVL_BUILDER, ch.invis_level),
+                    max(AdminLevel.BUILDER, ch.invis_level),
                     True,
                     "OLC: {} edits trigger {:d}",
                     ch.display_name(),
@@ -286,7 +285,7 @@ def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: TriggerEditor
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_TRIGEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 

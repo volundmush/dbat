@@ -11,10 +11,8 @@ from dataclasses import dataclass, field
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
-    ADMLVL_GOD,
     CON_PLAYING,
     LOG_NRM,
-    POS_STANDING,
     PULSE_4SEC,
     SECT_INSIDE,
     SHADOW_DRAGON1_VNUM,
@@ -24,9 +22,11 @@ from dbat.consts import (
     SHADOW_DRAGON5_VNUM,
     SHADOW_DRAGON6_VNUM,
     SHADOW_DRAGON7_VNUM,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     act_to,
 )
@@ -190,7 +190,7 @@ def _dragon_ball_index(g: GameWorld, obj: Object) -> int | None:
 
 class CmdSummon(Command):
     names = (Name("summon", "summo"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -356,7 +356,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
         mudlog(
             g,
             LOG_NRM,
-            ADMLVL_GOD,
+            AdminLevel.GOD,
             True,
             "Shenron: {} has made {} on {}.",
             w.ch.display_name(),
@@ -426,7 +426,7 @@ def _revive(w: _wisher) -> bool:
         mudlog(
             g,
             LOG_NRM,
-            ADMLVL_GOD,
+            AdminLevel.GOD,
             True,
             "Shenron: {} has made a revive wish on {}.",
             w.ch.display_name(),
@@ -475,7 +475,7 @@ def _revive(w: _wisher) -> bool:
         mudlog(
             g,
             LOG_NRM,
-            ADMLVL_GOD,
+            AdminLevel.GOD,
             True,
             "Shenron: {} has made a revive wish on {}.",
             w.ch.display_name(),
@@ -485,7 +485,7 @@ def _revive(w: _wisher) -> bool:
         mudlog(
             g,
             LOG_NRM,
-            ADMLVL_GOD,
+            AdminLevel.GOD,
             True,
             "Shenron: {} has made a revive wish on {} and {}.",
             w.ch.display_name(),
@@ -515,7 +515,7 @@ def _immortality(w: _wisher) -> bool:
     mudlog(
         g,
         LOG_NRM,
-        ADMLVL_GOD,
+        AdminLevel.GOD,
         True,
         "Shenron: {} has made a immortal wish on {}.",
         w.ch.display_name(),
@@ -551,7 +551,7 @@ def _mortality(w: _wisher) -> bool:
     mudlog(
         g,
         LOG_NRM,
-        ADMLVL_GOD,
+        AdminLevel.GOD,
         True,
         "Shenron: {} has made a mortal wish on {}.",
         w.ch.display_name(),
@@ -576,7 +576,7 @@ def _senzus(w: _wisher) -> bool:
         ),
     )
     g.SELFISHMETER += 1
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a senzu wish.", w.ch.display_name())
+    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Shenron: {} has made a senzu wish.", w.ch.display_name())
     return True
 
 
@@ -589,7 +589,7 @@ def _roleplay(w: _wisher) -> bool:
             "@wShenron says, '@CYour wish has been granted, {}!{}@w'@n\r\n", w.first().display_name(), _second_wish(g)
         ),
     )
-    mudlog(g, LOG_NRM, ADMLVL_GOD, True, "Shenron: {} has made a roleplay wish.", w.ch.display_name())
+    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Shenron: {} has made a roleplay wish.", w.ch.display_name())
     w.ch.wait = PULSE_4SEC
     return True
 

@@ -9,8 +9,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
     CON_MEDIT,
     CONTEXT_MEDIT_AC,
     CONTEXT_MEDIT_ACCURACY,
@@ -39,16 +37,13 @@ from dbat.consts import (
     LOG_CMP,
     MAX_PERSONALITIES,
     MOB_TRIGGER,
-    NUM_POSITIONS,
-    NUM_SIZES,
-    SEX_MALE,
-    SIZE_UNDEFINED,
+    AdminLevel,
     AffFlag,
     MobFlag,
-    genders,
+    Position,
+    Sex,
+    Size,
     npc_personality,
-    position_types,
-    size_names,
 )
 from dbat.db.world.mobiles import save_mobiles
 from dbat.entities import Character, MobPrototype, Zone
@@ -82,8 +77,6 @@ from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
 __all__ = ["mob_editor", "start_mob_editor"]
-
-NUM_GENDERS = 3  # the sexes medit offers
 
 
 def _limit(n: int, lo: int, hi: int) -> int:
@@ -147,15 +140,15 @@ type _list_menu = Callable[[GameWorld, descriptor_data, mob_editor], None]
 
 def _sex_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    for i in range(NUM_GENDERS):
-        write_to_output(g, d, str_format("@g{:>2d}@n) {}\r\n", i, genders[i]))
+    for i in Sex:
+        write_to_output(g, d, str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
     write_to_output(g, d, "Enter gender number : ")
 
 
 def _positions_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    for i in range(NUM_POSITIONS):
-        write_to_output(g, d, str_format("@g{:>2d}@n) {}\r\n", i, position_types[i]))
+    for i in Position:
+        write_to_output(g, d, str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
     write_to_output(g, d, "Enter position number : ")
 
 
@@ -207,14 +200,14 @@ def _race_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
 
 def _size_menu(g: GameWorld, d: descriptor_data, e: mob_editor) -> None:
     clear_screen(g, d)
-    for i in range(-1, NUM_SIZES):
+    for i in range(-1, len(Size)):
         write_to_output(
             g,
             d,
             str_format(
                 "@g{:>2d}@n) {:<20.20}  {}",
                 i,
-                "DEFAULT" if i == SIZE_UNDEFINED else size_names[i],
+                "DEFAULT" if i == -1 else Size.label_of(i),
                 "" if (i + 2) % 2 else "\r\n",
             ),
         )
@@ -262,7 +255,7 @@ class mob_editor(olc_session):
     def edit_new(self, g: GameWorld) -> None:
         mob = Character(g)
         clear_char(mob)
-        mob.sex = SEX_MALE
+        mob.sex = Sex.MALE
         mob.sensei = Sensei.COMMONER
         mob.weight = rand_number(g, 100, 200)
         mob.height = rand_number(g, 100, 200)
@@ -306,14 +299,14 @@ class mob_editor(olc_session):
         clear_screen(g, d)
         write_to_output(g, d, str_format(
             "-- Mob Number:  [@c{:d}@n]\r\n@g1@n) Sex: @y{:<7.7}@n\t         @g2@n) Alias: @y{}\r\n@g3@n) S-Desc: @y{}\r\n@g4@n) L-Desc:-\r\n@y{}@g5@n) D-Desc:-\r\n@y{}@g6@n) Level:       [@c{:>4d}@n],  @g7@n) Alignment:    [@c{:>5d}@n]\r\n@g8@n) Accuracy Mod:[@c{:>4d}@n],  @g9@n) Damage Mod:   [@c{:>5d}@n]\r\n@gA@n) NumDamDice:  [@c{:>4d}@n],  @gB@n) SizeDamDice:  [@c{:>5d}@n]\r\n@gC@n) Num HP Dice: [@c{:>4d}@n],  @gD@n) Size HP Dice: [@c{:>5d}@n],  @gE@n) HP Bonus: [@c{:>5d}@n]\r\n@gF@n) Armor Class: [@c{:>4d}@n],  @gG@n) Exp:      [@c{:d}@n],  @gH@n) Gold:  [@c{:>8d}@n]\r\n",
-            self.vnum, genders[m.sex], m.name, m.short_descr, m.long_descr, m.description, m.race_level,
+            self.vnum, m.sex.label, m.name, m.short_descr, m.long_descr, m.description, m.race_level,
             m.alignment, m.accuracy_mod, 0, m.mob_specials.damnodice, m.mob_specials.damsizedice,
             m.current_power_level(), m.current_ki(), m.current_stamina(), m.armor, m.exp, m.gold))  # fmt: skip
         write_to_output(g, d, str_format(
             "@gI@n) Position   : @y{:<10}@n,\t @gJ@n) Default   : @y{:<10}\r\n@gK@n) Personality: @Y{}@n\r\n@gL@n) NPC Flags  : @c{}\r\n@gM@n) AFF Flags  : @c{}\r\n@gN@n) Class      : @y{:<10}@n,\t @gO@n) Race      : @y{:<10}\r\n@gS@n) Script     : @c{}\r\n@gW@n) Copy mob              ,\t @gX@n) Delete mob\r\n@gY@n) Size       : @y{}\r\n@gZ@n) Wiznet     :\r\n@gQ@n) Quit\r\nEnter choice : ",
-            position_types[m.position], position_types[m.mob_specials.default_pos], npc_personality[m.personality],
+            m.position.label, m.mob_specials.default_pos.label, npc_personality[m.personality],
             (m.mob_flags.label_list() or "None "), (m.affected_by.label_list() or "None "), m.sensei_name(), m.true_race_name(),
-            "Set." if self.script.triggers else "Not Set.", size_names[get_size(m)]))  # fmt: skip
+            "Set." if self.script.triggers else "Not Set.", get_size(m).label))  # fmt: skip
         self.asking = _MAIN_MENU
 
     def takes_numbers(self) -> bool:
@@ -376,13 +369,13 @@ class mob_editor(olc_session):
                 toggle_flag(m, MobFlag.AUTOBALANCE)
             self.done(g, d)
         elif a == _SEX:
-            m.sex = _limit(n, 0, NUM_GENDERS - 1)
+            m.sex = nn(Sex.by_id(_limit(n, 0, len(Sex) - 1)))
             self.done(g, d)
         elif a == _POSITION:
-            m.position = _limit(n, 0, NUM_POSITIONS - 1)
+            m.position = nn(Position.by_id(_limit(n, 0, len(Position) - 1)))
             self.done(g, d)
         elif a == _DEFAULT_POSITION:
-            m.mob_specials.default_pos = _limit(n, 0, NUM_POSITIONS - 1)
+            m.mob_specials.default_pos = nn(Position.by_id(_limit(n, 0, len(Position) - 1)))
             self.done(g, d)
         elif a == _KLASS:  # quirk: the answer is ignored, and the class stays
             if m.sensei is Sensei.ROSHI:  # (the C++'s "no class": number 0)
@@ -397,7 +390,7 @@ class mob_editor(olc_session):
                 m.size = m.race.size  # Change racial size based on race choice.
             self.done(g, d)
         elif a == _SIZE:
-            m.size = _limit(n, -1, NUM_SIZES - 1)
+            m.size = Size.by_id(_limit(n, -1, len(Size) - 1))
             self.done(g, d)
         elif a == _COPY:
             proto = mob_proto_of(g, mob_vnum(n))
@@ -443,7 +436,7 @@ class mob_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, ch.invis_level),
+                max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits mob {:d}",
                 ch.display_name(),
@@ -527,5 +520,5 @@ def start_mob_editor(g: GameWorld, d: descriptor_data, editor: mob_editor, numbe
         editor.edit_new(g)
     editor.menu(g, d)
     begin_editing(g, d, CON_MEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

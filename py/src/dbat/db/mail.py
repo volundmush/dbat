@@ -6,7 +6,6 @@ from __future__ import annotations
 
 from dbat.commands.base import Match, cmd_is
 from dbat.consts import (
-    ADMLVL_IMMORT,
     ITEM_NOTE,
     MAIL_FILE,
     MATERIAL_PAPER,
@@ -16,6 +15,7 @@ from dbat.consts import (
     VAL_NOTE_HEALTH,
     VAL_NOTE_MAXHEALTH,
     AdminFlag,
+    AdminLevel,
     ExtraFlag,
     PindexFlag,
     PlayerFlag,
@@ -115,7 +115,7 @@ def postmaster(g: GameWorld, ch: Character, me: object, cmd: Match | None, argum
 
 
 def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
-    if ch.total_level() < MIN_MAIL_LEVEL and ch.admlevel < ADMLVL_IMMORT:
+    if ch.total_level() < MIN_MAIL_LEVEL and ch.admlevel < AdminLevel.IMMORTAL:
         buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
         act(g, buf, False, mailman, None, ch, act_target(act_to.vict))
         return

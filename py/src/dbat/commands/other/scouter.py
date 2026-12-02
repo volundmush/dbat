@@ -16,17 +16,17 @@ from dbat.consts import (
     CON_PLAYING,
     HIST_SNET,
     NUM_WEARS,
-    POS_RESTING,
-    POS_SLEEPING,
     WEAR_EYE,
     WEAR_WIELD1,
     WEAR_WIELD2,
+    AdminLevel,
     AffFlag,
     Direction,
     ExitFlag,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     SearchResult,
     act_to,
@@ -269,8 +269,8 @@ def _telepathy_send(g: GameWorld, ch: Character, target: str, message: str, argu
         g,
         str_format(
             "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-            ch.display_name() if ch.admlevel > 0 else ch.account_name(),
-            vict.display_name() if vict.admlevel > 0 else vict.account_name(),
+            ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
+            vict.display_name() if vict.admlevel >= AdminLevel.IMMORTAL else vict.account_name(),
             message,
         ),
     )
@@ -310,7 +310,7 @@ class CmdTelepathy(Command):
 
 class CmdEavesdrop(Command):
     names = (Name("eavesdrop", "eaves"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -401,7 +401,7 @@ def _snet_reaches(g: GameWorld, ch: Character, d: descriptor_data) -> bool:
         room_of(g, there), RoomFlag.AL
     ) != has_flag(room_of(g, from_), RoomFlag.AL):
         return False
-    if d.character.position == POS_SLEEPING:
+    if d.character.position == Position.SLEEPING:
         return False
     return not _in_pocket_dimension(there)
 
@@ -412,7 +412,7 @@ _BAND, _BROADCAST, _CALL = range(3)
 class CmdSnet(Command):
     names = ("snet",)
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -493,7 +493,7 @@ class CmdSnet(Command):
             if who is None or who is ch:
                 continue
             # It will always be heard and logged for admin.
-            if who.admlevel > 0:
+            if who.admlevel >= AdminLevel.IMMORTAL:
                 tag = (
                     band
                     if kind == _BAND
@@ -658,7 +658,7 @@ _POINTED = act_msgs("", "$n points $s scouter at you.", "$n points $s scouter at
 
 class CmdScouter(Command):
     names = (Name("scouter", "scou"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

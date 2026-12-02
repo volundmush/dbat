@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 from dbat.commands.base import Command
-from dbat.consts import AffFlag, Direction
+from dbat.consts import AdminLevel, AffFlag, Direction, Position, Sex, Size
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -199,7 +199,7 @@ def obj_set_lload(obj: Object, v: int) -> None:
     obj.lload = v
 
 
-def obj_set_size(obj: ObjectTemplate, v: int) -> None:
+def obj_set_size(obj: ObjectTemplate, v: Size) -> None:
     obj.size = v
 
 
@@ -445,7 +445,7 @@ def char_get_level(ch: MobTemplate) -> int:
     return ch.total_level()
 
 
-def admin_set(g: GameWorld, ch: Character, value: int) -> None:
+def admin_set(g: GameWorld, ch: Character, value: AdminLevel) -> None:
     ch.set_admin_level(value)
 
 
@@ -511,7 +511,7 @@ def char_set_feature(ch: Character, v: str) -> None:
     ch.feature = v
 
 
-def char_set_admlevel(ch: Character, v: int) -> None:
+def char_set_admlevel(ch: Character, v: AdminLevel) -> None:
     ch.admlevel = v
 
 
@@ -551,7 +551,7 @@ def char_set_height(ch: MobTemplate, v: int) -> None:
     ch.height = v
 
 
-def char_set_sex(ch: MobTemplate, v: int) -> None:
+def char_set_sex(ch: MobTemplate, v: Sex) -> None:
     ch.sex = v
 
 
@@ -695,7 +695,7 @@ def char_set_con_sdcooldown(ch: Character, v: int) -> None:
     ch.con_sdcooldown = v
 
 
-def char_set_position(ch: MobTemplate, v: int) -> None:
+def char_set_position(ch: MobTemplate, v: Position) -> None:
     ch.position = v
 
 
@@ -829,7 +829,7 @@ def char_set_real_abils_wis(ch: MobTemplate, v: int) -> None:
     ch.real_abils.wis = v
 
 
-def char_set_size(ch: MobTemplate, v: int) -> None:
+def char_set_size(ch: MobTemplate, v: Size | None) -> None:
     ch.size = v
 
 
@@ -857,6 +857,23 @@ SCENE_CONSTANTS = {
     "NUM_OF_DIRS": len(Direction),
     **{d.name: d.id for d in Direction if d not in (Direction.INSIDE, Direction.OUTSIDE)},
 }
+
+
+_POSITIONS = {"MORTALLY_WOUNDED": "MORTALLYW", "INCAPACITATED": "INCAP"}
+_LEVELS = {"MORTAL": "NONE", "IMMORTAL": "IMMORT", "VICE_ADMIN": "VICE", "GREATER_GOD": "GRGOD", "IMPLEMENTOR": "IMPL"}
+SCENE_CONSTANTS.update(
+    {
+        **{f"POS_{_POSITIONS.get(p.name, p.name)}": p.id for p in Position},
+        **{f"SEX_{s.name}": s.id for s in Sex},
+        "SIZE_UNDEFINED": -1,
+        **{f"SIZE_{s.name}": s.id for s in Size},
+        **{f"ADMLVL_{_LEVELS.get(a.name, a.name)}": a.id for a in AdminLevel},
+        "ADMLVL_FREEZE": AdminLevel.GREATER_GOD.id,
+        "NUM_POSITIONS": len(Position),
+        "NUM_SEX": len(Sex),
+        "NUM_SIZES": len(Size),
+    }
+)
 
 
 def command_function(name: str) -> Callable[[Character, str, int, int], None]:

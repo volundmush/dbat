@@ -41,8 +41,6 @@ from dbat.consts import (
     MEAL_SUSHI,
     MEAL_TOMATO_SOUP,
     MEAL_VEGETABLE_SOUP,
-    POS_RESTING,
-    POS_STANDING,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
@@ -82,8 +80,6 @@ from dbat.consts import (
     SECT_FOREST,
     SECT_HILLS,
     SECT_MOUNTAIN,
-    SIZE_MEDIUM,
-    SIZE_SMALL,
     TYPE_HIT,
     TYPE_PIERCE,
     TYPE_SLASH,
@@ -100,7 +96,9 @@ from dbat.consts import (
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
+    Size,
     WearFlag,
     act_to,
 )
@@ -1011,7 +1009,7 @@ def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> 
 
 class CmdRestring(Command):
     names = ("restring",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1039,7 +1037,7 @@ class CmdRestring(Command):
 
 class CmdFish(Command):
     names = (Name("fish", "fis"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1075,7 +1073,7 @@ def fish_update(g: GameWorld) -> None:
 
 class CmdExtract(Command):
     names = (Name("extract", "extrac"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1106,7 +1104,7 @@ class CmdExtract(Command):
 
 class CmdRunic(Command):
     names = (Name("runic", "runi"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1240,7 +1238,7 @@ class CmdRunic(Command):
 class CmdResize(Command):
     names = (Name("resize", "resiz"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1267,16 +1265,16 @@ class CmdResize(Command):
             return
 
         if str_eq_nocase(arg2, "small"):
-            size = SIZE_SMALL
+            size = Size.SMALL
         elif str_eq_nocase(arg2, "medium"):
-            size = SIZE_MEDIUM
+            size = Size.MEDIUM
         else:
             ch.send("Syntax: resize (obj) (small | medium)\r\n")
             return
         if obj.size == size:
             ch.send(
                 "The equipment is already small sized.\r\n"
-                if size == SIZE_SMALL
+                if size == Size.SMALL
                 else "The equipment is already medium sized.\r\n"
             )
             return
@@ -1421,7 +1419,7 @@ class CmdDig(Command):
 
 class CmdSilk(Command):
     names = (Name("silk", "sil"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1442,7 +1440,7 @@ class CmdSilk(Command):
 
 class CmdCook(Command):
     names = (Name("cook", "coo"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1556,7 +1554,7 @@ class CmdFeed(Command):
 
     names = (Name("feed", "fee"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1611,7 +1609,7 @@ class CmdDecapitate(Command):
     """This allows players to decapitate a corpse for a sick trophy."""
 
     names = (Name("decapitate", "decapit"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

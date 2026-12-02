@@ -8,8 +8,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
     CON_SEDIT,
     CONTEXT_SEDIT_BUY,
     CONTEXT_SEDIT_BUY_PROFIT,
@@ -51,6 +49,7 @@ from dbat.consts import (
     SHOP_MSG_NOITEM1,
     SHOP_MSG_NOITEM2,
     SHOP_MSG_SELL,
+    AdminLevel,
     ShopFlag,
     TradeFlag,
     item_types,
@@ -332,7 +331,7 @@ class shop_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, ch.invis_level),
+                max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits shop {:d}",
                 ch.display_name(),
@@ -491,5 +490,5 @@ def start_shop_editor(g: GameWorld, d: descriptor_data, editor: shop_editor, num
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_SEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

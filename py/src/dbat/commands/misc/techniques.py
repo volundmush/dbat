@@ -20,10 +20,6 @@ from dbat.commands.misc.songs import grouped_with
 from dbat.commands.movement import do_simple_move, handle_teleport
 from dbat.consts import (
     APPLY_NONE,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -32,15 +28,17 @@ from dbat.consts import (
     SECT_UNDERWATER,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SEX_FEMALE,
     THIRST,
+    AdminLevel,
     AffFlag,
     Direction,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
+    Sex,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -622,7 +620,7 @@ _WALL_SIDES = {
 
 class CmdSpiritcontrol(Command):
     names = (Name("spiritcontrol", "spiritcontro"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -654,7 +652,7 @@ class CmdSpiritcontrol(Command):
 class CmdTailhide(Command):
     names = (Name("tailhide", "tailh"),)
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -701,7 +699,7 @@ class CmdNogrow(Command):
 
 class CmdMultiform(Command):
     names = (Name("multiform", "multifor"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -793,13 +791,13 @@ def handle_multi_merge(g: GameWorld, form: Character) -> None:
 
 class CmdMoondust(Command):
     names = (Name("moondust", "moondus"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
         cost = int(ch.maximum_stamina() * 0.02)
 
-        if ch.race is not Race.ARLIAN or ch.sex != SEX_FEMALE:
+        if ch.race is not Race.ARLIAN or ch.sex != Sex.FEMALE:
             ch.send("You are not an arlian female.\r\n")
             return
         if not has_flag(ch, AffFlag.GROUP):
@@ -888,14 +886,14 @@ class CmdMoondust(Command):
 
 class CmdShell(Command):
     names = (Name("shell", "she"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
         if ch.race is not Race.ARLIAN:
             ch.send("You are not capable of doing that!\r\n")
             return
-        if ch.sex == SEX_FEMALE:
+        if ch.sex == Sex.FEMALE:
             ch.send("Sorry, you can't do that.\r\n")
             return
         if has_flag(ch, AffFlag.SHELL):
@@ -966,7 +964,7 @@ class CmdShell(Command):
 
 class CmdLiquefy(Command):
     names = (Name("liquefy", "liquef"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1040,7 +1038,7 @@ class CmdLiquefy(Command):
 
 class CmdLife(Command):
     names = (Name("life", "lif"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -1065,7 +1063,7 @@ class CmdLife(Command):
 
 class CmdDefend(Command):
     names = (Name("defend", "defen"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1135,7 +1133,7 @@ class CmdDefend(Command):
 
 class CmdScry(Command):
     names = (Name("scry", "scr"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1241,7 +1239,7 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
 
 class CmdAshcloud(Command):
     names = (Name("ashcloud", "ashclou"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1334,7 +1332,7 @@ class CmdAshcloud(Command):
 
 class CmdHealingglow(Command):
     names = (Name("healingglow", "healing"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1416,7 +1414,7 @@ class CmdMetamorph(Command):
     """Demon's lame skill"""
 
     names = (Name("metamorph", "metamorp"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1487,7 +1485,7 @@ class CmdMetamorph(Command):
 
 class CmdShimmer(Command):
     names = (Name("shimmer", "shimme"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1570,7 +1568,7 @@ class CmdShimmer(Command):
         if ch.grappling and ch.grappling is tar:
             ch.send("You are already in the same room with them and are grappling with them!\r\n")
             return
-        if tar.admlevel > 0 and ch.admlevel < 1:
+        if tar.admlevel >= AdminLevel.IMMORTAL and ch.admlevel < AdminLevel.IMMORTAL:
             ch.send("That immortal prevents you from reaching them.\r\n")
             return
         if has_flag(room_of(g, tar.in_room), RoomFlag.NOINSTANT):
@@ -1604,7 +1602,7 @@ class CmdShimmer(Command):
 
 class CmdChannel(Command):
     names = (Name("channel", "channe"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1680,7 +1678,7 @@ class CmdChannel(Command):
 
 class CmdHydromancy(Command):
     names = (Name("hydromancy", "hydrom"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1725,7 +1723,7 @@ class CmdHydromancy(Command):
 
 class CmdKanso(Command):
     names = (Name("kanso", "kans"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1819,7 +1817,7 @@ class CmdKanso(Command):
 
 class CmdHayasa(Command):
     names = (Name("hayasa", "hayas"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1891,7 +1889,7 @@ class CmdHayasa(Command):
 
 class CmdEnsnare(Command):
     names = (Name("ensnare", "ensnar"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2025,7 +2023,7 @@ class CmdFireshield(Command):
     """This allows a player to cover their body in a shield of fire."""
 
     names = (Name("fireshield", "firesh"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -2095,7 +2093,7 @@ class CmdWarppool(Command):
     """This allows a player to warp from one ocean/sea to another."""
 
     names = (Name("warppool", "warppoo"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2197,7 +2195,7 @@ class CmdHyoga(Command):
     """This allows a player to block off the exit of a room"""
 
     names = ("hyoga",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2342,7 +2340,7 @@ class CmdDimizu(Command):
     """This allows a player to flood a room."""
 
     names = ("dimizu",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -2435,7 +2433,7 @@ class CmdStake(Command):
     """Allows a player to place a "beacon" on a room they want to return to if they revive from death."""
 
     names = (Name("stake", "stak"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         ch = self.ch

@@ -17,7 +17,6 @@ from dbat.consts import (
     BONUS_FIREPROOF,
     BONUS_SOFT,
     ITEM_LIGHT,
-    POS_FIGHTING,
     PREFERENCE_H2H,
     TYPE_BLAST,
     TYPE_CRUSH,
@@ -32,6 +31,7 @@ from dbat.consts import (
     ExtraFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character, Object
@@ -625,7 +625,7 @@ class CmdAttack(Command):
 
     names = ("attack",)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

@@ -25,7 +25,6 @@ lists of fixed length are no longer read).
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_GOD,
     FLAG_WORDS,
     LIST_PRODUCE,
     LIST_ROOM,
@@ -39,6 +38,7 @@ from dbat.consts import (
     SHP_PREFIX,
     SL_SHP,
     VERSION3_TAG,
+    AdminLevel,
     item_types,
     shop_default_msgs,
 )
@@ -317,7 +317,7 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
         out.write(f"-1\n{shop.open1:d}\n{shop.close1:d}\n{shop.open2:d}\n{shop.close2:d}\n")
     out.write("$~\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, ADMLVL_GOD, True, "SYSERR: OLC: Cannot open shop file!")
+        mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot open shop file!")
         return False
     if in_save_list(g, zone.number, SL_SHP):
         remove_from_save_list(g, zone.number, SL_SHP)

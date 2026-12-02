@@ -3,10 +3,7 @@
 from __future__ import annotations
 
 from dbat.commands.base import Command, Name
-from dbat.consts import (
-    POS_SITTING,
-    POS_STANDING,
-)
+from dbat.consts import Position
 from dbat.dg.commands.acting import do_mdamage, do_mforce, do_mforget, do_mheal, do_mkill, do_mremember
 from dbat.dg.commands.loading import do_mjunk, do_mload, do_mpurge, do_mtransform
 from dbat.dg.commands.messages import do_masound, do_mecho, do_mechoaround, do_mrecho, do_msend, do_mzoneecho
@@ -44,7 +41,7 @@ class CmdMforget(MobCommand):
 
 class CmdMheal(MobCommand):
     names = (Name("mheal", "mhea"),)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         do_mheal(self.g, self.ch, self.args)
@@ -52,7 +49,7 @@ class CmdMheal(MobCommand):
 
 class CmdMkill(MobCommand):
     names = ("mkill",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         do_mkill(self.g, self.ch, self.args)
@@ -68,7 +65,7 @@ class CmdMremember(MobCommand):
 
 class CmdMjunk(MobCommand):
     names = ("mjunk",)
-    min_position = POS_SITTING
+    min_position = Position.SITTING
 
     def execute(self) -> None:
         do_mjunk(self.g, self.ch, self.args)

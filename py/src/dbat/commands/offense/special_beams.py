@@ -9,9 +9,9 @@ from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_o
 from dbat.consts import (
     BONUS_FIREPRONE,
     BONUS_FIREPROOF,
-    POS_FIGHTING,
     PULSE_3SEC,
     AffFlag,
+    Position,
     act_to,
 )
 from dbat.entities.flags import has_flag, set_flag
@@ -467,29 +467,29 @@ DEATHBEAM = ki_attack(
 
 class CmdHonoo(KiAttack):
     names = (Name("honoo", "hono"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = HONOO
 
 
 class CmdPsychic(KiAttack):
     names = (Name("psychic", "psychi"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = PSYCHIC_BLAST
 
 
 class CmdSbc(KiAttack):
     names = ("sbc",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = SPECIAL_BEAM_CANNON
 
 
 class CmdKousengan(KiAttack):
     names = ("kousengan",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KOUSENGAN
 
 
 class CmdDeathbeam(KiAttack):
     names = (Name("deathbeam", "deathbea"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = DEATHBEAM

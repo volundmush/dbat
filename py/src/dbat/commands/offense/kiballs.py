@@ -20,9 +20,9 @@ from dbat.commands.offense.area import (
 )
 from dbat.commands.offense.ki_attack import KiAttack, charge_share, ki_absorb, ki_attack, ki_shot
 from dbat.consts import (
-    POS_FIGHTING,
     AffFlag,
     FindFlag,
+    Position,
     act_to,
 )
 from dbat.entities import Character
@@ -621,26 +621,26 @@ class ChargedBall(Command):
 
 class CmdGenocide(ChargedBall):
     names = (Name("genocide", "genocid"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = GENOCIDE
 
 
 class CmdGenkidama(ChargedBall):
     names = (Name("genkidama", "genkidam"),)
     priority = 20
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = GENKIDAMA
 
 
 class CmdSpiritball(KiAttack):
     names = ("spiritball",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = SPIRITBALL
 
 
 class CmdDeathball(KiAttack):
     names = (Name("deathball", "deathbal"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = DEATHBALL
 
 
@@ -672,23 +672,23 @@ HELL_SPEAR = area_attack(
 
 class CmdHellspear(AreaAttack):
     names = (Name("hellspear", "hellspea"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = HELL_SPEAR
 
 
 class CmdCrusher(KiAttack):
     names = (Name("crusher", "crushe"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = CRUSHER
 
 
 class CmdBlessedhammer(KiAttack):
     names = (Name("blessedhammer", "bham"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = BLESSED_HAMMER
 
 
 class CmdKiball(KiAttack):
     names = (Name("kiball", "kibal"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     attack = KIBALL

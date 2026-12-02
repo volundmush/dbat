@@ -14,12 +14,11 @@ from typing import TYPE_CHECKING
 
 from dbat.commands.base import Match, cmd_is
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     CON_PLAYING,
     LOG_NRM,
     WEAR_EYE,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
     FindFlag,
@@ -129,7 +128,7 @@ def num_players_in_room(g: GameWorld, room: room_vnum | None) -> int:
             continue
         if i.character.in_room != room:
             continue
-        if i.character.admlevel >= ADMLVL_IMMORT and has_flag(i.character, PrefFlag.NOHASSLE):
+        if i.character.admlevel >= AdminLevel.IMMORTAL and has_flag(i.character, PrefFlag.NOHASSLE):
             continue  # Ignore Imms
         num_players += 1
     return num_players
@@ -622,7 +621,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
             vict.bank_gold = vict.bank_gold + amount
             ch.bank_gold = ch.bank_gold - fee
             vict.pfilepos = player_i
-            mudlog(g, LOG_NRM, max(ADMLVL_IMPL, ch.invis_level), True,
+            mudlog(g, LOG_NRM, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
                    "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
                    vict.display_name())  # fmt: skip
             save_char(g, vict)

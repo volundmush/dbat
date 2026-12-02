@@ -9,9 +9,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     CON_ZEDIT,
     CONTEXT_ZEDIT_ARG1,
     CONTEXT_ZEDIT_ARG2,
@@ -37,6 +34,7 @@ from dbat.consts import (
     OBJ_TRIGGER,
     SL_ZON,
     WLD_TRIGGER,
+    AdminLevel,
     BodyPart,
     Direction,
     ZoneFlag,
@@ -557,13 +555,13 @@ class zone_editor(olc_session):
             write_to_output(g, d, "Enter new zone name : ")
             self.asking = _ZONE_NAME
         elif key == "1":  # We do not want to allow baby builders to tweak this.
-            if ch.admlevel <= ADMLVL_BUILDER:
+            if ch.admlevel <= AdminLevel.BUILDER:
                 write_to_output(g, d, "Access Denied.\r\n")
             else:
                 write_to_output(g, d, "Enter new builders list : ")
                 self.asking = _ZONE_BUILDERS
         elif key in ("b", "t"):
-            if ch.admlevel < ADMLVL_IMPL:
+            if ch.admlevel < AdminLevel.IMPLEMENTOR:
                 self.menu(g, d)
             elif key == "b":
                 write_to_output(g, d, "Enter new bottom of zone : ")
@@ -614,7 +612,7 @@ class zone_editor(olc_session):
                         save_zone(g, self.zone)
                     else:
                         write_to_output(g, d, "Saving zone info in memory.\r\n")
-                    mudlog(g, LOG_CMP, max(ADMLVL_BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
+                    mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
                            ch.display_name(), self.room)  # fmt: skip
                 leave_olc(g, d)
         elif a == _MAIN_MENU:
@@ -741,7 +739,7 @@ def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnu
     mudlog(
         g,
         LOG_BRF,
-        max(ADMLVL_BUILDER, ch.invis_level),
+        max(AdminLevel.BUILDER, ch.invis_level),
         True,
         "OLC: {} creates new zone #{:d}",
         ch.display_name(),
@@ -761,5 +759,5 @@ def start_zone_editor(g: GameWorld, d: descriptor_data, editor: zone_editor, num
     editor.setup(g)
     editor.menu(g, d)
     begin_editing(g, d, CON_ZEDIT)
-    mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

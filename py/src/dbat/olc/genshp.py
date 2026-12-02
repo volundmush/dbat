@@ -5,7 +5,7 @@ into the world. (Saving them is db/world/shops.py's.)"""
 
 from __future__ import annotations
 
-from dbat.consts import ADMLVL_BUILDER, LOG_BRF, SL_SHP
+from dbat.consts import LOG_BRF, SL_SHP, AdminLevel
 from dbat.entities import Shop
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, npc_msg_format_problem
@@ -50,5 +50,5 @@ def add_shop(g: GameWorld, nshp: Shop) -> Shop:
     if rznum is not None:
         add_to_save_list(g, rznum.number, SL_SHP)
     else:
-        mudlog(g, LOG_BRF, ADMLVL_BUILDER, True, "SYSERR: GenOLC: Cannot determine shop zone.")
+        mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: GenOLC: Cannot determine shop zone.")
     return shop

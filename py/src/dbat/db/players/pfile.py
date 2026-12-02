@@ -14,8 +14,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_IMMORT,
     CON_PLAYING,
     DRUNK,
     HUNGER,
@@ -65,8 +63,6 @@ from dbat.consts import (
     PFDEF_RADAR1,
     PFDEF_RADAR2,
     PFDEF_RADAR3,
-    PFDEF_SEX,
-    PFDEF_SIZE,
     PFDEF_SKIN,
     PFDEF_SPEAKING,
     PFDEF_STR,
@@ -75,14 +71,17 @@ from dbat.consts import (
     PFDEF_WIMPLEV,
     PFDEF_WIS,
     PLR_FILE,
-    POS_STANDING,
     SKILL_TABLE_SIZE,
     THIRST,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     PindexFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
+    Sex,
+    Size,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.index import get_ptable_by_name, save_player_index
@@ -96,6 +95,7 @@ from dbat.entities.field_paths import get_path, set_path
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.flags import GameFlag
+from dbat.game_enum import Family, member_or
 from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
 from dbat.io.writer import text_writer
@@ -287,7 +287,7 @@ def read_skills(r: pfile_reader, mods: bool) -> None:
 
 
 def write_skills(w: pfile_writer, tag: str, mods: bool) -> None:
-    if w.ch.admlevel >= ADMLVL_IMMORT:
+    if w.ch.admlevel >= AdminLevel.IMMORTAL:
         return
     w.out.write(f"{tag}:\n")
     for i in Skill:
@@ -461,6 +461,26 @@ def int_field(tag: str, path: str, default: object = _ALWAYS,
     )
 
 
+def enum_field(tag: str, path: str, family: type[Family], default: object) -> pfile_tag:
+    """A tag holding one field of the character, the number of a family's member, or -1 for none: written unless it's
+    the default, which is also what a number without a member (logged, but for -1 where none is the default) is read
+    as."""
+
+    def read(r: pfile_reader) -> None:
+        n = r.as_int()
+        if default is None and n == -1:
+            set_path(r.ch, path, None)
+        else:
+            set_path(r.ch, path, member_or(family, n, default, f"player {r.ch.name}"))
+
+    def write(w: pfile_writer, t: str) -> None:
+        value = get_path(w.ch, path)
+        if value is not default:
+            w.number(t, value.id if value is not None else -1)
+
+    return pfile_tag(tag, read, write, path)
+
+
 def text_field(tag: str, path: str, *, always: bool = False) -> pfile_tag:
     """A tag holding one text field of the character: written unless it's empty (or always)."""
     if always:
@@ -488,8 +508,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag("Desc", _read_Desc, _write_Desc),
     text_field("PfIn", "poofin"),
     text_field("PfOt", "poofout"),
-    int_field("Sex ", "sex", PFDEF_SEX),
-    int_field("Size", "size", PFDEF_SIZE),
+    enum_field("Sex ", "sex", Sex, Sex.NEUTRAL),
+    enum_field("Size", "size", Size, None),
     pfile_tag("Clas", lambda r: _read_sensei(r), lambda w, t: w.unless(t, w.ch.sensei.id, PFDEF_CLASS)),
     pfile_tag("Race", lambda r: _read_race(r), lambda w, t: w.unless(t, w.ch.race.id, PFDEF_RACE)),
     pfile_tag(
@@ -497,7 +517,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
         lambda r: r.ch.set_racial_preference(r.as_int()),
         lambda w, t: w.unless(t, w.ch.racial_preference(), PFDEF_BANK),
     ),
-    int_field("AdmL", "admlevel", PFDEF_LEVEL),
+    enum_field("AdmL", "admlevel", AdminLevel, AdminLevel.MORTAL),
     int_field("Levl", "level", PFDEF_LEVEL),
     int_field("HitD", "race_level", PFDEF_LEVEL),
     int_field("LvlA", "level_adj", PFDEF_LEVEL),
@@ -536,17 +556,17 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     pfile_tag(
         "Hung",
         lambda r: r.ch.set_condition(HUNGER, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.condition(HUNGER), PFDEF_HUNGER) if w.ch.admlevel < ADMLVL_IMMORT else None,
+        lambda w, t: w.unless(t, w.ch.condition(HUNGER), PFDEF_HUNGER) if w.ch.admlevel < AdminLevel.IMMORTAL else None,
     ),
     pfile_tag(
         "Thir",
         lambda r: r.ch.set_condition(THIRST, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.condition(THIRST), PFDEF_THIRST) if w.ch.admlevel < ADMLVL_IMMORT else None,
+        lambda w, t: w.unless(t, w.ch.condition(THIRST), PFDEF_THIRST) if w.ch.admlevel < AdminLevel.IMMORTAL else None,
     ),
     pfile_tag(
         "Drnk",
         lambda r: r.ch.set_condition(DRUNK, r.as_int()),
-        lambda w, t: w.unless(t, w.ch.condition(DRUNK), PFDEF_DRUNK) if w.ch.admlevel < ADMLVL_IMMORT else None,
+        lambda w, t: w.unless(t, w.ch.condition(DRUNK), PFDEF_DRUNK) if w.ch.admlevel < AdminLevel.IMMORTAL else None,
     ),
     field_tag("Str ", "real_abils.str", pfile_reader.as_int, lambda w, t: w.unless(t, w.ch.aff_abils.str, PFDEF_STR)),
     field_tag(
@@ -599,7 +619,7 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     int_field("Gaun", "gauntlet", PFDEF_GAUNTLET),
     int_field("Geno", "genome[0]", PFDEF_EYE),
     int_field("Gen1", "genome[1]", PFDEF_EYE),
-    int_field("Posi", "position", POS_STANDING),
+    enum_field("Posi", "position", Position, Position.STANDING),
     int_field("LFPC", "lifeperc", PFDEF_WEIGHT),
     int_field("Bpl ", "basepl", PFDEF_BASEPL, read=lambda r: r.number64()),
     int_field("Bki ", "baseki", PFDEF_BASEKI, read=lambda r: r.number64()),
@@ -738,7 +758,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     try:
         reader = text_reader.open(fname)
     except load_error:
-        mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: Couldn't open player file {}", fname)
+        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: Couldn't open player file {}", fname)
         return -1
 
     # character initializations, necessary to keep some things straight
@@ -747,12 +767,12 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
         ch.set_skill_base(i, 0)
         ch.set_skill_mod(i, 0)
         ch.set_skill_perfection(i, 0)
-    ch.sex = PFDEF_SEX
-    ch.size = PFDEF_SIZE
+    ch.sex = Sex.NEUTRAL
+    ch.size = None
     ch.sensei = Sensei.ROSHI
     ch.loguser = "NOUSER"
     ch.race = nn(Race.by_id(PFDEF_RACE))
-    ch.admlevel = PFDEF_LEVEL
+    ch.admlevel = AdminLevel.MORTAL
     ch.level = PFDEF_LEVEL
     ch.race_level = PFDEF_LEVEL
     ch.rbank = PFDEF_SKIN
@@ -771,7 +791,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.blesslvl = PFDEF_HEIGHT
     ch.life = 1.0
     ch.lifeperc = PFDEF_WEIGHT
-    ch.position = POS_STANDING
+    ch.position = Position.STANDING
     ch.majinizer = PFDEF_BASEPL
     ch.gauntlet = PFDEF_GAUNTLET
     ch.baseki = PFDEF_BASEKI
@@ -874,7 +894,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     try:
         read_pfile_tags(g, ch, reader)
     except load_error as e:
-        mudlog(g, LOG_NRM, ADMLVL_GOD, True, "SYSERR: {}", e.text())
+        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: {}", e.text())
         return -1
 
     if not ch.time.created:
@@ -889,7 +909,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
 
     ch.affect_total()
 
-    if ch.admlevel >= ADMLVL_IMMORT:  # initialization for imms
+    if ch.admlevel >= AdminLevel.IMMORTAL:  # initialization for imms
         for i in Skill:  # (the C++ also gave them 100 in the numbers no skill had)
             ch.set_skill_base(i, 100)
         for c in (HUNGER, THIRST, DRUNK):

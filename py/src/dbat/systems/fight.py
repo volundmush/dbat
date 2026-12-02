@@ -24,15 +24,6 @@ from dbat.consts import (
     ITEM_OTHER,
     NUM_WEARS,
     PASSES_PER_SEC,
-    POS_DEAD,
-    POS_FIGHTING,
-    POS_INCAP,
-    POS_MORTALLYW,
-    POS_RESTING,
-    POS_SITTING,
-    POS_SLEEPING,
-    POS_STANDING,
-    POS_STUNNED,
     PREFERENCE_H2H,
     PREFERENCE_KI,
     THIRST,
@@ -50,6 +41,7 @@ from dbat.consts import (
     ExtraFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     WearFlag,
@@ -181,20 +173,20 @@ def update_pos(g: GameWorld, victim: Character) -> None:
     """victim's position as their PL has it: standing, stunned, incapacitated, mortally wounded or dead."""
     if has_flag(victim, AffFlag.KNOCKED):
         return
-    if victim.current_power_level() > 0 and victim.position > POS_STUNNED:
+    if victim.current_power_level() > 0 and victim.position > Position.STUNNED:
         return
-    if victim.position == POS_SITTING and victim.fighting is not None:
+    if victim.position == Position.SITTING and victim.fighting is not None:
         return
     if victim.current_power_level() > 0:
-        victim.position = POS_STANDING
+        victim.position = Position.STANDING
     elif victim.current_power_level() <= -11:
-        victim.position = POS_DEAD
+        victim.position = Position.DEAD
     elif victim.current_power_level() <= -6:
-        victim.position = POS_MORTALLYW
+        victim.position = Position.MORTALLY_WOUNDED
     elif victim.current_power_level() <= -3:
-        victim.position = POS_INCAP
+        victim.position = Position.INCAPACITATED
     else:
-        victim.position = POS_STUNNED
+        victim.position = Position.STUNNED
 
 
 def appear(g: GameWorld, ch: Character) -> None:
@@ -1077,24 +1069,24 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
         has_flag(foe, AffFlag.FLYING)
         and not ch.is_humanoid()
         and not has_flag(ch, AffFlag.FLYING)
-        and ch.position > POS_RESTING
+        and ch.position > Position.RESTING
     ):
         if _flee_from_flier(g, ch, "$n@G flees in terror and you lose sight of $m!"):
             return True
     if has_flag(foe, AffFlag.FLYING) and ch.is_humanoid() and ch.total_level() <= 10:
         if _flee_from_flier(g, ch, "$n@G turns and runs away. You lose sight of $m!"):
             return True
-    if ch.position == POS_SITTING and ch.second_roll_check():
+    if ch.position == Position.SITTING and ch.second_roll_check():
         CmdStand.run(ch)
         return True
-    if ch.position == POS_RESTING and ch.second_roll_check():
+    if ch.position == Position.RESTING and ch.second_roll_check():
         CmdStand.run(ch)
         return True
     if has_flag(ch, AffFlag.PARA) and ch.is_npc() and ch.aff_abils.intel + 10 < rand_number(g, 1, 60):
         act(g, "@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.room))
         return True
-    if ch.position == POS_SLEEPING and not has_flag(ch, AffFlag.KNOCKED) and ch.second_roll_check():
+    if ch.position == Position.SLEEPING and not has_flag(ch, AffFlag.KNOCKED) and ch.second_roll_check():
         CmdWake.run(ch)
         CmdStand.run(ch)
         return True
@@ -1103,7 +1095,7 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
     buf = str_format("{}", vict.display_name())
     if (
         ch.in_room == vict.in_room and not has_flag(ch, MobFlag.DUMMY) and not has_flag(ch, AffFlag.KNOCKED)
-        and ch.position not in (POS_SITTING, POS_RESTING, POS_SLEEPING)
+        and ch.position not in (Position.SITTING, Position.RESTING, Position.SLEEPING)
     ):  # fmt: skip
         if ch.is_npc() and rand_number(g, 1, 30) <= 12:
             return True
@@ -1115,8 +1107,8 @@ def _mob_defense(g: GameWorld, ch: Character) -> bool:
 
 def _fight_round(g: GameWorld, ch: Character) -> None:
     """One character's round of fight_stack(). A return is the C++'s continue."""
-    if ch.position == POS_FIGHTING:
-        ch.position = POS_STANDING
+    if ch.position == Position.FIGHTING:
+        ch.position = Position.STANDING
     if has_flag(ch, PlayerFlag.SPIRAL):
         handle_spiral(g, ch, None, ch.skill(Skill.SPIRAL_COMET), False)
     if ch.is_npc() and ch.cooldown > 0:
@@ -1278,7 +1270,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
                     )
                     set_flag(vict, AffFlag.POSITION, False)
                     set_flag(ch, AffFlag.POSITION, True)
-    elif roll_balance(g, ch) < axion_dice(g, -30) or ch.position < POS_STANDING:
+    elif roll_balance(g, ch) < axion_dice(g, -30) or ch.position < Position.STANDING:
         act(g, "@YYou are moved out of your position!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@y$n@Y is moved out of $s position!@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, AffFlag.POSITION, False)
@@ -1294,7 +1286,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
             act(g, "@C$n@W chokes YOU@W, and you pass out!@n", True, ch, None, held, act_target(act_to.vict))
             act(g, "@C$n@W chokes @c$N@W, and $E passes out!@n", True, ch, None, held, act_target(act_to.notvict))
             set_flag(held, AffFlag.KNOCKED, True)
-            held.position = POS_SLEEPING
+            held.position = Position.SLEEPING
             held.grap = -1
             held.grappled = None
             ch.grappling = None
@@ -1328,7 +1320,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         ch.is_npc() and ch.current_power_level() < ch.effective_maximum_power_level() // 10 and ch.current_power_level() > 0
         and ch.fighting is not None and not has_flag(ch, MobFlag.SENTINEL)
     ):  # fmt: skip
-        if rand_number(g, 1, 30) >= 25 and ch.position > POS_SITTING:
+        if rand_number(g, 1, 30) >= 25 and ch.position > Position.SITTING:
             CmdFlee.run(ch)
     if ch.race is Race.MUTANT and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6) and rand_number(g, 1, 200) >= 175:
         mutant_limb_regen(g, ch)
@@ -1353,9 +1345,9 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         ch.cure_knockout(True)
         if ch.is_npc() and rand_number(g, 1, 20) >= 12:
             act(g, "@W$n@W stands up.@n", False, ch, None, None, act_target(act_to.room))
-            ch.position = POS_STANDING
+            ch.position = Position.STANDING
 
-    if not ch.is_npc() and ch.desc is None and ch.position > POS_STUNNED and not has_flag(ch, AffFlag.FROZEN):
+    if not ch.is_npc() and ch.desc is None and ch.position > Position.STUNNED and not has_flag(ch, AffFlag.FROZEN):
         if ch.fighting is not None:
             CmdFlee.run(ch)
     # Mobile Defense System
@@ -1365,7 +1357,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
     if ch.fighting is not None and ch.is_npc() and not has_flag(ch, MobFlag.DUMMY):
         if _mob_defense(g, ch):
             return
-    if ch.position <= POS_RESTING and has_flag(ch, PlayerFlag.POWERUP):
+    if ch.position <= Position.RESTING and has_flag(ch, PlayerFlag.POWERUP):
         set_flag(ch, PlayerFlag.POWERUP, False)
 
     if ch.barrier > 0:
@@ -1373,7 +1365,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
 
     if has_flag(ch, PlayerFlag.POWERUP) and rand_number(g, 1, 3) == 3:
         _powerup_round(g, ch)
-    if ch.position in (POS_SLEEPING, POS_RESTING) and (has_flag(ch, PlayerFlag.CHARGE) or ch.charge >= 1):
+    if ch.position in (Position.SLEEPING, Position.RESTING) and (has_flag(ch, PlayerFlag.CHARGE) or ch.charge >= 1):
         ch.send("You stop charging and release all your pent up energy!\r\n")
         _aura_gone(g, ch)
         _release_charge(g, ch)
@@ -1729,8 +1721,8 @@ def raw_kill(g: GameWorld, ch: Character, killer: Character | None) -> None:
         ch.remove_affect(ch.affected[0])
 
     # To make ordinary commands work in scripts.  welcor
-    if ch.position not in (POS_SITTING, POS_SLEEPING, POS_RESTING):
-        ch.position = POS_STANDING
+    if ch.position not in (Position.SITTING, Position.SLEEPING, Position.RESTING):
+        ch.position = Position.STANDING
 
     if killer is not None and not killer.is_npc():
         _kill_rewards(g, ch, killer)
@@ -1884,7 +1876,7 @@ def die(g: GameWorld, ch: Character, killer: Character | None) -> None:
             ch.set_condition(THIRST, 48)
         if ch.fighting is not None:
             stop_fighting(g, ch)
-        ch.position = POS_SITTING
+        ch.position = Position.SITTING
         ch.teleport_to(ch.sensei.start_room())
         return
 

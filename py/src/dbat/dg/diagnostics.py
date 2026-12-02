@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.consts import AdminLevel
 from dbat.net.output import write_to_output
 from dbat.structs import descriptor_data
 from dbat.util.formatting import Formattable, str_format
@@ -118,7 +119,7 @@ def context_text(g: GameWorld) -> str:
 
 def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
     """Logs an error caused by a script to the system log, and tells the builders who are listening."""
-    from dbat.consts import ADMLVL_BUILDER, CON_PLAYING, LOG_NRM, PlayerFlag, PrefFlag
+    from dbat.consts import CON_PLAYING, LOG_NRM, PlayerFlag, PrefFlag
 
     if args:
         text = str_format(text, *args)
@@ -129,7 +130,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         if i.connected != CON_PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
-        if ch.admlevel < ADMLVL_BUILDER or PlayerFlag.WRITING in ps.player_flags:
+        if ch.admlevel < AdminLevel.BUILDER or PlayerFlag.WRITING in ps.player_flags:
             continue
         if (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0) < LOG_NRM:
             continue

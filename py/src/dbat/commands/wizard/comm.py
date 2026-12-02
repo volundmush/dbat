@@ -13,19 +13,16 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.help import add_history
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GOD,
-    ADMLVL_IMMORT,
     CON_NEWSEDIT,
     CON_PLAYING,
     HIST_WIZNET,
     MAX_NAME_LENGTH,
     NEWS_FILE,
-    POS_RESTING,
-    POS_SLEEPING,
     PULSE_1SEC,
+    AdminLevel,
     FindFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     act_to,
 )
@@ -228,7 +225,7 @@ class CmdNews(Command):
     """Read the news entry"""
 
     names = ("news",)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -272,12 +269,12 @@ class CmdNewsedit(Command):
     """Write the news entry"""
 
     names = (Name("newsedit", "newsedi"),)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        if ch.admlevel < 1 or ch.is_npc():
+        if ch.admlevel < AdminLevel.IMMORTAL or ch.is_npc():
             return
 
         if not argument:
@@ -362,13 +359,13 @@ class EchoBase(Command):
 
 class CmdEcho(EchoBase):
     names = (Name("echo", "ec"),)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.IMMORTAL
 
 
 class CmdEmote(EchoBase):
     names = (Name("emote", "em"), ":")
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
 
     def compose(self, text: str, tch: Character | None, name: str) -> str:
@@ -377,7 +374,7 @@ class CmdEmote(EchoBase):
 
 class CmdSmote(EchoBase):
     names = (Name("smote", "sm"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
     unnamed = True
 
@@ -390,8 +387,8 @@ class CmdSmote(EchoBase):
 
 class CmdSend(Command):
     names = ("send",)
-    min_position = POS_SLEEPING
-    min_admin = ADMLVL_GOD
+    min_position = Position.SLEEPING
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -413,7 +410,7 @@ class CmdSend(Command):
 
 class CmdSyslog(Command):
     names = ("syslog",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -435,7 +432,7 @@ class CmdSyslog(Command):
 
 class CmdGecho(Command):
     names = ("gecho",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -444,7 +441,7 @@ class CmdGecho(Command):
 
 class CmdInfo(Command):
     names = ("info",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -468,7 +465,7 @@ class PoofSet(Command):
 
 class CmdPoofin(PoofSet):
     names = (Name("poofin", "poofi"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def set_to(self, specials: player_special_data, text: str) -> None:
         specials.poofin = text
@@ -476,7 +473,7 @@ class CmdPoofin(PoofSet):
 
 class CmdPoofout(PoofSet):
     names = (Name("poofout", "poofo"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def set_to(self, specials: player_special_data, text: str) -> None:
         specials.poofout = text
@@ -485,12 +482,12 @@ class CmdPoofout(PoofSet):
 class CmdWiznet(Command):
     names = (Name("wiznet", "wiz"), ";")
     priority = 20
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         emote = False
-        level = ADMLVL_IMMORT
+        level = AdminLevel.IMMORTAL
 
         msg = delete_doubledollar(skip_spaces(argument))  # what's left to send
 
@@ -506,7 +503,7 @@ class CmdWiznet(Command):
             if is_number(peeked):  # fill words are passed over here, but not in the level taken below
                 number, after = take_word(after)
                 msg = skip_spaces(after)
-                level = max(parse_int(number), ADMLVL_IMMORT)
+                level = max(parse_int(number), AdminLevel.IMMORTAL)
                 if level > ch.admlevel:
                     ch.send("You can't wizline above your own level.\r\n")
                     return
@@ -518,7 +515,7 @@ class CmdWiznet(Command):
                 if (
                     d.connected != CON_PLAYING
                     or d.character is None
-                    or d.character.admlevel < ADMLVL_IMMORT
+                    or d.character.admlevel < AdminLevel.IMMORTAL
                     or not ch.can_see(d.character)
                 ):
                     continue
@@ -534,7 +531,7 @@ class CmdWiznet(Command):
             ch.send("Don't bother the gods like that!\r\n")
             return
 
-        level_tag = str_format("<@C{:d}@D> ", level) if level > ADMLVL_IMMORT else ""
+        level_tag = str_format("<@C{:d}@D> ", level) if level > AdminLevel.IMMORTAL else ""
         seen = str_format("@c{}@D: {}@G{}{}@n\r\n", ch.display_name(), level_tag, "<--- " if emote else "", said)
         unseen = str_format("@cSomeone@D: {}@G{}{}@n\r\n", level_tag, "<--- " if emote else "", said)
 

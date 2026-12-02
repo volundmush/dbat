@@ -10,20 +10,15 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_GOD,
-    ADMLVL_GRGOD,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
-    ADMLVL_VICE,
     CON_CLOSE,
     CON_DISCONNECT,
     CON_PLAYING,
     FASTBOOT_FILE,
     KILLSCRIPT_FILE,
     PAUSE_FILE,
-    POS_RESTING,
     PULSE_1SEC,
+    AdminLevel,
+    Position,
 )
 from dbat.db.disabled import do_disable
 from dbat.db.etc.bans import do_ban, do_unban
@@ -44,8 +39,8 @@ __all__ = ["CmdCopyover", "CmdDc", "CmdLag", "CmdSaveall", "CmdShutdown", "CmdWi
 
 class CmdLag(Command):
     names = (Name("lag", "la"),)
-    min_position = POS_RESTING
-    min_admin = ADMLVL_GRGOD
+    min_position = Position.RESTING
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -89,7 +84,7 @@ _SHUTDOWN_MODES = (
 
 class CmdShutdown(Command):
     names = ("shutdown", "shutdow")
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
     # shutdow takes the abbreviations: only the whole word shuts down
 
     def execute(self) -> None:
@@ -117,7 +112,7 @@ class CmdCopyover(Command):
     """(c) 1996-97 Erwin S. Andreasen <erwin@pip.dknet.dk>"""
 
     names = ("copyover",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -170,7 +165,7 @@ class CmdCopyover(Command):
 
 class CmdDc(Command):
     names = ("dc",)
-    min_admin = ADMLVL_GOD
+    min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -207,7 +202,7 @@ class CmdDc(Command):
 
 class CmdWizlock(Command):
     names = ("wizlock",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -251,11 +246,11 @@ class CmdWizlock(Command):
 
 class CmdSaveall(Command):
     names = ("saveall",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if ch.admlevel < ADMLVL_BUILDER:
+        if ch.admlevel < AdminLevel.BUILDER:
             ch.send("You are not holy enough to use this privelege.\n\r")
         else:
             save_all(g)
@@ -265,7 +260,7 @@ class CmdSaveall(Command):
 
 class CmdWizupdate(Command):
     names = ("wizupdate",)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -275,7 +270,7 @@ class CmdWizupdate(Command):
 
 class CmdBan(Command):
     names = ("ban",)
-    min_admin = ADMLVL_VICE
+    min_admin = AdminLevel.VICE_ADMIN
 
     def execute(self) -> None:
         do_ban(self.g, self.ch, self.args)
@@ -283,7 +278,7 @@ class CmdBan(Command):
 
 class CmdUnban(Command):
     names = ("unban",)
-    min_admin = ADMLVL_GRGOD
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         do_unban(self.g, self.ch, self.args)
@@ -291,7 +286,7 @@ class CmdUnban(Command):
 
 class CmdDisable(Command):
     names = (Name("disable", "disa"),)
-    min_admin = ADMLVL_VICE
+    min_admin = AdminLevel.VICE_ADMIN
 
     def execute(self) -> None:
         do_disable(self.g, self.ch, self.args)
@@ -299,7 +294,7 @@ class CmdDisable(Command):
 
 class CmdReload(Command):
     names = ("reload",)
-    min_admin = ADMLVL_GRGOD
+    min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
         do_reboot(self.g, self.ch, self.args)

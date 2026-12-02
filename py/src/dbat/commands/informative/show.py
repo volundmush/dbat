@@ -35,10 +35,7 @@ from dbat.consts import (
     MATERIAL_WOOD,
     MAX_SPELLS,
     NUM_WEARS,
-    POS_SITTING,
-    POS_SLEEPING,
     SECT_DESERT,
-    SEX_NEUTRAL,
     SHOW_OBJ_ACTION,
     SHOW_OBJ_LONG,
     SHOW_OBJ_SHORT,
@@ -66,6 +63,7 @@ from dbat.consts import (
     WEAR_WIELD1,
     WEAR_WIELD2,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     ContainerFlag,
     Direction,
@@ -73,8 +71,10 @@ from dbat.consts import (
     FHA_types,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
+    Sex,
     act_to,
     aura_types,
     eye_types,
@@ -82,7 +82,6 @@ from dbat.consts import (
     hairl_types,
     hairs_types,
     material_names,
-    size_names,
     skin_types,
     wear_where,
     wield_names,
@@ -215,9 +214,9 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             return
         if obj.type_flag == ITEM_VEHICLE and ch.in_room == room_vnum(obj.value[(0)]):
             return
-        if obj.sitting and ch.admlevel < 1:
+        if obj.sitting and ch.admlevel < AdminLevel.IMMORTAL:
             return
-        if obj.sitting and ch.admlevel >= 1:
+        if obj.sitting and ch.admlevel >= AdminLevel.IMMORTAL:
             ch.send("@D(@YBeing Used@D)@w")
         if obj.type_flag == ITEM_PLANT and (
             has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN2)
@@ -533,7 +532,7 @@ def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
     if has_flag(obj, ExtraFlag.CUSTOM):
         ch.send(" @D(@YCUSTOM@D)@n")
     if has_flag(obj, ExtraFlag.RESTRING):
-        ch.send(" @D(@R{}@D)@n", obj.name if ch.admlevel > 0 else "*")
+        ch.send(" @D(@R{}@D)@n", obj.name if ch.admlevel >= AdminLevel.IMMORTAL else "*")
     if has_flag(obj, ExtraFlag.BROKEN):
         if (
             obj.value[VAL_ALL_MATERIAL] == MATERIAL_STEEL
@@ -804,7 +803,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         ch.send("         @D----------------------------------------@n\r\n")
     ch.send("\r\n")
     if not has_flag(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not i.is_npc()):
-        if i.sex == SEX_NEUTRAL:
+        if i.sex == Sex.NEUTRAL:
             ch.send(
                 "{} appears to be {} {}, ",
                 ch.introduced_name(i),
@@ -820,7 +819,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                 i.apparent_race_name(False),
             )
     elif ch == i or i.is_npc():
-        if i.sex == SEX_NEUTRAL:
+        if i.sex == Sex.NEUTRAL:
             ch.send(
                 "{} appears to be {} {}, ",
                 upper_first(i.display_name()),
@@ -836,12 +835,12 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                 i.apparent_race_name(False),
             )
     else:
-        if i.sex == SEX_NEUTRAL:
+        if i.sex == Sex.NEUTRAL:
             ch.send("Appears to be {} {}, ", AN(i.apparent_race_name(True)), i.apparent_race_name(False))
         else:
             ch.send("Appears to be {} {} {}, ", AN(i.male_female()), i.male_female(), i.apparent_race_name(False))
     if i.is_npc():
-        ch.send("is {} sized, and\r\n", size_names[get_size(i)])
+        ch.send("is {} sized, and\r\n", get_size(i).label)
     if not i.is_npc():
         if (
             not has_flag(i, PlayerFlag.OOZARU)
@@ -850,7 +849,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         ):
             ch.send(
                 "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,",
-                size_names[get_size(i)],
+                get_size(i).label,
                 i.pc_height(),
                 i.pc_weight(),
             )
@@ -859,19 +858,19 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         ):
             num1 = i.pc_height() * 3
             num2 = i.pc_weight() * 4
-            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", get_size(i).label, num1, num2)
         elif i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS3):
             num1 = i.pc_height() * 1.5
             num2 = i.pc_weight() * 2
-            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", get_size(i).label, num1, num2)
         elif i.race is Race.ICER and has_flag(i, PlayerFlag.TRANS4):
             num1 = i.pc_height() * 2
             num2 = i.pc_weight() * 3
-            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", get_size(i).label, num1, num2)
         elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
             num1 = i.pc_height() * 10
             num2 = i.pc_weight() * 50
-            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", size_names[get_size(i)], num1, num2)
+            ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", get_size(i).label, num1, num2)
         if i == ch:
             ch.send(" and ")
         elif ch.age_years() >= i.age_years() + 30:
@@ -946,7 +945,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         act(g, "\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
         if i.can_see(ch):
             act(g, "$n tries to evaluate what you have in your inventory.", True, ch, None, i, act_target(act_to.vict))
-        if ch.skill(Skill.KEEN_SIGHT) > axion_dice(g, 0) and (not i.is_npc() or ch.admlevel > 1):
+        if ch.skill(Skill.KEEN_SIGHT) > axion_dice(g, 0) and (not i.is_npc() or ch.admlevel >= AdminLevel.BUILDER):
             for tmp_obj in i.inventory:
                 if ch.can_see_object(tmp_obj) and (
                     has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < ch.total_level())
@@ -954,7 +953,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                     show_obj_to_char(g, tmp_obj, ch, SHOW_OBJ_SHORT)
                     found = True
             ch.improve_skill(Skill.KEEN_SIGHT, 1)
-        elif i.is_npc() and ch.admlevel < 2:
+        elif i.is_npc() and ch.admlevel < AdminLevel.BUILDER:
             return
         else:
             act(g, "You are unsure about $s inventory.", False, i, None, ch, act_target(act_to.vict))
@@ -1056,7 +1055,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
             woo = str_format("@C{}@n", i.feature)
             act(g, woo, False, i, None, ch, act_target(act_to.vict))
         return
-    if i.is_npc() and not i.fighting and i.position != POS_SITTING and i.position != POS_SLEEPING:
+    if i.is_npc() and not i.fighting and i.position != Position.SITTING and i.position != Position.SLEEPING:
         ch.send("@w{}", upper_first(i.short_descr))
     elif i.is_npc() and i.grappled and i.grappled == ch:
         ch.send("@w{} is being grappled with by YOU!", upper_first(i.short_descr))
@@ -1082,8 +1081,8 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         i.is_npc()
         and i.fighting
         and i.fighting != ch
-        and i.position != POS_SITTING
-        and i.position != POS_SLEEPING
+        and i.position != Position.SITTING
+        and i.position != Position.SLEEPING
         and i.is_sparring()
     ):
         ch.send(
@@ -1102,11 +1101,17 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         and i.fighting
         and i.is_sparring()
         and i.fighting == ch
-        and i.position != POS_SITTING
-        and i.position != POS_SLEEPING
+        and i.position != Position.SITTING
+        and i.position != Position.SLEEPING
     ):
         ch.send("@w{} is sparring with you!", upper_first(i.short_descr))
-    elif i.is_npc() and i.fighting and i.fighting != ch and i.position != POS_SITTING and i.position != POS_SLEEPING:
+    elif (
+        i.is_npc()
+        and i.fighting
+        and i.fighting != ch
+        and i.position != Position.SITTING
+        and i.position != Position.SLEEPING
+    ):
         ch.send(
             "@w{} is fighting {}!",
             upper_first(i.short_descr),
@@ -1118,11 +1123,17 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
                 else nn(i.fighting).apparent_race_name(False)
             ),
         )
-    elif i.is_npc() and i.fighting and i.fighting == ch and i.position != POS_SITTING and i.position != POS_SLEEPING:
+    elif (
+        i.is_npc()
+        and i.fighting
+        and i.fighting == ch
+        and i.position != Position.SITTING
+        and i.position != Position.SLEEPING
+    ):
         ch.send("@w{} is fighting YOU!", upper_first(i.short_descr))
-    elif i.is_npc() and i.fighting and i.position == POS_SITTING:
+    elif i.is_npc() and i.fighting and i.position == Position.SITTING:
         ch.send("@w{} is sitting here.", upper_first(i.short_descr))
-    elif i.is_npc() and i.fighting and i.position == POS_SLEEPING:
+    elif i.is_npc() and i.fighting and i.position == Position.SLEEPING:
         ch.send("@w{} is sleeping here.", upper_first(i.short_descr))
     elif i.is_npc():
         ch.send("@w{}", upper_first(i.short_descr))
@@ -1130,7 +1141,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         if i.race is Race.MAJIN and has_flag(i, AffFlag.LIQUEFIED):
             ch.send("@wSeveral blobs of {} colored goo spread out here.@n\n", skin_types[i.skin])
             return
-        if (ch.admlevel > 0 or i.admlevel > 0) or ch.is_npc():
+        if (ch.admlevel >= AdminLevel.IMMORTAL or i.admlevel >= AdminLevel.IMMORTAL) or ch.is_npc():
             ch.send("@w{}", i.name)
         elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) == 1:
             ch.send("@w{}", ch.introduced_name(i))
@@ -1325,14 +1336,14 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         if has_flag(i, PlayerFlag.HEALT):
             ch.send("@w is floating inside a healing tank.")
         elif count:
-            ch.send(",@w and{} on {}.", positions[i.position], nn(chair).short_description)
+            ch.send(",@w and{} on {}.", positions[i.position.id], nn(chair).short_description)
         elif not count:
-            ch.send("@w{} on {}.", positions[i.position], nn(chair).short_description)
+            ch.send("@w{} on {}.", positions[i.position.id], nn(chair).short_description)
     elif not has_flag(i, PlayerFlag.PILOTING) and not i.sits and (not i.is_npc() or not i.fighting):
         if count:
-            ch.send("@w, and{}.", positions[i.position])
+            ch.send("@w, and{}.", positions[i.position.id])
         if not count:
-            ch.send("@w{}.", positions[i.position])
+            ch.send("@w{}.", positions[i.position.id])
     elif has_flag(i, PlayerFlag.PILOTING):
         ch.send("@w, is sitting in the pilot's chair.\r\n")
     else:

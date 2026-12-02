@@ -19,7 +19,7 @@ import pkgutil
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar, TypeIs
 
-from dbat.consts import ADMLVL_NONE, POS_DEAD
+from dbat.consts import AdminLevel, Position
 lazy from dbat.commands import cmdargs
 
 if TYPE_CHECKING:
@@ -53,9 +53,9 @@ class Entry:
     name: str
     sort_as: str
     command: type[Command]
-    min_position: int
+    min_position: Position
     min_level: int
-    min_admin: int
+    min_admin: AdminLevel
     data: object = None
 
     def can_use(self, ch: Character) -> bool:
@@ -96,9 +96,9 @@ class Command:
 
     names: ClassVar[tuple[str | Name, ...]] = ()  # the first is the key
     priority: ClassVar[int] = 0  # higher is tried first; ties go by name. Steps of 10, so there's room between
-    min_position: ClassVar[int] = POS_DEAD
+    min_position: ClassVar[Position] = Position.DEAD
     min_level: ClassVar[int] = 0  # -1: the mob (DG) commands, which check for a mob themselves
-    min_admin: ClassVar[int] = ADMLVL_NONE
+    min_admin: ClassVar[AdminLevel] = AdminLevel.MORTAL
 
     __slots__ = ("args", "ch", "g", "match", "name", "typed")
 

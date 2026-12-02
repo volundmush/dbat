@@ -6,17 +6,15 @@ from __future__ import annotations
 from dbat.commands.base import Command, Name
 from dbat.commands.movement import do_simple_move
 from dbat.consts import (
-    ADMLVL_IMMORT,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_STANDING,
     PULSE_2SEC,
     AdminFlag,
+    AdminLevel,
     AffFlag,
     Direction,
     FindFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     RoomFlag,
     act_to,
     aura_types,
@@ -58,7 +56,7 @@ class CmdCharge(Command):
     """This handles charging for energy attacks"""
 
     names = (Name("charge", "char"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -209,7 +207,7 @@ def _powerup_begins(g: GameWorld, ch: Character) -> None:
 
 class CmdPowerup(Command):
     names = (Name("powerup", "poweru"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -243,7 +241,7 @@ class CmdPowerup(Command):
 
 class CmdRescue(Command):
     names = (Name("rescue", "rescu"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -314,7 +312,7 @@ class CmdRescue(Command):
 
 class CmdAssist(Command):
     names = (Name("assist", "assis"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -355,8 +353,8 @@ class CmdAssist(Command):
 
 class CmdKill(Command):
     names = (Name("kill", "kil"),)
-    min_position = POS_FIGHTING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.FIGHTING
+    min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -381,14 +379,14 @@ class CmdKill(Command):
 
 class CmdFlee(Command):
     names = (Name("flee", "fl"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
     min_level = 1
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         arg, _ = take_arg(argument)
 
-        if ch.position < POS_RESTING:
+        if ch.position < Position.RESTING:
             ch.send("You are in pretty bad shape, unable to flee!\r\n")
             return
 

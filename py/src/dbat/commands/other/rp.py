@@ -22,12 +22,12 @@ from dbat.consts import (
     BONUS_SLOW,
     BONUS_WIMP,
     CUSTOM_FILE,
-    POS_SLEEPING,
-    POS_STANDING,
     PULSE_2SEC,
     REQUEST_FILE,
+    AdminLevel,
     AffFlag,
     ExtraFlag,
+    Position,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -381,7 +381,7 @@ class CmdRpp(Command):
     """Let's Reward Those Roleplayers! - Iovan"""
 
     names = ("rpp",)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -490,7 +490,7 @@ _POSES = (
 class CmdPose(Command):
     names = (Name("pose", "pos"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -615,8 +615,8 @@ class CmdThink(Command):
             g,
             str_format(
                 "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
-                ch.display_name() if ch.admlevel > 0 else ch.account_name(),
-                tch.display_name() if tch.admlevel > 0 else tch.account_name(),
+                ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
+                tch.display_name() if tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name(),
                 argument,
             ),
         )

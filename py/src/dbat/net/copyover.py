@@ -14,7 +14,6 @@ import sys
 
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
-    ADMLVL_IMMORT,
     CON_CLOSE,
     CON_MEDIT,
     CON_OEDIT,
@@ -23,6 +22,7 @@ from dbat.consts import (
     COPYOVER_FILE,
     HOST_LENGTH,
     LOG_BRF,
+    AdminLevel,
     AffFlag,
     PlayerFlag,
 )
@@ -232,7 +232,7 @@ def execute_copyover(g: GameWorld) -> None:
         mudlog(
             g,
             LOG_BRF,
-            ADMLVL_IMMORT,
+            AdminLevel.IMMORTAL,
             True,
             "SYSERR: Copyover aborted: can't run the server binary: {}",
             "not executable",
@@ -242,7 +242,7 @@ def execute_copyover(g: GameWorld) -> None:
         mudlog(
             g,
             LOG_BRF,
-            ADMLVL_IMMORT,
+            AdminLevel.IMMORTAL,
             True,
             "SYSERR: Copyover aborted: can't write {}: {}",
             COPYOVER_FILE,

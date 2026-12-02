@@ -21,10 +21,9 @@ from dbat.consts import (
     CON_TEDIT,
     CON_TRIGEDIT,
     CON_ZEDIT,
-    POS_STANDING,
-    SEX_MALE,
-    SIZE_UNDEFINED,
     MobFlag,
+    Position,
+    Sex,
 )
 from dbat.dg.registry import new_mob_id, register_character
 from dbat.entities import Character, MobPrototype
@@ -55,9 +54,9 @@ def clear_char(ch: Character | MobPrototype) -> None:
         return
     reset(ch)
     ch.nr = None
-    ch.position = POS_STANDING
-    ch.mob_specials.default_pos = POS_STANDING
-    ch.size = SIZE_UNDEFINED
+    ch.position = Position.STANDING
+    ch.mob_specials.default_pos = Position.STANDING
+    ch.size = None
 
 
 # read_mobile()'s rolls by level: (lowest level, highest level, the roll's range), for the power multiplier and the
@@ -142,7 +141,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob = Character(g)
     mob.from_prototype(proto)
 
-    if mob.race is Race.HOSHIJIN and mob.sex == SEX_MALE:
+    if mob.race is Race.HOSHIJIN and mob.sex == Sex.MALE:
         mob.hairl = 0
         mob.hairc = 0
         mob.hairs = 0

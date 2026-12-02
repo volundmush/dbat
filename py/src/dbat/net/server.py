@@ -15,7 +15,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    ADMLVL_IMMORT,
     CONFIG_FILE,
     KILLSCRIPT_FILE,
     LOG_BRF,
@@ -24,6 +23,7 @@ from dbat.consts import (
     MAP_ROWS,
     OPT_USEC,
     PASSES_PER_SEC,
+    AdminLevel,
 )
 from dbat.db.db import boot_db, boot_world
 from dbat.db.etc.bans import free_ban_list
@@ -241,11 +241,11 @@ def _game_loop(g: GameWorld) -> None:
         # Check for any signals we may have received.
         if signals_received.reread_wizlist:
             signals_received.reread_wizlist = False
-            mudlog(g, LOG_CMP, ADMLVL_IMMORT, True, "Signal received - rereading wizlists.")
+            mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "Signal received - rereading wizlists.")
             reboot_wizlists(g)
         if signals_received.emergency_unban:
             signals_received.emergency_unban = False
-            mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "Received SIGUSR2 - completely unrestricting game (emergent)")
+            mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "Received SIGUSR2 - completely unrestricting game (emergent)")
             free_ban_list(g)
             g.circle_restrict = 0
             g.invalid_list.clear()

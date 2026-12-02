@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import LOG_BRF, AffFlag, Direction
+from dbat.consts import LOG_BRF, AffFlag, Direction, Position
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
@@ -222,20 +222,20 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
 
 
 def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
-    from dbat.consts import POS_DEAD, POS_INCAP, POS_MORTALLYW, POS_STUNNED, act_to
+    from dbat.consts import act_to
     from dbat.net.messages import act, act_target
 
     room = act_target(act_to.room)
-    if ch.position == POS_MORTALLYW:
+    if ch.position == Position.MORTALLY_WOUNDED:
         act(g, "$n is mortally wounded, and will die soon, if not aided.", True, ch, None, None, room)
         ch.send("You are mortally wounded, and will die soon, if not aided.\r\n")
-    elif ch.position == POS_INCAP:
+    elif ch.position == Position.INCAPACITATED:
         act(g, "$n is incapacitated and will slowly die, if not aided.", True, ch, None, None, room)
         ch.send("You are incapacitated and will slowly die, if not aided.\r\n")
-    elif ch.position == POS_STUNNED:
+    elif ch.position == Position.STUNNED:
         act(g, "$n is stunned, but will probably regain consciousness again.", True, ch, None, None, room)
         ch.send("You're stunned, but will probably regain consciousness again.\r\n")
-    elif ch.position == POS_DEAD:
+    elif ch.position == Position.DEAD:
         act(g, "$n is dead!  R.I.P.", False, ch, None, None, room)
         ch.send("You are dead!  Sorry...\r\n")
     else:  # >= POSITION SLEEPING
@@ -246,7 +246,7 @@ def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
 
 
 def damage(g: GameWorld, vict: Character, dam: int) -> None:
-    from dbat.consts import POS_DEAD, AdminFlag
+    from dbat.consts import AdminFlag
     from dbat.systems.fight import update_pos
 
     if has_flag(vict, AdminFlag.NODAMAGE) and dam > 0:
@@ -255,7 +255,7 @@ def damage(g: GameWorld, vict: Character, dam: int) -> None:
     vict.lose_health(dam, 0)
     update_pos(g, vict)
     _send_char_pos(g, vict, dam)
-    if vict.position == POS_DEAD:
+    if vict.position == Position.DEAD:
         if not vict.is_npc():
             mudlog(
                 g, LOG_BRF, 0, True, "{} killed by script at {}", vict.display_name(), room_get_name(g, vict.in_room)

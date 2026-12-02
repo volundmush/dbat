@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 
 import dbat.consts
-from dbat.consts import Direction
+from dbat.consts import AdminLevel, Direction, Position, Sex, Size
 from dbat.flags import GameFlag
 from dbat.name_table import name_table, type_name
 from golden import Case, cases, fixture, text
@@ -24,6 +24,10 @@ FLAG_TABLES = {"room_bits": "RoomFlag", "equipment_types": "BodyPart"}  # the C+
 ENUM_TABLES = {
     "dirs": Direction.labels(),
     "abbr_dirs": name_table([d.abbr for d in Direction]),
+    "position_types": Position.labels(),
+    "genders": Sex.labels(),
+    "size_names": Size.labels(),
+    "admin_level_names": name_table([a.label for a in AdminLevel]),
 }  # the C++'s tables, now a GameEnum family's data
 
 

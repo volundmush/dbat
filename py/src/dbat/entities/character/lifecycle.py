@@ -9,16 +9,14 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.consts import AdminLevel, Position
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.consts import (
-    ADMLVL_IMPL,
-    ADMLVL_NONE,
     CON_CLOSE,
     CON_MENU,
     NO_LAST_TELL,
     NUM_WEARS,
-    POS_STANDING,
     SKILL_LANG_COMMON,
     AffFlag,
     MobFlag,
@@ -279,8 +277,8 @@ class Lifecycle:
         self.in_room = None
         self.carrying.clear()
         self.fighting_uid = 0
-        self.position = POS_STANDING
-        self.mob_specials.default_pos = POS_STANDING
+        self.position = Position.STANDING
+        self.mob_specials.default_pos = Position.STANDING
         self.carry_weight = 0
         self.carry_items = 0
         self.time.logon = game_now(g)
@@ -297,7 +295,7 @@ class Lifecycle:
         if self.player_specials is None:
             self.player_specials = player_special_data()
 
-        self.admlevel = ADMLVL_NONE
+        self.admlevel = AdminLevel.MORTAL
         self.absorbs = 0
         self.absorbing = None
         self.absorbby = None
@@ -307,7 +305,7 @@ class Lifecycle:
 
         # If this is our first player make him LVL_IMPL.
         if g.top_of_p_table == 0:
-            self.set_admin_level(ADMLVL_IMPL)
+            self.set_admin_level(AdminLevel.IMPLEMENTOR)
             # The implementor never goes through do_start().
             self.baseki = 1000
             self.basepl = 1000
@@ -337,14 +335,14 @@ class Lifecycle:
             mud_log("SYSERR: init_char: Character '{}' not found in player table.", self.display_name())
 
         for i in Skill:
-            self.set_skill_base(i, 0 if self.admlevel < ADMLVL_IMPL else 100)
+            self.set_skill_base(i, 0 if self.admlevel < AdminLevel.IMPLEMENTOR else 100)
             self.set_skill_mod(i, 0)
 
         self.affected_by = AffFlag(0)
 
         for i in range(3):
             # admin_set() above may have made it the implementor (pyright keeps the narrowing across that call)
-            self.set_condition(i, -1 if self.admlevel == ADMLVL_IMPL else 24)  # pyright: ignore[reportUnnecessaryComparison]
+            self.set_condition(i, -1 if self.admlevel == AdminLevel.IMPLEMENTOR else 24)  # pyright: ignore[reportUnnecessaryComparison]
 
         self.load_room = None
         self.set_speaking(SKILL_LANG_COMMON)
@@ -435,7 +433,7 @@ class Lifecycle:
         g = self.world
         level = count = 0
         for _, d in g.descriptors.visit():
-            if desc_is_playing(d) and d.character is not None and d.character.admlevel < 1:
+            if desc_is_playing(d) and d.character is not None and d.character.admlevel < AdminLevel.IMMORTAL:
                 level += d.character.total_level()
                 count += 1
         level = level // count if level > 0 and count > 0 else rand_number(g, 60, 110)

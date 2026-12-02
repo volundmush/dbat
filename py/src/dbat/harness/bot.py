@@ -33,7 +33,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from dbat.consts import MAX_INPUT_LENGTH, PASSES_PER_SEC
+from dbat.consts import MAX_INPUT_LENGTH, PASSES_PER_SEC, AdminLevel, Sex
 from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.harness import th
@@ -174,7 +174,7 @@ class _replay:
             got = self._spawn_fields(text[6:])
             if got is not None and len(self.connections) < MAX_CONNECTIONS:
                 label, level, kit, race, sensei = got
-                ch = th.th_player_as(g, label, level, nn(Race.by_id(race)), nn(Sensei.by_id(sensei)))
+                ch = th.th_player_as(g, label, AdminLevel(level), nn(Race.by_id(race)), nn(Sensei.by_id(sensei)))
                 _equip_bot(g, ch, kit)
                 self.add_connection(label, nn_desc(ch), -1)
         elif text.startswith("login "):
@@ -251,7 +251,7 @@ def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
     ch.basepl = 1000000
     ch.baseki = 1000000
     ch.basest = 1000000
-    ch.sex = _roll(state, 3)
+    ch.sex = nn(Sex.by_id(_roll(state, 3)))
     for n in range(SKILL_TABLE_SIZE):  # every number rolls, as the journals expect; only a skill's is kept
         if _roll(state, 2):
             value = 1 + _roll(state, 100)

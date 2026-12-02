@@ -10,8 +10,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from dbat.consts import (
-    ADMLVL_GOD,
-    ADMLVL_IMMORT,
     BONUS_ACCURATE,
     BONUS_AGILE,
     BONUS_BMEMORY,
@@ -135,9 +133,6 @@ from dbat.consts import (
     LOG_NRM,
     MAX_BONUSES,
     SECS_PER_MUD_YEAR,
-    SEX_FEMALE,
-    SEX_MALE,
-    SEX_NEUTRAL,
     SKIN_AQUA,
     SKIN_BLACK,
     SKIN_BLUE,
@@ -150,7 +145,9 @@ from dbat.consts import (
     SKIN_TAN,
     SKIN_WHITE,
     SKIN_YELLOW,
+    AdminLevel,
     PlayerFlag,
+    Sex,
 )
 from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
@@ -750,7 +747,7 @@ def _finish_creation(g: GameWorld, d: descriptor_data) -> None:
     save_player_index(g)
     write_to_output(g, d, str_format("{}\r\n*** PRESS RETURN: ", g.motd))
     d.connected = CON_RMOTD
-    mudlog(g, LOG_CMP, ADMLVL_GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
+    mudlog(g, LOG_CMP, AdminLevel.GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
            ch.sensei_name())  # fmt: skip
 
 
@@ -792,7 +789,7 @@ def _state_racial(g: GameWorld, d: descriptor_data, arg: str) -> None:
     _next_step(g, d)
 
 
-_SEXES = (SEX_MALE, SEX_FEMALE, SEX_NEUTRAL)
+_SEXES = (Sex.MALE, Sex.FEMALE, Sex.NEUTRAL)
 
 
 def _state_qsex(g: GameWorld, d: descriptor_data, arg: str) -> None:
@@ -1344,7 +1341,7 @@ def _asked_genomes(ch: Character) -> bool:
 
 
 def _skip_sex(ch: Character) -> None:
-    ch.sex = SEX_NEUTRAL
+    ch.sex = Sex.NEUTRAL
 
 
 def _skip_hair_color(ch: Character) -> None:
@@ -1518,7 +1515,7 @@ def _state_qstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
     a = ch.aff_abils
     total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
-    mudlog(g, LOG_CMP, ADMLVL_GOD, True, "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
+    mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
            a.str, a.dex, a.con, a.intel, a.wis, a.cha, total)  # fmt: skip
 
 
@@ -1577,7 +1574,7 @@ class stat_points(olc_session):
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         """only on a disconnection: creation ends the points itself"""
         ch = nn(d.character)
-        mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
+        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
                raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -1602,7 +1599,7 @@ class stat_points(olc_session):
         if self.points <= 0:
             value = 0
             self.points = 0
-            mudlog(g, LOG_NRM, ADMLVL_IMMORT, True, "Stat total below 0: possible code error")
+            mudlog(g, LOG_NRM, AdminLevel.IMMORTAL, True, "Stat total below 0: possible code error")
         self.points -= value
         return value
 

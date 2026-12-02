@@ -6,8 +6,6 @@ saved."""
 from __future__ import annotations
 
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
     CON_GEDIT,
     CONTEXT_GEDIT_CHARGE,
     CONTEXT_GEDIT_CLOSE,
@@ -26,6 +24,7 @@ from dbat.consts import (
     NUM_FEATS_DEFINED,
     NUM_TRADERS,
     SKILL_TABLE_SIZE,
+    AdminLevel,
     TradeFlag,
     guild_default_no_gold,
     guild_default_no_skill,
@@ -201,7 +200,7 @@ class guild_editor(olc_session):
             mudlog(
                 g,
                 LOG_CMP,
-                max(ADMLVL_BUILDER, ch.invis_level),
+                max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits guild {:d}",
                 ch.display_name(),
@@ -289,5 +288,5 @@ def start_guild_editor(g: GameWorld, d: descriptor_data, editor: guild_editor, n
         editor.edit_new()
     editor.menu(g, d)
     begin_editing(g, d, CON_GEDIT)
-    mudlog(g, LOG_BRF, ADMLVL_IMMORT, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

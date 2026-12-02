@@ -35,9 +35,6 @@ from dbat.consts import (
     MATERIAL_MITHRIL,
     MATERIAL_STEEL,
     MATERIAL_STONE,
-    POS_FIGHTING,
-    POS_RESTING,
-    POS_STANDING,
     PREFERENCE_KI,
     PREFERENCE_THROWING,
     PULSE_3SEC,
@@ -57,6 +54,7 @@ from dbat.consts import (
     FindFlag,
     MobFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     RoomFlag,
     act_to,
@@ -1454,7 +1452,7 @@ FANG_STRIKE = beast_attack(
 class CmdLight(Command):
     names = (Name("light", "ligh"),)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1549,7 +1547,7 @@ class CmdLight(Command):
                 vict.improve_skill(Skill.DODGE, 0)
                 continue
             act_triple(g, hit if vict is targ else caught, ch, None, vict)
-            if not has_flag(vict, AffFlag.FLYING) and vict.position == POS_STANDING and rand_number(g, 1, 4) == 4:
+            if not has_flag(vict, AffFlag.FLYING) and vict.position == Position.STANDING and rand_number(g, 1, 4) == 4:
                 handle_knockdown(g, vict)
             if vict == targ:
                 hurt(g, 0, 0, ch, vict, None, dmg, 1)
@@ -1562,7 +1560,7 @@ class CmdLight(Command):
 
 class CmdEnergize(Command):
     names = (Name("energize", "energiz"),)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
 
     def execute(self) -> None:
@@ -1622,7 +1620,7 @@ class CmdCombine(Command):
 
     names = (Name("combine", "comb"),)
     priority = 20
-    min_position = POS_RESTING
+    min_position = Position.RESTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1725,7 +1723,7 @@ class CmdCombine(Command):
 
 class CmdSunder(Command):
     names = (Name("sunder", "sunde"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1734,7 +1732,7 @@ class CmdSunder(Command):
 
 class CmdMalice(Command):
     names = (Name("malice", "malic"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1743,7 +1741,7 @@ class CmdMalice(Command):
 
 class CmdNova(Command):
     names = (Name("nova", "nov"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1753,7 +1751,7 @@ class CmdNova(Command):
 class CmdHeadbutt(Command):
     names = (Name("headbutt", "headbut"),)
     priority = 10
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1762,7 +1760,7 @@ class CmdHeadbutt(Command):
 
 class CmdBash(Command):
     names = (Name("bash", "bas"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -1771,7 +1769,7 @@ class CmdBash(Command):
 
 class CmdSeishou(Command):
     names = (Name("seishou", "seisho"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2163,7 +2161,7 @@ class CmdThrow(Command):
     """Throws something carried, or someone in the room, at someone"""
 
     names = (Name("throw", "thro"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2265,7 +2263,7 @@ class CmdSelfdestruct(Command):
     whoever is grappled, or else on everyone around"""
 
     names = (Name("selfdestruct", "selfdest"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -2369,7 +2367,7 @@ class CmdSelfdestruct(Command):
 
 class CmdWaterrazor(Command):
     names = (Name("waterrazor", "waterraz"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2378,7 +2376,7 @@ class CmdWaterrazor(Command):
 
 class CmdWaterspikes(Command):
     names = (Name("waterspikes", "waterspik"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2387,7 +2385,7 @@ class CmdWaterspikes(Command):
 
 class CmdKoteiru(Command):
     names = ("koteiru",)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2396,7 +2394,7 @@ class CmdKoteiru(Command):
 
 class CmdHspiral(Command):
     names = (Name("hspiral", "hspira"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2405,7 +2403,7 @@ class CmdHspiral(Command):
 
 class CmdStarbreaker(Command):
     names = (Name("starbreaker", "starbr"),)
-    min_position = POS_FIGHTING
+    min_position = Position.FIGHTING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
@@ -2415,7 +2413,7 @@ class CmdStarbreaker(Command):
 class CmdSpiral(Command):
     names = ("spiral",)
     priority = 10
-    min_position = POS_STANDING
+    min_position = Position.STANDING
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

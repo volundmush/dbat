@@ -6,16 +6,12 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    ADMLVL_BUILDER,
-    ADMLVL_IMMORT,
-    ADMLVL_IMPL,
     LOG_CMP,
-    POS_RESTING,
-    POS_SLEEPING,
-    POS_STANDING,
     PREFERENCE_KI,
+    AdminLevel,
     AffFlag,
     PlayerFlag,
+    Position,
     PrefFlag,
     act_to,
 )
@@ -88,7 +84,7 @@ class CmdAutoloot(Toggle):
 
 class CmdAutosplit(Toggle):
     names = (Name("autosplit", "autosp"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     flag = PrefFlag.AUTOSPLIT
     off = "Autosplit disabled.\r\n"
     on = "Autosplit enabled.\r\n"
@@ -103,14 +99,14 @@ class CmdBrief(Toggle):
 
 class CmdBuildwalk(Toggle):
     names = ("buildwalk",)
-    min_position = POS_STANDING
-    min_admin = ADMLVL_IMMORT
+    min_position = Position.STANDING
+    min_admin = AdminLevel.IMMORTAL
     flag = PrefFlag.BUILDWALK
     off = "Buildwalk Off.\r\n"
     on = "Buildwalk On.\r\n"
 
     def refused(self) -> bool:
-        if self.ch.admlevel >= ADMLVL_IMMORT:
+        if self.ch.admlevel >= AdminLevel.IMMORTAL:
             return False
         self.ch.send("Immortals only, sorry.\r\n")
         return True
@@ -131,7 +127,7 @@ class CmdBuildwalk(Toggle):
 
 class CmdCarve(Toggle):
     names = (Name("carve", "carv"),)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
     flag = PrefFlag.CARVE
     off = "You will no longer worry about acquiring steaks from animals.\r\n"
     on = "You will now acquire steaks from animal if you can.\r\n"
@@ -139,7 +135,7 @@ class CmdCarve(Toggle):
 
 class CmdClsolc(Toggle):
     names = ("clsolc",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
     flag = PrefFlag.CLS
     off = "Will no longer clear screen in OLC.\r\n"
     on = "Will now clear screen in OLC.\r\n"
@@ -161,7 +157,7 @@ class CmdHealth(Toggle):
 
 class CmdHide(Toggle):
     names = ("hide",)
-    min_position = POS_RESTING
+    min_position = Position.RESTING
     min_level = 1
     flag = AffFlag.HIDE
     off = "You will no longer attempt to stay hidden.\r\n"
@@ -200,7 +196,7 @@ class CmdHints(Toggle):
 
 class CmdHolylight(Toggle):
     names = (Name("holylight", "holy"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     flag = PrefFlag.HOLYLIGHT
     off = "HolyLight mode off.\r\n"
     on = "HolyLight mode on.\r\n"
@@ -215,7 +211,7 @@ class CmdIhealth(Toggle):
 
 class CmdInstruct(Toggle):
     names = (Name("instruct", "instruc"),)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     flag = PrefFlag.INSTRUCT
     off = "You will no longer instruct those you spar with.\r\n"
     on = "You will now instruct those you spar with.\r\n"
@@ -286,7 +282,7 @@ class CmdNograts(Toggle):
 
 class CmdNohassle(Toggle):
     names = ("nohassle",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     flag = PrefFlag.NOHASSLE
     off = "Nohassle disabled.\r\n"
     on = "Nohassle enabled.\r\n"
@@ -322,7 +318,7 @@ class CmdNorepeat(Toggle):
 
 class CmdNoshout(Toggle):
     names = ("noshout",)
-    min_position = POS_SLEEPING
+    min_position = Position.SLEEPING
     min_level = 1
     flag = PrefFlag.DEAF
     off = "You can now hear shouts.\r\n"
@@ -347,7 +343,7 @@ class CmdNotell(Toggle):
 
 class CmdNowiz(Toggle):
     names = ("nowiz",)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     flag = PrefFlag.NOWIZ
     off = "You can now hear the Wiz-channel.\r\n"
     on = "You are now deaf to the Wiz-channel.\r\n"
@@ -355,7 +351,7 @@ class CmdNowiz(Toggle):
 
 class CmdRoomflags(Toggle):
     names = (Name("roomflags", "roomf"),)
-    min_admin = ADMLVL_IMMORT
+    min_admin = AdminLevel.IMMORTAL
     flag = PrefFlag.ROOMFLAGS
     off = "You will no longer see the room flags.\r\n"
     on = "You will now see the room flags.\r\n"
@@ -363,7 +359,7 @@ class CmdRoomflags(Toggle):
 
 class CmdSlowns(Toggle):
     names = ("slowns",)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
     off = "Nameserver_is_slow changed to NO; IP addresses will now be resolved.\r\n"
     on = "Nameserver_is_slow changed to YES; sitenames will no longer be resolved.\r\n"
 
@@ -375,7 +371,7 @@ class CmdSlowns(Toggle):
 
 class CmdSneak(Toggle):
     names = ("sneak",)
-    min_position = POS_STANDING
+    min_position = Position.STANDING
     min_level = 1
     flag = AffFlag.SNEAK
     off = "You will no longer attempt to be sneaky.\r\n"
@@ -384,13 +380,13 @@ class CmdSneak(Toggle):
 
 class CmdTest(Toggle):
     names = ("test",)
-    min_admin = ADMLVL_BUILDER
+    min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
         ch = self.ch
         if ch.is_npc():
             return
-        if ch.admlevel < 1:
+        if ch.admlevel < AdminLevel.IMMORTAL:
             ch.send("You are not an immortal.\r\n")
             return
         toggle_flag(ch, PrefFlag.TEST)
@@ -401,7 +397,7 @@ class CmdTest(Toggle):
 
 class CmdTrackthru(Toggle):
     names = ("trackthru",)
-    min_admin = ADMLVL_IMPL
+    min_admin = AdminLevel.IMPLEMENTOR
     off = "Will no longer track through doors.\r\n"
     on = "Will now track through doors.\r\n"
 
