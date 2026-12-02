@@ -28,22 +28,11 @@ from dbat.consts import (
     CONTEXT_REDIT_MAIN_MENU,
     CONTEXT_REDIT_NAME,
     CONTEXT_REDIT_SECTOR,
-    DOWN,
-    EAST,
-    INDIR,
     LOG_BRF,
     LOG_CMP,
-    NORTH,
-    NORTHEAST,
-    NORTHWEST,
     NUM_ROOM_SECTORS,
-    OUTDIR,
-    SOUTH,
-    SOUTHEAST,
-    SOUTHWEST,
-    UP,
-    WEST,
     WLD_TRIGGER,
+    Direction,
     ExitFlag,
     RoomFlag,
     act_to,
@@ -95,17 +84,17 @@ class _exit_choice:
     """An exit of the main menu: the key choosing it, and how the menu names it"""
 
     key: str
-    dir: int
+    dir: Direction
     label: str
 
 
 # In the menu's two columns: the first six on the left, the others beside them
 _EXITS = (
-    _exit_choice("5", NORTH, "north"), _exit_choice("6", EAST, "east"), _exit_choice("7", SOUTH, "south"),
-    _exit_choice("8", WEST, "west"), _exit_choice("9", UP, "up"), _exit_choice("a", DOWN, "down"),
-    _exit_choice("b", NORTHWEST, "northwest"), _exit_choice("c", NORTHEAST, "northeast"),
-    _exit_choice("d", SOUTHEAST, "southeast"), _exit_choice("e", SOUTHWEST, "southwest"), _exit_choice("f", INDIR, "in"),
-    _exit_choice("g", OUTDIR, "out"),
+    _exit_choice("5", Direction.NORTH, "north"), _exit_choice("6", Direction.EAST, "east"), _exit_choice("7", Direction.SOUTH, "south"),
+    _exit_choice("8", Direction.WEST, "west"), _exit_choice("9", Direction.UP, "up"), _exit_choice("a", Direction.DOWN, "down"),
+    _exit_choice("b", Direction.NORTHWEST, "northwest"), _exit_choice("c", Direction.NORTHEAST, "northeast"),
+    _exit_choice("d", Direction.SOUTHEAST, "southeast"), _exit_choice("e", Direction.SOUTHWEST, "southwest"), _exit_choice("f", Direction.INSIDE, "in"),
+    _exit_choice("g", Direction.OUTSIDE, "out"),
 )  # fmt: skip
 
 
@@ -183,7 +172,7 @@ class room_editor(olc_session):
         self.zone: Zone | None = None
         self.room = Room(g)
         self.changed = False
-        self.exit_dir = 0  # the exit being edited
+        self.exit_dir = Direction.NORTH  # the exit being edited
         self.field: _exit_field | None = None  # the number of it being asked for
         self.extra_descs = extra_desc_editor(_EXTRA_DESCS)
         self.script = script_editor(WLD_TRIGGER)
@@ -197,7 +186,7 @@ class room_editor(olc_session):
         self.menu(g, d)
 
     def exit(self) -> room_direction_data:
-        return nn(self.room.dir_option[self.exit_dir])
+        return nn(self.room.exit(self.exit_dir))
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
@@ -212,7 +201,7 @@ class room_editor(olc_session):
             exits = ""
 
             def to(e: _exit_choice) -> room_vnum | None:
-                ex = room.dir_option[e.dir]
+                ex = room.exit(e.dir)
                 return ex.to_room if ex is not None else None
 
             for i in range(half):
@@ -246,8 +235,8 @@ class room_editor(olc_session):
 
     def exit_menu(self, g: GameWorld, d: descriptor_data) -> None:
         """The exit being edited: made, if there wasn't one"""
-        if self.room.dir_option[self.exit_dir] is None:
-            self.room.dir_option[self.exit_dir] = room_direction_data()
+        if self.room.exit(self.exit_dir) is None:
+            self.room.set_exit(self.exit_dir, room_direction_data())
         e = self.exit()
         clear_screen(g, d)
         write_to_output(g, d, str_format(
@@ -478,7 +467,7 @@ class room_editor(olc_session):
         elif key == "5":
             self.exit_flag_menu(g, d)
         elif key == "6":
-            self.room.dir_option[self.exit_dir] = None
+            self.room.set_exit(self.exit_dir, None)
             self.done(g, d)
         elif key == "9":
             self.asking = _EXIT_SKILL

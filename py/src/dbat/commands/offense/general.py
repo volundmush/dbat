@@ -7,21 +7,19 @@ from dbat.commands.base import Command, Name
 from dbat.commands.movement import do_simple_move
 from dbat.consts import (
     ADMLVL_IMMORT,
-    NUM_OF_DIRS,
     POS_FIGHTING,
     POS_RESTING,
     POS_STANDING,
     PULSE_2SEC,
     AdminFlag,
     AffFlag,
+    Direction,
     FindFlag,
     MobFlag,
     PlayerFlag,
     RoomFlag,
-    abbr_dirs,
     act_to,
     aura_types,
-    dirs,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
@@ -39,7 +37,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_nocase
+from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 
 __all__ = ["CmdAssist", "CmdCharge", "CmdFlee", "CmdKill", "CmdPowerup", "CmdRescue"]
 
@@ -420,22 +418,16 @@ class CmdFlee(Command):
                 return
 
         for _ in range(12):
-            if arg:
-                if search_block(arg, dirs, False) > -1:
-                    attempt = search_block(arg, dirs, False)
-                elif search_block(arg, abbr_dirs, False) > -1:
-                    attempt = search_block(arg, abbr_dirs, False)
-                else:
-                    attempt = rand_number(g, 0, NUM_OF_DIRS - 1)  # Select a random direction
-            else:
-                attempt = rand_number(g, 0, NUM_OF_DIRS - 1)  # Select a random direction
+            # a direction named, or a random one
+            named = Direction.find(arg) if arg else None
+            attempt = named if named is not None else Direction.random(g)
             if ch.can_go(attempt) and not has_flag(room_of(g, nn(ch.exit(attempt)).to_room), RoomFlag.DEATH):
                 act(g, "$n panics, and attempts to flee!", True, ch, None, None, act_target(act_to.room))
                 if ch.is_npc() and has_flag(room_of(g, nn(ch.exit(attempt)).to_room), RoomFlag.NOMOB):
                     return
 
                 for wall in room_contents(g, ch.in_room):
-                    if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == attempt:
+                    if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == attempt.id:
                         ch.send("That direction has a glacial wall blocking it.\r\n")
                         return
 

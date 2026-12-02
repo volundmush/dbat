@@ -23,6 +23,7 @@ from typing import Any
 
 from dbat.commands.base import Match
 from dbat.flags import GameFlag
+from dbat.game_enum import GameEnum
 from dbat.harness.scenes import (
     Assign,
     Binary,
@@ -100,6 +101,8 @@ def to_value(v: Any) -> Any:
     """What a function gave, as a scene sees it: a vnum is its number, a range a Ranged."""
     if isinstance(v, vnum):
         return v.value
+    if isinstance(v, GameEnum) and not isinstance(v, (Skill, Spell)):
+        return v.id
     if isinstance(v, Iterator):
         it: Iterator[Any] = v  # pyright: ignore[reportUnknownVariableType]
         return Ranged(it)
@@ -220,6 +223,10 @@ def _skillish(options: list[Any]) -> bool:
     return any(isinstance(o, typing.TypeAliasType) or o in (Skill, Spell) for o in options)
 
 
+def _is_family(a: Any) -> bool:
+    return isinstance(a, type) and issubclass(a, GameEnum)
+
+
 class _NoSuchSkill(Exception):
     """A scene's number for a skill (the C++'s int) that no skill has: the call it's for is left out (the old store
     kept such a number, and nothing read it)."""
@@ -241,6 +248,14 @@ def convert(v: Any, a: Any, where: str) -> Any:
         if found is None:
             raise _NoSuchSkill
         return found
+    if isinstance(a, type) and issubclass(a, GameEnum):
+        if isinstance(v, a):
+            return v
+        i = _integer(v)
+        member = a.by_id(i) if i is not None else None
+        if member is None:
+            raise SceneError(f"{where}: a {a.__name__} was wanted, not {_describe(v)}")
+        return member
     if a in (Race, Sensei):
         if isinstance(v, a):
             return v
@@ -254,9 +269,17 @@ def convert(v: Any, a: Any, where: str) -> Any:
         options = [x for x in typing.get_args(a) if x is not type(None)]
         if v is None and len(options) != len(typing.get_args(a)):
             return None
-        if v == 0 and len(options) != len(typing.get_args(a)) and _skillish(options):  # the C++'s 0 for no skill
+        if (
+            _integer(v) == 0 and len(options) != len(typing.get_args(a)) and _skillish(options)
+        ):  # the C++'s 0 for no skill
             return None
-        if v == 0 and len(options) != len(typing.get_args(a)) and Match in options:  # the C++'s 0 for no command
+        if len(options) != len(typing.get_args(a)) and len(options) == 1 and _is_family(options[0]):
+            i = _integer(v)  # a number no member has is the C++'s for none
+            if i is not None and options[0].by_id(i) is None:
+                return None
+        if (
+            _integer(v) == 0 and len(options) != len(typing.get_args(a)) and Match in options
+        ):  # the C++'s 0 for no command
             return None
         if len(options) == 1:
             return convert(v, options[0], where)
@@ -269,7 +292,7 @@ def convert(v: Any, a: Any, where: str) -> Any:
     if a is int:
         if isinstance(v, GameFlag):
             return v.bit
-        if isinstance(v, (Race, Sensei, Skill, Spell)):  # a number the C++ took (a mimicked race, say): the id
+        if isinstance(v, (Race, Sensei, GameEnum)):  # a number the C++ took (a mimicked race, say): the id
             return v.id
         i = _integer(v)
         if i is None:

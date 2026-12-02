@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.consts import Direction
 from dbat.dg import dispatch as d
 from dbat.entities import Character, Object
 from dbat.entities.room_utils import room_of
@@ -50,7 +51,7 @@ __all__ = [
 # ---- coming and going -----------------------------------------------------------------------------------------------
 
 
-def leave(actor: Character, direction: int, from_room: room_vnum | None) -> bool:
+def leave(actor: Character, direction: Direction | None, from_room: room_vnum | None) -> bool:
     """actor about to leave from_room that way: the mobs there, the room, then the objects lying in it, any of which
     can stop them. Leaving stops too if a trigger has moved them out of from_room."""
     g = actor.world
@@ -66,7 +67,7 @@ def entry(mob: Character) -> bool:
     return d.mob_entry(mob.world, mob)
 
 
-def enter(room: Room, actor: Character, direction: int) -> bool:
+def enter(room: Room, actor: Character, direction: Direction | None) -> bool:
     """actor has come into room (from that direction, -1 for none): its enter triggers, any of which can send them
     back."""
     return d.room_enter(actor.world, room, actor, direction)
@@ -77,7 +78,7 @@ def entry_remembered(mob: Character) -> None:
     d.mob_entry_remembered(mob.world, mob)
 
 
-def greet(actor: Character, direction: int) -> bool:
+def greet(actor: Character, direction: Direction | None) -> bool:
     """actor has come into a room (from that direction, -1 for none): the mobs there greet them, and any of them can
     send them back."""
     return d.mob_greet(actor.world, actor, direction)
@@ -88,7 +89,7 @@ def greet_remembered(actor: Character) -> None:
     d.mob_greet_remembered(actor.world, actor)
 
 
-def door(actor: Character, subcmd: int, direction: int) -> bool:
+def door(actor: Character, subcmd: int, direction: Direction | None) -> bool:
     """actor opening, closing, locking, unlocking or picking (subcmd) the door that way: the mobs in the room, then
     the room, any of which can stop them."""
     g = actor.world

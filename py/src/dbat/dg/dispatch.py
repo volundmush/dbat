@@ -10,11 +10,11 @@ from enum import IntEnum
 
 from dbat.consts import (
     ADMLVL_IMMORT,
-    NUM_OF_DIRS,
     NUM_WEARS,
     SCRIPT_ERROR_CODE,
     TRIG_NEW,
     AffFlag,
+    Direction,
     ExtraFlag,
     MobTrig,
     ObjTrig,
@@ -23,8 +23,6 @@ from dbat.consts import (
     WldTrig,
     cmd_door,
     consume_cmd,
-    dirs,
-    rev_dir,
 )
 from dbat.dg.interpreter import RunResult, run, trigger_ready
 from dbat.dg.triggers import Trigger, owner_ptr
@@ -207,10 +205,10 @@ def object_by_id(g: GameWorld, id_: int) -> Object | None:
     return _object_by_id(g, id_)
 
 
-def _set_direction(t: Trigger, dir_: int, coming_from: bool) -> None:
+def _set_direction(t: Trigger, dir_: Direction | None, coming_from: bool) -> None:
     """Sets %direction%: dir's name, or the one it comes from, or "none"."""
-    if 0 <= dir_ < NUM_OF_DIRS:
-        t.var_list.set("direction", dirs[rev_dir[dir_] if coming_from else dir_], 0)
+    if dir_ is not None:
+        t.var_list.set("direction", (dir_.reverse() if coming_from else dir_).label, 0)
     else:
         t.var_list.set("direction", "none", 0)
 
@@ -384,7 +382,7 @@ def mob_greet_remembered(g: GameWorld, actor: Character) -> None:
             ch.memory.remove(link)
 
 
-def mob_greet(g: GameWorld, actor: Character, dir_: int) -> bool:
+def mob_greet(g: GameWorld, actor: Character, dir_: Direction | None) -> bool:
     final = True
     if not is_valid_target(g, actor, Gods.allow):
         return True
@@ -634,7 +632,7 @@ def mob_cast(g: GameWorld, actor: Character, ch: Character | None, spellnum: int
     return r is None or r.value != 0
 
 
-def mob_leave(g: GameWorld, actor: Character, dir_: int) -> bool:
+def mob_leave(g: GameWorld, actor: Character, dir_: Direction | None) -> bool:
     if not is_valid_target(g, actor, Gods.allow):
         return True
     for id_ in _each(g, room_of(g, actor.in_room)):
@@ -652,7 +650,7 @@ def mob_leave(g: GameWorld, actor: Character, dir_: int) -> bool:
     return True
 
 
-def mob_door(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> bool:
+def mob_door(g: GameWorld, actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
         if ch is None or _inattentive(g, ch, actor):
@@ -869,7 +867,7 @@ def object_cast(g: GameWorld, actor: Character, obj: Object | None, spellnum: in
     return r.value != 0
 
 
-def object_leave(g: GameWorld, room: Room | None, actor: Character, dir_: int) -> bool:
+def object_leave(g: GameWorld, room: Room | None, actor: Character, dir_: Direction | None) -> bool:
     """Every leave trigger on every object in the room runs, and any one of them can stop the actor."""
     final = True
     if not is_valid_target(g, actor, Gods.allow):
@@ -921,7 +919,7 @@ def room_random(g: GameWorld, room: Room) -> None:
     _fire(g, room, _bits(WldTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def room_enter(g: GameWorld, room: Room, actor: Character, dir_: int) -> bool:
+def room_enter(g: GameWorld, room: Room, actor: Character, dir_: Direction | None) -> bool:
     def vars_(t: Trigger) -> None:
         _set_direction(t, dir_, True)
         add_char_uid_var(t, "actor", actor, 0)
@@ -1007,7 +1005,7 @@ def room_cast(g: GameWorld, actor: Character, vict: Character | None, obj: Objec
     return r is None or r.value != 0
 
 
-def room_leave(g: GameWorld, room: Room, actor: Character, dir_: int) -> bool:
+def room_leave(g: GameWorld, room: Room, actor: Character, dir_: Direction | None) -> bool:
     if not is_valid_target(g, actor, Gods.allow):
         return True
 
@@ -1019,7 +1017,7 @@ def room_leave(g: GameWorld, room: Room, actor: Character, dir_: int) -> bool:
     return r is None or r.value != 0
 
 
-def room_door(g: GameWorld, actor: Character, subcmd: int, dir_: int) -> bool:
+def room_door(g: GameWorld, actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     room = _actor_room_with(g, actor, WldTrig.DOOR)
     if room is None:
         return True

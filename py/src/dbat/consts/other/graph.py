@@ -1,12 +1,16 @@
-"""Generated from dbat/graph.hpp by tools/gen_py_consts.py: don't edit."""
+"""What a search for the way to a room gives when it isn't a direction."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["BFS_ALREADY_THERE", "BFS_ERROR", "BFS_NO_PATH", "BFS_TO_FAR"]
+__all__ = ["SearchResult"]
 
-BFS_ERROR: Final = -1
-BFS_ALREADY_THERE: Final = -2
-BFS_TO_FAR: Final = -3
-BFS_NO_PATH: Final = -4
+
+class SearchResult(GameEnum):
+    """Why find_first_step() has no direction to give."""
+
+    ERROR = -1, "error"
+    ALREADY_THERE = -2, "already there"
+    TOO_FAR = -3, "too far"
+    NO_PATH = -4, "no path"

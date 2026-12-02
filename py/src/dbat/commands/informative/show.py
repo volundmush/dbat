@@ -68,6 +68,7 @@ from dbat.consts import (
     AdminFlag,
     AffFlag,
     ContainerFlag,
+    Direction,
     ExtraFlag,
     FHA_types,
     MobFlag,
@@ -76,7 +77,6 @@ from dbat.consts import (
     RoomFlag,
     act_to,
     aura_types,
-    dirs,
     eye_types,
     hairc_types,
     hairl_types,
@@ -250,7 +250,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             ch.send(
                 "@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{}@D]@w is blocking access to the @G{}@w direction",
                 add_commas(obj.weight),
-                dirs[obj.cost],
+                Direction.label_of(obj.cost),
             )
         else:
             ch.send("@w")
@@ -1010,7 +1010,9 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
             elif health < 1.0:
                 act(g, "@R...Some slight wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
         if opt_gt(i.listenroom, room_vnum(0)):
-            eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[i.eavesdir])
+            eaves = str_format(
+                "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
+            )
             act(g, eaves, True, i, None, ch, act_target(act_to.vict))
         if has_flag(i, AffFlag.FLYING) and i.altitude == 1:
             act(g, "...$e is in the air!", False, i, None, ch, act_target(act_to.vict))
@@ -1368,7 +1370,9 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         ch.send(" @D(@RIDLE@D)")
     ch.send("@n\r\n")
     if opt_gt(i.listenroom, room_vnum(0)):
-        eaves = str_format("@w...$e is spying on everything to the @c{}@w.", dirs[i.eavesdir])
+        eaves = str_format(
+            "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
+        )
         act(g, eaves, True, i, None, ch, act_target(act_to.vict))
     if not i.is_npc():
         if has_flag(i, PlayerFlag.FISHING):

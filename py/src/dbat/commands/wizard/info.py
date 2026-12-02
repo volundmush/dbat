@@ -45,7 +45,6 @@ from dbat.consts import (
     MAX_SPELLS,
     MOB_TRIGGER,
     NUM_ATTACK_TYPES,
-    NUM_OF_DIRS,
     NUM_WEARS,
     OBJ_TRIGGER,
     POS_RESTING,
@@ -91,18 +90,17 @@ from dbat.consts import (
     WLD_TRIGGER,
     AffFlag,
     BodyPart,
+    Direction,
     FindFlag,
     MobFlag,
     PindexFlag,
     RoomFlag,
     WearFlag,
-    abbr_dirs,
     admin_level_names,
     apply_types,
     armor_type,
     connected_types,
     crit_type,
-    dirs,
     drinks,
     genders,
     item_types,
@@ -195,7 +193,6 @@ from dbat.util.stringutils import (
     is_abbrev,
     is_number,
     parse_int,
-    search_block,
     str_eq_nocase,
     until_nul,
 )
@@ -263,11 +260,11 @@ class CmdFinddoor(Command):
             assert obj is not None
             buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj.short_description)
             for i in g.rooms.vnums():
-                for d in range(NUM_OF_DIRS):
+                for d in Direction:
                     ex = room_get_dir_option(g, i, d)
                     if ex is not None and ex.key != obj_vnum(0) and ex.key == vnum:  # a key of 0 is passed over
                         num += 1
-                        buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n", num, i.value, dirs[d], ex.keyword)
+                        buf += str_format("[{:>3d}] Room {:d}, {} ({})\r\n", num, i.value, d.label, ex.keyword)
             if num > 0:
                 ch.send(buf)
             else:
@@ -345,7 +342,7 @@ def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> N
             elif c == "R":
                 ch.send("{}Remove {}@y [@c{:d}@y] from room.\r\n", then, nn(obj_proto_of(g, obj_vnum(z.arg2))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg2))).vnum.value)  # fmt: skip
             elif c == "D":
-                ch.send("{}Set door {} as {}.\r\n", then, dirs[z.arg2], ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open")  # fmt: skip
+                ch.send("{}Set door {} as {}.\r\n", then, Direction.label_of(z.arg2), ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open")  # fmt: skip
             elif c == "T":
                 ch.send("{}Attach trigger @c{}@y [@c{:d}@y] to {}\r\n", then, nn(g.trigger_prototypes.find(trig_vnum(z.arg2))).name, z.arg2, _trigger_target(z.arg1))  # fmt: skip
             elif c == "V":
@@ -409,8 +406,8 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
                 column = 0
         ch.send("@n")
 
-    for i in range(NUM_OF_DIRS):
-        ex = rm.dir_option[i]
+    for i in Direction:
+        ex = rm.exit(i)
         if ex is None:
             continue
 
@@ -418,7 +415,7 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
 
         buf2 = ex.exit_info.mask_label_list() or "None "
 
-        ch.send("Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}", dirs[i], buf1, raw_or_none(ex.key), ex.keyword or "None", buf2, ex.dclock, ex.dchide, "None" if ex.dcskill is None else ex.dcskill.label, ex.dcmove, ex.general_description or "  No exit description.\r\n")  # fmt: skip
+        ch.send("Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}", i.label, buf1, raw_or_none(ex.key), ex.keyword or "None", buf2, ex.dclock, ex.dchide, "None" if ex.dcskill is None else ex.dcskill.label, ex.dcmove, ex.general_description or "  No exit description.\r\n")  # fmt: skip
 
     # check the room for a script
     stat_room_scripts(g, ch, rm)
@@ -1044,7 +1041,7 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
     buf = "Errant Rooms\r\n------------\r\n"
     k = 0
     for r in g.rooms.vnums():
-        for dir_ in range(NUM_OF_DIRS):
+        for dir_ in Direction:
             ex = room_get_dir_option(g, r, dir_)
             if ex is None:
                 continue
@@ -1057,7 +1054,7 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
                     r.value,
                     printf_width(name, count_color_chars(name) + 40, True),
                     CCNRM(g, ch, C_BRI),
-                    dirs[dir_],
+                    dir_.label,
                 )
             if ex.to_room is None and not ex.general_description:
                 k += 1
@@ -1067,7 +1064,7 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
                     r.value,
                     printf_width(name, count_color_chars(name) + 40, True),
                     CCNRM(g, ch, C_BRI),
-                    dirs[dir_],
+                    dir_.label,
                 )
     ch.send(buf)
 
@@ -1571,7 +1568,7 @@ class CmdZcheck(Command):
         ch.send("\r\nChecking Rooms for limits...\r\n")
         for i in g.rooms.vnums():
             if room_get_zone(g, i) is zrnum:
-                for j in range(NUM_OF_DIRS):
+                for j in Direction:
                     # check for exit, but ignore off limits if you're in an offlimit zone
                     ex = room_get_dir_option(g, i, j)
                     if ex is None:
@@ -1589,7 +1586,7 @@ class CmdZcheck(Command):
                         if room_get_zone(g, exroom) is find_zone(g, zone_vnum(_OFFLIMIT_ZONES[k])):
                             found = True
                             buf += str_format(
-                                "- Exit {} cannot connect to {:d} (zone off limits).\r\n", dirs[j], raw_or_none(exroom)
+                                "- Exit {} cannot connect to {:d} (zone off limits).\r\n", j.label, raw_or_none(exroom)
                             )
                         k += 1
 
@@ -1638,9 +1635,9 @@ class CmdZcheck(Command):
         for i in g.rooms.vnums():
             if room_get_zone(g, i) is zrnum:
                 m += 1
-                k = sum(1 for j in range(NUM_OF_DIRS) if room_get_dir_option(g, i, j) is None)
+                k = sum(1 for j in Direction if room_get_dir_option(g, i, j) is None)
 
-                if k == NUM_OF_DIRS:
+                if k == len(Direction):
                     l += 1  # noqa: E741
         if l * 3 > m:
             ch.send("More than 1/3 of the rooms are not linked.\r\n")
@@ -1838,7 +1835,7 @@ class CmdFindkey(Command):
 
         if not arg:
             ch.send("Format: findkey <dir>\r\n")
-        elif (dir_ := search_block(arg, dirs, False)) >= 0 or (dir_ := search_block(arg, abbr_dirs, False)) >= 0:
+        elif (dir_ := Direction.find(arg)) is not None:
             ex = ch.exit(dir_)
             if ex is None:
                 ch.send("There's no exit in that direction!\r\n")

@@ -15,11 +15,11 @@ from dbat.commands.offense.ki_attack import (
     ki_shot,
 )
 from dbat.consts import (
-    NUM_OF_DIRS,
     POS_FIGHTING,
     PULSE_2SEC,
     PULSE_3SEC,
     AffFlag,
+    Direction,
     act_to,
 )
 from dbat.entities.flags import has_flag
@@ -527,14 +527,8 @@ def beam_knockback(s: ki_shot, how: ki_outcome) -> None:
     if master_chance >= master_roll:
         master_pass = True
     if vict.current_power_level() > 0 and s.dmg > vict.effective_maximum_power_level() // 4 and master_pass:
-        attempt = rand_number(g, 0, NUM_OF_DIRS)
-        count = 0
-        while count < 12:
-            attempt = count
-            if vict.can_go(attempt):
-                count = 12
-            else:
-                count += 1
+        rand_number(g, 0, len(Direction))  # (a roll that comes to nothing: the first way open is taken)
+        attempt = next((d for d in Direction if vict.can_go(d)), Direction.OUTSIDE)
         if vict.can_go(attempt):
             act(g, "$N@W is pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@WYou are pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.vict))

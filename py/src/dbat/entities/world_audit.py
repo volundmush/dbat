@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import CON_PLAYING, NUM_OF_DIRS, NUM_WEARS, POS_STANDING
+from dbat.consts import CON_PLAYING, NUM_WEARS, POS_STANDING, Direction
 from dbat.entities import Character, Object
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
@@ -51,10 +51,10 @@ def _valid_room(g: GameWorld, room: room_vnum | None) -> bool:
 
 def _audit_rooms(g: GameWorld, a: _audit) -> None:
     for vnum, room in g.rooms.visit():
-        for dir_ in range(NUM_OF_DIRS):
-            exit_ = room.dir_option[dir_]
+        for dir_ in Direction:
+            exit_ = room.exit(dir_)
             if exit_ is not None and exit_.to_room is not None and not _valid_room(g, exit_.to_room):
-                a.problem("room {:d}: exit {:d} leads to room {:d}, which doesn't exist", vnum.value, dir_,
+                a.problem("room {:d}: exit {:d} leads to room {:d}, which doesn't exist", vnum.value, dir_.id,
                           raw_or_none(exit_.to_room))  # fmt: skip
 
         missing = False

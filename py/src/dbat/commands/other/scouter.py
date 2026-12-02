@@ -12,9 +12,6 @@ from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import readIntro
 from dbat.commands.objects import perform_remove
 from dbat.consts import (
-    BFS_ALREADY_THERE,
-    BFS_ERROR,
-    BFS_NO_PATH,
     BONUS_MUTE,
     CON_PLAYING,
     HIST_SNET,
@@ -25,13 +22,14 @@ from dbat.consts import (
     WEAR_WIELD1,
     WEAR_WIELD2,
     AffFlag,
+    Direction,
     ExitFlag,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
     RoomFlag,
+    SearchResult,
     act_to,
-    dirs,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
@@ -51,7 +49,7 @@ from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import CAP, add_commas, fname, parse_int, search_block, str_eq_nocase
+from dbat.util.stringutils import CAP, add_commas, fname, parse_int, str_eq_nocase
 from dbat.vnum import opt_ge, opt_gt, opt_le
 
 __all__ = ["CmdEavesdrop", "CmdScouter", "CmdSnet", "CmdTelepathy", "check_eq"]
@@ -321,13 +319,13 @@ class CmdEavesdrop(Command):
         if opt_gt(ch.listenroom, room_vnum(0)):
             ch.send("You stop eavesdropping.\r\n")
             ch.listenroom = room_vnum(0)
-            ch.eavesdir = -1
+            ch.eavesdir = None
             return
         if not buf:
             ch.send("In which direction would you like to eavesdrop?\r\n")
             return
-        dir_ = search_block(buf, dirs, False)
-        if dir_ < 0:
+        dir_ = Direction.find(buf, abbreviations=False)
+        if dir_ is None:
             ch.send("Which directions is that?\r\n")
             return
         if not ch.knows_skill(Skill.EAVESDROP):
@@ -628,14 +626,16 @@ def _scouter_scan(g: GameWorld, ch: Character, obj: Object) -> None:
             continue
         pathway = ""
         dir_ = find_first_step(g, ch.in_room, who.in_room)
-        if dir_ == BFS_ERROR:
+        if dir_ is SearchResult.ERROR:
             pathway = "@rERROR"
-        elif dir_ == BFS_ALREADY_THERE:
+        elif dir_ is SearchResult.ALREADY_THERE:
             pathway = "@RHERE"
-        elif dir_ == BFS_NO_PATH:  # quirk: these two are sent at once, and the reading after gets no way at all
+        elif (
+            dir_ is SearchResult.NO_PATH
+        ):  # quirk: these two are sent at once, and the reading after gets no way at all
             ch.send("@MUNKNOWN")
         else:
-            ch.send("@G{}\r\n", dirs[dir_])
+            ch.send("@G{}\r\n", dir_.label)
         same_zone = ch.zone_number() == who.zone_number()
         where = who.sense_location()
         if _beyond_scouter(g, obj, who):

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import LOG_BRF, AffFlag
+from dbat.consts import LOG_BRF, AffFlag, Direction
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
@@ -263,7 +263,7 @@ def damage(g: GameWorld, vict: Character, dam: int) -> None:
         die(g, vict, None)
 
 
-def change_door(g: GameWorld, rm: Room, dir_: int, field: int, value: str) -> bool:
+def change_door(g: GameWorld, rm: Room, dir_: Direction, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     from dbat.entities.room_utils import room_of
@@ -273,15 +273,15 @@ def change_door(g: GameWorld, rm: Room, dir_: int, field: int, value: str) -> bo
     from dbat.util.stringutils import parse_int
     from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
 
-    newexit = rm.dir_option[dir_]
+    newexit = rm.exit(dir_)
     if field == 0:  # purge exit
         if newexit is not None:
-            rm.dir_option[dir_] = None
+            rm.set_exit(dir_, None)
         return True
 
     if newexit is None:
         newexit = room_direction_data()
-        rm.dir_option[dir_] = newexit
+        rm.set_exit(dir_, newexit)
 
     if field == 1:  # description
         newexit.general_description = value + "\r\n"

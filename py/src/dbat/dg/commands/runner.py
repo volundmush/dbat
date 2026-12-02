@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from dbat.consts import ADMLVL_IMPL, UID_CHAR, AffFlag, FindFlag, RoomFlag, act_to
+from dbat.consts import ADMLVL_IMPL, UID_CHAR, AffFlag, Direction, FindFlag, RoomFlag, act_to
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.uids import (
     find_character_anywhere,
@@ -84,12 +84,9 @@ class Runner[O: Character | Object | Room]:
         """Who, or failing that what, a command names close by (load's destination, purge's victim)."""
         raise NotImplementedError
 
-    def door_direction(self, word: str) -> int:
-        """The direction a door command names, -1 for none: a mob or an object names it, a room numbers it."""
-        from dbat.consts import dirs
-        from dbat.util.stringutils import search_block
-
-        return search_block(word, dirs, False)
+    def door_direction(self, word: str) -> Direction | None:
+        """The direction a door command names None for none: a mob or an object names it, a room numbers it."""
+        return Direction.find(word, abbreviations=False)
 
     def set_lastloaded(self, thing: Character | Object) -> None:
         """The owner's script global "lastloaded": what it loaded last."""
@@ -283,9 +280,8 @@ class RoomRunner(Runner["Room"]):
             return who
         return find_object_anywhere(g, name) if uid else get_obj_in_room(g, room, name)
 
-    def door_direction(self, word: str) -> int:
-        n = parse_int(word)
-        return n if 0 <= n <= 11 else -1
+    def door_direction(self, word: str) -> Direction | None:
+        return Direction.by_id(parse_int(word))
 
     def echo_to(self, room: room_vnum, text: str) -> None:
         """text to everyone in room: since you can't use act(..., act_to.room) for a room, it goes to the room and the

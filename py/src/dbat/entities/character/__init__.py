@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import POS_STANDING, SIZE_UNDEFINED, AdminFlag, AffFlag, BodyPart, MobFlag
+from dbat.consts import POS_STANDING, SIZE_UNDEFINED, AdminFlag, AffFlag, BodyPart, Direction, MobFlag
 from dbat.dg.owners import CharacterOwner
 from dbat.entities.character.affects import Affects, AffectsTemplate
 from dbat.entities.character.appearance import Appearance, AppearanceTemplate
@@ -210,7 +210,7 @@ class Character(
     rage_meter: int = 0
     fury: int = 0
     listenroom: room_vnum | None = room_vnum(0)
-    eavesdir: int = 0
+    eavesdir: Direction | None = Direction.NORTH
     arenawatch: int = 0
     drag_uid: int = 0
     dragged_uid: int = 0

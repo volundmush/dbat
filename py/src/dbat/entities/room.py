@@ -16,6 +16,7 @@ from dbat.consts import (
     SECT_UNDERWATER,
     SUN_DARK,
     SUN_SET,
+    Direction,
     RoomFlag,
 )
 from dbat.dg.owners import RoomOwner
@@ -58,6 +59,12 @@ class Room(Entity, RoomOwner):
     def uid(self) -> int:
         """The number DG Scripts know it by: ROOM_ID_BASE past its vnum."""
         return self.number.value + ROOM_ID_BASE
+
+    def exit(self, d: Direction) -> room_direction_data | None:
+        return self.dir_option[d.id]
+
+    def set_exit(self, d: Direction, exit_: room_direction_data | None) -> None:
+        self.dir_option[d.id] = exit_
 
     @property
     def inventory(self) -> RoomInventory:

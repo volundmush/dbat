@@ -22,7 +22,6 @@ from dbat.consts import (
     HUNGER,
     ITEM_CONTAINER,
     ITEM_OTHER,
-    NUM_OF_DIRS,
     NUM_WEARS,
     PASSES_PER_SEC,
     POS_DEAD,
@@ -47,6 +46,7 @@ from dbat.consts import (
     VAL_CORPSE_RLEG,
     WEAR_WIELD1,
     AffFlag,
+    Direction,
     ExtraFlag,
     MobFlag,
     PlayerFlag,
@@ -297,7 +297,7 @@ def death_cry(g: GameWorld, ch: Character) -> None:
     """The rooms around ch hear them die."""
     from dbat.net.messages import send_to_room
 
-    for door in range(NUM_OF_DIRS):
+    for door in Direction:
         if ch.can_go(door):
             send_to_room(
                 g,
@@ -755,7 +755,7 @@ def _shadow_dragons_live(g: GameWorld) -> None:
 
 def impact_sound(g: GameWorld, ch: Character, mssg: str) -> None:
     """For announcing the sounds of battle to nearby rooms"""
-    for door in range(NUM_OF_DIRS):
+    for door in Direction:
         if ch.can_go(door):
             send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, mssg)
 

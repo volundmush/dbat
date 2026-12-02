@@ -5,19 +5,8 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import (
-    DOWN,
-    EAST,
-    INDIR,
-    NORTH,
-    NORTHEAST,
-    NORTHWEST,
-    OUTDIR,
     ROOM_ID_BASE,
-    SOUTH,
-    SOUTHEAST,
-    SOUTHWEST,
-    UP,
-    WEST,
+    Direction,
     RoomFlag,
     sector_types,
 )
@@ -33,11 +22,11 @@ from dbat.vnum import raw_or_none, room_vnum
 __all__ = ["fields"]
 
 
-def _exit_field(dir_: int) -> Callable[[FieldQuery, Room], str]:
+def _exit_field(dir_: Direction) -> Callable[[FieldQuery, Room], str]:
     """%room.<exit>%: the exit's bits, or with an argument its vnum, key, bits or room; "" with no exit there."""
 
     def get(q: FieldQuery, r: Room) -> str:
-        ex = r.dir_option[dir_]
+        ex = r.exit(dir_)
         if ex is None:
             return ""
         if not q.has_arg() or str_eq_nocase(q.subfield, "bits"):
@@ -128,15 +117,15 @@ fields("vnum", _vnum_room)
 fields("weather", _weather)
 fields("zonename", lambda q, r: _zone(r).name)
 fields("zonenumber", lambda q, r: _number(_zone(r).number.value))
-fields("north", _exit_field(NORTH))
-fields("east", _exit_field(EAST))
-fields("south", _exit_field(SOUTH))
-fields("west", _exit_field(WEST))
-fields("up", _exit_field(UP))
-fields("down", _exit_field(DOWN))
-fields("northwest", _exit_field(NORTHWEST))
-fields("northeast", _exit_field(NORTHEAST))
-fields("southwest", _exit_field(SOUTHWEST))
-fields("southeast", _exit_field(SOUTHEAST))
-fields("inside", _exit_field(INDIR))
-fields("outside", _exit_field(OUTDIR))
+fields("north", _exit_field(Direction.NORTH))
+fields("east", _exit_field(Direction.EAST))
+fields("south", _exit_field(Direction.SOUTH))
+fields("west", _exit_field(Direction.WEST))
+fields("up", _exit_field(Direction.UP))
+fields("down", _exit_field(Direction.DOWN))
+fields("northwest", _exit_field(Direction.NORTHWEST))
+fields("northeast", _exit_field(Direction.NORTHEAST))
+fields("southwest", _exit_field(Direction.SOUTHWEST))
+fields("southeast", _exit_field(Direction.SOUTHEAST))
+fields("inside", _exit_field(Direction.INSIDE))
+fields("outside", _exit_field(Direction.OUTSIDE))

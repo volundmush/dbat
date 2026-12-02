@@ -20,10 +20,9 @@ from dbat.consts import (
     MAX_GUESTS,
     MAX_HOUSES,
     AdminFlag,
+    Direction,
     ExtraFlag,
     RoomFlag,
-    abbr_dirs,
-    dirs,
 )
 from dbat.db.etc.hcontrol import House_save_control, read_house_control
 from dbat.db.players.index import get_id_by_name, get_name_by_id
@@ -41,7 +40,7 @@ from dbat.registry import id_list
 from dbat.structs import GameWorld, house_control_rec
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, search_block, upper_first
+from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, upper_first
 from dbat.value_semantics import reset
 from dbat.vnum import raw_or_none, room_vnum
 
@@ -315,15 +314,13 @@ def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg1:
         ch.send(HCONTROL_FORMAT)
         return
-    exit_num = search_block(arg1, dirs, False)
-    if exit_num < 0:
-        exit_num = search_block(arg1, abbr_dirs, False)
-    if exit_num < 0:
+    way = Direction.find(arg1)
+    if way is None:
         ch.send("'{}' is not a valid direction.\r\n", arg1)
         return
-    exit_ = room_get_dir_option(g, real_house, exit_num)
+    exit_ = room_get_dir_option(g, real_house, way)
     if exit_ is None or exit_.to_room is None:
-        ch.send("There is no exit {} from room {:d}.\r\n", dirs[exit_num], virt_house)
+        ch.send("There is no exit {} from room {:d}.\r\n", way.label, virt_house)
         return
 
     # third arg: player's name
@@ -339,7 +336,7 @@ def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     temp_house = house_control_rec()
     temp_house.mode = HOUSE_PRIVATE
     temp_house.vnum = virt_house
-    temp_house.exit_num = exit_num
+    temp_house.exit_num = way.id
     temp_house.built_on = game_now(g)
     temp_house.last_payment = 0
     temp_house.owner = owner

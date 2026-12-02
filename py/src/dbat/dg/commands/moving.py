@@ -32,7 +32,7 @@ def _move(g: GameWorld, ch: Character, to: room_vnum) -> None:
     char_to_room(g, ch, to)
     there = room_of(g, ch.in_room)
     assert there is not None
-    events.enter(there, ch, -1)
+    events.enter(there, ch, None)
 
 
 def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
@@ -136,7 +136,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str) -> None:
                 char_to_room(g, tch, target)
                 to = room_of(g, ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
                 assert to is not None
-                events.enter(to, ch, -1)
+                events.enter(to, ch, None)
     else:
         t = search_target(arg1)
         vict = r.victim(t, FindFlag.CHAR_WORLD)

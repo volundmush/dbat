@@ -10,8 +10,6 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    DOWN,
-    EAST,
     EYE_AMBER,
     EYE_AQUA,
     EYE_BLACK,
@@ -53,11 +51,6 @@ from dbat.consts import (
     HAIRS_PONYTAIL,
     HAIRS_SPIKY,
     HAIRS_UNEVEN,
-    INDIR,
-    NORTH,
-    NORTHEAST,
-    NORTHWEST,
-    OUTDIR,
     POS_RESTING,
     POS_SITTING,
     POS_STANDING,
@@ -73,11 +66,7 @@ from dbat.consts import (
     SKIN_TAN,
     SKIN_WHITE,
     SKIN_YELLOW,
-    SOUTH,
-    SOUTHEAST,
-    SOUTHWEST,
-    UP,
-    WEST,
+    Direction,
     ExitFlag,
     PlayerFlag,
 )
@@ -205,10 +194,21 @@ def bringdesc(g: GameWorld, ch: Character, tch: Character) -> None:
         ch.send("            @D[@cForehead    @D: @mMajin Symbol  @D]@n\r\n")
 
 
-# The order exits are listed in, and each direction's name in capitals, for the error about one.
-_EXIT_ORDER = (NORTHWEST, NORTH, NORTHEAST, EAST, SOUTHEAST, SOUTH, SOUTHWEST, WEST, UP, DOWN, INDIR, OUTDIR)
-_DIR_SHOUTED = ("NORTH", "EAST", "SOUTH", "WEST", "UP", "DOWN", "NORTHWEST", "NORTHEAST", "SOUTHEAST", "SOUTHWEST",
-                "INSIDE", "OUTSIDE")  # fmt: skip
+# The order exits are listed in.
+_EXIT_ORDER = (
+    Direction.NORTHWEST,
+    Direction.NORTH,
+    Direction.NORTHEAST,
+    Direction.EAST,
+    Direction.SOUTHEAST,
+    Direction.SOUTH,
+    Direction.SOUTHWEST,
+    Direction.WEST,
+    Direction.UP,
+    Direction.DOWN,
+    Direction.INSIDE,
+    Direction.OUTSIDE,
+)
 
 
 def _exit_keyword(exit_: room_direction_data) -> str:
@@ -216,7 +216,7 @@ def _exit_keyword(exit_: room_direction_data) -> str:
     return exit_.keyword
 
 
-def _exit_seen_by_immortal(g: GameWorld, ch: Character, exit_: room_direction_data, dir_: str, door: int,
+def _exit_seen_by_immortal(g: GameWorld, ch: Character, exit_: room_direction_data, dir_: str, door: Direction,
                            line: list[str]) -> bool:  # fmt: skip
     """What an immortal is told of an exit: where it goes, and of its door if it has one. False if its door has no
     keyword to name it by."""
@@ -229,8 +229,8 @@ def _exit_seen_by_immortal(g: GameWorld, ch: Character, exit_: room_direction_da
     # This exit has a door - tell all about it, if it has a keyword to name it by
     kw = _exit_keyword(exit_)
     if not kw:
-        ch.send("@RREPORT THIS ERROR IMMEADIATLY FOR DIRECTION {}@n\r\n", _DIR_SHOUTED[door])
-        mud_log("ERROR: {} found error direction {} at room {:d}", ch.display_name(), _DIR_SHOUTED[door],
+        ch.send("@RREPORT THIS ERROR IMMEADIATLY FOR DIRECTION {}@n\r\n", door.name)
+        mud_log("ERROR: {} found error direction {} at room {:d}", ch.display_name(), door.name,
                 raw_or_none(ch.in_room))  # fmt: skip
         return False
     named = fname(kw) if not str_eq_nocase(fname(kw), "undefined") else "opening"
@@ -322,13 +322,13 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
     ) or has_flag(ch, PlayerFlag.AURALIGHT)
     sees_all = has_flag(ch, c.AdminFlag.SEESECRET) or ch.admlevel > 4  # Immortals see everything
 
-    lines = [""] * c.NUM_OF_DIRS
+    lines = dict.fromkeys(Direction, "")
     door_found = 0
-    for door in range(c.NUM_OF_DIRS):
+    for door in Direction:
         exit_ = room_get_dir_option(g, target_room, door)
         if exit_ is None or exit_.to_room is None:
             continue
-        dir_ = CAP(c.dirs[door])
+        dir_ = CAP(door.label)
         if sees_all:
             door_found += 1
             held = [lines[door]]
@@ -359,16 +359,15 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
 
 
 def _do_auto_exits2(g: GameWorld, target_room: room_vnum | None, ch: Character) -> None:
-    from dbat.consts import NUM_OF_DIRS, abbr_dirs
     from dbat.entities.room_utils import room_get_dir_option
 
     ch.send("\nExits: ")
     shown = 0
-    for door in range(NUM_OF_DIRS):
+    for door in Direction:
         exit_ = room_get_dir_option(g, target_room, door)
         if exit_ is None or exit_.to_room is None or ExitFlag.CLOSED in exit_.exit_info:
             continue
-        ch.send("{} ", abbr_dirs[door])
+        ch.send("{} ", door.abbr)
         shown += 1
     ch.send("{}\r\n", "" if shown else "None!")
 
@@ -621,7 +620,7 @@ def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: Character, ign
     list_char_to_char(g, r.people if r is not None else id_list(), ch)
 
 
-def _look_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:
+def _look_in_direction(g: GameWorld, ch: Character, dir_: Direction) -> None:
     from dbat.entities.objects import obj_get_vnum, read_object
     from dbat.vnum import obj_vnum
 
@@ -1003,7 +1002,7 @@ def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
         target_room = room_vnum(viewport.value[c.VAL_WINDOW_UNUSED4])
     else:
         # the default "outside": the last way out to a room not indoors
-        for door in range(c.NUM_OF_DIRS):
+        for door in Direction:
             exit_ = ch.exit(door)
             if (
                 exit_ is not None
@@ -1020,15 +1019,6 @@ def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
         act(g, "$n looks out the window.", True, ch, None, None, act_target(c.act_to.room))
     ch.send("You look outside and see:\r\n")
     look_at_room(g, target_room, ch, 0)
-
-
-def _direction_named(word: str) -> int:
-    """A direction named, or -1."""
-    from dbat.consts import abbr_dirs, dirs
-    from dbat.util.stringutils import search_block
-
-    dir_ = search_block(word, dirs, False)
-    return dir_ if dir_ >= 0 else search_block(word, abbr_dirs, False)
 
 
 class LookBase(Command):
@@ -1078,7 +1068,7 @@ class LookBase(Command):
         arg2, rest = take_arg(rest)
         search = self.searching
 
-        def toward(dir_: int) -> None:
+        def toward(dir_: Direction) -> None:
             if search:
                 search_in_direction(g, ch, dir_)
             else:
@@ -1090,16 +1080,16 @@ class LookBase(Command):
                 search_room(g, ch)
             else:
                 look_at_room(g, ch.in_room, ch, 1)
-        elif is_abbrev(arg, "inside") and not arg2 and (ch.exit(c.INDIR) is not None or search):
-            toward(c.INDIR)
+        elif is_abbrev(arg, "inside") and not arg2 and (ch.exit(Direction.INSIDE) is not None or search):
+            toward(Direction.INSIDE)
         elif is_abbrev(arg, "inside") or is_abbrev(arg, "into") or is_abbrev(arg, "onto"):
             _look_in_obj(g, ch, arg2)
         elif (
             (is_abbrev(arg, "outside") or is_abbrev(arg, "through") or is_abbrev(arg, "thru")) and not search and arg2
-        ) or (is_abbrev(arg, "outside") and not search and ch.exit(c.OUTDIR) is None):
+        ) or (is_abbrev(arg, "outside") and not search and ch.exit(Direction.OUTSIDE) is None):
             look_out_window(g, ch, arg2)
-        elif (dir_ := _direction_named(arg)) >= 0 or (
-            is_abbrev(arg, "towards") and (dir_ := _direction_named(arg2)) >= 0
+        elif (dir_ := Direction.find(arg)) is not None or (
+            is_abbrev(arg, "towards") and (dir_ := Direction.find(arg2)) is not None
         ):
             toward(dir_)
         elif is_abbrev(arg, "at"):

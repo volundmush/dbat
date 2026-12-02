@@ -9,9 +9,7 @@ from dbat.consts import (
     ITEM_CONTROL,
     ITEM_HATCH,
     ITEM_VEHICLE,
-    NUM_OF_DIRS,
     NUM_WEARS,
-    OUTDIR,
     POS_SITTING,
     POS_SLEEPING,
     POS_STANDING,
@@ -19,12 +17,11 @@ from dbat.consts import (
     PULSE_2SEC,
     AffFlag,
     ContainerFlag,
+    Direction,
     ExitFlag,
     PlayerFlag,
     RoomFlag,
     act_to,
-    dirs,
-    rev_dir,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -84,11 +81,11 @@ def find_control(g: GameWorld, ch: Character) -> Object | None:
     return controls
 
 
-def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) -> None:
+def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: Direction) -> None:
     """The ship flown a room that way, burning fuel, if it can go."""
     ex = vehicle.exit(dir_)
     if ex is None or ex.to_room is None:
-        ch.send("@wApparently {} doesn't exist there.\r\n", dirs[dir_])
+        ch.send("@wApparently {} doesn't exist there.\r\n", dir_.label)
     elif ExitFlag.CLOSED in ex.exit_info:
         # But the door is closed
         if ex.keyword:
@@ -105,7 +102,7 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) 
         send_to_room(
             g,
             vehicle.in_room,
-            str_format("{} @wflies {}.\n\r", vehicle.short_description, dirs[dir_]),
+            str_format("{} @wflies {}.\n\r", vehicle.short_description, dir_.label),
         )
 
         was_in = vehicle.in_room
@@ -142,7 +139,7 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) 
         if controls is not None:
             fuel = controls.value[(2)]
             ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
-        for door in range(NUM_OF_DIRS):
+        for door in Direction:
             if ch.can_go(door):
                 send_to_room(
                     g,
@@ -152,7 +149,7 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: int) 
         send_to_room(
             g,
             is_in,
-            str_format("{} @wflies in from the {}.\r\n", vehicle.short_description, dirs[rev_dir[dir_]]),
+            str_format("{} @wflies in from the {}.\r\n", vehicle.short_description, dir_.reverse().label),
         )
 
 
@@ -513,7 +510,7 @@ def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
         act(g, roar, True, ch, None, None, act_target(act_to.room))
     ch.send("@wThe ship flies onward:\r\n")
     look_at_room(g, vehicle.in_room, ch, 0)
-    for door in range(NUM_OF_DIRS):
+    for door in Direction:
         if ch.can_go(door):
             send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, roar + "\r\n")
     send_to_room(g, vehicle.in_room, str_format("{} @wflies out of {}.\r\n", vehicle.short_description,
@@ -622,18 +619,18 @@ def _launched(buoy: room_vnum | None) -> bool:
 
 # drive's directions: (the words for it, the direction)
 _DRIVE_DIRS = (
-    (("north", "n"), 0),
-    (("east", "e"), 1),
-    (("south", "s"), 2),
-    (("west", "w"), 3),
-    (("up", "u"), 4),
-    (("down", "d"), 5),
-    (("northwest", "nw", "northw"), 6),
-    (("northeast", "ne", "northe"), 7),
-    (("southeast", "se", "southe"), 8),
-    (("southwest", "sw", "southw"), 9),
-    (("inside",), 10),
-    (("outside",), 11),
+    (("north", "n"), Direction.NORTH),
+    (("east", "e"), Direction.EAST),
+    (("south", "s"), Direction.SOUTH),
+    (("west", "w"), Direction.WEST),
+    (("up", "u"), Direction.UP),
+    (("down", "d"), Direction.DOWN),
+    (("northwest", "nw", "northw"), Direction.NORTHWEST),
+    (("northeast", "ne", "northe"), Direction.NORTHEAST),
+    (("southeast", "se", "southe"), Direction.SOUTHEAST),
+    (("southwest", "sw", "southw"), Direction.SOUTHWEST),
+    (("inside",), Direction.INSIDE),
+    (("outside",), Direction.OUTSIDE),
 )
 
 # the wait after a move, by the controls' speed (value 1)
@@ -677,7 +674,7 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
     if is_abbrev(arg, "into") or is_abbrev(arg, "onto"):  # Driving into another vehicle
         _drive_into_vehicle(g, ch, vehicle, arg2)
         return
-    if is_abbrev(arg, "out") and vehicle.exit(OUTDIR) is None:
+    if is_abbrev(arg, "out") and vehicle.exit(Direction.OUTSIDE) is None:
         _drive_outof_vehicle(g, ch, vehicle)
         return
     if not has_flag(vehicle, ContainerFlag.CLOSED):

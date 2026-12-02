@@ -7,40 +7,28 @@ since.
 
 from __future__ import annotations
 
-from enum import Enum
 from typing import Final, Self
 
 from dbat.consts.other.spells import MagRoutine, MagSave, SkillFlag, SpellTarget
+from dbat.game_enum import GameEnum
 
 __all__ = ["C_NAMES", "UNUSED_LABEL", "Ability", "Skill", "Spell", "ability_by_id", "is_spell", "label_of"]
 
 UNUSED_LABEL: Final = "!UNUSED!"  # the label of an id the old table never filled
 
 
-class _Ability(Enum):
+class _Ability(GameEnum):
     """What Skill and Spell share: an id (the files' number) and a label (the name players see and type)."""
 
-    label: str
+    def __bool__(self) -> bool:
+        return True  # (a number no skill has is None)
 
-    @property
-    def id(self) -> int:
-        n: int = self.value
-        return n
-
-    def __str__(self) -> str:
-        return self.label
+    def __format__(self, spec: str) -> str:
+        return format(self.label, spec)
 
     @classmethod
-    def by_id(cls, n: int) -> Self | None:
-        """The member numbered n in the files; None for a number without one."""
-        try:
-            return cls(n)
-        except ValueError:
-            return None
-
-    @classmethod
-    def find(cls, name: str) -> Self | None:
-        """The first member, by id, whose label name abbreviates, or each of whose words a word of name abbreviates
+    def find(cls, word: str) -> Self | None:
+        """The first member, by id, whose label word abbreviates, or each of whose words a word of it abbreviates
         in turn (find_skill_num's rule); None for none."""
         from dbat.util.args import take_word
         from dbat.util.stringutils import is_abbrev
@@ -48,11 +36,11 @@ class _Ability(Enum):
         for m in cls:
             if m.label == UNUSED_LABEL:  # never filled: not a spell anyone can name
                 continue
-            if is_abbrev(name, m.label):
+            if is_abbrev(word, m.label):
                 return m
             ok = True
             first, label_rest = take_word(m.label)
-            first2, name_rest = take_word(name)
+            first2, name_rest = take_word(word)
             while first and first2 and ok:
                 if not is_abbrev(first2, first):
                     ok = False
@@ -71,6 +59,7 @@ class Skill(_Ability):
     def __new__(cls, id: int, label: str, flags: SkillFlag) -> Self:
         obj = object.__new__(cls)
         obj._value_ = id
+        obj.id = id
         obj.label = label
         obj.flags = flags
         return obj
@@ -246,6 +235,7 @@ class Spell(_Ability):
                 save_flags: MagSave, wear_off_msg: str, spell_level: int) -> Self:  # fmt: skip
         obj = object.__new__(cls)
         obj._value_ = id
+        obj.id = id
         obj.label = label
         obj.targets = targets
         obj.routines = routines

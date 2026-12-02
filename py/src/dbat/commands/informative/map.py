@@ -7,14 +7,6 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    DOWN,
-    EAST,
-    INDIR,
-    NORTH,
-    NORTHEAST,
-    NORTHWEST,
-    NUM_OF_DIRS,
-    OUTDIR,
     POS_FIGHTING,
     POS_STANDING,
     SECT_CITY,
@@ -30,11 +22,7 @@ from dbat.consts import (
     SECT_SPACE,
     SECT_WATER_NOSWIM,
     SECT_WATER_SWIM,
-    SOUTH,
-    SOUTHEAST,
-    SOUTHWEST,
-    UP,
-    WEST,
+    Direction,
     ExitFlag,
     act_to,
 )
@@ -165,9 +153,9 @@ def _room_glyph(g: GameWorld, room: room_vnum | None) -> str:
 
 def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: room_vnum | None) -> None:
     """Draws the rooms around rnum, which is at x, y: a closed door ('8'), or the room it opens on."""
-    for door in range(NUM_OF_DIRS):
+    for door in Direction:
         exit_ = room_get_dir_option(g, rnum, door)
-        step = _MAP_STEPS[door]
+        step = _MAP_STEPS[door.id]
         if exit_ is None or exit_.to_room is None or step is None:
             continue
         row, column = y + step[1], x + step[0]
@@ -176,7 +164,7 @@ def _map_draw_room(g: GameWorld, area: list[list[str]], x: int, y: int, rnum: ro
                 area[row][column] = "8"
             continue
         glyph = _room_glyph(g, exit_.to_room)
-        if door == WEST and glyph == "2" and room_sect(g, exit_.to_room) == SECT_INSIDE:
+        if door == Direction.WEST and glyph == "2" and room_sect(g, exit_.to_room) == SECT_INSIDE:
             row, column = y + 1, x  # quirk: lava inside, to the west, is drawn to the south
         area[row][column] = glyph
 
@@ -210,13 +198,13 @@ _MAP_KEY = (
 )
 
 
-def _exit_visible(g: GameWorld, ch: Character, dir_: int) -> bool:
+def _exit_visible(g: GameWorld, ch: Character, dir_: Direction) -> bool:
     exit_ = ch.exit(dir_)
     return exit_ is not None and ExitFlag.SECRET not in exit_.exit_info
 
 
 def _exit_mark(
-    g: GameWorld, ch: Character, dir_: int, shut: str, open_: str, shut_flag: ExitFlag = ExitFlag.CLOSED
+    g: GameWorld, ch: Character, dir_: Direction, shut: str, open_: str, shut_flag: ExitFlag = ExitFlag.CLOSED
 ) -> str:
     """An exit's mark beside the small map: shut, open, or blank where there's none to see."""
     if not _exit_visible(g, ch, dir_):
@@ -229,25 +217,25 @@ def _exit_mark(
 def _exits_beside(g: GameWorld, ch: Character, i: int, line: str) -> str:
     """The exits beside line i of the small map."""
     if i == 2:
-        return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, NORTH, " @rN ", " @CN "), line)
+        return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, Direction.NORTH, " @rN ", " @CN "), line)
     if i == 3:  # quirk: northeast is never shown shut
-        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, NORTHWEST, " @rNW", " @CNW"),
-                          _exit_mark(g, ch, UP, " @yU ", " @YU "), _exit_mark(g, ch, NORTHEAST, "@rNE ", "@CNE ", ExitFlag.SECRET),
+        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, Direction.NORTHWEST, " @rNW", " @CNW"),
+                          _exit_mark(g, ch, Direction.UP, " @yU ", " @YU "), _exit_mark(g, ch, Direction.NORTHEAST, "@rNE ", "@CNE ", ExitFlag.SECRET),
                           line)  # fmt: skip
     if i == 4:
-        if _exit_visible(g, ch, INDIR):
-            inside = _exit_mark(g, ch, INDIR, " @rI ", " @mI ")
-        elif _exit_visible(g, ch, OUTDIR):
-            inside = _exit_mark(g, ch, OUTDIR, "@rOUT", "@mOUT")
+        if _exit_visible(g, ch, Direction.INSIDE):
+            inside = _exit_mark(g, ch, Direction.INSIDE, " @rI ", " @mI ")
+        elif _exit_visible(g, ch, Direction.OUTSIDE):
+            inside = _exit_mark(g, ch, Direction.OUTSIDE, "@rOUT", "@mOUT")
         else:
             inside = "@r{ }"
-        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, WEST, "  @rW", "  @CW"), inside,
-                          _exit_mark(g, ch, EAST, "@rE  ", "@CE  "), line)  # fmt: skip
+        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, Direction.WEST, "  @rW", "  @CW"), inside,
+                          _exit_mark(g, ch, Direction.EAST, "@rE  ", "@CE  "), line)  # fmt: skip
     if i == 5:  # quirk: southeast is never shown shut
-        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, SOUTHWEST, " @rSW", " @CSW"),
-                          _exit_mark(g, ch, DOWN, " @yD ", " @YD "), _exit_mark(g, ch, SOUTHEAST, "@rSE ", "@CSE ", ExitFlag.SECRET),
+        return str_format("@w @w|{}@w| |{}@w| |{}@w|     {}", _exit_mark(g, ch, Direction.SOUTHWEST, " @rSW", " @CSW"),
+                          _exit_mark(g, ch, Direction.DOWN, " @yD ", " @YD "), _exit_mark(g, ch, Direction.SOUTHEAST, "@rSE ", "@CSE ", ExitFlag.SECRET),
                           line)  # fmt: skip
-    return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, SOUTH, " @rS ", " @CS "), line)
+    return str_format("@w       @w|{}@w|           {}", _exit_mark(g, ch, Direction.SOUTH, " @rS ", " @CS "), line)
 
 
 def gen_map(g: GameWorld, ch: Character, num: int) -> None:
@@ -274,9 +262,9 @@ def gen_map(g: GameWorld, ch: Character, num: int) -> None:
     area = [[" "] * 9 for _ in range(9)]
     # the room ch is in, and the rooms its open exits lead to
     _map_draw_room(g, area, 4, 4, ch.in_room)
-    for door in range(NUM_OF_DIRS):
+    for door in Direction:
         exit_ = ch.exit(door)
-        step = _MAP_STEPS[door]
+        step = _MAP_STEPS[door.id]
         if (
             exit_ is not None
             and exit_.to_room is not None
@@ -349,29 +337,29 @@ class CmdScan(Command):
         if has_flag(ch, PlayerFlag.EYEC):
             ch.send("You can't see a damned thing, your eyes are closed!\r\n")
             return
-        for i in range(10):
-            if ch.exit(i) is None:
+        for way in tuple(Direction)[:10]:  # (not inside and outside)
+            if ch.exit(way) is None:
                 continue
             if room_is_dark(g, ch.in_room) and ch.admlevel < ADMLVL_IMMORT and not has_flag(ch, AffFlag.INFRAVISION):
-                ch.send("{}: DARK\n\r", _DIRNAMES[i])
+                ch.send("{}: DARK\n\r", _DIRNAMES[way.id])
                 continue
-            if not ch.can_go(i):
+            if not ch.can_go(way):
                 continue
-            exit_ = room_get_dir_option(g, ch.in_room, i)
+            exit_ = room_get_dir_option(g, ch.in_room, way)
             assert exit_ is not None
-            _scan_room(g, ch, exit_.to_room, "", _DIRNAMES[i])
+            _scan_room(g, ch, exit_.to_room, "", _DIRNAMES[way.id])
             # and the room past it
-            far = ch.exit_beyond(i)
+            far = ch.exit_beyond(way)
             if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
                 continue
             if room_is_dark(g, far.to_room):
-                ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(g, ch, C_BRI), CCCYN(g, ch, C_BRI), _DIRNAMES[i], CCMAG(g, ch, C_BRI), CCNRM(g, ch, C_BRI))  # fmt: skip
+                ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(g, ch, C_BRI), CCCYN(g, ch, C_BRI), _DIRNAMES[way.id], CCMAG(g, ch, C_BRI), CCNRM(g, ch, C_BRI))  # fmt: skip
             else:
-                _scan_room(g, ch, far.to_room, "Far ", _DIRNAMES[i])
+                _scan_room(g, ch, far.to_room, "Far ", _DIRNAMES[way.id])
         ch.send("@w-----------------------------------------@n\r\n")
 
 
-def search_in_direction(g: GameWorld, ch: Character, dir_: int) -> None:
+def search_in_direction(g: GameWorld, ch: Character, dir_: Direction) -> None:
     from dbat.util.stringutils import fname
 
     ch.send("You search for secret doors.\r\n")

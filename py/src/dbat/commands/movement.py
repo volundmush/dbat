@@ -24,10 +24,7 @@ from dbat.consts import (
     ADMLVL_IMMORT,
     BONUS_INSOMNIAC,
     BONUS_LATE,
-    DOWN,
     DRUNK,
-    EAST,
-    INDIR,
     ITEM_BED,
     ITEM_CHAIR,
     ITEM_CONTAINER,
@@ -35,12 +32,7 @@ from dbat.consts import (
     ITEM_PORTAL,
     ITEM_VEHICLE,
     ITEM_WINDOW,
-    NORTH,
-    NORTHEAST,
-    NORTHWEST,
-    NUM_OF_DIRS,
     NUM_WEARS,
-    OUTDIR,
     POS_FIGHTING,
     POS_RESTING,
     POS_SITTING,
@@ -55,18 +47,14 @@ from dbat.consts import (
     SECT_FLYING,
     SECT_SPACE,
     SECT_WATER_NOSWIM,
-    SOUTH,
-    SOUTHEAST,
-    SOUTHWEST,
-    UP,
     VAL_DOOR_DCLOCK,
     VAL_HATCH_DEST,
     VAL_KEY_KEYCODE,
     VAL_PORTAL_DEST,
-    WEST,
     AdminFlag,
     AffFlag,
     ContainerFlag,
+    Direction,
     ExitFlag,
     ExtraFlag,
     FindFlag,
@@ -75,10 +63,7 @@ from dbat.consts import (
     RoomFlag,
     WearFlag,
     ZoneFlag,
-    abbr_dirs,
     act_to,
-    dirs,
-    rev_dir,
 )
 from dbat.db.house import House_can_enter
 from dbat.entities import Character, Object
@@ -137,7 +122,7 @@ from dbat.util.ctype import upper
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import AN, add_commas, fname, search_block, str_eq_nocase, until_nul
+from dbat.util.stringutils import AN, add_commas, fname, str_eq_nocase, until_nul
 from dbat.vnum import opt_gt, vnum_or_none
 lazy from dbat.commands.offense.general import CmdFlee
 lazy from dbat.dg import events
@@ -592,13 +577,13 @@ def has_o2(ch: Character) -> bool:
 _MOVED_AS = ("north", "east", "south", "west", "up", "down", "northwest", "nw", "northeast", "ne", "southeast", "se")
 
 
-def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: bool) -> bool:
+def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_check: bool) -> bool:
     """ch moved one room that way, if every check allows. Assumes that there is no master and no followers, and that
     the direction exists."""
     was_in = ch.in_room
 
     # Check for special routines. Note -- only check if following; this avoids 'double spec-proc' bug
-    if need_specials_check and special(g, ch, g.commands.match(_MOVED_AS[dir_]), ""):
+    if need_specials_check and special(g, ch, g.commands.match(_MOVED_AS[dir_.id]), ""):
         return False
 
     # blocked by a leave trigger ? (and prevent teleport crashes)
@@ -617,7 +602,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
     willfall = False
     # if this room or the one we're going to needs flight, check for it
     if (room_sect(g, ch.in_room) == SECT_FLYING or room_sect(g, to_room()) == SECT_FLYING) and not _has_flight(g, ch):
-        if dir_ != 4:
+        if dir_ is not Direction.UP:
             willfall = True
         else:
             ch.send("You need to fly to go there!\r\n")
@@ -749,7 +734,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
         ch.lose_stamina(need_movement, 0)
 
     if has_flag(ch, AffFlag.SNEAK) and not ch.is_npc():
-        buf2 = str_format("$n sneaks {}.", dirs[dir_])
+        buf2 = str_format("$n sneaks {}.", dir_.label)
         if ch.skill(Skill.MOVE_SILENTLY):
             ch.improve_skill(Skill.MOVE_SILENTLY, 0)
         elif slot_count(ch) + 1 > ch.skill_slots:
@@ -763,9 +748,9 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
                 ch.wait = PULSE_1SEC
 
     if not has_flag(ch, AffFlag.SNEAK) and not has_flag(ch, AffFlag.FLYING):
-        act(g, str_format("$n leaves {}.", dirs[dir_]), True, ch, None, None, act_target(act_to.room))
+        act(g, str_format("$n leaves {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
     if not has_flag(ch, AffFlag.SNEAK) and has_flag(ch, AffFlag.FLYING):
-        act(g, str_format("$n flies {}.", dirs[dir_]), True, ch, None, None, act_target(act_to.room))
+        act(g, str_format("$n flies {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
 
     was_in = ch.in_room
     if ch.drag is not None:
@@ -792,8 +777,8 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
 
     from_where = str_format(
         "{}{}",
-        "" if dir_ in (UP, DOWN) else "the ",
-        "below" if dir_ == UP else "above" if dir_ == DOWN else dirs[rev_dir[dir_]],
+        "" if dir_ in (Direction.UP, Direction.DOWN) else "the ",
+        "below" if dir_ is Direction.UP else "above" if dir_ is Direction.DOWN else dir_.reverse().label,
     )
     act(g, "$n arrives from $T.", True, ch, None, from_where, act_target(act_to.room, sneak_resist=True))
     fighting = ch.fighting
@@ -890,7 +875,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: 
     return True
 
 
-def perform_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: bool) -> bool:
+def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_check: bool) -> bool:
     """ch moved that way, with their followers, if the way is open."""
     if ch.grappling is not None or ch.grappled is not None:
         ch.send("You are grappling with someone!\r\n")
@@ -904,8 +889,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: bo
     ):
         ch.reveal_hiding(0)
 
-    if dir_ < 0 or dir_ >= NUM_OF_DIRS:
-        return False
     ex = ch.exit(dir_)
     if (
         (ex is None and not buildwalk(g, ch, dir_))
@@ -923,7 +906,7 @@ def perform_move(g: GameWorld, ch: Character, dir_: int, need_specials_check: bo
         ch.send("Report this direction, it is illegal.\r\n")
     else:
         for wall in room_contents(g, ch.in_room):
-            if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == dir_:
+            if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == dir_.id:
                 ch.send("That direction has a glacial wall blocking it.\r\n")
                 return False
 
@@ -1080,7 +1063,7 @@ class Move(Command):
 
     priority = 100  # over every other command
     min_position = POS_RESTING
-    dir: ClassVar[int]
+    dir: ClassVar[Direction]
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
@@ -1106,7 +1089,7 @@ class Move(Command):
             return
 
         if ch.fighting is not None and not ch.is_npc():
-            CmdFlee.run(ch, str_format("{}", dirs[self.dir]))
+            CmdFlee.run(ch, str_format("{}", self.dir.label))
             return
 
         if has_flag(ch, PlayerFlag.PILOTING):
@@ -1263,93 +1246,91 @@ class Cardinal(Move):
 
 class CmdNorth(Cardinal):
     names = (Name("north", "n"),)
-    dir = NORTH
+    dir = Direction.NORTH
 
 
 class CmdEast(Cardinal):
     names = (Name("east", "e"),)
-    dir = EAST
+    dir = Direction.EAST
 
 
 class CmdSouth(Cardinal):
     names = (Name("south", "s"),)
-    dir = SOUTH
+    dir = Direction.SOUTH
 
 
 class CmdWest(Cardinal):
     names = (Name("west", "w"),)
-    dir = WEST
+    dir = Direction.WEST
 
 
 class CmdUp(Cardinal):
     names = (Name("up", "u"),)
-    dir = UP
+    dir = Direction.UP
 
 
 class CmdDown(Cardinal):
     names = (Name("down", "d"),)
-    dir = DOWN
+    dir = Direction.DOWN
 
 
 class CmdNorthwest(Move):
     names = (Name("northwest", "northw"), "nw")
-    dir = NORTHWEST
+    dir = Direction.NORTHWEST
 
 
 class CmdNortheast(Move):
     names = (Name("northeast", "northe"), "ne")
-    dir = NORTHEAST
+    dir = Direction.NORTHEAST
 
 
 class CmdSoutheast(Move):
     names = (Name("southeast", "southe"), "se")
-    dir = SOUTHEAST
+    dir = Direction.SOUTHEAST
 
 
 class CmdSouthwest(Move):
     names = (Name("southwest", "southw"), "sw")
-    dir = SOUTHWEST
+    dir = Direction.SOUTHWEST
 
 
 class CmdInside(Move):
     names = (Name("inside", "in"),)
-    dir = INDIR
+    dir = Direction.INSIDE
 
 
 class CmdOutside(Move):
     names = (Name("outside", "out"),)
-    dir = OUTDIR
+    dir = Direction.OUTSIDE
 
 
-def _find_door(g: GameWorld, ch: Character, type_: str, dir_: str, cmdname: str) -> int:
-    """The door ch means, by direction or keyword; -1, having said why, for none."""
+def _find_door(g: GameWorld, ch: Character, type_: str, dir_: str, cmdname: str) -> Direction | None:
+    """The door ch means, by direction or keyword; None, having said why, for none."""
     if dir_:  # a direction was specified
-        door = search_block(dir_, dirs.names, False)
-        if door < 0:
-            door = search_block(dir_, abbr_dirs.names, False)
-        if door < 0:  # Partial Match
+        door = Direction.find(dir_)
+        if door is None:
             ch.send("That's not a direction.\r\n")
-            return -1
+            return None
         ex = ch.exit(door)
         if ex is not None:
             if ex.keyword:
                 if is_name(type_, ex.keyword):
                     return door
                 ch.send("I see no {} there.\r\n", type_)
-                return -1
+                return None
             return door
         ch.send("I really don't see how you can {} anything there.\r\n", cmdname)
-        return -1
+        return None
     # try to locate the keyword
     if not type_:
         ch.send("What is it you want to {}?\r\n", cmdname)
-        return -1
-    for door in range(NUM_OF_DIRS):
+        return None
+    for door in Direction:
         ex = ch.exit(door)
         if ex is not None and ex.keyword and is_name(type_, ex.keyword):
             return door
     ch.send("There doesn't seem to be {} {} that could be manipulated in that way here.\r\n", AN(type_), type_)
-    return -1
+    return None
 
 
 def _has_key(g: GameWorld, ch: Character, key: obj_vnum | None) -> bool:
@@ -1410,7 +1391,7 @@ def _change_door(
     g: GameWorld,
     room: room_vnum | None,
     obj: Object | None,
-    door: int,
+    door: Direction | None,
     how: _change,
     cont_bit: ContainerFlag,
     ex_bit: ExitFlag,
@@ -1419,7 +1400,7 @@ def _change_door(
     if obj is not None:
         obj.set_container_flags(_change_flag(obj.container_flags(), how, cont_bit))
         return
-    exit_ = nn(room_get_dir_option(g, room, door))
+    exit_ = nn(room_get_dir_option(g, room, nn(door)))
     exit_.exit_info = _change_flag(exit_.exit_info, how, ex_bit)
 
 
@@ -1459,7 +1440,7 @@ def _send_to_room_of(g: GameWorld, room: room_vnum | None, fmt: str, about: Obje
     send_to_room(g, room, str_format(fmt, about.short_description))
 
 
-def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd: door_act) -> None:
+def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: Direction | None, scmd: door_act) -> None:
     num: room_vnum | None = room_vnum(0)
     other_room: room_vnum | None = None
     back: room_direction_data | None = None
@@ -1481,16 +1462,16 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
 
     buf = str_format("$n {}s ", _CMD_DOOR[scmd])
     if obj is None:
-        other_room = nn(ch.exit(door)).to_room
+        other_room = nn(ch.exit(nn(door))).to_room
         if other_room is not None:
-            back = room_get_dir_option(g, other_room, rev_dir[door])
+            back = room_get_dir_option(g, other_room, nn(door).reverse())
             if back is not None and back.to_room != ch.in_room:
                 back = None
 
     if scmd == door_act.PICK:
         _change_door(g, ch.in_room, obj, door, _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         if back is not None:
-            _change_door(g, other_room, obj, rev_dir[door], _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
+            _change_door(g, other_room, obj, nn(door).reverse(), _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         ch.send("The lock quickly yields to your skills.\r\n")
         buf = "$n skillfully picks the lock on "
     else:
@@ -1529,17 +1510,20 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
             hatch = None
         to(ch.in_room, obj)
         if back is not None:
-            _change_door(g, other_room, obj, rev_dir[door], d.how, d.cont_bit, d.ex_bit)
+            _change_door(g, other_room, obj, nn(door).reverse(), d.how, d.cont_bit, d.ex_bit)
         if obj is None:
             ch.send(
-                "You {} the {} that leads {}.\r\n", _CMD_DOOR[scmd], nn(ch.exit(door)).keyword or "door", dirs[door]
+                "You {} the {} that leads {}.\r\n",
+                _CMD_DOOR[scmd],
+                nn(ch.exit(nn(door))).keyword or "door",
+                nn(door).label,
             )
         elif d.always_say_obj or (obj.type_flag != ITEM_VEHICLE and obj.type_flag != ITEM_HATCH):
             ch.send("You {} {}.\r\n", _CMD_DOOR[scmd], obj.short_description)
 
     # Notify the room.
-    dbuf = "" if obj is not None else dirs[door]
-    keyword = "" if obj is not None else until_nul(nn(ch.exit(door)).keyword)  # NUL-ended: a std::string field
+    dbuf = "" if obj is not None else nn(door).label
+    keyword = "" if obj is not None else until_nul(nn(ch.exit(nn(door))).keyword)  # NUL-ended: a std::string field
     buf += str_format(
         "{}{}{}{}.",
         "" if obj is not None else "the ",
@@ -1554,7 +1538,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
     if back is not None and scmd in (door_act.OPEN, door_act.CLOSE):
         send_to_room(
             g,
-            nn(ch.exit(door)).to_room,
+            nn(ch.exit(nn(door))).to_room,
             str_format(
                 "The {} that leads {} is {}{} from the other side.\r\n",
                 "door" if not back.keyword else fname(back.keyword),
@@ -1566,7 +1550,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: int, scmd
     elif back is not None and scmd in (door_act.LOCK, door_act.UNLOCK):
         send_to_room(
             g,
-            nn(ch.exit(door)).to_room,
+            nn(ch.exit(nn(door))).to_room,
             str_format(
                 "The {} that leads {} is {}ed from the other side.\r\n",
                 "door" if not back.keyword else fname(back.keyword),
@@ -1624,17 +1608,17 @@ def _ok_pick(
 
 
 def _door_flagged(
-    g: GameWorld, ch: Character, obj: Object | None, door: int, cont_flag: ContainerFlag, ex_flag: ExitFlag
+    g: GameWorld, ch: Character, obj: Object | None, door: Direction | None, cont_flag: ContainerFlag, ex_flag: ExitFlag
 ) -> bool:
     """Whether obj, or else the door, has a flag: the container's, or the exit's."""
     if obj is not None:
         return has_flag(obj, cont_flag)
-    return has_flag(nn(ch.exit(door)), ex_flag)
+    return has_flag(nn(ch.exit(nn(door))), ex_flag)
 
 
-def _door_openable(g: GameWorld, ch: Character, obj: Object | None, door: int) -> bool:
+def _door_openable(g: GameWorld, ch: Character, obj: Object | None, door: Direction | None) -> bool:
     if obj is None:
-        return has_flag(nn(ch.exit(door)), ExitFlag.ISDOOR)
+        return has_flag(nn(ch.exit(nn(door))), ExitFlag.ISDOOR)
     return obj.type_flag in (
         ITEM_CONTAINER,
         ITEM_VEHICLE,
@@ -1653,7 +1637,7 @@ class DoorCommand(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        door = -1
+        door: Direction | None = None
         argument = skip_spaces(argument)
         if not argument:
             word = _CMD_DOOR[self.act]
@@ -1667,15 +1651,15 @@ class DoorCommand(Command):
         if obj is not None and obj.type_flag not in (ITEM_CONTAINER, ITEM_VEHICLE, ITEM_HATCH):
             obj = None
             door = _find_door(g, ch, type_, dir_, _CMD_DOOR[self.act])
-        if obj is None and door < 0:
+        if obj is None and door is None:
             return
 
-        keynum = vnum_or_none(obj_vnum, obj.value[VAL_KEY_KEYCODE]) if obj is not None else nn(ch.exit(door)).key
-        if not (obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(door)).dclock):
+        keynum = vnum_or_none(obj_vnum, obj.value[VAL_KEY_KEYCODE]) if obj is not None else nn(ch.exit(nn(door))).key
+        if not (obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(nn(door))).dclock):
             if obj is not None:
                 obj.value[VAL_DOOR_DCLOCK] = 20
             else:
-                nn(ch.exit(door)).dclock = 20
+                nn(ch.exit(nn(door))).dclock = 20
         closed = _door_flagged(g, ch, obj, door, ContainerFlag.CLOSED, ExitFlag.CLOSED)
         locked = _door_flagged(g, ch, obj, door, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         needs = _FLAGS_DOOR[self.act]
@@ -1698,7 +1682,7 @@ class DoorCommand(Command):
             ch.send("You don't seem to have the proper key.\r\n")
         else:
             pickproof = _door_flagged(g, ch, obj, door, ContainerFlag.PICKPROOF, ExitFlag.PICKPROOF)
-            dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(door)).dclock
+            dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(nn(door))).dclock
             if _ok_pick(g, ch, keynum, pickproof, dclock, self.act, obj):
                 _do_doorcmd(g, ch, obj, door, self.act)
             elif obj is None:  # quirk: a door that fails to be picked is tried again, to no end
@@ -1880,7 +1864,7 @@ class CmdEnter(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        move_dir = -1
+        move_dir: Direction | None = None
         buf, _ = take_arg(argument)
 
         if buf:  # an argument was supplied, search for door keyword
@@ -1896,12 +1880,12 @@ class CmdEnter(Command):
             if obj is not None:  # We have an object to enter
                 _perform_enter_obj(g, ch, obj, False)
             else:  # Is there a door to enter?
-                for door in range(NUM_OF_DIRS):
+                for door in Direction:
                     ex = ch.exit(door)
                     if ex is not None and ex.keyword and isname(buf, ex.keyword):
                         move_dir = door
                 # Did we find what they wanted to enter.
-                if move_dir > -1:
+                if move_dir is not None:
                     perform_move(g, ch, move_dir, True)
                 else:
                     ch.send("There is no {} here.\r\n", buf)
@@ -1909,7 +1893,7 @@ class CmdEnter(Command):
             ch.send("You are already indoors.\r\n")
         else:
             # try to locate an entrance
-            for door in range(NUM_OF_DIRS):
+            for door in Direction:
                 ex = ch.exit(door)
                 if (
                     ex is not None
@@ -1918,7 +1902,7 @@ class CmdEnter(Command):
                     and has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
                 ):
                     move_dir = door
-            if move_dir > -1:
+            if move_dir is not None:
                 perform_move(g, ch, move_dir, True)
             else:
                 ch.send("You can't seem to find anything to enter.\r\n")
@@ -2037,7 +2021,7 @@ class CmdLeave(Command):
         if ch.is_outside():
             ch.send("You are outside.. where do you want to go?\r\n")
             return
-        for door in range(NUM_OF_DIRS):
+        for door in Direction:
             ex = ch.exit(door)
             if (
                 ex is not None
@@ -2052,7 +2036,7 @@ class CmdLeave(Command):
 
 def _handle_fall(g: GameWorld, ch: Character) -> None:
     """ch falling down through the sky to the ground below, and swimming or drowning if it's deep water."""
-    while (down := ch.exit(5)) is not None and room_sect(g, ch.in_room) == SECT_FLYING:
+    while (down := ch.exit(Direction.DOWN)) is not None and room_sect(g, ch.in_room) == SECT_FLYING:
         room = down.to_room
         ch.leave()
         char_to_room(g, ch, room)
@@ -2060,7 +2044,7 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
         if carrying is not None:
             carrying.leave()
             char_to_room(g, carrying, room)
-        if ch.exit(5) is None or room_sect(g, ch.in_room) != SECT_FLYING:
+        if ch.exit(Direction.DOWN) is None or room_sect(g, ch.in_room) != SECT_FLYING:
             act(g, "@r$n slams into the ground!@n", True, ch, None, None, act_target(act_to.room))
             ch.lose_health(ch.effective_maximum_power_level() // 20, 1)
             act(g, "@rYou slam into the ground!@n", True, ch, None, None, act_target(act_to.actor))

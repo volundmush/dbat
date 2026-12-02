@@ -14,7 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import AffFlag, ExtraFlag, WearFlag
+from dbat.consts import AffFlag, Direction, ExtraFlag, WearFlag
 from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
@@ -417,7 +417,7 @@ class Object(ObjectTemplate):
         self.scripts.extract()
         unregister_object(g, self)
 
-    def exit(self, door: int) -> room_direction_data | None:
+    def exit(self, door: Direction) -> room_direction_data | None:
         """(object_utils.cpp)"""
         g = self.world
         return room_get_dir_option(g, self.in_room, door)

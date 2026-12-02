@@ -6,6 +6,7 @@ from __future__ import annotations
 import pytest
 
 import dbat.consts
+from dbat.consts import Direction
 from dbat.flags import GameFlag
 from dbat.name_table import name_table, type_name
 from golden import Case, cases, fixture, text
@@ -20,7 +21,15 @@ def family(name: str) -> type[GameFlag]:
 FLAG_TABLES = {"room_bits": "RoomFlag", "equipment_types": "BodyPart"}  # the C++'s tables, now a family's labels()
 
 
+ENUM_TABLES = {
+    "dirs": Direction.labels(),
+    "abbr_dirs": name_table([d.abbr for d in Direction]),
+}  # the C++'s tables, now a GameEnum family's data
+
+
 def table(name: str) -> name_table:
+    if name in ENUM_TABLES:
+        return ENUM_TABLES[name]
     if name in FLAG_TABLES:
         return family_named(FLAG_TABLES[name]).labels()
     found = getattr(dbat.consts, name)

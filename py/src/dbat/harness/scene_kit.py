@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from dbat.consts import (
     ITEM_PLANT,
     MATERIAL_STEEL,
-    NUM_OF_DIRS,
     POS_SITTING,
     TYPE_HIT,
     TYPE_SLASH,
@@ -23,6 +22,7 @@ from dbat.consts import (
     AdminFlag,
     AffFlag,
     ContainerFlag,
+    Direction,
     ExitFlag,
     ExtraFlag,
     MobFlag,
@@ -269,7 +269,7 @@ def _snooped(g: GameWorld, att: Character) -> Iterator[Character]:
             yield c
 
 
-def exit_to(g: GameWorld, dir_: int, to: room_vnum | None, description: str = "") -> None:
+def exit_to(g: GameWorld, dir_: Direction, to: room_vnum | None, description: str = "") -> None:
     """... with an exit from room 301 in `dir` to `to`."""
     from dbat.entities.room_utils import room_set_dir_option
 
@@ -420,8 +420,8 @@ def surrounded(g: GameWorld, sect: int, geffect: int = 0, exit_info: ExitFlag | 
     from dbat.entities.room_utils import room_get_dir_option, room_of, room_set_dir_option, room_set_geffect
 
     info = exit_info if exit_info is not None else ExitFlag(0)
-    for dir_ in range(NUM_OF_DIRS):
-        around = room_vnum(_AROUND[dir_])
+    for dir_ in Direction:
+        around = room_vnum(_AROUND[dir_.id])
         exit_to(g, dir_, around)
         exit_ = room_get_dir_option(g, ARENA, dir_)
         assert exit_ is not None

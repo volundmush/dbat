@@ -5,13 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import ZoneFlag
+from dbat.consts import Direction, ZoneFlag
 from dbat.entities.entity import Entity
 from dbat.vnum import zone_vnum
 lazy from dbat.consts import (
     MOB_TRIGGER,
     NO_ARG,
-    NUM_OF_DIRS,
     NUM_WEARS,
     OBJ_TRIGGER,
     PERFORM_NORMAL_RESET,
@@ -261,7 +260,8 @@ class Zone(Entity):
                 tobj = None
 
             elif c == "D":  # set state of door
-                door = room_get_dir_option(g, room_vnum(cmd.arg1), cmd.arg2) if 0 <= cmd.arg2 < NUM_OF_DIRS else None
+                way = Direction.by_id(cmd.arg2)
+                door = room_get_dir_option(g, room_vnum(cmd.arg1), way) if way is not None else None
                 if door is None:
                     zone_error("door does not exist, command disabled")
                     cmd.command = DISABLED

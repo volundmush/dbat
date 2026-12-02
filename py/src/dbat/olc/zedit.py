@@ -33,14 +33,13 @@ from dbat.consts import (
     LOG_BRF,
     LOG_CMP,
     MOB_TRIGGER,
-    NUM_OF_DIRS,
     NUM_WEARS,
     OBJ_TRIGGER,
     SL_ZON,
     WLD_TRIGGER,
     BodyPart,
+    Direction,
     ZoneFlag,
-    dirs,
 )
 from dbat.db.world.zones import save_zone
 from dbat.entities import Character, Zone
@@ -112,8 +111,8 @@ def _say(text: str) -> Callable[[GameWorld, descriptor_data], None]:
 
 
 def _ask_door(g: GameWorld, d: descriptor_data) -> None:
-    for i in range(NUM_OF_DIRS):
-        write_to_output(g, d, str_format("{:d}) Exit {}.\r\n", i, dirs[i]))
+    for i in Direction:
+        write_to_output(g, d, str_format("{:d}) Exit {}.\r\n", i.id, i.label))
     write_to_output(g, d, "Enter exit number for door : ")
 
 
@@ -153,7 +152,7 @@ _MAX_LOADED = _arg_kind(
     _say("Input the maximum number that can exist on the mud : "), None, lambda n: min(MAX_DUPLICATES, n)
 )
 _DOOR = _arg_kind(
-    _ask_door, lambda g, n: "Try again : " if n < 0 or n > NUM_OF_DIRS else ""
+    _ask_door, lambda g, n: "Try again : " if n < 0 or n > len(Direction) else ""
 )  # quirk: one past the last
 _REMOVED_VNUM = _arg_kind(_say("Input object's vnum : "), _obj_exists)
 _TRIGGER_VNUM = _arg_kind(
@@ -267,7 +266,10 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
         text = str_format("{}Remove {}@y [@c{:d}@n] from room.", then, obj_name(c.arg2), obj_num(c.arg2))
     elif k == "D":
         text = str_format(
-            "{}Set door {}@y as {}.", then, dirs[c.arg2], ("closed" if c.arg3 == 1 else "locked") if c.arg3 else "open"
+            "{}Set door {}@y as {}.",
+            then,
+            Direction.label_of(c.arg2),
+            ("closed" if c.arg3 == 1 else "locked") if c.arg3 else "open",
         )
     elif k == "T":
         text = str_format("{}Attach trigger @c{}@y [@c{:d}@y] to {}, % Chance {:d}", then, nn(g.trigger_prototypes.find(trig_vnum(c.arg2))).name, c.arg2,

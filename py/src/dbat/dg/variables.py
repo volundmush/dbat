@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from dbat.consts import MAX_DG_VAR_LENGTH
+from dbat.consts import MAX_DG_VAR_LENGTH, Direction
 from dbat.util.log import mud_log
 from dbat.util.stringutils import compare_nocase_n
 
@@ -224,19 +224,17 @@ def _random_char(g: GameWorld, go: owner_ptr) -> str:
 
 def _random_dir(g: GameWorld, go: owner_ptr) -> str:
     """%random.dir%: an exit of the owner's room."""
-    from dbat.consts import NUM_OF_DIRS, dirs
-    from dbat.util.rng import rand_number
 
     r = _owner_room(g, go)
     room = g.rooms.find(r) if r is not None else None
     if room is None:
         return ""
-    if not any(room.dir_option[i] is not None for i in range(NUM_OF_DIRS)):
+    if not any(room.exit(i) is not None for i in Direction):
         return ""
     while True:
-        dir_ = rand_number(g, 0, NUM_OF_DIRS - 1)
-        if room.dir_option[dir_] is not None:
-            return dirs[dir_]
+        dir_ = Direction.random(g)
+        if room.exit(dir_) is not None:
+            return dir_.label
 
 
 def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) -> str | None:

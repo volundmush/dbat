@@ -5,7 +5,7 @@ one command each."""
 
 from __future__ import annotations
 
-from dbat.consts import NUM_OF_DIRS, act_to
+from dbat.consts import Direction, act_to
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
 from dbat.entities.room_utils import room_of
@@ -56,8 +56,8 @@ def asound(r: ObjectRunner | RoomRunner, argument: str) -> None:
         r.log("oecho called by object in NOWHERE")  # quirk: an object's oasound logs as oecho
         return
     here = room_of(r.g, room)
-    for door in range(NUM_OF_DIRS):
-        exit_ = here.dir_option[door] if here is not None else None
+    for door in Direction:
+        exit_ = here.exit(door) if here is not None else None
         if exit_ is not None and exit_.to_room is not None and exit_.to_room != room:
             r.echo_to(exit_.to_room, text)
 
@@ -134,8 +134,8 @@ def do_masound(g: GameWorld, ch: Character, argument: str) -> None:
     text = skip_spaces(argument)
     was_in_room = ch.in_room
     r = room_of(g, was_in_room)
-    for door in range(NUM_OF_DIRS):
-        newexit = r.dir_option[door] if r is not None else None
+    for door in Direction:
+        newexit = r.exit(door) if r is not None else None
         if newexit is not None and newexit.to_room is not None and newexit.to_room != was_in_room:
             ch.in_room = newexit.to_room
             write_with_names(g, text, ch, act_to.room)

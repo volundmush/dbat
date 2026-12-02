@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 
-from dbat.consts import ADMLVL_IMMORT, SL_WLD, PrefFlag, abbr_dirs, dirs, rev_dir
+from dbat.consts import ADMLVL_IMMORT, SL_WLD, Direction, PrefFlag
 from dbat.entities import Character, Room, Zone
 from dbat.entities.character_utils import (
     send_to_imm,
@@ -29,7 +29,7 @@ from dbat.systems.maputils import update_space
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import parse_int, search_block
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, vnum_or_none
 lazy from dbat.db.world.rooms import save_rooms
 lazy from dbat.olc.redit import redit_save_internally
@@ -61,7 +61,7 @@ def _redit_find_new_vnum(g: GameWorld, zone: Zone) -> room_vnum | None:
     return None if vnum.value > zone.top else vnum
 
 
-def buildwalk(g: GameWorld, ch: Character, dir_: int) -> bool:
+def buildwalk(g: GameWorld, ch: Character, dir_: Direction) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
     from dbat.olc.oasis import send_cannot_edit
 
@@ -81,8 +81,8 @@ def buildwalk(g: GameWorld, ch: Character, dir_: int) -> bool:
             # Link rooms
             room_set_dir_option(g, ch.in_room, dir_, room_direction_data())  # char_set_exit()
             nn(ch.exit(dir_)).to_room = vnum
-            room_set_dir_option(g, vnum, rev_dir[dir_], room_direction_data())
-            nn(room_get_dir_option(g, vnum, rev_dir[dir_])).to_room = ch.in_room
+            room_set_dir_option(g, vnum, dir_.reverse(), room_direction_data())
+            nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
             # Report room creation to user
             ch.send("@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
             leave_olc(g, d)
@@ -107,13 +107,11 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
     rawvnum = parse_int(sroom)
     rvnum = vnum_or_none(room_vnum, rawvnum)  # -1 removes the exit
     rrnum = rvnum
-    dir_ = search_block(sdir, abbr_dirs, False)
-    if dir_ < 0:
-        dir_ = search_block(sdir, dirs, False)
+    dir_ = Direction.find(sdir)
     here = ch.in_room
     zone = room_get_zone(g, here)
 
-    if dir_ < 0:
+    if dir_ is None:
         ch.send("Cannot create an exit to the '{}'.\r\n", sdir)
         return
     # Make sure that the builder has access to the zone he's in.
@@ -129,13 +127,13 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
         if room_get_dir_option(g, here, dir_) is not None:
             room_set_dir_option(g, here, dir_, None)
             add_to_save_list(g, nn(room_get_zone(g, here)).number, SL_WLD)
-            ch.send("You remove the exit to the {}.\r\n", dirs[dir_])
+            ch.send("You remove the exit to the {}.\r\n", dir_.label)
             return
-        ch.send("There is no exit to the {}.\r\nNo exit removed.\r\n", dirs[dir_])
+        ch.send("There is no exit to the {}.\r\nNo exit removed.\r\n", dir_.label)
         return
     # Can't dig in a direction, if it's already a door.
     if room_get_dir_option(g, here, dir_) is not None:
-        ch.send("There already is an exit to the {}.\r\n", dirs[dir_])
+        ch.send("There already is an exit to the {}.\r\n", dir_.label)
         return
 
     # Make sure that the builder has access to the zone he's linking to.
@@ -167,14 +165,14 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
     exit_.to_room = rrnum
     add_to_save_list(g, nn(room_get_zone(g, here)).number, SL_WLD)
     save_rooms(g, room_get_zone(g, rrnum))
-    ch.send("You make an exit {} to room {:d} ({}).\r\n", dirs[dir_], raw_or_none(rvnum), room_get_name(g, rrnum))  # fmt: skip
+    ch.send("You make an exit {} to room {:d} ({}).\r\n", dir_.label, raw_or_none(rvnum), room_get_name(g, rrnum))  # fmt: skip
 
     # check if we can dig from there to here.
-    if room_get_dir_option(g, rrnum, rev_dir[dir_]) is not None:
-        ch.send("You cannot dig from {:d} to here. The target room already has an exit to the {}.\r\n", raw_or_none(rvnum), dirs[rev_dir[dir_]])  # fmt: skip
+    if room_get_dir_option(g, rrnum, dir_.reverse()) is not None:
+        ch.send("You cannot dig from {:d} to here. The target room already has an exit to the {}.\r\n", raw_or_none(rvnum), dir_.reverse().label)  # fmt: skip
     else:
-        room_set_dir_option(g, rrnum, rev_dir[dir_], room_direction_data())
-        back = nn(room_get_dir_option(g, rrnum, rev_dir[dir_]))
+        room_set_dir_option(g, rrnum, dir_.reverse(), room_direction_data())
+        back = nn(room_get_dir_option(g, rrnum, dir_.reverse()))
         back.general_description = ""
         back.keyword = ""
         back.to_room = ch.in_room

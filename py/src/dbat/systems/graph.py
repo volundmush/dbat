@@ -8,22 +8,18 @@ from __future__ import annotations
 from collections import deque
 
 from dbat.consts import (
-    BFS_ALREADY_THERE,
-    BFS_ERROR,
-    BFS_NO_PATH,
-    BFS_TO_FAR,
     CON_PLAYING,
-    NUM_OF_DIRS,
     PULSE_2SEC,
     SECT_SPACE,
     AffFlag,
+    Direction,
     ExitFlag,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
     RoomFlag,
+    SearchResult,
     act_to,
-    dirs,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -57,13 +53,13 @@ lazy from dbat.systems.vehicles import find_control
 __all__ = ["do_radar", "do_sradar", "do_track", "find_first_step"]
 
 
-def _exit_to_room(g: GameWorld, x: room_vnum | None, y: int) -> room_vnum | None:
+def _exit_to_room(g: GameWorld, x: room_vnum | None, y: Direction) -> room_vnum | None:
     """room_get_exit_to_room()"""
     ex = room_get_dir_option(g, x, y)
     return ex.to_room if ex is not None else None
 
 
-def _valid_edge(g: GameWorld, x: room_vnum | None, y: int) -> bool:
+def _valid_edge(g: GameWorld, x: room_vnum | None, y: Direction) -> bool:
     ex = room_get_dir_option(g, x, y)
     if ex is None or ex.to_room is None:
         return False
@@ -74,7 +70,7 @@ def _valid_edge(g: GameWorld, x: room_vnum | None, y: int) -> bool:
     )
 
 
-def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | None) -> int:
+def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | None) -> Direction | SearchResult:
     """given a source room and a target room, find the first step on the shortest path from the source to the target.
 
     Intended usage: in mobile_activity, give a mob a dir to go if they're tracking another mob or a PC.  Or, a 'track'
@@ -86,17 +82,17 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
             raw_or_none(target),
             "graph.cpp",
         )
-        return BFS_ERROR
+        return SearchResult.ERROR
     if src == target:
-        return BFS_ALREADY_THERE
+        return SearchResult.ALREADY_THERE
 
     # clear marks first, some OLC systems will save the mark.
     for _, room in g.rooms.visit():
         set_flag(room, RoomFlag.BFS_MARK, False)
     set_flag(room_of(g, src), RoomFlag.BFS_MARK, True)
     # first, enqueue the first steps, saving which direction we're going.
-    queue: deque[tuple[room_vnum | None, int]] = deque()
-    for curr_dir in range(NUM_OF_DIRS):
+    queue: deque[tuple[room_vnum | None, Direction]] = deque()
+    for curr_dir in Direction:
         if _valid_edge(g, src, curr_dir):
             set_flag(room_of(g, _exit_to_room(g, src, curr_dir)), RoomFlag.BFS_MARK, True)
             queue.append((_exit_to_room(g, src, curr_dir), curr_dir))
@@ -105,12 +101,12 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
         room, first = queue[0]
         if room == target:
             return first
-        for curr_dir in range(NUM_OF_DIRS):
+        for curr_dir in Direction:
             if _valid_edge(g, room, curr_dir):
                 set_flag(room_of(g, _exit_to_room(g, room, curr_dir)), RoomFlag.BFS_MARK, True)
                 queue.append((_exit_to_room(g, room, curr_dir), first))
         queue.popleft()
-    return BFS_NO_PATH
+    return SearchResult.NO_PATH
 
 
 # sradar's planets: (the name typed, what the radar calls it, the room it points to)
@@ -176,7 +172,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
 
     origin = ch.in_room if noship else nn(vehicle).in_room
     planet = ""
-    dir_ = 0
+    dir_: Direction | SearchResult = Direction.NORTH
     for typed, name, room in _PLANETS:
         if str_eq_nocase(arg, typed):
             dir_ = find_first_step(g, origin, room_vnum(room))
@@ -196,29 +192,29 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
             ch.send("@wThat is not an existing planet.@n\r\n")
             return
 
-    if dir_ == BFS_ERROR:
+    if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
-    elif dir_ == BFS_ALREADY_THERE:
+    elif dir_ is SearchResult.ALREADY_THERE:
         ch.send("@wThe radar shows that your are already there.@n\r\n")
-    elif dir_ == BFS_NO_PATH:
+    elif dir_ is SearchResult.NO_PATH:
         ch.send("@wYou should be in space to use the radar.@n\r\n")
     else:
-        ch.send("@wYour radar detects @C{}@w to the @G{}@n\r\n", planet, dirs[dir_])
+        ch.send("@wYour radar detects @C{}@w to the @G{}@n\r\n", planet, dir_.label)
     ch.ping = 5
 
 
 _DRAGONBALLS = tuple(obj_vnum(v) for v in range(20, 27))
 
 
-def _radar_report(g: GameWorld, ch: Character, dir_: int, fcount: int) -> None:
-    if dir_ == BFS_ERROR:
+def _radar_report(g: GameWorld, ch: Character, dir_: Direction | SearchResult, fcount: int) -> None:
+    if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
-    elif dir_ == BFS_ALREADY_THERE:
+    elif dir_ is SearchResult.ALREADY_THERE:
         ch.send("@D<@G{:d}@D>@w The radar detects a dragonball right here!\r\n", fcount)
-    elif dir_ == BFS_NO_PATH:
+    elif dir_ is SearchResult.NO_PATH:
         ch.send("@D<@G{:d}@D>@w The radar detects a faint dragonball signal, but can not direct you further.\r\n", fcount)  # fmt: skip
     else:
-        ch.send("@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dirs[dir_])
+        ch.send("@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dir_.label)
 
 
 def do_radar(g: GameWorld, ch: Character, argument: str) -> None:
@@ -475,13 +471,13 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
         tries = 10
         # Find a random direction. :)
         while True:
-            dir_ = rand_number(g, 0, NUM_OF_DIRS - 1)
+            dir_ = Direction.random(g)
             if ch.can_go(dir_):
                 break
             tries -= 1
             if not tries:
                 break
-        ch.send("You sense them {} faintly from here, but are unsure....\r\n", dirs[dir_])
+        ch.send("You sense them {} faintly from here, but are unsure....\r\n", dir_.label)
         ch.improve_skill(Skill.SENSE, 1)
         ch.improve_skill(Skill.SENSE, 1)
         ch.improve_skill(Skill.SENSE, 1)
@@ -489,9 +485,9 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
 
     # They passed the skill check.
     dir_ = find_first_step(g, ch.in_room, vict.in_room)
-    if dir_ == BFS_ERROR:
+    if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
-    elif dir_ == BFS_ALREADY_THERE:
+    elif dir_ is SearchResult.ALREADY_THERE:
         act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
         act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act(g, "$n looks at $N intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
@@ -503,12 +499,12 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
                 ch.write_sense_memory(vict)
         else:
             ch.send("You can't sense their powerlevel as they are a machine.\r\n")
-    elif dir_ == BFS_TO_FAR:
+    elif dir_ is SearchResult.TOO_FAR:
         ch.send("You are too far to sense {} accurately from here.\r\n", vict.him_her())
-    elif dir_ == BFS_NO_PATH:
+    elif dir_ is SearchResult.NO_PATH:
         ch.send("You can't sense {} from here.\r\n", vict.him_her())
     else:  # Success!
-        ch.send("You sense them {} from here!\r\n", dirs[dir_])
+        ch.send("You sense them {} from here!\r\n", dir_.label)
         if ch.skill_base(Skill.SENSE) >= 75:
             ch.send("@WSense@D: @Y{}@n\r\n", vict.sense_location())
             ch.wait = PULSE_2SEC

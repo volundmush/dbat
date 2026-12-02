@@ -19,7 +19,7 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import NUM_OF_DIRS, SL_WLD, STRING_TERMINATOR, WLD_PREFIX, ExitFlag
+from dbat.consts import SL_WLD, STRING_TERMINATOR, WLD_PREFIX, Direction, ExitFlag
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.dg.triggers import read_trigger_line
@@ -66,10 +66,10 @@ def door_number(exit_info: ExitFlag) -> int:
     return 1
 
 
-def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: int) -> None:
-    what = f"room #{vnum.value + 1:d}, direction D{dir_:d}"  # quirk: one past the room's vnum
+def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
+    what = f"room #{vnum.value + 1:d}, direction D{dir_.id:d}"  # quirk: one past the room's vnum
     exit_ = room_direction_data()
-    room.dir_option[dir_] = exit_
+    room.set_exit(dir_, exit_)
     exit_.general_description = reader.tilde_string(what)
     exit_.keyword = reader.tilde_string(what)
 
@@ -77,8 +77,8 @@ def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: int) -> N
     n = [0] * 11
     if line is None or scan_ints(line, n) != 11:
         raise reader.fail(
-            f"room #{vnum.value:d}, exit D{dir_:d}: expected 11 numbers (door, key, to room, lock DC, hide DC, skill, "
-            "move DC, save type, save DC, fail room, total fail room)"
+            f"room #{vnum.value:d}, exit D{dir_.id:d}: expected 11 numbers (door, key, to room, lock DC, hide DC, "
+            "skill, move DC, save type, save DC, fail room, total fail room)"
         )
     exit_.exit_info = _door_flags(n[0])
     exit_.key = None if n[1] == 65535 else vnum_or_none(obj_vnum, n[1])
@@ -123,7 +123,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
     room.gravity = 0
     gravity_by_flags(room)
     gravity_by_vnum(room, vnum)
-    room.dir_option = [None] * NUM_OF_DIRS
+    room.dir_option = [None] * len(Direction)
     room.ex_description.clear()
 
     while True:
@@ -132,9 +132,10 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
             raise reader.fail(f"room #{vnum.value:d}: the file ends before its 'S'")
         match line[:1]:
             case "D":
-                dir_ = c_atol(line[1:])
-                if dir_ < 0 or dir_ >= NUM_OF_DIRS:
-                    raise reader.fail(f"room #{vnum.value:d}: there is no direction D{dir_:d}")
+                number = c_atol(line[1:])
+                dir_ = Direction.by_id(number)
+                if dir_ is None:
+                    raise reader.fail(f"room #{vnum.value:d}: there is no direction D{number:d}")
                 _read_exit(reader, room, vnum, dir_)
             case "E":
                 descr = extra_descr_data()
@@ -182,8 +183,8 @@ def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
             f"{room.zone.number.value:d} {flag_letters(words[0])} {flag_letters(words[1])} "
             f"{flag_letters(words[2])} {flag_letters(words[3])} {room.sector_type:d}\n"
         )
-        for j in range(NUM_OF_DIRS):
-            exit_ = room.dir_option[j]
+        for j in Direction:
+            exit_ = room.exit(j)
             if exit_ is None:
                 continue
             numbers = (
@@ -200,7 +201,7 @@ def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
                 raw_or_none(exit_.totalfailroom),
             )
             out.write(
-                f"D{j:d}\n{exit_.general_description.replace(chr(13), '')}~\n{exit_.keyword}~\n"
+                f"D{j.id:d}\n{exit_.general_description.replace(chr(13), '')}~\n{exit_.keyword}~\n"
                 + " ".join(str(x) for x in numbers)
                 + "\n"
             )

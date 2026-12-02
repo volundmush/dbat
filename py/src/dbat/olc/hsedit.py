@@ -19,10 +19,9 @@ from dbat.consts import (
     MAX_GUESTS,
     MAX_HOUSES,
     NUM_HOUSE_TYPES,
-    NUM_OF_DIRS,
+    Direction,
     HouseFlag,
     RoomFlag,
-    dirs,
 )
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.house import House_delete_file, find_house
@@ -96,7 +95,7 @@ class house_editor(olc_session):
         nn(d.character).send(str_format(
             "@D-- @RJamdog's House OLC Editor @D--\r\n@D--@g House number : @D[@c{:d}@D]     @gHouse zone: @D[@c{:d}@D]\r\n@g1@D)@g Owner       : @c{:d} -- {}\r\n@g2@D)@g Atrium      : @c{:d}\r\n@g3@D)@g Direction   : @c{}\r\n@g4@D)@g House Type  : @c{}\r\n@g5@D)@g Built on    : @c{}\r\n@g6@D)@g Payment     : @c{}\r\n@g7@D)@g Guests      : @c{}\r\n@g8@D)@g Flags       : @c{}\r\n@gX@D)@g Delete this house\r\n@gQ@D)@g Quit\r\n@gEnter choice : @n",
             self.number, nn(self.zone).number, house.owner, player_name_or(g, house.owner, "(NOBODY)"), raw_or_none(house.atrium),
-            dirs[house.exit_num] if 0 <= house.exit_num <= 11 else "NONE", _HOUSE_TYPES[house.mode],
+            Direction.label_of(house.exit_num) if 0 <= house.exit_num <= 11 else "NONE", _HOUSE_TYPES[house.mode],
             _menu_date(house.built_on, "Unknown"), _menu_date(house.last_payment, "None"), _list_guests(g, house),
             (house.bitvector.mask_label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
@@ -118,13 +117,13 @@ class house_editor(olc_session):
             self.asking = _NO_VNUM
             return
         text = ""
-        for direction in range(12):
+        for direction in Direction:
             exit_ = room_get_dir_option(g, house.vnum, direction)
             to = exit_.to_room if exit_ is not None else None
             text += str_format(
                 "@g{:d}@D)@g {}: @D(@c{}@D)\r\n",
-                direction + 1,
-                _ATRIUM_DIRECTIONS[direction],
+                direction.id + 1,
+                _ATRIUM_DIRECTIONS[direction.id],
                 "NO ROOM" if to is None else room_get_name(g, to),
             )
         text += "@gQ@D)@g Back to main menu\r\n@gEnter atrium direction : @n"
@@ -368,22 +367,22 @@ class house_editor(olc_session):
             if room_of(g, room_vnum(number_given)) is None:
                 ch.send("Room VNUM does not exist.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ")
                 return
-            exit_to = -1  # the last direction leading there
-            for direction in range(12):
+            exit_to: Direction | None = None  # the last direction leading there
+            for direction in Direction:
                 exit_ = room_get_dir_option(g, house.vnum, direction)
                 if exit_ is not None and exit_.to_room == room_vnum(number_given):
                     exit_to = direction
-            if exit_to < 0:
+            if exit_to is None:
                 ch.send("Atrium MUST be an adjoining room.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ")
                 return
             house.atrium = room_vnum(number_given)
-            house.exit_num = exit_to
+            house.exit_num = exit_to.id
         elif a == _DIR_MENU:
-            direction = number_given - 1
-            if answer in ("q", "Q") or direction == -1:
+            direction = Direction.by_id(number_given - 1)
+            if answer in ("q", "Q") or number_given == 0:
                 self.menu(g, d)
                 return
-            if direction < 0 or direction >= NUM_OF_DIRS:
+            if direction is None:
                 ch.send("Invalid choice, Please select a direction (1-12, Q to quit) : ")
                 return
             exit_ = room_get_dir_option(g, house.vnum, direction)
@@ -395,7 +394,7 @@ class house_editor(olc_session):
                 )
                 self.dir_menu(g, d)
                 return
-            house.exit_num = direction
+            house.exit_num = direction.id
             house.atrium = exit_.to_room
         elif a == _NO_VNUM:  # Just an 'enter' keypress - don't do anything
             pass

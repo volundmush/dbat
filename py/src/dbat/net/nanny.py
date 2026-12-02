@@ -941,7 +941,7 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
 
     oldcount = _update_player_count(g)
     ch.time.logon = game_now(g)
-    events.greet(ch, -1)
+    events.greet(ch, None)
     events.greet_remembered(ch)
     d.connected = CON_PLAYING
     _pay_player_count_rewards(g, oldcount)

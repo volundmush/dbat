@@ -9,10 +9,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    NUM_OF_DIRS,
     OBJ_TRIGGER,
     WLD_TRIGGER,
-    dirs,
+    Direction,
     item_types,
 )
 from dbat.dg.wizard import type_names
@@ -134,13 +133,13 @@ def do_oasis_links(g: GameWorld, ch: Character, argument: str) -> None:
 
     ch.send("Zone {:d} is linked to the following zones:\r\n", zvnum)
     for nr in g.rooms.vnums_in(first, last):
-        for j in range(NUM_OF_DIRS):
+        for j in Direction:
             exit_ = room_get_dir_option(g, nr, j)
             if exit_ is not None:
                 to_room = exit_.to_room
                 if to_room is not None and zrnum is not room_utils.room_get_zone(g, to_room):
                     other = nn(room_utils.room_get_zone(g, to_room))
-                    ch.send("{:>3d} {:<30} at {:>5d} ({:<5}) ---> {:>5d}\r\n", other.number, other.name, nr, dirs[j], raw_or_none(to_room))  # fmt: skip
+                    ch.send("{:>3d} {:<30} at {:>5d} ({:<5}) ---> {:>5d}\r\n", other.number, other.name, nr, j.label, raw_or_none(to_room))  # fmt: skip
 
 
 def list_rooms(g: GameWorld, ch: Character, range_: _listing) -> None:
@@ -152,7 +151,7 @@ def list_rooms(g: GameWorld, ch: Character, range_: _listing) -> None:
         counter += 1
         room = nn(room_of(g, i))
         ch.send("{:>4d}) [@g{:<5d}@n] @[1]{}@n {}", counter, i, printf_width(room.name, count_color_chars(room.name) + 44, True), "[TRIG] " if room.proto_script else "")  # fmt: skip
-        for j in range(NUM_OF_DIRS):  # the exits out of the zone
+        for j in Direction:  # the exits out of the zone
             exit_ = room_get_dir_option(g, i, j)
             if (
                 exit_ is not None

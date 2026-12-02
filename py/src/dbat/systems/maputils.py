@@ -5,7 +5,7 @@ and the ships it pings."""
 
 from __future__ import annotations
 
-from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, RoomFlag
+from dbat.consts import ITEM_VEHICLE, MAP_COLS, MAP_ROWS, Direction, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dir_option, room_of
@@ -124,7 +124,7 @@ _KEY = ("@b     [@CR. Key@b]     | ", "@GEE@D:@w Earth@b         | ", "@gNN@D:@w
 def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum | None) -> None:
     """The radar around rnum: the whole key and twelve rooms each way (type 0), or the compass and four."""
 
-    def has(door: int) -> bool:
+    def has(door: Direction) -> bool:
         return room_get_dir_option(g, rnum, door) is not None
 
     lasty = -1
@@ -143,18 +143,18 @@ def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vn
             if count == 0:
                 buf += "      @RCompass@n           "
             elif count == 2:
-                buf += str_format("@w       @w|{}@w|            ", " @CN " if has(0) else "   ")
+                buf += str_format("@w       @w|{}@w|            ", " @CN " if has(Direction.NORTH) else "   ")
             elif count == 3:
-                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CNW" if has(6) else "   ", " @YU " if has(4) else "   ",
-                                  "@CNE " if has(7) else "   ")  # fmt: skip
+                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CNW" if has(Direction.NORTHWEST) else "   ", " @YU " if has(Direction.UP) else "   ",
+                                  "@CNE " if has(Direction.NORTHEAST) else "   ")  # fmt: skip
             elif count == 4:
-                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", "  @CW" if has(3) else "   ",
-                                  "@m I " if has(10) else ("@mOUT" if has(11) else "   "), "@CE  " if has(1) else "   ")  # fmt: skip
+                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", "  @CW" if has(Direction.WEST) else "   ",
+                                  "@m I " if has(Direction.INSIDE) else ("@mOUT" if has(Direction.OUTSIDE) else "   "), "@CE  " if has(Direction.EAST) else "   ")  # fmt: skip
             elif count == 5:
-                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CSW" if has(9) else "   ", " @YD " if has(5) else "   ",
-                                  "@CSE " if has(8) else "   ")  # fmt: skip
+                buf += str_format("@w @w|{}@w| |{}@w| |{}@w|      ", " @CSW" if has(Direction.SOUTHWEST) else "   ", " @YD " if has(Direction.DOWN) else "   ",
+                                  "@CSE " if has(Direction.SOUTHEAST) else "   ")  # fmt: skip
             elif count == 6:
-                buf += str_format("@w       @w|{}@w|            ", " @CS " if has(2) else "   ")
+                buf += str_format("@w       @w|{}@w|            ", " @CS " if has(Direction.SOUTH) else "   ")
             else:
                 buf += "                        "
             count += 1

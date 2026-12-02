@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from dbat.consts import ADMLVL_GOD, LOG_BRF, NUM_OF_DIRS, SL_WLD
+from dbat.consts import ADMLVL_GOD, LOG_BRF, SL_WLD, Direction
 from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room
@@ -48,7 +48,7 @@ def _assign(to: Room, frm: Room) -> None:
 
 def free_room_strings(room: Room) -> bool:
     """Its exits go (its descriptions are freed with it)."""
-    room.dir_option = [None] * NUM_OF_DIRS
+    room.dir_option = [None] * len(Direction)
     return True
 
 
@@ -121,12 +121,12 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
 
     # Exits to this room go nowhere, or are removed if they had nothing to show.
     for other in g.rooms.all():
-        for j in range(NUM_OF_DIRS):
-            e = other.dir_option[j]
+        for j in Direction:
+            e = other.exit(j)
             if e is None or e.to_room != vnum:
                 continue
             if not e.keyword and not e.general_description:
-                other.dir_option[j] = None  # no description, remove exit completely
+                other.set_exit(j, None)  # no description, remove exit completely
             else:
                 e.to_room = None  # description is set, just point to nowhere
 

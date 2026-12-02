@@ -35,7 +35,7 @@ def door(r: AnyRunner, argument: str) -> None:
         r.log(str_format("{}door: invalid target", r.letter))
         return
     dir_ = r.door_direction(direction)
-    if dir_ == -1:
+    if dir_ is None:
         r.log(str_format("{}door: invalid direction", r.letter))
         return
     fd = search_block(field, dg_door_fields, False)

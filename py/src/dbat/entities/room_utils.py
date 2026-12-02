@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from dbat.consts import (
     SECT_INSIDE,
+    Direction,
 )
 from dbat.entities import Room, Zone
 from dbat.registry import id_list
@@ -65,9 +66,9 @@ def room_set_light(g: GameWorld, room: room_vnum | None, v: int) -> None:
         r.light = v
 
 
-def room_get_dir_option(g: GameWorld, room: room_vnum | None, i: int) -> room_direction_data | None:
+def room_get_dir_option(g: GameWorld, room: room_vnum | None, d: Direction) -> room_direction_data | None:
     r = room_of(g, room)
-    return r.dir_option[i] if r is not None else None
+    return r.exit(d) if r is not None else None
 
 
 def cook_element(g: GameWorld, room: room_vnum | None) -> int:
@@ -103,11 +104,11 @@ def room_set_gravity(g: GameWorld, room: room_vnum | None, v: int) -> None:
         r.gravity = v
 
 
-def room_set_dir_option(g: GameWorld, room: room_vnum | None, i: int, v: room_direction_data | None) -> None:
+def room_set_dir_option(g: GameWorld, room: room_vnum | None, d: Direction, v: room_direction_data | None) -> None:
     """The exit, which the room now owns (in place of any it had)."""
     r = room_of(g, room)
     if r is not None:
-        r.dir_option[i] = v
+        r.set_exit(d, v)
 
 
 def room_set_sector_type(g: GameWorld, room: room_vnum | None, v: int) -> None:

@@ -35,13 +35,13 @@ from dbat.consts import (
     SEX_FEMALE,
     THIRST,
     AffFlag,
+    Direction,
     ExtraFlag,
     FindFlag,
     PlayerFlag,
     PrefFlag,
     RoomFlag,
     act_to,
-    dirs,
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
@@ -75,7 +75,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, parse_int, search_block, str_eq_nocase
+from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le, opt_lt
 
 __all__ = [
@@ -400,7 +400,7 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
     ch.con_cooldown = 10
 
 
-def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: int, cost: int) -> None:
+def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, cost: int) -> None:
     """What the flood does to someone else in the room"""
     if not ch.can_kill(vict, None, 1):
         # quirk: act_to.vict with no victim, so vict isn't told
@@ -474,8 +474,8 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
     if not where:
         _hydromancy_syntax(g, ch, "Syntax 1: hydromancy flood (direction)\r\n")
         return
-    dir_ = search_block(where, dirs, False)
-    if not ch.can_go(dir_):
+    dir_ = Direction.find(where, abbreviations=False)
+    if dir_ is None or not ch.can_go(dir_):
         ch.send("You can not flood the water that direction!\r\n")
         return
 
@@ -506,7 +506,7 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
     ch.lose_ki(cost, 0)
     act(
         g,
-        str_format("@BUsing your ki you create a rush of water flooding away toward the @C{}@B!@n", dirs[dir_]),
+        str_format("@BUsing your ki you create a rush of water flooding away toward the @C{}@B!@n", dir_.label),
         True,
         ch,
         None,
@@ -515,7 +515,7 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
     )
     act(
         g,
-        str_format("@B$n@B uses $s ki to create a rush of water flooding away toward the @C{}@B!@n", dirs[dir_]),
+        str_format("@B$n@B uses $s ki to create a rush of water flooding away toward the @C{}@B!@n", dir_.label),
         True,
         ch,
         None,
@@ -604,20 +604,20 @@ def _at_sea(g: GameWorld, r: room_vnum | None) -> bool:
 
 
 # The directions a glacial wall can block, and the side of the wall seen from the other room
-_WALL_SIDES = (
-    ("n", 0, 2),
-    ("e", 1, 3),
-    ("s", 2, 0),
-    ("w", 3, 1),
-    ("u", 4, 5),
-    ("d", 5, 4),
-    ("i", 10, 11),
-    ("o", 11, 10),
-    ("nw", 6, 8),
-    ("ne", 7, 9),
-    ("se", 8, 6),
-    ("sw", 9, 7),
-)
+_WALL_SIDES = {
+    "n": Direction.NORTH,
+    "e": Direction.EAST,
+    "s": Direction.SOUTH,
+    "w": Direction.WEST,
+    "u": Direction.UP,
+    "d": Direction.DOWN,
+    "i": Direction.INSIDE,
+    "o": Direction.OUTSIDE,
+    "nw": Direction.NORTHWEST,
+    "ne": Direction.NORTHEAST,
+    "se": Direction.SOUTHEAST,
+    "sw": Direction.SOUTHWEST,
+}
 
 
 class CmdSpiritcontrol(Command):
@@ -2227,11 +2227,11 @@ class CmdHyoga(Command):
         if ch.current_ki() < cost:
             ch.send("You do not have enough ki to perform the technique.\r\n")
             return
-        side = next((s for s in _WALL_SIDES if str_eq_nocase(s[0], arg)), None)
-        if side is None:
+        dir_ = next((d for word, d in _WALL_SIDES.items() if str_eq_nocase(word, arg)), None)
+        if dir_ is None:
             ch.send("That is not an acceptable direction.\n[ N | E | S | W | NE | NW | SE | SW | U | D | I | O ]\r\n")
             return
-        _, dir_, dir2 = side
+        dir2 = dir_.reverse()
 
         if ch.exit(dir_) is None:
             ch.send("That direction does not exist here.\r\n")
@@ -2265,7 +2265,7 @@ class CmdHyoga(Command):
 
         # A wall already there, facing this way, is melted instead
         wall = next(
-            (obj for obj in room_contents(g, newroom) if obj_get_vnum(g, obj) == obj_vnum(79) and obj.cost == dir2),
+            (obj for obj in room_contents(g, newroom) if obj_get_vnum(g, obj) == obj_vnum(79) and obj.cost == dir2.id),
             None,
         )
         if wall is not None:
@@ -2302,9 +2302,9 @@ class CmdHyoga(Command):
                 strength = ch.effective_maximum_power_level() + strength // times
                 break
 
-        far_side.cost = dir2
+        far_side.cost = dir2.id
         far_side.weight = strength
-        near_side.cost = dir_
+        near_side.cost = dir_.id
         near_side.weight = strength
         far_side.fellow_wall = near_side
         near_side.fellow_wall = far_side
@@ -2331,7 +2331,7 @@ class CmdHyoga(Command):
             newroom,
             str_format(
                 "@cA wall of water forms slowly upward blocking off the {} direction. This wall of water then freezes instantly once it stops growing.@n\r\n",
-                dirs[dir2],
+                dir2.label,
             ),
         )
         ch.improve_skill(Skill.HYOGA_KABE, 0)

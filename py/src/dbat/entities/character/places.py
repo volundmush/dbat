@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.consts import Direction
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -28,13 +29,13 @@ __all__ = ["Places"]
 class Places:
     __slots__ = ()
 
-    def exit(self: Character, door: int) -> room_direction_data | None:
+    def exit(self: Character, door: Direction) -> room_direction_data | None:
         g = self.world
         from dbat.entities.room_utils import room_get_dir_option
 
         return room_get_dir_option(g, self.in_room, door)
 
-    def exit_beyond(self: Character, door: int) -> room_direction_data | None:
+    def exit_beyond(self: Character, door: Direction) -> room_direction_data | None:
         """The exit the same way from the room past ch's exit that way."""
         g = self.world
         from dbat.entities.room_utils import room_get_dir_option
@@ -49,7 +50,7 @@ class Places:
             return 0
         return (1 if has_flag(self, PrefFlag.AUTOEXIT) else 0) + (2 if has_flag(self, PrefFlag.FULL_EXIT) else 0)
 
-    def can_go(self: Character, door: int) -> bool:
+    def can_go(self: Character, door: Direction) -> bool:
         from dbat.consts import ExitFlag
 
         exit_ = self.exit(door)

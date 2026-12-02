@@ -36,6 +36,7 @@ from dbat.consts import (
     VAL_LIGHT_HOURS,
     AffFlag,
     ContainerFlag,
+    Direction,
     ExtraFlag,
     PlayerFlag,
     PrefFlag,
@@ -445,13 +446,13 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
                 obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
             else:
                 mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, obj)))
-    down = obj.exit(5)
+    down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) in (SECT_UNDERWATER, SECT_WATER_NOSWIM):
         act(g, "$p @Bsinks to deeper waters.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
         r.inventory.remove(obj)
         object_to_room(g, obj, numb)
-    down = obj.exit(5)
+    down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) == SECT_FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act(g, "$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room

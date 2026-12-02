@@ -44,6 +44,7 @@ from dbat.consts import (
     WEAR_SH,
     WIZLIST_FILE,
     AffFlag,
+    Direction,
     ExtraFlag,
     MobFlag,
     ObjTrig,
@@ -51,7 +52,6 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
     act_to,
-    dirs,
 )
 from dbat.db.players.aliases import write_aliases
 from dbat.db.players.pfile import save_char
@@ -1351,13 +1351,17 @@ def _glacial_wall(g: GameWorld, j: Object) -> bool:
         send_to_room(
             g,
             where,
-            str_format("The glacial wall blocking off the {} direction melts some what.\r\n", dirs[j.cost]),
+            str_format(
+                "The glacial wall blocking off the {} direction melts some what.\r\n", Direction.label_of(j.cost)
+            ),
         )
         return False
     send_to_room(
         g,
         where,
-        str_format("The glacial wall blocking off the {} direction melts completely away.\r\n", dirs[j.cost]),
+        str_format(
+            "The glacial wall blocking off the {} direction melts completely away.\r\n", Direction.label_of(j.cost)
+        ),
     )
     j.extract()
     return True

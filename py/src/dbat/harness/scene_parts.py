@@ -27,12 +27,10 @@ from dbat.consts import (
     ITEM_OTHER,
     ITEM_VEHICLE,
     LIQ_WATER,
-    NORTH,
     POS_SITTING,
     POS_SLEEPING,
     SECT_FIELD,
     SECT_WATER_SWIM,
-    SOUTH,
     THIRST,
     VAL_ALL_HEALTH,
     VAL_CONTAINER_FLAGS,
@@ -47,6 +45,7 @@ from dbat.consts import (
     WEAR_WIELD2,
     AffFlag,
     ContainerFlag,
+    Direction,
     ExitFlag,
     ExtraFlag,
     MobFlag,
@@ -731,7 +730,7 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
     key."""
     from dbat.entities.room_utils import room_get_dir_option, room_set_dir_option
 
-    exit_ = room_get_dir_option(g, ARENA, SOUTH)
+    exit_ = room_get_dir_option(g, ARENA, Direction.SOUTH)
     assert exit_ is not None
     exit_.exit_info = flags
     exit_.keyword = keyword
@@ -741,11 +740,11 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
         other.to_room = ARENA
         other.exit_info = flags
         other.keyword = "gate"
-        room_set_dir_option(g, room_vnum(300), NORTH, other)
+        room_set_dir_option(g, room_vnum(300), Direction.NORTH, other)
     return exit_
 
 
-def room_to(g: GameWorld, dir_: int, to: room_vnum, sect: int = -1) -> Room | None:
+def room_to(g: GameWorld, dir_: Direction, to: room_vnum, sect: int = -1) -> Room | None:
     """... a room this way, of its own, stocked if it isn't there."""
     from dbat.entities.room_utils import room_of
 
@@ -978,8 +977,8 @@ def flag_zone(g: GameWorld, room: room_vnum, flag: ZoneFlag) -> None:
 def key_exit(g: GameWorld, key: int) -> None:
     from dbat.entities.room_utils import room_get_dir_option
 
-    kit.exit_to(g, NORTH, room_vnum(300))
-    exit_ = room_get_dir_option(g, ARENA, NORTH)
+    kit.exit_to(g, Direction.NORTH, room_vnum(300))
+    exit_ = room_get_dir_option(g, ARENA, Direction.NORTH)
     assert exit_ is not None
     exit_.key = vnum_or_none(obj_vnum, key)
     exit_.keyword = "door"

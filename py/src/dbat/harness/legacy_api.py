@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 
 from dbat.commands.base import Command
-from dbat.consts import AffFlag
+from dbat.consts import AffFlag, Direction
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -120,7 +120,7 @@ def char_set_listenroom(ch: Character, v: room_vnum | None) -> None:
 
 
 def char_set_eavesdir(ch: Character, v: int) -> None:
-    ch.eavesdir = v
+    ch.eavesdir = Direction.by_id(v)
 
 
 def char_get_equipment(ch: Character, i: int) -> Object | None:
@@ -847,7 +847,16 @@ def room_get_zone(room: Room) -> Zone | None:
 
 # ---- commands: the C++'s functions, and the subcommands the scenes pass them
 
-SCENE_CONSTANTS = {"SCMD_SOUTH": 3, "SCMD_GOSSIP": 2, "SCMD_BAKE": 1}
+# (and the numbers of the families that are classes now: a scene's number becomes the member a parameter wants)
+SCENE_CONSTANTS = {
+    "SCMD_SOUTH": 3,
+    "SCMD_GOSSIP": 2,
+    "SCMD_BAKE": 1,
+    "INDIR": Direction.INSIDE.id,
+    "OUTDIR": Direction.OUTSIDE.id,
+    "NUM_OF_DIRS": len(Direction),
+    **{d.name: d.id for d in Direction if d not in (Direction.INSIDE, Direction.OUTSIDE)},
+}
 
 
 def command_function(name: str) -> Callable[[Character, str, int, int], None]:

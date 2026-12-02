@@ -9,10 +9,10 @@ from dbat.commands.movement import perform_move
 from dbat.commands.objects import perform_get_from_room
 from dbat.consts import (
     ITEM_BED,
-    NUM_OF_DIRS,
     POS_SLEEPING,
     POS_STANDING,
     AffFlag,
+    Direction,
     ExtraFlag,
     MobFlag,
     PlayerFlag,
@@ -124,9 +124,9 @@ def mobile_activity(g: GameWorld) -> None:
             and not has_flag(ch, AffFlag.TAMED)
             and not ch.absorbby
         ):
-            door = rand_number(g, 0, 18)
+            door = Direction.by_id(rand_number(g, 0, 18))
             if (
-                door < NUM_OF_DIRS
+                door is not None
                 and ch.can_go(door)
                 and not has_flag(room_of(g, nn(ch.exit(door)).to_room), RoomFlag.NOMOB)
                 and not has_flag(room_of(g, nn(ch.exit(door)).to_room), RoomFlag.DEATH)

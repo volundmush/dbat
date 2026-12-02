@@ -1101,52 +1101,7 @@ from dbat.consts.deathtype import (
     DTYPE_VAPOR as DTYPE_VAPOR,
 )
 from dbat.consts.directions import (
-    DOWN as DOWN,
-)
-from dbat.consts.directions import (
-    EAST as EAST,
-)
-from dbat.consts.directions import (
-    INDIR as INDIR,
-)
-from dbat.consts.directions import (
-    NORTH as NORTH,
-)
-from dbat.consts.directions import (
-    NORTHEAST as NORTHEAST,
-)
-from dbat.consts.directions import (
-    NORTHWEST as NORTHWEST,
-)
-from dbat.consts.directions import (
-    NUM_OF_DIRS as NUM_OF_DIRS,
-)
-from dbat.consts.directions import (
-    OUTDIR as OUTDIR,
-)
-from dbat.consts.directions import (
-    SOUTH as SOUTH,
-)
-from dbat.consts.directions import (
-    SOUTHEAST as SOUTHEAST,
-)
-from dbat.consts.directions import (
-    SOUTHWEST as SOUTHWEST,
-)
-from dbat.consts.directions import (
-    UP as UP,
-)
-from dbat.consts.directions import (
-    WEST as WEST,
-)
-from dbat.consts.directions import (
-    abbr_dirs as abbr_dirs,
-)
-from dbat.consts.directions import (
-    dirs as dirs,
-)
-from dbat.consts.directions import (
-    rev_dir as rev_dir,
+    Direction as Direction,
 )
 from dbat.consts.exitflags import (
     ExitFlag as ExitFlag,
@@ -4344,16 +4299,7 @@ from dbat.consts.other.genolc import (
     STRING_TERMINATOR as STRING_TERMINATOR,
 )
 from dbat.consts.other.graph import (
-    BFS_ALREADY_THERE as BFS_ALREADY_THERE,
-)
-from dbat.consts.other.graph import (
-    BFS_ERROR as BFS_ERROR,
-)
-from dbat.consts.other.graph import (
-    BFS_NO_PATH as BFS_NO_PATH,
-)
-from dbat.consts.other.graph import (
-    BFS_TO_FAR as BFS_TO_FAR,
+    SearchResult as SearchResult,
 )
 from dbat.consts.other.guild import (
     guild_default_no_gold as guild_default_no_gold,

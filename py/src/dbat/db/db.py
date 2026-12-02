@@ -18,7 +18,6 @@ from dbat.consts import (
     LIB_PLROBJS,
     LOG_NRM,
     NO_ARG,
-    NUM_OF_DIRS,
     SKY_CLOUDLESS,
     SKY_CLOUDY,
     SKY_LIGHTNING,
@@ -27,6 +26,7 @@ from dbat.consts import (
     SUN_LIGHT,
     SUN_RISE,
     SUN_SET,
+    Direction,
     auto_pwipe,
 )
 from dbat.db.boards import init_boards
@@ -269,8 +269,8 @@ def check_start_rooms(g: GameWorld) -> None:
 def renum_world(g: GameWorld) -> None:
     """Exits to rooms that don't exist lead nowhere."""
     for _, room in g.rooms.visit():
-        for door in range(NUM_OF_DIRS):
-            exit_ = room.dir_option[door]
+        for door in Direction:
+            exit_ = room.exit(door)
             if exit_ is not None and exit_.to_room is not None and g.rooms.find(exit_.to_room) is None:
                 exit_.to_room = None
 

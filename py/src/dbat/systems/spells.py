@@ -170,7 +170,7 @@ def spell_create_water(
 def _arrive(g: GameWorld, victim: Character) -> None:
     look_at_room(g, victim.in_room, victim, 0)
     events.entry_remembered(victim)
-    events.greet(victim, -1)
+    events.greet(victim, None)
     events.greet_remembered(victim)
 
 

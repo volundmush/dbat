@@ -40,6 +40,7 @@ from dbat.consts import (
     PLR_FILE,
     SCRIPT_VARS_FILE,
     SECS_PER_MUD_DAY,
+    Direction,
     MobTrig,
     ObjTrig,
     OcmdWhere,
@@ -333,7 +334,7 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(MobTrig.DEATH):
         return str_format("{:d}", int(T.mob_death(g, mob, s.actor)))
     if type_ in (_bit(MobTrig.GREET), _bit(MobTrig.GREET_ALL)):
-        return str_format("{:d}", int(T.mob_greet(g, s.actor, 0)))
+        return str_format("{:d}", int(T.mob_greet(g, s.actor, Direction.NORTH)))
     if type_ == _bit(MobTrig.ENTRY):
         return str_format("{:d}", int(T.mob_entry(g, mob)))
     if type_ == _bit(MobTrig.RECEIVE):
@@ -362,9 +363,9 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(MobTrig.CAST):
         return str_format("{:d}", int(T.mob_cast(g, s.actor, mob, CAST_SPELL)))
     if type_ == _bit(MobTrig.LEAVE):
-        return str_format("{:d}", int(T.mob_leave(g, s.actor, 0)))
+        return str_format("{:d}", int(T.mob_leave(g, s.actor, Direction.NORTH)))
     if type_ == _bit(MobTrig.DOOR):
-        return str_format("{:d}", int(T.mob_door(g, s.actor, 0, 0)))
+        return str_format("{:d}", int(T.mob_door(g, s.actor, 0, Direction.NORTH)))
     if type_ == _bit(MobTrig.TIME):
         T.mob_hour(g, mob)
         return "ran"
@@ -398,7 +399,7 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(ObjTrig.CAST):
         return str_format("{:d}", int(T.object_cast(g, s.actor, obj, CAST_SPELL)))
     if type_ == _bit(ObjTrig.LEAVE):
-        return str_format("{:d}", int(T.object_leave(g, room_of(g, s.room), s.actor, 0)))
+        return str_format("{:d}", int(T.object_leave(g, room_of(g, s.room), s.actor, Direction.NORTH)))
     if type_ == _bit(ObjTrig.CONSUME):
         from dbat.consts import consume_cmd
 
@@ -427,15 +428,15 @@ def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
         T.room_reset(g, room)
         return "ran"
     if type_ == _bit(WldTrig.ENTER):
-        return str_format("{:d}", int(T.room_enter(g, room, s.actor, 0)))
+        return str_format("{:d}", int(T.room_enter(g, room, s.actor, Direction.NORTH)))
     if type_ == _bit(WldTrig.DROP):
         return str_format("{:d}", int(T.room_drop(g, s.prop, s.actor))) if s.prop else "no prop"
     if type_ == _bit(WldTrig.CAST):
         return str_format("{:d}", int(T.room_cast(g, s.actor, s.witness, None, CAST_SPELL)))
     if type_ == _bit(WldTrig.LEAVE):
-        return str_format("{:d}", int(T.room_leave(g, room, s.actor, 0)))
+        return str_format("{:d}", int(T.room_leave(g, room, s.actor, Direction.NORTH)))
     if type_ == _bit(WldTrig.DOOR):
-        return str_format("{:d}", int(T.room_door(g, s.actor, 0, 0)))
+        return str_format("{:d}", int(T.room_door(g, s.actor, 0, Direction.NORTH)))
     if type_ == _bit(WldTrig.TIME):
         T.room_hour(g, room)
         return "ran"

@@ -145,7 +145,7 @@ def _transfer(g: GameWorld, ch: Character, victim: Character) -> None:
     act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act(g, "$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
     look_at_room(g, victim.in_room, victim, 0)
-    events.enter(nn(room_of(g, victim.in_room)), victim, -1)
+    events.enter(nn(room_of(g, victim.in_room)), victim, None)
 
 
 def _stop_snooping(g: GameWorld, ch: Character) -> None:
@@ -287,7 +287,7 @@ class CmdGoto(Command):
             act_target(act_to.room),
         )
         look_at_room(g, ch.in_room, ch, 0)
-        events.enter(nn(room_of(g, ch.in_room)), ch, -1)
+        events.enter(nn(room_of(g, ch.in_room)), ch, None)
 
 
 class CmdTransfer(Command):
@@ -371,7 +371,7 @@ class CmdTeleport(Command):
         act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
         act(g, "$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
         look_at_room(g, victim.in_room, victim, 0)
-        events.enter(nn(room_of(g, victim.in_room)), victim, -1)
+        events.enter(nn(room_of(g, victim.in_room)), victim, None)
 
 
 def snoop_check(ch: Character | None) -> None:
