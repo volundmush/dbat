@@ -1,5 +1,5 @@
 """An entity's field named by a path, for the tables that name fields rather than call code for each (the pfile tags,
-the wizard `set` command, the training and RP tables): "gold", "real_abils.str", "genome[0]".
+the wizard `set` command, the training and RP tables): "gold", "real_abils.str", "skills[0]".
 
 Reading and writing go through getattr and setattr, so a property's getter and setter run as they would for
 `ch.gold = v`: whatever a setter does (telling clients of the change, later) happens here too.

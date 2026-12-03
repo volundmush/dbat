@@ -7,7 +7,7 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.consts import BonusTrait, Condition, Position
+from dbat.consts import BonusTrait, Condition, Mutation, Position
 lazy from dbat.consts import (
     AffFlag,
     ExtraFlag,
@@ -301,7 +301,7 @@ class Combat:
         return self._speed_floored() * 0.5 if self.is_male() and has_flag(self, AffFlag.FLYING) else 0
 
     def _speed_mutant_boost(self: Character) -> float:
-        if self.race is Race.MUTANT and (self.genome[(0)] == 1 or self.genome[(1)] == 1):
+        if self.has_mutation(Mutation.EXTREME_SPEED):
             return (self.situational_speed() + self._speed_racial_bonus() + self.speedboost) * 0.3
         return 0
 

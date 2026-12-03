@@ -40,6 +40,7 @@ from dbat.consts import (
     Liquid,
     LogLevel,
     Material,
+    Mutation,
     ObjectDisplay,
     Position,
     Rent,
@@ -64,7 +65,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.game_enum import GameEnum
-from dbat.races import Race
+from dbat.races import Race, genome_by_id
 from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
 from dbat.structs import (
@@ -658,8 +659,21 @@ def char_set_powerattack(ch: Character, v: Song | None) -> None:
     ch.song = v
 
 
+_genomes: dict[int, tuple[Character, list[int]]] = {}  # by id(); holding each character, so that none is another's
+
+
 def char_set_genome(ch: Character, i: int, v: int) -> None:
-    ch.genome[i] = v
+    """The C++'s genome[i]: a mutation, a genome, or nothing, by race. It had two numbers, either of which could be
+    unset, so they're kept here, and what the character has is made from them."""
+    numbers = _genomes.setdefault(id(ch), (ch, [0, 0]))[1]
+    numbers[i] = v
+    ch.genomes.clear()
+    ch.mutations.clear()
+    for n in numbers:
+        if ch.race is Race.MUTANT and (mutation := Mutation.by_id(n)) is not None:
+            ch.add_mutation(mutation)
+        elif ch.race is Race.BIO and (genome := genome_by_id(n)) is not None:
+            ch.add_genome(genome)
 
 
 def char_set_aura(ch: Character, v: AuraColor) -> None:

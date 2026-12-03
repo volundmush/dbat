@@ -35,6 +35,7 @@ from dbat.consts import (
     Limb,
     Material,
     MobFlag,
+    Mutation,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -347,7 +348,7 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
     # Racial bonuses
     if ch.race is Race.KONATSU:
         perc = int(perc * 1.5)
-    if ch.race is Race.BIO and (ch.genome[(0)] == 8 or ch.genome[(1)] == 8):
+    if ch.has_genome(Race.KONATSU):
         perc = int(perc * 1.4)
 
     if ch.is_npc():
@@ -2384,7 +2385,7 @@ def _handle_block(g: GameWorld, ch: Character) -> int:
         if not ch.skill(Skill.BLOCK):
             return 0
         num = ch.skill(Skill.BLOCK)
-        if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
+        if ch.has_mutation(Mutation.EXTREME_REFLEXES):
             num += 10
         return num + _style_bonus(ch)
     if not ch.is_humanoid():  # Animal/monster types
@@ -2404,7 +2405,7 @@ def handle_dodge(g: GameWorld, ch: Character) -> int:
         if not ch.skill(Skill.DODGE):
             return 0
         num = ch.skill(Skill.DODGE)
-        if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
+        if ch.has_mutation(Mutation.EXTREME_REFLEXES):
             num += 10
         num += _style_bonus(ch)
         survival = ch.skill_base(Skill.SURVIVAL)
@@ -2900,7 +2901,7 @@ def _damtype_kai_ki(ch: Character, dam: int, bon: int) -> int:
 
 def _damtype_icer_ki(ch: Character, dam: int, bon: int) -> int:
     return _damtype_race_ki(
-        ch.race is Race.ICER or (ch.race is Race.BIO and (ch.genome[(0)] == 4 or ch.genome[(1)] == 4)),
+        ch.race is Race.ICER or ch.has_genome(Race.ICER),
         dam,
         bon,
     )
@@ -3218,7 +3219,7 @@ def hurt(
             return
         if ch.kaioken > 0:
             dmg += dmg // 100 * (ch.kaioken * 2)
-        if vict.race is Race.MUTANT and (vict.genome[(0)] == 8 or vict.genome[(1)] == 8) and type_ == 0:
+        if vict.has_mutation(Mutation.RUBBERY_BODY) and type_ == 0:
             drain = int(dmg * 0.1)
             dmg -= drain
             ch.lose_stamina(drain, 1)
@@ -3938,7 +3939,7 @@ def hurt(
                             act_target(act_to.vict),
                         )
                         ch.gain_health(healhp, True)
-                    if ch.race is Race.MUTANT and (ch.genome[(0)] == 10 or ch.genome[(1)] == 10):
+                    if ch.has_mutation(Mutation.NATURAL_ENERGY):
                         ch.gain_ki(int(dmg * 0.05), True)
                     if not ch.is_sparring() and vict.is_npc():
                         if type_ == 0 and rand_number(g, 1, 100) >= 97:
@@ -3998,7 +3999,7 @@ def hurt(
                 if type_ == 0 and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
                     raise_ = int((ch.maximum_ki() * 0.005) + 1)
                     ch.gain_ki(raise_, True)
-                if ch.race is Race.MUTANT and (ch.genome[(0)] == 10 or ch.genome[(1)] == 10):
+                if ch.has_mutation(Mutation.NATURAL_ENERGY):
                     ch.gain_ki(int(dmg * 0.05), True)
                 ch.send("@D[@GDamage@W: @R{}@D]@n", add_commas(dmg))
                 vict.send("@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
@@ -4111,7 +4112,7 @@ def hurt(
         if ch.is_sparring() and vict.is_sparring() and ch.lastattack != -1:
             _spar_gain(g, ch, vict, type_, dmg)
         if (
-            (ch.race is Race.SAIYAN or (ch.race is Race.BIO and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2)))
+            (ch.race is Race.SAIYAN or ch.has_genome(Race.SAIYAN))
             and not ch.is_npc()
             and ((ch.is_sparring() and vict.is_sparring()) or (not ch.is_sparring() and not vict.is_sparring()))
         ):
@@ -4293,7 +4294,7 @@ def handle_parry(g: GameWorld, ch: Character) -> int:
     if has_flag(ch, PrefFlag.NOPARRY):
         return -2
     num = ch.skill(Skill.PARRY)
-    if ch.race is Race.MUTANT and (ch.genome[(0)] == 3 or ch.genome[(1)] == 3):
+    if ch.has_mutation(Mutation.EXTREME_REFLEXES):
         num += 10
     return num + _style_bonus(ch)
 
@@ -6311,7 +6312,7 @@ def _saiyan_gain(g: GameWorld, ch: Character, vict: Character | None) -> None:
             gain += rand_number(g, level * lo, level * hi)
             break
 
-    if ch.race is Race.BIO and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2):
+    if ch.has_genome(Race.SAIYAN):
         gain = gain // 2
     if rand_number(g, 1, 22) >= 18 and (level == 100 or level_exp(ch, level + 1) - ch.exp > 0):
         if weak:
@@ -6450,7 +6451,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                 gaincalc = int(gaincalc + gaincalc * 0.50)
             if ch.race is Race.HALFBREED:
                 gaincalc = int(gaincalc + gaincalc * 0.40)
-            if ch.race is Race.ICER or (ch.race is Race.BIO and (ch.genome[(0)] == 4 or ch.genome[(1)] == 4)):
+            if ch.race is Race.ICER or ch.has_genome(Race.ICER):
                 gaincalc = int(gaincalc - gaincalc * 0.20)
             if _workout(g, ch.in_room):
                 gaincalc = int(gaincalc * (1.5 if _in_hbtc(g, ch.in_room) else 1.25))

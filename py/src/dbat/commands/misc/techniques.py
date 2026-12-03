@@ -154,8 +154,8 @@ def _generate_multiform(g: GameWorld, ch: Character) -> None:
     clone.basest = ch.basest
 
     # Bioandroid Genome copy...
-    clone.genome[(0)] = ch.genome[(0)]
-    clone.genome[(1)] = ch.genome[(1)]
+    clone.genomes = list(ch.genomes)
+    clone.mutations = list(ch.mutations)
 
     for limb in (Limb.RIGHT_ARM, Limb.LEFT_ARM, Limb.RIGHT_LEG):  # quirk: the left leg isn't copied
         clone.set_limb(limb, ch.limb(limb))
@@ -1943,7 +1943,7 @@ class CmdAdrenaline(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        bio_arlian = ch.race is Race.BIO and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6)
+        bio_arlian = ch.has_genome(Race.ARLIAN)
         if ch.race is not Race.ARLIAN and not bio_arlian:
             ch.send("You are not an arlian and do not possess this ability\r\n")
             return

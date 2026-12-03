@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import Limb, WearSlot
+from dbat.consts import Limb, Mutation, WearSlot
+from dbat.races import GENOMES
 from dbat.sparse import set_or_drop
 lazy from dbat.consts import PULSE_1SEC, AffFlag, MobFlag, PlayerFlag, act_to
 lazy from dbat.entities import Character
@@ -38,8 +39,31 @@ class Body:
     def set_limb(self: Character, limb: Limb, condition: int) -> None:
         set_or_drop(self.limbs, limb, condition, 0)
 
-    def has_genome(self: Character, i: int) -> bool:
-        return self.genome[0] == i or self.genome[1] == i
+    def has_genome(self: Character, race: Race) -> bool:
+        """Whether it's a bio-android with this race's genome."""
+        return self.race is Race.BIO and race in self.genomes
+
+    def add_genome(self: Character, race: Race) -> bool:
+        """A bio-android's genome, if it's one there is, it hasn't it yet, and it has room; False if not."""
+        if race not in GENOMES or race in self.genomes or len(self.genomes) >= 2:
+            return False
+        self.genomes.append(race)
+        return True
+
+    def has_mutation(self: Character, mutation: Mutation) -> bool:
+        """Whether it's a mutant with this mutation."""
+        return self.race is Race.MUTANT and mutation in self.mutations
+
+    def add_mutation(self: Character, mutation: Mutation) -> bool:
+        """A mutant's mutation, if it hasn't it yet and has room; False if not."""
+        if mutation in self.mutations or len(self.mutations) >= 2:
+            return False
+        self.mutations.append(mutation)
+        return True
+
+    def is_giant(self: Character) -> bool:
+        """Grown by kyodaika."""
+        return has_flag(self, AffFlag.KYODAIKA)
 
     def has_tail(self: Character) -> bool:
         if not self.race.has_tail():

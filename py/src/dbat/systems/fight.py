@@ -31,6 +31,7 @@ from dbat.consts import (
     Limb,
     Material,
     MobFlag,
+    Mutation,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -1178,7 +1179,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
                 or (ch.race is Race.KANASSAN and ch.current_life_force() >= ch.maximum_life_force() * 0.03)
             ):
                 lfcost = int(ch.maximum_life_force() * 0.05)
-                genome2 = ch.race is Race.MUTANT and (ch.genome[(0)] == 2 or ch.genome[(1)] == 2)
+                genome2 = ch.has_mutation(Mutation.CELL_REGENERATION)
                 if ch.has_bonus(BonusTrait.DIEHARD) and not genome2:
                     refill = int(ch.maximum_life_force() * 0.1)
                 elif ch.has_bonus(BonusTrait.DIEHARD) and genome2:
@@ -1305,7 +1306,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
     ):  # fmt: skip
         if rand_number(g, 1, 30) >= 25 and ch.position > Position.SITTING:
             CmdFlee.run(ch)
-    if ch.race is Race.MUTANT and (ch.genome[(0)] == 6 or ch.genome[(1)] == 6) and rand_number(g, 1, 200) >= 175:
+    if ch.has_mutation(Mutation.LIMB_REGENERATION) and rand_number(g, 1, 200) >= 175:
         mutant_limb_regen(g, ch)
     if not ch.is_npc() and has_flag(ch, PlayerFlag.DISGUISED) and ch.fighting is not None:
         if ch.skill(Skill.DISGUISE) < rand_number(g, 1, 125):
@@ -1671,9 +1672,7 @@ def _kill_rewards(g: GameWorld, ch: Character, killer: Character) -> None:
                 psreward = int(psreward * 0.2)
             elif killer.total_level() > ch.total_level() + 2:
                 psreward = int(psreward * 0.5)
-            if killer.race is Race.HUMAN or (
-                killer.race is Race.BIO and (killer.genome[(0)] == 1 or killer.genome[(1)] == 1)
-            ):
+            if killer.race is Race.HUMAN or killer.has_genome(Race.HUMAN):
                 psreward = int(psreward * 1.25)
             if killer.race is Race.HALFBREED:
                 psreward = int(psreward * 0.6)

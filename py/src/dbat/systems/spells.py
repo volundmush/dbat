@@ -28,6 +28,7 @@ from dbat.consts import (
     Liquid,
     LogLevel,
     MobFlag,
+    Mutation,
     PlayerFlag,
     PrefFlag,
     RoomFlag,
@@ -84,12 +85,12 @@ def roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
     if not ch.is_npc():
         skval = ch.skill(snum)
         if snum == Skill.SPOT:
-            if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
+            if ch.has_mutation(Mutation.INFRAVISION):
                 skval += 5
         elif snum == Skill.HIDE:
             if has_flag(ch, AffFlag.LIQUEFIED):
                 skval += 5
-            elif ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
+            elif ch.has_mutation(Mutation.NATURAL_CAMO):
                 skval += 10
     else:
         numb = 0

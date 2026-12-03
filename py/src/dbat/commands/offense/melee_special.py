@@ -12,6 +12,7 @@ from dbat.consts import (
     BonusTrait,
     FindFlag,
     MobFlag,
+    Mutation,
     Position,
     RoomFlag,
     Sector,
@@ -32,7 +33,6 @@ from dbat.entities.room_utils import (
     room_set_geffect,
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple
-from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, room_vnum
@@ -729,7 +729,7 @@ class CmdBite(Command):
         arg, _ = take_arg(argument)
         vict = None
         obj = None
-        if not ch.is_npc() and (ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)):
+        if not ch.is_npc() and not ch.has_mutation(Mutation.POISONOUS):
             ch.send("You don't want to put that in your mouth, you don't know where it has been!\r\n")
             return
         if not ch.can_bear_gravity():

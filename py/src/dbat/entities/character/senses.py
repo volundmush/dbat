@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel, ConnectionState
+from dbat.consts import AdminLevel, ConnectionState, Mutation
 lazy from dbat.consts import INTRO_FILE, SENSE_FILE, AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -38,7 +38,7 @@ class Senses:
             and (
                 room_is_light(g, self.in_room)
                 or has_flag(self, AffFlag.INFRAVISION)
-                or (self.race is Race.MUTANT and self.has_genome(4))
+                or self.has_mutation(Mutation.INFRAVISION)
                 or has_flag(self, PlayerFlag.AURALIGHT)
             )
         )
@@ -80,7 +80,7 @@ class Senses:
         return (
             has_flag(self, AffFlag.INFRAVISION)
             or (not self.is_npc() and has_flag(self, PrefFlag.HOLYLIGHT))
-            or (self.race is Race.MUTANT and (self.genome[0] == 4 or self.genome[1] == 4))
+            or self.has_mutation(Mutation.INFRAVISION)
             or has_flag(self, PlayerFlag.AURALIGHT)
         )
 

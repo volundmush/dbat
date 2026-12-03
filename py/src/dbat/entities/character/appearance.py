@@ -42,7 +42,7 @@ class Appearance:
         """A height or weight (whichever is given) as a form changes it."""
         by: tuple[float, float] | None = None
         oozaru = has_flag(self, PlayerFlag.OOZARU)
-        if not oozaru and (self.race is not Race.ICER or not self.is_transformed()) and self.genome[(0)] < 9:
+        if not oozaru and (self.race is not Race.ICER or not self.is_transformed()) and not self.is_giant():
             by = (1, 1)
         elif self.race is Race.ICER and has_flag(self, PlayerFlag.TRANS1):
             by = (3, 4)
@@ -52,7 +52,7 @@ class Appearance:
             by = (1.5, 2)
         elif self.race is Race.ICER and has_flag(self, PlayerFlag.TRANS4):
             by = (2, 3)
-        elif oozaru or self.genome[(0)] == 9:
+        elif oozaru or self.is_giant():
             by = (10, 50)
         if by is None:
             return 0

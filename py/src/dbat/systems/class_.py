@@ -186,7 +186,7 @@ def do_start(g: GameWorld, ch: Character) -> None:
     if ch.race is Race.ANDROID:
         for c, v in ((Condition.HUNGER, -1), (Condition.THIRST, -1), (Condition.DRUNK, -1)):
             ch.set_condition(c, v)
-    elif (ch.race is Race.BIO and ch.has_genome(3)) or ch.race is Race.NAMEK:
+    elif ch.has_genome(Race.NAMEK) or ch.race is Race.NAMEK:
         for c, v in ((Condition.HUNGER, -1), (Condition.DRUNK, 0), (Condition.THIRST, 48)):
             ch.set_condition(c, v)
     else:
@@ -242,7 +242,7 @@ def do_start(g: GameWorld, ch: Character) -> None:
         ch.set_skill_base(Skill.ABSORB, rand_number(g, 25, 35))
     if ch.race is Race.BIO:
         ch.set_skill_base(Skill.ABSORB, rand_number(g, 15, 25))
-        if ch.has_genome(7):  # Kai Genome bioandroids.
+        if ch.has_genome(Race.KAI):  # Kai Genome bioandroids.
             ch.set_skill_base(Skill.TELEPATHY, 30)
             ch.set_skill_base(Skill.FOCUS, 30)
     if ch.race is Race.ARLIAN:

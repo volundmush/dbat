@@ -56,6 +56,7 @@ from dbat.consts import (
     ItemType,
     Limb,
     Liquid,
+    Mutation,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -2819,8 +2820,7 @@ class DrinkBase(Command):
             ch.condition(Condition.HUNGER) <= 1
             and ch.condition(Condition.THIRST) >= 2
             and ch.race is not Race.NAMEK
-            and ch.genome[(0)] != 3
-            and ch.genome[(1)] != 3
+            and not ch.has_genome(Race.NAMEK)
         ):
             ch.send("You need to eat first!\r\n")
             return
@@ -2891,9 +2891,7 @@ class DrinkBase(Command):
             ch.send("You feel drunk.\r\n")
         _quenched(g, ch)
 
-        if temp.value[VAL_DRINKCON_POISON] and (
-            ch.race is not Race.MUTANT or (ch.genome[(0)] != 7 and ch.genome[(1)] != 7)
-        ):
+        if temp.value[VAL_DRINKCON_POISON] and not ch.has_mutation(Mutation.POISONOUS):
             ch.send("Oops, it tasted rather strange!\r\n")
             act(g, "$n chokes and utters some strange sounds.", True, ch, None, None, act_target(act_to.room))
             _poison(g, ch, amount * 3)

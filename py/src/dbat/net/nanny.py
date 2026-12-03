@@ -21,6 +21,7 @@ from dbat.consts import (
     ConnectionState,
     Limb,
     LogLevel,
+    Mutation,
     PindexFlag,
     PlayerFlag,
     PrefFlag,
@@ -193,9 +194,9 @@ def apply_race(g: GameWorld, ch: Character) -> None:
         ch.set_skill_base(Skill.TAILWHIP, rand_number(g, 20, 30))
     elif ch.race is not Race.ICER and ch.skill(Skill.TAILWHIP):
         ch.set_skill_base(Skill.TAILWHIP, 0)
-    if ch.race is Race.MUTANT and ch.has_genome(9) and not ch.skill(Skill.TELEPATHY):
+    if ch.has_mutation(Mutation.INNATE_TELEPATHY) and not ch.skill(Skill.TELEPATHY):
         ch.set_skill_base(Skill.TELEPATHY, 50)
-    if ch.race is Race.BIO and ch.has_genome(7) and not ch.skill(Skill.TELEPATHY) and not ch.skill(Skill.FOCUS):
+    if ch.has_genome(Race.KAI) and not ch.skill(Skill.TELEPATHY) and not ch.skill(Skill.FOCUS):
         ch.set_skill_base(Skill.TELEPATHY, 30)
         ch.set_skill_base(Skill.FOCUS, 30)
 

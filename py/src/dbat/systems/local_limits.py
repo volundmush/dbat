@@ -28,6 +28,7 @@ from dbat.consts import (
     Limb,
     LogLevel,
     MobFlag,
+    Mutation,
     ObjTrig,
     PlayerFlag,
     Position,
@@ -1192,7 +1193,7 @@ def _awake_update(g: GameWorld, i: Character) -> None:
     change = not i.is_npc() and not i.is_full_vitals()
     if has_flag(i, PlayerFlag.AURALIGHT):
         _aura_light(g, i)
-    if i.race is Race.MUTANT and (i.genome[(0)] == 6 or i.genome[(1)] == 6):
+    if i.has_mutation(Mutation.LIMB_REGENERATION):
         mutant_limb_regen(g, i)
     _sleep_and_kaioken(g, i)
     if has_flag(i, AffFlag.BURNED) and rand_number(g, 1, 5) >= 4:

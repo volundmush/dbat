@@ -22,6 +22,7 @@ from dbat.consts import (
     HairLength,
     HairStyle,
     LogLevel,
+    Mutation,
     PlayerFlag,
     Sex,
     SkinColor,
@@ -40,7 +41,7 @@ from dbat.net.messages import show_help
 from dbat.net.nanny import enter_state
 from dbat.net.output import write_to_output
 from dbat.olc.session import olc_session
-from dbat.races import Race
+from dbat.races import Race, genome_by_id, genome_name
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, con_state, descriptor_data
@@ -567,15 +568,10 @@ def _show_genome_menu(g: GameWorld, d: descriptor_data, heading: str) -> None:
     write_to_output(g, d, "@B8@w) @CKonatsu @c- @C40% higher chance to multihit on physical attacks.\r\n")
 
 
-_MUTATION_NAMES = ("Unselected", "Extreme Speed", "Increased Cell Regen", "Extreme Reflexes", "Infravision", "Natural Camo",
-                   "Limb Regen", "Poisonous", "Rubbery Body", "Innate Telepathy", "Natural Energy")  # fmt: skip
-_GENOME_NAMES = ("Unselected", "Human", "Saiyan", "Namek", "Icer", "Truffle", "Arlian", "Kai", "Konatsu")
-
-
 def _show_chosen_genomes(g: GameWorld, d: descriptor_data) -> None:
-    ch = nn(d.character)
-    write_to_output(g, d, str_format("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", _GENOME_NAMES[ch.genome[0]],
-                                     _GENOME_NAMES[ch.genome[1]]))  # fmt: skip
+    names = [*(genome_name(race) for race in nn(d.character).genomes), "Unselected", "Unselected"]
+    write_to_output(g, d, str_format("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0],
+                                     names[1]))  # fmt: skip
 
 
 def _ask_bonuses(g: GameWorld, d: descriptor_data, choose: str) -> None:
@@ -1108,8 +1104,8 @@ def _ask_genomes(g: GameWorld, d: descriptor_data) -> None:
     else:
         _show_genome_menu(g, d, "\n@RSelect two genomes to be your primary DNA strains.\n")
     write_to_output(g, d, "@wChoose: ")
-    ch.genome[0] = 0
-    ch.genome[1] = 0
+    ch.genomes.clear()
+    ch.mutations.clear()
     d.connected = ConnectionState.GENOME
 
 
@@ -1121,34 +1117,33 @@ def _mutant_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     _show_mutation_menu(g, d, "\n@RSelect a mutation. A second will be chosen automatically..\n", True)
     write_to_output(g, d, "\n@wChoose: ")
-    if ch.genome[0] > 0 and ch.genome[1] <= 0:
-        num = rand_number(g, 1, 8)
-        while num == ch.genome[0]:
-            num = rand_number(g, 1, 8)
+    if len(ch.mutations) == 1:
+        second = nn(Mutation.by_id(rand_number(g, 1, 8)))
+        while not ch.add_mutation(second):
+            second = nn(Mutation.by_id(rand_number(g, 1, 8)))
         write_to_output(
             g,
             d,
-            str_format("@CRolling second mutation... Your second mutation is @D[@Y{}@D]@n\r\n", _MUTATION_NAMES[num]),
+            str_format("@CRolling second mutation... Your second mutation is @D[@Y{}@D]@n\r\n", second.label),
         )
-        ch.genome[1] = num
-    elif ch.genome[1] > 0:
+    elif ch.mutations:
         _next_step(g, d)
     elif not arg:
         write_to_output(g, d, "That is not an acceptable choice!\r\n")
         write_to_output(g, d, "\n@wChoose: ")
     else:
-        choice = c_atol(arg)
-        if choice < 1 or choice > 10:
+        choice = Mutation.by_id(c_atol(arg))
+        if choice is None:
             write_to_output(g, d, "That is not an acceptable choice!\r\n")
             return
-        write_to_output(g, d, str_format("@CYou have chosen the mutation @D[@Y{}@D]@n\r\n", _MUTATION_NAMES[choice]))
-        ch.genome[0] = choice
+        write_to_output(g, d, str_format("@CYou have chosen the mutation @D[@Y{}@D]@n\r\n", choice.label))
+        ch.add_mutation(choice)
 
 
 def _bio_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
     """Bios pick two different genomes; the input after the second moves on."""
     ch = nn(d.character)
-    if ch.genome[1] > 0:
+    if len(ch.genomes) == 2:
         _next_step(g, d)
         return
     if not arg:
@@ -1156,19 +1151,15 @@ def _bio_genome(g: GameWorld, d: descriptor_data, arg: str) -> None:
         _show_chosen_genomes(g, d)
         write_to_output(g, d, "\n@wChoose: ")
         return
-    select = c_atol(arg)
-    if select > 8 or select < 1:
+    select = genome_by_id(c_atol(arg))
+    if select is None:
         _show_genome_menu(g, d, "@RSelect two genomes to be your primary DNA strains.\n")
         write_to_output(g, d, "@RThat is not an acceptable selection. @WTry again:@n\n")
         return
-    if ch.genome[0] == 0:
-        ch.genome[0] = select
-    elif ch.genome[0] == select:
+    if not ch.add_genome(select):
         write_to_output(g, d, "You can't choose the same thing for both genomes!\r\n")
         write_to_output(g, d, "\n@wChoose: ")
         return
-    else:
-        ch.genome[1] = select
     _show_genome_menu(g, d, "@RSelect two genomes to be your primary DNA strains.\n")
     _show_chosen_genomes(g, d)
 
@@ -1300,13 +1291,11 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
         ch.practice_points = ch.practice_points + 200
         set_flag(ch, PlayerFlag.FORGET, True)
     if ch.race is Race.MUTANT:
-        if ch.genome[0] == 3:
+        if ch.has_mutation(Mutation.EXTREME_REFLEXES):
             ch.real_abils.dex += 10
-        elif ch.genome[0] == 9:
+        if ch.has_mutation(Mutation.INNATE_TELEPATHY):  # (only ever the one chosen)
             ch.set_skill_base(Skill.TELEPATHY, 50)
-        if ch.genome[1] == 3:  # quirk: a second Innate Telepathy gives none
-            ch.real_abils.dex += 10
-    elif ch.race is Race.BIO and (ch.genome[0] == 7 or ch.genome[1] == 7):
+    elif ch.has_genome(Race.KAI):
         ch.set_skill_base(Skill.TELEPATHY, 30)
         ch.set_skill_base(Skill.FOCUS, 30)
 

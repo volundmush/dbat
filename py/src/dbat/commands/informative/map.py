@@ -10,6 +10,7 @@ from dbat.consts import (
     AdminLevel,
     Direction,
     ExitFlag,
+    Mutation,
     ObjectDisplay,
     Position,
     Sector,
@@ -83,9 +84,9 @@ def search_room(g: GameWorld, ch: Character) -> None:
                        + vict.skill(Skill.MOVE_SILENTLY))  # fmt: skip
             if has_flag(vict, c.AffFlag.LIQUEFIED):
                 prob = int(prob * 1.5)
-            if ch.race is Race.MUTANT and (ch.genome[0] == 4 or ch.genome[1] == 4):
+            if ch.has_mutation(Mutation.INFRAVISION):
                 perc += 5
-            if vict.race is Race.MUTANT and (vict.genome[0] == 5 or vict.genome[1] == 5):
+            if vict.has_mutation(Mutation.NATURAL_CAMO):
                 prob += 10
             terrain += _terrain_bonus(g, vict)
             if perc * bonus >= prob * terrain:  # Found them.

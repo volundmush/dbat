@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from dbat.entities import Character
     from dbat.structs import transform_bonus
 
-__all__ = ["Race"]
+__all__ = ["GENOMES", "Race", "genome_by_id", "genome_id", "genome_name"]
 
 SOFTCAP_FIXED = 0
 SOFTCAP_VARIABLE = 1
@@ -1019,3 +1019,23 @@ Race.ARLIAN = cast(Arlian, Race.by_id(20))
 Race.DRAGON = cast(Dragon, Race.by_id(21))
 Race.MECHANICAL = cast(Mechanical, Race.by_id(22))
 Race.SPIRIT = cast(Spirit, Race.by_id(23))
+
+
+# What a bio-android can have the genomes of, by the numbers the files and menus have (from 1)
+GENOMES: tuple[Race, ...] = (
+    Race.HUMAN, Race.SAIYAN, Race.NAMEK, Race.ICER, Race.TRUFFLE, Race.ARLIAN, Race.KAI, Race.KONATSU,
+)  # fmt: skip
+
+
+def genome_by_id(n: int) -> Race | None:
+    """The genome of that number; None for a number without one."""
+    return GENOMES[n - 1] if 1 <= n <= len(GENOMES) else None
+
+
+def genome_id(race: Race) -> int:
+    return GENOMES.index(race) + 1
+
+
+def genome_name(race: Race) -> str:
+    """A genome's name: its race's, but for the Nameks'."""
+    return "Namek" if race is Race.NAMEK else race.name

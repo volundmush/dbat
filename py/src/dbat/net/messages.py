@@ -12,6 +12,7 @@ from dbat.consts import (
     ConnectionState,
     History,
     MobTrig,
+    Mutation,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -22,7 +23,6 @@ from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
-from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, descriptor_data
 from dbat.util.formatting import str_format
@@ -283,7 +283,7 @@ def act(
         dcval = _roll_skill(g, ch, Skill.MOVE_SILENTLY)  # How difficult to counter?
         if ch.skill(Skill.BALANCE):
             dcval += ch.skill(Skill.BALANCE) // 10
-        if ch.race is Race.MUTANT and (ch.genome[0] == 5 or ch.genome[1] == 5):
+        if ch.has_mutation(Mutation.NATURAL_CAMO):
             dcval += 10
         resskill = Skill.SPOT  # Skill used to resist
     elif target.hide_resist and ch is not None and has_flag(ch, AffFlag.HIDE):

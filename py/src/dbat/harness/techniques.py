@@ -241,8 +241,10 @@ class Driver:
         victim.restore_vitals(False)
         att.charge = att.maximum_ki()
         if attack.command == "bite":  # only mutants with the venom genome bite
+            from dbat.harness.legacy_api import char_set_genome
+
             att.race = Race.MUTANT
-            att.genome[1] = 7
+            char_set_genome(att, 1, 7)  # Mutation.POISONOUS
         if sit is not None:
             run_setup(sit.setup, Frame(g, att, victim, "", {"skill": attack.skill}, "techniques.grid"))
         if (sit.fighting if sit is not None else not target) and dummy is not None:

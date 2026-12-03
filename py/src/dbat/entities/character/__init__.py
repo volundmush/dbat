@@ -31,6 +31,7 @@ from dbat.consts import (
     HairStyle,
     Limb,
     MobFlag,
+    Mutation,
     NewsBoard,
     Position,
     Sex,
@@ -243,7 +244,8 @@ class Character(
     limbs: dict[Limb, int] = field(default_factory=lambda: {})  # through limb()
     bodyparts: BodyPart = field(default_factory=lambda: BodyPart(0))
     rewtime: int = 0
-    genome: list[int] = field(default_factory=lambda: [0] * 2)
+    genomes: list[Race] = field(default_factory=lambda: [])  # a bio-android's, of races.GENOMES
+    mutations: list[Mutation] = field(default_factory=lambda: [])  # a mutant's
     rp: int = 0
     trp: int = 0
     rbank: int = 0

@@ -797,7 +797,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         if (
             not has_flag(i, PlayerFlag.OOZARU)
             and (i.race is not Race.ICER or not i.is_transformed())
-            and i.genome[(0)] < 11
+            and not i.is_giant()
         ):
             ch.send(
                 "is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,",
@@ -819,7 +819,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
             num1 = i.pc_height() * 2
             num2 = i.pc_weight() * 3
             ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", get_size(i).label, num1, num2)
-        elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
+        elif has_flag(i, PlayerFlag.OOZARU) or i.is_giant():
             num1 = i.pc_height() * 10
             num2 = i.pc_weight() * 50
             ch.send("is {} sized, about {:d}cm tall,\r\nabout {:d}kg heavy,", get_size(i).label, num1, num2)
@@ -1129,7 +1129,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
                         height = "average height"
                     else:
                         height = "short"
-                elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
+                elif has_flag(i, PlayerFlag.OOZARU) or i.is_giant():
                     if i.pc_height() * 10 > 2000:
                         height = "very tall"
                     elif i.pc_height() * 10 > 1800:
@@ -1161,7 +1161,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
                         height = "average weight"
                     else:
                         height = "welterweight"
-                elif has_flag(i, PlayerFlag.OOZARU) or i.genome[(0)] == 11:
+                elif has_flag(i, PlayerFlag.OOZARU) or i.is_giant():
                     if i.pc_weight() * 50 > 6000:
                         height = "very heavy"
                     elif i.pc_weight() * 50 > 5000:

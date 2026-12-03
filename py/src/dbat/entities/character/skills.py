@@ -113,7 +113,7 @@ class Skills:
         f = self.fighting
         if f is not None and f.is_npc() and has_flag(f, MobFlag.DUMMY):
             roll -= 100
-        if self.race is Race.TRUFFLE or (self.race is Race.BIO and (self.genome[0] == 6 or self.genome[1] == 6)):
+        if self.race is Race.TRUFFLE or self.has_genome(Race.ARLIAN):
             roll = int(roll * 0.5)
         elif self.race is Race.MAJIN:
             roll = int(roll + roll * 0.3)

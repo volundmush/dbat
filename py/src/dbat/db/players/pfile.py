@@ -76,6 +76,7 @@ from dbat.consts import (
     HairStyle,
     Limb,
     LogLevel,
+    Mutation,
     NewsBoard,
     PindexFlag,
     PlayerFlag,
@@ -105,7 +106,7 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
-from dbat.races import Race
+from dbat.races import Race, genome_by_id, genome_id
 from dbat.senseis import Sensei
 from dbat.skills import Skill, ability_by_id
 from dbat.sparse import set_or_drop
@@ -130,6 +131,7 @@ class pfile_reader:
         self.value = ""  # the line after its tag
         self.flag_words = ["", "", "", ""]
         self.num = self.num2 = self.num3 = 0
+        self.genomes = [0, 0]  # Geno and Gen1, whose meaning the race says
 
     def as_int(self) -> int:
         return c_atol(self.value)
@@ -508,6 +510,25 @@ def field_tag(tag: str, path: str, read: Callable[[pfile_reader], object],
     return pfile_tag(tag, lambda r: set_path(r.ch, path, read(r)), write, path)
 
 
+def genome_numbers(ch: Character) -> list[int]:
+    """A mutant's mutations' numbers, or a bio-android's genomes'."""
+    if ch.race is Race.MUTANT:
+        return [m.id for m in ch.mutations]
+    return [genome_id(race) for race in ch.genomes] if ch.race is Race.BIO else []
+
+
+def genome_tag(tag: str, i: int) -> pfile_tag:
+    def read(r: pfile_reader) -> None:
+        r.genomes[i] = r.as_int()
+
+    def write(w: pfile_writer, t: str) -> None:
+        numbers = genome_numbers(w.ch)
+        if i < len(numbers):
+            w.number(t, numbers[i])
+
+    return pfile_tag(tag, read, write)
+
+
 def training_tag(tag: str, stat: Stat) -> pfile_tag:
     return pfile_tag(
         tag, lambda r: r.ch.set_training(stat, r.as_int()), lambda w, t: w.unless(t, w.ch.training(stat), 0)
@@ -657,8 +678,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
         lambda w, t: w.unless(t, raw_or_none(w.ch.olc_zone), raw_or_none(PFDEF_OLC)),
     ),
     int_field("Gaun", "gauntlet", PFDEF_GAUNTLET),
-    int_field("Geno", "genome[0]", PFDEF_EYE),
-    int_field("Gen1", "genome[1]", PFDEF_EYE),
+    genome_tag("Geno", 0),
+    genome_tag("Gen1", 1),
     enum_field("Posi", "position", Position, Position.STANDING),
     int_field("LFPC", "lifeperc", PFDEF_WEIGHT),
     int_field("Bpl ", "basepl", PFDEF_BASEPL, read=lambda r: r.number64()),
@@ -758,6 +779,11 @@ def read_pfile_tags(g: GameWorld, ch: Character, reader: text_reader) -> None:
             continue  # an unknown tag is passed over
         r.value = line[4:].lstrip(": ")
         row.read(r)
+    for n in r.genomes:  # (a number it hasn't a meaning for, the old kyodaika's 11 too, isn't kept)
+        if ch.race is Race.MUTANT and (mutation := Mutation.by_id(n)) is not None:
+            ch.add_mutation(mutation)
+        elif ch.race is Race.BIO and (genome := genome_by_id(n)) is not None:
+            ch.add_genome(genome)
 
 
 def write_pfile_tags(g: GameWorld, ch: Character, out: text_writer, affects: list[affected_type]) -> None:
@@ -838,9 +864,9 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
         ch.set_training(stat, 0)
     ch.rewtime = PFDEF_LPLAY
     ch.dcount = PFDEF_EYE
-    ch.genome[(0)] = PFDEF_EYE
+    ch.genomes.clear()
     ch.preference = None
-    ch.genome[(1)] = PFDEF_EYE
+    ch.mutations.clear()
     ch.aura = AuraColor.WHITE
     for trait in BonusTrait:
         ch.set_bonus(trait, 0)

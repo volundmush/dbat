@@ -33,7 +33,7 @@ from dbat.db.etc.mail_file import has_mail
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.name_table import name_table
-from dbat.races import Race
+from dbat.races import Race, genome_name
 from dbat.skills import Ability, Skill, Spell
 from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
@@ -800,30 +800,6 @@ def _info_status(g: GameWorld, ch: Character) -> None:
         ch.send("         Room Display: @C...{}@n\r\n", ch.rdisplay)
 
 
-# A mutant's mutations and a bio-android's genes, by genome (1 up)
-_MUTATIONS = (
-    "Extreme Speed",
-    "Increased Cell Regeneration",
-    "Extreme Reflexes",
-    "Infravision",
-    "Natural Camo",
-    "Limb Regen",
-    "Poisonous (you can use the bite attack)",
-    "Rubbery Body",
-    "Innate Telepathy",
-    "Natural Energy",
-)
-_GENES = ("Human", "Saiyan", "Namek", "Icer", "Truffle", "Arlian", "Kai", "Konatsu")
-
-
-def _genome_status(g: GameWorld, ch: Character, heading: str, names: Sequence[str], suffix: str) -> None:
-    ch.send("{}", heading)
-    for i in (0, 1):
-        genome = ch.genome[i]
-        if 1 <= genome <= len(names):
-            ch.send("  {}{}.\r\n", names[genome - 1], suffix)
-
-
 _STEALTH_LINES: tuple[_flag_line, ...] = (
     (_flag_kind.plr, PlayerFlag.EYEC, "Your eyes are closed.\r\n"),
     (_flag_kind.aff, AffFlag.SNEAK, "You are prepared to sneak where ever you go.\r\n"),
@@ -948,10 +924,14 @@ def _condition_status(g: GameWorld, ch: Character) -> None:
             ch.apparent_race_name(False),
         )
     if ch.race is Race.MUTANT:
-        _genome_status(g, ch, "Your Mutations:\r\n", _MUTATIONS, "")
+        ch.send("Your Mutations:\r\n")
+        for mutation in ch.mutations:
+            ch.send("  {}.\r\n", mutation.status)
     if ch.race is Race.BIO:
-        _genome_status(g, ch, "Your genes carry:\r\n", _GENES, " DNA")
-    if ch.genome[(0)] == 11:
+        ch.send("Your genes carry:\r\n")
+        for race in ch.genomes:
+            ch.send("  {} DNA.\r\n", genome_name(race))
+    if ch.is_giant():
         ch.send("You have used kyodaika.\r\n")
     if has_flag(ch, PrefFlag.NOPARRY):
         ch.send("You have decided not to parry attacks.\r\n")

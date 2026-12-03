@@ -16,6 +16,7 @@ from dbat.consts import (
     BonusTrait,
     FindFlag,
     MobFlag,
+    Mutation,
     PlayerFlag,
     Position,
     act_to,
@@ -913,7 +914,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     )
     if vict.is_npc():
         set_fighting(g, vict, ch)
-    if vict.race is Race.MUTANT and (vict.genome[(0)] == 7 or vict.genome[(1)] == 7):
+    if vict.has_mutation(Mutation.POISONOUS):
         act_triple(
             g,
             act_msgs(
