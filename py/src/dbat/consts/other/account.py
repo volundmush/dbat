@@ -1,4 +1,4 @@
-"""Generated from dbat/account.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/account.hpp."""
 
 from __future__ import annotations
 

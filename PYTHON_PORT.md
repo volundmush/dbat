@@ -159,7 +159,7 @@ These suspend some of the §3 ground rules until Step 1 ends.
 - **Constant tables** (flags, races, senseis, skills, messages): generate them
   from the C++ headers with a script (clang is installed), rather than
   retyping thousands of entries. The generated Python is checked in, and the
-  generator is then retired.
+  generator is then retired. (Retired 2026-12-02, §8.11.)
 
   **Done (2026-11-27, P1):** `tools/gen_py_consts.py` writes
   `py/src/dbat/consts/`. It finds the names in the headers, writes a C++
@@ -1824,6 +1824,46 @@ CmdTribeam.run(ch, "dummy")               # the body alone, as code calls a comm
   helpcheck's order.
 - **Not done:** the bodies keep their shape (each `execute()` binds `g`, `ch`
   and `argument` from `self`).
+
+### 8.11 Constants as enums (`[DECIDED]`, 2026-12-02)
+
+The constants that were really enums are classes: 51 `Enum` families in
+`dbat.consts`, instead of about 750 ints and the tables read by them
+(stages E0-E6).
+
+- **The base** (`dbat/game_enum.py`): `GameEnum` members are
+  `NAME = id, label, ...` and the family's own data (`Direction.abbr`,
+  `Sex.his`, `Liquid.thirst`, `WearSlot.shown`). `.id` writes a file's
+  number and `by_id()` reads one; `find()` is `search_block()`'s rule;
+  `labels()` is the old table.
+- **Order** is `OrderedEnum`'s, within the family (Position, Size, LogLevel,
+  Ban, ShopOperator). `AdminLevel` alone is an `IntEnum`, since it is an
+  amount too (a board's or a help entry's least level).
+- **A number where a member belongs** is a type error. pyright misses some
+  (`in (3, 4)`, an f-string, a field set by name with `setter()` or
+  `set_path()`), so a member has no truth value, formatting one raises, and
+  `DBAT_ENUM_STRICT=1` makes comparing one with a number raise.
+- **None** is `None`: no size, no preference, no song, worn nowhere.
+- **Numbers no member has:** a loader logs it and uses the default
+  (`member_or()`, or `enum_field()` in player files); no file of the real
+  data has one.
+- **Still numbers:** `obj.value[]` (its `VAL_*` indexes wait for typed views
+  of their own), read through `obj.material()`, `liquid()` and
+  `attack_type()`; a zone command's arguments; `damtype()`'s attack numbers.
+- **`dbat.consts`** is maintained by hand: each module lists its names in
+  `__all__`, and the package exports them all. About 430 names nothing used
+  are gone, and `tools/gen_py_consts.py` with them.
+- **The scene files** keep the C++'s names and numbers:
+  `harness.legacy_api.SCENE_CONSTANTS` has the names, and
+  `scene_run.convert()` makes a number the member a parameter wants. A few
+  scenes set looks or songs no member has; those get a stand-in
+  (`scene_run._unknown`).
+- **Changed, with the user's agreement:** `hydromancy flood` refuses an
+  unknown direction; `set` refuses the one number past the last hair or eye
+  (4 techniques cases); trigedit's "Intended for" refuses a number but 0 to 2
+  (1 olc case, 26 bot journals, which a copy with the refusal off matched).
+- **Quirk kept:** `users` shows a connection choosing a hair style as "Hair
+  Color", and the other way round.
 
 ## 9. Phases
 
@@ -3843,3 +3883,5 @@ Traps met while porting the commands (P5):
 | 2026-12-01 | Tests against Python's own references fail on a pending case: one that ran before and stops early now is lost coverage. |
 | 2026-12-01 | Commands as classes (§8.10), stages K0–K8: one class per command a player sees, auto-discovered and fixed once loaded, sorted by priority (in tens, by idea) then name; matching picks what the old table did; `execute_command()` on Character, Object and Room. |
 | 2026-12-02 | `disable`'s quirks needn't be kept: it works on the command's class. |
+| 2026-12-02 | Constants as enums (§8.11), stages E0–E6: plain `Enum` with order where a family has one, `AdminLevel` an `IntEnum`; `.id` and `by_id()` at files, menus and scripts; unused names deleted; `VAL_*` waits for its own plan. |
+| 2026-12-02 | A number that names nothing is refused: by `hydromancy flood`, `set`'s hair and eyes, and trigedit's "Intended for". |

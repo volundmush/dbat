@@ -1,6 +1,5 @@
-"""First generated from dbat/spells.hpp by tools/gen_py_consts.py, and maintained by hand since:
-the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5), and the spells dbat.skills' Spell members
-(§8.7)."""
+"""The C++'s dbat/spells.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5), and the
+spells dbat.skills' Spell members (§8.7)."""
 
 from __future__ import annotations
 
@@ -16,32 +15,12 @@ __all__ = [
     "MAX_SPELLS",
     "MIN_LANGUAGES",
     "SAVING_FORTITUDE",
-    "SAVING_OBJ_BREATH",
-    "SAVING_OBJ_COLD",
-    "SAVING_OBJ_HEAT",
-    "SAVING_OBJ_IMPACT",
-    "SAVING_OBJ_SPELL",
-    "SAVING_REFLEX",
     "SAVING_WILL",
     "SKILL_LANG_COMMON",
     "SKILL_LANG_DRACONIC",
-    "SKILL_LANG_DRUIDIC",
     "SKILL_LANG_DWARVEN",
     "SKILL_LANG_ELVEN",
-    "SKILL_LANG_GNOME",
-    "SKILL_LANG_HALFLING",
-    "SKILL_LANG_ORC",
-    "SKILL_WP_UNARMED",
-    "SKLEARN_BOOL",
-    "SKLEARN_CANT",
-    "SKLEARN_CLASS",
     "SKLEARN_CROSSCLASS",
-    "SPELL_TYPE_POTION",
-    "SPELL_TYPE_SCROLL",
-    "SPELL_TYPE_SPELL",
-    "SPELL_TYPE_STAFF",
-    "SPELL_TYPE_WAND",
-    "TYPE_UNDEFINED",
     "CastType",
     "MagComponent",
     "MagRoutine",
@@ -55,38 +34,18 @@ DEFAULT_STAFF_LVL: Final = 12
 DEFAULT_WAND_LVL: Final = 12
 
 
-TYPE_UNDEFINED: Final = -1
 SKILL_LANG_COMMON: Final = 141
 MIN_LANGUAGES: Final = 141
 SKILL_LANG_ELVEN: Final = 142
-SKILL_LANG_GNOME: Final = 143
 SKILL_LANG_DWARVEN: Final = 144
-SKILL_LANG_HALFLING: Final = 145
-SKILL_LANG_ORC: Final = 146
-SKILL_LANG_DRUIDIC: Final = 147
 SKILL_LANG_DRACONIC: Final = 148
 MAX_LANGUAGES: Final = 148
-SKILL_WP_UNARMED: Final = 179
 MAX_SPELLS: Final = 90
 SAVING_FORTITUDE: Final = 0
-SAVING_REFLEX: Final = 1
 SAVING_WILL: Final = 2
-SAVING_OBJ_IMPACT: Final = 0
-SAVING_OBJ_HEAT: Final = 1
-SAVING_OBJ_COLD: Final = 2
-SAVING_OBJ_BREATH: Final = 3
-SAVING_OBJ_SPELL: Final = 4
 
 
-SKLEARN_CANT: Final = 0
 SKLEARN_CROSSCLASS: Final = 1
-SKLEARN_CLASS: Final = 2
-SKLEARN_BOOL: Final = 3
-SPELL_TYPE_SPELL: Final = 0
-SPELL_TYPE_POTION: Final = 1
-SPELL_TYPE_WAND: Final = 2
-SPELL_TYPE_STAFF: Final = 3
-SPELL_TYPE_SCROLL: Final = 4
 
 
 class MagRoutine(GameFlag):

@@ -1,5 +1,4 @@
-"""First generated from dbat/house.hpp by tools/gen_py_consts.py, and maintained by hand since:
-the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
+"""The C++'s dbat/house.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
@@ -8,13 +7,7 @@ from typing import Final
 from dbat.flags import GameFlag
 from dbat.game_enum import GameEnum
 
-__all__ = [
-    "HOUSE_NUM_FLAGS",
-    "MAX_GUESTS",
-    "MAX_HOUSES",
-    "HouseFlag",
-    "HouseMode",
-]
+__all__ = ["HOUSE_NUM_FLAGS", "MAX_GUESTS", "MAX_HOUSES", "HouseFlag", "HouseMode"]
 
 MAX_HOUSES: Final = 1000
 MAX_GUESTS: Final = 10

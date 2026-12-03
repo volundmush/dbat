@@ -1,4 +1,4 @@
-"""Generated from dbat/act.movement.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/act.movement.hpp."""
 
 from __future__ import annotations
 

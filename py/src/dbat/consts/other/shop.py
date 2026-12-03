@@ -1,5 +1,4 @@
-"""First generated from dbat/shop.hpp by tools/gen_py_consts.py, and maintained by hand since: the families are
-dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
+"""The C++'s dbat/shop.hpp: the families are dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
 
 from __future__ import annotations
 
@@ -8,11 +7,9 @@ from typing import Final
 from dbat.game_enum import GameEnum, OrderedEnum
 
 __all__ = [
-    "MAX_OPER",
     "MAX_OUTSIDE_BANK",
     "MAX_SHOP_OBJ",
     "MIN_OUTSIDE_BANK",
-    "MSG_CANT_KILL_KEEPER",
     "MSG_CLOSED_FOR_DAY",
     "MSG_NOT_OPEN_YET",
     "MSG_NOT_REOPEN_YET",
@@ -43,7 +40,6 @@ shop_default_msgs: Final = (
 )
 VERSION3_TAG: Final = "v3.0"
 MAX_SHOP_OBJ: Final = 100
-MAX_OPER: Final = 4
 MIN_OUTSIDE_BANK: Final = 5000
 MAX_OUTSIDE_BANK: Final = 15000
 MSG_NOT_OPEN_YET: Final = "Come back later!"
@@ -55,7 +51,6 @@ MSG_NO_SELL_ALIGN: Final = "Get out of here before I call the guards!"
 MSG_NO_SELL_CLASS: Final = "We don't serve your kind here!"
 MSG_NO_SELL_RACE: Final = "Get lost! We don't serve you kind here!"
 MSG_NO_USED_WANDSTAFF: Final = "I don't buy used up wands or staves!"
-MSG_CANT_KILL_KEEPER: Final = "Get out of here before I call the guards!"
 MSG_NO_BUY_BROKEN: Final = "Sorry, but I don't deal in broken items."
 NUM_TRADER_NAMES: Final = 77
 

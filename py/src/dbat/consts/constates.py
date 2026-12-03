@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from dbat.game_enum import GameEnum
 
-__all__ = [
-    "ConnectionState",
-]
+__all__ = ["ConnectionState"]
 
 
 class ConnectionState(GameEnum):

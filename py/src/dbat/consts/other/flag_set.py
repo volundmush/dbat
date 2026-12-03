@@ -1,4 +1,4 @@
-"""Generated from dbat/flag_set.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/flag_set.hpp."""
 
 from __future__ import annotations
 

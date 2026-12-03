@@ -4,10 +4,7 @@ from __future__ import annotations
 
 from dbat.game_enum import GameEnum
 
-__all__ = [
-    "Sky",
-    "Sun",
-]
+__all__ = ["Sky", "Sun"]
 
 
 class Sky(GameEnum):

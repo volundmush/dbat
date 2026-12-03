@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from dbat.game_enum import GameEnum
 
-__all__ = [
-    "Rent",
-]
+__all__ = ["Rent"]
 
 
 class Rent(GameEnum):

@@ -7,24 +7,9 @@ from typing import Final
 from dbat.game_enum import GameEnum
 from dbat.name_table import name_table
 
-__all__ = [
-    "CRIT_X2",
-    "CRIT_X3",
-    "CRIT_X4",
-    "MAX_ARMOR_TYPES",
-    "MAX_CRIT_TYPE",
-    "NUM_CRIT_TYPES",
-    "WeaponType",
-    "WieldEase",
-    "armor_type",
-    "crit_type",
-]
+__all__ = ["MAX_ARMOR_TYPES", "MAX_CRIT_TYPE", "WeaponType", "WieldEase", "armor_type", "crit_type"]
 
-CRIT_X2: Final = 0
-CRIT_X3: Final = 1
-CRIT_X4: Final = 2
 MAX_CRIT_TYPE: Final = 2
-NUM_CRIT_TYPES: Final = 3
 MAX_ARMOR_TYPES: Final = 5
 armor_type: Final = name_table(
     (

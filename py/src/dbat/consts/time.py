@@ -1,4 +1,4 @@
-"""Generated from dbat/consts/time.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/consts/time.hpp."""
 
 from __future__ import annotations
 
@@ -6,10 +6,8 @@ from typing import Final
 
 from dbat.name_table import name_table
 
-__all__ = ["NUM_MONTHS", "NUM_WEEK_DAYS", "month_name", "weekdays"]
+__all__ = ["month_name", "weekdays"]
 
-NUM_WEEK_DAYS: Final = 7
-NUM_MONTHS: Final = 12
 weekdays: Final = name_table(
     (
         "Sunday",

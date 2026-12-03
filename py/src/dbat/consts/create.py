@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from dbat.game_enum import GameEnum
 
-__all__ = [
-    "CreationMethod",
-]
+__all__ = ["CreationMethod"]
 
 
 class CreationMethod(GameEnum):

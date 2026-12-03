@@ -1,4 +1,4 @@
-"""Generated from dbat/dg_olc.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/dg_olc.hpp."""
 
 from __future__ import annotations
 

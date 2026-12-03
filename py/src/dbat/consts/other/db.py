@@ -1,5 +1,4 @@
-"""First generated from dbat/db.hpp by tools/gen_py_consts.py, and maintained by hand since:
-the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
+"""The C++'s dbat/db.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
@@ -37,29 +36,22 @@ __all__ = [
     "INFO_FILE",
     "KILLSCRIPT_FILE",
     "LEVEL_CONFIG",
-    "LIB_ETC",
     "LIB_HOUSE",
     "LIB_INTRO",
-    "LIB_MISC",
     "LIB_PLRALIAS",
     "LIB_PLRFILES",
     "LIB_PLROBJS",
     "LIB_PLRTEXT",
     "LIB_PLRVARS",
     "LIB_SENSE",
-    "LIB_TEXT",
-    "LIB_TEXT_HELP",
     "LIB_USER",
-    "LIB_WORLD",
     "MAIL_FILE",
-    "MESS_FILE",
     "MINDEX_FILE",
     "MOB_PREFIX",
     "MOTD_FILE",
     "NEWS_FILE",
     "OBJ_PREFIX",
     "PAUSE_FILE",
-    "PLAYER_FILE",
     "POLICIES_FILE",
     "REQUEST_FILE",
     "SHP_PREFIX",
@@ -90,11 +82,6 @@ __all__ = [
 LIB_USER: Final = "user/"
 LIB_INTRO: Final = "intro/"
 LIB_SENSE: Final = "sense/"
-LIB_WORLD: Final = "world/"
-LIB_TEXT: Final = "text/"
-LIB_TEXT_HELP: Final = "text/help/"
-LIB_MISC: Final = "misc/"
-LIB_ETC: Final = "etc/"
 LIB_PLRTEXT: Final = "plrtext/"
 LIB_PLROBJS: Final = "plrobjs/"
 LIB_PLRVARS: Final = "plrvars/"
@@ -146,12 +133,10 @@ TYPO_FILE: Final = "misc/typos"
 BUG_FILE: Final = "misc/bugs"
 REQUEST_FILE: Final = "misc/request"
 CUSTOM_FILE: Final = "misc/customs"
-MESS_FILE: Final = "misc/messages"
 SOCMESS_FILE: Final = "misc/socials"
 SOCMESS_FILE_NEW: Final = "misc/socials.new"
 XNAME_FILE: Final = "misc/xnames"
 CONFIG_FILE: Final = "etc/config"
-PLAYER_FILE: Final = "etc/players"
 MAIL_FILE: Final = "etc/plrmail"
 BAN_FILE: Final = "etc/badsites"
 HCONTROL_FILE: Final = "etc/hcontrol"

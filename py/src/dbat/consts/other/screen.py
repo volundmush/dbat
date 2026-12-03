@@ -1,4 +1,4 @@
-"""Generated from dbat/screen.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/screen.hpp."""
 
 from __future__ import annotations
 
@@ -7,7 +7,6 @@ from typing import Final
 __all__ = [
     "AA_BLINK",
     "AA_BOLD",
-    "AA_INVIS",
     "AA_NORMAL",
     "AA_REVERSE",
     "AA_UNDERLINE",
@@ -27,15 +26,11 @@ __all__ = [
     "AF_RED",
     "AF_WHITE",
     "AF_YELLOW",
-    "ANSIEND",
     "ANSIENDSTR",
-    "ANSISEP",
     "ANSISEPSTR",
     "ANSISTART",
     "C_BRI",
-    "C_CMP",
     "C_NRM",
-    "C_OFF",
     "C_ON",
     "KBLU",
     "KCYN",
@@ -57,22 +52,17 @@ KMAG: Final = "\x1b[35m"
 KCYN: Final = "\x1b[36m"
 KWHT: Final = "\x1b[37m"
 KNUL: Final = ""
-C_OFF: Final = 0
 C_ON: Final = 1
 C_BRI: Final = 1
 C_NRM: Final = 1
-C_CMP: Final = 1
 ANSISTART: Final = "\x1b["
-ANSISEP: Final = 59
 ANSISEPSTR: Final = ";"
-ANSIEND: Final = 109
 ANSIENDSTR: Final = "m"
 AA_NORMAL: Final = "0"
 AA_BOLD: Final = "1"
 AA_UNDERLINE: Final = "4"
 AA_BLINK: Final = "5"
 AA_REVERSE: Final = "7"
-AA_INVIS: Final = "8"
 AF_BLACK: Final = "30"
 AF_RED: Final = "31"
 AF_GREEN: Final = "32"

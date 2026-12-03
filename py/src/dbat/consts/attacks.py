@@ -7,14 +7,8 @@ from typing import Final
 from dbat.game_enum import GameEnum
 from dbat.name_table import name_table
 
-__all__ = [
-    "NUM_ATTACK_NAMES",
-    "AttackType",
-    "attack_names",
-    "attack_names_comp",
-]
+__all__ = ["AttackType", "attack_names", "attack_names_comp"]
 
-NUM_ATTACK_NAMES: Final = 14
 attack_names_comp: Final = name_table(
     (
         "Kamehameha",

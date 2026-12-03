@@ -1,5 +1,5 @@
-"""First generated from dbat/consts/playerflags.hpp by tools/gen_py_consts.py, and maintained by hand since:
-the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
+"""The C++'s dbat/consts/playerflags.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md
+§8.5)."""
 
 from __future__ import annotations
 

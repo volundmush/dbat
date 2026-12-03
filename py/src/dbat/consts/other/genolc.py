@@ -1,5 +1,4 @@
-"""First generated from dbat/genolc.hpp by tools/gen_py_consts.py, and maintained by hand since: the families are
-dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
+"""The C++'s dbat/genolc.hpp: the families are dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
 
 from __future__ import annotations
 
@@ -8,18 +7,11 @@ from typing import Final
 from dbat.game_enum import GameEnum
 from dbat.vnum import zone_vnum
 
-__all__ = [
-    "AEDIT_PERMISSION",
-    "HEDIT_PERMISSION",
-    "SL_MAX",
-    "STRING_TERMINATOR",
-    "SaveKind",
-]
+__all__ = ["AEDIT_PERMISSION", "HEDIT_PERMISSION", "STRING_TERMINATOR", "SaveKind"]
 
 STRING_TERMINATOR: Final = 126
 AEDIT_PERMISSION: Final = zone_vnum(999)
 HEDIT_PERMISSION: Final = zone_vnum(888)
-SL_MAX: Final = 6
 
 
 class SaveKind(GameEnum):

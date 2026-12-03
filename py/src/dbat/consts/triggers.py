@@ -1,5 +1,4 @@
-"""First generated from dbat/consts/triggers.hpp by tools/gen_py_consts.py, and maintained by hand since:
-the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
+"""The C++'s dbat/consts/triggers.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
 
 from __future__ import annotations
 
@@ -13,13 +12,11 @@ from dbat.vnum import mob_vnum
 __all__ = [
     "DG_CASTER_PROXY",
     "DG_SPELL_LEVEL",
-    "LEGACY_MOB_ID_BASE",
     "MAX_SCRIPT_DEPTH",
     "MOB_ID_BASE",
     "MOB_ID_MAX",
     "OBJ_ID_BASE",
     "OBJ_ID_MAX",
-    "PLAYER_ID_MAX",
     "ROOM_ID_BASE",
     "SCRIPT_ERROR_CODE",
     "TRIG_NEW",
@@ -31,7 +28,6 @@ __all__ = [
     "ScriptType",
     "WldTrig",
     "consume_cmd",
-    "dg_gods",
 ]
 
 
@@ -43,22 +39,15 @@ class consume_cmd(c_enum):
 
 TRIG_NEW: Final = 0
 TRIG_RESTART: Final = 1
-PLAYER_ID_MAX: Final = 50000
 ROOM_ID_BASE: Final = 1050000
 OBJ_ID_BASE: Final = 1300000
 MOB_ID_BASE: Final = 1073741824
 OBJ_ID_MAX: Final = 1073741823
 MOB_ID_MAX: Final = 2147483647
-LEGACY_MOB_ID_BASE: Final = 50000
 DG_CASTER_PROXY: Final = mob_vnum(1)
 DG_SPELL_LEVEL: Final = 25
 MAX_SCRIPT_DEPTH: Final = 10
 SCRIPT_ERROR_CODE: Final = -9999999
-
-
-class dg_gods(c_enum):
-    refuse = 0
-    allow = 1
 
 
 UID_CHAR: Final = 125

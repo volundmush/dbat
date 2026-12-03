@@ -1,4 +1,4 @@
-"""Generated from dbat/consts/maximums.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/consts/maximums.hpp."""
 
 from __future__ import annotations
 
@@ -6,66 +6,50 @@ from typing import Final
 
 __all__ = [
     "EXDSCR_LENGTH",
-    "GARBAGE_SPACE",
     "HISTORY_SIZE",
     "HOST_LENGTH",
     "LARGE_BUFSIZE",
     "LVL_EPICSTART",
     "MAX_AFFECT",
     "MAX_CMD_LENGTH",
-    "MAX_HELP_ENTRY",
     "MAX_HELP_KEYWORDS",
     "MAX_INPUT_LENGTH",
-    "MAX_MESSAGES",
     "MAX_NAME_LENGTH",
     "MAX_NOTE_LENGTH",
     "MAX_OBJ_AFFECT",
     "MAX_PROMPT_LENGTH",
     "MAX_PWD_LENGTH",
     "MAX_RAW_INPUT_LENGTH",
-    "MAX_SKILLS",
     "MAX_SOCK_BUF",
     "MAX_STRING_LENGTH",
     "MAX_TITLE_LENGTH",
-    "MAX_TONGUE",
-    "NUM_CONFIG_SECTIONS",
-    "NUM_DOOR_CMD",
     "NUM_SHOP_FLAGS",
     "NUM_TRADERS",
     "READ_SIZE",
-    "SG_MIN",
     "SMALL_BUFSIZE",
     "SPELLBOOK_SIZE",
 ]
 
-SG_MIN: Final = 2
 READ_SIZE: Final = 256
 LVL_EPICSTART: Final = 101
 MAX_SOCK_BUF: Final = 98304
 MAX_PROMPT_LENGTH: Final = 1024
-GARBAGE_SPACE: Final = 512
 SMALL_BUFSIZE: Final = 6020
 LARGE_BUFSIZE: Final = 96768
 HISTORY_SIZE: Final = 5
 MAX_STRING_LENGTH: Final = 64936
 MAX_INPUT_LENGTH: Final = 16384
 MAX_RAW_INPUT_LENGTH: Final = 16384
-MAX_MESSAGES: Final = 100
 MAX_NAME_LENGTH: Final = 20
 MAX_PWD_LENGTH: Final = 30
 MAX_TITLE_LENGTH: Final = 120
 HOST_LENGTH: Final = 40
 EXDSCR_LENGTH: Final = 16384
-MAX_TONGUE: Final = 3
-MAX_SKILLS: Final = 200
 MAX_AFFECT: Final = 32
 MAX_OBJ_AFFECT: Final = 6
 MAX_NOTE_LENGTH: Final = 6000
 SPELLBOOK_SIZE: Final = 50
 MAX_HELP_KEYWORDS: Final = 256
-MAX_HELP_ENTRY: Final = 64936
-NUM_CONFIG_SECTIONS: Final = 7
 NUM_TRADERS: Final = 78
 NUM_SHOP_FLAGS: Final = 3
-NUM_DOOR_CMD: Final = 5
 MAX_CMD_LENGTH: Final = 16384

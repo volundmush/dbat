@@ -1,4 +1,4 @@
-"""Generated from dbat/consts/npc.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/consts/npc.hpp."""
 
 from __future__ import annotations
 

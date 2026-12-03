@@ -1,4 +1,4 @@
-"""Generated from dbat/consts/pulse.hpp by tools/gen_py_consts.py: don't edit."""
+"""The C++'s dbat/consts/pulse.hpp."""
 
 from __future__ import annotations
 
@@ -34,7 +34,6 @@ __all__ = [
     "SECS_PER_REAL_DAY",
     "SECS_PER_REAL_HOUR",
     "SECS_PER_REAL_MIN",
-    "SECS_PER_REAL_YEAR",
 ]
 
 OPT_USEC: Final = 100000
@@ -66,4 +65,3 @@ SECS_PER_MUD_YEAR: Final = 2592000
 SECS_PER_REAL_MIN: Final = 60
 SECS_PER_REAL_HOUR: Final = 3600
 SECS_PER_REAL_DAY: Final = 86400
-SECS_PER_REAL_YEAR: Final = 31536000

@@ -4,9 +4,7 @@ from __future__ import annotations
 
 from dbat.game_enum import OrderedEnum
 
-__all__ = [
-    "LogLevel",
-]
+__all__ = ["LogLevel"]
 
 
 class LogLevel(OrderedEnum):
