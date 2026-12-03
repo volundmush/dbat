@@ -12,6 +12,9 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.accuracy import cool_down
+from dbat.combat.damage import attack_damage
+from dbat.combat.defence import dodge_roll
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command
@@ -25,7 +28,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
-from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown
+from dbat.systems.combat import handle_knockdown
 from dbat.systems.techniques import tech_handle_charge
 from dbat.util.args import take_arg
 from dbat.util.rng import rand_number
@@ -135,10 +138,10 @@ class area_attack:
     caught: Callable[[GameWorld, Character, Character], bool] = area_fair_game  # who it then catches
     perfections: bool = False  # perfection 1 uses 5% more, 2 is 5 more skill, 3 is a 5% smaller minimum and cost
     in_peace: bool = False  # quirk: it can be made in a peaceful room
-    cooldown_first: int = 0  # handle_cooldown() once there is someone to catch, if any
+    cooldown_first: int = 0  # cool_down() once there is someone to catch, if any
     cooldown_last: int = 0  # and once it has been made, if any
     cooldown_first_early: bool = False  # quirk: the first comes before the roll to hit, not after
-    dodge_low: int = 0  # escaping it is handle_dodge() + rand_number(this, 5) beating the skill
+    dodge_low: int = 0  # escaping it is dodge_roll() + rand_number(this, 5) beating the skill
     dodge_improves_first: bool = False  # quirk: an escape improves dodge before it hurts, rather than after
     vanish_hurts: bool = False  # a vanish hurts (for nothing), as starting a fight
     knockdown: area_knockdown = area_knockdown.never
@@ -182,7 +185,7 @@ def _catch_everyone(s: area_shot) -> None:
         if atk.max_hits and caught >= atk.max_hits:
             continue
         caught += 1
-        dge = handle_dodge(g, vict)
+        dge = dodge_roll(vict)
         if area_vanishes(g, ch, vict, atk.vanish):
             if atk.vanish_hurts:
                 Hit(ch, vict, 0, DamageSort.KI).deal()
@@ -239,12 +242,12 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
         return
 
     if attack.cooldown_first and attack.cooldown_first_early:
-        handle_cooldown(g, ch, attack.cooldown_first)
+        cool_down(ch, attack.cooldown_first)
     perc = ch.chance_to_hit()
     if attack.before_roll is not None:
         attack.before_roll(s)
     if attack.cooldown_first and not attack.cooldown_first_early:
-        handle_cooldown(g, ch, attack.cooldown_first)
+        cool_down(ch, attack.cooldown_first)
     if s.skill < perc:
         _act_pair(g, attack.fail, ch)
         _pay(s)
@@ -252,7 +255,7 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
         return
 
     _act_pair(g, attack.launch, ch)
-    s.dmg = damtype(g, ch, attack.kind, s.skill, s.attperc)
+    s.dmg = attack_damage(ch, attack.kind, s.skill, s.attperc)
     if attack.damage is not None:
         attack.damage(s)
     _catch_everyone(s)
@@ -261,7 +264,7 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
     _pay(s)
     ch.improve_skill(attack.skill, 0)
     if attack.cooldown_last:
-        handle_cooldown(g, ch, attack.cooldown_last)
+        cool_down(ch, attack.cooldown_last)
 
 
 class AreaAttack(Command):

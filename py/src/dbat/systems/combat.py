@@ -8,30 +8,19 @@ from __future__ import annotations
 
 from functools import cache
 
+from dbat.combat.accuracy import speed_edge
+from dbat.combat.damage import attack_damage
+from dbat.combat.defence import Defences, defences, dodge_roll, evasion, parry_roll
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, GroupAttack, HitSpot
 from dbat.consts import (
-    PULSE_CD1,
-    PULSE_CD2,
-    PULSE_CD3,
-    PULSE_CD4,
-    PULSE_CD5,
-    PULSE_CD6,
-    PULSE_CD7,
-    PULSE_CD8,
-    PULSE_CD9,
-    PULSE_CD10,
-    PULSE_CD11,
-    PULSE_CD12,
     VAL_ALL_HEALTH,
     AffFlag,
     BonusTrait,
     DeathType,
     ExtraFlag,
-    FightPreference,
     Limb,
     Material,
     MobFlag,
-    Mutation,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -42,7 +31,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
-    handle_speed,
     send_to_imm,
 )
 from dbat.entities.flags import has_flag, set_flag
@@ -63,7 +51,7 @@ from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
-from dbat.util.rng import axion_dice, large_rand, rand_number
+from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 lazy from dbat.combat.hit import Hit
 lazy from dbat.commands.base import Command
@@ -80,7 +68,6 @@ lazy from dbat.net.messages import act, act_target, send_to_room
 lazy from dbat.olc.genzon import find_zone_by_thing
 lazy from dbat.systems.fight import (
     die,
-    group_bonus,
     group_gain,
     impact_sound,
     remove_limb,
@@ -88,7 +75,6 @@ lazy from dbat.systems.fight import (
 )
 lazy from dbat.systems.techniques import (
     tech_handle_burn,
-    tech_handle_posmodifier,
     tech_handle_zanzoken,
     tech_impact_scenery,
 )
@@ -96,33 +82,23 @@ lazy from dbat.systems.techniques import (
 __all__ = [
     "backstab",
     "boom_headshot",
-    "calc_critical",
-    "check_def",
     "check_ruby",
     "club_stamina",
     "combine_attacks",
     "cut_limb",
     "dam_eq_loc",
     "damage_weapon",
-    "damtype",
     "dodge_ki",
     "gun_dam",
-    "handle_cooldown",
     "handle_death_msg",
-    "handle_defender",
-    "handle_defense",
     "handle_disarm",
-    "handle_dodge",
     "handle_knockdown",
     "handle_multihit",
-    "handle_parry",
     "handle_spiral",
     "homing_update",
     "huge_update",
     "parry_ki",
-    "roll_accuracy",
     "roll_balance",
-    "roll_hitloc",
 ]
 
 
@@ -847,91 +823,6 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
                 _loses(g, ch, vict, "right leg")
 
 
-def roll_accuracy(g: GameWorld, ch: Character, skill: int, kiatt: bool) -> int:
-    if not ch.is_npc():
-        if ch.has_bonus(BonusTrait.ACCURATE):
-            skill = int(skill + skill * (0.10 if kiatt else 0.20))
-        elif ch.has_bonus(BonusTrait.POOR_DEPTH):
-            skill = int(skill - skill * (0.10 if kiatt else 0.20))
-
-    if skill < 40:
-        skill += rand_number(g, 3, 10)
-
-    return skill
-
-
-def calc_critical(g: GameWorld, ch: Character, loc: int) -> float:
-    """The damage multiplier for a hit on loc (0 the head, 1 a limb, else the body)."""
-    roll = rand_number(g, 1, 100)
-    multi = 1.0
-
-    if loc == 0:  # Head
-        if ch.has_bonus(BonusTrait.POWER_HIT):
-            if roll <= 15:
-                multi = 4.0
-            elif ch.has_bonus(BonusTrait.SOFT):
-                multi = 1.0
-            else:
-                multi = 2.0
-        elif ch.has_bonus(BonusTrait.SOFT):
-            multi = 1.0
-        else:
-            multi = 2.0
-    elif loc == 1:  # Limb
-        multi = 0.25 if ch.has_bonus(BonusTrait.SOFT) else 0.5
-    elif ch.has_bonus(BonusTrait.SOFT):  # Body
-        multi = 0.5
-
-    return multi
-
-
-def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int:
-    critmax = 1000
-
-    if ch.is_npc():
-        if ch.total_level() > 100:
-            skill = rand_number(g, ch.total_level(), ch.total_level() + 10)
-        else:
-            skill = rand_number(g, ch.total_level(), 100)
-
-    if ch.sensei is Sensei.DABURA and not ch.is_npc():
-        if ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
-            critmax -= 200
-
-    critical = rand_number(g, 80, critmax)
-
-    if skill >= critical or skill >= rand_number(g, 50, 750):
-        location = 2
-    elif skill >= rand_number(g, 50, 350):
-        location = 1
-    elif skill >= rand_number(g, 30, 200):
-        location = 3
-    else:
-        location = rand_number(g, 4, 5)
-
-    if not vict.is_npc():
-        if location == 4 and vict.limb(Limb.RIGHT_ARM) <= 0 and vict.limb(Limb.LEFT_ARM) <= 0:  # No arms
-            location = 5
-
-        if location == 5 and vict.limb(Limb.RIGHT_LEG) <= 0 and vict.limb(Limb.LEFT_LEG) <= 0:  # No legs
-            location = 4
-
-        if location == 4 and vict.limb(Limb.RIGHT_ARM) <= 0 and vict.limb(Limb.LEFT_ARM) <= 0:  # Both failed, make body
-            location = 1
-
-    if vict.is_npc():
-        if location == 4 and not has_flag(vict, MobFlag.RARM) and not has_flag(vict, MobFlag.LARM):
-            location = 5
-
-        if location == 5 and not has_flag(vict, MobFlag.RLEG) and not has_flag(vict, MobFlag.LLEG):
-            location = 4
-
-        if location == 5 and not has_flag(vict, MobFlag.RARM) and not has_flag(vict, MobFlag.LARM):
-            location = 1
-
-    return location
-
-
 def dam_eq_loc(g: GameWorld, vict: Character | None, area: HitSpot) -> None:
     """Damages what vict wears where a hit landed."""
     if vict is None or vict.current_power_level() <= 0:
@@ -1088,7 +979,7 @@ def huge_update(g: GameWorld) -> None:
                                 continue
                             if has_flag(vict, MobFlag.NOKILL):
                                 continue
-                            dge = handle_dodge(g, vict)
+                            dge = dodge_roll(vict)
                             if (
                                 (
                                     (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
@@ -1244,7 +1135,7 @@ def huge_update(g: GameWorld) -> None:
                             continue
                         if has_flag(vict, MobFlag.NOKILL):
                             continue
-                        dge = handle_dodge(g, vict)
+                        dge = dodge_roll(vict)
                         if (
                             (
                                 (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
@@ -1391,7 +1282,7 @@ def huge_update(g: GameWorld) -> None:
                                 continue
                             if has_flag(vict, MobFlag.NOKILL):
                                 continue
-                            dge = handle_dodge(g, vict)
+                            dge = dodge_roll(vict)
                             if (
                                 (
                                     (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
@@ -1546,7 +1437,7 @@ def huge_update(g: GameWorld) -> None:
                             continue
                         if has_flag(vict, MobFlag.NOKILL):
                             continue
-                        dge = handle_dodge(g, vict)
+                        dge = dodge_roll(vict)
                         if (
                             (
                                 (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
@@ -1673,7 +1564,7 @@ def homing_update(g: GameWorld) -> None:
                     None,
                     act_target(act_to.room),
                 )
-                if handle_parry(g, vict) < rand_number(g, 1, 140):
+                if parry_roll(vict) < rand_number(g, 1, 140):
                     act(
                         g,
                         "@rThe $p@r slams into your body, exploding in a flash of bright light!@n",
@@ -1789,7 +1680,7 @@ def homing_update(g: GameWorld) -> None:
                     vict,
                     act_target(act_to.notvict),
                 )
-                if handle_parry(g, vict) < rand_number(g, 1, 140):
+                if parry_roll(vict) < rand_number(g, 1, 140):
                     if obj_get_vnum(g, k) != obj_vnum(84):
                         act(
                             g,
@@ -2036,138 +1927,6 @@ def homing_update(g: GameWorld) -> None:
                 continue
 
 
-def _style_bonus(ch: Character) -> int:
-    """A player's defense bonus from their fighting style."""
-    style = ch.skill_base(Skill.FIGHTING_ARTS)
-    return next((b for least, b in ((100, 5), (80, 4), (60, 3), (40, 2), (20, 1)) if style >= least), 0)
-
-
-def _smart_mob_roll(g: GameWorld, ch: Character, tiers: tuple[tuple[int, int, int], ...]) -> int:
-    """A humanoid mob's defense roll, by its level: (at least, low, high), else 15 up to its level."""
-    level = ch.total_level()
-    for least, lo, hi in tiers:
-        if level >= least:
-            return rand_number(g, lo, hi)
-    top = level
-    if top < 15:
-        top = 16
-    return rand_number(g, 15, top)
-
-
-def _handle_block(g: GameWorld, ch: Character) -> int:
-    if axion_dice(g, 0) <= 4:  # Critical failure
-        return 1
-
-    if not ch.is_npc():  # Players
-        if not ch.skill(Skill.BLOCK):
-            return 0
-        num = ch.skill(Skill.BLOCK)
-        if ch.has_mutation(Mutation.EXTREME_REFLEXES):
-            num += 10
-        return num + _style_bonus(ch)
-    if not ch.is_humanoid():  # Animal/monster types
-        top = ch.total_level() // 4
-        if top < 5:
-            top = 6
-        return rand_number(g, 5, top)
-    # Intelligent Skills Mobs
-    return _smart_mob_roll(g, ch, ((110, 95, 105), (100, 85, 95), (90, 70, 85), (75, 50, 70), (40, 40, 50)))
-
-
-def handle_dodge(g: GameWorld, ch: Character) -> int:
-    if axion_dice(g, 0) <= 4:  # Critical failure
-        return 1
-
-    if not ch.is_npc():  # Players
-        if not ch.skill(Skill.DODGE):
-            return 0
-        num = ch.skill(Skill.DODGE)
-        if ch.has_mutation(Mutation.EXTREME_REFLEXES):
-            num += 10
-        num += _style_bonus(ch)
-        survival = ch.skill_base(Skill.SURVIVAL)
-        if survival >= 100:
-            num += 3
-        elif survival >= 75:
-            num += 2
-        elif survival >= 50:
-            num += 1
-        # (quirk: only the top tier reads roll, the rest read survival)
-        if ch.skill_base(Skill.ROLL) >= 100:
-            num += 5
-        elif survival >= 80:
-            num += 4
-        elif survival >= 60:
-            num += 3
-        elif survival >= 40:
-            num += 2
-        elif survival >= 20:
-            num += 1
-        if group_bonus(g, ch, 2) == 8:
-            num = int(num + num * 0.05)
-        return num
-    if not ch.is_humanoid():  # Animal/monster types
-        top = (ch.total_level() + 1) // 8
-        if top < 5:
-            top = 6
-        return rand_number(g, 5, top)
-    # Intelligent Skills Mobs
-    return _smart_mob_roll(g, ch, ((110, 95, 105), (100, 75, 95), (90, 50, 85), (75, 30, 70), (40, 20, 50)))
-
-
-def check_def(g: GameWorld, vict: Character) -> int:
-    pry = handle_parry(g, vict)
-    dge = handle_dodge(g, vict)
-    blk = _handle_block(g, vict)
-
-    index = pry + dge + blk
-
-    if index > 0:
-        index = index // 3
-
-    if has_flag(vict, AffFlag.KNOCKED):
-        index = 0
-    return index
-
-
-def handle_defense(g: GameWorld, vict: Character) -> tuple[int, int, int]:
-    """vict's parry, block and dodge (the C++ fills three ints)."""
-    pry = handle_parry(g, vict)
-    blk = _handle_block(g, vict)
-    dge = handle_dodge(g, vict)
-
-    if not vict.is_npc():
-        if vict.has_bonus(BonusTrait.WALL):
-            blk = int(blk + vict.skill(Skill.BLOCK) * 0.20)
-
-        if vict.has_bonus(BonusTrait.PUSHOVER):
-            blk = int(blk - vict.skill(Skill.BLOCK) * 0.20)
-
-        if vict.equipment[WearSlot.WIELD] is None and vict.equipment[WearSlot.OFFHAND] is None:
-            blk += 4
-
-        if blk > 110:
-            blk = 110
-
-        if vict.has_bonus(BonusTrait.EVASIVE):
-            dge = int(dge + vict.skill(Skill.DODGE) * 0.15)
-
-        if vict.has_bonus(BonusTrait.PUNCHING_BAG):
-            dge = int(dge - vict.skill(Skill.DODGE) * 0.15)
-
-        if dge > 110:
-            dge = 110
-
-        if pry > 110:
-            pry = 110
-        if has_flag(vict, PlayerFlag.GOOP) and rand_number(g, 1, 100) >= 15:
-            dge += 100
-            blk += 100
-            pry += 100
-
-    return pry, blk, dge
-
-
 def parry_ki(
     g: GameWorld,
     attperc: float,
@@ -2189,7 +1948,7 @@ def parry_ki(
             continue
 
         if rand_number(g, 1, 101) >= 90 and not foundv:
-            if handle_parry(g, tch) > rand_number(g, 1, 140):
+            if parry_roll(tch) > rand_number(g, 1, 140):
                 act(
                     g,
                     str_format("@C$N@W deflects your {}, sending it flying away!@n", sname),
@@ -2258,7 +2017,7 @@ def parry_ki(
                     tch,
                     act_target(act_to.notvict),
                 )
-                dmg = damtype(g, ch, kind, skill, attperc)
+                dmg = attack_damage(ch, kind, skill, attperc)
                 Hit(ch, tch, dmg, DamageSort.KI).deal()
                 return
 
@@ -2428,7 +2187,7 @@ def dodge_ki(
             obj_to_room(g, obj, ch.in_room)
 
             obj.target = vict
-            obj.kicharge = damtype(g, ch, kind, skill, 0.2)
+            obj.kicharge = attack_damage(ch, kind, skill, 0.2)
             obj.kitype = skill2
             obj.user = ch
         else:
@@ -2465,491 +2224,9 @@ def dodge_ki(
         obj_to_room(g, obj, ch.in_room)
 
         obj.target = vict
-        obj.kicharge = damtype(g, ch, kind, skill, 0.3)
+        obj.kicharge = attack_damage(ch, kind, skill, 0.3)
         obj.kitype = skill2
         obj.user = ch
-
-
-# The damtype helpers take the damage and give it back changed (the C++ changes it through a pointer)
-
-
-def _damtype_unarmed_infuse(ch: Character, dam: int) -> int:
-    if has_flag(ch, AffFlag.INFUSE):
-        half = ch.skill(Skill.INFUSE) // 2
-        dam += dam // 100 * half
-        if ch.sensei is Sensei.JINTO:
-            style = ch.skill_base(Skill.FIGHTING_ARTS)
-            if style >= 100:
-                dam = int(dam + ((dam * 0.01) * half) * 0.5)
-            elif style >= 60:
-                dam = int(dam + ((dam * 0.01) * half) * 0.25)
-            elif style >= 40:
-                dam = int(dam + ((dam * 0.01) * half) * 0.05)
-    return dam
-
-
-def _damtype_unarmed_hasshuken(ch: Character, dam: int) -> int:
-    if has_flag(ch, AffFlag.HASS):
-        dam *= 2
-        if ch.sensei is Sensei.KRANE:
-            skill = ch.skill(Skill.HASSHUKEN)
-            if skill >= 100:
-                dam = int(dam + dam * 0.3)
-            elif skill >= 60:
-                dam = int(dam + dam * 0.2)
-            elif skill >= 40:
-                dam = int(dam + dam * 0.1)
-    return dam
-
-
-def _damtype_unarmed_hasshuken_or_infuse(ch: Character, dam: int) -> int:
-    if has_flag(ch, AffFlag.HASS):
-        return _damtype_unarmed_hasshuken(ch, dam)
-    return _damtype_unarmed_infuse(ch, dam)
-
-
-def _damtype_unarmed_preference(ch: Character, dam: int) -> int:
-    if ch.preference == FightPreference.THROWING:
-        dam = int(dam - dam * 0.15)
-    elif ch.preference == FightPreference.HAND_TO_HAND:
-        dam = int(dam + dam * 0.20)
-    return dam
-
-
-def _damtype_focus(ch: Character, dam: int, focus: int, divby: int) -> int:
-    if focus > 0:
-        dam += focus * (dam // divby)
-    return dam
-
-
-def _damtype_unarmed(ch: Character, kind: AttackKind, dam: int) -> int:
-    # General Arlian bonus.
-    if ch.race is Race.ARLIAN:
-        dam = int(dam + dam * 0.2)
-
-    # Sixteen's Iron Hand Bonus.
-    if ch.sensei is Sensei.ANDSIX and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
-        dam = int(dam + dam * 0.1)
-
-    # Brawler bonus
-    if ch.has_bonus(BonusTrait.BRAWLER):
-        dam = int(dam + dam * 0.2)
-
-    if kind is AttackKind.PUNCH:
-        dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
-        # Kame Arts bonus.
-        if ch.sensei is Sensei.ROSHI and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
-            dam = int(dam + dam * 0.2)
-    elif kind is AttackKind.KICK:
-        dam = _damtype_unarmed_infuse(ch, dam)
-        # Crane Arts
-        if ch.sensei is Sensei.KRANE and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
-            dam = int(dam + dam * 0.2)
-    elif kind in (AttackKind.ELBOW, AttackKind.UPPERCUT):
-        dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
-    elif kind in (
-        AttackKind.KNEE,
-        AttackKind.ROUNDHOUSE,
-        AttackKind.SLAM,
-        AttackKind.HEELDROP,
-        AttackKind.BASH,
-        AttackKind.HEADBUTT,
-    ):
-        dam = _damtype_unarmed_infuse(ch, dam)
-
-    return _damtype_unarmed_preference(ch, dam)
-
-
-def _damtype_human_grandmaster(ch: Character, skill: int, dam: int) -> int:
-    if ch.race is Race.HUMAN:
-        mult = {101: 1.1, 102: 1.2, 103: 1.3}.get(skill)
-        if mult is not None:
-            dam = int(dam * mult)
-    return dam
-
-
-def _damtype_race_ki(is_race: bool, dam: int, bon: int) -> int:
-    """damtype_human_ki(), _saiyan_ki(), _kai_ki() and _icer_ki(): bon percent more for the race."""
-    return dam + dam // 100 * bon if is_race else dam
-
-
-def _damtype_human_ki(ch: Character, dam: int, bon: int) -> int:
-    return _damtype_race_ki(ch.race is Race.HUMAN, dam, bon)
-
-
-def _damtype_saiyan_ki(ch: Character, dam: int, bon: int) -> int:
-    return _damtype_race_ki(ch.race is Race.SAIYAN, dam, bon)
-
-
-def _damtype_kai_ki(ch: Character, dam: int, bon: int) -> int:
-    return _damtype_race_ki(ch.race is Race.KAI, dam, bon)
-
-
-def _damtype_icer_ki(ch: Character, dam: int, bon: int) -> int:
-    return _damtype_race_ki(
-        ch.race is Race.ICER or ch.has_genome(Race.ICER),
-        dam,
-        bon,
-    )
-
-
-# The ki attacks by what else helps them: the attacker's focus and race, and a human grandmaster's skill
-_BLASTS = frozenset((AttackKind.BEAM, AttackKind.TSUIHIDAN, AttackKind.RENZOKOU))
-_TAUGHT = frozenset(
-    (
-        AttackKind.MASENKO,
-        AttackKind.DODONPA,
-        AttackKind.GALIK_GUN,
-        AttackKind.DEATHBEAM,
-        AttackKind.ERASER_CANNON,
-        AttackKind.TWIN_SLASH,
-        AttackKind.PSYCHIC_BLAST,
-        AttackKind.HONOO,
-        AttackKind.BAKUHATSUHA,
-    )
-)
-_SAIYAN_LEARNED = frozenset(
-    (
-        AttackKind.KIENZAN,
-        AttackKind.TRIBEAM,
-        AttackKind.SPECIAL_BEAM_CANNON,
-        AttackKind.FINAL_FLASH,
-        AttackKind.DARKNESS_DRAGON_SLASH,
-        AttackKind.PSYCHIC_BARRAGE,
-        AttackKind.ZEN_BLADE_STRIKE,
-    )
-)
-_STUDIED = frozenset(
-    (
-        AttackKind.CRUSHER_BALL,
-        AttackKind.HELL_FLASH,
-        AttackKind.KOUSENGAN,
-        AttackKind.WATER_SPIKES,
-        AttackKind.SPIRAL_COMET,
-        AttackKind.SPIRAL_BLAST,
-        AttackKind.SUNDERING_FORCE,
-    )
-)
-_ICER_LEARNED = frozenset(
-    (
-        AttackKind.KAKUSANHA,
-        AttackKind.BALEFIRE,
-        AttackKind.BIG_BANG,
-        AttackKind.PHOENIX_SLASH,
-        AttackKind.DEATHBALL,
-        AttackKind.SPIRIT_BALL,
-    )
-)
-_KAI_LEARNED = frozenset((AttackKind.GENKI_DAMA, AttackKind.GENOCIDE))
-_FOCUSED = frozenset(
-    (
-        AttackKind.DUAL_BEAM,
-        AttackKind.STAR_BREAKER,
-        AttackKind.WATER_RAZOR,
-        AttackKind.KOTEIRU_BAKUHA,
-        AttackKind.SEISHOU_ENKO,
-        AttackKind.LIGHT_GRENADE,
-    )
-)
-
-# The Hell Spiral's bonus, percent, by the highest form the attacker is in
-_HELL_SPIRAL_BONUS = (
-    (PlayerFlag.TRANS5, 75), (PlayerFlag.TRANS4, 50), (PlayerFlag.TRANS3, 25), (PlayerFlag.TRANS2, 15), (PlayerFlag.TRANS1, 5),
-)  # fmt: skip
-
-
-def _damtype_player_ki(
-    g: GameWorld, ch: Character, kind: AttackKind, skill: int, percent: float, dam: int, focus: int
-) -> int:
-    """The second pass of a player's damage, by attack type."""
-    if kind is AttackKind.WEAPON:
-        if not has_flag(ch, PlayerFlag.THANDW):
-            dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
-
-        if ch.has_bonus(BonusTrait.BRAWLER):
-            dam = int(dam + dam * 0.2)
-        if ch.preference == FightPreference.KI:
-            dam = int(dam - dam * 0.20)
-        if ch.preference == FightPreference.WEAPON and ch.charge >= ch.maximum_ki() * 0.05:
-            dam = int(dam + ch.maximum_ki() * 0.05)
-            ch.charge = int(ch.charge - ch.maximum_ki() * 0.05)
-        elif ch.preference == FightPreference.WEAPON and ch.charge > 0:
-            dam += ch.charge
-            ch.charge = 0
-        if group_bonus(g, ch, 2) == 8:
-            dam = int(dam + dam * 0.02)
-    elif kind.raged:
-        dam = _damtype_unarmed(ch, kind, dam)
-    elif kind is AttackKind.TAILWHIP:
-        dam = _damtype_unarmed_infuse(ch, dam)
-        dam = _damtype_unarmed_preference(ch, dam)
-    elif kind is AttackKind.KIBALL:
-        dam = _damtype_focus(ch, dam, focus, 1000)
-        dam = _damtype_human_ki(ch, dam, 25)
-    elif kind is AttackKind.KIBLAST:
-        dam = _damtype_focus(ch, dam, focus, 500)
-        dam = _damtype_human_ki(ch, dam, 25)
-    elif kind in _BLASTS:  # Beam/Shog, Tsuihidan, Renzo
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_human_ki(ch, dam, 25)
-    elif kind is AttackKind.KAMEHAMEHA:
-        if focus > 0:
-            dam = int(dam + (dam * 0.005) * focus)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-        dam = _damtype_human_ki(ch, dam, 15)
-    elif kind in _TAUGHT:
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_human_ki(ch, dam, 15)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif kind is AttackKind.ROGAFUFUKEN:
-        dam += dam // 100 * ch.aff_abils.str
-        dam = _damtype_focus(ch, dam, focus, 200)
-        if ch.has_bonus(BonusTrait.BRAWLER):
-            dam = int(dam + dam * 0.2)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif kind in _SAIYAN_LEARNED:
-        if kind is AttackKind.TRIBEAM and not ch.is_npc() and percent > 0.15:  # Tribeam
-            hitperc = (percent - 0.15) * 5
-            amount = int(ch.effective_maximum_power_level() * hitperc)
-            ch.lose_health(amount, 1)
-        if kind is AttackKind.SPECIAL_BEAM_CANNON:
-            dam += dam // 100 * ch.aff_abils.intel
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_saiyan_ki(ch, dam, 20)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif kind in _STUDIED:
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif kind is AttackKind.HELL_SPEAR_BLAST:
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_saiyan_ki(ch, dam, 20)
-    elif kind in _ICER_LEARNED:
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_icer_ki(ch, dam, 20)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif kind in _KAI_LEARNED:  # Genki Dama, Genocide
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_kai_ki(ch, dam, 20)
-        dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif kind in _FOCUSED:
-        dam = _damtype_focus(ch, dam, focus, 200)
-    elif kind is AttackKind.HELL_SPIRAL:
-        dam = _damtype_focus(ch, dam, focus, 200)
-        if not ch.is_npc():
-            if has_flag(ch, PlayerFlag.TRANS6):
-                dam += dam
-            else:
-                for flag, bonus in _HELL_SPIRAL_BONUS:
-                    if has_flag(ch, flag):
-                        dam = int(dam + (dam * 0.01) * bonus)
-                        break
-    elif kind is AttackKind.STAR_NOVA:
-        dam = _damtype_focus(ch, dam, focus, 200)
-        dam = _damtype_human_ki(ch, dam, 15)
-    return dam
-
-
-def damtype(g: GameWorld, ch: Character, kind: AttackKind, skill: int, percent: float) -> int:
-    """Damage for player and NPC attacks"""
-    dam = 0
-    focus = 0
-
-    # Player damages based on attack
-    if not ch.is_npc():
-        if ch.skill(Skill.FOCUS):
-            focus = ch.skill(Skill.FOCUS)
-        if kind is not AttackKind.COUNTER:
-            ch.note_attack(kind)
-        else:
-            kind = AttackKind.PUNCH
-
-        cou1 = cou2 = 0
-        h2h = kind.range
-        if h2h is not None:
-            base, low_div, high_div = h2h
-            cou1 = base + skill // 4 * (ch.current_power_level() // low_div + ch.aff_abils.str)
-            cou2 = base + skill // 4 * (ch.current_power_level() // high_div + ch.aff_abils.str)
-
-        ki = False
-        # Set initial damage value.
-        if kind.blow:
-            dam = large_rand(g, cou1, cou2)
-            dam = int(dam + ch.aff_abils.str * (dam * 0.005))
-        elif kind.physical:
-            dam = large_rand(g, cou1, cou2)
-            dam += ch.total_level() * 100
-            dam = int(dam + ch.aff_abils.str * (dam * 0.005))
-        else:  # all ki abilities.
-            dam = int(ch.maximum_ki() * percent)
-            ki = True
-
-        # ki type move pre-processing
-        dam += ch.total_level() * kind.per_level
-
-        if ki:
-            dam = int(dam * 1.25)
-
-        dam = _damtype_player_ki(g, ch, kind, skill, percent, dam, focus)
-    else:
-        dam = int((ch.current_power_level() * 0.05) + (ch.effective_maximum_power_level() * 0.025))
-        dam = int(dam + (dam * 0.005) * ch.aff_abils.str)
-        if ch.total_level() >= 120:
-            dam = int(dam * 0.25)
-        elif ch.total_level() >= 110:
-            dam = int(dam * 0.45)
-        elif ch.total_level() >= 100:
-            dam = int(dam * 0.75)
-
-    if ch.is_npc():
-        if kind.physical:
-            dam = int(dam + ch.aff_abils.str * (dam * 0.005))
-        else:
-            dam = int(dam + ch.aff_abils.intel * (dam * 0.005))
-
-        mob_hit = ch.current_power_level()
-        max_hit = ch.effective_maximum_power_level()
-        mobperc = mob_hit * 100 // max_hit
-        if 90 <= mobperc < 98:
-            dam = int(dam * 0.95)
-        elif 80 <= mobperc < 90:
-            dam = int(dam * 0.90)
-        elif 70 <= mobperc < 80:
-            dam = int(dam * 0.85)
-        elif 50 <= mobperc < 70:
-            dam = int(dam * 0.80)
-        elif 30 <= mobperc < 50:
-            dam = int(dam * 0.70)
-        elif mobperc <= 29:
-            dam = int(dam * 0.60)
-
-        if ch.sensei != Sensei.COMMONER:
-            dam = int(dam + dam * 0.3)
-
-    if ch.kaioken > 0:
-        dam += dam // 200 * ch.kaioken
-
-    # Start of Fury Mode for halfbreeds
-    if has_flag(ch, PlayerFlag.FURY) and kind.raged:
-        dam = int(dam * 1.5)
-        act(g, "Your rage magnifies your attack power!", True, ch, None, None, act_target(act_to.actor))
-        act(
-            g,
-            "Swirling energy flows around $n as $e releases $s rage in the attack!",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        if rand_number(g, 1, 10) >= 7:
-            ch.send("You feel less angry.\r\n")
-            set_flag(ch, PlayerFlag.FURY, False)
-    elif has_flag(ch, PlayerFlag.FURY):
-        dam *= 2
-        act(g, "Your rage magnifies your attack power!", True, ch, None, None, act_target(act_to.actor))
-        act(
-            g,
-            "Swirling energy flows around $n as $e releases $s rage in the attack!",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        set_flag(ch, PlayerFlag.FURY, False)
-    # End of Fury Mode for halfbreeds
-
-    if kind.blow:
-        if not ch.is_npc():
-            dam = int(dam - dam * 0.08)
-        if not ch.is_npc() and dam > ch.effective_maximum_power_level() * 0.1:
-            dam = int(dam * 0.6)
-    else:
-        dam = int(dam + (dam * 0.005) * ch.aff_abils.intel)
-        if ch.preference == FightPreference.WEAPON:
-            dam = int(dam - dam * 0.25)
-        elif ch.preference == FightPreference.THROWING:
-            dam = int(dam - dam * 0.15)
-
-    return dam
-
-
-# How much a fighter's speed takes off their cooldown, by the speed above which it applies
-_SPEED_WAITS = (
-    (10000000, 9), (5000000, 8), (2500000, 7), (1000000, 6), (500000, 5), (100000, 4), (50000, 3), (25000, 2), (50, 1),
-)  # fmt: skip
-
-_PULSE_CDS = (
-    PULSE_CD1, PULSE_CD2, PULSE_CD3, PULSE_CD4, PULSE_CD5, PULSE_CD6, PULSE_CD7, PULSE_CD8, PULSE_CD9, PULSE_CD10,
-    PULSE_CD11, PULSE_CD12,
-)  # fmt: skip
-
-
-def _cooldown_step(cooldown: int) -> int:
-    """1 to 12, by the cooldown in tens (20 and up; 1 below)."""
-    return max(1, min(12, cooldown // 10)) if cooldown >= 20 else 1
-
-
-def handle_cooldown(g: GameWorld, ch: Character, cooldown: int) -> None:
-    """This handles the length of time between attacks and other actions players AND non-players will have to endure.
-    Allowing for a more balanced and interesting attack cooldown system. - Iovan 2/25/2011"""
-    # Let's clear any cooldown they may accidently have so it doesn't stack. This is only for NPCs as player cooldown
-    # is handled through the stock descriptor_list command interpreter. This also initializes cooldown
-    if not ch.is_npc():
-        if has_flag(ch, PlayerFlag.MULTIHIT):
-            set_flag(ch, PlayerFlag.MULTIHIT, False)
-            return
-
-    if ch.is_npc():
-        ch.cooldown = 0
-
-    ch.reveal_hiding(0)
-    base = cooldown
-
-    # Ok calculating speed.
-    cspd = int(ch.speed())
-
-    wait_calc = 10 - next((cut for above, cut in _SPEED_WAITS if cspd > above), 0)
-
-    base *= 10
-
-    if base >= 100:
-        base = 30
-    elif base >= 70:
-        base = 20
-    elif base >= 30:
-        base = 10
-
-    # Alright now let's determine the cooldown based on the wait and cooldown assigned by the attack which called
-    # handle_cooldown.
-    cooldown *= wait_calc
-    cooldown += base
-    if not ch.is_npc():
-        if cooldown <= 0:  # Can't have this.
-            cooldown = 10
-        ch.wait = _PULSE_CDS[_cooldown_step(cooldown) - 1]
-    else:  # We handle NPCs differently.
-        ch.cooldown = _cooldown_step(cooldown)
-
-
-def handle_parry(g: GameWorld, ch: Character) -> int:
-    """This handles whether parry is turned on"""
-    if axion_dice(g, 0) <= 4:  # Critical failure
-        return 1
-
-    if ch.is_npc():
-        # Non-humanoids are only rarely capable of parrying against weak players. Never against strong players.
-        # Humanoids get progressively better at parry the higher level they are.
-        if not ch.is_humanoid():
-            return rand_number(g, 0, 5)
-        return _smart_mob_roll(g, ch, ((110, 90, 105), (100, 85, 95), (80, 70, 85), (40, 50, 70)))
-
-    if has_flag(ch, PrefFlag.NOPARRY):
-        return -2
-    num = ch.skill(Skill.PARRY)
-    if ch.has_mutation(Mutation.EXTREME_REFLEXES):
-        num += 10
-    return num + _style_bonus(ch)
 
 
 def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: int, first: bool) -> None:
@@ -2995,17 +2272,17 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
         set_flag(ch, PlayerFlag.SPIRAL, False)
         return
     if vict:
-        index = check_def(g, vict)
+        index = evasion(vict)
         prob = skill
         perc = axion_dice(g, 0)
-        index -= handle_speed(g, ch, vict)
+        index -= speed_edge(ch, vict)
         avo = index // 4
-        pry, blk, dge = handle_defense(g, vict)
+        pry, blk, dge = defences(vict)
         if avo > 0 and avo < 70:
             prob -= avo
         elif avo >= 70:
             prob -= 69
-        pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
+        (pry, blk, dge), prob = Defences(pry, blk, dge).placed(vict, prob)
         if not tech_handle_zanzoken(g, ch, vict, "Spiral Comet Blast"):
             ch.pay_points(amount, 0)
             vict.pay_points(0, vict.effective_maximum_power_level() // 200)
@@ -3041,7 +2318,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                         act_target(act_to.notvict),
                     )
                     ch.pay_points(amount, 0)
-                    dmg = damtype(g, ch, AttackKind.BEAM, skill, 0.05)
+                    dmg = attack_damage(ch, AttackKind.BEAM, skill, 0.05)
                     dmg = dmg // 4
                     Hit(ch, vict, dmg, DamageSort.KI).deal()
                     return
@@ -3141,9 +2418,9 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
             Hit(ch, vict, 0, DamageSort.KI).deal()
             return
         if first:
-            dmg = damtype(g, ch, AttackKind.SPIRAL_COMET, skill, 0.5)
+            dmg = attack_damage(ch, AttackKind.SPIRAL_COMET, skill, 0.5)
         else:
-            dmg = damtype(g, ch, AttackKind.SPIRAL_BLAST, skill, 0.01)
+            dmg = attack_damage(ch, AttackKind.SPIRAL_BLAST, skill, 0.01)
         _sw36 = rand_number(g, 1, 5)
         if _sw36 == 1:
             act(
@@ -4555,79 +3832,6 @@ def handle_death_msg(g: GameWorld, ch: Character, vict: Character, type_: int) -
                     vict,
                     act_target(act_to.notvict),
                 )
-
-
-def handle_defender(g: GameWorld, vict: Character, ch: Character) -> bool:
-    """Whether vict's defender steps in to take the attack aimed at them."""
-    result = False
-
-    defender = vict.defender
-    if defender is not None:
-        defnum = int((defender.speed() * 0.01) * rand_number(g, -10, 10))
-        chnum = int((ch.speed() * 0.01) * rand_number(g, -5, 10))
-        if (
-            defender.speed() + defnum > ch.speed() + chnum
-            and defender.in_room == vict.in_room
-            and defender.position > Position.SITTING
-        ):
-            act(
-                g,
-                "@YYou move to and manage to intercept the attack aimed at @y$N@Y!@n",
-                True,
-                defender,
-                None,
-                vict,
-                act_target(act_to.actor),
-            )
-            act(
-                g,
-                "@y$n@Y moves to and manages to intercept the attack aimed at YOU!@n",
-                True,
-                defender,
-                None,
-                vict,
-                act_target(act_to.vict),
-            )
-            act(
-                g,
-                "@y$n@Y moves to and manages to intercept the attack aimed at @y$N@Y!@n",
-                True,
-                defender,
-                None,
-                vict,
-                act_target(act_to.notvict),
-            )
-            result = True
-        elif defender.in_room == vict.in_room and defender.position > Position.SITTING:
-            act(
-                g,
-                "@YYou move to intercept the attack aimed at @y$N@Y, but just not fast enough!@n",
-                True,
-                defender,
-                None,
-                vict,
-                act_target(act_to.actor),
-            )
-            act(
-                g,
-                "@y$n@Y moves to intercept the attack aimed at YOU, but $e wasn't fast enough!@n",
-                True,
-                defender,
-                None,
-                vict,
-                act_target(act_to.vict),
-            )
-            act(
-                g,
-                "@y$n@Y moves to intercept the attack aimed at @y$N@Y, but $e wasn't fast enough!@n",
-                True,
-                defender,
-                None,
-                vict,
-                act_target(act_to.notvict),
-            )
-
-    return result
 
 
 def handle_disarm(g: GameWorld, ch: Character, vict: Character) -> None:

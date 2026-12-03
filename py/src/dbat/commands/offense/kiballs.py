@@ -8,8 +8,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.accuracy import cool_down, critical
+from dbat.combat.damage import attack_damage
+from dbat.combat.defence import defender_intercepts
 from dbat.combat.hit import Hit
-from dbat.combat.kinds import AttackKind, DamageSort, Flight
+from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -36,7 +39,6 @@ from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum
-from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_defender
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_handle_charge, tech_handle_crashdown
 from dbat.util.args import take_arg
@@ -68,7 +70,7 @@ def blessed_hammer_steady(s: ki_shot, prob: int) -> int:
 
 def blessed_hammer_sanctuary(s: ki_shot) -> None:
     if has_flag(nn(s.vict), AffFlag.SANCTUARY):
-        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
 
 
 def blessed_hammer_burn(s: ki_shot) -> None:
@@ -268,7 +270,7 @@ DEATHBALL = ki_attack(
     dodge_dmg=20,
     limb_hurt=170,
     head_mult=4,
-    arm_crit=0,
+    arm_crit=HitSpot.HEAD,
     blockable=False,
     dodge=act_msgs(
         "@C$N@W manages to dodge your deathball, letting it slam into the surroundings!@n",
@@ -492,7 +494,7 @@ class charged_ball:
     skill: Skill
     kind: AttackKind
     vnum: obj_vnum = _NO_BALL  # the ball
-    cooldown: int = 0  # handle_cooldown() when made, if not 0
+    cooldown: int = 0  # cool_down() when made, if not 0
     charge_bonus: bool = False  # the user gains a tenth of their power level as charge
     gather: Callable[[GameWorld, Character], None] | None = None  # before it forms
     fail_to_char: str = ""
@@ -572,7 +574,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
             return
     if not ch.can_kill(vict, None, 3):
         return
-    if handle_defender(g, vict, ch):
+    if defender_intercepts(vict, ch):
         vict = nn(vict.defender)
     prob = ch.skill_for_attempt(b.skill)
     perc = rand_number(g, 1, 115)
@@ -582,7 +584,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
         Hit(ch, vict, 0, DamageSort.KI).deal()
         ch.pay_points(attperc, 0)
         if b.cooldown:
-            handle_cooldown(g, ch, b.cooldown)
+            cool_down(ch, b.cooldown)
         ch.improve_skill(b.skill, 2)
         return
     if b.gather is not None:
@@ -599,7 +601,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     if b.charge_bonus:
         ch.charge = ch.charge + ch.effective_maximum_power_level() // 10
     obj.target = vict
-    obj.kicharge = damtype(g, ch, b.kind, prob, attperc)
+    obj.kicharge = attack_damage(ch, b.kind, prob, attperc)
     obj.kitype = b.skill
     obj.user = ch
     obj.distance = dista
@@ -608,7 +610,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     act(g, b.formed.to_vict, b.formed.hide, ch, None, vict, act_target(act_to.vict))
     act(g, b.formed.to_room, b.formed.hide, ch, None, vict, act_target(act_to.notvict))
     if b.cooldown:
-        handle_cooldown(g, ch, b.cooldown)
+        cool_down(ch, b.cooldown)
     ch.improve_skill(b.skill, 2)
 
 

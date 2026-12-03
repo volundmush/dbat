@@ -12,6 +12,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, speed_edge
+from dbat.combat.damage import attack_damage
+from dbat.combat.defence import Defences, defences, defender_intercepts, evasion
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command
@@ -30,9 +33,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    handle_speed,
-)
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
@@ -41,24 +41,16 @@ from dbat.structs import GameWorld
 from dbat.systems.combat import (
     backstab,
     boom_headshot,
-    calc_critical,
-    check_def,
     club_stamina,
     cut_limb,
     dam_eq_loc,
     damage_weapon,
-    damtype,
     gun_dam,
-    handle_cooldown,
-    handle_defender,
-    handle_defense,
     handle_disarm,
     handle_multihit,
-    roll_accuracy,
-    roll_hitloc,
 )
 from dbat.systems.guild import slot_count
-from dbat.systems.techniques import tech_handle_posmodifier, tech_handle_targeting, tech_handle_zanzoken
+from dbat.systems.techniques import tech_handle_targeting, tech_handle_zanzoken
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
@@ -366,8 +358,8 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             if pays:
                 ch.pay_points(0, s.stcost)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            dmg = damtype(g, vict, AttackKind.COUNTER, s.skill, 0)
-            dmg = int(dmg * calc_critical(g, ch, 1))
+            dmg = attack_damage(vict, AttackKind.COUNTER, s.skill)
+            dmg = int(dmg * critical(ch, HitSpot.ARM))
             Hit(vict, ch, dmg, DamageSort.COUNTER).deal()
             return True
         if blk > axion_dice(g, 10):
@@ -376,7 +368,7 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             if pays:
                 ch.pay_points(0, s.stcost)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            dmg = damtype(g, ch, AttackKind.WEAPON, s.skill, 0) // 4
+            dmg = attack_damage(ch, AttackKind.WEAPON, s.skill) // 4
             Hit(ch, vict, dmg).deal()
             return True
         if dge > axion_dice(g, 10):
@@ -418,7 +410,7 @@ def _spear_skill(s: weapon_shot) -> None:
         s.dmg = int(s.dmg + s.dmg * 0.1)
 
 
-# Where roll_hitloc()'s 1 (the stomach) to 5 (a leg) lands, as a hit spot: quirk: the off hand's arm and leg hits land
+# Where roll_place()'s 1 (the stomach) to 5 (a leg) lands, as a hit spot: quirk: the off hand's arm and leg hits land
 # on the chest, and a soft fist's critical on the body is only the main blow's
 MAIN_SPOTS = (1, 4, 5, 2, 3)
 OFF_SPOTS = (1, 4, 5, 5, 5)
@@ -426,7 +418,7 @@ OFF_SPOTS = (1, 4, 5, 5, 5)
 
 def _aim(s: weapon_shot, roll: int) -> None:
     if s.ch.has_bonus(BonusTrait.SOFT) and (roll == 1 or (s.main and roll == 3)):
-        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 2))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.BODY))
     s.hitspot = (MAIN_SPOTS if s.main else OFF_SPOTS)[roll - 1]
 
 
@@ -439,14 +431,14 @@ def _weapon_lands(s: weapon_shot) -> bool:
         return False
     act_triple(s.g, (s.style.main_hits if s.main else s.style.off_hits)[s.hitspot - 1], s.ch, None, s.vict)
     if s.hitspot in (2, 3):
-        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
     elif s.hitspot == 4:
         if s.style.face_mastery is not None and s.style.face_mastery(s):
-            mult = calc_critical(s.g, s.ch, 0)
+            mult = critical(s.ch, HitSpot.HEAD)
             mult += 1.0
             s.dmg = int(s.dmg * mult)
         else:
-            s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 0))
+            s.dmg = int(s.dmg * critical(s.ch, HitSpot.HEAD))
     Hit(s.ch, s.vict, s.dmg).deal()
     dam_eq_loc(s.g, s.vict, EQ_BY_SPOT[s.hitspot - 1])
     if s.style.after_hit is not None:
@@ -572,25 +564,25 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
             ch.send("You do not have enough zenni. You need 1 zenni per shot.\r\n")
             return
         ch.gold -= 1
-    handle_cooldown(g, ch, 4 if ch.preference != FightPreference.HAND_TO_HAND else 8)
+    cool_down(ch, 4 if ch.preference != FightPreference.HAND_TO_HAND else 8)
     if vict is None:  # fighting someone elsewhere
         ch.send("Error! Please report.\r\n")
         return
     if not ch.can_kill(vict, None, 1 if style.gun else 0):
         return
 
-    index = check_def(g, vict)
-    prob = roll_accuracy(g, ch, skill, False)
+    index = evasion(vict)
+    prob = accuracy(ch, skill, ki=False)
     perc = ch.chance_to_hit()
-    index -= handle_speed(g, ch, vict)
+    index -= speed_edge(ch, vict)
     avo = index // 4
-    pry, blk, dge = handle_defense(g, vict)
+    pry, blk, dge = defences(vict)
     if dualwield == 3:
         pry = int(pry - pry * 0.1)
         blk = int(blk - pry * 0.1)
         dge = int(dge - pry * 0.1)  # pry, This is intentional
     prob -= avo
-    pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
+    (pry, blk, dge), prob = Defences(pry, blk, dge).placed(vict, prob)
     if not tech_handle_zanzoken(g, ch, vict, "attack"):
         if not style.gun:
             ch.pay_points(0, stcost // 3)
@@ -600,11 +592,11 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     s = weapon_shot(g, ch, vict, style, False, skill, _weapon_level(weapon), stcost)
     if _weapon_defended(s, prob, perc, pry, blk, dge):
         return
-    s.dmg = damtype(g, ch, AttackKind.WEAPON, skill, 0)
+    s.dmg = attack_damage(ch, AttackKind.WEAPON, skill)
     _weapon_bonuses(s)
     if style.gun:
         s.dmg = gun_dam(g, ch, s.wlvl)
-    roll = roll_hitloc(g, ch, vict, skill)
+    roll = roll_place(ch, vict, skill)
     s.beforepl = vict.current_power_level()
     _spear_skill(s)
     _aim(s, roll)
@@ -662,7 +654,7 @@ class CmdAttack(Command):
         # quirk: a gun in the off hand alone is free, and does a weapon's damage, not a gun's
         gun = style.gun and in_main
 
-        handle_cooldown(g, ch, 4 if ch.preference != FightPreference.HAND_TO_HAND else 8)
+        cool_down(ch, 4 if ch.preference != FightPreference.HAND_TO_HAND else 8)
         if gun:
             if ch.gold < GUN_COSTS[wlvl]:
                 ch.send(
@@ -689,18 +681,18 @@ class CmdAttack(Command):
                 ch.pay_points(0, stcost)
             return
 
-        if handle_defender(g, vict, ch):
+        if defender_intercepts(vict, ch):
             vict = nn(vict.defender)
-        index = check_def(g, vict)
-        prob = roll_accuracy(g, ch, skill, False)
+        index = evasion(vict)
+        prob = accuracy(ch, skill, ki=False)
         perc = ch.chance_to_hit()
-        index -= handle_speed(g, ch, vict)
+        index -= speed_edge(ch, vict)
         avo = index // 4
-        pry, blk, dge = handle_defense(g, vict)
+        pry, blk, dge = defences(vict)
         prob -= avo
         if has_flag(ch, PlayerFlag.THANDW):
             perc += 15
-        pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
+        (pry, blk, dge), prob = Defences(pry, blk, dge).placed(vict, prob)
         if not tech_handle_zanzoken(g, ch, vict, "attack"):
             if not style.gun:
                 ch.pay_points(0, stcost // 3)
@@ -710,7 +702,7 @@ class CmdAttack(Command):
         s = weapon_shot(g, ch, vict, style, True, skill, wlvl, stcost)
         if _weapon_defended(s, prob, perc, pry, blk, dge):
             return
-        s.dmg = damtype(g, ch, AttackKind.WEAPON, skill, 0)
+        s.dmg = attack_damage(ch, AttackKind.WEAPON, skill)
         _weapon_bonuses(s)
         if has_flag(ch, PlayerFlag.THANDW):
             s.dmg = int(s.dmg + s.dmg * 1.2)
@@ -726,7 +718,7 @@ class CmdAttack(Command):
         _spear_skill(s)
         if gun:
             s.dmg = gun_dam(g, ch, s.wlvl)
-        roll = roll_hitloc(g, ch, vict, skill)
+        roll = roll_place(ch, vict, skill)
         s.beforepl = vict.current_power_level()
         _aim(s, roll)
         if has_flag(ch, PlayerFlag.THANDW) and gun and s.hitspot != 4 and boom_headshot(g, ch):

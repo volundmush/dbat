@@ -9,6 +9,9 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, speed_edge
+from dbat.combat.damage import attack_damage
+from dbat.combat.defence import Defences, defences, defender_intercepts, dodge_roll, evasion
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, GroupAttack, HitSpot, Outcome
 from dbat.commands.base import Command, Name
@@ -46,9 +49,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    handle_speed,
-)
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.objects import obj_get_vnum
@@ -61,19 +61,10 @@ from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.combat import (
-    calc_critical,
-    check_def,
     combine_attacks,
     dam_eq_loc,
-    damtype,
-    handle_cooldown,
-    handle_defender,
-    handle_defense,
-    handle_dodge,
     handle_knockdown,
     handle_spiral,
-    roll_accuracy,
-    roll_hitloc,
 )
 from dbat.systems.fight import die
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
@@ -81,7 +72,6 @@ from dbat.systems.techniques import (
     tech_handle_burn,
     tech_handle_charge,
     tech_handle_crashdown,
-    tech_handle_posmodifier,
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg, take_word
@@ -146,7 +136,7 @@ def headbutt_knockout(s: strike_shot, where: int) -> None:
 
 
 def headbutt_crit(s: strike_shot) -> float:
-    mult = calc_critical(s.g, s.ch, 0)
+    mult = critical(s.ch, HitSpot.HEAD)
     if s.ch.sensei is Sensei.KURZAK and not s.ch.is_npc() and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
         mult += 1
     return mult
@@ -172,7 +162,7 @@ def sunder_strike(s: ki_shot, where: int) -> bool:
     _sw1 = where
     if _sw1 in (1, 3):
         if s.ch.has_bonus(BonusTrait.SOFT):
-            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
+            s.dmg = int(s.dmg * critical(s.ch, HitSpot.BODY))
         if s.tally >= 10:
             Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI, limb_chance=160).deal()
         elif s.tally >= 8:
@@ -182,17 +172,17 @@ def sunder_strike(s: ki_shot, where: int) -> bool:
         dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         return True
     elif _sw1 == 2:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.HEAD))
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.HEAD)
         return True
     elif _sw1 == 4:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI, limb_chance=160).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
     elif _sw1 == 5:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI, limb_chance=160, leg=True).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
@@ -1110,7 +1100,7 @@ class beast_attack:
     name: str = ""  # as the zanzoken messages name it
     stamina_share: int = 0  # it costs a 1/this share of the user's max power level in stamina
     needs_share: int = 0  # and needs a 1/this share to be made
-    cooldown: int = 0  # handle_cooldown()
+    cooldown: int = 0  # cool_down()
     kill_mode: int = 0  # can_kill()'s last argument, at a victim
     accuracy: int = 0  # added to the roll to hit
     blocked: Callable[[int], int] | None = None  # a block's damage, from a slam's
@@ -1122,7 +1112,7 @@ class beast_attack:
     block: act_msgs = _NO_MSGS
     dodge: act_msgs = _NO_MSGS
     miss: act_msgs = _NO_MSGS
-    hits: tuple[act_msgs, ...] = ()  # by where roll_hitloc() says it landed
+    hits: tuple[act_msgs, ...] = ()  # by where roll_place() says it landed
     obj_to_room: str = ""
     on_block: Callable[[GameWorld, Character, Character], None] | None = None  # before a block hurts
     after_hit: Callable[[GameWorld, Character, Character, int], None] | None = None  # after the user pays for a hit
@@ -1135,16 +1125,16 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
     blk = 2
     if not ch.can_kill(vict, None, atk.kill_mode):
         return
-    if handle_defender(g, vict, ch):
+    if defender_intercepts(vict, ch):
         vict = nn(vict.defender)
-    index = check_def(g, vict)
-    prob = roll_accuracy(g, ch, skill, True)
+    index = evasion(vict)
+    prob = accuracy(ch, skill, ki=True)
     perc = ch.chance_to_hit()
-    index -= handle_speed(g, ch, vict)
+    index -= speed_edge(ch, vict)
     avo = index // 4
-    pry, blk, dge = handle_defense(g, vict)
+    pry, blk, dge = defences(vict)
     prob -= avo
-    pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
+    (pry, blk, dge), prob = Defences(pry, blk, dge).placed(vict, prob)
     prob += atk.accuracy
     if not tech_handle_zanzoken(g, ch, vict, atk.name):
         ch.pay_points(0, stcost // 2)
@@ -1161,8 +1151,8 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
                 vict.improve_skill(Skill.PARRY, 0)
                 ch.pay_points(0, stcost // 2)
                 vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-                dmg = damtype(g, vict, AttackKind.COUNTER, skill, 0)
-                dmg = int(dmg * calc_critical(g, ch, 1))
+                dmg = attack_damage(vict, AttackKind.COUNTER, skill)
+                dmg = int(dmg * critical(ch, HitSpot.ARM))
                 Hit(vict, ch, dmg, DamageSort.COUNTER).deal()
                 return
             if blk > axion_dice(g, 10):
@@ -1170,7 +1160,7 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
                 vict.improve_skill(Skill.BLOCK, 0)
                 ch.pay_points(0, stcost // 2)
                 vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-                dmg = nn(atk.blocked)(damtype(g, ch, AttackKind.SLAM, skill, 0))
+                dmg = nn(atk.blocked)(attack_damage(ch, AttackKind.SLAM, skill))
                 if atk.on_block is not None:
                     atk.on_block(g, ch, vict)
                 Hit(ch, vict, dmg).deal()
@@ -1185,16 +1175,16 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
         ch.pay_points(0, stcost // 2)
         Hit(ch, vict, 0).deal()
         return
-    dmg = nn(atk.landed)(damtype(g, ch, AttackKind.HEELDROP, skill, 0))
-    where = roll_hitloc(g, ch, vict, skill)
+    dmg = nn(atk.landed)(attack_damage(ch, AttackKind.HEELDROP, skill))
+    where = roll_place(ch, vict, skill)
     if where >= 1 and where <= 5:
         act_triple(g, atk.hits[where - 1], ch, None, vict)
         if where == 2:
-            dmg = int(dmg * calc_critical(g, ch, 0))
+            dmg = int(dmg * critical(ch, HitSpot.HEAD))
         elif where >= 4:
-            dmg = int(dmg * calc_critical(g, ch, 1))
+            dmg = int(dmg * critical(ch, HitSpot.ARM))
         elif ch.has_bonus(BonusTrait.SOFT):
-            dmg = int(dmg * calc_critical(g, ch, 2))
+            dmg = int(dmg * critical(ch, HitSpot.BODY))
         Hit(ch, vict, dmg, limb_chance=atk.limb_hurt if where >= 4 else 0, leg=atk.hurts_legs and where == 5).deal()
         dam_eq_loc(g, vict, equipment[where - 1])
     ch.pay_points(0, stcost)
@@ -1222,7 +1212,7 @@ def perform_beast(g: GameWorld, ch: Character, argument: str, atk: beast_attack)
             obj := get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
         ) is None:
             return
-    handle_cooldown(g, ch, atk.cooldown)
+    cool_down(ch, atk.cooldown)
     if vict:
         beast_at_victim(g, ch, vict, atk, skill, stcost)
         return
@@ -1499,7 +1489,7 @@ class CmdLight(Command):
             ch.improve_skill(Skill.LIGHT_GRENADE, 0)
             return
         act_triple(g, launch, ch, None, targ)
-        dmg = damtype(g, ch, AttackKind.LIGHT_GRENADE, skill, attperc)
+        dmg = attack_damage(ch, AttackKind.LIGHT_GRENADE, skill, attperc)
         for vict in room_people(g, ch.in_room):
             if vict == ch or has_flag(vict, MobFlag.NOKILL):
                 continue
@@ -1509,11 +1499,11 @@ class CmdLight(Command):
                 continue
             if not area_fair_game(g, ch, vict):
                 continue
-            dge = handle_dodge(g, vict)
+            dge = dodge_roll(vict)
             if area_vanishes(g, ch, vict, EXPLOSION_VANISH):
                 if vict == targ:
                     ch.pay_points(attperc, 0)
-                    handle_cooldown(g, ch, 9)
+                    cool_down(ch, 9)
                     return
                 continue
             if dge > axion_dice(g, int(skill * 0.5)) and vict is targ:
@@ -1522,7 +1512,7 @@ class CmdLight(Command):
                 Hit(ch, vict, 0, DamageSort.KI).deal()
                 vict.improve_skill(Skill.DODGE, 0)
                 ch.pay_points(attperc, 0)
-                handle_cooldown(g, ch, 9)
+                cool_down(ch, 9)
                 return
             if dge > axion_dice(g, int(skill * 0.5)) and vict is not targ:
                 act_triple(g, EXPLOSION_ESCAPE, ch, None, vict)
@@ -1538,7 +1528,7 @@ class CmdLight(Command):
                 Hit(ch, vict, int(dmg * 0.5), DamageSort.KI).deal()
         ch.pay_points(attperc, 0)
         ch.improve_skill(Skill.LIGHT_GRENADE, 0)
-        handle_cooldown(g, ch, 9)
+        cool_down(ch, 9)
 
 
 class CmdEnergize(Command):
@@ -1936,7 +1926,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
     penalty = 0
     chance = axion_dice(g, 0) + axion_dice(g, 0)
     multithrow = True
-    handle_cooldown(g, ch, 5)
+    cool_down(ch, 5)
     ch.improve_skill(Skill.THROW, 0)
 
     damage = int(
@@ -2041,7 +2031,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
             act(g, "@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
-        damage = int(damage * calc_critical(g, ch, 0))
+        damage = int(damage * critical(ch, HitSpot.HEAD))
     if has_flag(obj, ExtraFlag.HOT) and vict.race is not Race.DEMON and not vict.has_bonus(BonusTrait.FIREPROOF):
         act_triple(g, THROWN_BURNS, ch, None, vict)
         set_flag(vict, AffFlag.BURNED, True)
@@ -2114,10 +2104,10 @@ def throw_character(g: GameWorld, ch: Character, tch: Character, vict: Character
     if not grab:
         act_triple(g, THROW_SLIPS, ch, None, tch)
         Hit(ch, tch, 0).deal()
-        handle_cooldown(g, ch, 5)
+        cool_down(ch, 5)
         ch.lose_stamina(ch.effective_maximum_power_level() // 200 + tch.pc_weight(), 0)
         return
-    handle_cooldown(g, ch, 5)
+    cool_down(ch, 5)
     ch.improve_skill(Skill.THROW, 0)
     damage = (tch.pc_weight() * ch.aff_abils.str) * (ch.aff_abils.cha // 3) + ch.effective_maximum_power_level() // 100
     damage += room_get_gravity(g, ch.in_room) * (room_get_gravity(g, ch.in_room) // 2)
@@ -2175,7 +2165,7 @@ class CmdThrow(Command):
             vict = foe
         if vict.current_power_level() <= 1 or not ch.can_kill(vict, None, 1):
             return
-        if handle_defender(g, vict, ch):
+        if defender_intercepts(vict, ch):
             vict = nn(vict.defender)
 
         if obj is not None:
@@ -2417,7 +2407,7 @@ class CmdSpiral(Command):
             return
         if not ch.can_kill(vict, None, 3):
             return
-        if handle_defender(g, vict, ch):
+        if defender_intercepts(vict, ch):
             vict = nn(vict.defender)
 
         set_flag(ch, PlayerFlag.SPIRAL, True)
@@ -2441,4 +2431,4 @@ class CmdSpiral(Command):
             act_target(act_to.room),
         )
         handle_spiral(g, ch, vict, skill, True)
-        handle_cooldown(g, ch, 8)
+        cool_down(ch, 8)

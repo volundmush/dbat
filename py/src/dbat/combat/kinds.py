@@ -13,9 +13,9 @@ __all__ = ["AttackKind", "DamageSort", "Flight", "GroupAttack", "HitSpot", "Outc
 
 
 class AttackKind(GameEnum):
-    """What an attack is, to damtype() and to whoever made it last (Character.lastattack). A member is `NAME = id,
-    label` and, for one of hand to hand, its range: the base, and what a power level is divided by for its low end and
-    its high; or, for one of ki, what it adds per level of the attacker.
+    """What an attack is, to attack_damage() and to whoever made it last (Character.lastattack). A member is `NAME =
+    id, label` and, for one of hand to hand, its range: the base, and what a power level is divided by for its low end
+    and its high; or, for one of ki, what it adds per level of the attacker.
 
     Some stand for two attacks: BEAM is the shogekiha too, BALEFIRE the scatter shot, BIG_BANG the malice breaker, and
     KOUSENGAN the blessed hammer."""

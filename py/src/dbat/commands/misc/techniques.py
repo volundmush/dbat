@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 
+from dbat.combat.accuracy import cool_down
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command, Name
@@ -65,7 +66,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.combat import handle_cooldown
 from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
@@ -289,7 +289,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
     die(g, vict, ch)
     set_flag(ch, AffFlag.LIQUEFIED, True)
     ch.wait = PULSE_3SEC
-    handle_cooldown(g, ch, 9)
+    cool_down(ch, 9)
 
 
 # How much ki each size of ash cloud takes, and how long it hangs: (intel_mult, ki_share, timer, thickness, aftershock)

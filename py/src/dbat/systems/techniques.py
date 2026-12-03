@@ -36,7 +36,6 @@ __all__ = [
     "tech_handle_charge",
     "tech_handle_crashdown",
     "tech_handle_fireshield",
-    "tech_handle_posmodifier",
     "tech_handle_targeting",
     "tech_handle_zanzoken",
     "tech_impact_scenery",
@@ -113,22 +112,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
         set_flag(vict, AffFlag.ZANZOKEN, False)
         set_flag(ch, AffFlag.ZANZOKEN, False)
     return True
-
-
-def tech_handle_posmodifier(vict: Character, pry: int, blk: int, dge: int, prob: int) -> tuple[int, int, int, int]:
-    """The defenses and the attack's chance, as vict's position changes them: (pry, blk, dge, prob). Sleeping falls
-    through to resting, and resting to sitting."""
-    pos = vict.position
-    if pos == Position.SLEEPING:
-        pry = blk = dge = 0
-        prob += 50
-    if pos in (Position.SLEEPING, Position.RESTING):
-        pry, blk, dge = pry // 4, blk // 4, dge // 4
-        prob += 25
-    if pos in (Position.SLEEPING, Position.RESTING, Position.SITTING):
-        pry, blk, dge = pry // 2, blk // 2, dge // 2
-        prob += 10
-    return pry, blk, dge, prob
 
 
 def tech_handle_charge(g: GameWorld, ch: Character, arg: str, minimum: float, attperc: float) -> tuple[bool, float]:

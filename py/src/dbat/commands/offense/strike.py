@@ -11,6 +11,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, speed_edge
+from dbat.combat.damage import attack_damage
+from dbat.combat.defence import Defences, defences, defender_intercepts, evasion
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command
@@ -23,29 +26,17 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    handle_speed,
-)
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.combat import (
-    calc_critical,
-    check_def,
     dam_eq_loc,
-    damtype,
-    handle_cooldown,
-    handle_defender,
-    handle_defense,
     handle_multihit,
-    roll_accuracy,
-    roll_hitloc,
 )
 from dbat.systems.techniques import (
     tech_handle_fireshield,
-    tech_handle_posmodifier,
     tech_handle_targeting,
     tech_handle_zanzoken,
 )
@@ -98,14 +89,14 @@ class strike_attack:
     skill: Skill
     kind: AttackKind
     name: str = ""  # as the zanzoken messages name it
-    cooldown: int = 0  # handle_cooldown()
+    cooldown: int = 0  # cool_down()
     stamina_share: int = 0  # the user needs a 1/this share of their max power level in stamina
     improve_mode: int = 0  # improve_skill()'s last argument for the user
     needs: strike_needs = strike_needs.hands  # what of the user it needs whole
     not_while_singing: bool = False  # refused while playing a song
     skill_before_grav: bool = False  # quirk: the skill is checked before gravity, rather than after
     keeps_combo: bool = False  # quirk: a zanzoken doesn't end the user's combo
-    parry_crit: int = 1  # calc_critical()'s argument for a counterblow
+    parry_crit: HitSpot = HitSpot.ARM  # where a counterblow counts as landing
     block_kind: AttackKind | None = None  # what it counts as when blocked, if not kind
     avoid_die: int = 0  # blocking and dodging it are rolled against rand_number(1, this), if not axion_dice(10)
     limb_hurt: int = 0  # a Hit's limb_chance, on an arm or a leg
@@ -119,23 +110,23 @@ class strike_attack:
     dodge: act_msgs = _NO_MSGS
     miss: act_msgs = _NO_MSGS  # when the victim could have avoided it
     miss_spent: act_msgs = _NO_MSGS  # when the victim had no stamina left to avoid it
-    hits: tuple[act_msgs, ...] = field(default=())  # by where roll_hitloc() says it landed (5)
+    hits: tuple[act_msgs, ...] = field(default=())  # by where roll_place() says it landed (5)
     spots: tuple[HitSpot, ...] = ()  # what each of those is; none for body, head, body, arm, leg
     obj_to_char: str = ""
     obj_to_room: str = ""
     obj_hide: bool = False  # act()'s hide_invisible for those two
 
     # each may be None
-    cooldown_for: Callable[[strike_shot], int] | None = None  # handle_cooldown()'s argument, if not cooldown
+    cooldown_for: Callable[[strike_shot], int] | None = None  # cool_down()'s argument, if not cooldown
     defend: Callable[[strike_shot], tuple[int, int, int]] | None = (
-        None  # the victim's (pry, blk, dge), if not handle_defense()'s
+        None  # the victim's (pry, blk, dge), if not defences()'s
     )
     bonus_damage: Callable[[strike_shot], None] | None = (
         None  # after a hit's damage is rolled, before where it lands is
     )
     on_spot: Callable[[strike_shot, int], None] | None = None  # after a hit's messages, before its damage is rolled
     head_crit: Callable[[strike_shot], float] | None = (
-        None  # what a hit on the head multiplies its damage by, if not calc_critical()'s
+        None  # what a hit on the head multiplies its damage by, if not critical()'s
     )
     before_damage: Callable[[strike_shot, int], None] | None = (
         None  # after a hit's damage is rolled, before it is dealt
@@ -184,10 +175,10 @@ def _land(s: strike_shot) -> None:
     atk = s.attack
     vict = nn(s.vict)
 
-    s.dmg = damtype(g, s.ch, atk.kind, s.skill, 0)
+    s.dmg = attack_damage(s.ch, atk.kind, s.skill)
     if atk.bonus_damage is not None:
         atk.bonus_damage(s)
-    where = roll_hitloc(g, s.ch, vict, s.skill)
+    where = roll_place(s.ch, vict, s.skill)
     if where < 1 or where > 5:
         return
     act_triple(g, atk.hits[where - 1], s.ch, None, vict)
@@ -197,14 +188,14 @@ def _land(s: strike_shot) -> None:
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot is HitSpot.BODY:
         if s.ch.has_bonus(BonusTrait.SOFT):
-            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
+            s.dmg = int(s.dmg * critical(s.ch, HitSpot.BODY))
     elif spot is HitSpot.HEAD:
-        s.dmg = int(s.dmg * (atk.head_crit(s) if atk.head_crit is not None else calc_critical(g, s.ch, 0)))
+        s.dmg = int(s.dmg * (atk.head_crit(s) if atk.head_crit is not None else critical(s.ch, HitSpot.HEAD)))
     elif spot is HitSpot.ARM:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         limb_chance = atk.limb_hurt
     else:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         limb_chance = atk.limb_hurt
     if atk.before_damage is not None:
         atk.before_damage(s, where)
@@ -222,19 +213,19 @@ def _at_victim(s: strike_shot) -> None:
     if not s.ch.can_kill(s.vict, None, 0):
         return
     vict = nn(s.vict)
-    if handle_defender(g, vict, s.ch):
+    if defender_intercepts(vict, s.ch):
         s.vict = vict = nn(vict.defender)
     s.ch.improve_skill(atk.skill, atk.improve_mode)
-    index = check_def(g, vict)  # the victim's parry, block and dodge
-    prob = roll_accuracy(g, s.ch, s.skill, False)
+    index = evasion(vict)  # the victim's parry, block and dodge
+    prob = accuracy(s.ch, s.skill, ki=False)
     perc = s.ch.chance_to_hit()
     if s.ch.sensei is Sensei.KABITO and not s.ch.is_npc() and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
         perc = int(perc - perc * 0.2)
-    index -= handle_speed(g, s.ch, vict)
+    index -= speed_edge(s.ch, vict)
     avo = index // 4
-    pry, blk, dge = atk.defend(s) if atk.defend is not None else handle_defense(g, vict)
+    pry, blk, dge = atk.defend(s) if atk.defend is not None else defences(vict)
     prob -= avo
-    pry, blk, dge, prob = tech_handle_posmodifier(vict, pry, blk, dge, prob)
+    (pry, blk, dge), prob = Defences(pry, blk, dge).placed(vict, prob)
 
     if not tech_handle_zanzoken(g, s.ch, vict, atk.name):
         if not atk.keeps_combo:
@@ -259,8 +250,8 @@ def _at_victim(s: strike_shot) -> None:
             vict.improve_skill(Skill.PARRY, 0)
             _pay(s, s.stcost // 2)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            s.dmg = damtype(g, vict, AttackKind.COUNTER, s.skill, 0)
-            s.dmg = int(s.dmg * calc_critical(g, s.ch, atk.parry_crit))
+            s.dmg = attack_damage(vict, AttackKind.COUNTER, s.skill)
+            s.dmg = int(s.dmg * critical(s.ch, atk.parry_crit))
             Hit(vict, s.ch, s.dmg, DamageSort.COUNTER).deal()  # the counterblow
             return
         if avoids(blk):
@@ -268,7 +259,7 @@ def _at_victim(s: strike_shot) -> None:
             vict.improve_skill(Skill.BLOCK, 0)
             _pay(s, s.stcost // 2)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            s.dmg = damtype(g, s.ch, atk.block_kind if atk.block_kind is not None else atk.kind, s.skill, 0) // 4
+            s.dmg = attack_damage(s.ch, atk.block_kind if atk.block_kind is not None else atk.kind, s.skill) // 4
             Hit(s.ch, vict, s.dmg).deal()
             return
         if avoids(dge):
@@ -336,7 +327,7 @@ def perform_strike(g: GameWorld, ch: Character, argument: str, attack: strike_at
     found, s.vict, s.obj = tech_handle_targeting(g, ch, arg)
     if not found:
         return
-    handle_cooldown(g, ch, attack.cooldown_for(s) if attack.cooldown_for is not None else attack.cooldown)
+    cool_down(ch, attack.cooldown_for(s) if attack.cooldown_for is not None else attack.cooldown)
     if s.vict is not None:
         _at_victim(s)
     elif s.obj is not None:

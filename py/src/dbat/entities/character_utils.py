@@ -56,7 +56,6 @@ __all__ = [
     "clampHealth",
     "dec_share",
     "find_zone",
-    "handle_speed",
     "inc_share",
     "min1",
     "mob_proto_of",
@@ -334,26 +333,6 @@ GRAV_THRESHOLDS = {
 
 
 CHARGE_NEEDED = (49, 44, 39, 34, 29, 24, 19, 14, 9, 4)
-
-
-def handle_speed(g: GameWorld, ch: Character | None, vict: Character | None) -> int:
-    if ch is None or vict is None:  # Ruh roh
-        return 0
-
-    mine, theirs = ch.speed(), vict.speed()
-    if mine > theirs * 4:
-        return 15
-    if mine > theirs * 2:
-        return 10
-    if mine > theirs:
-        return 5
-    if mine * 4 < theirs:
-        return -15
-    if mine * 2 < theirs:
-        return -10
-    if mine < theirs:
-        return -5
-    return 0
 
 
 # What each strike costs in stamina, as a 1/this share of the max PL

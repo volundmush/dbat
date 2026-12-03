@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.combat.accuracy import critical
+from dbat.combat.damage import attack_damage
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
 from dbat.commands.base import Name
@@ -27,7 +29,7 @@ from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
-from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype
+from dbat.systems.combat import check_ruby, dam_eq_loc
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
@@ -198,25 +200,25 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     _sw1 = where
     if _sw1 == 1:
         if s.ch.has_bonus(BonusTrait.SOFT):
-            s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
+            s.dmg = int(s.dmg * critical(s.ch, HitSpot.BODY))
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         cut_tail(s, TWIN_SLASH_TAIL)
         return True
     elif _sw1 == 2:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.HEAD))
         cleave(s, TWIN_SLASH_HEAD)
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.HEAD))
         dam_eq_loc(g, nn(s.vict), HitSpot.HEAD)
         return True
     elif _sw1 == 4:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         sever(s, TWIN_SLASH_ARMS, 2, 1, sever_odds)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw1 == 5:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         sever(s, TWIN_SLASH_LEGS, 4, 3, sever_odds)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
@@ -254,7 +256,7 @@ def phoenix_slash_settle(s: ki_shot, how: Outcome) -> None:
 def phoenix_slash_at_object(s: ki_shot) -> bool:
     if obj_get_vnum(s.g, s.obj) != obj_vnum(79):
         return False
-    s.dmg = damtype(s.g, s.ch, s.attack.kind, s.skill, s.attperc)
+    s.dmg = attack_damage(s.ch, s.attack.kind, s.skill, s.attperc)
     s.dmg = s.dmg // 10
     s.dmg *= 3
     act(s.g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
@@ -366,18 +368,18 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
         dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         return True
     elif _sw2 == 2:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.HEAD))
         cleave(s, KIENZAN_HEAD)
         dam_eq_loc(g, nn(s.vict), HitSpot.HEAD)
         return True
     elif _sw2 == 4:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         sever(s, KIENZAN_ARMS, 2, 1)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw2 == 5:
-        s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
         sever(s, KIENZAN_LEGS, 4, 3)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)

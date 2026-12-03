@@ -4,8 +4,10 @@
 
 from __future__ import annotations
 
+from dbat.combat.accuracy import critical
+from dbat.combat.damage import attack_damage
 from dbat.combat.hit import Hit
-from dbat.combat.kinds import AttackKind, Outcome
+from dbat.combat.kinds import AttackKind, HitSpot, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_shot
 from dbat.consts import (
@@ -22,7 +24,7 @@ from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
-from dbat.systems.combat import calc_critical, check_ruby, damtype
+from dbat.systems.combat import check_ruby
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -70,7 +72,7 @@ def honoo_finish(s: ki_shot, how: Outcome) -> None:
 
 def honoo_at_object(s: ki_shot) -> bool:
     g = s.g
-    s.dmg = damtype(g, s.ch, AttackKind.HONOO, s.skill, s.attperc) // 10
+    s.dmg = attack_damage(s.ch, AttackKind.HONOO, s.skill, s.attperc) // 10
     if obj_get_vnum(g, s.obj) == obj_vnum(79):
         s.dmg *= 3
     act(g, s.attack.obj_to_char, False, s.ch, s.obj, None, act_target(act_to.actor))
@@ -101,7 +103,7 @@ def sure_shot(s: ki_shot, prob: int) -> int:
 
 def kousengan_sanctuary(s: ki_shot) -> None:
     if has_flag(nn(s.vict), AffFlag.SANCTUARY):
-        s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 1))
+        s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
 
 
 def kousengan_burn(s: ki_shot) -> None:
