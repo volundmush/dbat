@@ -617,8 +617,8 @@ class object_editor(olc_session):
         elif a == _APPLY:
             self.apply_answer(g, d, n)
         elif a == _APPLY_MOD:
-            apply = obj.affected[self.slot]
-            apply.modifier = n
+            obj.set_affect(self.slot, obj.affect_at(self.slot).location, n)
+            apply = obj.affect_at(self.slot)
             if apply.location in (Apply.FEAT, Apply.SKILL):
                 write_to_output(
                     g,
@@ -638,7 +638,7 @@ class object_editor(olc_session):
         elif a == _PROMPT_SPELLBOOK:
             if n == 0:
                 self.done(g, d)
-            elif n < 0 or n > SPELLBOOK_SIZE:  # a slot in sbinfo[]
+            elif n < 0 or n > SPELLBOOK_SIZE:  # a place in the spellbook
                 self.prompt_spellbook_menu(g, d)
             else:
                 self.slot = n - 1
@@ -868,7 +868,7 @@ class object_editor(olc_session):
     def prompt_apply_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
         for counter in range(MAX_OBJ_AFFECT):
-            apply = self.obj.affected[counter]
+            apply = self.obj.affect_at(counter)
             if not apply.modifier:
                 write_to_output(g, d, str_format(" @g{:d}@n) None.\r\n", counter + 1))
                 continue
@@ -893,51 +893,52 @@ class object_editor(olc_session):
         self.asking = _APPLY
 
     def apply_answer(self, g: GameWorld, d: descriptor_data, n: int) -> None:
-        applies = self.obj.affected
+        obj = self.obj
         apply = Apply.by_id(n)
         if apply is Apply.NONE:
-            applies[self.slot].location = apply
-            applies[self.slot].modifier = 0
+            obj.set_affect(self.slot, apply, 0)
             self.prompt_apply_menu(g, d)
         elif apply is None:
             self.apply_list(g, d)
         else:
             # deny builders another of an apply already there
-            if nn(d.character).admlevel < AdminLevel.GREATER_GOD and any(a.location is apply for a in applies):
+            if nn(d.character).admlevel < AdminLevel.GREATER_GOD and any(a.location is apply for a in obj.affected):
                 write_to_output(g, d, "Object already has that apply.")
                 return
-            applies[self.slot].location = apply
+            obj.set_affect(self.slot, apply, obj.affect_at(self.slot).modifier)
             write_to_output(g, d, "Modifier : ")
             self.asking = _APPLY_MOD
 
     def apply_spec_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
-        apply = self.obj.affected[self.slot]
+        apply = self.obj.affect_at(self.slot)
+        specific = apply.specific
         if line[:1].isdigit():
-            apply.specific = affect_checked_specific(apply.location, parse_int(line))
+            specific = affect_checked_specific(apply.location, parse_int(line))
         elif apply.location == Apply.SKILL:
             skill = Skill.find(line)
             if skill is not None:
-                apply.specific = skill.id  # (an apply's specific is a number: a skill's, or a feat's)
+                specific = skill.id  # (an apply's specific is a number: a skill's, or a feat's)
         elif apply.location == Apply.FEAT:
             feat = find_feat_num(g, line)
             if feat > -1:
-                apply.specific = feat
+                specific = feat
         else:
-            apply.specific = 0
+            specific = 0
+        self.obj.set_affect(self.slot, apply.location, apply.modifier, specific)
         self.prompt_apply_menu(g, d)
 
     # ---- the spellbook ----
 
     def prompt_spellbook_menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
-        book = self.obj.spellbook()
         for counter in range(SPELLBOOK_SIZE):
+            spell = self.obj.spell_at(counter).spellname
             end = "\r\n" if not (counter + 1) % 3 else ""
-            if book is not None and book[counter].spellname != 0 and book[counter].spellname < MAX_SPELLS:
+            if spell != 0 and spell < MAX_SPELLS:
                 write_to_output(
                     g,
                     d,
-                    str_format(" @g{:>3d}@n) {:<20.20} {}", counter + 1, label_of(book[counter].spellname), end),
+                    str_format(" @g{:>3d}@n) {:<20.20} {}", counter + 1, label_of(spell), end),
                 )
             else:
                 write_to_output(g, d, str_format(" @g{:>3d}@n) None.{}", counter + 1, end))
@@ -966,30 +967,18 @@ class object_editor(olc_session):
 
     def spellbook_answer(self, g: GameWorld, d: descriptor_data, n: int) -> None:
         if n == 0:
-            book = self.obj.spellbook()
-            if book is not None:
-                book[self.slot].spellname = 0
-                book[self.slot].pages = 0
-            else:
-                self.obj.make_spellbook()
+            self.obj.set_spell(self.slot, 0, 0)
             self.prompt_spellbook_menu(g, d)
             return
         if n < 0 or n >= SKILL_TABLE_SIZE:
             self.spell_list(g, d)
             return
         # deny builders another of a spell already there (quirk: by their level, not their admin level)
-        book = self.obj.spellbook()
-        if (
-            nn(d.character).total_level() < AdminLevel.IMPLEMENTOR
-            and book is not None
-            and any(s.spellname == n for s in book)
-        ):
+        if nn(d.character).total_level() < AdminLevel.IMPLEMENTOR and any(s.spellname == n for s in self.obj.spellbook):
             write_to_output(g, d, "Object already has that spell.")
             return
-        book = self.obj.make_spellbook()
-        book[self.slot].spellname = n
         spell = Spell.by_id(n)  # (a skill's or an unfilled number's level was 0)
-        book[self.slot].pages = max(1, (spell.spell_level if spell is not None else 0) * 2)
+        self.obj.set_spell(self.slot, n, max(1, (spell.spell_level if spell is not None else 0) * 2))
         self.prompt_spellbook_menu(g, d)
 
     def help_context(self, d: descriptor_data) -> ContextHelp | None:

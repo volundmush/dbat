@@ -14,7 +14,6 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.objects import CmdWear
 from dbat.consts import (
-    MAX_OBJ_AFFECT,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_5SEC,
@@ -96,12 +95,9 @@ def _boost_obj(g: GameWorld, obj: Object, ch: Character) -> None:
 
     boost = min(level, 100) // 10 * 10
     obj.level = boost
-    obj.affected[0].location = Apply.ARMOR
-    obj.affected[0].modifier += boost * level
-    obj.affected[1].location = (  # pants
-        Apply.STRENGTH if obj_get_vnum(g, obj) == obj_vnum(91) else Apply.INTELLIGENCE
-    )
-    obj.affected[1].modifier = boost // 20
+    obj.set_affect(0, Apply.ARMOR, obj.affect_at(0).modifier + boost * level)
+    pants = obj_get_vnum(g, obj) == obj_vnum(91)
+    obj.set_affect(1, Apply.STRENGTH if pants else Apply.INTELLIGENCE, boost // 20)
 
 
 # What concentration takes off the ki a creation costs: the first row the skill reaches.
@@ -1026,8 +1022,7 @@ def _token_slots(obj: Object) -> str:
 def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
     """The bonuses obj gives, as appraise lists them after "Bonuses:" """
     found = False
-    for i in range(MAX_OBJ_AFFECT):
-        aff = obj.affected[i]
+    for aff in obj.affected:
         if not aff.modifier:
             continue
         percent = aff.location in (Apply.REGENERATION, Apply.AUTO_TRAIN, Apply.LIFEFORCE)

@@ -9,7 +9,6 @@ from __future__ import annotations
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
     MAX_SPELLS,
-    SPELLBOOK_SIZE,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
     VAL_CORPSE_HEAD,
@@ -143,14 +142,11 @@ _weapon_disp = ("Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
 def display_spells(g: GameWorld, ch: Character, obj: Object) -> None:
     ch.send("The spellbook contains the following spells:\r\n")
     ch.send("@c---@wSpell Name@c------------------------------------@w# of pages@c-----@n\r\n")
-    sb = obj.spellbook()
-    if not sb:
-        return
-    for i in range(SPELLBOOK_SIZE):
-        if sb[i].spellname != 0:
-            if sb[i].spellname > MAX_SPELLS:
+    for spell in obj.spellbook:
+        if spell.spellname != 0:
+            if spell.spellname > MAX_SPELLS:
                 continue
-            ch.send("@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(sb[i].spellname), sb[i].pages)
+            ch.send("@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(spell.spellname), spell.pages)
 
 
 def display_scroll(g: GameWorld, ch: Character, obj: Object) -> None:

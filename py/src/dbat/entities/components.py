@@ -20,7 +20,6 @@ from collections.abc import Iterator
 from typing import TYPE_CHECKING, ClassVar, Protocol
 
 from dbat.consts import (
-    MAX_OBJ_AFFECT,
     VAL_ARMOR_APPLYAC,
     VAL_CONTAINER_CAPACITY,
     VAL_HATCH_DEST,
@@ -588,9 +587,7 @@ class Equipment:
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) + 1)
         else:
             mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when equipping char {}.", ch.display_name())
-        for j in range(MAX_OBJ_AFFECT):
-            a = obj.affected[j]
-            ch.modify_object_affect(a.location, a.modifier, a.specific, obj.bitvector, True)
+        ch.modify_object_affects(obj, True)
         ch.affect_total()
 
     def unequip(self, pos: WearSlot) -> Object:
@@ -612,9 +609,7 @@ class Equipment:
         else:
             mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {}.", ch.display_name())
         ch.worn.pop(pos, None)
-        for j in range(MAX_OBJ_AFFECT):
-            a = obj.affected[j]
-            ch.modify_object_affect(a.location, a.modifier, a.specific, obj.bitvector, False)
+        ch.modify_object_affects(obj, False)
         ch.affect_total()
         return obj
 

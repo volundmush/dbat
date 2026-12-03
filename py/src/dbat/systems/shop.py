@@ -8,7 +8,6 @@ from __future__ import annotations
 from dbat.commands.base import Match
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    MAX_OBJ_AFFECT,
     MAX_OUTSIDE_BANK,
     MIN_OUTSIDE_BANK,
     MSG_CLOSED_FOR_DAY,
@@ -321,8 +320,9 @@ def _same_obj(obj1: ObjectTemplate | None, obj2: ObjectTemplate | None) -> bool:
     if ef1 != ef2:
         return False
     return all(
-        a.location == b.location and a.modifier == b.modifier
-        for a, b in zip(obj1.affected[:MAX_OBJ_AFFECT], obj2.affected[:MAX_OBJ_AFFECT], strict=True)
+        a.location is b.location and a.modifier == b.modifier
+        for i in range(max(len(obj1.affected), len(obj2.affected)))
+        for a, b in ((obj1.affect_at(i), obj2.affect_at(i)),)
     )
 
 
@@ -530,7 +530,7 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
             )
     ch.send("@GItem Bonuses@W:@w")
     found = 0
-    for aff in obj.affected[:MAX_OBJ_AFFECT]:
+    for aff in obj.affected:
         if aff.modifier:
             ch.send("{} {:+d} to {}", "," if found else "", aff.modifier, aff.location.label)
             found += 1

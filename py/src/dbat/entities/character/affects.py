@@ -9,11 +9,10 @@ from __future__ import annotations
 from dbat.consts import Apply, BonusTrait
 lazy from dbat.consts import (
     FLAG_BITS,
-    MAX_OBJ_AFFECT,
     SECS_PER_MUD_YEAR,
     AffFlag,
 )
-lazy from dbat.entities import Character, MobTemplate
+lazy from dbat.entities import Character, MobTemplate, Object
 lazy from dbat.entities.flags import set_flag
 lazy from dbat.races import Race
 lazy from dbat.skills import Ability, Skill
@@ -111,14 +110,16 @@ class Affects:
             mod = -mod
         self._apply_modifier(loc, mod, spec)
 
-    def modify_object_affect(self: Character, loc: Apply, mod: int, spec: int, bitv: AffFlag, add: bool) -> None:
-        """An object's affect: every bit the object sets, those past the affects too, as the file had them."""
-        for n in range(FLAG_BITS):
-            if bitv.has_bit(n) and (n != AffFlag.INFRAVISION.bit or self.race is not Race.ANDROID):
-                self.affected_by = self.affected_by.with_bit(n, add)
-        if not add:
-            mod = -mod
-        self._apply_modifier(loc, mod, spec)
+    def modify_object_affects(self: Character, obj: Object, add: bool) -> None:
+        """An object's affects, and every bit it sets (whether or not it has affects), those past the family's too, as
+        the file had them."""
+        bits = obj.bitvector
+        if bits:
+            for n in range(FLAG_BITS):
+                if bits.has_bit(n) and (n != AffFlag.INFRAVISION.bit or self.race is not Race.ANDROID):
+                    self.affected_by = self.affected_by.with_bit(n, add)
+        for af in obj.affected:
+            self._apply_modifier(af.location, af.modifier if add else -af.modifier, af.specific)
 
     def _apply_modifier(self: Character, loc: Apply, mod: int, spec: int) -> None:
         a = self.aff_abils
@@ -177,9 +178,7 @@ class Affects:
 
     def _equipment_affects(self: Character, add: bool) -> None:
         for obj in self.equipment:
-            for j in range(MAX_OBJ_AFFECT):
-                af = obj.affected[j]
-                self.modify_object_affect(af.location, af.modifier, af.specific, obj.bitvector, add)
+            self.modify_object_affects(obj, add)
 
     def assign_affect(
         self: Character,

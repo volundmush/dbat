@@ -8,12 +8,10 @@ from typing import TextIO
 
 from dbat.consts import (
     MAX_GUESTS,
-    MAX_OBJ_AFFECT,
     NUM_CLASSES,
     NUM_OBJ_VAL_POSITIONS,
     SAVING_WILL,
     SKILL_LANG_COMMON,
-    SPELLBOOK_SIZE,
     Apply,
     Direction,
     WearSlot,
@@ -232,13 +230,12 @@ def objects(g: GameWorld, out: TextIO) -> None:
             )
         )
         out.write(f"  extra {bits(o.extra_flags)} wear {bits(o.wear_flags)} affects {bits(o.bitvector)}\n")  # pyright: ignore[reportArgumentType]
-        for af in o.affected[:MAX_OBJ_AFFECT]:
+        for af in o.affected:
             if af.location is not Apply.NONE or af.modifier:
                 out.write(f"  apply {af.location.id:d} {af.modifier:d} {af.specific:d}\n")
-        if o.sbinfo is not None:
-            for i, spell in enumerate(o.sbinfo[:SPELLBOOK_SIZE]):
-                if spell.spellname:
-                    out.write(f"  spell {i:d} {spell.spellname:d} {spell.pages:d}\n")
+        for i, spell in enumerate(o.spellbook):
+            if spell.spellname:
+                out.write(f"  spell {i:d} {spell.spellname:d} {spell.pages:d}\n")
         ex_descs(o.ex_description, out)
         scripts(o.proto_script, out)
 

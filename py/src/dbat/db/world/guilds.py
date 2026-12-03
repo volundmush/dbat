@@ -23,7 +23,6 @@ from dbat.consts import (
     FLAG_WORDS,
     GLD_PREFIX,
     NUM_FEATS_DEFINED,
-    SKILL_TABLE_SIZE,
     AdminLevel,
     LogLevel,
     SaveKind,
@@ -36,6 +35,7 @@ from dbat.io.reader import fields, scan_float, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
 from dbat.olc.genzon import create_world_index
+from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit
@@ -78,13 +78,14 @@ def _read_teachings(reader: text_reader, guild: Guild, vnum: guild_vnum) -> None
         if t[0] <= -1:
             return
         if count == 1 or (count == 2 and t[1] == 1):
-            if t[0] < SKILL_TABLE_SIZE:
-                guild.skills[t[0]] = True
-            else:
+            skill = Skill.by_id(t[0])
+            if skill is not None:
+                guild.set_teaches(skill, True)
+            else:  # (not kept)
                 mud_log("SYSERR: Guild #{:d} teaches impossible skill {:d}", vnum, t[0])
         elif count == 2 and t[1] == 2:
             if t[0] < NUM_FEATS_DEFINED:
-                guild.feats[t[0]] = True
+                guild.set_teaches_feat(t[0], True)
             else:
                 mud_log("SYSERR: Guild #{:d} teaches impossible feat {:d}", vnum, t[0])
         elif count == 2:
@@ -179,12 +180,11 @@ def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
         if guild is None:
             continue
         out.write(f"#{vnum.value:d}~\n")
-        for i in range(SKILL_TABLE_SIZE):
-            if guild.skills[i]:
-                out.write(f"{i:d} 1\n")
-        for i in range(NUM_FEATS_DEFINED):
-            if guild.feats[i]:
-                out.write(f"{i:d} 2\n")
+        for skill in Skill:
+            if guild.teaches(skill):
+                out.write(f"{skill.id:d} 1\n")
+        for feat in sorted(guild.feats):
+            out.write(f"{feat:d} 2\n")
         out.write(f"-1\n{guild.charge:>1.2f}\n")
         out.write(f"{guild.no_such_skill or '%s ERROR'}~\n{guild.not_enough_gold or '%s ERROR'}~\n")
         gm = -1

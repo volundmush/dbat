@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
+    MAX_OBJ_AFFECT,
     Apply,
     ConnectionState,
     ExtraFlag,
@@ -223,10 +224,10 @@ class CmdInstill(Command):
             ch.send("That piece of equipment has already had its token slots filled. This can not be reversed.")
             return
 
-        affects = obj.affected
-        stat = token.affected[0].location
-        same = next((a for a in affects if a.location == stat), None)
-        empty = next((a for a in affects if a.location is Apply.NONE), None)
+        stat = token.affect_at(0).location
+        places = range(MAX_OBJ_AFFECT)
+        same = next((i for i in places if obj.affect_at(i).location is stat), None)
+        empty = next((i for i in places if obj.affect_at(i).location is Apply.NONE), None)
         if same is None and empty is None:
             ch.send("This already has as many different stats as it can hold.\r\n")
             return
@@ -249,7 +250,7 @@ class CmdInstill(Command):
             None,
             act_target(act_to.room),
         )
-        raise_ = token.affected[0].modifier
+        raise_ = token.affect_at(0).modifier
         token.extract()
 
         if has_flag(obj, ExtraFlag.SLOT1):
@@ -261,11 +262,10 @@ class CmdInstill(Command):
 
         # Raise the stat where the equipment already has it, or add it in the first empty place
         if same is not None:
-            same.modifier += raise_
+            obj.set_affect(same, stat, obj.affect_at(same).modifier + raise_)
         else:
             assert empty is not None
-            empty.location = stat
-            empty.modifier = raise_
+            obj.set_affect(empty, stat, raise_)
 
 
 class CmdArena(Command):

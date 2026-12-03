@@ -229,6 +229,9 @@ class obj_affected_type:
     specific: int = 0
     modifier: int = 0
 
+    def is_blank(self) -> bool:
+        return self.location is Apply.NONE and self.modifier == 0 and self.specific == 0
+
 
 @dataclass(slots=True, eq=False)
 class affected_type:
@@ -860,6 +863,9 @@ class obj_spellbook_spell:
 
     spellname: int = 0
     pages: int = 0
+
+    def is_blank(self) -> bool:
+        return self.spellname == 0 and self.pages == 0
 
 
 @dataclass(slots=True, eq=False)

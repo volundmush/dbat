@@ -18,7 +18,6 @@ from dbat.consts import (
     NUM_CLASSES,
     NUM_FEATS_DEFINED,
     NUM_TRADER_NAMES,
-    SKILL_TABLE_SIZE,
     SKLEARN_CROSSCLASS,
     AffFlag,
     BonusTrait,
@@ -38,7 +37,7 @@ from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.skills import Skill, label_of
+from dbat.skills import Skill
 from dbat.structs import GameWorld, guild_vnum
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
@@ -420,11 +419,11 @@ def _is_guild_ok(g: GameWorld, keeper: Character, ch: Character, guild: Guild) -
 
 
 def _does_guild_know(g: GameWorld, guild: Guild, skill: Skill) -> bool:
-    return guild.skills[skill.id]
+    return guild.teaches(skill)
 
 
 def _does_guild_know_feat(g: GameWorld, guild: Guild, i: int) -> bool:
-    return 0 <= i < NUM_FEATS_DEFINED and guild.feats[i]
+    return guild.teaches_feat(i)
 
 
 def _what_does_guild_know(g: GameWorld, guild: Guild, ch: Character) -> None:
@@ -836,7 +835,7 @@ def _list_detailed_guild(g: GameWorld, ch: Character, gm_nr: Guild) -> None:
     buf += str_format(" Whom will train: {}\r\n", _guild_customer_string(g, gm_nr, True))
     # now for the REAL reason why someone would want to see a Guild :)
     buf += " The GM can teach the following:\r\n"
-    buf += "".join(str_format(" {} \r\n", label_of(i)) for i in range(SKILL_TABLE_SIZE) if gm_nr.skills[i])
+    buf += "".join(str_format(" {} \r\n", i.label) for i in Skill if gm_nr.teaches(i))
     ch.send(buf)
 
 

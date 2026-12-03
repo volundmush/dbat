@@ -39,7 +39,7 @@ from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, fields, line_cursor
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
-from dbat.structs import GameWorld, extra_descr_data, obj_affected_type
+from dbat.structs import GameWorld, extra_descr_data
 from dbat.util.cint import int32
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
@@ -137,8 +137,7 @@ def read_object_records(
             if kind == record_kind.house:  # quirk: a rented object's cost per day is its prototype's
                 temp.cost_per_day = t[7]
 
-            for j in range(MAX_OBJ_AFFECT):  # we're clearing these for good luck
-                temp.affected[j] = obj_affected_type(location=Apply.NONE, specific=0, modifier=0)
+            temp.affected.clear()  # (the record has them all)
             temp.ex_description.clear()
 
             in_.next()
@@ -164,9 +163,7 @@ def read_object_records(
                             break
                     if j < MAX_OBJ_AFFECT:
                         apply = member_or(Apply, t[0], Apply.NONE, f"{file_kind} object #{nr}")
-                        temp.affected[j].location = apply
-                        temp.affected[j].modifier = t[1]
-                        temp.affected[j].specific = affect_checked_specific(apply, t[2])
+                        temp.set_affect(j, apply, t[1], affect_checked_specific(apply, t[2]))
                         j += 1
                     in_.next()
                 elif letter == "G":
@@ -201,9 +198,7 @@ def read_object_records(
                     # quirk: a rented spellbook's pages aren't read; a house's are, as many as the spellbook holds
                     # (past them, the old reader wrote past its end)
                     if kind == record_kind.house and j < SPELLBOOK_SIZE:
-                        book = temp.make_spellbook()
-                        book[j].spellname = t[0]
-                        book[j].pages = t[1]
+                        temp.set_spell(j, t[0], t[1])
                     j += 1
                     in_.next()
                 elif letter == "Z":
@@ -254,8 +249,7 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
         out.print("U\n{:d}\n", obj.unique_id)
     out.print("Z\n{:d}\n", obj.size.id)
 
-    for i in range(MAX_OBJ_AFFECT):
-        a = obj.affected[i]
+    for a in obj.affected:
         if a.modifier:
             out.print("A\n{:d} {:d} {:d}\n", a.location.id, a.modifier, a.specific)
 
@@ -264,11 +258,10 @@ def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int
             continue
         out.print("E\n{}~\n{}~\n", ex.keyword, ex.description.replace("\r", ""))
 
-    if obj.sbinfo is not None:
-        for spell in obj.sbinfo:
-            if spell.spellname == 0:
-                break
-            out.print("S\n{:d} {:d}\n", spell.spellname, spell.pages)
+    for spell in obj.spellbook:
+        if spell.spellname == 0:
+            break
+        out.print("S\n{:d} {:d}\n", spell.spellname, spell.pages)
 
 
 class bag_rows:

@@ -5,10 +5,11 @@ saved."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from dbat.consts import (
     NUM_FEATS_DEFINED,
     NUM_TRADERS,
-    SKILL_TABLE_SIZE,
     AdminLevel,
     ConnectionState,
     ContextHelp,
@@ -28,7 +29,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
-from dbat.skills import Skill, label_of
+from dbat.skills import Skill
 from dbat.structs import GameWorld, descriptor_data, guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
@@ -68,9 +69,9 @@ _CONTEXTS = {
 }  # fmt: skip
 
 
-def _listed(g: GameWorld, skill: int, which: int) -> bool:
-    """The skills the skills (or languages) menu lists: by number, the skills (no entry was ever a language)"""
-    return which == _SKILLS and Skill.by_id(skill) is not None
+def _listed(which: int) -> Iterable[Skill]:
+    """The skills the skills (or languages) menu lists, in order (no entry was ever a language)"""
+    return Skill if which == _SKILLS else ()
 
 
 class guild_editor(olc_session):
@@ -131,11 +132,10 @@ class guild_editor(olc_session):
         if which == _FEATS:
             for i in range(NUM_FEATS_DEFINED):
                 if g.feat_list[i].in_game:
-                    show(i, self.guild.feats[i], g.feat_list[i].name)
+                    show(i, self.guild.teaches_feat(i), g.feat_list[i].name)
         else:
-            for i in range(SKILL_TABLE_SIZE):
-                if _listed(g, i, which):
-                    show(i, self.guild.skills[i], label_of(i))
+            for skill in _listed(which):
+                show(skill.id, self.guild.teaches(skill), skill.label)
         write_to_output(
             g, d, "\r\nEnter feat num, 0 to quit:  " if which == _FEATS else "\r\nEnter skill num, 0 to quit:  "
         )
@@ -249,13 +249,13 @@ class guild_editor(olc_session):
                 return
         elif a in (_SKILLS, _LANGUAGES, _FEATS):
             if n != 0:
-                # quirk: any number is taken, listed or not, a negative one as the first
-                if a == _FEATS:
+                if a == _FEATS:  # quirk: any number is taken, listed or not, a negative one as the first
                     i = _limit(n, 0, NUM_FEATS_DEFINED - 1)
-                    guild.feats[i] = not guild.feats[i]
+                    guild.set_teaches_feat(i, not guild.teaches_feat(i))
                 else:
-                    i = _limit(n, 0, SKILL_TABLE_SIZE - 1)
-                    guild.skills[i] = not guild.skills[i]
+                    skill = Skill.by_id(n)
+                    if skill is not None and skill in _listed(a):
+                        guild.set_teaches(skill, not guild.teaches(skill))
                 self.teaching_menu(g, d, a)
                 return
         self.changed = True

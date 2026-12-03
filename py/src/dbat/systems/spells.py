@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    MAX_OBJ_AFFECT,
     VAL_ARMOR_APPLYAC,
     VAL_DRINKCON_CAPACITY,
     VAL_DRINKCON_HOWFULL,
@@ -375,8 +374,7 @@ def spell_identify(
                                        obj.value[VAL_ARMOR_APPLYAC] / 10))  # fmt: skip
 
     found = False
-    for i in range(MAX_OBJ_AFFECT):
-        aff = obj.affected[i]
+    for aff in obj.affected:
         if aff.location != Apply.NONE and aff.modifier != 0:
             if not found:
                 ch.send("Can affect you as :\r\n")
@@ -401,21 +399,12 @@ def spell_enchant_weapon(
     if obj.type_flag != ItemType.WEAPON or has_flag(obj, ExtraFlag.MAGIC):
         return
     # Make sure no other affections.
-    for i in range(MAX_OBJ_AFFECT):
-        if obj.affected[i].location != Apply.NONE:
-            return
+    if any(aff.location is not Apply.NONE for aff in obj.affected):
+        return
 
     set_flag(obj, ExtraFlag.MAGIC, True)
-    for i in range(MAX_OBJ_AFFECT):
-        if obj.affected[i].location == Apply.NONE:
-            obj.affected[i].location = Apply.FISHING
-            obj.affected[i].modifier = 1 + int(level >= 18)
-            break
-    for i in range(MAX_OBJ_AFFECT):
-        if obj.affected[i].location == Apply.NONE:
-            obj.affected[i].location = Apply.DAMAGE
-            obj.affected[i].modifier = 1 + int(level >= 20)
-            break
+    obj.set_affect(0, Apply.FISHING, 1 + int(level >= 18))  # (every place being empty)
+    obj.set_affect(1, Apply.DAMAGE, 1 + int(level >= 20))
 
     if ch.is_good():
         set_flag(obj, ExtraFlag.ANTI_EVIL, True)

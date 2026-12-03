@@ -28,7 +28,6 @@ from dbat.consts import (
     MAX_OBJ_AFFECT,
     NUM_OBJ_VAL_POSITIONS,
     OBJ_PREFIX,
-    SKILL_TABLE_SIZE,
     SPELLBOOK_SIZE,
     AdminLevel,
     Apply,
@@ -55,7 +54,7 @@ from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.olc.genzon import create_world_index
-from dbat.structs import GameWorld, extra_descr_data, obj_affected_type
+from dbat.structs import GameWorld, extra_descr_data
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP
 from dbat.vnum import obj_vnum, raw_or_none
@@ -167,8 +166,6 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
     drink_container_weight(obj)
     portal_timer(obj)
 
-    obj.affected = [obj_affected_type(location=Apply.NONE, specific=0, modifier=0) for _ in range(MAX_OBJ_AFFECT)]
-
     specific = t[2]  # quirk: an A line with no specific has the one before it, or the rent if there is none before
     slot = 0  # quirk: the affects and the spellbook's spells count together
     while True:
@@ -192,17 +189,14 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
                 if apply in (Apply.UNUSED3, Apply.UNUSED4):
                     mud_log("Warning: object #{:d} ({}) uses deprecated saving throw applies", vnum,
                             obj.short_description)  # fmt: skip
-                obj.affected[slot] = obj_affected_type(
-                    location=apply, specific=affect_checked_specific(apply, a[2]), modifier=a[1]
-                )
+                obj.set_affect(slot, apply, a[1], affect_checked_specific(apply, a[2]))
                 slot += 1
             case "S":
                 if slot >= SPELLBOOK_SIZE:
                     raise reader.fail(f"object #{vnum.value:d} has more than {SPELLBOOK_SIZE:d} spells and affects")
                 s = [0, 0]
                 _read_after(reader, vnum, "S", s, 2, "its spell and pages")
-                spell = obj.make_spellbook()[slot]
-                spell.spellname, spell.pages = s
+                obj.set_spell(slot, *s)
                 slot += 1
             case "T":
                 read_trigger_line(g, line, obj)
@@ -250,12 +244,10 @@ def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
     for af in obj.affected:
         if af.modifier:
             out.write(f"A\n{af.location.id:d} {af.modifier:d} {af.specific:d}\n")
-    if obj.sbinfo is not None:
-        # quirk: the C++ reads up to SKILL_TABLE_SIZE, past the spellbook's SPELLBOOK_SIZE, while spellname isn't 0
-        for i in range(min(SKILL_TABLE_SIZE, len(obj.sbinfo))):
-            if obj.sbinfo[i].spellname == 0:
-                break
-            out.write(f"S\n{obj.sbinfo[i].spellname:d} {obj.sbinfo[i].pages:d}\n")
+    for spell in obj.spellbook:
+        if spell.spellname == 0:
+            break
+        out.write(f"S\n{spell.spellname:d} {spell.pages:d}\n")
 
 
 def save_objects(g: GameWorld, zone: Zone | None) -> bool:

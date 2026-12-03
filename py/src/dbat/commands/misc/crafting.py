@@ -774,17 +774,14 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
     obj_to_room(g, weaved, ch.in_room)
     bundle = obj_get_vnum(g, obj)
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
-    weaved.affected[0].location = Apply.ARMOR
-    weaved.affected[0].modifier = 500 * grade.armor_mult
+    weaved.set_affect(0, Apply.ARMOR, 500 * grade.armor_mult)
     weaved.cost = int(weaved.cost * grade.price)
     weaved.value[(0)] = grade.level
     weaved.level = grade.level
     if grade.str_ > 0:
-        weaved.affected[1].location = Apply.STRENGTH
-        weaved.affected[1].modifier = grade.str_
+        weaved.set_affect(1, Apply.STRENGTH, grade.str_)
     if grade.intel > 0:
-        weaved.affected[2].location = Apply.INTELLIGENCE
-        weaved.affected[2].modifier = grade.intel
+        weaved.set_affect(2, Apply.INTELLIGENCE, grade.intel)
     act(
         g,
         "@WYou attempt to weave the bundle and manage to create $p@W!@n",

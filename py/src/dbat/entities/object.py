@@ -40,6 +40,7 @@ from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 lazy from dbat.consts import (
+    MAX_OBJ_AFFECT,
     SPELLBOOK_SIZE,
     VAL_ARMOR_APPLYAC,
     VAL_CONTAINER_FLAGS,
@@ -89,7 +90,7 @@ class ObjectTemplate(Entity, ObjectOwner):
     timer: int = 0
     bitvector: AffFlag = field(default_factory=lambda: AffFlag(0))
     size: Size = Size.FINE
-    affected: list[obj_affected_type] = field(default_factory=lambda: [obj_affected_type() for _ in range(6)])
+    affected: list[obj_affected_type] = field(default_factory=lambda: [])  # by place: see affect_at() and set_affect()
     name: str = ""
     description: str = ""
     short_description: str = ""
@@ -97,18 +98,45 @@ class ObjectTemplate(Entity, ObjectOwner):
     ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     cost_per_day: int = 0
-    sbinfo: list[obj_spellbook_spell] | None = None
+    spellbook: list[obj_spellbook_spell] = field(default_factory=lambda: [])  # by place: see set_spell()
 
     def copy_template(self, frm: ObjectTemplate) -> None:
         """self's template fields given frm's by value (its lists, flags, affects, extra descriptions and spellbook
         are self's own); the rest of self as it was."""
         assign(self, frm, only=ObjectTemplate)
 
-    def make_spellbook(self) -> list[obj_spellbook_spell]:
-        """obj's spellbook, made if it has none (object_utils.cpp)."""
-        if self.sbinfo is None:
-            self.sbinfo = [obj_spellbook_spell() for _ in range(SPELLBOOK_SIZE)]
-        return self.sbinfo
+    def affect_at(self, i: int) -> obj_affected_type:
+        """Its affect at place i, of MAX_OBJ_AFFECT, to look at: a blank one if there's none there."""
+        return self.affected[i] if i < len(self.affected) else obj_affected_type()
+
+    def set_affect(self, i: int, location: Apply, modifier: int, specific: int | None = None) -> None:
+        """Its affect at place i set (its specific kept if none is given). The places before it are blank if they were
+        nothing, and the blank ones at the end go."""
+        if not 0 <= i < MAX_OBJ_AFFECT:
+            raise IndexError(i)
+        while len(self.affected) <= i:
+            self.affected.append(obj_affected_type())
+        af = self.affected[i]
+        af.location = location
+        af.modifier = modifier
+        if specific is not None:
+            af.specific = specific
+        while self.affected and self.affected[-1].is_blank():
+            self.affected.pop()
+
+    def spell_at(self, i: int) -> obj_spellbook_spell:
+        """Its spell at place i, of SPELLBOOK_SIZE, to look at: a blank one if there's none there."""
+        return self.spellbook[i] if i < len(self.spellbook) else obj_spellbook_spell()
+
+    def set_spell(self, i: int, spellname: int, pages: int) -> None:
+        """Its spell at place i set, as set_affect() does."""
+        if not 0 <= i < SPELLBOOK_SIZE:
+            raise IndexError(i)
+        while len(self.spellbook) <= i:
+            self.spellbook.append(obj_spellbook_spell())
+        self.spellbook[i] = obj_spellbook_spell(spellname, pages)
+        while self.spellbook and self.spellbook[-1].is_blank():
+            self.spellbook.pop()
 
     def material(self) -> Material | None:
         """What it's made of, if its values say; None for a number that's no material."""
@@ -286,9 +314,9 @@ class Object(ObjectTemplate):
         roll = rand_number(g, 2, 12)
         slot1 = slot2 = 1
         has: set[Apply] = set()  # which of the stats
-        for slot in range(6):
-            stat = self.affected[slot].location
-            value = self.affected[slot].modifier
+        for slot in range(MAX_OBJ_AFFECT):
+            stat = self.affect_at(slot).location
+            value = self.affect_at(slot).modifier
             if stat in _STATS:
                 if roll == 12:
                     value += 3
@@ -306,10 +334,9 @@ class Object(ObjectTemplate):
                 elif self.level >= 60 and value < 0:
                     value = 0
                 if value == 0:
-                    self.affected[slot].location = Apply.NONE
-                    self.affected[slot].modifier = 0
+                    self.set_affect(slot, Apply.NONE, 0)
                 else:
-                    self.affected[slot].modifier = value
+                    self.set_affect(slot, stat, value)
                     has.add(stat)
             elif stat is Apply.NONE:
                 if slot == 1:
@@ -323,14 +350,12 @@ class Object(ObjectTemplate):
             for stat in _STATS:
                 if stat not in has and rand_number(g, 1, 6) == 1:
                     has.add(stat)
-                    self.affected[0].location = stat
-                    self.affected[0].modifier = 1
+                    self.set_affect(0, stat, 1)
                     break
         if slot2 == 0 and roll >= 10:
             for stat in _STATS:  # quirk: what it adds here isn't counted as had
                 if stat not in has and rand_number(g, 1, 6) == 1:
-                    self.affected[1].location = stat
-                    self.affected[1].modifier = 1
+                    self.set_affect(1, stat, 1)
                     break
         dice = rand_number(g, 2, 12)
         if dice >= 10:
@@ -342,9 +367,6 @@ class Object(ObjectTemplate):
         """The article for obj's name: "an" before a vowel (quirk: and for no name, where strchr() found its '\\0')."""
         first = self.name[0] if self.name else "\0"
         return "an" if first == "\0" or first in "aeiouAEIOU" else "a"
-
-    def spellbook(self) -> list[obj_spellbook_spell] | None:
-        return self.sbinfo
 
     def is_corpse(self) -> bool:
         from dbat.consts import VAL_CONTAINER_CORPSE

@@ -15,7 +15,6 @@ from dbat.consts import (
     C_BRI,
     C_NRM,
     HEDIT_PERMISSION,
-    MAX_OBJ_AFFECT,
     MAX_SPELLS,
     ROOM_ID_BASE,
     UID_CHAR,
@@ -492,8 +491,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
 
     found = 0
     ch.send("Affections:")
-    for i in range(MAX_OBJ_AFFECT):
-        aff = j.affected[i]
+    for aff in j.affected:
         if aff.modifier:
             buf = aff.location.label
             ch.send("{} {:+d} to {}", "," if found else "", aff.modifier, buf)
@@ -1485,15 +1483,14 @@ class CmdZcheck(Command):
                     buf += "- has action_description set, but is inappropriate type.\r\n"
 
                 # first check for over-all affections
-                affs = sum(1 for j in range(MAX_OBJ_AFFECT) if obj.affected[j].modifier)
+                affs = sum(1 for aff in obj.affected if aff.modifier)
 
                 if affs > _MAX_AFFECTS_ALLOWED:
                     found = True
                     buf += str_format("- has {:d} affects (limit {:d}).\r\n", affs, _MAX_AFFECTS_ALLOWED)
 
                 # check for out of range affections.
-                for j in range(MAX_OBJ_AFFECT):
-                    aff = obj.affected[j]
+                for aff in obj.affected:
                     min_aff, max_aff, message = _ZAFFS[aff.location.id]
                     if max_aff != -99 and (
                         aff.modifier > max_aff or aff.modifier < min_aff or min_aff == max_aff
@@ -1506,9 +1503,9 @@ class CmdZcheck(Command):
                 # special handling of +hit and +dam because of +hit_n_dam
                 todam = 0
                 tohit = 0
-                for j in range(MAX_OBJ_AFFECT):
-                    if obj.affected[j].location == Apply.DAMAGE:
-                        todam += obj.affected[j].modifier
+                for aff in obj.affected:
+                    if aff.location is Apply.DAMAGE:
+                        todam += aff.modifier
                 if abs(todam) > _MAX_APPLY_DAMAGE_MOD_TOTAL:
                     found = True
                     buf += str_format(

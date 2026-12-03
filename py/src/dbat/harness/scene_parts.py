@@ -472,8 +472,7 @@ def truffle(g: GameWorld, att: Character, cost: int, bonuses: int) -> None:
     assert proto is not None
     proto.cost = cost
     for i in range(bonuses):
-        proto.affected[i].location = Apply.STRENGTH
-        proto.affected[i].modifier = 1
+        proto.set_affect(i, Apply.STRENGTH, 1)
 
 
 def bag(g: GameWorld, att: Character, capacity: int = 100, flags: list[ExtraFlag] | None = None,
@@ -580,8 +579,7 @@ def token(
     obj = kit.holding(g, att, "token")
     if flag is not None:
         set_flag(obj, flag, True)
-    obj.affected[0].location = stat
-    obj.affected[0].modifier = 3
+    obj.set_affect(0, stat, 3)
     return obj
 
 
@@ -593,8 +591,7 @@ def ring(g: GameWorld, att: Character, slots: list[ExtraFlag], stats: list[Apply
     for slot in slots:
         set_flag(obj, slot, True)
     for i, stat in enumerate(stats or []):
-        obj.affected[i].location = stat
-        obj.affected[i].modifier = 1
+        obj.set_affect(i, stat, 1)
     return obj
 
 

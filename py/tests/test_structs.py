@@ -48,7 +48,7 @@ def test_defaults_are_the_cplusplus() -> None:
     assert exit_.key == obj_vnum(0) and exit_.to_room == room_vnum(0) and exit_.failroom == room_vnum(0)
     assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
     obj = entities.Object(game_world_create())
-    assert obj.value == [0] * 16 and len(obj.affected) == 6
+    assert obj.value == [0] * 16 and obj.affected == []
     assert structs.account().pass_ == ""
 
 

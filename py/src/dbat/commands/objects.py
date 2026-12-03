@@ -13,7 +13,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import find_exdesc
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    MAX_OBJ_AFFECT,
     PULSE_1SEC,
     PULSE_2SEC,
     PULSE_3SEC,
@@ -1342,7 +1341,7 @@ def _appraisal(g: GameWorld, ch: Character, lot: Object) -> None:
     ch.send("@GItem Size   @W:@w {}@n\r\n", lot.size.label)
     ch.send("@GItem Bonuses@W:@w")
     found_bonus = 0
-    for aff in lot.affected[:MAX_OBJ_AFFECT]:
+    for aff in lot.affected:
         if not aff.modifier:
             continue
         ch.send("{} {:+d} to {}", "," if found_bonus else "", aff.modifier, aff.location.label)
@@ -1508,20 +1507,20 @@ class _making:
 def _truffle_touch(g: GameWorld, ch: Character, made: Object) -> None:
     """A truffle's knack: one of the made thing's bonuses grows, or, if none does by the 11th try, one more is
     added."""
-    aff = made.affected
     hasstat = 0
     for tries in range(1, 12):
-        i = (tries - 1) % 6
-        if aff[i].location is not Apply.NONE:
+        i = (tries - 1) % 6  # the place
+        aff = made.affect_at(i)
+        if aff.location is not Apply.NONE:
             if rand_number(g, 1, 6) <= 2:
-                aff[i].modifier += rand_number(g, 1, 3)
+                made.set_affect(i, aff.location, aff.modifier + rand_number(g, 1, 3))
                 ch.send("@YYour intuitive skill with building has made this item even better!@n\r\n")
                 return
             hasstat += 1
         if tries == 11:
             ch.send("@YYour intuitive skill with building has made this item even better!@n\r\n")
-            aff[i + 1].location = nn(Apply.by_id(rand_number(g, 1, 6)))  # a stat
-            aff[i + 1].modifier += rand_number(g, 1, 3)
+            stat = nn(Apply.by_id(rand_number(g, 1, 6)))
+            made.set_affect(i + 1, stat, made.affect_at(i + 1).modifier + rand_number(g, 1, 3))
             return
         if tries == 6 and not hasstat:
             return

@@ -546,9 +546,8 @@ def enchanted(obj: Object) -> None:
     affects = ((Apply.STRENGTH, 2), (Apply.REGENERATION, 5), (Apply.SKILL, 3), (Apply.FEAT, 1), (Apply.AUTO_TRAIN, -2),
                (Apply.LIFEFORCE, 4))  # fmt: skip
     for i in range(6):
-        obj.affected[i].location = affects[i][0]
-        obj.affected[i].modifier = affects[i][1]
-    obj.affected[2].specific = Skill.PUNCH.id
+        obj.set_affect(i, *affects[i])
+    obj.set_affect(2, *affects[2], Skill.PUNCH.id)
     set_flag(obj, AffFlag.INFRAVISION, True)
 
 
@@ -707,6 +706,8 @@ def first_carried(g: GameWorld, ch: Character) -> Object | None:
 
 
 def affect_of(obj: Object, i: int) -> obj_affected_type:
+    while len(obj.affected) <= i:  # for the scene to change
+        obj.affected.append(obj_affected_type())
     return obj.affected[i]
 
 
