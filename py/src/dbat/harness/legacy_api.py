@@ -36,6 +36,7 @@ from dbat.consts import (
     History,
     HouseMode,
     ItemType,
+    Limb,
     Liquid,
     LogLevel,
     Material,
@@ -53,6 +54,7 @@ from dbat.consts import (
     SkinColor,
     Sky,
     Song,
+    Stat,
     StringAdd,
     Sun,
     TradeVerdict,
@@ -648,8 +650,8 @@ def char_set_dcount(ch: Character, v: int) -> None:
     ch.dcount = v
 
 
-def char_set_limb_condition(ch: Character, i: int, v: int) -> None:
-    ch.limb_condition[i] = v
+def char_set_limb_condition(ch: Character, i: Limb, v: int) -> None:
+    ch.set_limb(i, v)
 
 
 def char_set_powerattack(ch: Character, v: Song | None) -> None:
@@ -665,15 +667,15 @@ def char_set_aura(ch: Character, v: AuraColor) -> None:
 
 
 def char_set_radar1(ch: Character, v: room_vnum | None) -> None:
-    ch.radar1 = v
+    ch.set_buoy(1, v)
 
 
 def char_set_radar2(ch: Character, v: room_vnum | None) -> None:
-    ch.radar2 = v
+    ch.set_buoy(2, v)
 
 
 def char_set_radar3(ch: Character, v: room_vnum | None) -> None:
-    ch.radar3 = v
+    ch.set_buoy(3, v)
 
 
 def char_set_skill_slots(ch: Character, v: int) -> None:
@@ -779,39 +781,27 @@ def char_set_practice_points(g: GameWorld, ch: Character, v: int) -> None:
 
 
 def char_set_trainstr(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ch.player_data("trainstr")
-    if ps is not None:
-        ps.trainstr = v
+    ch.set_training(Stat.STRENGTH, v)
 
 
 def char_set_trainint(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ch.player_data("trainint")
-    if ps is not None:
-        ps.trainint = v
+    ch.set_training(Stat.INTELLIGENCE, v)
 
 
 def char_set_traincon(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ch.player_data("traincon")
-    if ps is not None:
-        ps.traincon = v
+    ch.set_training(Stat.CONSTITUTION, v)
 
 
 def char_set_trainwis(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ch.player_data("trainwis")
-    if ps is not None:
-        ps.trainwis = v
+    ch.set_training(Stat.WISDOM, v)
 
 
 def char_set_trainagl(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ch.player_data("trainagl")
-    if ps is not None:
-        ps.trainagl = v
+    ch.set_training(Stat.AGILITY, v)
 
 
 def char_set_trainspd(g: GameWorld, ch: Character, v: int) -> None:
-    ps = ch.player_data("trainspd")
-    if ps is not None:
-        ps.trainspd = v
+    ch.set_training(Stat.SPEED, v)
 
 
 def char_set_invis_level(g: GameWorld, ch: Character, v: int) -> None:

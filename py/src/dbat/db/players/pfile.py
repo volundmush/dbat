@@ -25,7 +25,6 @@ from dbat.consts import (
     PFDEF_BASEKI,
     PFDEF_BASEPL,
     PFDEF_BASEST,
-    PFDEF_BOARD,
     PFDEF_CHA,
     PFDEF_CLASS,
     PFDEF_CON,
@@ -52,9 +51,6 @@ from dbat.consts import (
     PFDEF_OLC,
     PFDEF_PRACTICES,
     PFDEF_RACE,
-    PFDEF_RADAR1,
-    PFDEF_RADAR2,
-    PFDEF_RADAR3,
     PFDEF_SKIN,
     PFDEF_SPEAKING,
     PFDEF_STR,
@@ -78,7 +74,9 @@ from dbat.consts import (
     HairColor,
     HairLength,
     HairStyle,
+    Limb,
     LogLevel,
+    NewsBoard,
     PindexFlag,
     PlayerFlag,
     Position,
@@ -87,6 +85,7 @@ from dbat.consts import (
     Size,
     SkinColor,
     Song,
+    Stat,
     WearSlot,
 )
 from dbat.db.fileop import player_path
@@ -109,6 +108,7 @@ from dbat.olc.genolc import flag_letters
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, ability_by_id
+from dbat.sparse import set_or_drop
 from dbat.structs import GameWorld, affected_type
 from dbat.systems.class_ import birth_age, max_age
 from dbat.util.asserts import nn
@@ -355,13 +355,16 @@ def _read_Tcos(r: pfile_reader) -> None:
     if f.count == 1:
         r.num3 = f.number(r.num3)
     if f.count == 2 and 0 <= r.num2 < 6:
-        r.ch.transcost[r.num2] = r.num3
+        if r.num3:
+            r.ch.bought_forms.add(r.num2 + 1)
+        else:
+            r.ch.bought_forms.discard(r.num2 + 1)
 
 
 def _write_Tcos(w: pfile_writer, t: str) -> None:
     for i in range(6):
-        if w.ch.transcost[i]:
-            w.out.write(f"{t}: {i:d} {int(w.ch.transcost[i]):d}\n")
+        if i + 1 in w.ch.bought_forms:
+            w.out.write(f"{t}: {i:d} 1\n")
 
 
 def _read_SkCl(r: pfile_reader) -> None:
@@ -415,14 +418,14 @@ def _read_Colr(r: pfile_reader) -> None:
     if f.count == 2 and 0 <= r.num < NUM_COLOR:
         ps = r.ch.player_specials
         assert ps is not None
-        ps.color_choices[r.num] = colour
+        set_or_drop(ps.color_choices, r.num, colour, "")
 
 
 def _write_Colr(w: pfile_writer, t: str) -> None:
     ps = w.ch.player_specials
     assert ps is not None
     for i in range(NUM_COLOR):
-        if ps.color_choices[i]:
+        if i in ps.color_choices:
             w.out.write(f"{t}: {i:d} {ps.color_choices[i]}\r\n")  # quirk: "\r\n"
 
 
@@ -503,6 +506,30 @@ def field_tag(tag: str, path: str, read: Callable[[pfile_reader], object],
               write: Callable[[pfile_writer, str], object] | None) -> pfile_tag:  # fmt: skip
     """A tag holding one field of the character, read by read, written by write (None: only read, from older files)."""
     return pfile_tag(tag, lambda r: set_path(r.ch, path, read(r)), write, path)
+
+
+def training_tag(tag: str, stat: Stat) -> pfile_tag:
+    return pfile_tag(
+        tag, lambda r: r.ch.set_training(stat, r.as_int()), lambda w, t: w.unless(t, w.ch.training(stat), 0)
+    )
+
+
+def board_tag(tag: str, board: NewsBoard) -> pfile_tag:
+    return pfile_tag(
+        tag, lambda r: r.ch.set_last_read(board, r.as_llong()), lambda w, t: w.unless(t, w.ch.last_read(board), 0)
+    )
+
+
+def limb_tag(tag: str, limb: Limb) -> pfile_tag:
+    return pfile_tag(tag, lambda r: r.ch.set_limb(limb, r.as_int()), lambda w, t: w.unless(t, w.ch.limb(limb), 0))
+
+
+def buoy_tag(tag: str, n: int) -> pfile_tag:
+    return pfile_tag(
+        tag,
+        lambda r: r.ch.set_buoy(n, vnum_or_none(room_vnum, r.as_int())),
+        lambda w, t: w.unless(t, w.ch.buoy(n), room_vnum(0)),
+    )
 
 
 # In the order they are written
@@ -645,9 +672,9 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     enum_field("Eye ", "eye", EyeColor, EyeColor.BLUE),
     enum_field("Phas", "distfea", DistinguishingFeature, DistinguishingFeature.EYE),
     int_field("Fury", "fury", PFDEF_HAIRL),
-    int_field("Rad1", "radar1", PFDEF_RADAR1, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
-    int_field("Rad2", "radar2", PFDEF_RADAR2, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
-    int_field("Rad3", "radar3", PFDEF_RADAR3, read=lambda r: vnum_or_none(room_vnum, r.as_int())),
+    buoy_tag("Rad1", 1),
+    buoy_tag("Rad2", 2),
+    buoy_tag("Rad3", 3),
     int_field("Lpla", "lastpl", PFDEF_LPLAY, read=pfile_reader.as_llong),
     int_field("Lint", "lastint", PFDEF_LPLAY, read=pfile_reader.as_llong),
     int_field("Deat", "deathtime", PFDEF_LPLAY, read=pfile_reader.as_llong),
@@ -655,35 +682,15 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     int_field("Boos", "boosts", PFDEF_DISTFEA),
     int_field("Maji", "majinize", PFDEF_LPLAY),
     int_field("Blss", "blesslvl", PFDEF_HEIGHT),
-    int_field("Boam", "lboard[0]", PFDEF_BOARD, read=pfile_reader.as_llong),
-    int_field("Boai", "lboard[1]", PFDEF_BOARD, read=pfile_reader.as_llong),
-    int_field("Boac", "lboard[2]", PFDEF_BOARD, read=pfile_reader.as_llong),
-    int_field("Boad", "lboard[3]", PFDEF_BOARD, read=pfile_reader.as_llong),
-    int_field("Boab", "lboard[4]", PFDEF_BOARD, read=pfile_reader.as_llong),
-    field_tag(
-        "Lira",
-        "limb_condition[0]",
-        pfile_reader.as_int,
-        lambda w, t: w.unless(t, w.ch.limb_condition[(0)], PFDEF_BOARD),
-    ),
-    field_tag(
-        "Lila",
-        "limb_condition[1]",
-        pfile_reader.as_int,
-        lambda w, t: w.unless(t, w.ch.limb_condition[(1)], PFDEF_BOARD),
-    ),
-    field_tag(
-        "Lirl",
-        "limb_condition[2]",
-        pfile_reader.as_int,
-        lambda w, t: w.unless(t, w.ch.limb_condition[(2)], PFDEF_BOARD),
-    ),
-    field_tag(
-        "Lill",
-        "limb_condition[3]",
-        pfile_reader.as_int,
-        lambda w, t: w.unless(t, w.ch.limb_condition[(3)], PFDEF_BOARD),
-    ),
+    board_tag("Boam", NewsBoard.MORTAL),
+    board_tag("Boai", NewsBoard.IMMORTAL),
+    board_tag("Boac", NewsBoard.REQUEST),
+    board_tag("Boad", NewsBoard.PUNISHMENT),
+    board_tag("Boab", NewsBoard.BUILDER),
+    limb_tag("Lira", Limb.RIGHT_ARM),
+    limb_tag("Lila", Limb.LEFT_ARM),
+    limb_tag("Lirl", Limb.RIGHT_LEG),
+    limb_tag("Lill", Limb.LEFT_LEG),
     int_field("RPP ", "rp", PFDEF_SKIN),
     int_field("RBan", "rbank", PFDEF_SKIN),
     int_field("Supp", "suppression", PFDEF_SKIN),
@@ -694,12 +701,12 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
     ),
     int_field("Trp ", "trp", PFDEF_SKIN),
     int_field("Deac", "dcount", PFDEF_EYE),
-    int_field("Trag", "trainagl", PFDEF_EYE),
-    int_field("Trco", "traincon", PFDEF_EYE),
-    int_field("Trin", "trainint", PFDEF_EYE),
-    int_field("Trsp", "trainspd", PFDEF_EYE),
-    int_field("Trst", "trainstr", PFDEF_EYE),
-    int_field("Trwi", "trainwis", PFDEF_EYE),
+    training_tag("Trag", Stat.AGILITY),
+    training_tag("Trco", Stat.CONSTITUTION),
+    training_tag("Trin", Stat.INTELLIGENCE),
+    training_tag("Trsp", Stat.SPEED),
+    training_tag("Trst", Stat.STRENGTH),
+    training_tag("Trwi", Stat.WISDOM),
     int_field("Phse", "starphase", PFDEF_EYE),
     pfile_tag("Mimi", lambda r: _read_mimic(r), lambda w, t: _write_mimic(w, t)),
     int_field("Slot", "skill_slots", PFDEF_EYE),
@@ -817,7 +824,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.eye = EyeColor.BLUE
     ch.hairs = HairStyle.NONE
     ch.distfea = DistinguishingFeature.EYE
-    ch.radar1 = PFDEF_RADAR1
+    ch.buoys.clear()
     ch.lastpl = PFDEF_LPLAY
     ch.boosts = PFDEF_DISTFEA
     ch.majinize = PFDEF_DISTFEA
@@ -827,12 +834,8 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.mimic = None
     ch.skill_slots = 0
     ch.tail_growth = 0
-    ch.trainstr = PFDEF_EYE
-    ch.trainspd = PFDEF_EYE
-    ch.trainwis = PFDEF_EYE
-    ch.trainagl = PFDEF_EYE
-    ch.traincon = PFDEF_EYE
-    ch.trainint = PFDEF_EYE
+    for stat in Stat:
+        ch.set_training(stat, 0)
     ch.rewtime = PFDEF_LPLAY
     ch.dcount = PFDEF_EYE
     ch.genome[(0)] = PFDEF_EYE
@@ -843,12 +846,8 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
         ch.set_bonus(trait, 0)
     ch.combatexpertise = 0
     ch.song = None
-    for i in range(4):
-        ch.limb_condition[i] = 0
-    for i in range(5):
-        ch.lboard[i] = PFDEF_BOARD
-    ch.radar2 = PFDEF_RADAR2
-    ch.radar3 = PFDEF_RADAR3
+    ch.limbs.clear()
+    ch.news_read.clear()
     ch.droom = PFDEF_DROOM
     ch.alignment = PFDEF_ALIGNMENT
     ch.affected_by = AffFlag(0)  # PFDEF_AFFFLAGS is 0
@@ -901,8 +900,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ch.follower_ids.clear()
     ps = ch.player_specials
     assert ps is not None
-    for i in range(NUM_COLOR):
-        ps.color_choices[i] = ""
+    ps.color_choices.clear()
 
     try:
         read_pfile_tags(g, ch, reader)

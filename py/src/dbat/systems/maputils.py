@@ -67,7 +67,7 @@ def _getmapchar(
 ) -> str:
     there = rnum == start
     enemy = _checkship(g, rnum, vnum)
-    if rnum in (ch.radar1, ch.radar2, ch.radar3):
+    if rnum in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
         return _marks("@WB", there, enemy)  # Buoy
     for flag, letter in ((RoomFlag.EORBIT, "@GE"), (RoomFlag.CORBIT, "@MC"), (RoomFlag.FORBIT, "@CF"),
                          (RoomFlag.KORBIT, "@mK"), (RoomFlag.NORBIT, "@gN")):  # fmt: skip

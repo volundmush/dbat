@@ -12,6 +12,7 @@ from dbat.consts import (
     Condition,
     ExtraFlag,
     ItemType,
+    Limb,
     PlayerFlag,
     PrefFlag,
     WearSlot,
@@ -194,8 +195,8 @@ def do_start(g: GameWorld, ch: Character) -> None:
 
     for f in (PrefFlag.AUTOEXIT, PrefFlag.HINTS, PrefFlag.NOMUSIC, PrefFlag.DISPHP):
         set_flag(ch, f, True)
-    for limb in range(4):
-        ch.limb_condition[limb] = 100
+    for limb in Limb:
+        ch.set_limb(limb, 100)
     set_flag(ch, PlayerFlag.HEAD, True)
 
     ch.skill_slots = 30

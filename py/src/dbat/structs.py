@@ -21,6 +21,7 @@ from dbat.consts import (
     AssemblyType,
     AuctionState,
     Ban,
+    Condition,
     ConnectionState,
     ContextHelp,
     CreationMethod,
@@ -36,6 +37,7 @@ from dbat.consts import (
     SaveKind,
     ScriptType,
     Sky,
+    Stat,
     Sun,
 )
 from dbat.dg.variables import Variables
@@ -386,19 +388,14 @@ class player_special_data:
     pref: PrefFlag = field(default_factory=lambda: PrefFlag(0))
     player_flags: PlayerFlag = field(default_factory=lambda: PlayerFlag(0))
     bad_pws: int = 0
-    conditions: list[int] = field(default_factory=lambda: [0] * 3)
+    conditions: dict[Condition, int] = field(default_factory=lambda: {})  # through Character.condition()
     practice_points: int = 0
-    comm_hist: list[list[str]] = field(default_factory=lambda: [[] for _ in History])
+    comm_hist: dict[History, list[str]] = field(default_factory=lambda: {})
     olc_zone: zone_vnum | None = zone_vnum(0)
     speaking: int = 0
-    color_choices: list[str] = field(default_factory=lambda: [""] * 16)
+    color_choices: dict[int, str] = field(default_factory=lambda: {})  # those that aren't the default
     murder: int = 0
-    trainstr: int = 0
-    trainint: int = 0
-    traincon: int = 0
-    trainwis: int = 0
-    trainagl: int = 0
-    trainspd: int = 0
+    training: dict[Stat, int] = field(default_factory=lambda: {})  # through Character.training()
     carrying_uid: int = 0
     carried_by_uid: int = 0
     racial_pref: int = 0

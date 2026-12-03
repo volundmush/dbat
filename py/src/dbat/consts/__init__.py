@@ -29,9 +29,11 @@ from dbat.consts.fightprefs import *
 from dbat.consts.fish import *
 from dbat.consts.history import *
 from dbat.consts.itemdata import *
+from dbat.consts.limbs import *
 from dbat.consts.materials import *
 from dbat.consts.maximums import *
 from dbat.consts.mobflags import *
+from dbat.consts.newsboards import *
 from dbat.consts.npc import *
 from dbat.consts.other.account import *
 from dbat.consts.other.act_informative import *
@@ -82,6 +84,7 @@ from dbat.consts.shopflags import *
 from dbat.consts.sizes import *
 from dbat.consts.skills import *
 from dbat.consts.songs import *
+from dbat.consts.stats import *
 from dbat.consts.time import *
 from dbat.consts.tradeflags import *
 from dbat.consts.triggers import *

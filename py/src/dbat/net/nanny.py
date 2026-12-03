@@ -19,6 +19,7 @@ from dbat.consts import (
     Ban,
     Condition,
     ConnectionState,
+    Limb,
     LogLevel,
     PindexFlag,
     PlayerFlag,
@@ -134,14 +135,19 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
     return load_result
 
 
-_REGROWN = ((PlayerFlag.RARM, 0), (PlayerFlag.LARM, 1), (PlayerFlag.LLEG, 3), (PlayerFlag.RLEG, 2))
+_REGROWN = (
+    (PlayerFlag.RARM, Limb.RIGHT_ARM),
+    (PlayerFlag.LARM, Limb.LEFT_ARM),
+    (PlayerFlag.LLEG, Limb.LEFT_LEG),
+    (PlayerFlag.RLEG, Limb.RIGHT_LEG),
+)
 
 
 def reset_session_state(g: GameWorld, ch: Character) -> None:
     """What doesn't last from one session to the next: healed limbs, combat and transient states."""
     for flag, limb in _REGROWN:
         if has_flag(ch, flag):
-            ch.limb_condition[limb] = 100
+            ch.set_limb(limb, 100)
             set_flag(ch, flag, False)
     ch.combine = -1
     ch.sleeptime = 8

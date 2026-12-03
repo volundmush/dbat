@@ -39,6 +39,7 @@ from dbat.consts import (
     ExtraFlag,
     FindFlag,
     ItemType,
+    Limb,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -1036,13 +1037,13 @@ def _slowed_by_gravity(g: GameWorld, ch: Character) -> None:
     ch.wait = heavy[2]
 
 
-def _strain(g: GameWorld, ch: Character, limb: int, falls: int, name: str) -> None:
+def _strain(g: GameWorld, ch: Character, limb: Limb, falls: Limb, name: str) -> None:
     """A limb worn by being used for walking, and maybe falling apart, as `falls` says."""
-    if ch.limb_condition[limb] >= 50:
+    if ch.limb(limb) >= 50:
         return
     ch.send("@RYour {} is damaged by the forced use!@n\r\n", name)
-    ch.limb_condition[limb] = ch.limb_condition[limb] - rand_number(g, 1, 5)
-    if ch.limb_condition[falls] <= 0:
+    ch.set_limb(limb, ch.limb(limb) - rand_number(g, 1, 5))
+    if ch.limb(falls) <= 0:
         _tell_both(g, ch, str_format("@RYour {} falls apart!@n", name), str_format("@r$n's@R {} falls apart!@n", name))
 
 
@@ -1124,7 +1125,7 @@ class Move(Command):
                 ch.send("You are too busy controlling your attack!\r\n")
                 return
 
-        limbs = [ch.limb_condition[i] for i in range(4)]
+        limbs = [ch.limb(i) for i in Limb]
         if not ch.is_npc() and all(c <= 0 for c in limbs) and not has_flag(ch, AffFlag.FLYING):
             ch.send("Unless you fly, you can't get far with no limbs.\r\n")
             return
@@ -1172,9 +1173,9 @@ class Move(Command):
                 ch.send("You struggle to cross the vast distance.\r\n")
                 ch.wait = PULSE_6SEC
             elif (
-                ch.limb_condition[(2)] <= 0
-                and ch.limb_condition[(3)] <= 0
-                and ch.limb_condition[(0)] <= 0
+                ch.limb(Limb.RIGHT_LEG) <= 0
+                and ch.limb(Limb.LEFT_LEG) <= 0
+                and ch.limb(Limb.RIGHT_ARM) <= 0
                 and not flying
             ):
                 _tell_both(
@@ -1183,12 +1184,14 @@ class Move(Command):
                     "@wYou slowly pull yourself along with your arm...@n",
                     "@C$n@w slowly pulls $mself along with one arm...@n",
                 )
-                _strain(g, ch, 1, 0, "left arm")  # quirk: whether it falls apart is the right arm's state
+                _strain(
+                    g, ch, Limb.LEFT_ARM, Limb.RIGHT_ARM, "left arm"
+                )  # quirk: whether it falls apart is the right arm's state
                 ch.wait = PULSE_5SEC
             elif (
-                ch.limb_condition[(2)] <= 0
-                and ch.limb_condition[(3)] <= 0
-                and ch.limb_condition[(1)] <= 0
+                ch.limb(Limb.RIGHT_LEG) <= 0
+                and ch.limb(Limb.LEFT_LEG) <= 0
+                and ch.limb(Limb.LEFT_ARM) <= 0
                 and not flying
             ):
                 _tell_both(
@@ -1197,25 +1200,25 @@ class Move(Command):
                     "@wYou slowly pull yourself along with your arm...@n",
                     "@C$n@w slowly pulls $mself along with one arm...@n",
                 )
-                _strain(g, ch, 0, 0, "right arm")
+                _strain(g, ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
                 ch.wait = PULSE_5SEC
-            elif ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0 and not flying:
+            elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
                 _tell_both(
                     g,
                     ch,
                     "@wYou slowly pull yourself along with your arms...@n",
                     "@C$n@w slowly pulls $mself along with one arms...@n",
                 )
-                _strain(g, ch, 1, 1, "left arm")
-                _strain(g, ch, 0, 0, "right arm")
+                _strain(g, ch, Limb.LEFT_ARM, Limb.LEFT_ARM, "left arm")
+                _strain(g, ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
                 ch.wait = PULSE_3SEC
-            elif ch.limb_condition[(2)] <= 0 and not flying:
+            elif ch.limb(Limb.RIGHT_LEG) <= 0 and not flying:
                 _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-                _strain(g, ch, 3, 3, "left leg")
+                _strain(g, ch, Limb.LEFT_LEG, Limb.LEFT_LEG, "left leg")
                 ch.wait = PULSE_2SEC
-            elif ch.limb_condition[(3)] <= 0 and not flying:
+            elif ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
                 _tell_both(g, ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-                _strain(g, ch, 2, 2, "right leg")
+                _strain(g, ch, Limb.RIGHT_LEG, Limb.RIGHT_LEG, "right leg")
                 ch.wait = PULSE_2SEC
             elif ch.position == Position.RESTING:
                 _tell_both(g, ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
@@ -2320,7 +2323,7 @@ class CmdStand(Command):
         if has_flag(ch, AffFlag.KNOCKED):
             ch.send("You are knocked out cold for right now!\r\n")
             return
-        if not ch.is_npc() and ch.limb_condition[(2)] <= 0 and ch.limb_condition[(3)] <= 0:
+        if not ch.is_npc() and ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0:
             ch.send("With what legs will you be standing up on?\r\n")
             return
         if has_flag(ch, PlayerFlag.PILOTING):

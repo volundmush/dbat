@@ -8,10 +8,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import WearSlot
+from dbat.consts import Limb, WearSlot
+from dbat.sparse import set_or_drop
 lazy from dbat.consts import PULSE_1SEC, AffFlag, MobFlag, PlayerFlag, act_to
 lazy from dbat.entities import Character
-lazy from dbat.entities.character_utils import LIMB_NAMES
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.races import Race
 lazy from dbat.util.rng import rand_number
@@ -30,6 +30,13 @@ class Body:
 
     def has_body_part(self: Character, where: WearSlot) -> bool:
         return self.bodyparts.has_bit(where.id)
+
+    def limb(self: Character, limb: Limb) -> int:
+        """A limb's condition, out of 100: broken below 50, gone at 0 or less."""
+        return self.limbs.get(limb, 0)
+
+    def set_limb(self: Character, limb: Limb, condition: int) -> None:
+        set_or_drop(self.limbs, limb, condition, 0)
 
     def has_genome(self: Character, i: int) -> bool:
         return self.genome[0] == i or self.genome[1] == i
@@ -78,8 +85,8 @@ class Body:
         """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""
         arms = (
             (self.is_npc() and (has_flag(self, MobFlag.LARM) or has_flag(self, MobFlag.RARM)))
-            or self.limb_condition[(0)] > 0
-            or self.limb_condition[(1)] > 0
+            or self.limb(Limb.RIGHT_ARM) > 0
+            or self.limb(Limb.LEFT_ARM) > 0
             or has_flag(self, PlayerFlag.CRARM)
             or has_flag(self, PlayerFlag.CLARM)
         )
@@ -95,8 +102,8 @@ class Body:
         """Whether ch has a leg to use, and isn't held so it can't (unlike an arm, a wrap leaves the legs free)."""
         legs = (
             (self.is_npc() and (has_flag(self, MobFlag.LLEG) or has_flag(self, MobFlag.RLEG)))
-            or self.limb_condition[(2)] > 0
-            or self.limb_condition[(3)] > 0
+            or self.limb(Limb.RIGHT_LEG) > 0
+            or self.limb(Limb.LEFT_LEG) > 0
             or has_flag(self, PlayerFlag.CRLEG)
             or has_flag(self, PlayerFlag.CLLEG)
         )
@@ -160,11 +167,11 @@ class Body:
         return True
 
     def restore_limbs(self: Character, announce: bool) -> None:
-        for limb in range(1, 5):
+        for limb in Limb:
             if announce:
-                if self.limb_condition[(limb - 1)] <= 0:
-                    self.send("Your {} grows back!\r\n", LIMB_NAMES[limb])
-                elif self.limb_condition[(limb - 1)] < 50:
-                    self.send("Your {} is no longer broken!\r\n", LIMB_NAMES[limb])
-            self.limb_condition[(limb - 1)] = 100
+                if self.limb(limb) <= 0:
+                    self.send("Your {} grows back!\r\n", limb.label)
+                elif self.limb(limb) < 50:
+                    self.send("Your {} is no longer broken!\r\n", limb.label)
+            self.set_limb(limb, 100)
         self.gain_tail(announce)

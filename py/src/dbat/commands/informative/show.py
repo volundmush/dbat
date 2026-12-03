@@ -32,6 +32,7 @@ from dbat.consts import (
     ExtraFlag,
     HairLength,
     ItemType,
+    Limb,
     Material,
     MobFlag,
     ObjectDisplay,
@@ -633,97 +634,97 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         bringdesc(g, ch, i)
     ch.send("\r\n")
     if not i.is_npc():
-        if i.limb_condition[((1) - 1)] >= 50 and not has_flag(i, PlayerFlag.CRARM):
+        if i.limb(Limb.RIGHT_ARM) >= 50 and not has_flag(i, PlayerFlag.CRARM):
             ch.send(
                 "            @D[@cRight Arm   @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
-                i.limb_condition[((1) - 1)],
+                i.limb(Limb.RIGHT_ARM),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((1) - 1)] > 0 and not has_flag(i, PlayerFlag.CRARM):
+        elif i.limb(Limb.RIGHT_ARM) > 0 and not has_flag(i, PlayerFlag.CRARM):
             ch.send(
                 "            @D[@cRight Arm   @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
-                i.limb_condition[((1) - 1)],
+                i.limb(Limb.RIGHT_ARM),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((1) - 1)] > 0 and has_flag(i, PlayerFlag.CRARM):
+        elif i.limb(Limb.RIGHT_ARM) > 0 and has_flag(i, PlayerFlag.CRARM):
             ch.send(
                 "            @D[@cRight Arm   @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
-                i.limb_condition[((1) - 1)],
+                i.limb(Limb.RIGHT_ARM),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((1) - 1)] <= 0:
+        elif i.limb(Limb.RIGHT_ARM) <= 0:
             ch.send("            @D[@cRight Arm   @D: @rMissing.            @D]@n\r\n")
-        if i.limb_condition[((2) - 1)] >= 50 and not has_flag(i, PlayerFlag.CLARM):
+        if i.limb(Limb.LEFT_ARM) >= 50 and not has_flag(i, PlayerFlag.CLARM):
             ch.send(
                 "            @D[@cLeft Arm    @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
-                i.limb_condition[((2) - 1)],
+                i.limb(Limb.LEFT_ARM),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((2) - 1)] > 0 and not has_flag(i, PlayerFlag.CLARM):
+        elif i.limb(Limb.LEFT_ARM) > 0 and not has_flag(i, PlayerFlag.CLARM):
             ch.send(
                 "            @D[@cLeft Arm    @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
-                i.limb_condition[((2) - 1)],
+                i.limb(Limb.LEFT_ARM),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((2) - 1)] > 0 and has_flag(i, PlayerFlag.CLARM):
+        elif i.limb(Limb.LEFT_ARM) > 0 and has_flag(i, PlayerFlag.CLARM):
             ch.send(
                 "            @D[@cLeft Arm    @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
-                i.limb_condition[((2) - 1)],
+                i.limb(Limb.LEFT_ARM),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((2) - 1)] <= 0:
+        elif i.limb(Limb.LEFT_ARM) <= 0:
             ch.send("            @D[@cLeft Arm    @D: @rMissing.            @D]@n\r\n")
-        if i.limb_condition[((3) - 1)] >= 50 and not has_flag(i, PlayerFlag.CLARM):
+        if i.limb(Limb.RIGHT_LEG) >= 50 and not has_flag(i, PlayerFlag.CLARM):
             ch.send(
                 "            @D[@cRight Leg   @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
-                i.limb_condition[((3) - 1)],
+                i.limb(Limb.RIGHT_LEG),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((3) - 1)] > 0 and not has_flag(i, PlayerFlag.CRLEG):
+        elif i.limb(Limb.RIGHT_LEG) > 0 and not has_flag(i, PlayerFlag.CRLEG):
             ch.send(
                 "            @D[@cRight Leg   @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
-                i.limb_condition[((3) - 1)],
+                i.limb(Limb.RIGHT_LEG),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((3) - 1)] > 0 and has_flag(i, PlayerFlag.CRLEG):
+        elif i.limb(Limb.RIGHT_LEG) > 0 and has_flag(i, PlayerFlag.CRLEG):
             ch.send(
                 "            @D[@cRight Leg   @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
-                i.limb_condition[((3) - 1)],
+                i.limb(Limb.RIGHT_LEG),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((3) - 1)] <= 0:
+        elif i.limb(Limb.RIGHT_LEG) <= 0:
             ch.send("            @D[@cRight Leg   @D: @rMissing.            @D]@n\r\n")
-        if i.limb_condition[((4) - 1)] >= 50 and not has_flag(i, PlayerFlag.CLLEG):
+        if i.limb(Limb.LEFT_LEG) >= 50 and not has_flag(i, PlayerFlag.CLLEG):
             ch.send(
                 "            @D[@cLeft Leg    @D: @G{:>2d}{}@D/@g100{}        @D]@n\r\n",
-                i.limb_condition[((4) - 1)],
+                i.limb(Limb.LEFT_LEG),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((4) - 1)] > 0 and not has_flag(i, PlayerFlag.CLLEG):
+        elif i.limb(Limb.LEFT_LEG) > 0 and not has_flag(i, PlayerFlag.CLLEG):
             ch.send(
                 "            @D[@cLeft Leg    @D: @rBroken @y{:>2d}{}@D/@g100{} @D]@n\r\n",
-                i.limb_condition[((4) - 1)],
+                i.limb(Limb.LEFT_LEG),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((4) - 1)] > 0 and has_flag(i, PlayerFlag.CLLEG):
+        elif i.limb(Limb.LEFT_LEG) > 0 and has_flag(i, PlayerFlag.CLLEG):
             ch.send(
                 "            @D[@cLeft Leg    @D: @cCybernetic @G{:>2d}{}@D/@G100{}@D]@n\r\n",
-                i.limb_condition[((4) - 1)],
+                i.limb(Limb.LEFT_LEG),
                 "%",
                 "%",
             )
-        elif i.limb_condition[((4) - 1)] <= 0:
+        elif i.limb(Limb.LEFT_LEG) <= 0:
             ch.send("            @D[@cLeft Leg    @D: @rMissing.             @D]@n\r\n")
         if has_flag(i, PlayerFlag.HEAD):
             ch.send("            @D[@cHead        @D: @GHas.                 @D]@n\r\n")

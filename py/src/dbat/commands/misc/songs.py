@@ -11,6 +11,7 @@ from dbat.commands.base import Command, Name
 from dbat.consts import (
     PULSE_2SEC,
     AffFlag,
+    Limb,
     Position,
     Song,
     act_to,
@@ -101,10 +102,14 @@ def _out_of_ki(g: GameWorld, ch: Character) -> bool:
 
 # The Song of Safety mends each limb a little: (the limb whose condition decides whether... this one mends, what's said)
 _LIMBS = (
-    (0, 0, "Your right arm is no longer broken!@n\r\n"),
-    (1, 1, "Your left arm is no longer broken!@n\r\n"),
-    (2, 2, "Your right leg is no longer broken!@n\r\n"),
-    (0, 3, "Your left leg is no longer broken!@n\r\n"),  # quirk: the left leg mends while the right arm is hurt
+    (Limb.RIGHT_ARM, Limb.RIGHT_ARM, "Your right arm is no longer broken!@n\r\n"),
+    (Limb.LEFT_ARM, Limb.LEFT_ARM, "Your left arm is no longer broken!@n\r\n"),
+    (Limb.RIGHT_LEG, Limb.RIGHT_LEG, "Your right leg is no longer broken!@n\r\n"),
+    (
+        Limb.RIGHT_ARM,
+        Limb.LEFT_LEG,
+        "Your left leg is no longer broken!@n\r\n",
+    ),  # quirk: the left leg mends while the right arm is hurt
 )
 
 
@@ -133,12 +138,12 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
     vict.gain_health(restore, True)
     vict.gain_stamina(int(restore * 0.5), True)
     for checked, mended, healed in _LIMBS:
-        if vict.limb_condition[checked] >= 100:
+        if vict.limb(checked) >= 100:
             continue
-        vict.limb_condition[mended] = int(vict.limb_condition[mended] + (1 + (skill * 0.1)))
-        if vict.limb_condition[mended] > 100:
+        vict.set_limb(mended, int(vict.limb(mended) + (1 + (skill * 0.1))))
+        if vict.limb(mended) > 100:
             vict.send(healed)
-            vict.limb_condition[mended] = 100
+            vict.set_limb(mended, 100)
     if vict is not ch:
         act(
             g,

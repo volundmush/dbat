@@ -427,7 +427,7 @@ class CmdHistory(Command):
             return
 
         ps = ch.player_data("comm_hist")
-        history = ps.comm_hist[type_.id] if ps is not None else None
+        history = ps.comm_hist.get(type_) if ps is not None else None
         if not history or not history[0]:
             ch.send("You have no history in that channel.\r\n")
             return
@@ -440,7 +440,7 @@ def add_history(g: GameWorld, ch: Character, text: str, type_: History) -> None:
     type and to the whole of it."""
     if ch.is_npc() or ch.player_specials is None:
         return
-    history = ch.player_specials.comm_hist[type_.id]
+    history = ch.player_specials.comm_hist.setdefault(type_, [])
     now = time.localtime(game_now(g))
     history.append(str_format("{:02d}:{:02d} {}", now.tm_hour, now.tm_min, text))
     while len(history) > HIST_LENGTH:

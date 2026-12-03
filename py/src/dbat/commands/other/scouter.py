@@ -21,6 +21,7 @@ from dbat.consts import (
     ExtraFlag,
     FindFlag,
     History,
+    Limb,
     PlayerFlag,
     Position,
     RoomFlag,
@@ -347,10 +348,10 @@ def check_eq(g: GameWorld, ch: Character) -> None:
         if has_flag(obj, ExtraFlag.BROKEN):
             to_char = "@W$p@W falls apart and you remove it.@n"
             to_room = "@W$p@W falls apart and @C$n@W remove it.@n"
-        elif obj is ch.equipment[WearSlot.WIELD] and ch.limb_condition[(0)] <= 0:
+        elif obj is ch.equipment[WearSlot.WIELD] and ch.limb(Limb.RIGHT_ARM) <= 0:
             to_char = "@WWithout your right arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
-        elif obj is ch.equipment[WearSlot.OFFHAND] and ch.limb_condition[(1)] <= 0:
+        elif obj is ch.equipment[WearSlot.OFFHAND] and ch.limb(Limb.LEFT_ARM) <= 0:
             to_char = "@WWithout your left arm you let go of @c$p@W!@n"
             to_room = "@C$n@W lets go of @c$p@W!@n"
         else:

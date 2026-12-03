@@ -28,6 +28,7 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     RoomFlag,
+    Stat,
     act_to,
 )
 from dbat.db.etc.time_file import save_mud_time
@@ -35,7 +36,6 @@ from dbat.db.etc.toplist import topWrite
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
-from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import obj_get_vnum
@@ -50,7 +50,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, id_list, obj_vnum, player_special_data, room_vnum
+from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.fight import group_bonus, set_fighting
 from dbat.systems.guild import do_teach
@@ -75,62 +75,35 @@ class _trained_stat:
     word: str  # what's typed
     name: str
     label: str  # in the status
-    get: Callable[[Character], int]
-    set: Callable[[Character, int], None]
-    progress: Callable[[player_special_data], int]
-    set_progress: Callable[[player_special_data, int], None]
+    stat: Stat
     bonus_trait: BonusTrait
     nega_trait: BonusTrait
     uses_ki: bool  # rather than stamina
     drills: tuple[tuple[str, str], tuple[str, str], tuple[str, str]]  # what one does, to themselves and to the room
 
 
-def _set_trainstr(p: player_special_data, v: int) -> None:
-    p.trainstr = v
-
-
-def _set_trainspd(p: player_special_data, v: int) -> None:
-    p.trainspd = v
-
-
-def _set_traincon(p: player_special_data, v: int) -> None:
-    p.traincon = v
-
-
-def _set_trainint(p: player_special_data, v: int) -> None:
-    p.trainint = v
-
-
-def _set_trainwis(p: player_special_data, v: int) -> None:
-    p.trainwis = v
-
-
-def _set_trainagl(p: player_special_data, v: int) -> None:
-    p.trainagl = v
-
-
 _STATS = (
-    _trained_stat("str", "strength", "Strength Progress    ", getter("real_abils.str"), setter("real_abils.str"), lambda p: p.trainstr, _set_trainstr, BonusTrait.BRAWNY, BonusTrait.WIMP, False,
+    _trained_stat("str", "strength", "Strength Progress    ", Stat.STRENGTH, BonusTrait.BRAWNY, BonusTrait.WIMP, False,
                   (("@WYou throw a flurry of punches into the air at an invisible opponent.@n", "@W$n throws a flurry of punches into the air.@n"),
                    ("@WYou leap into the air and throw a wild kick at an invisible opponent@n", "@W$n leaps into the air and throws a wild kick at nothing.@n"),
                    ("@WYou leap high into the air and unleash a flurry of punches and kicks at an invisible opponent@n", "@W$n leaps high into the air and unleashes a flurry of punches and kicks at nothing.@n"))),
-    _trained_stat("spd", "speed", "Speed Progress       ", getter("real_abils.cha"), setter("real_abils.cha"), lambda p: p.trainspd, _set_trainspd, BonusTrait.QUICK, BonusTrait.SLOW, False,
+    _trained_stat("spd", "speed", "Speed Progress       ", Stat.SPEED, BonusTrait.QUICK, BonusTrait.SLOW, False,
                   (("@WYou dash quickly around the surrounding area as fast as you can!@n", "@W$n dashes quickly around the surrounding area as fast as $e can!@n"),
                    ("@WYou dodge to the side as fast as you can!@n", "@W$n dodges to the side as fast as $e can!@n"),
                    ("@WYou dash backwards as fast as you can!@n", "@W$n dashes backwards as fast as $e can!@n"))),
-    _trained_stat("con", "constitution", "Constitution Progress", getter("real_abils.con"), setter("real_abils.con"), lambda p: p.traincon, _set_traincon, BonusTrait.STURDY, BonusTrait.FRAIL, False,
+    _trained_stat("con", "constitution", "Constitution Progress", Stat.CONSTITUTION, BonusTrait.STURDY, BonusTrait.FRAIL, False,
                   (("@WYou leap into the air and then slam into the ground with your feet outstretched!@n", "@W$n leaps into the air and then slams into the ground with $s feet outstretched!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your fists!@n", "@W$n leaps into the air and then slams into the ground with $s fists!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your body!@n", "@W$n leaps into the air and then slams into the ground with $s body!?@n"))),
-    _trained_stat("int", "intelligence", "Intelligence Progress", getter("real_abils.intel"), setter("real_abils.intel"), lambda p: p.trainint, _set_trainint, BonusTrait.SCHOLARLY, BonusTrait.DULL, True,
+    _trained_stat("int", "intelligence", "Intelligence Progress", Stat.INTELLIGENCE, BonusTrait.SCHOLARLY, BonusTrait.DULL, True,
                   (("@WConcentrating you fly high into the air as fast as you can before settling slowly back to the ground.@n", "@W$n flies high into the air as fast as $e can before settling slowly back to the ground.@n"),
                    ("@WYou focus your ki at your outstretched hand and send a mild shockwave in that direction!@n", "@W$n focuses $s ki at $s outstretched hand and sends a mild shockwave in that direction!@n"),
                    ("@WYou concentrate on your ki and force torrents of it to rush out from your body randomly!@n", "@W$n seems to concentrate before torrents of ki randomly blasts out from $s body!@n"))),
-    _trained_stat("wis", "wisdom", "Wisdom Progress      ", getter("real_abils.wis"), setter("real_abils.wis"), lambda p: p.trainwis, _set_trainwis, BonusTrait.SAGE, BonusTrait.FOOLISH, True,
+    _trained_stat("wis", "wisdom", "Wisdom Progress      ", Stat.WISDOM, BonusTrait.SAGE, BonusTrait.FOOLISH, True,
                   (("@WYou close your eyes and wage a mental battle against an imaginary opponent.@n", "@W$n closes $s eyes for a moment and an expression of intensity forms on it.@n"),
                    ("@WYou look around and contemplate battle tactics for an imaginary scenario.@n", "@W$n looks around and appears to be imagining things that aren't there.@n"),
                    ("@WYou invent a battle plan for a battle that doesn't exist!@n", "@W$n seems to have thought of something.@n"))),
-    _trained_stat("agl", "agility", "Agility Progress     ", getter("real_abils.dex"), setter("real_abils.dex"), lambda p: p.trainagl, _set_trainagl, BonusTrait.AGILE, BonusTrait.CLUMSY, False,
+    _trained_stat("agl", "agility", "Agility Progress     ", Stat.AGILITY, BonusTrait.AGILE, BonusTrait.CLUMSY, False,
                   (("@WYou do a series of backflips through the air, landing gracefully on one foot a moment later.@n", "@W$n does a series of backflips through the air, landing gracefully on one foot a moment later.@n"),
                    ("@WYou flip forward and launch off your hands into the air. You land gracefully on one foot a moment later.@n", "@W$n flips forward and launches off $s hands into the air. Then $e lands gracefully on one foot a moment later.@n"),
                    ("@WYou flip to the side off one hand and then land on your feet.@n", "@W$n flips to the side off one hand and then lands on $s feet.@n"))),
@@ -147,7 +120,7 @@ _RACE_SHARES: tuple[tuple[Callable[[Character], bool], tuple[float, ...]], ...] 
 
 def _training_needed(ch: Character, stat: int) -> int:
     """The training a stat takes to go up by one"""
-    needed = 5000 + 500 * _STATS[stat].get(ch)
+    needed = 5000 + 500 * _STATS[stat].stat.of(ch.real_abils)
     share = next((shares[stat] for is_race, shares in _RACE_SHARES if is_race(ch)), None)
     if share is not None:
         needed = int(needed * share)
@@ -155,14 +128,13 @@ def _training_needed(ch: Character, stat: int) -> int:
 
 
 def _training_status(g: GameWorld, ch: Character, weight: int) -> None:
-    specials = nn(ch.player_specials)
     ch.send("@D-------------[ @GTraining Status @D]-------------@n\r\n")
     for i, s in enumerate(_STATS):
         ch.send(
             "  @m{}@D: @R{:>6}/{:>6}@n\r\n",
             s.label,
-            add_commas(s.progress(specials)),
-            "@rCAPPED" if s.get(ch) >= 80 else add_commas(_training_needed(ch, i)),
+            add_commas(ch.training(s.stat)),
+            "@rCAPPED" if s.stat.of(ch.real_abils) >= 80 else add_commas(_training_needed(ch, i)),
         )
     ch.send("@D  -----------------------------------------  @n\r\n")
     ch.send("  @CCurrent Weight Held  @D: @c{}@n\r\n", add_commas(weight))
@@ -256,13 +228,13 @@ class CmdTrain(Command):
             return
         stat = _STATS[index]
 
-        if stat.get(ch) == 80:
+        if stat.stat.of(ch.real_abils) == 80:
             ch.send("Your base {} is maxed!\r\n", stat.name)
             return
-        if stat.get(ch) >= 70 and ch.has_bonus(stat.nega_trait):
+        if stat.stat.of(ch.real_abils) >= 70 and ch.has_bonus(stat.nega_trait):
             ch.send("You're not able to withstand increasing your {} beyond 70.\r\n", stat.name)
             return
-        if stat.get(ch) >= _stat_cap(ch):
+        if stat.stat.of(ch.real_abils) >= _stat_cap(ch):
             ch.send("You have reached the stat cap for your level.\r\n")
             return
 
@@ -298,14 +270,13 @@ class CmdTrain(Command):
         if sensei:
             plus = int(plus + plus * 0.2)
 
-        specials = nn(ch.player_specials)
         if bonus == 0:
-            stat.set_progress(specials, stat.progress(specials) + 1)
+            ch.set_training(stat.stat, ch.training(stat.stat) + 1)
             ch.send("You barely feel any improvement. @D[@G+1@D]@n\r\n")
             ch.wait = PULSE_3SEC
         else:
             gain, feel, wait = _GAINS[bonus - 1]
-            stat.set_progress(specials, stat.progress(specials) + gain + plus)
+            ch.set_training(stat.stat, ch.training(stat.stat) + gain + plus)
             ch.send("You feel {} @D[@G+{:d}@D]@n\r\n", feel, plus + gain)
             ch.wait = wait
 
@@ -314,10 +285,10 @@ class CmdTrain(Command):
             ch.practice_points = ch.practice_points - 1
 
         needed = _training_needed(ch, index)
-        if stat.progress(specials) >= needed:
-            stat.set_progress(specials, stat.progress(specials) - needed)
+        if ch.training(stat.stat) >= needed:
+            ch.set_training(stat.stat, ch.training(stat.stat) - needed)
             ch.send("You feel your {} improve!@n\r\n", stat.name)
-            stat.set(ch, stat.get(ch) + 1)
+            stat.stat.set_in(ch.real_abils, stat.stat.of(ch.real_abils) + 1)
             if (
                 ch.sensei is Sensei.PICCOLO
                 and ch.race is Race.NAMEK

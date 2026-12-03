@@ -10,6 +10,7 @@ from dbat.consts import (
     AffFlag,
     BonusTrait,
     FindFlag,
+    Limb,
     Position,
     Sector,
     act_to,
@@ -353,16 +354,16 @@ def tech_handle_arms(g: GameWorld, ch: Character) -> bool:
     if not ch.has_arms():
         ch.send("You have no available arms!\r\n")
         return False
-    if 0 < ch.limb_condition[(0)] < 50 and ch.limb_condition[(1)] < 0:
+    if 0 < ch.limb(Limb.RIGHT_ARM) < 50 and ch.limb(Limb.LEFT_ARM) < 0:
         ch.send("Using your broken right arm has damaged it more!@n\r\n")
-        ch.limb_condition[(0)] = ch.limb_condition[(0)] - rand_number(g, 3, 5)
-        if ch.limb_condition[(0)] < 0:
+        ch.set_limb(Limb.RIGHT_ARM, ch.limb(Limb.RIGHT_ARM) - rand_number(g, 3, 5))
+        if ch.limb(Limb.RIGHT_ARM) < 0:
             act(g, "@RYour right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@r$n@R's right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
-    elif 0 < ch.limb_condition[(1)] < 50 and ch.limb_condition[(0)] < 0:
+    elif 0 < ch.limb(Limb.LEFT_ARM) < 50 and ch.limb(Limb.RIGHT_ARM) < 0:
         ch.send("Using your broken left arm has damaged it more!@n\r\n")
-        ch.limb_condition[(1)] = ch.limb_condition[(1)] - rand_number(g, 3, 5)
-        if ch.limb_condition[(1)] < 0:
+        ch.set_limb(Limb.LEFT_ARM, ch.limb(Limb.LEFT_ARM) - rand_number(g, 3, 5))
+        if ch.limb(Limb.LEFT_ARM) < 0:
             act(g, "@RYour left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@r$n@R's left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
     return True

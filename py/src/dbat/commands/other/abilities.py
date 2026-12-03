@@ -24,6 +24,7 @@ from dbat.consts import (
     BonusTrait,
     ExtraFlag,
     FindFlag,
+    Limb,
     MobFlag,
     PlayerFlag,
     Position,
@@ -695,10 +696,10 @@ class CmdHasshuken(Command):
 
 # The limbs implant replaces: its word, the limb's index, the flag it gets, and what it's called
 _IMPLANTS = (
-    ("rarm", 0, PlayerFlag.CRARM, "right arm"),
-    ("larm", 1, PlayerFlag.CLARM, "left arm"),
-    ("rleg", 2, PlayerFlag.CRLEG, "right leg"),
-    ("lleg", 3, PlayerFlag.CLLEG, "left leg"),
+    ("rarm", Limb.RIGHT_ARM, PlayerFlag.CRARM, "right arm"),
+    ("larm", Limb.LEFT_ARM, PlayerFlag.CLARM, "left arm"),
+    ("rleg", Limb.RIGHT_LEG, PlayerFlag.CRLEG, "right leg"),
+    ("lleg", Limb.LEFT_LEG, PlayerFlag.CLLEG, "left leg"),
 )
 
 
@@ -745,7 +746,7 @@ class CmdImplant(Command):
             ch.send("Syntax: implant (rarm | larm | rleg | rleg)\r\n")
             return
         _, index, flag, name = implant
-        if vict.limb_condition[index] >= 1:
+        if vict.limb(index) >= 1:
             ch.send("{} already have a {}!\r\n", "You" if vict is ch else "They", name)
             return
         ch.reveal_hiding(0)
@@ -1304,22 +1305,22 @@ _REGENERATIONS = (
 # The limbs regeneration regrows or mends, in its order; quirk: some are set before they're told of, some after
 # (limb, name, whether a regrown one is set before the messages, whether a mended one is)
 _REGROWN = (
-    (0, "right arm", False, False),
-    (1, "left arm", True, False),
-    (3, "left leg", True, False),
-    (2, "right leg", True, True),
+    (Limb.RIGHT_ARM, "right arm", False, False),
+    (Limb.LEFT_ARM, "left arm", True, False),
+    (Limb.LEFT_LEG, "left leg", True, False),
+    (Limb.RIGHT_LEG, "right leg", True, True),
 )
 
 
 def _regrow_limbs(g: GameWorld, ch: Character) -> None:
     for limb, name, regrown_first, mended_first in _REGROWN:
-        condition = ch.limb_condition[limb]
+        condition = ch.limb(limb)
         regrown, mended = condition <= 0, 0 < condition < 50
         if not regrown and not mended:
             continue
         set_first = regrown_first if regrown else mended_first
         if set_first:
-            ch.limb_condition[limb] = 100
+            ch.set_limb(limb, 100)
         if regrown:
             act(g, str_format("You regrow your {}!", name), True, ch, None, None, act_target(act_to.actor))
             act(g, str_format("$n regrows $s {}!", name), True, ch, None, None, act_target(act_to.room))
@@ -1327,7 +1328,7 @@ def _regrow_limbs(g: GameWorld, ch: Character) -> None:
             act(g, str_format("Your broken {} mends itself!", name), True, ch, None, None, act_target(act_to.actor))
             act(g, str_format("$n regenerates $s broken {}!", name), True, ch, None, None, act_target(act_to.room))
         if not set_first:
-            ch.limb_condition[limb] = 100
+            ch.set_limb(limb, 100)
 
 
 class CmdRegenerate(Command):
@@ -1722,8 +1723,8 @@ def _mend(g: GameWorld, ch: Character, vict: Character, heal: int) -> None:
                 act_target(act_to.room),
             )
             vict.remove_affects_setting(AffFlag.HYDROZAP)
-    for limb in range(4):
-        vict.limb_condition[limb] = 100
+    for limb in Limb:
+        vict.set_limb(limb, 100)
     if not has_flag(vict, PlayerFlag.TAIL) and (vict.race is Race.BIO or vict.race is Race.ICER) and not vict.is_npc():
         set_flag(vict, PlayerFlag.TAIL, True)
     if (

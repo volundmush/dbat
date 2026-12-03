@@ -6,8 +6,9 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.consts import AdminLevel, BonusTrait, Condition, LogLevel, Position
+from dbat.consts import AdminLevel, BonusTrait, Condition, LogLevel, NewsBoard, Position, Stat
 from dbat.sparse import set_or_drop
+from dbat.vnum import room_vnum
 lazy from dbat.consts import (
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
@@ -190,15 +191,42 @@ class StatusTemplate:
     def set_bonus(self: Character, trait: BonusTrait, count: int) -> None:
         set_or_drop(self.bonuses, trait, count, 0)
 
+    def training(self: Character, stat: Stat) -> int:
+        """A player's progress towards a point of an ability; for an NPC, logged, and 0."""
+        ps = self.player_data(f"train{stat.short}")
+        return ps.training.get(stat, 0) if ps is not None else 0
+
+    def set_training(self: Character, stat: Stat, v: int) -> None:
+        ps = self.player_data(f"train{stat.short}")
+        if ps is not None:
+            set_or_drop(ps.training, stat, v, 0)
+
+    def last_read(self: Character, board: NewsBoard) -> int:
+        """When it last looked at a board; 0 for never."""
+        return self.news_read.get(board, 0)
+
+    def set_last_read(self: Character, board: NewsBoard, when: int) -> None:
+        set_or_drop(self.news_read, board, when, 0)
+
+    def buoy(self: Character, n: int) -> room_vnum | None:
+        """Where its buoy n (1 to 3) floats; room 0 for one it hasn't launched."""
+        return self.buoys.get(n, room_vnum(0))
+
+    def set_buoy(self: Character, n: int, room: room_vnum | None) -> None:
+        if room == room_vnum(0):
+            self.buoys.pop(n, None)
+        else:
+            self.buoys[n] = room
+
     def condition(self: Character, i: Condition) -> int:
         """A player's hunger, thirst or drunkenness; an NPC's is 0, logged."""
         ps = self.player_data("conditions")
-        return ps.conditions[i.id] if ps is not None else 0
+        return ps.conditions.get(i, 0) if ps is not None else 0
 
     def set_condition(self: Character, i: Condition, v: int) -> None:
         ps = self.player_data("conditions")
         if ps is not None:
-            ps.conditions[i.id] = v
+            set_or_drop(ps.conditions, i, v, 0)
 
     def set_racial_preference(self: Character, v: int) -> None:
         ps = self.player_data("racial_pref")

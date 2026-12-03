@@ -576,7 +576,7 @@ def do_warp(g: GameWorld, ch: Character, argument: str) -> None:
             return
     for n, typed in enumerate(("buoy1", "buoy2", "buoy3"), 1):
         if str_eq_nocase(arg, typed):
-            buoy = _buoy(ch, n)
+            buoy = ch.buoy(n)
             if buoy is None or buoy <= room_vnum(0):
                 ch.send("You have not launched that buoy!\r\n")
                 return
@@ -587,19 +587,6 @@ def do_warp(g: GameWorld, ch: Character, argument: str) -> None:
             return
     mud_log("ERROR: Ship Instant Warp Failure! Unknown argument!")
     ch.send("ERROR\r\n")
-
-
-def _buoy(ch: Character, n: int) -> room_vnum | None:
-    return ch.radar1 if n == 1 else ch.radar2 if n == 2 else ch.radar3
-
-
-def _set_buoy(ch: Character, n: int, v: room_vnum | None) -> None:
-    if n == 1:
-        ch.radar1 = v
-    elif n == 2:
-        ch.radar2 = v
-    else:
-        ch.radar3 = v
 
 
 def _launched(buoy: room_vnum | None) -> bool:
@@ -692,13 +679,13 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
             return
         for n in (1, 2, 3):
             if str_eq_nocase(arg2, str(n)):
-                if _launched(_buoy(ch, n)):
+                if _launched(ch.buoy(n)):
                     ch.send("@wYou need to 'deactivate' that marker.\r\n")
                     return
                 act(g, "@wYou enter a unique code and launch a marker buoy.@n\r\n", False, ch, None, None,
                     act_target(act_to.actor))  # fmt: skip
                 act(g, "@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
-                _set_buoy(ch, n, vehicle.in_room)
+                ch.set_buoy(n, vehicle.in_room)
     elif str_eq_nocase(arg, "deactivate"):
         if not arg2:
             ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
@@ -708,13 +695,13 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
             return
         for n in (1, 2, 3):
             if str_eq_nocase(arg2, str(n)):
-                if not _launched(_buoy(ch, n)):
+                if not _launched(ch.buoy(n)):
                     ch.send("@wYou haven't launched that buoy yet.\r\n")
                     return
                 act(g, str_format("@wYou enter buoy {}'s code and command it to deactivate.@n\r\n", _BUOY_NAMES[n - 1]),
                     False, ch, None, None, act_target(act_to.actor))  # fmt: skip
                 act(g, "@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
-                _set_buoy(ch, n, room_vnum(0))
+                ch.set_buoy(n, room_vnum(0))
     else:
         ch.send("@wThats not a valid direction.\r\n")
         ch.send("Try one of these.\r\n")

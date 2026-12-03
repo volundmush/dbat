@@ -29,7 +29,9 @@ from dbat.consts import (
     HairColor,
     HairLength,
     HairStyle,
+    Limb,
     MobFlag,
+    NewsBoard,
     Position,
     Sex,
     Size,
@@ -222,7 +224,7 @@ class Character(
     altitude: int = 0
     spam: int = 0
     lastpl: int = 0
-    lboard: list[int] = field(default_factory=lambda: [0] * 5)
+    news_read: dict[NewsBoard, int] = field(default_factory=lambda: {})  # through last_read()
     absorbs: int = 0
     ingestLearned: int = 0
     sleeptime: int = 0
@@ -238,8 +240,7 @@ class Character(
     dragged_uid: int = 0
     mindlink_uid: int = 0
     lasthit: int = 0
-    limbs: list[int] = field(default_factory=lambda: [0] * 4)
-    limb_condition: list[int] = field(default_factory=lambda: [0] * 4)
+    limbs: dict[Limb, int] = field(default_factory=lambda: {})  # through limb()
     bodyparts: BodyPart = field(default_factory=lambda: BodyPart(0))
     rewtime: int = 0
     genome: list[int] = field(default_factory=lambda: [0] * 2)
@@ -250,9 +251,7 @@ class Character(
     lastattack: int = 0
     combhits: int = 0
     ping: int = 0
-    radar1: room_vnum | None = room_vnum(0)
-    radar2: room_vnum | None = room_vnum(0)
-    radar3: room_vnum | None = room_vnum(0)
+    buoys: dict[int, room_vnum | None] = field(default_factory=lambda: {})  # through buoy(): by 1 to 3
     starphase: int = 0
     mimic: Race | None = None  # the race a hoshijin mimics
     ccpoints: int = 0
@@ -276,7 +275,7 @@ class Character(
     armor_last: int = 0
     accuracy: int = 0
     transclass: int = 0
-    transcost: list[int] = field(default_factory=lambda: [0] * 6)
+    bought_forms: set[int] = field(default_factory=lambda: set[int]())  # the tiers paid for
     kaioken: int = 0
     fishstate: FishState = FishState.NONE
     temp_prompt: str = ""
@@ -480,78 +479,6 @@ class Character(
         ps = self.player_data("ability_trains")
         if ps is not None:
             ps.ability_trains = v
-
-    @property
-    def trainstr(self) -> int:
-        """A player's; for an NPC, logged, and 0."""
-        ps = self.player_data("trainstr")
-        return ps.trainstr if ps is not None else 0
-
-    @trainstr.setter
-    def trainstr(self, v: int) -> None:
-        ps = self.player_data("trainstr")
-        if ps is not None:
-            ps.trainstr = v
-
-    @property
-    def trainint(self) -> int:
-        """A player's; for an NPC, logged, and 0."""
-        ps = self.player_data("trainint")
-        return ps.trainint if ps is not None else 0
-
-    @trainint.setter
-    def trainint(self, v: int) -> None:
-        ps = self.player_data("trainint")
-        if ps is not None:
-            ps.trainint = v
-
-    @property
-    def traincon(self) -> int:
-        """A player's; for an NPC, logged, and 0."""
-        ps = self.player_data("traincon")
-        return ps.traincon if ps is not None else 0
-
-    @traincon.setter
-    def traincon(self, v: int) -> None:
-        ps = self.player_data("traincon")
-        if ps is not None:
-            ps.traincon = v
-
-    @property
-    def trainwis(self) -> int:
-        """A player's; for an NPC, logged, and 0."""
-        ps = self.player_data("trainwis")
-        return ps.trainwis if ps is not None else 0
-
-    @trainwis.setter
-    def trainwis(self, v: int) -> None:
-        ps = self.player_data("trainwis")
-        if ps is not None:
-            ps.trainwis = v
-
-    @property
-    def trainagl(self) -> int:
-        """A player's; for an NPC, logged, and 0."""
-        ps = self.player_data("trainagl")
-        return ps.trainagl if ps is not None else 0
-
-    @trainagl.setter
-    def trainagl(self, v: int) -> None:
-        ps = self.player_data("trainagl")
-        if ps is not None:
-            ps.trainagl = v
-
-    @property
-    def trainspd(self) -> int:
-        """A player's; for an NPC, logged, and 0."""
-        ps = self.player_data("trainspd")
-        return ps.trainspd if ps is not None else 0
-
-    @trainspd.setter
-    def trainspd(self, v: int) -> None:
-        ps = self.player_data("trainspd")
-        if ps is not None:
-            ps.trainspd = v
 
     @property
     def invis_level(self) -> int:

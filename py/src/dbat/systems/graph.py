@@ -124,10 +124,6 @@ _PLANETS = (
 _BUOYS = (("buoy1", "Buoy One", 1), ("buoy2", "Buoy Two", 2), ("buoy3", "Buoy Three", 3))
 
 
-def _buoy(ch: Character, n: int) -> room_vnum | None:
-    return ch.radar1 if n == 1 else ch.radar2 if n == 2 else ch.radar3
-
-
 def _launched(buoy: room_vnum | None) -> bool:
     """Whether a buoy's room is past 0 (none counts as below everything, as an empty optional does)."""
     return buoy is not None and buoy > room_vnum(0)
@@ -181,12 +177,12 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
             break
     else:
         for typed, _, n in _BUOYS:
-            if str_eq_nocase(arg, typed) and not _launched(_buoy(ch, n)):
+            if str_eq_nocase(arg, typed) and not _launched(ch.buoy(n)):
                 ch.send("@wYou haven't launched that buoy.\r\n")
                 return
         for typed, name, n in _BUOYS:
-            if str_eq_nocase(arg, typed) and _launched(_buoy(ch, n)):
-                dir_ = find_first_step(g, origin, _buoy(ch, n))
+            if str_eq_nocase(arg, typed) and _launched(ch.buoy(n)):
+                dir_ = find_first_step(g, origin, ch.buoy(n))
                 planet = name
                 break
         else:

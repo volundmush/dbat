@@ -28,6 +28,7 @@ from dbat.consts import (
     ExtraFlag,
     FightPreference,
     ItemType,
+    Limb,
     Material,
     MobFlag,
     PlayerFlag,
@@ -336,12 +337,12 @@ def remove_limb(g: GameWorld, vict: Character, num: int) -> None:
 
 # The limbs mutant_limb_regen() mends: the bones' message, and whether its own name is in the regrowing one (only the
 # right arm's: the others print the right arm's, quirk)
-_LIMB_NAMES = ("right arm", "left arm", "right leg", "left leg")
 
 
 def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
-    for i, name in enumerate(_LIMB_NAMES):
-        if 0 < ch.limb_condition[i] < 50:
+    for i in Limb:
+        name = i.label
+        if 0 < ch.limb(i) < 50:
             act(
                 g,
                 str_format("The bones in your {} have mended them selves.", name),
@@ -360,8 +361,8 @@ def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
                 None,
                 act_target(act_to.room),
             )
-            ch.limb_condition[i] = 100
-        elif ch.limb_condition[i] <= 0:
+            ch.set_limb(i, 100)
+        elif ch.limb(i) <= 0:
             # quirk: every limb regrows as the right arm
             act(
                 g,
@@ -381,7 +382,7 @@ def mutant_limb_regen(g: GameWorld, ch: Character) -> None:
                 None,
                 act_target(act_to.room),
             )
-            ch.limb_condition[i] = 100
+            ch.set_limb(i, 100)
 
 
 def _pick_n_throw(g: GameWorld, ch: Character, buf: str) -> bool:
@@ -1508,10 +1509,10 @@ def _handle_corpse_condition(corpse: Object, ch: Character) -> None:
         corpse.value[VAL_CORPSE_HEAD] = 0
 
     if not ch.is_npc():  # Let's set the corpse's limbs
-        for i, val in enumerate((VAL_CORPSE_RARM, VAL_CORPSE_LARM, VAL_CORPSE_RLEG, VAL_CORPSE_LLEG)):
-            if ch.limb_condition[i] <= 0:
+        for i, val in zip(Limb, (VAL_CORPSE_RARM, VAL_CORPSE_LARM, VAL_CORPSE_RLEG, VAL_CORPSE_LLEG), strict=True):
+            if ch.limb(i) <= 0:
                 corpse.value[val] = 0
-            elif ch.limb_condition[i] < 50:
+            elif ch.limb(i) < 50:
                 corpse.value[val] = 2
 
 

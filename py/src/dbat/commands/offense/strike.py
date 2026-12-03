@@ -14,6 +14,7 @@ from typing import ClassVar
 from dbat.commands.base import Command
 from dbat.consts import (
     BonusTrait,
+    Limb,
     MobFlag,
     PlayerFlag,
     WearSlot,
@@ -157,25 +158,25 @@ def _legs_ok(g: GameWorld, ch: Character) -> bool:
         return False
     legs = (
         (
-            2,
-            3,
+            Limb.RIGHT_LEG,
+            Limb.LEFT_LEG,
             "Using your broken right leg has damaged it more!@n\r\n",
             "@RYour right leg has fallen apart!@n",
             "@r$n@R's right leg has fallen apart!@n",
         ),
         (
-            3,
-            2,
+            Limb.LEFT_LEG,
+            Limb.RIGHT_LEG,
             "Using your broken left leg has damaged it more!@n\r\n",
             "@RYour left leg has fallen apart!@n",
             "@r$n@R's left leg has fallen apart!@n",
         ),
     )
     for limb, other, worse, gone_char, gone_room in legs:
-        if 0 < ch.limb_condition[limb] < 50 and ch.limb_condition[other] < 0:
+        if 0 < ch.limb(limb) < 50 and ch.limb(other) < 0:
             ch.send(worse)
-            ch.limb_condition[limb] = ch.limb_condition[limb] - rand_number(g, 3, 5)
-            if ch.limb_condition[limb] < 0:
+            ch.set_limb(limb, ch.limb(limb) - rand_number(g, 3, 5))
+            if ch.limb(limb) < 0:
                 act(g, gone_char, True, ch, None, None, act_target(act_to.actor))
                 act(g, gone_room, True, ch, None, None, act_target(act_to.room))
             break

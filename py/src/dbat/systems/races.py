@@ -339,23 +339,23 @@ def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
         return False
 
     rpp_cost = ch.race.unlock_rpp_cost(ch, tier)
-    if rpp_cost and not ch.transcost[(tier - 1)]:
+    if rpp_cost and tier not in ch.bought_forms:
         if ch.rp < rpp_cost:
             ch.send("You need {:d} RPP in order to unlock this transformation.\r\n", rpp_cost)
             return False
         ch.rp = ch.rp - rpp_cost
-        ch.transcost[(tier - 1)] = 1
+        ch.bought_forms.add(tier)
         ch.send("You pay {:d} RPP to permanently unlock this transformation!\r\n", rpp_cost)
 
     ps_cost = ch.race.unlock_ps_cost(tier)  # Android upgrades cost PS instead of RPP; anything can
-    if ps_cost and not ch.transcost[(tier - 1)]:
+    if ps_cost and tier not in ch.bought_forms:
         if ch.practice_points < ps_cost:
             ch.send(
                 "You need {:d} practice points in order to obtain a transformation for the first time.\r\n", ps_cost
             )
             return False
         ch.practice_points = ch.practice_points - ps_cost
-        ch.transcost[(tier - 1)] = 1
+        ch.bought_forms.add(tier)
         ch.send("You pay {:d} PS to permanently unlock this transformation!\r\n", ps_cost)
 
     return True

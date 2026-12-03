@@ -223,17 +223,17 @@ def _exit_seen_by_mortal(g: GameWorld, ch: Character, exit_: room_direction_data
 
 def _buoys_here(g: GameWorld, ch: Character, room: room_vnum | None) -> None:
     """Which of ch's buoys float here."""
-    radars = (ch.radar1, ch.radar2, ch.radar3)
+    radars = (ch.buoy(1), ch.buoy(2), ch.buoy(3))
     here = sum(1 for r in radars if r == room)
     if here == 2:
         ch.send("@CTwo of your buoys are floating here.@n\r\n")
     elif here == 3 and room != room_vnum(0):
         ch.send("@CAll three of your buoys are floating here. Why?@n\r\n")
-    elif ch.radar1 == room:
+    elif ch.buoy(1) == room:
         ch.send("@CYour @cBuoy #1@C is floating here.@n\r\n")
-    elif ch.radar2 == room:
+    elif ch.buoy(2) == room:
         ch.send("@CYour @cBuoy #2@C is floating here.@n\r\n")
-    elif ch.radar3 == room:
+    elif ch.buoy(3) == room:
         ch.send("@CYour @cBuoy #3@C is floating here.@n\r\n")
 
 

@@ -29,6 +29,7 @@ from dbat.consts import (
     Direction,
     ExtraFlag,
     FindFlag,
+    Limb,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -156,9 +157,8 @@ def _generate_multiform(g: GameWorld, ch: Character) -> None:
     clone.genome[(0)] = ch.genome[(0)]
     clone.genome[(1)] = ch.genome[(1)]
 
-    for limb in range(3):  # quirk: the left leg isn't copied
-        clone.limbs[limb] = ch.limbs[limb]
-        clone.limb_condition[limb] = ch.limb_condition[limb]
+    for limb in (Limb.RIGHT_ARM, Limb.LEFT_ARM, Limb.RIGHT_LEG):  # quirk: the left leg isn't copied
+        clone.set_limb(limb, ch.limb(limb))
 
     ch.clones = ch.clones + 1
     clone.original = ch

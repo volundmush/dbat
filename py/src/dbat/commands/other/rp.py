@@ -23,6 +23,7 @@ from dbat.consts import (
     BonusTrait,
     ExtraFlag,
     Position,
+    Stat,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -30,7 +31,6 @@ from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     send_to_imm,
 )
-from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag
 from dbat.entities.game_world import game_now
 from dbat.entities.objects import read_object
@@ -199,40 +199,16 @@ class _raised_stat:
     word: str
     name: str
     negative: BonusTrait  # the trait that caps it at 70
-    real: Callable[[Character], int]
-    set_real: Callable[[Character, int], None]
-    current: Callable[[Character], int]
+    stat: Stat
 
 
 _RAISED_STATS = (
-    _raised_stat(
-        "str", "strength", BonusTrait.WIMP, getter("real_abils.str"), setter("real_abils.str"), getter("aff_abils.str")
-    ),
-    _raised_stat(
-        "con",
-        "constitution",
-        BonusTrait.FRAIL,
-        getter("real_abils.con"),
-        setter("real_abils.con"),
-        getter("aff_abils.con"),
-    ),
-    _raised_stat(
-        "int",
-        "intelligence",
-        BonusTrait.DULL,
-        getter("real_abils.intel"),
-        setter("real_abils.intel"),
-        getter("aff_abils.intel"),
-    ),
-    _raised_stat(
-        "wis", "wisdom", BonusTrait.FOOLISH, getter("real_abils.wis"), setter("real_abils.wis"), getter("aff_abils.wis")
-    ),
-    _raised_stat(
-        "spd", "speed", BonusTrait.SLOW, getter("real_abils.cha"), setter("real_abils.cha"), getter("aff_abils.cha")
-    ),
-    _raised_stat(
-        "agl", "speed", BonusTrait.CLUMSY, getter("real_abils.dex"), setter("real_abils.dex"), getter("aff_abils.dex")
-    ),  # quirk: speed
+    _raised_stat("str", "strength", BonusTrait.WIMP, Stat.STRENGTH),
+    _raised_stat("con", "constitution", BonusTrait.FRAIL, Stat.CONSTITUTION),
+    _raised_stat("int", "intelligence", BonusTrait.DULL, Stat.INTELLIGENCE),
+    _raised_stat("wis", "wisdom", BonusTrait.FOOLISH, Stat.WISDOM),
+    _raised_stat("spd", "speed", BonusTrait.SLOW, Stat.SPEED),
+    _raised_stat("agl", "speed", BonusTrait.CLUMSY, Stat.AGILITY),  # quirk: speed
 )
 
 
@@ -246,14 +222,14 @@ def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
     if it is None:
         ch.send("{}", _NOT_ACCEPTABLE)
         return 0
-    if ch.has_bonus(it.negative) and it.real(ch) >= 70:
+    if ch.has_bonus(it.negative) and it.stat.of(ch.real_abils) >= 70:
         ch.send("You can't because that stat maxes at 70 due to a trait negative.\r\n")
         return 0
-    if it.current(ch) >= 100:
+    if it.stat.of(ch.aff_abils) >= 100:
         ch.send("100 is the maximum for any stat.\r\n")
         return 0
     ch.send("You increase your {} by 2.\r\n", it.name)
-    it.set_real(ch, it.real(ch) + 2)
+    it.stat.set_in(ch.real_abils, it.stat.of(ch.real_abils) + 2)
     return 2
 
 

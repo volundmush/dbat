@@ -20,6 +20,7 @@ from dbat.consts import (
     ExtraFlag,
     FightPreference,
     ItemType,
+    Limb,
     MobFlag,
     PlayerFlag,
     Position,
@@ -485,15 +486,15 @@ def _learn_or_practise(g: GameWorld, ch: Character, skill: Skill, may: bool, lea
 # Using an arm broken (above 0 and below 50) when the other is gone hurts it more: (arm, other, strained, to_char, to_room)
 _ARMS = (
     (
-        0,
-        1,
+        Limb.RIGHT_ARM,
+        Limb.LEFT_ARM,
         "Using your broken right arm has damaged it more!@n\r\n",
         "@RYour right arm has fallen apart!@n",
         "@r$n@R's right arm has fallen apart!@n",
     ),
     (
-        1,
-        0,
+        Limb.LEFT_ARM,
+        Limb.RIGHT_ARM,
         "Using your broken left arm has damaged it more!@n\r\n",
         "@RYour left arm has fallen apart!@n",
         "@r$n@R's left arm has fallen apart!@n",
@@ -503,10 +504,10 @@ _ARMS = (
 
 def _strain_broken_arm(g: GameWorld, ch: Character) -> None:
     for arm, other, strained, to_char, to_room in _ARMS:
-        if 0 < ch.limb_condition[arm] < 50 and ch.limb_condition[other] < 0:
+        if 0 < ch.limb(arm) < 50 and ch.limb(other) < 0:
             ch.send("{}", strained)
-            ch.limb_condition[arm] = ch.limb_condition[arm] - rand_number(g, 3, 5)
-            if ch.limb_condition[arm] < 0:
+            ch.set_limb(arm, ch.limb(arm) - rand_number(g, 3, 5))
+            if ch.limb(arm) < 0:
                 act(g, to_char, True, ch, None, None, act_target(act_to.actor))
                 act(g, to_room, True, ch, None, None, act_target(act_to.room))
             return

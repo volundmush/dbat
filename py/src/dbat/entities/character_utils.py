@@ -41,7 +41,6 @@ __all__ = [
     "GRAV_NEEDS",
     "GRAV_THRESHOLDS",
     "HOSHIJIN_SKILLS",
-    "LIMB_NAMES",
     "MAJIN_SKILLS",
     "MOON_TIMECHECK",
     "NPC_SKILLS",
@@ -260,9 +259,6 @@ def inc_share(current: float, amt: int, limit_max: bool, most: int) -> float:
 # An NPC's skill at anything, by the first level bound it's within
 NPC_SKILLS = ((10, 30, 50), (20, 45, 65), (30, 55, 70), (50, 65, 80), (70, 75, 90), (80, 85, 100), (90, 90, 100),
                (100, 95, 100), (110, 95, 105))  # fmt: skip
-
-
-LIMB_NAMES = ("", "right arm", "left arm", "right leg", "left leg")
 
 
 # Where a sensei's students start, by class

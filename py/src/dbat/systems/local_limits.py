@@ -25,6 +25,7 @@ from dbat.consts import (
     ExtraFlag,
     FightPreference,
     ItemType,
+    Limb,
     LogLevel,
     MobFlag,
     ObjTrig,
@@ -899,10 +900,10 @@ def _check_idling(g: GameWorld, ch: Character) -> None:
         ch.extract()
 
 
-# The limbs, by limb_condition's index: (name, whose condition the broken limb's "feels better" shows (quirk: the
+# The limbs, in order: (name, whose condition the broken limb's "feels better" shows (quirk: the
 # right arm's, for all but the right arm), what fully recovering says (quirk: "as" for the left leg))
-_LIMBS = (("right arm", 0, "Your right arm has fully recovered.\r\n"), ("left arm", 0, "Your left arm has fully recovered.\r\n"),
-          ("right leg", 0, "Your right leg has fully recovered.\r\n"), ("left leg", 0, "Your left leg as fully recovered.\r\n"))  # fmt: skip
+_LIMBS = (("right arm", Limb.RIGHT_ARM, "Your right arm has fully recovered.\r\n"), ("left arm", Limb.RIGHT_ARM, "Your left arm has fully recovered.\r\n"),
+          ("right leg", Limb.RIGHT_ARM, "Your right leg has fully recovered.\r\n"), ("left leg", Limb.RIGHT_ARM, "Your left leg as fully recovered.\r\n"))  # fmt: skip
 
 
 def _heal_limb(g: GameWorld, ch: Character) -> None:
@@ -919,8 +920,8 @@ def _heal_limb(g: GameWorld, ch: Character) -> None:
         healrate += 5
 
     if healrate > 0:
-        for i, (name, shown, full) in enumerate(_LIMBS):
-            cond = ch.limb_condition[i]
+        for i, (name, shown, full) in zip(Limb, _LIMBS, strict=True):
+            cond = ch.limb(i)
             if 0 < cond < 50:
                 if cond + healrate >= 50:
                     act(
@@ -941,16 +942,16 @@ def _heal_limb(g: GameWorld, ch: Character) -> None:
                         None,
                         act_target(act_to.room),
                     )
-                    ch.limb_condition[i] = cond + healrate
+                    ch.set_limb(i, cond + healrate)
                     recovered = True
                 else:
-                    ch.limb_condition[i] = cond + healrate
-                    ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb_condition[shown], "%", "%")  # fmt: skip
+                    ch.set_limb(i, cond + healrate)
+                    ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(shown), "%", "%")  # fmt: skip
             elif cond + healrate < 100:
-                ch.limb_condition[i] = cond + healrate
-                ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb_condition[i], "%", "%")  # fmt: skip
+                ch.set_limb(i, cond + healrate)
+                ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(i), "%", "%")  # fmt: skip
             elif cond < 100 and cond + healrate >= 100:
-                ch.limb_condition[i] = 100
+                ch.set_limb(i, 100)
                 ch.send(full)
 
         if not has_flag(ch, PlayerFlag.BANDAGED) and recovered and axion_dice(g, -10) > ch.aff_abils.con:

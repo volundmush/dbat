@@ -40,7 +40,7 @@ def write_to_output(g: GameWorld, t: descriptor_data, text: str) -> int:
 
     if t.character is not None:
         ch = t.character
-        choices = ch.player_specials.color_choices if ch.player_specials is not None else []
+        choices = ch.player_specials.color_choices if ch.player_specials is not None else {}
         coloured = colourize(g, pending, _color_on(g, ch), choices, LARGE_BUFSIZE)
         pending = coloured.text
         wantsize = coloured.wanted
@@ -116,7 +116,7 @@ def process_output(g: GameWorld, t: descriptor_data) -> int:
     packet += make_prompt(g, t)
     if t.connected == ConnectionState.PLAYING:
         assert ch is not None
-        choices = ch.player_specials.color_choices if ch.player_specials is not None else []
+        choices = ch.player_specials.color_choices if ch.player_specials is not None else {}
         packet = colourize(g, packet, _color_on(g, ch), choices, MAX_SOCK_BUF).text
     osb = packet[2:]  # the packet without the \\r\\n
 

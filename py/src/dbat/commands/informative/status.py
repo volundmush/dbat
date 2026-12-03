@@ -21,6 +21,7 @@ from dbat.consts import (
     ExtraFlag,
     FightPreference,
     FindFlag,
+    Limb,
     ObjectDisplay,
     PlayerFlag,
     Position,
@@ -566,11 +567,11 @@ def trans_check(g: GameWorld, ch: Character, vict: Character) -> None:
 
 # What status says of the body, a section at a time, each line by the first row it fits.
 # A limb: its label, index, the flag a sound limb isn't cybernetic by, and the cybernetic flag.
-_LIMBS: tuple[tuple[str, int, PlayerFlag, PlayerFlag], ...] = (
-    ("Right Arm   ", 0, PlayerFlag.CRARM, PlayerFlag.CRARM),
-    ("Left Arm    ", 1, PlayerFlag.CLARM, PlayerFlag.CLARM),
-    ("Right Leg   ", 2, PlayerFlag.CLARM, PlayerFlag.CRLEG),  # quirk: a sound right leg is the left arm's
-    ("Left Leg    ", 3, PlayerFlag.CLLEG, PlayerFlag.CLLEG),
+_LIMBS: tuple[tuple[str, Limb, PlayerFlag, PlayerFlag], ...] = (
+    ("Right Arm   ", Limb.RIGHT_ARM, PlayerFlag.CRARM, PlayerFlag.CRARM),
+    ("Left Arm    ", Limb.LEFT_ARM, PlayerFlag.CLARM, PlayerFlag.CLARM),
+    ("Right Leg   ", Limb.RIGHT_LEG, PlayerFlag.CLARM, PlayerFlag.CRLEG),  # quirk: a sound right leg is the left arm's
+    ("Left Leg    ", Limb.LEFT_LEG, PlayerFlag.CLLEG, PlayerFlag.CLLEG),
 )
 
 
@@ -581,7 +582,7 @@ def _appendages_status(g: GameWorld, ch: Character) -> None:
         ch.send("            @D[@cHead        @D: @rMissing.         @D]@n\r\n")
 
     for label, index, healthy_flag, cyber_flag in _LIMBS:
-        condition = ch.limb_condition[index]
+        condition = ch.limb(index)
         if condition >= 50 and not has_flag(ch, healthy_flag):
             ch.send("            @D[@c{}@D: @G{:>2d}%@D/@g100%        @D]@n\r\n", label, condition)
         elif condition > 0 and not has_flag(ch, cyber_flag):

@@ -13,6 +13,7 @@ from dbat.consts import (
     BonusTrait,
     DeathType,
     ExtraFlag,
+    Limb,
     Position,
     PrefFlag,
     WearSlot,
@@ -102,13 +103,13 @@ def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int 
         act(g, a.to_room, True, s.ch, None, vict, act_target(act_to.vict if m.told_to_vict else act_to.notvict))
 
     if rand_number(g, 1, 100) >= odds and not vict.is_npc() and not has_flag(vict, AffFlag.SANCTUARY):
-        if vict.limb_condition[(left_limb - 1)] > 0 and not s.ch.is_sparring() and rand_number(g, 1, 2) == 2:
+        if vict.limb(nn(Limb.by_id(left_limb - 1))) > 0 and not s.ch.is_sparring() and rand_number(g, 1, 2) == 2:
             say(m.left)
-            vict.limb_condition[(left_limb - 1)] = 0
+            vict.set_limb(nn(Limb.by_id(left_limb - 1)), 0)
             remove_limb(g, vict, left_limb)
-        elif vict.limb_condition[(right_limb - 1)] > 0 and not s.ch.is_sparring():
+        elif vict.limb(nn(Limb.by_id(right_limb - 1))) > 0 and not s.ch.is_sparring():
             say(m.right)
-            vict.limb_condition[(right_limb - 1)] = 0
+            vict.set_limb(nn(Limb.by_id(right_limb - 1)), 0)
             remove_limb(g, vict, right_limb)
 
 

@@ -35,6 +35,7 @@ from dbat.consts import (
     ExtraFlag,
     FishState,
     ItemType,
+    Limb,
     Liquid,
     MobFlag,
     Position,
@@ -289,8 +290,8 @@ def zenni_here(g: GameWorld, amount: int) -> None:
 
 
 def armless(ch: Character) -> None:
-    ch.limb_condition[0] = 0
-    ch.limb_condition[1] = 0
+    ch.set_limb(Limb.RIGHT_ARM, 0)
+    ch.set_limb(Limb.LEFT_ARM, 0)
 
 
 def unarmed(g: GameWorld, ch: Character) -> None:
@@ -565,10 +566,10 @@ def playing(g: GameWorld, att: Character, song: Song) -> None:
 
 def limbs_hurt(victim: Character, right_arm: int = 95) -> None:
     """... the victim hurt in every limb, the right arm (whose state the left leg goes by) as asked."""
-    victim.limb_condition[0] = right_arm
-    victim.limb_condition[1] = 50
-    victim.limb_condition[2] = 95
-    victim.limb_condition[3] = 95
+    victim.set_limb(Limb.RIGHT_ARM, right_arm)
+    victim.set_limb(Limb.LEFT_ARM, 50)
+    victim.set_limb(Limb.RIGHT_LEG, 95)
+    victim.set_limb(Limb.LEFT_LEG, 95)
 
 
 def token(
@@ -843,10 +844,10 @@ def ship_at(g: GameWorld, att: Character, vnum: obj_vnum, aboard: bool, in_space
 
 
 def limbs(ch: Character, ra: int, la: int, rl: int, ll: int) -> None:
-    ch.limb_condition[0] = ra
-    ch.limb_condition[1] = la
-    ch.limb_condition[2] = rl
-    ch.limb_condition[3] = ll
+    ch.set_limb(Limb.RIGHT_ARM, ra)
+    ch.set_limb(Limb.LEFT_ARM, la)
+    ch.set_limb(Limb.RIGHT_LEG, rl)
+    ch.set_limb(Limb.LEFT_LEG, ll)
 
 
 # ---- social (act.social.cpp's) -------------------------------------------------------------------------------------

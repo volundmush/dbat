@@ -15,7 +15,7 @@ def test_every_named_field_exists() -> None:
     ch = Character(game_world_create())
     ch.player_specials = player_special_data()
     named = [t for t in PFILE_TAGS if t.path is not None]
-    assert len(named) > 100
+    assert len(named) > 90
     for t in named:
         assert t.path is not None
         v = get_path(ch, t.path)

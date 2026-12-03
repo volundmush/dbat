@@ -32,6 +32,7 @@ from dbat.consts import (
     ExtraFlag,
     FightPreference,
     ItemType,
+    Limb,
     Material,
     MobFlag,
     PlayerFlag,
@@ -861,27 +862,27 @@ def cut_limb(g: GameWorld, ch: Character, vict: Character, wlvl: int, hitspot: i
     if not vict.is_npc():
         # (losing a right arm or a leg sets its condition to 100, quirk: only the left arm's goes to 0)
         if vict.has_arms() and rand_number(g, 1, 2) == 2:
-            if vict.limb_condition[(1)] > 0:
-                vict.limb_condition[(1)] = 0
+            if vict.limb(Limb.LEFT_ARM) > 0:
+                vict.set_limb(Limb.LEFT_ARM, 0)
                 if has_flag(vict, PlayerFlag.CLARM):
                     set_flag(vict, PlayerFlag.CLARM, False)
                 _loses(g, ch, vict, "left arm")
                 remove_limb(g, vict, 2)
-            elif vict.limb_condition[(0)] > 0:
-                vict.limb_condition[(0)] = 100
+            elif vict.limb(Limb.RIGHT_ARM) > 0:
+                vict.set_limb(Limb.RIGHT_ARM, 100)
                 if has_flag(vict, PlayerFlag.CRARM):
                     set_flag(vict, PlayerFlag.CRARM, False)
                 _loses(g, ch, vict, "right arm")
                 remove_limb(g, vict, 1)
         else:  # It's a leg
-            if vict.limb_condition[(3)] > 0:
-                vict.limb_condition[(3)] = 100
+            if vict.limb(Limb.LEFT_LEG) > 0:
+                vict.set_limb(Limb.LEFT_LEG, 100)
                 if has_flag(vict, PlayerFlag.CLLEG):
                     set_flag(vict, PlayerFlag.CLLEG, False)
                 _loses(g, ch, vict, "left leg")
                 remove_limb(g, vict, 4)
-            elif vict.limb_condition[(2)] > 0:
-                vict.limb_condition[(2)] = 100
+            elif vict.limb(Limb.RIGHT_LEG) > 0:
+                vict.set_limb(Limb.RIGHT_LEG, 100)
                 if has_flag(vict, PlayerFlag.CRLEG):
                     set_flag(vict, PlayerFlag.CRLEG, False)
                 _loses(g, ch, vict, "right leg")
@@ -1045,13 +1046,13 @@ def roll_hitloc(g: GameWorld, ch: Character, vict: Character, skill: int) -> int
         location = rand_number(g, 4, 5)
 
     if not vict.is_npc():
-        if location == 4 and vict.limb_condition[(0)] <= 0 and vict.limb_condition[(1)] <= 0:  # No arms
+        if location == 4 and vict.limb(Limb.RIGHT_ARM) <= 0 and vict.limb(Limb.LEFT_ARM) <= 0:  # No arms
             location = 5
 
-        if location == 5 and vict.limb_condition[(2)] <= 0 and vict.limb_condition[(3)] <= 0:  # No legs
+        if location == 5 and vict.limb(Limb.RIGHT_LEG) <= 0 and vict.limb(Limb.LEFT_LEG) <= 0:  # No legs
             location = 4
 
-        if location == 4 and vict.limb_condition[(0)] <= 0 and vict.limb_condition[(1)] <= 0:  # Both failed, make body
+        if location == 4 and vict.limb(Limb.RIGHT_ARM) <= 0 and vict.limb(Limb.LEFT_ARM) <= 0:  # Both failed, make body
             location = 1
 
     if vict.is_npc():
@@ -1118,8 +1119,14 @@ def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
 # The limbs an attack can hurt, by area (0 arms, 1 legs), left first: (limb, the flag checked, the flag cleared, name).
 # (quirk: the right arm checks clarm but clears crarm, and both legs check and clear clleg)
 _HURT_LIMBS = (
-    ((1, PlayerFlag.CLARM, PlayerFlag.CLARM, "left arm"), (0, PlayerFlag.CLARM, PlayerFlag.CRARM, "right arm")),
-    ((3, PlayerFlag.CLLEG, PlayerFlag.CLLEG, "left leg"), (2, PlayerFlag.CLLEG, PlayerFlag.CLLEG, "right leg")),
+    (
+        (Limb.LEFT_ARM, PlayerFlag.CLARM, PlayerFlag.CLARM, "left arm"),
+        (Limb.RIGHT_ARM, PlayerFlag.CLARM, PlayerFlag.CRARM, "right arm"),
+    ),
+    (
+        (Limb.LEFT_LEG, PlayerFlag.CLLEG, PlayerFlag.CLLEG, "left leg"),
+        (Limb.RIGHT_LEG, PlayerFlag.CLLEG, PlayerFlag.CLLEG, "right leg"),
+    ),
 )
 
 
@@ -1161,7 +1168,7 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
 
     if not ch.is_sparring() and area in (0, 1):
         for limb, check, clear, name in _HURT_LIMBS[area]:
-            if vict.limb_condition[limb] - dmg <= 0:
+            if vict.limb(limb) - dmg <= 0:
                 act(
                     g,
                     str_format("@RYour attack @YDESTROYS @r$N's@R {}!@n", name),
@@ -1189,15 +1196,15 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
                     vict,
                     act_target(act_to.notvict),
                 )
-                vict.limb_condition[limb] = 0
+                vict.set_limb(limb, 0)
                 if has_flag(vict, PlayerFlag.THANDW):
                     set_flag(vict, PlayerFlag.THANDW, False)
                 if has_flag(vict, check):
                     set_flag(vict, clear, False)
                 remove_limb(g, vict, 2)  # quirk: the left arm, whichever limb it was
                 return
-            if vict.limb_condition[limb] > 0:
-                vict.limb_condition[limb] = vict.limb_condition[limb] - dmg
+            if vict.limb(limb) > 0:
+                vict.set_limb(limb, vict.limb(limb) - dmg)
                 act(
                     g,
                     str_format("@RYour attack hurts @r$N's@R {}!@n", name),

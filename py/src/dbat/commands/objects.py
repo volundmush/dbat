@@ -54,6 +54,7 @@ from dbat.consts import (
     ExtraFlag,
     FindFlag,
     ItemType,
+    Limb,
     Liquid,
     PlayerFlag,
     Position,
@@ -1017,7 +1018,7 @@ class CmdTwohand(Command):
         if ch.equipment[WearSlot.OFFHAND] is not None:
             ch.send("You have something in your offhand already and can't two hand wield your main weapon.\r\n")
             return
-        if ch.limb_condition[(0)] <= 0 or ch.limb_condition[(1)] <= 0:
+        if ch.limb(Limb.RIGHT_ARM) <= 0 or ch.limb(Limb.LEFT_ARM) <= 0:
             ch.send("Kind of hard with only one arm...\r\n")
             return
         ch.send("You grab your weapon with both hands.\r\n")

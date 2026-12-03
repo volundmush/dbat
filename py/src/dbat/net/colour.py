@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Mapping
 from typing import NamedTuple
 
 from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
@@ -99,12 +99,13 @@ class Colourized(NamedTuple):
     wanted: int
 
 
-def _choice(choices: Sequence[str], i: int) -> str:
-    """A player's colour choice i, or the default (always, when choices is empty)."""
-    return until_nul(choices[i]) if choices and choices[i] else default_color_choices[i]
+def _choice(choices: Mapping[int, str], i: int) -> str:
+    """A player's colour choice i, or the default."""
+    chosen = choices.get(i)
+    return until_nul(chosen) if chosen else default_color_choices[i]
 
 
-def colourize(g: HasRng, txt: str, parse: bool, choices: Sequence[str], maxlen: int) -> Colourized:
+def colourize(g: HasRng, txt: str, parse: bool, choices: Mapping[int, str], maxlen: int) -> Colourized:
     """txt with its colour codes made ANSI escapes (or taken out, unless parse), as much as fits in maxlen - 1, and
     how long it would have been with room for all of it."""
     if "@" not in txt:  # skip out if no colour codes

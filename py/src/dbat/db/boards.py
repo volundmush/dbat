@@ -34,6 +34,7 @@ from dbat.consts import (
     AdminLevel,
     ConnectionState,
     ExtraFlag,
+    NewsBoard,
     PlayerFlag,
     PrefFlag,
     act_to,
@@ -406,17 +407,17 @@ def board_vnum_of(g: GameWorld, obj: Object) -> obj_vnum:
     return v if v is not None else obj_vnum(-1)
 
 
-# Boards whose new posts are announced, and whose last visit is kept in the player's lboard[]: the vnum, the place in
-# lboard[], where in GameWorld the time of the newest post is kept, whether only admins are told, and its label.
-_SPECIAL_BOARDS: tuple[tuple[obj_vnum, int, str, bool, str], ...] = (
-    (obj_vnum(3092), 0, "BOARDNEWMORT", False, "Mortal"),
-    (obj_vnum(3098), 1, "BOARDNEWIMM", True, "Immortal"),
-    (obj_vnum(3099), 3, "BOARDNEWDUO", True, "Punishment"),
-    (obj_vnum(3090), 4, "BOARDNEWBUI", True, "Builder"),
+# Boards whose new posts are announced, and whose last look is kept: the vnum, which it is, and whether only admins are
+# told.
+_SPECIAL_BOARDS: tuple[tuple[obj_vnum, NewsBoard, bool], ...] = (
+    (obj_vnum(3092), NewsBoard.MORTAL, False),
+    (obj_vnum(3098), NewsBoard.IMMORTAL, True),
+    (obj_vnum(3099), NewsBoard.PUNISHMENT, True),
+    (obj_vnum(3090), NewsBoard.BUILDER, True),
 )
 
 
-def _find_special_board(vnum: obj_vnum) -> tuple[obj_vnum, int, str, bool, str] | None:
+def _find_special_board(vnum: obj_vnum) -> tuple[obj_vnum, NewsBoard, bool] | None:
     return next((sb for sb in _SPECIAL_BOARDS if sb[0] == vnum), None)
 
 
@@ -424,7 +425,7 @@ def _mark_board_visited(g: GameWorld, ch: Character, vnum: obj_vnum) -> None:
     """Records that ch has just looked at a special board."""
     sb = _find_special_board(vnum)
     if sb is not None:
-        ch.lboard[sb[1]] = game_now(g)
+        ch.set_last_read(sb[1], game_now(g))
 
 
 def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
@@ -433,11 +434,11 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
 
     sb = _find_special_board(vnum)
     if sb is not None:
-        setattr(g, sb[2], game_now(g))
+        setattr(g, sb[1].newest, game_now(g))
     save_mud_time(g, g.time_info)
     if sb is None:
         return
-    _, lboard, newest, admin_only, label = sb
+    _, board, admin_only = sb
     for d in g.each_connection():
         if not desc_is_playing(d):
             continue
@@ -446,22 +447,22 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
             continue
         if admin_only and tch.admlevel < AdminLevel.IMMORTAL:
             continue
-        if getattr(g, newest) > tch.lboard[lboard]:
-            tch.send("\r\n@GThere is a new {} Board Post.@n\r\n", label)
+        if getattr(g, board.newest) > tch.last_read(board):
+            tch.send("\r\n@GThere is a new {} Board Post.@n\r\n", board.label)
 
 
 def board_login_notices(g: GameWorld, ch: Character) -> None:
     """The new posts ch is told of as they come into the game."""
     admin = ch.admlevel >= AdminLevel.IMMORTAL
-    if admin and ch.lboard[(1)] < g.BOARDNEWIMM:
+    if admin and ch.last_read(NewsBoard.IMMORTAL) < g.BOARDNEWIMM:
         ch.send("\r\n@GMake sure to check the immortal board, there is a new post there.@n\r\n")
-    if admin and ch.lboard[(2)] < g.BOARDNEWCOD:
+    if admin and ch.last_read(NewsBoard.REQUEST) < g.BOARDNEWCOD:
         ch.send("\r\n@GMake sure to check the request file, it has been updated.@n\r\n")
-    if admin and ch.lboard[(4)] < g.BOARDNEWBUI:
+    if admin and ch.last_read(NewsBoard.BUILDER) < g.BOARDNEWBUI:
         ch.send("\r\n@GMake sure to check the builder board, there is a new post there.@n\r\n")
-    if admin and ch.lboard[(3)] < g.BOARDNEWDUO:
+    if admin and ch.last_read(NewsBoard.PUNISHMENT) < g.BOARDNEWDUO:
         ch.send("\r\n@GMake sure to check punishment board, there is a new post there.@n\r\n")
-    if ch.lboard[(0)] < g.BOARDNEWMORT:
+    if ch.last_read(NewsBoard.MORTAL) < g.BOARDNEWMORT:
         ch.send("\r\n@GThere is a new bulletin board post.@n\r\n")
 
 
