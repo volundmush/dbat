@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.kinds import AttackKind, DamageSort, GroupAttack, HitSpot, Outcome
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -22,7 +23,7 @@ from dbat.commands.offense.area import (
     area_vanishes,
     perform_area_attack,
 )
-from dbat.commands.offense.ki_attack import charge_share, ki_attack, ki_outcome, ki_refund, ki_shot, perform_ki_attack
+from dbat.commands.offense.ki_attack import charge_share, ki_attack, ki_refund, ki_shot, perform_ki_attack
 from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
     PULSE_3SEC,
@@ -42,7 +43,6 @@ from dbat.consts import (
     RoomFlag,
     WearSlot,
     act_to,
-    attack_names,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -60,7 +60,6 @@ from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.combat import (
-    attack_skills,
     calc_critical,
     check_def,
     combine_attacks,
@@ -175,27 +174,27 @@ def sunder_strike(s: ki_shot, where: int) -> bool:
         if s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
         if s.tally >= 10:
-            hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, 1)
+            hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
         elif s.tally >= 8:
-            hurt(g, 1, 160, s.ch, nn(s.vict), None, s.dmg, 1)
+            hurt(g, 1, 160, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
         else:
-            hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 4)
+            hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         return True
     elif _sw1 == 2:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 3)
+        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.HEAD)
         return True
     elif _sw1 == 4:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
-        hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 2)
+        hurt(g, 0, 160, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
     elif _sw1 == 5:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
-        hurt(g, 1, 160, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 1)
+        hurt(g, 1, 160, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     return False
 
@@ -218,8 +217,8 @@ def malice_after_dark(s: ki_shot) -> None:
         s.dmg = int(s.dmg * 1.4)
 
 
-def seishou_cost(s: ki_shot, how: ki_outcome) -> float:
-    return s.attperc if how == ki_outcome.hit else s.attperc / 4
+def seishou_cost(s: ki_shot, how: Outcome) -> float:
+    return s.attperc if how is Outcome.HIT else s.attperc / 4
 
 
 def seishou_molted(s: ki_shot) -> None:
@@ -253,8 +252,8 @@ def aqua_barrier(s: ki_shot) -> None:
         ch.barrier = ch.maximum_ki()
 
 
-def water_razor_drain(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.hit:
+def water_razor_drain(s: ki_shot, how: Outcome) -> None:
+    if how is not Outcome.HIT:
         return
     vict = nn(s.vict)
     reduction = s.pl_before - vict.current_power_level()
@@ -266,8 +265,8 @@ def water_razor_drain(s: ki_shot, how: ki_outcome) -> None:
 def water_spikes_limb(s: ki_shot, where: int) -> bool:
     if where != 4 and where != 5:
         return False
-    dam_eq_loc(s.g, nn(s.vict), (1 if where == 4 else 2))
-    hurt(s.g, (0 if where == 4 else 1), 190, s.ch, nn(s.vict), None, s.dmg, 1)
+    dam_eq_loc(s.g, nn(s.vict), HitSpot.ARM if where == 4 else HitSpot.LEG)
+    hurt(s.g, (0 if where == 4 else 1), 190, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
     return True
 
 
@@ -292,14 +291,14 @@ def water_spikes_knockout(s: ki_shot) -> None:
         vict.knock_out()
 
 
-def water_spikes_refund(s: ki_shot, how: ki_outcome) -> None:
+def water_spikes_refund(s: ki_shot, how: Outcome) -> None:
     ki_refund(s, 0.3)
-    if s.ch.skill_perfection(Skill.WATER_SPIKES) == 3 and not (how == ki_outcome.hit and s.where == 4):
+    if s.ch.skill_perfection(Skill.WATER_SPIKES) == 3 and not (how is Outcome.HIT and s.where == 4):
         s.ch.wait = PULSE_3SEC
 
 
-def koteiru_freeze(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.hit or nn(s.vict).current_power_level() <= 1:
+def koteiru_freeze(s: ki_shot, how: Outcome) -> None:
+    if how is not Outcome.HIT or nn(s.vict).current_power_level() <= 1:
         return
     vict = nn(s.vict)
     if rand_number(s.g, 1, 4) == 1 and not has_flag(vict, AffFlag.FROZEN) and vict.race is not Race.DEMON:
@@ -340,11 +339,11 @@ def star_breaker_blessing(s: ki_shot) -> None:
 HEADBUTT = strike_attack(
     skill=Skill.HEADBUTT,
     name="headbutt",
-    damtype=52,
+    kind=AttackKind.HEADBUTT,
     stamina_share=100,
     needs=strike_needs.nothing,
     not_while_singing=True,
-    block_damtype=3,
+    block_kind=AttackKind.KNEE,
     avoid_die=130,
     fireshield="head",
     spent_hurts_first=True,
@@ -418,12 +417,12 @@ HEADBUTT = strike_attack(
 BASH = strike_attack(
     skill=Skill.BASH,
     name="bash",
-    damtype=51,
+    kind=AttackKind.BASH,
     cooldown=6,
     stamina_share=70,
     needs=strike_needs.nothing,
     not_while_singing=True,
-    block_damtype=3,
+    block_kind=AttackKind.KNEE,
     avoid_die=130,
     fireshield="body",
     spent_hurts_first=True,
@@ -494,14 +493,14 @@ BASH = strike_attack(
 SUNDER = ki_attack(
     skill=Skill.SUNDERING_FORCE,
     name="Sundering Force",
-    damtype=55,
+    kind=AttackKind.SUNDERING_FORCE,
     attperc=0.25,
     minimum=0.05,
     cooldown=6,
     blockable=False,
     avoid_die=130,
     dodge_scatters=False,
-    obj_damtype=10,
+    obj_kind=AttackKind.BEAM,
     dodge=act_msgs(
         "@C$N@W manages to dodge your Sundering Force, letting it fly harmlessly by!@n",
         "@WYou dodge @C$n's@W Sundering Force, letting it fly harmlessly by!@n",
@@ -560,7 +559,7 @@ SUNDER = ki_attack(
 MALICE = ki_attack(
     skill=Skill.MALICE_BREAKER,
     name="Malice Breaker",
-    damtype=36,
+    kind=AttackKind.BIG_BANG,
     attperc=0.3,
     minimum=0.15,
     cooldown=8,
@@ -632,7 +631,7 @@ MALICE = ki_attack(
 SEISHOU = ki_attack(
     skill=Skill.SEISHOU_ENKO,
     name="Seishou Enko",
-    damtype=50,
+    kind=AttackKind.SEISHOU_ENKO,
     attperc=0.15,
     minimum=0.05,
     cooldown=4,
@@ -643,7 +642,7 @@ SEISHOU = ki_attack(
     avoid_die=130,
     leg_flag=0,
     dodge_scatters=False,
-    obj_damtype=10,
+    obj_kind=AttackKind.BEAM,
     dodge=act_msgs(
         "@C$N@W manages to dodge your Seishou Enko, letting it fly harmlessly by!@n",
         "@WYou dodge @C$n's@W Seishou Enko, letting it fly harmlessly by!@n",
@@ -702,7 +701,7 @@ SEISHOU = ki_attack(
 WATER_RAZOR = ki_attack(
     skill=Skill.WATER_RAZOR,
     name="Water Razor",
-    damtype=47,
+    kind=AttackKind.WATER_RAZOR,
     attperc=0.14,
     minimum=0.05,
     cooldown=6,
@@ -768,14 +767,14 @@ WATER_RAZOR = ki_attack(
 WATER_SPIKES = ki_attack(
     skill=Skill.WATER_SPIKES,
     name="attack",
-    damtype=43,
+    kind=AttackKind.WATER_SPIKES,
     attperc=0.14,
     minimum=0.05,
     cooldown=6,
     perfection=True,
     limb_hurt=190,
     avoid_die=130,
-    block_damtype=10,
+    block_kind=AttackKind.BEAM,
     block_tires=False,
     dodge_improves=False,
     limb_eq_first=True,
@@ -842,7 +841,7 @@ WATER_SPIKES = ki_attack(
 KOTEIRU = ki_attack(
     skill=Skill.KOTEIRU_BAKUHA,
     name="Koteiru Bakuha",
-    damtype=48,
+    kind=AttackKind.KOTEIRU_BAKUHA,
     attperc=0.3,
     minimum=0.1,
     cooldown=7,
@@ -905,7 +904,7 @@ KOTEIRU = ki_attack(
 HELL_SPIRAL = ki_attack(
     skill=Skill.HELL_SPIRAL,
     name="Hell Spiral",
-    damtype=49,
+    kind=AttackKind.HELL_SPIRAL,
     attperc=0.3,
     minimum=0.15,
     cooldown=6,
@@ -968,13 +967,13 @@ HELL_SPIRAL = ki_attack(
 STAR_BREAKER = ki_attack(
     skill=Skill.STAR_BREAKER,
     name="Star Breaker",
-    damtype=46,
+    kind=AttackKind.STAR_BREAKER,
     attperc=0.14,
     minimum=0.05,
     cooldown=6,
     limb_hurt=180,
     avoid_die=130,
-    block_damtype=10,
+    block_kind=AttackKind.BEAM,
     block_tires=False,
     dodge_improves=False,
     limb_eq_first=True,
@@ -1051,7 +1050,7 @@ def nova_by_evening(s: area_shot) -> None:
 
 STAR_NOVA = area_attack(
     skill=Skill.STARNOVA,
-    damtype=53,
+    kind=AttackKind.STAR_NOVA,
     attperc=0.20,
     minimum=0.1,
     perfections=True,
@@ -1114,8 +1113,8 @@ class beast_attack:
     cooldown: int = 0  # handle_cooldown()
     kill_mode: int = 0  # can_kill()'s last argument, at a victim
     accuracy: int = 0  # added to the roll to hit
-    blocked: Callable[[int], int] | None = None  # a block's damage, from damtype() 6's
-    landed: Callable[[int], int] | None = None  # a hit's, from damtype() 8's, before where it lands
+    blocked: Callable[[int], int] | None = None  # a block's damage, from a slam's
+    landed: Callable[[int], int] | None = None  # a hit's, from a heeldrop's, before where it lands
     limb_hurt: int = 0  # hurt()'s limb argument for a hit on an arm or a leg
     leg_flag: int = 0  # hurt()'s first argument for a hit on a leg
     parries: bool = False  # the victim can parry it with a counterblow
@@ -1130,7 +1129,7 @@ class beast_attack:
 
 
 def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_attack, skill: int, stcost: int) -> None:
-    equipment = (3, 4, 4, 1, 2)
+    equipment = (HitSpot.HEAD, HitSpot.BODY, HitSpot.BODY, HitSpot.ARM, HitSpot.LEG)
     pry = 2
     dge = 2
     blk = 2
@@ -1162,31 +1161,31 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
                 vict.improve_skill(Skill.PARRY, 0)
                 ch.pay_points(0, stcost // 2)
                 vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-                dmg = damtype(g, vict, -2, skill, 0)
+                dmg = damtype(g, vict, AttackKind.COUNTER, skill, 0)
                 dmg = int(dmg * calc_critical(g, ch, 1))
-                hurt(g, 0, 0, vict, ch, None, dmg, -1)
+                hurt(g, 0, 0, vict, ch, None, dmg, DamageSort.COUNTER)
                 return
             if blk > axion_dice(g, 10):
                 act_triple(g, atk.block, ch, None, vict)
                 vict.improve_skill(Skill.BLOCK, 0)
                 ch.pay_points(0, stcost // 2)
                 vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-                dmg = nn(atk.blocked)(damtype(g, ch, 6, skill, 0))
+                dmg = nn(atk.blocked)(damtype(g, ch, AttackKind.SLAM, skill, 0))
                 if atk.on_block is not None:
                     atk.on_block(g, ch, vict)
-                hurt(g, 0, 0, ch, vict, None, dmg, 0)
+                hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
                 return
             if dge > axion_dice(g, 10):
                 act_triple(g, atk.dodge, ch, None, vict)
                 vict.improve_skill(Skill.DODGE, 0)
                 ch.pay_points(0, stcost // 2)
-                hurt(g, 0, 0, ch, vict, None, 0, 0)
+                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
                 return
         act_triple(g, atk.miss, ch, None, vict)
         ch.pay_points(0, stcost // 2)
-        hurt(g, 0, 0, ch, vict, None, 0, 0)
+        hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
         return
-    dmg = nn(atk.landed)(damtype(g, ch, 8, skill, 0))
+    dmg = nn(atk.landed)(damtype(g, ch, AttackKind.HEELDROP, skill, 0))
     where = roll_hitloc(g, ch, vict, skill)
     if where >= 1 and where <= 5:
         act_triple(g, atk.hits[where - 1], ch, None, vict)
@@ -1196,7 +1195,16 @@ def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_att
             dmg = int(dmg * calc_critical(g, ch, 1))
         elif ch.has_bonus(BonusTrait.SOFT):
             dmg = int(dmg * calc_critical(g, ch, 2))
-        hurt(g, (atk.leg_flag if where == 5 else 0), (atk.limb_hurt if where >= 4 else 0), ch, vict, None, dmg, 0)
+        hurt(
+            g,
+            (atk.leg_flag if where == 5 else 0),
+            (atk.limb_hurt if where >= 4 else 0),
+            ch,
+            vict,
+            None,
+            dmg,
+            DamageSort.PHYSICAL,
+        )
         dam_eq_loc(g, vict, equipment[where - 1])
     ch.pay_points(0, stcost)
     if atk.after_hit is not None:
@@ -1231,7 +1239,7 @@ def perform_beast(g: GameWorld, ch: Character, argument: str, atk: beast_attack)
         return
     dmg = ch.current_power_level() // 10000 + ch.aff_abils.str
     act(g, atk.obj_to_room, True, ch, obj, None, act_target(act_to.room))
-    hurt(g, 0, 0, ch, None, obj, dmg, 0)
+    hurt(g, 0, 0, ch, None, obj, dmg, DamageSort.PHYSICAL)
     ch.pay_points(0, stcost)
 
 
@@ -1500,7 +1508,7 @@ class CmdLight(Command):
             ch.improve_skill(Skill.LIGHT_GRENADE, 0)
             return
         act_triple(g, launch, ch, None, targ)
-        dmg = damtype(g, ch, 57, skill, attperc)
+        dmg = damtype(g, ch, AttackKind.LIGHT_GRENADE, skill, attperc)
         for vict in room_people(g, ch.in_room):
             if vict == ch or has_flag(vict, MobFlag.NOKILL):
                 continue
@@ -1520,23 +1528,23 @@ class CmdLight(Command):
             if dge > axion_dice(g, int(skill * 0.5)) and vict is targ:
                 ch.send("DGE: {:d}\n", dge)
                 act_triple(g, dodged, ch, None, vict)
-                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                 vict.improve_skill(Skill.DODGE, 0)
                 ch.pay_points(attperc, 0)
                 handle_cooldown(g, ch, 9)
                 return
             if dge > axion_dice(g, int(skill * 0.5)) and vict is not targ:
                 act_triple(g, EXPLOSION_ESCAPE, ch, None, vict)
-                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                 vict.improve_skill(Skill.DODGE, 0)
                 continue
             act_triple(g, hit if vict is targ else caught, ch, None, vict)
             if not has_flag(vict, AffFlag.FLYING) and vict.position == Position.STANDING and rand_number(g, 1, 4) == 4:
                 handle_knockdown(g, vict)
             if vict == targ:
-                hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
             else:
-                hurt(g, 0, 0, ch, vict, None, int(dmg * 0.5), 1)
+                hurt(g, 0, 0, ch, vict, None, int(dmg * 0.5), DamageSort.KI)
         ch.pay_points(attperc, 0)
         ch.improve_skill(Skill.LIGHT_GRENADE, 0)
         handle_cooldown(g, ch, 9)
@@ -1622,7 +1630,7 @@ class CmdCombine(Command):
             if leader is None:
                 ch.send("You do not need to stop as you haven't prepared anything.\r\n")
                 return
-            if ch.combine == -1:
+            if ch.combine is None:
                 ch.send("You are not trying to combine any attacks...\r\n")
                 return
             ch.send("You stop your preparations to combine your attack with a group attack.\r\n")
@@ -1633,16 +1641,16 @@ class CmdCombine(Command):
                 )
 
             tell_group(g, ch, _tell_1)
-            ch.combine = -1
+            ch.combine = None
             return
 
         # quirk: the attack is the first word with its name in it, so those of two words (twin slash and the renzokou
         # energy dan, and with them the sword and Nail's student checks) are never found
-        attack = next((i for i, name in enumerate(attack_names) if name in arg), -1)
-        if attack == -1:
+        attack = next((a for a in GroupAttack if a.word in arg), None)
+        if attack is None:
             combine_syntax(g, ch, "Follower Cancel")
             return
-        if attack == 5:  # twin slash
+        if attack is GroupAttack.TWIN_SLASH:
             weapon = ch.equipment[WearSlot.WIELD]
             if weapon is None:
                 ch.send("You need to wield a sword to use this technique.\r\n")
@@ -1650,10 +1658,10 @@ class CmdCombine(Command):
             if weapon.attack_type() is not AttackType.SLASH:
                 ch.send("You are not wielding a sword, you need one to use this technique.\r\n")
                 return
-        if not ch.skill(attack_skills[attack]):
+        if not ch.skill(attack.skill):
             ch.send("You do not know that skill.\r\n")
             return
-        if attack_skills[attack] is Skill.RENZOKOU_ENERGY_DAN and ch.sensei is not Sensei.NAIL:
+        if attack is GroupAttack.RENZOKOU_ENERGY_DAN and ch.sensei is not Sensei.NAIL:
             ch.send("Only students of Nail know how to combine that attack effectively.\r\n")
             return
         charged = ch.charge >= ch.maximum_ki() * 0.05
@@ -1670,7 +1678,7 @@ class CmdCombine(Command):
                 return
             ch.combine = attack
             readied = any(
-                has_flag(fol, AffFlag.GROUP) and fol.combine != -1 and fol.charge >= fol.maximum_ki() * 0.05
+                has_flag(fol, AffFlag.GROUP) and fol.combine is not None and fol.charge >= fol.maximum_ki() * 0.05
                 for fol in ch.followers
             )
             if readied:
@@ -1698,7 +1706,7 @@ class CmdCombine(Command):
             to.send(
                 "@BCOMBINE@c: @Y{}@C has prepared to combine a @c'@G{}@c'@C with the next group attack!@n\r\n",
                 to.introduced_name(ch),
-                attack_names[attack],
+                attack.word,
             )
 
         tell_group(g, ch, _tell_2)
@@ -1983,7 +1991,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
         multithrow = False
 
     if not tech_handle_zanzoken(g, ch, vict, "$p"):
-        ch.combo = -1
+        ch.combo = None
         ch.combhits = 0
         stcost = ch.effective_maximum_power_level() // 200 + weight  # (an int in the C++)
         set_flag(vict, AffFlag.ZANZOKEN, False)
@@ -2003,8 +2011,8 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
         ch.lose_stamina(ch.effective_maximum_power_level() // 100 + weight, 0)
         if not has_flag(obj, ExtraFlag.UNBREAKABLE):
             obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] - odam // 2
-        ch.lastattack = -50
-        hurt(g, 0, 0, ch, vict, None, 0, 0)
+        ch.note_attack(AttackKind.THROW)
+        hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
         obj.leave()
         obj_to_room(g, obj, vict.in_room)
         throw_follow_up(g, ch, argument, vict, weight, perc, 20, chance + penalty, multithrow)
@@ -2022,7 +2030,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
         act_triple_vict_last(g, THROWN[kind], ch, obj, vict)
     if not has_flag(obj, ExtraFlag.UNBREAKABLE):
         obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] - odam
-    ch.lastattack = -50
+    ch.note_attack(AttackKind.THROW)
     # quirk: the wear counts twice here
     if obj.value[VAL_ALL_HEALTH] - odam <= 0 and not has_flag(obj, ExtraFlag.UNBREAKABLE):
         act_triple_vict_last(g, THROWN_BREAKS, ch, obj, vict)
@@ -2051,7 +2059,7 @@ def throw_object(g: GameWorld, ch: Character, argument: str, obj: Object, vict: 
         damage = int(damage - damage * 0.20)
     if obj_get_vnum(g, obj) in (obj_vnum(5899), obj_vnum(5898)):
         damage = int(damage * 0.35)
-    hurt(g, 0, 0, ch, vict, None, damage, 0)
+    hurt(g, 0, 0, ch, vict, None, damage, DamageSort.PHYSICAL)
     obj.leave()
     obj_to_room(g, obj, vict.in_room)
     throw_follow_up(g, ch, argument, vict, weight, perc, 12, chance + penalty, multithrow)
@@ -2114,7 +2122,7 @@ def throw_character(g: GameWorld, ch: Character, tch: Character, vict: Character
         return
     if not grab:
         act_triple(g, THROW_SLIPS, ch, None, tch)
-        hurt(g, 0, 0, ch, tch, None, 0, 0)
+        hurt(g, 0, 0, ch, tch, None, 0, DamageSort.PHYSICAL)
         handle_cooldown(g, ch, 5)
         ch.lose_stamina(ch.effective_maximum_power_level() // 200 + tch.pc_weight(), 0)
         return
@@ -2132,9 +2140,9 @@ def throw_character(g: GameWorld, ch: Character, tch: Character, vict: Character
     if not hits:
         ch.lose_stamina(ch.effective_maximum_power_level() // 100 + tch.pc_weight(), 0)
     throw_banner(g, ch, tch, vict)
-    hurt(g, 0, 0, ch, vict, None, damage if hits else 0, 0)
+    hurt(g, 0, 0, ch, vict, None, damage if hits else 0, DamageSort.PHYSICAL)
     throw_banner(g, ch, vict, tch)
-    hurt(g, 0, 0, ch, tch, None, damage if hits else 0, 0)
+    hurt(g, 0, 0, ch, tch, None, damage if hits else 0, DamageSort.PHYSICAL)
     if not hits:
         return
     ch.lose_stamina(ch.effective_maximum_power_level() // 200 + tch.pc_weight(), 0)
@@ -2303,7 +2311,7 @@ class CmdSelfdestruct(Command):
         if held is not None:
             dmg = selfd_blast(g, ch, False)
             act_triple(g, SELFD_ON_ONE, ch, None, held)
-            hurt(g, 0, 0, ch, held, None, dmg, 1)
+            hurt(g, 0, 0, ch, held, None, dmg, DamageSort.KI)
             set_flag(ch, PlayerFlag.SELFD, False)
             set_flag(ch, PlayerFlag.SELFD2, False)
             if has_flag(ch, PlayerFlag.IMMORTAL):
@@ -2340,7 +2348,7 @@ class CmdSelfdestruct(Command):
             if vict is ch or not ch.can_kill(vict, None, 3) or has_flag(vict, MobFlag.NOKILL):
                 continue
             act_triple(g, SELFD_CAUGHT, ch, None, vict)
-            hurt(g, 0, 0, ch, vict, None, dmg, 1)
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
         if has_flag(ch, PlayerFlag.IMMORTAL):
             ch.con_sdcooldown = 600
         die(g, ch, None)  # quirk: before the flags are cleared, unlike above

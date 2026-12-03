@@ -6,8 +6,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
 from dbat.commands.base import Name
-from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_outcome, ki_shot
+from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_shot
 from dbat.consts import (
     AffFlag,
     BonusTrait,
@@ -72,14 +73,14 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
         if vict.skill(Skill.REGENERATE) > rand_number(g, 1, 101) and (vict.current_ki()) >= vict.maximum_ki() // 40:
             ki_act(s, m.regenerates)
             vict.lose_ki(vict.maximum_ki() // 40, 0)
-            hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
+            hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
         else:
             ki_act(s, m.kills)
             if m.beheads:
                 vict.death_type = DeathType.HEAD
             slay(s)
     else:
-        hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
+        hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
         return True
     return False
 
@@ -197,27 +198,27 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     if _sw1 == 1:
         if s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 4)
+        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         cut_tail(s, TWIN_SLASH_TAIL)
         return True
     elif _sw1 == 2:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         cleave(s, TWIN_SLASH_HEAD)
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
-        dam_eq_loc(g, nn(s.vict), 3)
+        dam_eq_loc(g, nn(s.vict), HitSpot.HEAD)
         return True
     elif _sw1 == 4:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, TWIN_SLASH_ARMS, 2, 1, sever_odds)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 1)
+        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw1 == 5:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, TWIN_SLASH_LEGS, 4, 3, sever_odds)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 2)
+        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
     return False
 
@@ -244,20 +245,20 @@ def phoenix_slash_burn(s: ki_shot) -> None:
     tech_handle_burn(s.g, s.ch, nn(s.vict), 4)
 
 
-def phoenix_slash_settle(s: ki_shot, how: ki_outcome) -> None:
-    if how == ki_outcome.hit:
+def phoenix_slash_settle(s: ki_shot, how: Outcome) -> None:
+    if how is Outcome.HIT:
         set_flag(nn(s.vict), AffFlag.ASHED, False)
 
 
 def phoenix_slash_at_object(s: ki_shot) -> bool:
     if obj_get_vnum(s.g, s.obj) != obj_vnum(79):
         return False
-    s.dmg = damtype(s.g, s.ch, s.attack.damtype, s.skill, s.attperc)
+    s.dmg = damtype(s.g, s.ch, s.attack.kind, s.skill, s.attperc)
     s.dmg = s.dmg // 10
     s.dmg *= 3
     act(s.g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(s.g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
-    hurt(s.g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
+    hurt(s.g, 0, 0, s.ch, None, s.obj, s.dmg, DamageSort.PHYSICAL)
     s.ch.pay_points(s.attperc, 0)
     return True
 
@@ -361,24 +362,24 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
     if _sw2 == 1:
         if cleave(s, KIENZAN_BODY):
             cut_tail(s, KIENZAN_TAIL)
-        dam_eq_loc(g, nn(s.vict), 4)
+        dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         return True
     elif _sw2 == 2:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         cleave(s, KIENZAN_HEAD)
-        dam_eq_loc(g, nn(s.vict), 3)
+        dam_eq_loc(g, nn(s.vict), HitSpot.HEAD)
         return True
     elif _sw2 == 4:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, KIENZAN_ARMS, 2, 1)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 1)
+        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw2 == 5:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, KIENZAN_LEGS, 4, 3)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
-        dam_eq_loc(g, nn(s.vict), 2)
+        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
     return False
 
@@ -386,7 +387,7 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
 TWIN_SLASH = ki_attack(
     skill=Skill.TWIN_SLASH,
     name="Twin Slash",
-    damtype=19,
+    kind=AttackKind.TWIN_SLASH,
     attperc=0.125,
     minimum=0.1,
     cooldown=6,
@@ -455,7 +456,7 @@ TWIN_SLASH = ki_attack(
 PHOENIX_SLASH = ki_attack(
     skill=Skill.PHOENIX_SLASH,
     name="Phoenix Slash",
-    damtype=37,
+    kind=AttackKind.PHOENIX_SLASH,
     attperc=0.3,
     minimum=0.15,
     cooldown=8,
@@ -527,7 +528,7 @@ PHOENIX_SLASH = ki_attack(
 DARKNESS_DRAGON_SLASH = ki_attack(
     skill=Skill.DARKNESS_DRAGON_SLASH,
     name="Darkness Dragon Slash",
-    damtype=30,
+    kind=AttackKind.DARKNESS_DRAGON_SLASH,
     attperc=0.2,
     minimum=0.10,
     cooldown=7,
@@ -596,13 +597,13 @@ DARKNESS_DRAGON_SLASH = ki_attack(
 KIENZAN = ki_attack(
     skill=Skill.KIENZAN,
     name="Kienzan",
-    damtype=25,
+    kind=AttackKind.KIENZAN,
     attperc=0.125,
     minimum=0.05,
     cooldown=7,
     blockable=False,
-    dodge_kind=2,
-    steers=2,
+    dodge_flight=Flight.GUIDED,
+    steers=Flight.GUIDED,
     dodge_explosion="@wThe kienzan expands, cutting through everything in its path!\r\n",
     dodge=act_msgs(
         "@C$N@W manages to dodge your kienzan, letting it slam into the surroundings!@n",
@@ -660,7 +661,7 @@ KIENZAN = ki_attack(
 ZEN = ki_attack(
     skill=Skill.ZEN_BLADE_STRIKE,
     name="Zen Blade Strike",
-    damtype=54,
+    kind=AttackKind.ZEN_BLADE_STRIKE,
     attperc=0.2,
     minimum=0.1,
     cooldown=6,
@@ -669,8 +670,8 @@ ZEN = ki_attack(
     sword_checked_early=True,
     perfection=True,
     avoid_die=130,
-    dodge_damtype=19,
-    obj_damtype=19,
+    dodge_kind=AttackKind.TWIN_SLASH,
+    obj_kind=AttackKind.TWIN_SLASH,
     block=act_msgs(
         "@C$N@W moves quickly and blocks your Zen Blade Strike!@n",
         "@WYou move quickly and block @C$n's@W Zen Blade Strike!@n",

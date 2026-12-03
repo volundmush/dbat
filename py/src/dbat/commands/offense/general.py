@@ -3,6 +3,7 @@ flee."""
 
 from __future__ import annotations
 
+from dbat.combat.kinds import DamageSort
 from dbat.commands.base import Command, Name
 from dbat.commands.movement import do_simple_move
 from dbat.consts import (
@@ -303,8 +304,8 @@ class CmdRescue(Command):
                 act_target(act_to.notvict),
             )
             stop_fighting(g, opponent)
-            hurt(g, 0, 0, ch, opponent, None, rand_number(g, 1, ch.total_level()), 1)
-            hurt(g, 0, 0, opponent, ch, None, rand_number(g, 1, ch.total_level()), 1)
+            hurt(g, 0, 0, ch, opponent, None, rand_number(g, 1, ch.total_level()), DamageSort.KI)
+            hurt(g, 0, 0, opponent, ch, None, rand_number(g, 1, ch.total_level()), DamageSort.KI)
 
 
 class CmdAssist(Command):

@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 
+from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.misc.crafting import valid_silk
@@ -264,7 +265,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         )
         ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
         dmg = int(ch.effective_maximum_power_level() * 0.08)
-        hurt(g, 0, 0, ch, vict, None, dmg, 0)
+        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
         ch.wait = PULSE_3SEC
         return
     act_triple(
@@ -461,7 +462,7 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
             act_target(act_to.room),
         )
         do_simple_move(g, vict, dir_, True)
-        hurt(g, 0, 0, ch, vict, None, cost * 4, 1)
+        hurt(g, 0, 0, ch, vict, None, cost * 4, DamageSort.KI)
 
 
 def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chance: int, cost: int) -> None:
@@ -473,8 +474,8 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         ch.send("You can not flood the water that direction!\r\n")
         return
 
-    last = ch.lastattack
-    ch.lastattack = 500
+    last, burns = ch.lastattack, ch.burns
+    ch.note_attack(AttackKind.FLOOD)
     if skill < chance:
         act(
             g,
@@ -496,7 +497,7 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         )
         ch.lose_ki(cost, 0)
         ch.wait = PULSE_2SEC
-        return  # quirk: lastattack stays 500
+        return  # quirk: lastattack stays the flood
     ch.lose_ki(cost, 0)
     act(
         g,
@@ -520,7 +521,7 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         if vict is not ch:
             _flood_over(g, ch, vict, dir_, cost)
     room_set_geffect(g, nn(ch.exit(dir_)).to_room, -3)
-    ch.lastattack = last
+    ch.lastattack, ch.burns = last, burns
     ch.wait = PULSE_2SEC
     ch.con_cooldown = 15
 

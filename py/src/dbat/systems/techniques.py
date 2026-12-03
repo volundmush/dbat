@@ -6,6 +6,7 @@ The C++'s out-parameters come back as a tuple."""
 
 from __future__ import annotations
 
+from dbat.combat.kinds import DamageSort
 from dbat.consts import (
     AffFlag,
     BonusTrait,
@@ -276,8 +277,8 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
             act_target(act_to.notvict),
         )
         dmg = int(vict.maximum_ki() * 0.02)
-        vict.lastattack += 1000
-        hurt(g, 0, 0, vict, ch, None, dmg, 0)
+        vict.burns += 1
+        hurt(g, 0, 0, vict, ch, None, dmg, DamageSort.PHYSICAL)
         if ch.has_bonus(BonusTrait.FIRE_PRONE):
             ch.send("@RYou are extremely flammable and are burned by the attack!@n\r\n")
             vict.send("@RThey are easily burned!@n\r\n")

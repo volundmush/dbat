@@ -1,50 +1,10 @@
-"""How weapons hurt, and the names ki attacks are asked for by."""
+"""How weapons hurt."""
 
 from __future__ import annotations
 
-from typing import Final
-
 from dbat.game_enum import GameEnum
-from dbat.name_table import name_table
 
-__all__ = ["AttackType", "attack_names", "attack_names_comp"]
-
-attack_names_comp: Final = name_table(
-    (
-        "Kamehameha",
-        "Galik Gun",
-        "Masenko",
-        "Deathbeam",
-        "Honoo",
-        "Twin Slash",
-        "Hell Flash",
-        "Psychic Blast",
-        "Crusher Ball",
-        "Water Spikes",
-        "Tribeam",
-        "Star Breaker",
-        "Seishou Enko",
-        "Renzokou Energy Dan",
-    )
-)
-attack_names: Final = name_table(
-    (
-        "kamehameha",
-        "galik gun",
-        "masenko",
-        "deathbeam",
-        "honoo",
-        "twin slash",
-        "hell flash",
-        "psychic blast",
-        "crusher ball",
-        "water spikes",
-        "tribeam",
-        "star breaker",
-        "seishou enko",
-        "renzokou energy dan",
-    )
-)
+__all__ = ["AttackType"]
 
 
 class AttackType(GameEnum):

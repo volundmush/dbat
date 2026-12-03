@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
 from dbat.commands.offense.strike import Strike, strike_attack, strike_needs, strike_shot
@@ -217,9 +218,9 @@ def rogafufuken_counterblow(s: ki_shot) -> None:
     nn(s.vict).improve_skill(Skill.PARRY, 0)
     s.ch.pay_points(0, nn(s.vict).effective_maximum_power_level() // 300)
     nn(s.vict).pay_points(0, nn(s.vict).effective_maximum_power_level() // 500)
-    s.dmg = damtype(g, nn(s.vict), -2, s.skill, s.attperc)
+    s.dmg = damtype(g, nn(s.vict), AttackKind.COUNTER, s.skill, s.attperc)
     s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
-    hurt(g, 0, 0, nn(s.vict), s.ch, None, s.dmg, -1)
+    hurt(g, 0, 0, nn(s.vict), s.ch, None, s.dmg, DamageSort.COUNTER)
 
 
 def rogafufuken_fireshield(s: ki_shot) -> None:
@@ -229,7 +230,7 @@ def rogafufuken_fireshield(s: ki_shot) -> None:
 HEELDROP = strike_attack(
     skill=Skill.HEELDROP,
     name="Heeldrop",
-    damtype=8,
+    kind=AttackKind.HEELDROP,
     stamina_share=90,
     improve_mode=1,
     needs=strike_needs.nothing,
@@ -309,7 +310,7 @@ HEELDROP = strike_attack(
 SLAM = strike_attack(
     skill=Skill.SLAM,
     name="slam",
-    damtype=6,
+    kind=AttackKind.SLAM,
     stamina_share=100,
     improve_mode=1,
     limb_hurt=195,
@@ -387,14 +388,14 @@ SLAM = strike_attack(
 TAILWHIP = strike_attack(
     skill=Skill.TAILWHIP,
     name="tailwhip",
-    damtype=56,
+    kind=AttackKind.TAILWHIP,
     cooldown=7,
     stamina_share=120,
     improve_mode=1,
     needs=strike_needs.tail,
     not_while_singing=True,
     keeps_combo=True,
-    block_damtype=3,
+    block_kind=AttackKind.KNEE,
     limb_hurt=195,
     leg_flag=1,
     fireshield="tail",
@@ -469,7 +470,7 @@ TAILWHIP = strike_attack(
 ROGAFUFUKEN = ki_attack(
     skill=Skill.ROGAFUFUKEN,
     name="Rogafufuken",
-    damtype=23,
+    kind=AttackKind.ROGAFUFUKEN,
     attperc=0.05,
     minimum=0.01,
     cooldown=7,
@@ -540,14 +541,14 @@ ROGAFUFUKEN = ki_attack(
     after_hit=rogafufuken_fireshield,
 )
 
-# Where a bite lands, by roll_hitloc(): (the messages, calc_critical()'s argument, dam_eq_loc()'s)
+# Where a bite lands, by roll_hitloc(): (the messages, calc_critical()'s argument, the spot)
 BITES = (
     (
         act_msgs("@WYou bite @C$N's@W face!@n", "@C$n@W bites your face!@n", "@c$n@W bites into $N's face!@n", True),
         2,
-        3,
+        HitSpot.HEAD,
     ),
-    (act_msgs("@WYou bite @C$N@W!@n", "@C$n@W bites you!@n", "@C$n@W bites @c$N@W!@n", True), 0, 4),
+    (act_msgs("@WYou bite @C$N@W!@n", "@C$n@W bites you!@n", "@C$n@W bites @c$N@W!@n", True), 0, HitSpot.BODY),
     (
         act_msgs(
             "@WYou bite @C$N's@W body!@n",
@@ -556,21 +557,21 @@ BITES = (
             True,
         ),
         2,
-        4,
+        HitSpot.BODY,
     ),
     (
         act_msgs(
             "@WYou bite @C$N's@W arm!@n", "@C$n@W bites you on the arm!@n", "@C$n@W bites @c$N@W on the arm!@n", True
         ),
         1,
-        1,
+        HitSpot.ARM,
     ),
     (
         act_msgs(
             "@WYou bite @C$N's@W leg!@n", "@C$n@W bites into your leg!@n", "@c$n@W bites into @c$N's@W leg!@n", True
         ),
         1,
-        2,
+        HitSpot.LEG,
     ),
 )
 
@@ -611,7 +612,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
                 vict,
             )
             ch.pay_points(0, stcost // 2)
-            hurt(g, 0, 0, ch, vict, None, 0, 0)
+            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
             return
         if pry > rand_number(g, 1, 140) and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(
@@ -629,9 +630,9 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             vict.improve_skill(Skill.PARRY, 0)
             ch.pay_points(0, stcost // 2)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            dmg = damtype(g, vict, -1, skill, 0)
+            dmg = damtype(g, vict, AttackKind.WEAPON, skill, 0)
             dmg = int(dmg * calc_critical(g, ch, 1))
-            hurt(g, 0, 0, vict, ch, None, dmg, -1)
+            hurt(g, 0, 0, vict, ch, None, dmg, DamageSort.COUNTER)
             return
         if blk > axion_dice(g, 10):
             act_triple(
@@ -649,8 +650,8 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             vict.improve_skill(Skill.BLOCK, 0)
             ch.pay_points(0, stcost // 2)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            dmg = damtype(g, ch, 6, skill, 0) // 4
-            hurt(g, 0, 0, ch, vict, None, dmg, 0)
+            dmg = damtype(g, ch, AttackKind.SLAM, skill, 0) // 4
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
             return
         if dge > axion_dice(g, 10):
             act_triple(
@@ -667,7 +668,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             )
             vict.improve_skill(Skill.DODGE, 0)
             ch.pay_points(0, stcost // 2)
-            hurt(g, 0, 0, ch, vict, None, 0, 0)
+            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
             return
         act_triple(
             g,
@@ -682,11 +683,11 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             vict,
         )
         ch.pay_points(0, stcost // 2)
-        hurt(g, 0, 0, ch, vict, None, 0, 0)
+        hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
         return
-    dmg = damtype(g, ch, 8, skill, 0)
+    dmg = damtype(g, ch, AttackKind.HEELDROP, skill, 0)
     if not ch.is_npc():
-        dmg = damtype(g, ch, 0, skill, 0)
+        dmg = damtype(g, ch, AttackKind.PUNCH, skill, 0)
     dmg = int(dmg + dmg * 0.25)
     where = roll_hitloc(g, ch, vict, skill)
     if where >= 1 and where <= 5:
@@ -696,7 +697,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             dmg = int(dmg * calc_critical(g, ch, bite_crit))
         elif ch.has_bonus(BonusTrait.SOFT):
             dmg = int(dmg * calc_critical(g, ch, 2))
-        hurt(g, 0, 0, ch, vict, None, dmg, 0)
+        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
         dam_eq_loc(g, vict, bite_eq)
     if not ch.is_npc() and axion_dice(g, 0) > vict.aff_abils.con and rand_number(g, 1, 5) == 5:
         act(g, "@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
@@ -760,7 +761,7 @@ class CmdBite(Command):
         act(
             g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
         )  # quirk: the biter isn't told
-        hurt(g, 0, 0, ch, None, obj, dmg, 0)
+        hurt(g, 0, 0, ch, None, obj, dmg, DamageSort.PHYSICAL)
         ch.pay_points(0, stcost)
 
 

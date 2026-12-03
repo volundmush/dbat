@@ -4,8 +4,9 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind, DamageSort, Outcome
 from dbat.commands.base import Name
-from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_outcome, ki_shot
+from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_shot
 from dbat.consts import (
     PULSE_3SEC,
     AffFlag,
@@ -53,27 +54,27 @@ def honoo_evaporate(s: ki_shot) -> None:
         room_set_geffect(s.g, here, 0)
 
 
-def honoo_paid(s: ki_shot, how: ki_outcome) -> None:
-    if how == ki_outcome.spent:
+def honoo_paid(s: ki_shot, how: Outcome) -> None:
+    if how is Outcome.SPENT:
         honoo_evaporate(s)
-    elif how == ki_outcome.hit:
+    elif how is Outcome.HIT:
         honoo_evaporate(s)
         set_flag(nn(s.vict), AffFlag.ASHED, False)
 
 
-def honoo_finish(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.spent and how != ki_outcome.hit:
+def honoo_finish(s: ki_shot, how: Outcome) -> None:
+    if how is not Outcome.SPENT and how is not Outcome.HIT:
         honoo_evaporate(s)
 
 
 def honoo_at_object(s: ki_shot) -> bool:
     g = s.g
-    s.dmg = damtype(g, s.ch, 21, s.skill, s.attperc) // 10
+    s.dmg = damtype(g, s.ch, AttackKind.HONOO, s.skill, s.attperc) // 10
     if obj_get_vnum(g, s.obj) == obj_vnum(79):
         s.dmg *= 3
     act(g, s.attack.obj_to_char, False, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, False, s.ch, s.obj, None, act_target(act_to.room))
-    hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
+    hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, DamageSort.PHYSICAL)
     s.ch.pay_points(s.attperc, 0)
     return True
 
@@ -121,7 +122,7 @@ def deathbeam_life_force(s: ki_shot) -> None:
         nn(s.vict).lose_life_force(int(s.dmg * 0.05), -1)
 
 
-def deathbeam_wait(s: ki_shot, how: ki_outcome) -> None:
+def deathbeam_wait(s: ki_shot, how: Outcome) -> None:
     if s.ch.skill_perfection(Skill.DEATHBEAM) == 3:
         s.ch.wait = PULSE_3SEC
 
@@ -129,7 +130,7 @@ def deathbeam_wait(s: ki_shot, how: ki_outcome) -> None:
 HONOO = ki_attack(
     skill=Skill.HONOO,
     name="Honoo",
-    damtype=21,
+    kind=AttackKind.HONOO,
     attperc=0.125,
     minimum=0.1,
     cooldown=6,
@@ -200,7 +201,7 @@ HONOO = ki_attack(
 PSYCHIC_BLAST = ki_attack(
     skill=Skill.PSYCHIC_BLAST,
     name="Psychic Blast",
-    damtype=20,
+    kind=AttackKind.PSYCHIC_BLAST,
     attperc=0.125,
     minimum=0.1,
     cooldown=6,
@@ -266,7 +267,7 @@ PSYCHIC_BLAST = ki_attack(
 SPECIAL_BEAM_CANNON = ki_attack(
     skill=Skill.SPECIAL_BEAM_CANNON,
     name="Special Beam Cannon",
-    damtype=27,
+    kind=AttackKind.SPECIAL_BEAM_CANNON,
     attperc=0.15,
     minimum=0.05,
     cooldown=7,
@@ -328,14 +329,14 @@ SPECIAL_BEAM_CANNON = ki_attack(
 KOUSENGAN = ki_attack(
     skill=Skill.KOUSENGAN,
     name="kousengan",
-    damtype=42,
+    kind=AttackKind.KOUSENGAN,
     attperc=0.05,
     minimum=0.01,
     cooldown=5,
     not_while_singing=True,
     needs_arms=False,
     powerhit_crit=True,
-    dodge_damtype=17,
+    dodge_kind=AttackKind.DEATHBEAM,
     targets_first=True,
     block=act_msgs(
         "@C$N@W moves quickly and blocks your kousengan!@n",
@@ -399,7 +400,7 @@ KOUSENGAN = ki_attack(
 DEATHBEAM = ki_attack(
     skill=Skill.DEATHBEAM,
     name="Deathbeam",
-    damtype=17,
+    kind=AttackKind.DEATHBEAM,
     attperc=0.1,
     minimum=0.05,
     cooldown=5,

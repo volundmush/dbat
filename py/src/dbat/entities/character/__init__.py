@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from dbat.combat.kinds import AttackKind, GroupAttack
 from dbat.consts import (
     AdminFlag,
     AdminLevel,
@@ -250,8 +251,9 @@ class Character(
     rp: int = 0
     trp: int = 0
     rbank: int = 0
-    combo: int = 0
-    lastattack: int = 0
+    combo: AttackKind | None = AttackKind.PUNCH  # the strike a combo asks for (quirk: of whom none was asked, a punch)
+    lastattack: AttackKind = AttackKind.PUNCH  # through last_blow and note_attack()
+    burns: int = 0  # how often their fire shield has burned someone since, less what burned_back() counted off
     combhits: int = 0
     ping: int = 0
     buoys: dict[int, room_vnum | None] = field(default_factory=lambda: {})  # through buoy(): by 1 to 3
@@ -281,7 +283,7 @@ class Character(
     kaioken: int = 0
     fishstate: FishState = FishState.NONE
     temp_prompt: str = ""
-    combine: int = 0
+    combine: GroupAttack | None = GroupAttack.KAMEHAMEHA  # what they've readied (quirk: a mob, a kamehameha)
     linker: bool = False
     throws: int = 0
     lifeperc: int = 0

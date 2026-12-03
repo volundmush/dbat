@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 
+from dbat.combat.kinds import GroupAttack
 from dbat.commands.base import Command
 from dbat.consts import (
     AdminLevel,
@@ -132,7 +133,7 @@ def char_set_bonuses(ch: Character, i: BonusTrait, v: int) -> None:
 
 
 def char_set_combine(ch: Character, v: int) -> None:
-    ch.combine = v
+    ch.combine = GroupAttack.by_id(v)
 
 
 def char_set_asb(ch: Character, v: int) -> None:

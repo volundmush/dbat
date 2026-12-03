@@ -9,6 +9,7 @@ from __future__ import annotations
 import math
 from functools import cache
 
+from dbat.combat.kinds import AttackKind, DamageSort, Flight, GroupAttack, HitSpot
 from dbat.consts import (
     PULSE_3SEC,
     PULSE_CD1,
@@ -43,7 +44,6 @@ from dbat.consts import (
     Sector,
     WearSlot,
     act_to,
-    attack_names_comp,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -138,25 +138,6 @@ __all__ = [
     "roll_balance",
     "roll_hitloc",
 ]
-
-
-# The skill of each attack 'combine' can join, by its number (the old attack_skills)
-attack_skills: tuple[Skill, ...] = (
-    Skill.KAMEHAMEHA,
-    Skill.GALIK_GUN,
-    Skill.MASENKO,
-    Skill.DEATHBEAM,
-    Skill.HONOO,
-    Skill.TWIN_SLASH,
-    Skill.HELL_FLASH,
-    Skill.PSYCHIC_BLAST,
-    Skill.CRUSHER_BALL,
-    Skill.WATER_SPIKES,
-    Skill.TRIBEAM,
-    Skill.STARNOVA,
-    Skill.SEISHOU_ENKO,
-    Skill.RENZOKOU_ENERGY_DAN,
-)
 
 
 # The PLs at which a victim's body ranks for breaking weapons, highest first
@@ -322,11 +303,11 @@ def damage_weapon(g: GameWorld, ch: Character, obj: Object, vict: Character) -> 
 # The physical attacks a combo or the last attack repeats, by number: (command, whether it counts as a second throw in
 # a combo)
 @cache
-def _physical_attacks() -> dict[int, tuple[type[Command], bool]]:
+def _physical_attacks() -> dict[AttackKind | None, tuple[type[Command], bool]]:
     return {
-        0: (CmdPunch, False), 1: (CmdKick, False), 2: (CmdElbow, False), 3: (CmdKnee, False),
-        4: (CmdRoundhouse, False), 5: (CmdUppercut, False), 6: (CmdSlam, True), 8: (CmdHeeldrop, True),
-        51: (CmdBash, True), 52: (CmdHeadbutt, False), 56: (CmdTailwhip, True),
+        AttackKind.PUNCH: (CmdPunch, False), AttackKind.KICK: (CmdKick, False), AttackKind.ELBOW: (CmdElbow, False), AttackKind.KNEE: (CmdKnee, False),
+        AttackKind.ROUNDHOUSE: (CmdRoundhouse, False), AttackKind.UPPERCUT: (CmdUppercut, False), AttackKind.SLAM: (CmdSlam, True), AttackKind.HEELDROP: (CmdHeeldrop, True),
+        AttackKind.BASH: (CmdBash, True), AttackKind.HEADBUTT: (CmdHeadbutt, False), AttackKind.TAILWHIP: (CmdTailwhip, True),
     }  # fmt: skip
 
 
@@ -355,7 +336,7 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
         perc = int(perc - perc * 0.3)
 
     # Weapons have less chance to multihit
-    if ch.lastattack == -1:
+    if ch.last_blow is AttackKind.WEAPON:
         perc = int(perc * 0.75)
 
     amt = 70
@@ -402,18 +383,18 @@ def handle_multihit(g: GameWorld, ch: Character, vict: Character) -> None:
         ch.throws += 1
         set_flag(ch, PlayerFlag.MULTIHIT, True)
         buf = str_format("{}", vict.display_name())
-        if ch.combo > -1:
+        if ch.combo is not None:
             attack = _physical_attacks().get(ch.combo)
             if attack is not None:
                 attack[0].run(ch, buf)
                 if attack[1]:
                     ch.throws += 1
-        elif ch.lastattack == -1:
+        elif ch.last_blow is AttackKind.WEAPON:
             CmdAttack.run(ch, buf)
         else:
             # Repeat the last physical attack command that was issued instead of always falling back to punch/kick.
             # (unknown / weapon attack: fall back to punch)
-            _physical_attacks().get(ch.lastattack, (CmdPunch, False))[0].run(ch, buf)
+            _physical_attacks().get(ch.last_blow, (CmdPunch, False))[0].run(ch, buf)
 
 
 def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
@@ -424,94 +405,94 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     blockable = True
     same = True
     attsk = 0
-    attavg = ch.skill(attack_skills[ch.combine])
+    joint = nn(ch.combine)
+    attavg = ch.skill(joint.skill)
     burn = False
     shocked = False
-    _sw4 = ch.combine
-    if _sw4 == 0:
+    if joint is GroupAttack.KAMEHAMEHA:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You cup your hands at your sides and a ball of @Benergy@W forms there. You chant @B'@CKaaaaameeeehaaaameeee@B'@W and then fire a @RKamehameha@W wave at @r$N@W while screaming @B'@CHAAAAAAAAAAAAAAAAAAAAA!@B'@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W cups $s hands be $s side and chants @B'@CKaaaameeeehaaaameee@B'@W. A ball of energy forms in $s hands and he quickly brings them forward and fires a @RKamehameha @Wat @rYOU@W while screaming @B'@CHAAAAAAAAAAAAAAAAAAAAA!@B'@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W cups $s hands be $s side and chants @B'@CKaaaameeeehaaaameee@B'@W. A ball of energy forms in $s hands and he quickly brings them forward and fires a @RKamehameha @Wat @r$N@W while screaming @B'@CHAAAAAAAAAAAAAAAAAAAAA!@B'@n@n"
         maxki = 0.15
         attspd += 2
         bonus = int(bonus + ch.maximum_stamina() * 0.02)
-    elif _sw4 == 1:
+    elif joint is GroupAttack.GALIK_GUN:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You throw your hands forward and launch a purple beam of energy at @r$N@n while shouting @B'@mGalik Gun!@B'@W"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W throws $s arms forward and launches a purple beam at @rYOU@W while shouting @B'@mGalik Gun!@B'@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W throws $s arms forward and launches a purple beam at @r$N@W while shouting @B'@mGalik Gun!@B'@n"
         maxki = 0.15
         attspd += 1
         bonus = int(bonus + ch.maximum_ki() * 0.5)
-    elif _sw4 == 2:
+    elif joint is GroupAttack.MASENKO:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You raise your hands above your head with one resting atop the other and begin to pour your charged energy to that point. As soon as the energy is ready you shout @B'@RMasenko Ha!@B'@W and bringing your hands down you launch a bright reddish orange beam at @r$N@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W raises $s hands above $s head and energy quicly pools there. Suddenly $e brings $s hands down and shouts @B'@RMasenko Ha!@B'@W as a bright reddish orange beam launches toward @rYOU!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W raises $s hands above $s head and energy quicly pools there. Suddenly $e brings $s hands down and shouts @B'@RMasenko Ha!@B'@W as a bright reddish orange beam launches toward @r$N!@n"
         maxki = 0.15
         attspd += 1
         bonus = int(bonus + ch.maximum_ki() * 0.5)
-    elif _sw4 == 3:
+    elif joint is GroupAttack.DEATHBEAM:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! With a quick motion you point at @r$N@W and launch a lightning fast @MDeathbeam@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! With a quick motion $e points $s finger at @rYOU@W and launches a lightning fast @MDeathbeam@W!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! With a quick motion $e points $s finger at @r$N@W and launches a lightning fast @MDeathbeam@W!@n"
         maxki = 0.1
         attspd += 4
-    elif _sw4 == 4:
+    elif joint is GroupAttack.HONOO:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! With your energy ready you breath out toward @r$N@W jets of incredibly hot flames in the form of a deadly @rHonoo@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! Sudden jets of flame burst forth from $s mouth at @RYOU@W in the form of a deadly @rHonoo@W!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! Sudden jets of flame burst forth from $s mouth at @R$N@W in the form of a deadly @rHonoo@W!@n"
         maxki = 0.125
         attspd += 2
         burn = True
-    elif _sw4 == 5:
+    elif joint is GroupAttack.TWIN_SLASH:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! With your energy prepared you poor it into your blade and accelerate your body to incredible speeds toward @r$N! You leave two glowing green marks behind on $S body in a single instant as your @GTwin Slash@W hits!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! Raising $s sword @Y$n@W accelerates toward @rYOU@W with incredible speed! Two glowing green slashes are left on YOUR body from $s successful @GTwin Slash@W!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! Raising $s sword @Y$n@W accelerates toward @r$N@W with incredible speed! Two glowing green slashes are left on @R$N's@W body from the successful @GTwin Slash@W!@n"
         maxki = 0.125
         attspd += 2
         blockable = False
-    elif _sw4 == 6:
+    elif joint is GroupAttack.HELL_FLASH:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You stick one of each of your hands in your armpits and detach them. With your hands detached your point the exposed arm cannons at @r$N@W and launch a massive @RHell Flash@W at $M!"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W sticks one of each of $s hands in $s armpits and detaches them there. With the hands detached $e aims $s exposed arm cannons at @RYOU@W and launches a massive @RHell Flash@W!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W sticks one of each of $s hands in $s armpits and detaches them there. With the hands detached $e aims $s exposed arm cannons at @R$N@W and launches a massive @RHell Flash@W!@n"
         maxki = 0.2
         attspd += 1
-    elif _sw4 == 7:
+    elif joint is GroupAttack.PSYCHIC_BLAST:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! With your energy ready you look at @R$N@W as the blue light of your @CPsychic Blast@W launches from your head toward $S!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! A blue light, identifying a @CPsychic Blast@W, launches from @Y$n's@W toward @RYOUR HEAD@W!"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! A blue light, identifying a @CPsychic Blast@W, launches from @Y$n's@W toward @R$N's@W head!"
         maxki = 0.125
         attspd += 1
         shocked = True
-    elif _sw4 == 8:
+    elif joint is GroupAttack.CRUSHER_BALL:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! Pooling your energy you form a large ball of red energy above an upraised palm. Slamming your other hand into it you launch it toward @r$N@W while shouting @B'@RCrusher Ball@B'@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W raises a palm above his head and red energy begins to pool there. As the energy completes the formation of a ball @Y$n@W slams $s other hand into it and launches it at @rYOU@W while shouting @B'@RCrusher Ball@B'@W!"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W raises a palm above his head and red energy begins to pool there. As the energy completes the formation of a ball @Y$n@W slams $s other hand into it and launches it at @r$N@W while shouting @B'@RCrusher Ball@B'@W!"
         maxki = 0.2
-    elif _sw4 == 9:
+    elif joint is GroupAttack.WATER_SPIKES:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! Using your energy to form a ball of water between your hands you then raise the ball above your head. Several spiked of ice form from the ball of water and you hurl them at @r$N@W!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! Forming a ball of water between $s palms with $s energy @Y$n@W then raises the ball of water above $s head. Suddenly several spikes of ice form from the water and $e launches them at @rYOU@W!"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! Forming a ball of water between $s palms with $s energy @Y$n@W then raises the ball of water above $s head. Suddenly several spikes of ice form from the water and $e launches them at @r$N@W!"
         maxki = 0.14
-    elif _sw4 == 10:
+    elif joint is GroupAttack.TRIBEAM:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You form a triangle with your hands and aim the center of the triangle at @r$N@W. With the sudden shout @B'@YTribeam@B'@W you release your prepared energy at $M in the form of a beam!"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W forms a triangle with $s hands and aims the center at @rYOU@W! With the sudden shout @B'@YTribeam@B'@W a large beam of energy flashes toward @rYOU!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W forms a triangle with $s hands and aims the center at @r$N@W! With the sudden shout @B'@YTribeam@B'@W a large beam of energy flashes toward @r$N!@n"
         maxki = 0.2
         attspd += 2
         bonus = int(bonus + ch.effective_maximum_power_level() * 0.5)
-    elif _sw4 == 11:
+    elif joint is GroupAttack.STAR_BREAKER:
         chbuf = "@WPositioning yourself in the center of your group, you call out to your allies to launch a group attack! You raise your right hand above your head as dark red energy begins to pool in your slightly cupped hand, while purple arcs of electricity flow up your left arm. Slamming both hands together, you shout @B'@YStarbreaker@B'@W and release your prepared energy at $M in the form of a ball!@n"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W raises $s right hand, pooling dark red energy in the palm. @Y$n@W slams both their hands together, shouting @B'@YStarbreaker@B'@W, a ball of energy flashes toward @rYOU!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W raises their right hand above their head, pooling dark red energy. @Y$n@W slams both their hands together, shouting @B'@YStarbreaker@B'@W, a ball of energy flashes toward @r$N!@n"
         maxki = 0.2
         bonus = int(bonus + ch.maximum_ki() * 0.6)
-    elif _sw4 == 12:
+    elif joint is GroupAttack.SEISHOU_ENKO:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You open your mouth and aim at @r$N@W. You grunt as you release your prepared energy at $M in the form of a beam!"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W opens $s mouth and aims at @rYOUW! With the sudden grunt, a large beam flashes towards @rYOU@n!"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W opens $s mouth and aims at @rYOUW! With the sudden grunt, a large beam flashes toward @r$N@n!"
         maxki = 0.125
         attspd += 35
-    elif _sw4 == 13:
+    elif joint is GroupAttack.RENZOKOU_ENERGY_DAN:
         chbuf = "@WPositioning yourself in the center of your group you call out to your allies to launch a group attack! You slam your hands together and aim at @r$n@W. With the sudden shout @B'@YRenzoku Energy Dan@B'@W you release your prepared energy in the form of hundreds of ki blasts!"
         victbuf = "@Y$n@W calls out to $s allies to launch a group attack against @rYOU@W! @Y$n@W slams both $s hands together and aims at @rYOUW! With the sudden shout @B'@YRenzoku Energy Dan@B'@W hundreds of ki blasts flash towards @rYOU!@n"
         rmbuf = "@Y$n@W calls out to $s allies to launch a group attack against @r$N@W! @Y$n@W slams $s hands together and aims at @r$N@W! With the sudden shout @B'@YRenzoku Energy Dan@B'@W hundreds of ki blasts flash towards @r$N!@n"
@@ -534,7 +515,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
     for fol in ch.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
-        if fol.combine != ch.combine:
+        if fol.combine is not joint:
             same = False
         if fol.charge >= fol.maximum_ki() * maxki:
             totki = int(totki + fol.maximum_ki() * maxki)
@@ -543,20 +524,18 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
             totki += fol.charge
             fol.charge = 0
         totalmem += 1
-        attavg += fol.skill(attack_skills[fol.combine])
-        folbuf = str_format(
-            "@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", attack_names_comp[fol.combine]
-        )
-        folbuf2 = str_format(
-            "@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", attack_names_comp[fol.combine]
-        )
+        # quirk: one who has readied nothing joins with the last of them, and a blank name
+        attavg += fol.skill(fol.combine.skill if fol.combine is not None else GroupAttack.RENZOKOU_ENERGY_DAN.skill)
+        called = fol.combine.label if fol.combine is not None else "\n"
+        folbuf = str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called)
+        folbuf2 = str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called)
         act(g, folbuf, True, fol, None, None, act_target(act_to.room))
         act(g, folbuf2, True, fol, None, None, act_target(act_to.actor))
     totki += bonus
     if same:
         totki += bonus
     attsk = attavg // totalmem
-    if ch.combine != 5:
+    if joint is not GroupAttack.TWIN_SLASH:
         if attspd + attsk < vict.skill(Skill.DODGE) + ch.aff_abils.cha // 10:
             act(
                 g,
@@ -604,7 +583,7 @@ def combine_attacks(g: GameWorld, ch: Character, vict: Character) -> None:
             act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
             act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
             set_flag(vict, AffFlag.SHOCKED, True)
-    hurt(g, 0, 0, ch, vict, None, totki, 1)
+    hurt(g, 0, 0, ch, vict, None, totki, DamageSort.KI)
     if same:
         for foll in ch.followers:
             foll.send("@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n")
@@ -807,7 +786,7 @@ def backstab(g: GameWorld, ch: Character, vict: Character, wlvl: int, dmg: int) 
                 act_target(act_to.notvict),
             )
             dmg = int(dmg + dmg * bonus)
-            hurt(g, 0, 0, ch, vict, None, dmg, 0)
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
             return True
         return False
     return False
@@ -1085,7 +1064,7 @@ _MATERIAL_ARMOR: dict[Material | None, tuple[int, float]] = {
 }  # fmt: skip
 
 
-def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
+def _armor_calc(ch: Character, dmg: int, sort: DamageSort) -> int:
     if ch.is_npc():
         return 0
 
@@ -1106,10 +1085,10 @@ def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
         bonus = 0.95
 
     if loc != -1:
-        if type_ == 0:
+        if sort is DamageSort.PHYSICAL:
             if loc in (0, 2):
                 reduce = int(reduce + reduce * bonus)
-        elif type_ == 1:
+        elif sort is DamageSort.KI:
             if loc in (1, 2):
                 reduce = int(reduce + reduce * bonus)
                 reduce = reduce // 2
@@ -1236,32 +1215,13 @@ def _hurt_limb(g: GameWorld, ch: Character, vict: Character | None, chance: int,
                 return
 
 
-# The worn places a hit on each area can damage, by roll from 1 (1 arms, 2 legs, 3 head, 4 body)
-_EQ_AREAS = {
-    1: (
-        WearSlot.FINGER_RIGHT,
-        WearSlot.FINGER_LEFT,
-        WearSlot.ARMS,
-        WearSlot.WRIST_RIGHT,
-        WearSlot.WRIST_LEFT,
-        WearSlot.HANDS,
-        WearSlot.HANDS,
-        WearSlot.HANDS,
-    ),
-    2: (WearSlot.LEGS, WearSlot.FEET, WearSlot.WAIST),
-    3: (WearSlot.HEAD, WearSlot.NECK_1, WearSlot.NECK_2, WearSlot.EAR_RIGHT, WearSlot.EAR_LEFT, WearSlot.EYE),
-    4: (WearSlot.BODY, WearSlot.ABOUT, WearSlot.BACKPACK, WearSlot.SHOULDERS),
-}
-
-
-def dam_eq_loc(g: GameWorld, vict: Character | None, area: int) -> None:
-    """For damaging equipment when hit. Area is 4 possible hit locations in an attack: 1 Arms, 2 legs, 3 head, and 4
-    body."""
+def dam_eq_loc(g: GameWorld, vict: Character | None, area: HitSpot) -> None:
+    """Damages what vict wears where a hit landed."""
     if vict is None or vict.current_power_level() <= 0:
         return
 
-    places = _EQ_AREAS.get(area)
-    location = places[rand_number(g, 1, len(places)) - 1] if places is not None else WearSlot.BODY
+    places = area.worn
+    location = places[rand_number(g, 1, len(places)) - 1]
     _damage_eq(g, vict, location)
 
 
@@ -1391,7 +1351,7 @@ def huge_update(g: GameWorld) -> None:
                         )
                         skill = ch.skill_for_attempt(Skill.GENKI_DAMA)
                         dmg = int(k.kicharge * 1.25)
-                        hurt(g, 0, 0, ch, nn(k.target), None, dmg, 1)
+                        hurt(g, 0, 0, ch, nn(k.target), None, dmg, DamageSort.KI)
                         dmg = dmg // 2
                         for vict in room_people(g, k.in_room):
                             if vict == ch:
@@ -1449,7 +1409,7 @@ def huge_update(g: GameWorld) -> None:
                                 )
                                 set_flag(vict, AffFlag.ZANZOKEN, False)
                                 vict.pay_points(0, vict.effective_maximum_power_level() // 200)
-                                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                                 continue
                             if dge + rand_number(g, -10, 5) > skill:
                                 act(
@@ -1479,7 +1439,7 @@ def huge_update(g: GameWorld) -> None:
                                     vict,
                                     act_target(act_to.notvict),
                                 )
-                                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                                 vict.improve_skill(Skill.DODGE, 0)
                                 continue
                             count += 1
@@ -1516,7 +1476,7 @@ def huge_update(g: GameWorld) -> None:
                                 vict,
                                 act_target(act_to.notvict),
                             )
-                            hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                             continue
                         room_set_dmg(g, k.in_room, 100)
                         if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
@@ -1542,7 +1502,7 @@ def huge_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        hurt(g, 0, 0, ch, nn(k.target), None, 0, 1)
+                        hurt(g, 0, 0, ch, nn(k.target), None, 0, DamageSort.KI)
                         nn(k.target).lose_stamina(k.kicharge // 4, 0)
                         k.extract()
                         continue
@@ -1605,7 +1565,7 @@ def huge_update(g: GameWorld) -> None:
                             )
                             set_flag(vict, AffFlag.ZANZOKEN, False)
                             vict.pay_points(0, vict.effective_maximum_power_level() // 200)
-                            hurt(g, 0, 0, ch, vict, None, 0, 1)
+                            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                             continue
                         if dge + rand_number(g, -10, 5) > skill:
                             act(
@@ -1635,13 +1595,13 @@ def huge_update(g: GameWorld) -> None:
                                 vict,
                                 act_target(act_to.notvict),
                             )
-                            hurt(g, 0, 0, ch, vict, None, 0, 1)
+                            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                             vict.improve_skill(Skill.DODGE, 0)
                             continue
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.actor))
                         act(g, "@RYou are caught by the explosion!@n", True, ch, None, vict, act_target(act_to.vict))
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.notvict))
-                        hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                         continue
                     room_set_dmg(g, k.in_room, 100)
                     if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
@@ -1694,7 +1654,7 @@ def huge_update(g: GameWorld) -> None:
                         )
                         skill = ch.skill_for_attempt(Skill.GENOCIDE)
                         dmg = k.kicharge
-                        hurt(g, 0, 0, ch, nn(k.target), None, dmg, 1)
+                        hurt(g, 0, 0, ch, nn(k.target), None, dmg, DamageSort.KI)
                         dmg = dmg // 2
                         for vict in room_people(g, k.in_room):
                             if vict == ch:
@@ -1781,7 +1741,7 @@ def huge_update(g: GameWorld) -> None:
                                     vict,
                                     act_target(act_to.notvict),
                                 )
-                                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                                 vict.improve_skill(Skill.DODGE, 0)
                                 continue
                             count += 1
@@ -1818,7 +1778,7 @@ def huge_update(g: GameWorld) -> None:
                                 vict,
                                 act_target(act_to.notvict),
                             )
-                            hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                             continue
                         room_set_dmg(g, k.in_room, 100)
                         if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
@@ -1844,7 +1804,7 @@ def huge_update(g: GameWorld) -> None:
                             None,
                             act_target(act_to.room),
                         )
-                        hurt(g, 0, 0, ch, nn(k.target), None, 0, 1)
+                        hurt(g, 0, 0, ch, nn(k.target), None, 0, DamageSort.KI)
                         nn(k.target).lose_stamina(k.kicharge // 4, 0)
                         k.extract()
                         continue
@@ -1936,13 +1896,13 @@ def huge_update(g: GameWorld) -> None:
                                 vict,
                                 act_target(act_to.notvict),
                             )
-                            hurt(g, 0, 0, ch, vict, None, 0, 1)
+                            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                             vict.improve_skill(Skill.DODGE, 0)
                             continue
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.actor))
                         act(g, "@RYou are caught by the explosion!@n", True, ch, None, vict, act_target(act_to.vict))
                         act(g, "@R$N@r is caught by the explosion!@n", True, ch, None, vict, act_target(act_to.notvict))
-                        hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                         continue
                     room_set_dmg(g, k.in_room, 100)
                     if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
@@ -2017,7 +1977,7 @@ def homing_update(g: GameWorld) -> None:
                     )
                     dmg = k.kicharge
                     k.extract()
-                    hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                    hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                     continue
                 if rand_number(g, 1, 3) > 1:
                     act(
@@ -2134,7 +2094,7 @@ def homing_update(g: GameWorld) -> None:
                         )
                         dmg = k.kicharge
                         k.extract()
-                        hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                     elif obj_get_vnum(g, k) == obj_vnum(84):
                         dmg = k.kicharge
                         if dmg > vict.effective_maximum_power_level() // 5 and (
@@ -2211,7 +2171,7 @@ def homing_update(g: GameWorld) -> None:
                                     act_target(act_to.notvict),
                                 )
                                 vict.lose_ki(vict.maximum_ki() // 40, 0)
-                                hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                                hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                             elif dmg > vict.effective_maximum_power_level() // 5 and (
                                 vict.race is Race.MAJIN or vict.race is Race.BIO
                             ):
@@ -2247,7 +2207,7 @@ def homing_update(g: GameWorld) -> None:
                                         act_target(act_to.notvict),
                                     )
                                     vict.lose_ki(vict.maximum_ki() // 40, 0)
-                                    hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                                    hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                                 else:
                                     act(
                                         g,
@@ -2304,7 +2264,7 @@ def homing_update(g: GameWorld) -> None:
                                 None,
                                 act_target(act_to.room),
                             )
-                            hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                         k.extract()
                     continue
                 if rand_number(g, 1, 3) > 1:
@@ -2500,7 +2460,7 @@ def parry_ki(
     prob: int,
     perc: int,
     skill: int,
-    type_: int,
+    kind: AttackKind,
 ) -> None:
     foundv = False
     foundo = False
@@ -2581,8 +2541,8 @@ def parry_ki(
                     tch,
                     act_target(act_to.notvict),
                 )
-                dmg = damtype(g, ch, type_, skill, attperc)
-                hurt(g, 0, 0, ch, tch, None, dmg, 1)
+                dmg = damtype(g, ch, kind, skill, attperc)
+                hurt(g, 0, 0, ch, tch, None, dmg, DamageSort.KI)
                 return
 
     for tob in room_contents(g, ch.in_room):
@@ -2616,7 +2576,7 @@ def parry_ki(
                 None,
                 act_target(act_to.room),
             )
-            hurt(g, 0, 0, ch, None, tob, 25, 1)
+            hurt(g, 0, 0, ch, None, tob, 25, DamageSort.KI)
             return
 
     if (not foundo or not foundv) and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
@@ -2672,8 +2632,10 @@ _WATER_SURFACE = (
 )  # fmt: skip
 
 
-def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: int, skill: int, skill2: Skill) -> None:
-    if type_ == 0 and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
+def dodge_ki(
+    g: GameWorld, ch: Character, vict: Character, flight: Flight, kind: AttackKind, skill: int, skill2: Skill
+) -> None:
+    if flight is Flight.STRAIGHT and not has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
         if room_sect(g, ch.in_room) != Sector.INSIDE:
             impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
             r = rand_number(g, 1, 8)
@@ -2713,7 +2675,7 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
             room_set_dmg(g, ch.in_room, room_get_dmg(g, ch.in_room) + 5)
         if (zone := find_zone_by_thing(g, ch.in_room)) is not None:
             send_to_zone(g, "An explosion shakes the entire area!\r\n", zone)
-    if type_ == 1:
+    if flight is Flight.HOMING:
         if rand_number(g, 1, 3) != 2:
             act(
                 g,
@@ -2749,14 +2711,14 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
             obj_to_room(g, obj, ch.in_room)
 
             obj.target = vict
-            obj.kicharge = damtype(g, ch, type2, skill, 0.2)
+            obj.kicharge = damtype(g, ch, kind, skill, 0.2)
             obj.kitype = skill2
             obj.user = ch
         else:
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.actor))
             act(g, "@RIt fails to follow after YOU!@n", True, ch, None, vict, act_target(act_to.vict))
             act(g, "@RIt fails to follow after @r$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
-    if type_ == 2 and (skill2 is not Skill.KIENZAN or ch.sensei is Sensei.FRIEZA):
+    if flight is Flight.GUIDED and (skill2 is not Skill.KIENZAN or ch.sensei is Sensei.FRIEZA):
         if skill2 is Skill.KIENZAN:
             chance = rand_number(g, 25, 50)
             prob = axion_dice(g, 0)
@@ -2786,7 +2748,7 @@ def dodge_ki(g: GameWorld, ch: Character, vict: Character, type_: int, type2: in
         obj_to_room(g, obj, ch.in_room)
 
         obj.target = vict
-        obj.kicharge = damtype(g, ch, type2, skill, 0.3)
+        obj.kicharge = damtype(g, ch, kind, skill, 0.3)
         obj.kitype = skill2
         obj.user = ch
 
@@ -2843,7 +2805,7 @@ def _damtype_focus(ch: Character, dam: int, focus: int, divby: int) -> int:
     return dam
 
 
-def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
+def _damtype_unarmed(ch: Character, kind: AttackKind, dam: int) -> int:
     # General Arlian bonus.
     if ch.race is Race.ARLIAN:
         dam = int(dam + dam * 0.2)
@@ -2856,19 +2818,26 @@ def _damtype_unarmed(ch: Character, skill: int, dam: int) -> int:
     if ch.has_bonus(BonusTrait.BRAWLER):
         dam = int(dam + dam * 0.2)
 
-    if skill == 0:  # Punch.
+    if kind is AttackKind.PUNCH:
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
         # Kame Arts bonus.
         if ch.sensei is Sensei.ROSHI and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
             dam = int(dam + dam * 0.2)
-    elif skill == 1:  # Kick
+    elif kind is AttackKind.KICK:
         dam = _damtype_unarmed_infuse(ch, dam)
         # Crane Arts
         if ch.sensei is Sensei.KRANE and ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
             dam = int(dam + dam * 0.2)
-    elif skill in (2, 5):  # Elbow, Uppercut
+    elif kind in (AttackKind.ELBOW, AttackKind.UPPERCUT):
         dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
-    elif skill in (3, 4, 6, 8, 51, 52):
+    elif kind in (
+        AttackKind.KNEE,
+        AttackKind.ROUNDHOUSE,
+        AttackKind.SLAM,
+        AttackKind.HEELDROP,
+        AttackKind.BASH,
+        AttackKind.HEADBUTT,
+    ):
         dam = _damtype_unarmed_infuse(ch, dam)
 
     return _damtype_unarmed_preference(ch, dam)
@@ -2907,24 +2876,67 @@ def _damtype_icer_ki(ch: Character, dam: int, bon: int) -> int:
     )
 
 
-# The hand-to-hand attacks' damage ranges, by type: (base, the PL divisor for the low end, for the high end)
-_H2H_RANGES = {
-    -1: (1, 1200, 1000), 0: (15, 1600, 1300), 1: (40, 1200, 1000), 2: (100, 1300, 1050), 3: (150, 1100, 1000),
-    4: (500, 1000, 800), 5: (350, 1100, 900), 6: (8000, 800, 500), 8: (12500, 700, 400), 51: (1000, 700, 550),
-    52: (800, 900, 650), 56: (400, 1100, 1000),
-}  # fmt: skip
+# The ki attacks by what else helps them: the attacker's focus and race, and a human grandmaster's skill
+_BLASTS = frozenset((AttackKind.BEAM, AttackKind.TSUIHIDAN, AttackKind.RENZOKOU))
+_TAUGHT = frozenset(
+    (
+        AttackKind.MASENKO,
+        AttackKind.DODONPA,
+        AttackKind.GALIK_GUN,
+        AttackKind.DEATHBEAM,
+        AttackKind.ERASER_CANNON,
+        AttackKind.TWIN_SLASH,
+        AttackKind.PSYCHIC_BLAST,
+        AttackKind.HONOO,
+        AttackKind.BAKUHATSUHA,
+    )
+)
+_SAIYAN_LEARNED = frozenset(
+    (
+        AttackKind.KIENZAN,
+        AttackKind.TRIBEAM,
+        AttackKind.SPECIAL_BEAM_CANNON,
+        AttackKind.FINAL_FLASH,
+        AttackKind.DARKNESS_DRAGON_SLASH,
+        AttackKind.PSYCHIC_BARRAGE,
+        AttackKind.ZEN_BLADE_STRIKE,
+    )
+)
+_STUDIED = frozenset(
+    (
+        AttackKind.CRUSHER_BALL,
+        AttackKind.HELL_FLASH,
+        AttackKind.KOUSENGAN,
+        AttackKind.WATER_SPIKES,
+        AttackKind.SPIRAL_COMET,
+        AttackKind.SPIRAL_BLAST,
+        AttackKind.SUNDERING_FORCE,
+    )
+)
+_ICER_LEARNED = frozenset(
+    (
+        AttackKind.KAKUSANHA,
+        AttackKind.BALEFIRE,
+        AttackKind.BIG_BANG,
+        AttackKind.PHOENIX_SLASH,
+        AttackKind.DEATHBALL,
+        AttackKind.SPIRIT_BALL,
+    )
+)
+_KAI_LEARNED = frozenset((AttackKind.GENKI_DAMA, AttackKind.GENOCIDE))
+_FOCUSED = frozenset(
+    (
+        AttackKind.DUAL_BEAM,
+        AttackKind.STAR_BREAKER,
+        AttackKind.WATER_RAZOR,
+        AttackKind.KOTEIRU_BAKUHA,
+        AttackKind.SEISHOU_ENKO,
+        AttackKind.LIGHT_GRENADE,
+    )
+)
 
-# What each ki attack adds per level of the attacker, by type
-_KI_PER_LEVEL = {
-    11: 500, 12: 500, 23: 500, 25: 500, 13: 800, 16: 800, 26: 800, 50: 800, 14: 1000, 30: 1000, 44: 1000, 45: 1000,
-    43: 1000, 15: 650, 17: 650, 19: 650, 18: 700, 33: 700, 54: 700, 55: 700, 20: 1200, 27: 1200, 29: 1200, 37: 1200,
-    21: 900, 39: 900, 47: 900, 48: 900, 49: 900, 22: 600, 24: 600, 28: 1500, 31: 1100, 36: 1100, 32: 1400, 46: 1400,
-    34: 1050, 35: 1600, 53: 1600, 38: 1700, 40: 2000, 41: 2000, 42: 550, 57: 1700,
-}  # fmt: skip
-
-_PHYSICAL_TYPES = (0, 1, 2, 3, 4, 5, 6, 8, 51, 52, 56)
-_FURY_TYPES = (0, 1, 2, 3, 4, 5, 6, 8, 51, 52)
-_PUNCHES = (-1, 0, 1, 2, 3, 4, 5, 6, 8)
+# What a combo doesn't end for
+_BREAK_NO_COMBO = (AttackKind.TSUIHIDAN, AttackKind.SPIRIT_BALL, AttackKind.FLOOD)
 
 # The Hell Spiral's bonus, percent, by the highest form the attacker is in
 _HELL_SPIRAL_BONUS = (
@@ -2933,10 +2945,10 @@ _HELL_SPIRAL_BONUS = (
 
 
 def _damtype_player_ki(
-    g: GameWorld, ch: Character, type_: int, skill: int, percent: float, dam: int, focus: int
+    g: GameWorld, ch: Character, kind: AttackKind, skill: int, percent: float, dam: int, focus: int
 ) -> int:
     """The second pass of a player's damage, by attack type."""
-    if type_ == -1:
+    if kind is AttackKind.WEAPON:
         if not has_flag(ch, PlayerFlag.THANDW):
             dam = _damtype_unarmed_hasshuken_or_infuse(ch, dam)
 
@@ -2952,62 +2964,62 @@ def _damtype_player_ki(
             ch.charge = 0
         if group_bonus(g, ch, 2) == 8:
             dam = int(dam + dam * 0.02)
-    elif type_ in (0, 1, 2, 3, 4, 5, 6, 8, 51, 52):
-        dam = _damtype_unarmed(ch, type_, dam)
-    elif type_ == 56:  # TAILWHIP
+    elif kind.raged:
+        dam = _damtype_unarmed(ch, kind, dam)
+    elif kind is AttackKind.TAILWHIP:
         dam = _damtype_unarmed_infuse(ch, dam)
         dam = _damtype_unarmed_preference(ch, dam)
-    elif type_ == 7:  # Kiball
+    elif kind is AttackKind.KIBALL:
         dam = _damtype_focus(ch, dam, focus, 1000)
         dam = _damtype_human_ki(ch, dam, 25)
-    elif type_ == 9:  # Kiblast
+    elif kind is AttackKind.KIBLAST:
         dam = _damtype_focus(ch, dam, focus, 500)
         dam = _damtype_human_ki(ch, dam, 25)
-    elif type_ in (10, 11, 12):  # Beam/Shog, Tsuihidan, Renzo
+    elif kind in _BLASTS:  # Beam/Shog, Tsuihidan, Renzo
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_human_ki(ch, dam, 25)
-    elif type_ == 13:  # Kamehameha
+    elif kind is AttackKind.KAMEHAMEHA:
         if focus > 0:
             dam = int(dam + (dam * 0.005) * focus)
         dam = _damtype_human_grandmaster(ch, skill, dam)
         dam = _damtype_human_ki(ch, dam, 15)
-    elif type_ in (14, 15, 16, 17, 18, 19, 20, 21, 24):
+    elif kind in _TAUGHT:
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_human_ki(ch, dam, 15)
         dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif type_ == 23:  # Rogafufuken
+    elif kind is AttackKind.ROGAFUFUKEN:
         dam += dam // 100 * ch.aff_abils.str
         dam = _damtype_focus(ch, dam, focus, 200)
         if ch.has_bonus(BonusTrait.BRAWLER):
             dam = int(dam + dam * 0.2)
         dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif type_ in (25, 26, 27, 28, 30, 31, 54):
-        if type_ == 26 and not ch.is_npc() and percent > 0.15:  # Tribeam
+    elif kind in _SAIYAN_LEARNED:
+        if kind is AttackKind.TRIBEAM and not ch.is_npc() and percent > 0.15:  # Tribeam
             hitperc = (percent - 0.15) * 5
             amount = int(ch.effective_maximum_power_level() * hitperc)
             ch.lose_health(amount, 1)
-        if type_ == 27:  # Special Beam Cannon
+        if kind is AttackKind.SPECIAL_BEAM_CANNON:
             dam += dam // 100 * ch.aff_abils.intel
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_saiyan_ki(ch, dam, 20)
         dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif type_ in (29, 32, 42, 43, 44, 45, 55):
+    elif kind in _STUDIED:
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif type_ == 33:  # Hell Spear Blast
+    elif kind is AttackKind.HELL_SPEAR_BLAST:
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_saiyan_ki(ch, dam, 20)
-    elif type_ in (34, 35, 36, 37, 38, 39):
+    elif kind in _ICER_LEARNED:
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_icer_ki(ch, dam, 20)
         dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif type_ in (40, 41):  # Genki Dama, Genocide
+    elif kind in _KAI_LEARNED:  # Genki Dama, Genocide
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_kai_ki(ch, dam, 20)
         dam = _damtype_human_grandmaster(ch, skill, dam)
-    elif type_ in (22, 46, 47, 48, 50, 57):
+    elif kind in _FOCUSED:
         dam = _damtype_focus(ch, dam, focus, 200)
-    elif type_ == 49:  # Hell Spiral
+    elif kind is AttackKind.HELL_SPIRAL:
         dam = _damtype_focus(ch, dam, focus, 200)
         if not ch.is_npc():
             if has_flag(ch, PlayerFlag.TRANS6):
@@ -3017,13 +3029,13 @@ def _damtype_player_ki(
                     if has_flag(ch, flag):
                         dam = int(dam + (dam * 0.01) * bonus)
                         break
-    elif type_ == 53:  # Star Nova
+    elif kind is AttackKind.STAR_NOVA:
         dam = _damtype_focus(ch, dam, focus, 200)
         dam = _damtype_human_ki(ch, dam, 15)
     return dam
 
 
-def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float) -> int:
+def damtype(g: GameWorld, ch: Character, kind: AttackKind, skill: int, percent: float) -> int:
     """Damage for player and NPC attacks"""
     dam = 0
     focus = 0
@@ -3032,13 +3044,13 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
     if not ch.is_npc():
         if ch.skill(Skill.FOCUS):
             focus = ch.skill(Skill.FOCUS)
-        if type_ != -2:
-            ch.lastattack = type_
+        if kind is not AttackKind.COUNTER:
+            ch.note_attack(kind)
         else:
-            type_ = 0
+            kind = AttackKind.PUNCH
 
         cou1 = cou2 = 0
-        h2h = _H2H_RANGES.get(type_)
+        h2h = kind.range
         if h2h is not None:
             base, low_div, high_div = h2h
             cou1 = base + skill // 4 * (ch.current_power_level() // low_div + ch.aff_abils.str)
@@ -3046,10 +3058,10 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
 
         ki = False
         # Set initial damage value.
-        if type_ in (-1, 0, 1, 2, 3, 4, 5, 6, 8):
+        if kind.blow:
             dam = large_rand(g, cou1, cou2)
             dam = int(dam + ch.aff_abils.str * (dam * 0.005))
-        elif type_ in (51, 52, 56):
+        elif kind.physical:
             dam = large_rand(g, cou1, cou2)
             dam += ch.total_level() * 100
             dam = int(dam + ch.aff_abils.str * (dam * 0.005))
@@ -3058,14 +3070,12 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
             ki = True
 
         # ki type move pre-processing
-        per_level = _KI_PER_LEVEL.get(type_)
-        if per_level is not None:
-            dam += ch.total_level() * per_level
+        dam += ch.total_level() * kind.per_level
 
         if ki:
             dam = int(dam * 1.25)
 
-        dam = _damtype_player_ki(g, ch, type_, skill, percent, dam, focus)
+        dam = _damtype_player_ki(g, ch, kind, skill, percent, dam, focus)
     else:
         dam = int((ch.current_power_level() * 0.05) + (ch.effective_maximum_power_level() * 0.025))
         dam = int(dam + (dam * 0.005) * ch.aff_abils.str)
@@ -3077,7 +3087,7 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
             dam = int(dam * 0.75)
 
     if ch.is_npc():
-        if type_ in _PHYSICAL_TYPES:
+        if kind.physical:
             dam = int(dam + ch.aff_abils.str * (dam * 0.005))
         else:
             dam = int(dam + ch.aff_abils.intel * (dam * 0.005))
@@ -3105,7 +3115,7 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
         dam += dam // 200 * ch.kaioken
 
     # Start of Fury Mode for halfbreeds
-    if has_flag(ch, PlayerFlag.FURY) and type_ in _FURY_TYPES:
+    if has_flag(ch, PlayerFlag.FURY) and kind.raged:
         dam = int(dam * 1.5)
         act(g, "Your rage magnifies your attack power!", True, ch, None, None, act_target(act_to.actor))
         act(
@@ -3135,7 +3145,7 @@ def damtype(g: GameWorld, ch: Character, type_: int, skill: int, percent: float)
         set_flag(ch, PlayerFlag.FURY, False)
     # End of Fury Mode for halfbreeds
 
-    if type_ in _PUNCHES:
+    if kind.blow:
         if not ch.is_npc():
             dam = int(dam - dam * 0.08)
         if not ch.is_npc() and dam > ch.effective_maximum_power_level() * 0.1:
@@ -3158,13 +3168,13 @@ def hurt(
     vict: Character | None,
     obj: Object | None,
     dmg: int,
-    type_: int,
+    sort: DamageSort,
 ) -> None:
     index = 0
     maindmg = dmg
     beforered = dmg
     dead = False
-    if type_ <= 0:
+    if sort.bodily:
         if ch.race is Race.SAIYAN and has_flag(ch, PlayerFlag.STAIL):
             dmg = int(dmg + dmg * 0.15)
         if ch.race is Race.NAMEK and not ch.equipment[WearSlot.HEAD]:
@@ -3184,7 +3194,7 @@ def hurt(
                 ch.in_room,
                 "@wThere is a bright flash of @Yyellow@w light in the wake of the attack!@n\r\n",
             )
-    if has_flag(ch, AffFlag.INFUSE) and not has_flag(ch, AffFlag.HASS) and type_ <= 0:
+    if has_flag(ch, AffFlag.INFUSE) and not has_flag(ch, AffFlag.HASS) and sort.bodily:
         infuse_cost = ch.percent_of_maximum_ki(0.005)
         if dmg > 0:
             if ch.current_ki() - infuse_cost:
@@ -3219,7 +3229,7 @@ def hurt(
             return
         if ch.kaioken > 0:
             dmg += dmg // 100 * (ch.kaioken * 2)
-        if vict.has_mutation(Mutation.RUBBERY_BODY) and type_ == 0:
+        if vict.has_mutation(Mutation.RUBBERY_BODY) and sort is DamageSort.PHYSICAL:
             drain = int(dmg * 0.1)
             dmg -= drain
             ch.lose_stamina(drain, 1)
@@ -3239,11 +3249,11 @@ def hurt(
         if not vict.is_npc():
             if has_flag(vict, PlayerFlag.OOZARU):
                 dmg = int(dmg - dmg * 0.30)
-        if type_ > -1:
-            if ch.lastattack != 11 and ch.lastattack != 39 and ch.lastattack != 500 and ch.lastattack < 1000:
+        if sort is not DamageSort.COUNTER:
+            if not ch.burned_back() and ch.last_blow not in _BREAK_NO_COMBO:
                 if _handle_combo(g, ch, vict) > 0:
                     if beforered <= 1:
-                        ch.combo = -1
+                        ch.combo = None
                         ch.combhits = 0
                         ch.send("@RYou have cut your combo short because you missed your last hit!@n\r\n")
                     elif ch.combhits < _physical_mastery(ch):
@@ -3282,14 +3292,14 @@ def hurt(
                                 gain = int(gain + gain * 0.1)
                             gain_exp(g, ch, gain)
                             ch.send("@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
-                        ch.combo = -1
+                        ch.combo = None
                         ch.combhits = 0
-            elif ch.combhits > 0 and ch.lastattack < 1000:
+            elif ch.combhits > 0 and not ch.burned_back():
                 ch.send("@RYou have cut your combo short because you used the wrong attack!@n\r\n")
-                ch.combo = -1
+                ch.combo = None
                 ch.combhits = 0
-        if ch.lastattack >= 1000:
-            ch.lastattack = ch.lastattack - (1000)
+        if ch.burned_back():
+            ch.burns -= 1
         if vict.preference == FightPreference.KI and vict.charge > 0:
             dmg = int(dmg - dmg * 0.08)
         if has_flag(vict, AffFlag.SANCTUARY):
@@ -3323,7 +3333,7 @@ def hurt(
                 set_flag(vict, AffFlag.FIRESHIELD, False)
             dmg = 0
         conlimit = 2000000000
-        if type_ == 0:
+        if sort is DamageSort.PHYSICAL:
             vpl = vict.effective_maximum_power_level()
             vcon = vict.aff_abils.con
             if vpl < conlimit:
@@ -3348,7 +3358,7 @@ def hurt(
                 index += vpl // 25000 * (vcon // 2)
         if (vict.is_npc() and vict.total_level() > 0) or (vict.is_npc() and vict.total_level() < 40):
             index = index // 3
-        index += _armor_calc(vict, dmg, type_)
+        index += _armor_calc(vict, dmg, sort)
         if has_flag(vict, AffFlag.STONESKIN):
             if vict.total_level() < 20:
                 index += vict.total_level() * 250
@@ -3372,34 +3382,34 @@ def hurt(
             dmg = int(dmg - (dmg * 0.001) * vict.condition(Condition.DRUNK))
         if has_flag(vict, AffFlag.EARMOR):
             dmg = int(dmg - dmg * 0.1)
-        if type_ > 0:
+        if not sort.bodily:
             _advanced_energy(g, vict, dmg)
             dmg = int(dmg - (dmg * 0.0005) * vict.aff_abils.wis)
         if vict.has_bonus(BonusTrait.LEECH):
-            if type_ > 0:
+            if not sort.bodily:
                 dmg = int(dmg - dmg * (vict.total_level() // 5 * 0.02))
         if vict.has_bonus(BonusTrait.FIREPROOF):
-            if type_ > 0:
+            if not sort.bodily:
                 dmg = int(dmg - dmg * 0.1)
         if vict.has_bonus(BonusTrait.THICK_SKIN):
-            if type_ <= 0:
+            if sort.bodily:
                 dmg = int(dmg - dmg * 0.20)
             else:
                 dmg = int(dmg - dmg * 0.10)
         elif vict.has_bonus(BonusTrait.THIN_SKIN):
-            if type_ <= 0:
+            if sort.bodily:
                 dmg = int(dmg + dmg * 0.20)
             else:
                 dmg = int(dmg + dmg * 0.10)
         if has_flag(vict, PlayerFlag.FURY):
             dmg = int(dmg - dmg * 0.1)
         if vict.race is Race.MUTANT:
-            if type_ <= 0:
+            if sort.bodily:
                 dmg = int(dmg - dmg * 0.3)
             else:
                 dmg = int(dmg - dmg * 0.25)
         if vict.race is Race.MAJIN:
-            if type_ <= 0:
+            if sort.bodily:
                 dmg = int(dmg - dmg * 0.5)
         if vict.race is Race.KAI:
             dmg = int(dmg + dmg * 0.15)
@@ -3821,7 +3831,7 @@ def hurt(
             vict.leave()
             char_to_room(g, vict, vict.sensei.start_room())
             return
-        if vict.grappling and vict.grappling != ch and type_ == 1:
+        if vict.grappling and vict.grappling != ch and sort is DamageSort.KI:
             act(
                 g,
                 "@YThe attack hurts YOU as well because you are grappling with $M!@n",
@@ -3841,8 +3851,8 @@ def hurt(
                 act_target(act_to.notvict),
             )
             maindmg = maindmg // 2
-            hurt(g, 0, 0, ch, vict.grappling, None, maindmg, 3)
-        if vict.grappled and vict.grappled != ch and type_ == 1:
+            hurt(g, 0, 0, ch, vict.grappling, None, maindmg, DamageSort.SHARED)
+        if vict.grappled and vict.grappled != ch and sort is DamageSort.KI:
             act(
                 g,
                 "@YThe attack hurts YOU as well because you are being grappled by $M!@n",
@@ -3862,7 +3872,7 @@ def hurt(
                 act_target(act_to.notvict),
             )
             maindmg = maindmg // 2
-            hurt(g, 0, 0, ch, vict.grappled, None, maindmg, 3)
+            hurt(g, 0, 0, ch, vict.grappled, None, maindmg, DamageSort.SHARED)
         if not ch.is_sparring() and not has_flag(vict, PlayerFlag.IMMORTAL) and vict.current_power_level() - dmg <= 0:
             if vict.current_power_level() - dmg <= 0 and not suppresso:
                 vict.lose_health_percent(1, 0)
@@ -3886,9 +3896,9 @@ def hurt(
                     return
                 if vict.death_type != DeathType.HEAD:
                     vict.death_type = DeathType.NORMAL
-                if type_ <= 0 and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
+                if sort.bodily and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
                     _handle_death_msg(g, ch, vict, 0)
-                elif type_ > 0 and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
+                elif not sort.bodily and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
                     _handle_death_msg(g, ch, vict, 1)
                 else:
                     act(
@@ -3910,7 +3920,7 @@ def hurt(
                         act_target(act_to.room),
                     )
                 if dmg > 1:
-                    if type_ <= 0 and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
+                    if sort.bodily and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
                         raise_ = int((ch.maximum_ki() * 0.005) + 1)
                         ch.gain_ki(raise_, True)
                     ch.send("@D[@GDamage@W: @R{}@D]@n\r\n", add_commas(dmg))
@@ -3942,18 +3952,18 @@ def hurt(
                     if ch.has_mutation(Mutation.NATURAL_ENERGY):
                         ch.gain_ki(int(dmg * 0.05), True)
                     if not ch.is_sparring() and vict.is_npc():
-                        if type_ == 0 and rand_number(g, 1, 100) >= 97:
+                        if sort is DamageSort.PHYSICAL and rand_number(g, 1, 100) >= 97:
                             ch.send(
                                 "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!@n\r\n"
                             )
                             gain = int(vict.exp * 0.05)
                             gain += 1
                             gain_exp(g, ch, gain)
-                        elif type_ != 0 and rand_number(g, 1, 100) >= 93:
+                        elif sort is not DamageSort.PHYSICAL and rand_number(g, 1, 100) >= 93:
                             gain = int(vict.exp * 0.05)
                             gain += 1
                             gain_exp(g, ch, gain)
-                    if vict.has_affect_setting(AffFlag.ECHAINS) and type_ == 0:
+                    if vict.has_affect_setting(AffFlag.ECHAINS) and sort is DamageSort.PHYSICAL:
                         act(
                             g,
                             "@CEthereal chains burn into existence! They quickly latch onto @RYOUR@C body and begin temporarily hampering $s actions!@n",
@@ -3984,7 +3994,7 @@ def hurt(
                     group_gain(g, ch, vict)
                 else:
                     solo_gain(g, ch, vict)
-                if ch.race is Race.DEMON and type_ == 1:
+                if ch.race is Race.DEMON and sort is DamageSort.KI:
                     set_flag(vict, AffFlag.ASHED, True)
                 die(g, vict, ch)
                 dead = True
@@ -3996,7 +4006,7 @@ def hurt(
             if vict.fighting is None:
                 set_fighting(g, vict, ch)
             if dmg > 1 and not suppresso:
-                if type_ == 0 and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
+                if sort is DamageSort.PHYSICAL and ch.current_power_level() >= ch.effective_maximum_power_level() * 0.5:
                     raise_ = int((ch.maximum_ki() * 0.005) + 1)
                     ch.gain_ki(raise_, True)
                 if ch.has_mutation(Mutation.NATURAL_ENERGY):
@@ -4099,7 +4109,7 @@ def hurt(
                             ch.send(" @D<@YProcessing@D: @c{}@D>@n\r\n", add_commas(vict.current_power_level()))
                     else:
                         ch.send("\r\n")
-        if ch.skill(Skill.FOCUS) and type_ == 1:
+        if ch.skill(Skill.FOCUS) and sort is DamageSort.KI:
             ch.improve_skill(Skill.FOCUS, 1)
         if (
             not ch.is_sparring()
@@ -4109,8 +4119,8 @@ def hurt(
         ):
             vict.send("@RYour fury increases a little bit!@n\r\n")
             vict.fury = vict.fury + (1)
-        if ch.is_sparring() and vict.is_sparring() and ch.lastattack != -1:
-            _spar_gain(g, ch, vict, type_, dmg)
+        if ch.is_sparring() and vict.is_sparring() and ch.last_blow is not AttackKind.WEAPON:
+            _spar_gain(g, ch, vict, sort, dmg)
         if (
             (ch.race is Race.SAIYAN or ch.has_genome(Race.SAIYAN))
             and not ch.is_npc()
@@ -4148,7 +4158,7 @@ def hurt(
             act(g, "$p@w seems unaffected.@n", True, ch, obj, None, act_target(act_to.room))
         elif obj_get_vnum(g, obj) == obj_vnum(79):
             if obj.weight - dmg > 0:
-                if type_ <= 0:
+                if sort.bodily:
                     if has_flag(ch, AffFlag.INFUSE):
                         dmg *= 10
                     act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.actor))
@@ -4176,7 +4186,7 @@ def hurt(
                         wall.weight = wall.weight - (dmg)
                         act(g, "$p@w melts some.@n", True, ch, obj, None, act_target(act_to.room))
             else:
-                if type_ <= 0:
+                if sort.bodily:
                     act(
                         g,
                         "$p@w breaks completely apart and then melts away.@n",
@@ -4205,7 +4215,7 @@ def hurt(
             act(g, "$p@w cracks some.@n", True, ch, obj, None, act_target(act_to.room))
             obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] - (dmg)
         else:
-            if type_ <= 0:
+            if sort.bodily:
                 act(g, "$p@w shatters apart!@n", True, ch, obj, None, act_target(act_to.actor))
                 act(g, "$p@w shatters apart!@n", True, ch, obj, None, act_target(act_to.room))
                 obj.value[VAL_ALL_HEALTH] = 0
@@ -4213,7 +4223,7 @@ def hurt(
                 # quirk: one type can't be both, so this never empties it
                 if obj.type_flag == ItemType.DRINK_CONTAINER and obj.type_flag == ItemType.FOUNTAIN:  # pyright: ignore[reportUnnecessaryComparison]
                     obj.value[VAL_DRINKCON_HOWFULL] = 0
-            elif type_ != 0:
+            elif sort is not DamageSort.PHYSICAL:
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.actor))
                 act(g, "$p@w is disintegrated!@n", True, ch, obj, None, act_target(act_to.room))
                 obj.extract()
@@ -4304,13 +4314,13 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     passed = False
     if ch.is_npc():
         return 0
-    _sw29 = ch.lastattack
-    if _sw29 in (0, 1, 2, 3, 4, 5, 6, 8, 51, 52, 56):
+    last = ch.last_blow
+    if last is not None and last.physical:
         passed = True
     else:
-        if ch.combo != -1:
+        if ch.combo is not None:
             ch.send("@RYou have cut your combo short with the wrong attack!@n\r\n")
-        ch.combo = -1
+        ch.combo = None
         ch.combhits = 0
         passed = False
     if not passed:
@@ -4332,55 +4342,55 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
     if chance < 1:
         chance = 1
     chance += 25
-    if ch.lastattack == 0 or ch.lastattack == 1:
+    if last is AttackKind.PUNCH or last is AttackKind.KICK:
         chance -= 10
-    if ch.lastattack == 2 or ch.lastattack == 3:
+    if last is AttackKind.ELBOW or last is AttackKind.KNEE:
         chance -= 5
-    if ch.combo <= -1 and rand_number(g, 1, 100) > chance:
+    if ch.combo is None and rand_number(g, 1, 100) > chance:
         while not success:
             _sw30 = rand_number(g, 1, 24)
             if _sw30 in (1, 2, 3, 4, 5):
                 if ch.skill(Skill.PUNCH) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try a@R punch @Gnext!@n\r\n")
-                    ch.combo = 0
+                    ch.combo = AttackKind.PUNCH
                     success = True
             elif _sw30 in (6, 7, 8, 9, 10):
                 if ch.skill(Skill.KICK) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try a@R kick @Gnext!@n\r\n")
-                    ch.combo = 1
+                    ch.combo = AttackKind.KICK
                     success = True
             elif _sw30 in (11, 12, 13, 14):
                 if ch.skill(Skill.ELBOW) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try an@R elbow @Gnext!@n\r\n")
-                    ch.combo = 2
+                    ch.combo = AttackKind.ELBOW
                     success = True
             elif _sw30 in (15, 16, 17):
                 if ch.skill(Skill.KNEE) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try a@R knee @Gnext!@n\r\n")
-                    ch.combo = 3
+                    ch.combo = AttackKind.KNEE
                     success = True
             elif _sw30 in (18, 19):
                 if ch.skill(Skill.ROUNDHOUSE) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try a@R roundhouse @Gnext!@n\r\n")
-                    ch.combo = 4
+                    ch.combo = AttackKind.ROUNDHOUSE
                     success = True
             elif _sw30 in (20, 21):
                 if ch.skill(Skill.UPPERCUT) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try an@R uppercut @Gnext!@n\r\n")
-                    ch.combo = 5
+                    ch.combo = AttackKind.UPPERCUT
                     success = True
             elif _sw30 == 22:
                 if ch.skill(Skill.HEELDROP) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try a@R heeldrop @Gnext!@n\r\n")
-                    ch.combo = 8
+                    ch.combo = AttackKind.HEELDROP
                     success = True
             elif _sw30 == 24:
                 if ch.skill(Skill.SLAM) > 0:
                     ch.send("@GYou have a chance for a COMBO! Try a@R slam @Gnext!@n\r\n")
-                    ch.combo = 6
+                    ch.combo = AttackKind.SLAM
                     success = True
         return 0
-    if ch.lastattack == ch.combo and ch.combhits < _physical_mastery(ch):
+    if last is ch.combo and ch.combhits < _physical_mastery(ch):
         ch.combhits = ch.combhits + (1)
         while not success:
             if ch.combhits >= 20:
@@ -4388,297 +4398,297 @@ def _handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
                 if _sw31 in (1, 2, 3, 4, 5, 6, 7, 8):
                     if ch.skill(Skill.ELBOW) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = 2
+                        ch.combo = AttackKind.ELBOW
                         success = True
                 elif _sw31 in (9, 10, 11, 12, 13, 14, 15, 16):
                     if ch.skill(Skill.KNEE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = 3
+                        ch.combo = AttackKind.KNEE
                         success = True
                 elif _sw31 in (17, 18, 19, 20, 21):
                     if ch.skill(Skill.UPPERCUT) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = 5
+                        ch.combo = AttackKind.UPPERCUT
                         success = True
                 elif _sw31 in (22, 23, 24, 25, 26):
                     if ch.skill(Skill.ROUNDHOUSE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = 4
+                        ch.combo = AttackKind.ROUNDHOUSE
                         success = True
                 elif _sw31 in (27, 28, 29) or _sw31 in (30, 31, 32, 33, 34):
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                     elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                     elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                     elif ch.skill(Skill.HEELDROP) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = 8
+                        ch.combo = AttackKind.HEELDROP
                         success = True
                     elif ch.skill(Skill.SLAM) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = 6
+                        ch.combo = AttackKind.SLAM
                         success = True
             elif ch.combhits >= 15:
                 _sw32 = rand_number(g, 1, 36)
                 if _sw32 in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
                     if ch.skill(Skill.ELBOW) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = 2
+                        ch.combo = AttackKind.ELBOW
                         success = True
                 elif _sw32 in (11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
                     if ch.skill(Skill.KNEE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = 3
+                        ch.combo = AttackKind.KNEE
                         success = True
                 elif _sw32 in (21, 22, 23):
                     if ch.skill(Skill.PUNCH) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = 0
+                        ch.combo = AttackKind.PUNCH
                         success = True
                 elif _sw32 in (25, 26, 27):
                     if ch.skill(Skill.KICK) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = 1
+                        ch.combo = AttackKind.KICK
                         success = True
                 elif _sw32 in (29, 30):
                     if ch.skill(Skill.UPPERCUT) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = 5
+                        ch.combo = AttackKind.UPPERCUT
                         success = True
                 elif _sw32 in (31, 32, 33, 34):
                     if ch.skill(Skill.ROUNDHOUSE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = 4
+                        ch.combo = AttackKind.ROUNDHOUSE
                         success = True
                 elif _sw32 == 35:
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                     elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                     elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                     elif ch.skill(Skill.SLAM) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = 6
+                        ch.combo = AttackKind.SLAM
                         success = True
                 elif _sw32 == 36:
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                     elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                     elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                     elif ch.skill(Skill.HEELDROP) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = 8
+                        ch.combo = AttackKind.HEELDROP
                         success = True
             elif ch.combhits >= 10:
                 _sw33 = rand_number(g, 1, 34)
                 if _sw33 in (1, 2, 3, 4, 5):
                     if ch.skill(Skill.ELBOW) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = 2
+                        ch.combo = AttackKind.ELBOW
                         success = True
                 elif _sw33 in (6, 7, 8, 9, 10):
                     if ch.skill(Skill.KNEE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = 3
+                        ch.combo = AttackKind.KNEE
                         success = True
                 elif _sw33 in (11, 12, 13, 14, 15, 16, 17, 18):
                     if ch.skill(Skill.PUNCH) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = 0
+                        ch.combo = AttackKind.PUNCH
                         success = True
                 elif _sw33 in (19, 20, 21, 22, 23, 24, 25, 26):
                     if ch.skill(Skill.KICK) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = 1
+                        ch.combo = AttackKind.KICK
                         success = True
                 elif _sw33 in (27, 28, 29):
                     if ch.skill(Skill.UPPERCUT) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = 5
+                        ch.combo = AttackKind.UPPERCUT
                         success = True
                 elif _sw33 in (30, 31):
                     if ch.skill(Skill.ROUNDHOUSE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = 4
+                        ch.combo = AttackKind.ROUNDHOUSE
                         success = True
                 elif _sw33 in (32, 33):
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                     elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                     elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                     elif ch.skill(Skill.SLAM) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = 6
+                        ch.combo = AttackKind.SLAM
                         success = True
                 elif _sw33 == 34:
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                     elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                     elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                     elif ch.skill(Skill.HEELDROP) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = 8
+                        ch.combo = AttackKind.HEELDROP
                         success = True
             elif ch.combhits >= 5:
                 _sw34 = rand_number(g, 1, 30)
                 if _sw34 in (1, 2, 3, 4):
                     if ch.skill(Skill.ELBOW) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = 2
+                        ch.combo = AttackKind.ELBOW
                         success = True
                 elif _sw34 in (5, 6, 7, 8):
                     if ch.skill(Skill.KNEE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = 3
+                        ch.combo = AttackKind.KNEE
                         success = True
                 elif _sw34 in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
                     if ch.skill(Skill.PUNCH) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = 0
+                        ch.combo = AttackKind.PUNCH
                         success = True
                 elif _sw34 in (19, 20, 21, 22):
                     if ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                 elif _sw34 == 23:
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                 elif _sw34 in (24, 25):
                     if ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                 elif _sw34 == 26:
                     if ch.skill(Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = 8
+                        ch.combo = AttackKind.HEELDROP
                         success = True
                 elif _sw34 == 27:
                     if ch.skill(Skill.SLAM) > 0 and rand_number(g, 1, 3) == 3:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = 6
+                        ch.combo = AttackKind.SLAM
                         success = True
                 elif _sw34 == 28:
                     if ch.skill(Skill.KICK) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = 1
+                        ch.combo = AttackKind.KICK
                         success = True
                 elif _sw34 == 29:
                     if ch.skill(Skill.UPPERCUT) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = 5
+                        ch.combo = AttackKind.UPPERCUT
                         success = True
                 elif _sw34 == 30:
                     if ch.skill(Skill.ROUNDHOUSE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = 4
+                        ch.combo = AttackKind.ROUNDHOUSE
                         success = True
             else:
                 _sw35 = rand_number(g, 1, 30)
                 if _sw35 in (1, 2, 3):
                     if ch.skill(Skill.ELBOW) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = 2
+                        ch.combo = AttackKind.ELBOW
                         success = True
                 elif _sw35 in (4, 5, 6):
                     if ch.skill(Skill.KNEE) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = 3
+                        ch.combo = AttackKind.KNEE
                         success = True
                 elif _sw35 in (7, 8, 9, 10):
                     if ch.skill(Skill.UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = 5
+                        ch.combo = AttackKind.UPPERCUT
                         success = True
                 elif _sw35 in (11, 12, 13, 14):
                     if ch.skill(Skill.ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = 4
+                        ch.combo = AttackKind.ROUNDHOUSE
                         success = True
                 elif _sw35 in (15, 16, 17, 18):
                     if ch.skill(Skill.PUNCH) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = 0
+                        ch.combo = AttackKind.PUNCH
                         success = True
                 elif _sw35 in (19, 20, 21, 22):
                     if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = 51
+                        ch.combo = AttackKind.BASH
                         success = True
                     elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = 56
+                        ch.combo = AttackKind.TAILWHIP
                         success = True
                     elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = 52
+                        ch.combo = AttackKind.HEADBUTT
                         success = True
                     elif ch.skill(Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = 8
+                        ch.combo = AttackKind.HEELDROP
                         success = True
                     elif ch.skill(Skill.SLAM) > 0 and rand_number(g, 1, 3) == 2:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = 6
+                        ch.combo = AttackKind.SLAM
                         success = True
                 elif _sw35 in (23, 24, 25, 26, 27, 28, 29, 30):
                     if ch.skill(Skill.KICK) > 0:
                         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = 1
+                        ch.combo = AttackKind.KICK
                         success = True
         return ch.combhits
-    if ch.lastattack == ch.combo and ch.combhits >= _physical_mastery(ch):
+    if last is ch.combo and ch.combhits >= _physical_mastery(ch):
         ch.combhits = ch.combhits + (1)
         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n", ch.combhits)
-    elif ch.combo != ch.lastattack and ch.combo > -1:
+    elif ch.combo is not last and ch.combo is not None:
         ch.send("@GCombo failed! Try harder next time!@n\r\n")
-        ch.combo = -1
+        ch.combo = None
         ch.combhits = 0
         return 0
     else:
-        ch.combo = -1
+        ch.combo = None
         ch.combhits = 0
         return 0
     return 0
@@ -4773,9 +4783,9 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                         act_target(act_to.notvict),
                     )
                     ch.pay_points(amount, 0)
-                    dmg = damtype(g, ch, 10, skill, 0.05)
+                    dmg = damtype(g, ch, AttackKind.BEAM, skill, 0.05)
                     dmg = dmg // 4
-                    hurt(g, 0, 0, ch, vict, None, dmg, 1)
+                    hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
                     return
                 if dge > rand_number(g, 1, 130):
                     act(
@@ -4806,11 +4816,11 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                         act_target(act_to.notvict),
                     )
                     send_to_room(g, vict.in_room, "@wA bright explosion erupts from the impact!\r\n")
-                    dodge_ki(g, ch, vict, 0, 45, skill, Skill.SPIRAL_COMET)
+                    dodge_ki(g, ch, vict, Flight.STRAIGHT, AttackKind.SPIRAL_BLAST, skill, Skill.SPIRAL_COMET)
                     if room_get_dmg(g, ch.in_room) <= 95:
                         room_set_dmg(g, ch.in_room, room_get_dmg(g, ch.in_room) + (5))
                     ch.pay_points(amount, 0)
-                    hurt(g, 0, 0, ch, vict, None, 0, 1)
+                    hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                     return
                 act(
                     g,
@@ -4840,7 +4850,7 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                     act_target(act_to.notvict),
                 )
                 ch.pay_points(amount, 0)
-                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
                 return
             act(
                 g,
@@ -4870,12 +4880,12 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 act_target(act_to.notvict),
             )
             ch.pay_points(amount, 0)
-            hurt(g, 0, 0, ch, vict, None, 0, 1)
+            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
             return
         if first:
-            dmg = damtype(g, ch, 44, skill, 0.5)
+            dmg = damtype(g, ch, AttackKind.SPIRAL_COMET, skill, 0.5)
         else:
-            dmg = damtype(g, ch, 45, skill, 0.01)
+            dmg = damtype(g, ch, AttackKind.SPIRAL_BLAST, skill, 0.01)
         _sw36 = rand_number(g, 1, 5)
         if _sw36 == 1:
             act(
@@ -4905,8 +4915,8 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 vict,
                 act_target(act_to.notvict),
             )
-            hurt(g, 0, 0, ch, vict, None, dmg, 1)
-            dam_eq_loc(g, vict, 4)
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
+            dam_eq_loc(g, vict, HitSpot.BODY)
         elif _sw36 == 2:
             act(
                 g,
@@ -4936,8 +4946,8 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 act_target(act_to.notvict),
             )
             dmg *= 2
-            hurt(g, 0, 0, ch, vict, None, dmg, 1)
-            dam_eq_loc(g, vict, 3)
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
+            dam_eq_loc(g, vict, HitSpot.HEAD)
         elif _sw36 == 3:
             act(
                 g,
@@ -4966,8 +4976,8 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 vict,
                 act_target(act_to.notvict),
             )
-            hurt(g, 0, 0, ch, vict, None, dmg, 1)
-            dam_eq_loc(g, vict, 4)
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.KI)
+            dam_eq_loc(g, vict, HitSpot.BODY)
         elif _sw36 == 4:
             act(
                 g,
@@ -4997,8 +5007,8 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 act_target(act_to.notvict),
             )
             dmg = dmg // 2
-            dam_eq_loc(g, vict, 1)
-            hurt(g, 0, 190, ch, vict, None, dmg, 1)
+            dam_eq_loc(g, vict, HitSpot.ARM)
+            hurt(g, 0, 190, ch, vict, None, dmg, DamageSort.KI)
         elif _sw36 == 5:
             act(
                 g,
@@ -5028,8 +5038,8 @@ def handle_spiral(g: GameWorld, ch: Character, vict: Character | None, skill: in
                 act_target(act_to.notvict),
             )
             dmg = dmg // 2
-            dam_eq_loc(g, vict, 2)
-            hurt(g, 1, 190, ch, vict, None, dmg, 1)
+            dam_eq_loc(g, vict, HitSpot.LEG)
+            hurt(g, 1, 190, ch, vict, None, dmg, DamageSort.KI)
         ch.pay_points(amount, 0)
         return
     return
@@ -6375,7 +6385,7 @@ def _level_cut(gain: int, difference: int) -> int:
     return gain
 
 
-def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_: int, dmg: int) -> None:
+def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, sort: DamageSort | None, dmg: int) -> None:
     chance = 0
     bonus = 1
     pscost = 2
@@ -6421,7 +6431,7 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
             if vict.is_npc():
                 num = int(num * 0.7)
                 gaincalc = int(num * 1.5)
-                type_ = 3
+                sort = None
             else:
                 gaincalc = large_rand(g, int(num * 0.7), num)
                 if ch.total_level() > vict.total_level():
@@ -6461,10 +6471,10 @@ def _spar_gain(g: GameWorld, ch: Character | None, vict: Character | None, type_
                 gain = gain * bonus
                 gain_exp(g, ch, gain)
                 ch.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
-                if type_ == 0 and rand_number(g, 1, 5) >= 4:
+                if sort is DamageSort.PHYSICAL and rand_number(g, 1, 5) >= 4:
                     ch.send("@D[@Y+ @R{} @rPL@D]@n ", add_commas(pl) if pl > 0 else "SOFT-CAP")
                     ch.gain_base_power_level(pl, False)
-                elif type_ == 1 and rand_number(g, 1, 5) >= 4:
+                elif sort is DamageSort.KI and rand_number(g, 1, 5) >= 4:
                     ch.send("@D[@Y+ @C{} @cKi@D]@n ", add_commas(ki) if ki > 0 else "SOFT-CAP")
                     ch.gain_base_ki(ki, False)
                 ch.send("@D[@R- @M{:d} @mPS@D]@n ", pscost)

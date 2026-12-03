@@ -1110,8 +1110,8 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
         if rand_number(g, 4, 100) < ch.skill(Skill.SELF_DESTRUCT):
             ch.send("You feel you are ready to self destruct!\r\n")
             set_flag(ch, PlayerFlag.SELFD2, True)
-    if ch.fighting is None and ch.combo > -1:
-        ch.combo = -1
+    if ch.fighting is None and ch.combo is not None:
+        ch.combo = None
         ch.combhits = 0
     if ch.moon_ok():
         oozaru_transform(g, ch)

@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
 from dbat.commands.base import Command
 from dbat.consts import (
     AffFlag,
@@ -61,34 +62,10 @@ __all__ = [
     "ki_absorb",
     "ki_act",
     "ki_attack",
-    "ki_outcome",
     "ki_refund",
     "ki_shot",
-    "ki_spot",
     "perform_ki_attack",
 ]
-
-
-class ki_outcome(enum.Enum):
-    """How an attack ended, for the hooks that do something after one ends a certain way."""
-
-    zanzoken = 0
-    absorbed = 1
-    blocked = 2
-    dodged = 3
-    missed = 4
-    spent = 5  # missed someone with no stamina left
-    hit = 6
-    object = 7
-
-
-class ki_spot(enum.Enum):
-    """Where a hit landed, which decides how hard it hurts and what equipment it damages"""
-
-    body = 0
-    head = 1
-    arm = 2
-    leg = 3
 
 
 class ki_absorb(enum.Enum):
@@ -99,7 +76,7 @@ class ki_absorb(enum.Enum):
     costs_all = 2  # the attacker pays as for any other ending
 
 
-_STANDARD = (ki_spot.body, ki_spot.head, ki_spot.body, ki_spot.arm, ki_spot.leg, ki_spot.body)
+_STANDARD = (HitSpot.BODY, HitSpot.HEAD, HitSpot.BODY, HitSpot.ARM, HitSpot.LEG, HitSpot.BODY)
 _NO_MSGS = act_msgs()
 
 
@@ -127,8 +104,8 @@ class ki_shot:
 @dataclass(slots=True, frozen=True, eq=False)
 class ki_attack:
     skill: Skill
+    kind: AttackKind
     name: str = ""  # as the zanzoken messages name it
-    damtype: int = 0  # damtype()'s number for it
     attperc: float = 0.0  # the share of the charge it uses
     minimum: float = 0.0  # the least share it can be made with
     cooldown: int = 0  # handle_cooldown()
@@ -153,13 +130,13 @@ class ki_attack:
     arm_crit: int = 1  # calc_critical()'s argument for a hit on an arm
     blockable: bool = True  # the victim can block it
     avoid_die: int = 0  # blocking and dodging it are rolled against rand_number(1, this), if not axion_dice(10)
-    block_damtype: int = 0  # damtype()'s number for it when blocked, if not damtype
+    block_kind: AttackKind | None = None  # what it counts as when blocked, if not kind
     block_tires: bool = True  # blocking it costs the victim stamina
-    dodge_damtype: int = 0  # dodge_ki()'s number for it, if not damtype
-    dodge_kind: int = 0  # dodge_ki()'s first argument when it is dodged: 0 straight, 1 homing, 2 guided
-    steers: int = 0  # a miss is followed on into the room too: dodge_ki() with this, 1 homing or 2 guided
+    dodge_kind: AttackKind | None = None  # what it counts as once dodged, if not kind
+    dodge_flight: Flight = Flight.STRAIGHT  # how it goes on when dodged
+    steers: Flight | None = None  # a miss goes on too, homing or guided
     guided: bool = False  # it also follows a zanzoken that way, a parry of it hurts the victim for nothing, and a miss of someone with no stamina left hurts them for nothing twice
-    homing: bool = False  # it follows a zanzoken as dodge_ki() with 1 after the victim pays, and a miss of someone with no stamina left hurts them for nothing before the attacker pays and again after (quirk)
+    homing: bool = False  # it follows a zanzoken as dodge_ki() homing after the victim pays, and a miss of someone with no stamina left hurts them for nothing before the attacker pays and again after (quirk)
     parry_returns: bool = True  # a parry sends it on (parry_ki())
     parry_scatters: bool = True  # a parry that isn't guided damages the room as a dodge does
     targets_first: bool = False  # the target is found before the charge is checked, rather than after
@@ -170,7 +147,7 @@ class ki_attack:
     damages_eq: bool = True  # a hit damages the equipment where it lands
     limb_eq_first: bool = False  # quirk: a hit on an arm or a leg damages the equipment there before it hurts
     no_objects: str = ""  # if not empty, it can't be aimed at an object, and this says so
-    obj_damtype: int = 0  # damtype()'s number for it at an object, if not damtype
+    obj_kind: AttackKind | None = None  # what it counts as at an object, if not kind
     multihit: bool = False  # handle_multihit() after a hit
     needs_free_hand: bool = False  # not with both hands holding weapons
     dodge_explosion: str = (
@@ -186,16 +163,14 @@ class ki_attack:
     hits: tuple[
         act_msgs, ...
     ] = ()  # by where it landed, 1-5 from roll_hitloc() (or 1-6 from locate); missing ones are empty
-    spots: tuple[ki_spot, ...] = ()  # what each of those is; none for roll_hitloc()'s body, head, body, arm, leg
+    spots: tuple[HitSpot, ...] = ()  # what each of those is; none for roll_hitloc()'s body, head, body, arm, leg
     obj_to_char: str = ""
     obj_to_room: str = ""
     obj_hide: bool = False  # act()'s hide_invisible for those two
 
     # each may be None
     cooldown_for: Callable[[ki_shot], int] | None = None  # handle_cooldown()'s argument, if not cooldown
-    cost: Callable[[ki_shot, ki_outcome], float] | None = (
-        None  # the share of the charge the attacker pays, if not attperc
-    )
+    cost: Callable[[ki_shot, Outcome], float] | None = None  # the share of the charge the attacker pays, if not attperc
     victim_ok: Callable[[ki_shot], bool] | None = None  # false, saying so, if it can't be used on the victim
     to_hit: Callable[[ki_shot], int] | None = None  # the attacker's chance to hit, if not chance_to_hit()
     steady: Callable[[ki_shot, int], int] | None = (
@@ -211,9 +186,9 @@ class ki_attack:
     before_landing: Callable[[ki_shot], None] | None = None  # before a hit lands, after the attack got through
     strike: Callable[[ki_shot, int], bool] | None = None  # after a hit's messages: true if it dealt the hit itself
     after_hit: Callable[[ki_shot], None] | None = None  # after a hit lands, before the attacker pays
-    after_paying: Callable[[ki_shot, ki_outcome], None] | None = None  # right after the attacker pays, however it ended
+    after_paying: Callable[[ki_shot, Outcome], None] | None = None  # right after the attacker pays, however it ended
     on_object: Callable[[ki_shot], bool] | None = None  # aimed at an object: true if it dealt with it
-    finish: Callable[[ki_shot, ki_outcome], None] | None = None  # last, however it ended at the victim but absorbed
+    finish: Callable[[ki_shot, Outcome], None] | None = None  # last, however it ended at the victim but absorbed
 
 
 def _hit_msgs(atk: ki_attack, where: int) -> act_msgs:
@@ -232,15 +207,15 @@ def _holds_sword(g: GameWorld, ch: Character) -> bool:
     return True
 
 
-def _dodge_damtype(atk: ki_attack) -> int:
-    return atk.dodge_damtype or atk.damtype
+def _dodge_kind(atk: ki_attack) -> AttackKind:
+    return atk.dodge_kind if atk.dodge_kind is not None else atk.kind
 
 
 def _perfection(s: ki_shot) -> int:
     return s.ch.skill_perfection(s.attack.skill) if s.attack.perfection else 0
 
 
-def _pay(s: ki_shot, how: ki_outcome) -> None:
+def _pay(s: ki_shot, how: Outcome) -> None:
     """The attacker pays for the attack: perfection 3 takes 5% off, if that leaves at least the minimum."""
     if s.attack.cost is not None:
         s.ch.pay_points(s.attack.cost(s, how), 0)
@@ -258,11 +233,11 @@ def _land(s: ki_shot) -> None:
     atk = s.attack
     vict = nn(s.vict)
 
-    def damage_eq(loc: int) -> None:
+    def damage_eq(loc: HitSpot) -> None:
         if atk.damages_eq:
             dam_eq_loc(g, vict, loc)
 
-    s.dmg = damtype(g, s.ch, atk.damtype, s.skill, s.attperc)
+    s.dmg = damtype(g, s.ch, atk.kind, s.skill, s.attperc)
     if atk.bonus_damage is not None:
         atk.bonus_damage(s)
     s.pl_before = vict.current_power_level()
@@ -276,34 +251,34 @@ def _land(s: ki_shot) -> None:
     if atk.strike is not None and atk.strike(s, where):
         return
     spot = (atk.spots or _STANDARD)[where - 1]
-    if spot == ki_spot.body:
+    if spot is HitSpot.BODY:
         if atk.soft_crit and s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
-        hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
-        damage_eq(4)  # 1 arms, 2 legs, 3 head, 4 body
-    elif spot == ki_spot.head:
+        hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
+        damage_eq(spot)
+    elif spot is HitSpot.HEAD:
         if atk.head_mult:
             s.dmg *= atk.head_mult
         elif not atk.powerhit_crit:
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 0))
         else:
             s.dmg *= 5 if s.ch.has_bonus(BonusTrait.POWER_HIT) else 3
-        hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
-        damage_eq(3)
-    elif spot == ki_spot.arm:
+        hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
+        damage_eq(spot)
+    elif spot is HitSpot.ARM:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, atk.arm_crit))
         if atk.limb_eq_first:
-            damage_eq(1)
-        hurt(g, 0, atk.limb_hurt, s.ch, vict, None, s.dmg, 1)
+            damage_eq(spot)
+        hurt(g, 0, atk.limb_hurt, s.ch, vict, None, s.dmg, DamageSort.KI)
         if not atk.limb_eq_first:
-            damage_eq(1)
+            damage_eq(spot)
     else:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         if atk.limb_eq_first:
-            damage_eq(2)
-        hurt(g, atk.leg_flag, atk.limb_hurt, s.ch, vict, None, s.dmg, 1)
+            damage_eq(spot)
+        hurt(g, atk.leg_flag, atk.limb_hurt, s.ch, vict, None, s.dmg, DamageSort.KI)
         if not atk.limb_eq_first:
-            damage_eq(2)
+            damage_eq(spot)
 
 
 def _scatter_damage(g: GameWorld, s: ki_shot) -> None:
@@ -313,14 +288,14 @@ def _scatter_damage(g: GameWorld, s: ki_shot) -> None:
         room_set_dmg(g, here, room_get_dmg(g, here) + s.attack.dodge_dmg)
 
 
-def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, pays: bool) -> ki_outcome:
+def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, pays: bool) -> Outcome:
     """One shot at the victim, after zanzoken: avoided, or where it landed. pays: whether the attacker pays for the
     attack now, as they do on the last shot. Returns how it ended."""
     g = s.g
     atk = s.attack
     vict = nn(s.vict)
 
-    def pay_if(how: ki_outcome) -> None:
+    def pay_if(how: Outcome) -> None:
         if pays:
             _pay(s, how)
 
@@ -328,26 +303,26 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
         return chance > (rand_number(g, 1, atk.avoid_die) if atk.avoid_die else axion_dice(g, 10))
 
     def steer() -> None:  # a homing or guided attack the victim got away from
-        dodge_ki(g, s.ch, vict, atk.steers, _dodge_damtype(atk), s.skill, atk.skill)
+        dodge_ki(g, s.ch, vict, nn(atk.steers), _dodge_kind(atk), s.skill, atk.skill)
 
     if (not atk.through(s, prob, perc)) if atk.through is not None else prob < perc - 20:
         if vict.current_stamina() <= 0:
             ki_act(s, atk.miss_spent)
-            if atk.steers:
+            if atk.steers is not None:
                 steer()
             if atk.homing:  # quirk: before paying, and again after
-                hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-            pay_if(ki_outcome.spent)
-            hurt(g, 0, 0, s.ch, vict, None, 0, 1)
+                hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
+            pay_if(Outcome.SPENT)
+            hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
             if atk.guided:  # quirk: twice
-                hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-            return ki_outcome.spent
+                hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
+            return Outcome.SPENT
         if atk.absorb != ki_absorb.none and tech_handle_android_absorb(g, s.ch, vict):
             if atk.absorb == ki_absorb.costs_one:
                 s.ch.pay_points(1, 0)
             else:
-                _pay(s, ki_outcome.absorbed)
-            return ki_outcome.absorbed
+                _pay(s, Outcome.ABSORBED)
+            return Outcome.ABSORBED
         if (
             atk.parry.to_char
             and pry > rand_number(g, 1, 140)
@@ -356,44 +331,46 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
             ki_act(s, atk.parry)
             if atk.on_parry is not None:
                 atk.on_parry(s)
-                return ki_outcome.blocked
+                return Outcome.BLOCKED
             vict.pay_points(0, vict.effective_maximum_power_level() // 200)
             if atk.parry_returns:
-                parry_ki(g, s.attperc, s.ch, vict, atk.parry_name or atk.name, prob, perc, s.skill, atk.damtype)
-            pay_if(ki_outcome.blocked)
+                parry_ki(g, s.attperc, s.ch, vict, atk.parry_name or atk.name, prob, perc, s.skill, atk.kind)
+            pay_if(Outcome.BLOCKED)
             if atk.guided:
-                hurt(g, 0, 0, s.ch, vict, None, 0, 1)
+                hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
             elif atk.parry_scatters:
                 _scatter_damage(g, s)
-            return ki_outcome.blocked
+            return Outcome.BLOCKED
         if atk.blockable and avoids(blk):
             ki_act(s, atk.block)
             if atk.block_improves:
                 vict.improve_skill(Skill.BLOCK, 0)
-            pay_if(ki_outcome.blocked)
+            pay_if(Outcome.BLOCKED)
             if atk.block_tires:
                 vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            s.dmg = damtype(g, s.ch, atk.block_damtype or atk.damtype, s.skill, s.attperc) // 4
-            hurt(g, 0, 0, s.ch, vict, None, s.dmg, 1)
-            return ki_outcome.blocked
+            s.dmg = (
+                damtype(g, s.ch, atk.block_kind if atk.block_kind is not None else atk.kind, s.skill, s.attperc) // 4
+            )
+            hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
+            return Outcome.BLOCKED
         if avoids(dge):
             ki_act(s, atk.dodge)
             if atk.dodge_scatters:
                 if atk.dodge_explosion:
                     send_to_room(g, vict.in_room, atk.dodge_explosion)
-                dodge_ki(g, s.ch, vict, atk.dodge_kind, _dodge_damtype(atk), s.skill, atk.skill)
+                dodge_ki(g, s.ch, vict, atk.dodge_flight, _dodge_kind(atk), s.skill, atk.skill)
                 _scatter_damage(g, s)
                 if atk.dodge_improves:
                     vict.improve_skill(Skill.DODGE, 0)
-            pay_if(ki_outcome.dodged)
-            hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-            return ki_outcome.dodged
+            pay_if(Outcome.DODGED)
+            hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
+            return Outcome.DODGED
         ki_act(s, atk.miss)
-        if atk.steers:
+        if atk.steers is not None:
             steer()
-        pay_if(ki_outcome.missed)
-        hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-        return ki_outcome.missed
+        pay_if(Outcome.MISSED)
+        hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
+        return Outcome.MISSED
 
     if atk.before_landing is not None:
         atk.before_landing(s)
@@ -403,15 +380,15 @@ def _shoot_once(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, 
             break
     if atk.after_hit is not None:
         atk.after_hit(s)
-    pay_if(ki_outcome.hit)
+    pay_if(Outcome.HIT)
     if atk.multihit:
         handle_multihit(g, s.ch, vict)
-    return ki_outcome.hit
+    return Outcome.HIT
 
 
-def _shoot(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, pays: bool) -> ki_outcome:
+def _shoot(s: ki_shot, prob: int, perc: int, pry: int, blk: int, dge: int, pays: bool) -> Outcome:
     how = _shoot_once(s, prob, perc, pry, blk, dge, pays)
-    if s.attack.finish is not None and how != ki_outcome.absorbed:
+    if s.attack.finish is not None and how is not Outcome.ABSORBED:
         s.attack.finish(s, how)
     return how
 
@@ -444,17 +421,17 @@ def _at_victim(s: ki_shot) -> None:
     if not tech_handle_zanzoken(g, s.ch, vict, atk.name):
         if atk.homing:
             vict.pay_points(0, vict.effective_maximum_power_level() // 200)
-            dodge_ki(g, s.ch, vict, 1, _dodge_damtype(atk), s.skill, atk.skill)
-            hurt(g, 0, 0, s.ch, vict, None, 0, 1)
-            _pay(s, ki_outcome.zanzoken)
+            dodge_ki(g, s.ch, vict, Flight.HOMING, _dodge_kind(atk), s.skill, atk.skill)
+            hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
+            _pay(s, Outcome.ZANZOKEN)
         else:
-            _pay(s, ki_outcome.zanzoken)
+            _pay(s, Outcome.ZANZOKEN)
             if atk.guided:
-                dodge_ki(g, s.ch, vict, 2, _dodge_damtype(atk), s.skill, atk.skill)
-                hurt(g, 0, 0, s.ch, vict, None, 0, 1)
+                dodge_ki(g, s.ch, vict, Flight.GUIDED, _dodge_kind(atk), s.skill, atk.skill)
+                hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.KI)
             vict.pay_points(0, vict.effective_maximum_power_level() // 200)
         if atk.finish is not None:
-            atk.finish(s, ki_outcome.zanzoken)
+            atk.finish(s, Outcome.ZANZOKEN)
         return
 
     for shot in range(1, atk.shots + 1):
@@ -465,9 +442,9 @@ def _at_victim(s: ki_shot) -> None:
             atk.shots > 1 and (has_flag(vict, AffFlag.SPIRIT) or vict.current_power_level() <= 0) and not vict.is_npc()
         ):
             return
-        if _shoot(s, prob, perc, pry, blk, dge, last) == ki_outcome.hit and vict.current_power_level() <= 0:
+        if _shoot(s, prob, perc, pry, blk, dge, last) is Outcome.HIT and vict.current_power_level() <= 0:
             if not last:
-                _pay(s, ki_outcome.hit)
+                _pay(s, Outcome.HIT)
             return
 
 
@@ -482,13 +459,14 @@ def _at_object(s: ki_shot) -> None:
         return
     if s.attack.on_object is not None and s.attack.on_object(s):
         return
-    s.dmg = damtype(g, s.ch, s.attack.obj_damtype or s.attack.damtype, s.skill, s.attperc) // 10
+    kind = s.attack.obj_kind if s.attack.obj_kind is not None else s.attack.kind
+    s.dmg = damtype(g, s.ch, kind, s.skill, s.attperc) // 10
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
-    hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, 0)
+    hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, DamageSort.PHYSICAL)
     s.ch.pay_points(s.attperc, 0)
     if s.attack.after_paying is not None:
-        s.attack.after_paying(s, ki_outcome.object)
+        s.attack.after_paying(s, Outcome.OBJECT)
 
 
 def ki_act(s: ki_shot, m: act_msgs) -> None:

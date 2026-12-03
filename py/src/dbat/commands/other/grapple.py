@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.kinds import DamageSort
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     PULSE_2SEC,
@@ -639,7 +640,7 @@ def _struggle(
     """After a failed try, a one in three chance of hurting the holder enough to break free if it knocks them out"""
     _tell_of_hold(g, _STRUGGLES, holder, ch)
     if rand_number(g, 1, 3) == 3:
-        hurt(g, 0, 0, ch, holder, None, int(ch.effective_maximum_power_level() * 0.025), 0)
+        hurt(g, 0, 0, ch, holder, None, int(ch.effective_maximum_power_level() * 0.025), DamageSort.PHYSICAL)
         # the blow can end the hold itself, knocking out or killing the holder; it used to crash here then
         still = holder_now()
         if still is not None and still.position == Position.SLEEPING:

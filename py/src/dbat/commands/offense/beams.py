@@ -4,13 +4,13 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind, DamageSort, Outcome
 from dbat.commands.base import Name
 from dbat.commands.movement import do_simple_move
 from dbat.commands.offense.ki_attack import (
     KiAttack,
     ki_absorb,
     ki_attack,
-    ki_outcome,
     ki_refund,
     ki_shot,
 )
@@ -62,8 +62,8 @@ def dodonpa_drain_ki(s: ki_shot) -> None:
         nn(s.vict).send("@RYou feel some of your ki drained away by the attack!@n\r\n")
 
 
-def dodonpa_wait(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.object and s.ch.skill_perfection(Skill.DODONPA) == 3:
+def dodonpa_wait(s: ki_shot, how: Outcome) -> None:
+    if how is not Outcome.OBJECT and s.ch.skill_perfection(Skill.DODONPA) == 3:
         s.ch.wait = PULSE_3SEC
 
 
@@ -85,8 +85,8 @@ def masenko_drain_stamina(s: ki_shot) -> None:
         nn(s.vict).lose_stamina(s.dmg // 4, 0)
 
 
-def kamehameha_refund(s: ki_shot, how: ki_outcome) -> None:
-    if how == ki_outcome.absorbed:
+def kamehameha_refund(s: ki_shot, how: Outcome) -> None:
+    if how is Outcome.ABSORBED:
         return
     ki_refund(s, 0.25)
     if s.ch.skill_perfection(Skill.KAMEHAMEHA) == 3:
@@ -96,7 +96,7 @@ def kamehameha_refund(s: ki_shot, how: ki_outcome) -> None:
 GALIKGUN = ki_attack(
     skill=Skill.GALIK_GUN,
     name="Galik Gun",
-    damtype=16,
+    kind=AttackKind.GALIK_GUN,
     attperc=0.15,
     minimum=0.1,
     cooldown=6,
@@ -163,7 +163,7 @@ GALIKGUN = ki_attack(
 FINAL_FLASH = ki_attack(
     skill=Skill.FINAL_FLASH,
     name="Final Flash",
-    damtype=28,
+    kind=AttackKind.FINAL_FLASH,
     attperc=0.2,
     minimum=0.10,
     cooldown=7,
@@ -230,7 +230,7 @@ FINAL_FLASH = ki_attack(
 TRIBEAM = ki_attack(
     skill=Skill.TRIBEAM,
     name="Tribeam",
-    damtype=26,
+    kind=AttackKind.TRIBEAM,
     attperc=0.2,
     minimum=0.10,
     cooldown=7,
@@ -298,7 +298,7 @@ TRIBEAM = ki_attack(
 DODONPA = ki_attack(
     skill=Skill.DODONPA,
     name="Dodonpa",
-    damtype=15,
+    kind=AttackKind.DODONPA,
     attperc=0.1,
     minimum=0.05,
     cooldown=6,
@@ -364,7 +364,7 @@ DODONPA = ki_attack(
 MASENKO = ki_attack(
     skill=Skill.MASENKO,
     name="Masenko",
-    damtype=14,
+    kind=AttackKind.MASENKO,
     attperc=0.15,
     minimum=0.05,
     cooldown=6,
@@ -431,7 +431,7 @@ MASENKO = ki_attack(
 KAMEHAMEHA = ki_attack(
     skill=Skill.KAMEHAMEHA,
     name="KameHameHa Wave",
-    damtype=13,
+    kind=AttackKind.KAMEHAMEHA,
     attperc=0.15,
     minimum=0.05,
     cooldown=6,
@@ -509,8 +509,8 @@ def dualbeam_aim(s: ki_shot, hitspot: int) -> int:
     return hitspot
 
 
-def beam_knockback(s: ki_shot, how: ki_outcome) -> None:
-    if how != ki_outcome.hit:
+def beam_knockback(s: ki_shot, how: Outcome) -> None:
+    if how is not Outcome.HIT:
         return
     g = s.g
     ch = s.ch
@@ -563,13 +563,13 @@ def beam_knockback(s: ki_shot, how: ki_outcome) -> None:
                 act_target(act_to.notvict),
             )
             s.dmg *= 2
-            hurt(g, 1, 195, ch, vict, None, s.dmg, 1)
+            hurt(g, 1, 195, ch, vict, None, s.dmg, DamageSort.KI)
 
 
 DUALBEAM = ki_attack(
     skill=Skill.DUAL_BEAM,
     name="Dualbeam",
-    damtype=22,
+    kind=AttackKind.DUAL_BEAM,
     attperc=0.1,
     minimum=0.05,
     cooldown=6,
@@ -634,7 +634,7 @@ DUALBEAM = ki_attack(
 BEAM = ki_attack(
     skill=Skill.BEAM,
     name="beam",
-    damtype=10,
+    kind=AttackKind.BEAM,
     attperc=0.1,
     minimum=0.01,
     cooldown=5,

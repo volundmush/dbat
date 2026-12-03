@@ -12,6 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command
 from dbat.consts import (
     AffFlag,
@@ -365,9 +366,9 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             if pays:
                 ch.pay_points(0, s.stcost)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            dmg = damtype(g, vict, -2, s.skill, 0)
+            dmg = damtype(g, vict, AttackKind.COUNTER, s.skill, 0)
             dmg = int(dmg * calc_critical(g, ch, 1))
-            hurt(g, 0, 0, vict, ch, None, dmg, -1)
+            hurt(g, 0, 0, vict, ch, None, dmg, DamageSort.COUNTER)
             return True
         if blk > axion_dice(g, 10):
             act_triple(g, WEAPON_BLOCKED, ch, None, vict)
@@ -375,20 +376,20 @@ def _weapon_defended(s: weapon_shot, prob: int, perc: int, pry: int, blk: int, d
             if pays:
                 ch.pay_points(0, s.stcost)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-            dmg = damtype(g, ch, -1, s.skill, 0) // 4
-            hurt(g, 0, 0, ch, vict, None, dmg, 0)
+            dmg = damtype(g, ch, AttackKind.WEAPON, s.skill, 0) // 4
+            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
             return True
         if dge > axion_dice(g, 10):
             act_triple(g, WEAPON_DODGED, ch, None, vict)
             vict.improve_skill(Skill.DODGE, 0)
             if pays:
                 ch.pay_points(0, s.stcost)
-            hurt(g, 0, 0, ch, vict, None, 0, 0)
+            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
             return True
     act_triple(g, WEAPON_MISSED, ch, None, vict)
     if pays:
         ch.pay_points(0, s.stcost // 3)
-    hurt(g, 0, 0, ch, vict, None, 0, 0)
+    hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
     return True
 
 
@@ -429,7 +430,7 @@ def _aim(s: weapon_shot, roll: int) -> None:
     s.hitspot = (MAIN_SPOTS if s.main else OFF_SPOTS)[roll - 1]
 
 
-EQ_BY_SPOT = (4, 1, 2, 3, 4)  # dam_eq_loc()'s 1 arms, 2 legs, 3 head and 4 body
+EQ_BY_SPOT = (HitSpot.BODY, HitSpot.ARM, HitSpot.LEG, HitSpot.HEAD, HitSpot.BODY)
 
 
 def _weapon_lands(s: weapon_shot) -> bool:
@@ -446,7 +447,7 @@ def _weapon_lands(s: weapon_shot) -> bool:
             s.dmg = int(s.dmg * mult)
         else:
             s.dmg = int(s.dmg * calc_critical(s.g, s.ch, 0))
-    hurt(s.g, 0, 0, s.ch, s.vict, None, s.dmg, 0)
+    hurt(s.g, 0, 0, s.ch, s.vict, None, s.dmg, DamageSort.PHYSICAL)
     dam_eq_loc(s.g, s.vict, EQ_BY_SPOT[s.hitspot - 1])
     if s.style.after_hit is not None:
         s.style.after_hit(s)
@@ -469,7 +470,7 @@ def _fireshield_burns(g: GameWorld, ch: Character, vict: Character, weapon: Obje
     if not ch.has_bonus(BonusTrait.FIREPROOF) and ch.race is not Race.DEMON:
         act_triple(g, FIRESHIELD_BURNS, ch, None, vict)
         damdam = vict.skill(Skill.FIRESHIELD) // 2
-        hurt(g, 0, 0, vict, None, weapon, damdam, 0)
+        hurt(g, 0, 0, vict, None, weapon, damdam, DamageSort.PHYSICAL)
     elif tells:
         vict.send("@RThey appear to be fireproof!@n\r\n")
 
@@ -599,7 +600,7 @@ def _off_hand_attack(g: GameWorld, ch: Character) -> None:
     s = weapon_shot(g, ch, vict, style, False, skill, _weapon_level(weapon), stcost)
     if _weapon_defended(s, prob, perc, pry, blk, dge):
         return
-    s.dmg = damtype(g, ch, -1, skill, 0)
+    s.dmg = damtype(g, ch, AttackKind.WEAPON, skill, 0)
     _weapon_bonuses(s)
     if style.gun:
         s.dmg = gun_dam(g, ch, s.wlvl)
@@ -683,7 +684,7 @@ class CmdAttack(Command):
             dmg = ch.current_power_level() // 10000 + ch.aff_abils.str
             act(g, "@WYou attack $p@W as hard as you can!@n", True, ch, obj, None, act_target(act_to.actor))
             act(g, "@C$n@W attacks $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room))
-            hurt(g, 0, 0, ch, None, obj, dmg, 0)
+            hurt(g, 0, 0, ch, None, obj, dmg, DamageSort.PHYSICAL)
             if not style.gun:
                 ch.pay_points(0, stcost)
             return
@@ -709,7 +710,7 @@ class CmdAttack(Command):
         s = weapon_shot(g, ch, vict, style, True, skill, wlvl, stcost)
         if _weapon_defended(s, prob, perc, pry, blk, dge):
             return
-        s.dmg = damtype(g, ch, -1, skill, 0)
+        s.dmg = damtype(g, ch, AttackKind.WEAPON, skill, 0)
         _weapon_bonuses(s)
         if has_flag(ch, PlayerFlag.THANDW):
             s.dmg = int(s.dmg + s.dmg * 1.2)

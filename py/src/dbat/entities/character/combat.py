@@ -7,6 +7,7 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind
 from dbat.consts import BonusTrait, Condition, Mutation, Position
 lazy from dbat.consts import (
     AffFlag,
@@ -32,6 +33,20 @@ __all__ = ["Combat", "CombatTemplate"]
 
 class Combat:
     __slots__ = ()
+
+    @property
+    def last_blow(self: Character) -> AttackKind | None:
+        """What their last attack was; None once their fire shield has burned someone since."""
+        return self.lastattack if not self.burns else None
+
+    def note_attack(self: Character, kind: AttackKind) -> None:
+        self.lastattack = kind
+        self.burns = 0
+
+    def burned_back(self: Character) -> bool:
+        """Whether their fire shield has burned someone and the damage is still to be dealt. (quirk: after a weapon's
+        blow or a throw it takes two, as the C++ added 1000 to the attack's number, below 0 for those)"""
+        return self.burns > (0 if self.lastattack.id >= 0 else 1)
 
     def can_kill(self: Character, vict: Character | None, obj: Object | None, num: int) -> bool:
         """Whether ch may attack vict (or obj), telling them why not. num: 0 a melee attack, 2 a ki one (which the

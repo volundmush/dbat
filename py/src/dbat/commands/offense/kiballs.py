@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.kinds import AttackKind, DamageSort, Flight
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -120,7 +121,7 @@ def kiball_volley_message(s: ki_shot) -> None:
 CRUSHER = ki_attack(
     skill=Skill.CRUSHER_BALL,
     name="Crusher Ball",
-    damtype=29,
+    kind=AttackKind.CRUSHER_BALL,
     attperc=0.2,
     minimum=0.10,
     cooldown=7,
@@ -188,13 +189,13 @@ CRUSHER = ki_attack(
 BLESSED_HAMMER = ki_attack(
     skill=Skill.BLESSED_HAMMER,
     name="@WB@Dl@We@Ds@Ws@De@Wd @DH@Wa@Dm@Wm@De@Wr@C",
-    damtype=42,
+    kind=AttackKind.KOUSENGAN,
     attperc=0.05,
     minimum=0.01,
     cooldown=5,
     needs_arms=False,
     powerhit_crit=True,
-    dodge_damtype=17,
+    dodge_kind=AttackKind.DEATHBEAM,
     block=act_msgs(
         "@C$N@W moves quickly and blocks your @WB@Dl@We@Ds@Ws@De@Wd @DH@Wa@Dm@Wm@De@Wr@n!@n",
         "@WYou move quickly and block @C$n's@W @WB@Dl@We@Ds@Ws@De@Wd @DH@Wa@Dm@Wm@De@Wr@n!@n",
@@ -257,7 +258,7 @@ BLESSED_HAMMER = ki_attack(
 DEATHBALL = ki_attack(
     skill=Skill.DEATHBALL,
     name="Deathball",
-    damtype=38,
+    kind=AttackKind.DEATHBALL,
     attperc=0.3,
     minimum=0.15,
     cooldown=8,
@@ -324,13 +325,13 @@ SPIRITBALL = ki_attack(
     skill=Skill.SPIRIT_BALL,
     name="Spirit Ball",
     parry_name="spiritball",
-    damtype=39,
+    kind=AttackKind.SPIRIT_BALL,
     attperc=0.25,
     minimum=0.20,
     cooldown=8,
     kill_mode=3,
     limb_hurt=170,
-    steers=2,
+    steers=Flight.GUIDED,
     guided=True,
     dodge_scatters=False,
     parry=act_msgs(
@@ -400,7 +401,7 @@ SPIRITBALL = ki_attack(
 KIBALL = ki_attack(
     skill=Skill.KIBALL,
     name="kiball",
-    damtype=7,
+    kind=AttackKind.KIBALL,
     attperc=0.05,
     minimum=0.01,
     cooldown=5,
@@ -488,7 +489,7 @@ _NO_MSGS = act_msgs()
 @dataclass(slots=True, frozen=True, eq=False)
 class charged_ball:
     skill: Skill
-    damtype: int = 0
+    kind: AttackKind
     vnum: obj_vnum = _NO_BALL  # the ball
     cooldown: int = 0  # handle_cooldown() when made, if not 0
     charge_bonus: bool = False  # the user gains a tenth of their power level as charge
@@ -511,7 +512,7 @@ def genki_gather(g: GameWorld, ch: Character) -> None:
 
 GENOCIDE = charged_ball(
     skill=Skill.GENOCIDE,
-    damtype=41,
+    kind=AttackKind.GENOCIDE,
     vnum=obj_vnum(83),
     charge_bonus=True,
     fail_to_char="@WYou raise one arm above your head and pour your charged ki there. A large swirling pink ball of energy begins to form above your raised hand. You lose concentration and the ball of energy dissipates!@n",
@@ -526,7 +527,7 @@ GENOCIDE = charged_ball(
 
 GENKIDAMA = charged_ball(
     skill=Skill.GENKI_DAMA,
-    damtype=40,
+    kind=AttackKind.GENKI_DAMA,
     vnum=obj_vnum(82),
     cooldown=10,
     gather=genki_gather,
@@ -577,7 +578,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     if prob < perc - 20:
         act(g, b.fail_to_char, True, ch, None, None, act_target(act_to.actor))
         act(g, b.fail_to_room, True, ch, None, None, act_target(act_to.room))
-        hurt(g, 0, 0, ch, vict, None, 0, 1)
+        hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
         ch.pay_points(attperc, 0)
         if b.cooldown:
             handle_cooldown(g, ch, b.cooldown)
@@ -597,7 +598,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     if b.charge_bonus:
         ch.charge = ch.charge + ch.effective_maximum_power_level() // 10
     obj.target = vict
-    obj.kicharge = damtype(g, ch, b.damtype, prob, attperc)
+    obj.kicharge = damtype(g, ch, b.kind, prob, attperc)
     obj.kitype = b.skill
     obj.user = ch
     obj.distance = dista
@@ -646,7 +647,7 @@ class CmdDeathball(KiAttack):
 
 HELL_SPEAR = area_attack(
     skill=Skill.HELL_SPEAR_BLAST,
-    damtype=33,
+    kind=AttackKind.HELL_SPEAR_BLAST,
     attperc=0.3,
     minimum=0.1,
     worth=area_fair_game,

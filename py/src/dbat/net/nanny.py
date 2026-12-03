@@ -150,7 +150,7 @@ def reset_session_state(g: GameWorld, ch: Character) -> None:
         if has_flag(ch, flag):
             ch.set_limb(limb, 100)
             set_flag(ch, flag, False)
-    ch.combine = -1
+    ch.combine = None
     ch.sleeptime = 8
     ch.foodr = 2
     ch.altitude = 1 if has_flag(ch, AffFlag.FLYING) else 0
@@ -227,7 +227,7 @@ def enter_player_game(g: GameWorld, d: descriptor_data) -> int:
     ch.rbank = d.acct.rbank
 
     apply_race(g, ch)
-    ch.combo = -1
+    ch.combo = None
     return load_result
 
 

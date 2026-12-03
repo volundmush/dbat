@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command
 from dbat.commands.offense.ki_attack import charge_share
 from dbat.consts import AffFlag, MobFlag, Position, RoomFlag, act_to
@@ -126,7 +127,7 @@ _NO_MSGS = act_msgs()
 @dataclass(slots=True, frozen=True, eq=False)
 class area_attack:
     skill: Skill
-    damtype: int = 0  # damtype()'s number for it
+    kind: AttackKind
     attperc: float = 0.0  # the share of the user's max ki it uses, unless they say
     minimum: float = 0.0  # the least it can
     worth: Callable[[GameWorld, Character, Character], bool] = area_fair_game  # who is worth making it for
@@ -183,13 +184,13 @@ def _catch_everyone(s: area_shot) -> None:
         dge = handle_dodge(g, vict)
         if area_vanishes(g, ch, vict, atk.vanish):
             if atk.vanish_hurts:
-                hurt(g, 0, 0, ch, vict, None, 0, 1)
+                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
             continue
         if dge + rand_number(g, atk.dodge_low, 5) > s.skill:
             act_triple(g, atk.escape, ch, None, vict)
             if atk.dodge_improves_first:
                 vict.improve_skill(Skill.DODGE, 0)
-            hurt(g, 0, 0, ch, vict, None, 0, 1)
+            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
             if not atk.dodge_improves_first:
                 vict.improve_skill(Skill.DODGE, 0)
             continue
@@ -199,7 +200,7 @@ def _catch_everyone(s: area_shot) -> None:
             and (atk.knockdown == area_knockdown.always or rand_number(g, 1, 4) == 4)
         ):  # fmt: skip
             handle_knockdown(g, vict)
-        hurt(g, 0, 0, ch, vict, None, s.dmg, 1)
+        hurt(g, 0, 0, ch, vict, None, s.dmg, DamageSort.KI)
 
 
 def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area_attack) -> None:
@@ -250,7 +251,7 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
         return
 
     _act_pair(g, attack.launch, ch)
-    s.dmg = damtype(g, ch, attack.damtype, s.skill, s.attperc)
+    s.dmg = damtype(g, ch, attack.kind, s.skill, s.attperc)
     if attack.damage is not None:
         attack.damage(s)
     _catch_everyone(s)

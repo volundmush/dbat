@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind
 from dbat.consts import (
     MAX_PROMPT_LENGTH,
     AdminLevel,
@@ -103,37 +104,37 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             if has_flag(ch, PlayerFlag.NOSHOUT):
                 prompt += "MUTED - "
                 flagged = True
-            if ch.combo == 51:
+            if ch.combo is AttackKind.BASH:
                 prompt += "Combo (Bash) - "
                 flagged = True
-            if ch.combo == 52:
+            if ch.combo is AttackKind.HEADBUTT:
                 prompt += "Combo (Headbutt) - "
                 flagged = True
-            if ch.combo == 56:
+            if ch.combo is AttackKind.TAILWHIP:
                 prompt += "Combo (Tailwhip) - "
                 flagged = True
-            if ch.combo == 0:
+            if ch.combo is AttackKind.PUNCH:
                 prompt += "Combo (Punch) - "
                 flagged = True
-            if ch.combo == 1:
+            if ch.combo is AttackKind.KICK:
                 prompt += "Combo (Kick) - "
                 flagged = True
-            if ch.combo == 2:
+            if ch.combo is AttackKind.ELBOW:
                 prompt += "Combo (Elbow) - "
                 flagged = True
-            if ch.combo == 3:
+            if ch.combo is AttackKind.KNEE:
                 prompt += "Combo (Knee) - "
                 flagged = True
-            if ch.combo == 4:
+            if ch.combo is AttackKind.ROUNDHOUSE:
                 prompt += "Combo (Roundhouse) - "
                 flagged = True
-            if ch.combo == 5:
+            if ch.combo is AttackKind.UPPERCUT:
                 prompt += "Combo (Uppercut) - "
                 flagged = True
-            if ch.combo == 6:
+            if ch.combo is AttackKind.SLAM:
                 prompt += "Combo (Slam) - "
                 flagged = True
-            if ch.combo == 8:
+            if ch.combo is AttackKind.HEELDROP:
                 prompt += "Combo (Heeldrop) - "
                 flagged = True
             if has_flag(ch, PrefFlag.AFK) and not has_flag(ch, PrefFlag.NODEC):

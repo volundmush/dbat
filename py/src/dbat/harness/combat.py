@@ -19,6 +19,7 @@ from collections.abc import Callable
 from random import Random
 from typing import Any
 
+from dbat.combat.kinds import GroupAttack
 from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
@@ -44,7 +45,6 @@ from dbat.consts import (
     Song,
     WearFlag,
     WearSlot,
-    attack_names,
 )
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import setter
@@ -696,7 +696,7 @@ def combining(f: Fight) -> None:
         if f.chance(0.4):
             for skill in KI.values():
                 ch.set_skill_base(skill, 5)
-    names = [n for n in attack_names if n]
+    names = [a.word for a in GroupAttack]
     n = r.choice(names)
     f.type(f.helper, f"combine {n if f.chance(0.6) else r.choice(names)}")
     f.type(f.att, f"combine {n} {f.name_of(m) if f.chance(0.95) else r.choice(('', 'self', 'nobody'))}")

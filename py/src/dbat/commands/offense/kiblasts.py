@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind, DamageSort, HitSpot, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -20,10 +21,8 @@ from dbat.commands.offense.ki_attack import (
     KiAttack,
     ki_absorb,
     ki_attack,
-    ki_outcome,
     ki_refund,
     ki_shot,
-    ki_spot,
 )
 from dbat.consts import (
     AffFlag,
@@ -42,11 +41,11 @@ from dbat.util.rng import rand_number
 __all__ = ["CmdBakuhatsuha", "CmdBalefire", "CmdBigbang", "CmdEraser", "CmdHellflash", "CmdKiblast", "CmdShogekiha"]
 
 
-HEAD_TWICE = (ki_spot.body, ki_spot.head, ki_spot.head, ki_spot.arm, ki_spot.leg, ki_spot.body)
-BIG_BANG_SPOTS = (ki_spot.body, ki_spot.head, ki_spot.head, ki_spot.body, ki_spot.arm, ki_spot.leg)
+HEAD_TWICE = (HitSpot.BODY, HitSpot.HEAD, HitSpot.HEAD, HitSpot.ARM, HitSpot.LEG, HitSpot.BODY)
+BIG_BANG_SPOTS = (HitSpot.BODY, HitSpot.HEAD, HitSpot.HEAD, HitSpot.BODY, HitSpot.ARM, HitSpot.LEG)
 
 
-def eraser_drain(s: ki_shot, how: ki_outcome) -> None:
+def eraser_drain(s: ki_shot, how: Outcome) -> None:
     if s.ch.skill(Skill.ERASER_CANNON) >= 100:
         s.ch.lose_ki(int((s.ch.maximum_ki() * s.attperc) * 0.15), 0)
     elif s.ch.skill(Skill.ERASER_CANNON) >= 60:
@@ -184,7 +183,7 @@ def shogekiha_at_object(s: ki_shot) -> bool:
         obj.kicharge = obj.kicharge - (ch.charge)
         ch.charge = 0
         s.dmg = obj.kicharge
-        hurt(g, 0, 0, nn(obj.user), ch, None, s.dmg, 0)
+        hurt(g, 0, 0, nn(obj.user), ch, None, s.dmg, DamageSort.PHYSICAL)
         obj.extract()
         return True
     return False
@@ -231,7 +230,7 @@ def kiblast_knockout(s: ki_shot) -> None:
 ERASER = ki_attack(
     skill=Skill.ERASER_CANNON,
     name="Eraser Cannon",
-    damtype=18,
+    kind=AttackKind.ERASER_CANNON,
     attperc=0.125,
     minimum=0.1,
     cooldown=6,
@@ -299,7 +298,7 @@ ERASER = ki_attack(
 BIG_BANG = ki_attack(
     skill=Skill.BIG_BANG,
     name="Big Bang",
-    damtype=36,
+    kind=AttackKind.BIG_BANG,
     attperc=0.3,
     minimum=0.15,
     cooldown=8,
@@ -374,7 +373,7 @@ BIG_BANG = ki_attack(
 BALEFIRE = ki_attack(
     skill=Skill.BALEFIRE,
     name="Balefire",
-    damtype=35,
+    kind=AttackKind.BALEFIRE,
     attperc=0.3,
     minimum=0.15,
     kill_mode=3,
@@ -443,7 +442,7 @@ BALEFIRE = ki_attack(
 HELL_FLASH = ki_attack(
     skill=Skill.HELL_FLASH,
     name="Hell Flash",
-    damtype=32,
+    kind=AttackKind.HELL_FLASH,
     attperc=0.2,
     minimum=0.10,
     cooldown=7,
@@ -509,7 +508,7 @@ HELL_FLASH = ki_attack(
 SHOGEKIHA = ki_attack(
     skill=Skill.SHOGEKIHA,
     name="Shogekiha",
-    damtype=10,
+    kind=AttackKind.BEAM,
     attperc=0.125,
     minimum=0.05,
     cooldown=5,
@@ -585,14 +584,14 @@ SHOGEKIHA = ki_attack(
 KIBLAST = ki_attack(
     skill=Skill.KIBLAST,
     name="kiblast",
-    damtype=9,
+    kind=AttackKind.KIBLAST,
     attperc=0.075,
     minimum=0.01,
     cooldown=5,
     absorb=ki_absorb.costs_one,
     block_improves=True,
     limb_hurt=195,
-    obj_damtype=10,
+    obj_kind=AttackKind.BEAM,
     needs_free_hand=True,
     dodge_explosion="",
     parry=act_msgs(
@@ -707,7 +706,7 @@ def bakuhatsuha_damage(s: area_shot) -> None:
 
 BAKUHATSUHA = area_attack(
     skill=Skill.BAKUHATSUHA,
-    damtype=24,
+    kind=AttackKind.BAKUHATSUHA,
     attperc=0.15,
     minimum=0.05,
     worth=area_fair_game_ungrouped,

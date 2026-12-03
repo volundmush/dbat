@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import cache
 
+from dbat.combat.kinds import DamageSort
 from dbat.consts import (
     PASSES_PER_SEC,
     VAL_CONTAINER_CAPACITY,
@@ -214,7 +215,7 @@ def set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
 def stop_fighting(g: GameWorld, ch: Character) -> None:
 
     if ch.is_npc():
-        ch.combo = -1
+        ch.combo = None
         ch.combhits = 0
     g.combat_list.remove(ch.id, ch)
     ch.fighting = None
@@ -1280,7 +1281,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         act(g, "@C$n@W crushes YOU@W some more!@n", True, ch, None, held, act_target(act_to.vict))
         act(g, "@C$n@W crushes @c$N@W some more!@n", True, ch, None, held, act_target(act_to.notvict))
         damg = int(ch.aff_abils.str * (10 + ch.effective_maximum_power_level() * 0.005))
-        hurt(g, 0, 0, ch, held, None, damg, 0)
+        hurt(g, 0, 0, ch, held, None, damg, DamageSort.PHYSICAL)
     if ch.grappled is not None and rand_number(g, 1, 2) == 2:
         ch.send("@CTry 'escape' to break free from the hold!@n\r\n")
     if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY):

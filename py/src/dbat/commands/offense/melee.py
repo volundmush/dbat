@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind
 from dbat.commands.base import Name
 from dbat.commands.offense.strike import LEG_THEN_ARM, Strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
@@ -59,7 +60,7 @@ def roundhouse_knockdown(s: strike_shot, where: int) -> None:
 UPPERCUT = strike_attack(
     skill=Skill.UPPERCUT,
     name="uppercut",
-    damtype=5,
+    kind=AttackKind.UPPERCUT,
     stamina_share=200,
     improve_mode=1,
     limb_hurt=195,
@@ -137,7 +138,7 @@ UPPERCUT = strike_attack(
 ROUNDHOUSE = strike_attack(
     skill=Skill.ROUNDHOUSE,
     name="roundhouse",
-    damtype=4,
+    kind=AttackKind.ROUNDHOUSE,
     stamina_share=180,
     improve_mode=1,
     needs=strike_needs.legs,
@@ -216,7 +217,7 @@ ROUNDHOUSE = strike_attack(
 ELBOW = strike_attack(
     skill=Skill.ELBOW,
     name="elbow",
-    damtype=2,
+    kind=AttackKind.ELBOW,
     cooldown=6,
     stamina_share=300,
     fireshield="elbow",
@@ -293,7 +294,7 @@ ELBOW = strike_attack(
 KICK = strike_attack(
     skill=Skill.KICK,
     name="kick",
-    damtype=1,
+    kind=AttackKind.KICK,
     cooldown=5,
     stamina_share=400,
     needs=strike_needs.legs,
@@ -364,7 +365,7 @@ KICK = strike_attack(
 KNEE = strike_attack(
     skill=Skill.KNEE,
     name="knee strike",
-    damtype=3,
+    kind=AttackKind.KNEE,
     cooldown=6,
     stamina_share=250,
     needs=strike_needs.legs,
@@ -442,7 +443,7 @@ KNEE = strike_attack(
 PUNCH = strike_attack(
     skill=Skill.PUNCH,
     name="punch",
-    damtype=0,
+    kind=AttackKind.PUNCH,
     cooldown=4,
     stamina_share=500,
     fireshield="hand",

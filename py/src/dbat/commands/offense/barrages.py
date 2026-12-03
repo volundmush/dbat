@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.kinds import AttackKind, DamageSort, Flight, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.area import (
     AreaAttack,
@@ -17,7 +18,6 @@ from dbat.commands.offense.ki_attack import (
     ki_absorb,
     ki_act,
     ki_attack,
-    ki_outcome,
     ki_shot,
 )
 from dbat.consts import (
@@ -89,7 +89,7 @@ def renzokou_mastery(s: ki_shot, prob: int) -> int:
     return prob
 
 
-def renzokou_cost(s: ki_shot, how: ki_outcome) -> float:
+def renzokou_cost(s: ki_shot, how: Outcome) -> float:
     return s.attperc * 0.25 if s.mastery == 1 else (s.attperc * 0.5 if s.mastery == 2 else s.attperc)
 
 
@@ -130,7 +130,7 @@ def renzokou_strike(s: ki_shot, where: int) -> bool:
     else:
         s.dmg = int(s.dmg * 0.01)
         s.dmg *= s.tally
-    hurt(s.g, 0, 0, s.ch, nn(s.vict), None, s.dmg, 1)
+    hurt(s.g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
     return True
 
 
@@ -159,7 +159,7 @@ def tsuihidan_sap(s: ki_shot) -> None:
 PSYCHIC_BARRAGE = ki_attack(
     skill=Skill.PSYCHIC_BARRAGE,
     name="Psychic Barrage",
-    damtype=31,
+    kind=AttackKind.PSYCHIC_BARRAGE,
     attperc=0.2,
     minimum=0.15,
     cooldown=7,
@@ -223,7 +223,7 @@ PSYCHIC_BARRAGE = ki_attack(
 SCATTER_SHOT = ki_attack(
     skill=Skill.SCATTER_SHOT,
     name="Scatter Shot",
-    damtype=35,
+    kind=AttackKind.BALEFIRE,
     attperc=0.3,
     minimum=0.15,
     kill_mode=3,
@@ -292,7 +292,7 @@ SCATTER_SHOT = ki_attack(
 RENZOKOU = ki_attack(
     skill=Skill.RENZOKOU_ENERGY_DAN,
     name="Renzokou Energy Dan",
-    damtype=12,
+    kind=AttackKind.RENZOKOU,
     attperc=0.125,
     minimum=0.05,
     cooldown=5,
@@ -377,13 +377,13 @@ TSUIHIDAN = ki_attack(
     skill=Skill.TSUIHIDAN,
     name="Tsuihidan",
     parry_name="tsuihidan",
-    damtype=11,
+    kind=AttackKind.TSUIHIDAN,
     attperc=0.1,
     minimum=0.05,
     cooldown=5,
     absorb=ki_absorb.costs_one,
     limb_hurt=195,
-    steers=1,
+    steers=Flight.HOMING,
     homing=True,
     parry_scatters=False,
     soft_crit=False,
@@ -507,7 +507,7 @@ def kakusanha_impacts(s: area_shot) -> None:
 
 KAKUSANHA = area_attack(
     skill=Skill.KAKUSANHA,
-    damtype=34,
+    kind=AttackKind.KAKUSANHA,
     attperc=0.3,
     minimum=0.10,
     in_peace=True,
