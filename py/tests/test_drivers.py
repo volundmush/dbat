@@ -1,4 +1,4 @@
-"""The case drivers (dbat.harness.commands, techniques, login, olc, bot) against Python's own reference,
+"""The case drivers (dbat.harness.commands, techniques, combat, login, olc, bot) against Python's own reference,
 py/tests/reference/DRIVER: no case may differ, be missing from the reference, or be in it and not run.
 
 After a change that is meant to change what the game does, record the new reference and review it before committing:
@@ -6,8 +6,8 @@ After a change that is meant to change what the game does, record the new refere
     uv run python -m dbat.harness.DRIVER --record
     git diff py/tests/reference
 
-commands, techniques and bot take minutes each (every shard runs at once, in a process of its own), so they are marked
-slow: `uv run pytest -m slow` runs them, `uv run pytest -m ""` runs everything.
+commands, techniques, combat and bot take minutes each (every shard runs at once, in a process of its own), so they are
+marked slow: `uv run pytest -m slow` runs them, `uv run pytest -m ""` runs everything.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from dbat.harness.cases import REFERENCE
 from dbat.harness.techniques import run_parallel
 
 QUICK = ["login", "olc"]
-SLOW = ["commands", "techniques", "bot"]
+SLOW = ["commands", "techniques", "combat", "bot"]
 
 
 @pytest.mark.parametrize("driver", [*QUICK, *(pytest.param(d, marks=pytest.mark.slow) for d in SLOW)])
