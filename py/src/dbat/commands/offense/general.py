@@ -3,6 +3,7 @@ flee."""
 
 from __future__ import annotations
 
+from dbat.combat.death import raw_kill
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import DamageSort
 from dbat.commands.base import Command, Name
@@ -29,7 +30,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
-from dbat.systems.fight import raw_kill, set_fighting, stop_fighting
+from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -372,7 +373,7 @@ class CmdKill(Command):
             act(g, "You chop $M to pieces!  Ah!  The blood!", True, ch, None, vict, act_target(act_to.actor))
             act(g, "$N chops you to pieces!", True, vict, None, ch, act_target(act_to.actor))
             act(g, "$n brutally slays $N!", True, ch, None, vict, act_target(act_to.notvict))
-            raw_kill(g, vict, ch)
+            raw_kill(vict, ch)
 
 
 class CmdFlee(Command):

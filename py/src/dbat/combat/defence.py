@@ -8,9 +8,10 @@ from dbat.consts import AffFlag, BonusTrait, Mutation, PlayerFlag, Position, Pre
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act_msgs, act_triple
+from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import axion_dice, rand_number
-lazy from dbat.systems.fight import group_bonus
+lazy from dbat.combat.groups import leader_sensei
 
 __all__ = ["Defences", "block_roll", "defences", "defender_intercepts", "dodge_roll", "evasion", "parry_roll"]
 
@@ -110,7 +111,7 @@ def dodge_roll(ch: Character) -> int:
         dodge += 5
     else:  # quirk: below that it goes by survival, not by rolling
         dodge += next((b for least, b in ((80, 4), (60, 3), (40, 2), (20, 1)) if survival >= least), 0)
-    if group_bonus(ch.world, ch, 2) == 8:
+    if leader_sensei(ch) is Sensei.TAPION:
         dodge = int(dodge + dodge * 0.05)
     return dodge
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.combat.death import die
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.movement import handle_teleport
@@ -55,7 +56,7 @@ from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import die, set_fighting
+from dbat.systems.fight import set_fighting
 from dbat.systems.races import (
     race_check_can_transform,
     race_check_trans_unlock,
@@ -496,7 +497,7 @@ class CmdCandy(Command):
         ch.send("You grab the candy as it falls.\r\n")
         ch.inventory.add(nn(read_object(g, candy)))
         set_flag(vict, MobFlag.HUSK, True)
-        die(g, vict, ch)
+        die(vict, ch)
 
 
 class CmdFuture(Command):
@@ -1145,7 +1146,7 @@ def _bio_swallow(g: GameWorld, ch: Character, vict: Character) -> None:
         add_commas(stam),
     )
     ch.improve_skill(Skill.ABSORB, 1)
-    die(g, vict, None)
+    die(vict, None)
 
 
 def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
@@ -1207,7 +1208,7 @@ def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
     ch.improve_skill(Skill.ABSORB, 0)
     ch.wait = PULSE_4SEC
     set_flag(vict, MobFlag.HUSK, True)
-    die(g, vict, ch)
+    die(vict, ch)
 
 
 class CmdAbsorb(Command):

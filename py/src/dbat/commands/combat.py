@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, speed_edge
 from dbat.combat.damage import attack_damage
+from dbat.combat.death import die
 from dbat.combat.defence import Defences, defences, defender_intercepts, dodge_roll, evasion
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, GroupAttack, HitSpot, Outcome
@@ -66,7 +67,6 @@ from dbat.systems.combat import (
     handle_knockdown,
     handle_spiral,
 )
-from dbat.systems.fight import die
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 from dbat.systems.techniques import (
     tech_handle_burn,
@@ -2302,7 +2302,7 @@ class CmdSelfdestruct(Command):
                 set_flag(ch, PlayerFlag.GOOP, True)
                 ch.gooptime = 70
             else:
-                die(g, ch, None)
+                die(ch, None)
             selfd_learns(g, ch)
             return
 
@@ -2332,7 +2332,7 @@ class CmdSelfdestruct(Command):
             Hit(ch, vict, dmg, DamageSort.KI).deal()
         if has_flag(ch, PlayerFlag.IMMORTAL):
             ch.con_sdcooldown = 600
-        die(g, ch, None)  # quirk: before the flags are cleared, unlike above
+        die(ch, None)  # quirk: before the flags are cleared, unlike above
         set_flag(ch, PlayerFlag.SELFD, False)
         set_flag(ch, PlayerFlag.SELFD2, False)
         selfd_learns(g, ch)

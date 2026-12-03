@@ -12,11 +12,11 @@ from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
 from dbat.skills import Spell
 from dbat.structs import GameWorld, script_data
-from dbat.systems.fight import die
 from dbat.util.log import mudlog
 
 if TYPE_CHECKING:
     from dbat.dg.triggers import owner_ptr
+lazy from dbat.combat.death import die
 
 __all__ = ["affect", "cast", "change_door", "damage", "dg_room_of_obj"]
 
@@ -244,7 +244,7 @@ def damage(g: GameWorld, vict: Character, dam: int) -> None:
                 vict.display_name(),
                 room_get_name(g, vict.in_room),
             )
-        die(g, vict, None)
+        die(vict, None)
 
 
 def change_door(g: GameWorld, rm: Room, dir_: Direction, field: int, value: str) -> bool:

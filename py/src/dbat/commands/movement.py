@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from enum import Enum, IntEnum, auto
 from typing import ClassVar
 
+from dbat.combat.death import death_cry, die
+from dbat.combat.groups import leader_sensei
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.interpreter import special
@@ -86,7 +88,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_direction_data, room_vnum
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
-from dbat.systems.fight import death_cry, die, group_bonus, set_fighting
+from dbat.systems.fight import set_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.local_limits import timed_dt
 from dbat.systems.races import get_size
@@ -619,14 +621,14 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
 
     if room_sunken(g, ch.in_room) or room_sunken(g, to_room()):
         # Breath is held with ki, longer in a group with the bonus for it
-        breath = ch.maximum_ki() // (800 if group_bonus(g, ch, 2) == 10 else 200)
+        breath = ch.maximum_ki() // (800 if leader_sensei(ch) is Sensei.TSUNA else 200)
         if not has_o2(ch) and ch.current_ki() < breath:
             if ch.current_power_level() >= ch.effective_maximum_power_level() // 20:
                 ch.send("@RYou struggle to breath!@n\r\n")
                 ch.lose_health(ch.maximum_power_level() // 20, 0)
             if ch.current_power_level() < ch.effective_maximum_power_level() // 20:
                 ch.send("@rYou drown!@n\r\n")
-                die(g, ch, None)
+                die(ch, None)
                 return False
         elif not has_o2(ch):
             ch.send("@CYou hold your breath!@n\r\n")
@@ -827,7 +829,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
             set_flag(ch, AffFlag.SNEAK, False)
 
     if room_get_geffect(g, ch.in_room) == 6 or room_get_geffect(g, was_in) == 6:
-        if ch.race is not Race.DEMON and not has_flag(ch, AffFlag.FLYING) and group_bonus(g, ch, 2) != 14:
+        if ch.race is not Race.DEMON and not has_flag(ch, AffFlag.FLYING) and leader_sensei(ch) is not Sensei.DABURA:
             act(g, "@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
             if ch.is_npc() and ch.is_humanoid() and rand_number(g, 1, 2) == 2:
@@ -836,7 +838,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
             if ch.current_power_level() <= 0:
                 act(g, "@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
                 act(g, "@R$n@r has burned to death!@n", True, ch, None, None, act_target(act_to.room))
-                die(g, ch, None)
+                die(ch, None)
         drag = ch.drag
         if drag is not None and drag.race is not Race.DEMON:
             act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.actor))
@@ -845,14 +847,14 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
             if drag.current_power_level() < 0:
                 act(g, "@rYou have burned to death!@n", True, drag, None, None, act_target(act_to.actor))
                 act(g, "@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
-                die(g, drag, None)
+                die(drag, None)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.TIMED_DT) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         timed_dt(g, None)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(g, ch)
-        death_cry(g, ch)
+        death_cry(ch)
         ch.extract()
         return False
 
@@ -1820,7 +1822,7 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(g, ch)
-        death_cry(g, ch)
+        death_cry(ch)
         ch.extract()
         return False
 
@@ -1974,7 +1976,7 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(g, ch)
-        death_cry(g, ch)
+        death_cry(ch)
         ch.extract()
         return False
 
@@ -2073,7 +2075,7 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
         if ch.current_power_level() - ch.effective_maximum_power_level() // 3 <= 0:
             act(g, "@rYou drown!@n", True, ch, None, None, act_target(act_to.actor))
             act(g, "@R$n@r drowns!@n", True, ch, None, None, act_target(act_to.room))
-            die(g, ch, None)
+            die(ch, None)
             ch.lose_health_percent(1, 1)
         else:
             ch.lose_health_percent(0.33, 0)

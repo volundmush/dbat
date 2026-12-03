@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.groups import leader_sensei
 from dbat.commands.base import Command, Name
 from dbat.commands.misc.techniques import ash_burn
 from dbat.commands.movement import carry_drop
@@ -52,7 +53,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import group_bonus, set_fighting
+from dbat.systems.fight import set_fighting
 from dbat.systems.guild import do_teach
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.systems.weather import oozaru_transform
@@ -851,7 +852,7 @@ def _absorbed_gain(g: GameWorld, ch: Character, leader: Character, what: str, ne
     if level > 90:
         gain *= 4
     ch.send("@gYou gain +@G{:d}@g permanent {}!@n\r\n", gain, what)
-    if (not needs_master or ch.master is not None) and group_bonus(g, ch, 2) == 7:
+    if (not needs_master or ch.master is not None) and leader_sensei(ch) is Sensei.ANDSIX:
         if has_flag(leader, PlayerFlag.SENSEM):
             gbonus = int(gain * 0.15)
             gain += gbonus

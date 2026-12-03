@@ -14,8 +14,10 @@ import dataclasses
 from dataclasses import dataclass
 
 from dbat.combat.accuracy import cool_down
+from dbat.combat.death import die
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
+from dbat.combat.rewards import kill_gain
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.misc.crafting import valid_silk
@@ -66,7 +68,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
+from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -282,11 +284,8 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         vict,
     )
     ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
-    if has_flag(ch, AffFlag.GROUP):
-        group_gain(g, ch, vict)
-    else:
-        solo_gain(g, ch, vict)
-    die(g, vict, ch)
+    kill_gain(ch, vict)
+    die(vict, ch)
     set_flag(ch, AffFlag.LIQUEFIED, True)
     ch.wait = PULSE_3SEC
     cool_down(ch, 9)

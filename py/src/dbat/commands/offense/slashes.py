@@ -7,9 +7,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.combat.accuracy import critical
+from dbat.combat.corpse import Severed, leave_part
 from dbat.combat.damage import attack_damage
+from dbat.combat.death import die
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
+from dbat.combat.rewards import kill_gain
 from dbat.commands.base import Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_shot
 from dbat.consts import (
@@ -30,7 +33,6 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
 from dbat.systems.combat import check_ruby, dam_eq_loc
-from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -40,14 +42,10 @@ __all__ = ["CmdDarkness", "CmdKienzan", "CmdPhoenix", "CmdTwinslash", "CmdZen"]
 
 
 def slay(s: ki_shot) -> None:
-    g = s.g
     ch = s.ch
     vict = nn(s.vict)
-    die(g, vict, ch)
-    if has_flag(ch, AffFlag.GROUP):
-        group_gain(g, ch, vict)
-    else:
-        solo_gain(g, ch, vict)
+    die(vict, ch)
+    kill_gain(ch, vict)
     if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOGOLD):
         CmdGet.run(ch, "all.zenni corpse")
     if not ch.is_npc() and (ch is not vict) and has_flag(ch, PrefFlag.AUTOLOOT):
@@ -70,7 +68,7 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
         ki_act(s, m.kills)
         if m.beheads:
             vict.death_type = DeathType.HEAD
-            remove_limb(g, vict, 0)
+            leave_part(vict, Severed.HEAD)
         slay(s)
     elif s.dmg > vict.effective_maximum_power_level() // 5 and (vict.race is Race.MAJIN or vict.race is Race.BIO):
         if vict.skill(Skill.REGENERATE) > rand_number(g, 1, 101) and (vict.current_ki()) >= vict.maximum_ki() // 40:
@@ -90,14 +88,14 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
 
 @dataclass(slots=True, frozen=True, eq=False)
 class sever_msgs:
-    """Sometimes a cut takes off a player's left or right arm (limbs 2 and 1) or leg (4 and 3)"""
+    """Sometimes a cut takes off a player's left or right arm or leg"""
 
     left: act_msgs
     right: act_msgs
     told_to_vict: bool = False  # quirk: the third message goes to the victim again rather than to the room
 
 
-def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int = 70) -> None:
+def sever(s: ki_shot, m: sever_msgs, left: Limb, right: Limb, odds: int = 70) -> None:
     g = s.g
     vict = nn(s.vict)
 
@@ -107,14 +105,14 @@ def sever(s: ki_shot, m: sever_msgs, left_limb: int, right_limb: int, odds: int 
         act(g, a.to_room, True, s.ch, None, vict, act_target(act_to.vict if m.told_to_vict else act_to.notvict))
 
     if rand_number(g, 1, 100) >= odds and not vict.is_npc() and not has_flag(vict, AffFlag.SANCTUARY):
-        if vict.limb(nn(Limb.by_id(left_limb - 1))) > 0 and not s.ch.is_sparring() and rand_number(g, 1, 2) == 2:
+        if vict.limb(left) > 0 and not s.ch.is_sparring() and rand_number(g, 1, 2) == 2:
             say(m.left)
-            vict.set_limb(nn(Limb.by_id(left_limb - 1)), 0)
-            remove_limb(g, vict, left_limb)
-        elif vict.limb(nn(Limb.by_id(right_limb - 1))) > 0 and not s.ch.is_sparring():
+            vict.set_limb(left, 0)
+            leave_part(vict, Severed.of(left))
+        elif vict.limb(right) > 0 and not s.ch.is_sparring():
             say(m.right)
-            vict.set_limb(nn(Limb.by_id(right_limb - 1)), 0)
-            remove_limb(g, vict, right_limb)
+            vict.set_limb(right, 0)
+            leave_part(vict, Severed.of(right))
 
 
 def cut_tail(s: ki_shot, m: act_msgs) -> None:
@@ -213,13 +211,13 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
         return True
     elif _sw1 == 4:
         s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
-        sever(s, TWIN_SLASH_ARMS, 2, 1, sever_odds)
+        sever(s, TWIN_SLASH_ARMS, Limb.LEFT_ARM, Limb.RIGHT_ARM, sever_odds)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw1 == 5:
         s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
-        sever(s, TWIN_SLASH_LEGS, 4, 3, sever_odds)
+        sever(s, TWIN_SLASH_LEGS, Limb.LEFT_LEG, Limb.RIGHT_LEG, sever_odds)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
@@ -374,13 +372,13 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
         return True
     elif _sw2 == 4:
         s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
-        sever(s, KIENZAN_ARMS, 2, 1)
+        sever(s, KIENZAN_ARMS, Limb.LEFT_ARM, Limb.RIGHT_ARM)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw2 == 5:
         s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
-        sever(s, KIENZAN_LEGS, 4, 3)
+        sever(s, KIENZAN_LEGS, Limb.LEFT_LEG, Limb.RIGHT_LEG)
         Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True

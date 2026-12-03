@@ -8,10 +8,10 @@ from dbat.consts import Limb, PlayerFlag
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act_msgs
 from dbat.util.rng import axion_dice, rand_number
-lazy from dbat.systems.fight import remove_limb
 
 if TYPE_CHECKING:
     from dbat.combat.hit import Hit
+lazy from dbat.combat.corpse import Severed, leave_part
 
 __all__ = ["hurt_limb"]
 
@@ -64,7 +64,7 @@ def hurt_limb(hit: Hit) -> None:
                 set_flag(vict, PlayerFlag.THANDW, False)
             if has_flag(vict, checked):
                 set_flag(vict, cleared, False)
-            remove_limb(g, vict, 2)  # quirk: the left arm, whichever limb it was
+            leave_part(vict, Severed.LEFT_ARM)  # quirk: the left arm, whichever limb it was
             return
         if vict.limb(limb) > 0:
             vict.set_limb(limb, vict.limb(limb) - hurt)

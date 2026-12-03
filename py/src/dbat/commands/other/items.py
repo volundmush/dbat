@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.death import die
 from dbat.commands.base import Command, Name
 from dbat.commands.objects import CmdWear
 from dbat.consts import (
@@ -50,7 +51,6 @@ from dbat.races import Race
 from dbat.skills import Skill, label_of
 from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import die
 from dbat.systems.guild import handle_ingest_learn
 from dbat.systems.local_limits import gain_exp
 from dbat.systems.races import get_size
@@ -761,7 +761,7 @@ class CmdIngest(Command):
         )
         _takes_after(g, ch, vict)
         handle_ingest_learn(g, ch, vict)
-        die(g, vict, None)
+        die(vict, None)
 
 
 class CmdPlant(Command):

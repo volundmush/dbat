@@ -71,13 +71,15 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
-from dbat.systems.fight import death_cry, die, group_gain, mutant_limb_regen, solo_gain, stop_fighting, update_pos
+from dbat.systems.fight import mutant_limb_regen, stop_fighting, update_pos
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import opt_le, raw_or_none
+lazy from dbat.combat.death import death_cry, die
+lazy from dbat.combat.rewards import kill_gain
 lazy from dbat.commands.movement import CmdFly, has_o2
 lazy from dbat.commands.objects import auction_obj
 lazy from dbat.commands.other.dragonballs import dball_count
@@ -136,7 +138,7 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
             if has_flag(vict, PlayerFlag.NOTDEADYET):  # the dead already: extract_char() just sets it
                 continue
             log_death_trap(g, vict)
-            death_cry(g, vict)
+            death_cry(vict)
             vict.extract()
 
 
@@ -1082,7 +1084,7 @@ def _swim(g: GameWorld, i: Character) -> None:
     if i.current_power_level() - i.effective_maximum_power_level() // 3 <= 0:
         act(g, "@rYou drown!@n", True, i, None, None, act_target(act_to.actor))
         act(g, "@R$n@r drowns!@n", True, i, None, None, act_target(act_to.room))
-        die(g, i, None)
+        die(i, None)
     else:
         i.lose_health(i.effective_maximum_power_level() // 3, 0)
 
@@ -1104,7 +1106,7 @@ def _breathe(g: GameWorld, i: Character, space: bool) -> None:
         if space:
             i.lose_health_percent(1, 1)
         act(g, "@W$n@W drowns right in front of you.@n", False, i, None, None, act_target(act_to.room))
-        die(g, i, None)
+        die(i, None)
 
 
 def _lava_burns(g: GameWorld, i: Character) -> None:
@@ -1116,7 +1118,7 @@ def _lava_burns(g: GameWorld, i: Character) -> None:
     if i.current_power_level() < 0:
         act(g, "@rYou have burned to death!@n", True, i, None, None, act_target(act_to.actor))
         act(g, "@R$n@r has burned to death!@n", True, i, None, None, act_target(act_to.room))
-        die(g, i, None)
+        die(i, None)
 
 
 def _leave_tank(g: GameWorld, i: Character, chair: Object) -> None:
@@ -1178,13 +1180,10 @@ def _poison(g: GameWorld, i: Character) -> None:
     act(g, "$n pukes up blood and falls down dead!", True, i, None, None, act_target(act_to.room))
     poisoner = i.poisonby
     if poisoner is not None:
-        if has_flag(poisoner, AffFlag.GROUP):
-            group_gain(g, poisoner, i)
-        else:
-            solo_gain(g, poisoner, i)
-        die(g, i, poisoner)
+        kill_gain(poisoner, i)
+        die(i, poisoner)
     else:
-        die(g, i, None)
+        die(i, None)
 
 
 def _awake_update(g: GameWorld, i: Character) -> None:

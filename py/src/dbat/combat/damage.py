@@ -19,7 +19,7 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import large_rand, rand_number
-lazy from dbat.systems.fight import group_bonus
+lazy from dbat.combat.groups import leader_sensei
 
 __all__ = ["attack_damage"]
 
@@ -208,7 +208,7 @@ def _weapon_preference(e: Effort) -> None:
 
 
 def _leader(e: Effort) -> None:
-    if group_bonus(e.ch.world, e.ch, 2) == 8:
+    if leader_sensei(e.ch) is Sensei.TAPION:
         e.add(0.02)
 
 

@@ -75,18 +75,18 @@ class Body:
     def lose_tail(self: Character) -> None:
         """ch's tail, if they have one, off: left lying in the room, an oozaru reverting."""
         g = self.world
-        from dbat.systems.fight import remove_limb
+        from dbat.combat.corpse import Severed, leave_part
         from dbat.systems.weather import oozaru_revert
 
         if not self.has_tail():
             return
         if self.race in (Race.ICER, Race.BIO):
             set_flag(self, PlayerFlag.TAIL, False)
-            remove_limb(g, self, 6)
+            leave_part(self, Severed.TAIL)
             self.tail_growth = 0
         elif self.race in (Race.SAIYAN, Race.HALFBREED):
             set_flag(self, PlayerFlag.STAIL, False)
-            remove_limb(g, self, 5)
+            leave_part(self, Severed.TAIL)
             if has_flag(self, PlayerFlag.OOZARU):
                 oozaru_revert(g, self)
             self.tail_growth = 0

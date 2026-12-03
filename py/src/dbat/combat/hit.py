@@ -36,6 +36,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_sunken
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all, send_to_room
 from dbat.races import Race
+from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -43,17 +44,19 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import room_vnum
 lazy from dbat.combat.combos import combo_damage, handle_combo, physical_mastery
+lazy from dbat.combat.death import die
+lazy from dbat.combat.death_msgs import tell_death
+lazy from dbat.combat.groups import leader_sensei
 lazy from dbat.combat.hit_object import OBJECT_STEPS
 lazy from dbat.combat.limbs import hurt_limb
-lazy from dbat.combat.rewards import saiyan_gain, spar_gain
+lazy from dbat.combat.rewards import kill_gain, saiyan_gain, solo_gain, spar_gain
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.movement import CmdStand, carry_drop
 lazy from dbat.commands.objects import CmdGet
 lazy from dbat.dg import events
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.systems.class_ import level_exp
-lazy from dbat.systems.combat import handle_death_msg
-lazy from dbat.systems.fight import die, group_bonus, group_gain, set_fighting, solo_gain, stop_fighting
+lazy from dbat.systems.fight import set_fighting, stop_fighting
 lazy from dbat.systems.local_limits import gain_exp
 lazy from dbat.systems.mobact import remember
 
@@ -148,10 +151,10 @@ def blow_bonus(hit: Hit) -> None:
         hit.change(0.15)
     if ch.race is Race.NAMEK and not ch.equipment[WearSlot.HEAD]:
         hit.change(0.25)
-    match group_bonus(hit.world, ch, 2):
-        case 4:
+    match leader_sensei(ch):
+        case Sensei.BARDOCK:
             hit.change(0.1)
-        case 12:
+        case Sensei.KURZAK:
             hit.change(-0.1)
         case _:
             pass
@@ -162,7 +165,7 @@ def ki_bonus(hit: Hit) -> None:
         return
     ch = hit.attacker
     hit.damage = int(hit.damage * 0.6)
-    if group_bonus(hit.world, ch, 2) == 9:
+    if leader_sensei(ch) is Sensei.FRIEZA:
         hit.change(-0.1)
     if has_flag(ch, AffFlag.POTENT):
         hit.change(0.3)
@@ -710,7 +713,7 @@ def _admits_defeat(hit: Hit) -> None:
         act_target(act_to.actor))  # fmt: skip
     act(g, "@c$N@w admits defeat to $n, stops sparring, and stumbles away.@n", True, ch, None, vict,
         act_target(act_to.notvict))  # fmt: skip
-    solo_gain(g, ch, vict)
+    solo_gain(ch, vict)
     left = False
     for reward in vict.inventory:
         reward.leave()
@@ -826,20 +829,17 @@ def _kill(hit: Hit) -> None:
         act(g, "@R$N@w self destructs with a mild explosion!@n", True, ch, None, vict, act_target(act_to.actor))
         act(g, "@R$N@w self destructs with a mild explosion!@n", True, ch, None, vict, act_target(act_to.room))
     else:
-        handle_death_msg(g, ch, vict, 0 if hit.sort.bodily else 1)
+        tell_death(ch, vict, ki=not hit.sort.bodily)
     if hit.damage > 1:
         _last_blow(hit)
     else:
         ch.send("@D[@GDamage@W: @BPitiful...@D]@n\r\n")
         vict.send("@D[@rDamage@W: @BPitiful...@D]@n\r\n")
     vict.lose_health_percent(1, 0)
-    if has_flag(ch, AffFlag.GROUP):
-        group_gain(g, ch, vict)
-    else:
-        solo_gain(g, ch, vict)
+    kill_gain(ch, vict)
     if ch.race is Race.DEMON and hit.sort is DamageSort.KI:
         set_flag(vict, AffFlag.ASHED, True)
-    die(g, vict, ch)
+    die(vict, ch)
     hit.killed = True
 
 
@@ -963,7 +963,7 @@ def fury_grows(hit: Hit) -> None:
 def spar_gains(hit: Hit) -> None:
     ch, vict = hit.attacker, hit.victim
     if ch.is_sparring() and vict.is_sparring() and ch.last_blow is not AttackKind.WEAPON:
-        spar_gain(hit.world, ch, vict, hit.sort, hit.damage)
+        spar_gain(ch, vict, hit.sort, hit.damage)
 
 
 def saiyan_gains(hit: Hit) -> None:
@@ -975,7 +975,7 @@ def saiyan_gains(hit: Hit) -> None:
         and Position.RESTING not in (ch.position, vict.position)
         and hit.damage > 1
     ):
-        saiyan_gain(hit.world, ch, vict)
+        saiyan_gain(ch, vict)
 
 
 def arlian_evolves(hit: Hit) -> None:

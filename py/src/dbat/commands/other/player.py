@@ -10,6 +10,7 @@ from __future__ import annotations
 import sys
 from typing import ClassVar
 
+from dbat.combat.death import die
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.objects import auction_seller, stop_auction
@@ -50,7 +51,6 @@ from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Spell
 from dbat.structs import GameWorld, room_vnum
-from dbat.systems.fight import die
 from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
 from dbat.systems.search import get_char_vis, search_target
@@ -167,7 +167,7 @@ class CmdQuit(Command):
             ch.send("No way!  You're fighting for your life!\r\n")
         elif ch.position < Position.STUNNED:
             ch.send("You die before your time...\r\n")
-            die(g, ch, None)
+            die(ch, None)
         else:
             act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
             mudlog(
