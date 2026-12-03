@@ -124,7 +124,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
     room.gravity = 0
     gravity_by_flags(room)
     gravity_by_vnum(room, vnum)
-    room.dir_option = [None] * len(Direction)
+    room.exits = {}
     room.ex_description.clear()
 
     while True:

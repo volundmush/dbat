@@ -296,7 +296,7 @@ def _exchange_ccpoints(g: GameWorld, ch: Character, value: BonusTrait) -> None:
         return
     count = 0  # the points the negatives taken give
     for trait, other in _TRAITS.items():
-        if trait.id >= 14 and ch.bonuses[trait.id] > 1:
+        if trait.id >= 14 and ch.bonus(trait) > 1:
             count += other.cost
     if t.cost + count > 10:
         _display_bonus_menu(g, ch, negatives)

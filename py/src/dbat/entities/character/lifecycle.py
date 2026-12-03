@@ -267,7 +267,7 @@ class Lifecycle:
     def reset(self: Character) -> None:
         """A character as it enters the game: nowhere, holding and following nothing, standing."""
         g = self.world
-        self.worn[:] = [None] * len(WearSlot)
+        self.worn.clear()
         self.follower_ids.clear()
         self.master_uid = 0
         self.in_room = None

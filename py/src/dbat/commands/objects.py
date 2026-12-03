@@ -3671,7 +3671,7 @@ class CmdRemove(Command):
                 ch.send("You don't seem to be using any {}s.\r\n", arg)
             return
         t = search_target(arg)
-        i = get_obj_pos_in_equip_vis(g, ch, t, ch.worn)
+        i = get_obj_pos_in_equip_vis(g, ch, t, ch.equipment)
         arg = t.name
         if i is None:
             ch.send("You don't seem to be using {} {}.\r\n", AN(arg), arg)

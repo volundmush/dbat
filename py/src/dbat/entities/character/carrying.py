@@ -27,9 +27,8 @@ class Carrying:
 
     def _gear_weight(self: Character) -> int:
         total_weight = 0
-        for eq in self.worn:
-            if eq is not None:
-                total_weight += eq.weight
+        for eq in self.equipment:
+            total_weight += eq.weight
         return total_weight
 
     def carried_weight(self: Character) -> int:

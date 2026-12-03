@@ -105,7 +105,7 @@ def _eq(q: FieldQuery, c: Character) -> str:
     if not q.has_arg():
         return ""
     if q.subfield[0] == "*":  # whether anything is worn
-        return "1" if any(e is not None for e in c.worn) else ""
+        return "1" if len(c.equipment) else ""
     pos = wear_position(q.subfield)
     if pos is None or c.equipment[pos] is None:
         return ""

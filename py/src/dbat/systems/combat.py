@@ -1095,11 +1095,10 @@ def _armor_calc(ch: Character, dmg: int, type_: int) -> int:
     loc = -1
     bonus = 0.0
 
-    for obj in ch.worn:
-        if obj is not None:
-            found = _MATERIAL_ARMOR.get(obj.material())
-            if found is not None:
-                loc, bonus = found
+    for obj in ch.equipment:
+        found = _MATERIAL_ARMOR.get(obj.material())
+        if found is not None:
+            loc, bonus = found
 
     if bonus > 0.95:
         bonus = 0.95

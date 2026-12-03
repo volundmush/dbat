@@ -274,10 +274,10 @@ def find_in_list(g: GameWorld, name: str, list_: id_list) -> Object | None:
 
 def get_object_in_equip(g: GameWorld, ch: Character, name: str) -> Object | None:
     if (uid := Uid.parse(name)) is not None:
-        return next((o for o in ch.worn if o is not None and _is_object(uid, o)), None)
+        return next((o for o in ch.equipment if _is_object(uid, o)), None)
     if is_number(name):
         ovnum = obj_vnum(parse_int(name))
-        return next((o for o in ch.worn if o is not None and o.item_number == ovnum), None)
+        return next((o for o in ch.equipment if o.item_number == ovnum), None)
     t = search_target(name)
     number = get_number(t)
     if not number:

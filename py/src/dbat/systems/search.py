@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from dbat.consts import AdminLevel, FindFlag, ItemType, WearSlot, find_dots
 from dbat.entities import Character, Object
+from dbat.entities.components import Equipment
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
@@ -305,15 +306,13 @@ def get_obj_vis(g: GameWorld, ch: Character, t: search_target) -> Object | None:
     return None
 
 
-def get_obj_pos_in_equip_vis(
-    g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]
-) -> WearSlot | None:
+def get_obj_pos_in_equip_vis(g: GameWorld, ch: Character, t: search_target, equipment: Equipment) -> WearSlot | None:
     _count(t)
     assert t.number is not None
     if t.number == 0:
         return None
     for j in WearSlot:
-        eq = equipment[j.id]
+        eq = equipment[j]
         if eq is not None and ch.can_see_object(eq) and isname(t.name, eq.name):
             t.number -= 1
             if t.number == 0:
@@ -321,11 +320,9 @@ def get_obj_pos_in_equip_vis(
     return None
 
 
-def get_obj_in_equip_vis(
-    g: GameWorld, ch: Character, t: search_target, equipment: list[Object | None]
-) -> Object | None:
+def get_obj_in_equip_vis(g: GameWorld, ch: Character, t: search_target, equipment: Equipment) -> Object | None:
     pos = get_obj_pos_in_equip_vis(g, ch, t, equipment)
-    return equipment[pos.id] if pos is not None else None
+    return equipment[pos] if pos is not None else None
 
 
 def _char_at(s: str, i: int) -> str:

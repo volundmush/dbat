@@ -495,8 +495,8 @@ def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None
         )
     r.people.add(ch.id)
     ch.in_room = room
-    for eq in ch.worn:
-        if eq is not None and eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
+    for eq in ch.equipment:
+        if eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
             room_set_light(g, room, room_get_light(g, room) + 1)
     if has_flag(ch, PlayerFlag.AURALIGHT):
         room_set_light(g, room, room_get_light(g, room) + 1)
@@ -537,14 +537,21 @@ class Equipment:
         self._owner = owner
 
     def __getitem__(self, pos: WearSlot) -> Object | None:
-        return self._owner.worn[pos.id]
+        return self._owner.worn.get(pos)
 
     def __len__(self) -> int:
-        return len(WearSlot)
+        """How many things are worn."""
+        return len(self._owner.worn)
 
     def __iter__(self) -> Iterator[Object]:
         """What is worn, in position order."""
-        return (o for o in self._owner.worn if o is not None)
+        worn = self._owner.worn
+        if not worn:
+            return
+        for slot in WearSlot:  # each looked up as it's reached: what a walk does can change what's worn
+            obj = worn.get(slot)
+            if obj is not None:
+                yield obj
 
     def equip(self, obj: Object, pos: WearSlot) -> None:
         """equip_char(): obj, which must be nowhere, worn at pos; one the character can't wear goes to its
@@ -556,7 +563,7 @@ class Equipment:
 
         ch = self._owner
         g = ch.world
-        if ch.worn[pos.id] is not None:
+        if pos in ch.worn:
             mud_log("SYSERR: Char is already equipped: {}, {}", ch.display_name(), obj.short_description)
             return
         if obj.carried_by is not None:
@@ -571,7 +578,7 @@ class Equipment:
             # Changed to drop in inventory instead of the ground.
             ch.inventory.add(obj)
             return
-        ch.worn[pos.id] = obj
+        ch.worn[pos] = obj
         obj.worn_by = ch
         obj.worn_on = pos
         if obj.type_flag == ItemType.ARMOR:
@@ -592,7 +599,7 @@ class Equipment:
 
         ch = self._owner
         g = ch.world
-        obj = ch.worn[pos.id]
+        obj = ch.worn.get(pos)
         if obj is None:
             raise AssertionError("unequip_char() of nothing (core_dump())")
         obj.worn_by = None
@@ -604,7 +611,7 @@ class Equipment:
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
         else:
             mud_log("SYSERR: IN_ROOM(ch) = NOWHERE when unequipping char {}.", ch.display_name())
-        ch.worn[pos.id] = None
+        ch.worn.pop(pos, None)
         for j in range(MAX_OBJ_AFFECT):
             a = obj.affected[j]
             ch.modify_object_affect(a.location, a.modifier, a.specific, obj.bitvector, False)
@@ -668,8 +675,8 @@ def character_leave(ch: Character) -> None:
         stop_fighting(g, ch)
     if has_flag(ch, AffFlag.PURSUIT) and ch.fighting is None:
         set_flag(ch, AffFlag.PURSUIT, False)
-    for eq in ch.worn:
-        if eq is not None and eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
+    for eq in ch.equipment:
+        if eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS]:
             room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
     if has_flag(ch, PlayerFlag.AURALIGHT):
         room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)

@@ -245,7 +245,7 @@ def do_detach(g: GameWorld, ch: Character, argument: str) -> None:
     else:
         here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
         # Thanks to Carlos Myers for fixing the line below: the first of these that finds something
-        obj = get_obj_in_equip_vis(g, ch, search_target(arg1), ch.worn)
+        obj = get_obj_in_equip_vis(g, ch, search_target(arg1), ch.equipment)
         if obj is None:
             obj = get_obj_in_list_vis(g, ch, search_target(arg1), ch.carrying)
         if obj is None:

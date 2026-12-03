@@ -669,8 +669,8 @@ def _expand_mind(g: GameWorld, ch: Character) -> None:
     if ch.practice_points < slot_cost:
         ch.send("You do not have enough practice sessions to expand your mind and ability to remember skills.\r\n")
         ch.send("{} needed.\r\n", add_commas(slot_cost))
-    elif (ch.skill_slots >= 60 and ch.bonuses[BonusTrait.GOOD_MEMORY.id] == 0) or (
-        ch.skill_slots >= 65 and ch.bonuses[BonusTrait.GOOD_MEMORY.id] == 1
+    elif (ch.skill_slots >= 60 and ch.bonus(BonusTrait.GOOD_MEMORY) == 0) or (
+        ch.skill_slots >= 65 and ch.bonus(BonusTrait.GOOD_MEMORY) == 1
     ):
         ch.send("You can not have any more slots through this process.\r\n")
     else:

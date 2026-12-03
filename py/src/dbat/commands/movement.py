@@ -1873,7 +1873,7 @@ class CmdEnter(Command):
                 obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
             if obj is None:
                 t.number = None
-                obj = get_obj_in_equip_vis(g, ch, t, ch.worn)
+                obj = get_obj_in_equip_vis(g, ch, t, ch.equipment)
             if obj is not None:  # We have an object to enter
                 _perform_enter_obj(g, ch, obj, False)
             else:  # Is there a door to enter?

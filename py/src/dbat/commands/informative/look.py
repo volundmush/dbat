@@ -278,9 +278,9 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
         return
 
     # Is the character using a working light source?
-    has_light = any(
-        eq is not None and eq.type_flag == ItemType.LIGHT and eq.value[c.VAL_LIGHT_HOURS] for eq in ch.worn
-    ) or has_flag(ch, PlayerFlag.AURALIGHT)
+    has_light = any(eq.type_flag == ItemType.LIGHT and eq.value[c.VAL_LIGHT_HOURS] for eq in ch.equipment) or has_flag(
+        ch, PlayerFlag.AURALIGHT
+    )
     sees_all = has_flag(ch, c.AdminFlag.SEESECRET) or ch.admlevel >= AdminLevel.GREATER_GOD  # Immortals see everything
 
     lines = dict.fromkeys(Direction, "")

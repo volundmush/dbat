@@ -96,7 +96,7 @@ def test_equipment() -> None:
     here.occupants.add(ch)
     hat = _thing(g, 1)
     ch.equipment.equip(hat, WearSlot.NECK_1)
-    assert ch.equipment[WearSlot.NECK_1] is hat and list(ch.equipment) == [hat] and len(ch.equipment) == 23
+    assert ch.equipment[WearSlot.NECK_1] is hat and list(ch.equipment) == [hat] and len(ch.equipment) == 1
     assert hat.worn_by is ch and hat.room is here
     assert (
         ch.equipment.unequip(WearSlot.NECK_1) is hat and ch.equipment[WearSlot.NECK_1] is None and hat.worn_on is None

@@ -394,7 +394,7 @@ def _read_Bonu(r: pfile_reader) -> None:
 
 
 def _write_Bonu(w: pfile_writer, t: str) -> None:
-    w.out.write(f"{t}:\n" + " ".join(f"{n:d}" for n in w.ch.bonuses) + "\n")
+    w.out.write(f"{t}:\n" + " ".join(f"{w.ch.bonus(trait):d}" for trait in BonusTrait) + "\n")
 
 
 def _write_Affs(w: pfile_writer, t: str) -> None:

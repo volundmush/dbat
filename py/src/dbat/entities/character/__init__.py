@@ -180,7 +180,7 @@ class Character(
     rdisplay: str = ""
     voice: str = ""
     player_specials: player_special_data | None = None
-    worn: list[Object | None] = field(default_factory=lambda: [None] * len(WearSlot))
+    worn: dict[WearSlot, Object] = field(default_factory=lambda: {})  # through equipment
     carrying: id_list = field(default_factory=lambda: id_list())
     carry_weight: int = 0
     carry_items: int = 0
@@ -257,7 +257,7 @@ class Character(
     mimic: Race | None = None  # the race a hoshijin mimics
     ccpoints: int = 0
     negcount: int = 0
-    bonuses: list[int] = field(default_factory=lambda: [0] * len(BonusTrait))  # (a count: 1 a good trait, 2 a bad one)
+    bonuses: dict[BonusTrait, int] = field(default_factory=lambda: {})  # (1 for a good trait, 2 for a bad one)
     choice: int = 0
     cooldown: int = 0
     backstabcool: int = 0

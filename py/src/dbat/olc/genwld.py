@@ -18,10 +18,8 @@ from dbat.util.log import mud_log, mudlog
 __all__ = ["add_room", "copy_room_value", "delete_room", "free_room_strings"]
 
 
-def _copy_exit(e: room_direction_data | None) -> room_direction_data | None:
+def _copy_exit(e: room_direction_data) -> room_direction_data:
     """A room owns its exits: copying the room copies them."""
-    if e is None:
-        return None
     return dataclasses.replace(e, exit_info=e.exit_info)
 
 
@@ -31,7 +29,7 @@ def copy_room_value(room: Room) -> Room:
     return dataclasses.replace(
         room,
         ex_description=[dataclasses.replace(x) for x in room.ex_description],
-        dir_option=[_copy_exit(e) for e in room.dir_option],
+        exits={d: _copy_exit(e) for d, e in room.exits.items()},
         room_flags=room.room_flags,
         proto_script=list(room.proto_script),
         contents=room.contents.copy(),
@@ -48,7 +46,7 @@ def _assign(to: Room, frm: Room) -> None:
 
 def free_room_strings(room: Room) -> bool:
     """Its exits go (its descriptions are freed with it)."""
-    room.dir_option = [None] * len(Direction)
+    room.exits = {}
     return True
 
 

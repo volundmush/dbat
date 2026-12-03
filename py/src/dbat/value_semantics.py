@@ -27,14 +27,14 @@ def assign(
     only: type | None = None,
 ) -> None:
     """`*dst = *src`: every field of src copied into dst by value (its lists, flags and structs are dst's own), but
-    the fields named in pointers (pointers to other entities) shared, and those in pointer_arrays (arrays of them)
-    copied as arrays of the same entities. What points at dst still does. With only (a base class of both), just
-    that class's fields: a prototype's template part, say."""
+    the fields named in pointers (pointers to other entities) shared, and those in pointer_arrays (lists or dicts of
+    them) copied as containers of the same entities. What points at dst still does. With only (a base class of both),
+    just that class's fields: a prototype's template part, say."""
     for f in dataclasses.fields(only if only is not None else src):
         v = getattr(src, f.name)
         if f.name in pointers or f.name == "world":  # an entity's world: a copy belongs to the same one
             setattr(dst, f.name, v)
         elif f.name in pointer_arrays:
-            setattr(dst, f.name, list(v))
+            setattr(dst, f.name, v.copy())
         else:
             setattr(dst, f.name, copy.deepcopy(v))

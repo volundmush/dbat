@@ -793,7 +793,7 @@ def _stat_anything(g: GameWorld, ch: Character, name: str) -> None:
     t = search_target(name)
     t.number = get_number(t)
 
-    if (obj := get_obj_in_equip_vis(g, ch, t, ch.worn)) is not None or (
+    if (obj := get_obj_in_equip_vis(g, ch, t, ch.equipment)) is not None or (
         obj := get_obj_in_list_vis(g, ch, t, ch.carrying)
     ) is not None:
         _do_stat_object(g, ch, obj)

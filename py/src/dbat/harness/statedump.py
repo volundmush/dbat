@@ -15,6 +15,8 @@ from dbat.consts import (
     SKILL_LANG_COMMON,
     SPELLBOOK_SIZE,
     Apply,
+    Direction,
+    WearSlot,
 )
 from dbat.db.etc.hcontrol import house_flags_number
 from dbat.dg.program import Program
@@ -109,13 +111,14 @@ def rooms(g: GameWorld, out: TextIO) -> None:
             )
         )
         out.write(f"  {text(r.name)} {text(r.description)}\n")
-        for d, e in enumerate(r.dir_option):
+        for d in Direction:
+            e = r.exit(d)
             if e is not None:
                 out.write(
                     str_format(
                         "  exit {:d} to {:d} key {:d} info {:d} dc {:d} {:d} {:d} {:d} save {:d} {:d} "
                         "fail {:d} {:d} {} {}\n",
-                        d,
+                        d.id,
                         raw_or_none(e.to_room),
                         raw_or_none(e.key),
                         int16(e.exit_info.word(0)),
@@ -581,7 +584,7 @@ def char_instances(g: GameWorld, out: TextIO) -> None:
                 c.armor,
             )
         )
-        eq = "".join(str_format(" {:d}={:d}", i, e.id) for i, e in enumerate(c.worn) if e is not None)
+        eq = "".join(str_format(" {:d}={:d}", i.id, e.id) for i in WearSlot if (e := c.worn.get(i)) is not None)
         if eq:
             out.write(f"  equipment{eq}\n")
         if c.carrying:

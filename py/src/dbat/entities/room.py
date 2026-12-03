@@ -17,6 +17,7 @@ from dbat.dg.owners import RoomOwner
 from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
 from dbat.registry import id_list
+from dbat.sparse import set_or_drop
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 
 if TYPE_CHECKING:
@@ -36,7 +37,7 @@ class Room(Entity, RoomOwner):
     name: str = ""
     description: str = ""
     ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
-    dir_option: list[room_direction_data | None] = field(default_factory=lambda: [None] * 12)
+    exits: dict[Direction, room_direction_data] = field(default_factory=lambda: {})  # through exit()
     room_flags: RoomFlag = field(default_factory=lambda: RoomFlag(0))
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     script: script_data | None = None
@@ -55,10 +56,10 @@ class Room(Entity, RoomOwner):
         return self.number.value + ROOM_ID_BASE
 
     def exit(self, d: Direction) -> room_direction_data | None:
-        return self.dir_option[d.id]
+        return self.exits.get(d)
 
     def set_exit(self, d: Direction, exit_: room_direction_data | None) -> None:
-        self.dir_option[d.id] = exit_
+        set_or_drop(self.exits, d, exit_)
 
     @property
     def inventory(self) -> RoomInventory:

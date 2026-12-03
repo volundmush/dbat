@@ -7,6 +7,7 @@ with reportGeneralTypeIssues off here."""
 from __future__ import annotations
 
 from dbat.consts import AdminLevel, BonusTrait, Condition, LogLevel, Position
+from dbat.sparse import set_or_drop
 lazy from dbat.consts import (
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
@@ -180,10 +181,14 @@ class StatusTemplate:
 
     def has_bonus(self: Character, trait: BonusTrait) -> bool:
         """Whether it has a trait, good or bad."""
-        return self.bonuses[trait.id] > 0
+        return self.bonuses.get(trait, 0) > 0
+
+    def bonus(self: Character, trait: BonusTrait) -> int:
+        """A trait's count: 0 for one it hasn't, 1 for a good one chosen, 2 for a bad one."""
+        return self.bonuses.get(trait, 0)
 
     def set_bonus(self: Character, trait: BonusTrait, count: int) -> None:
-        self.bonuses[trait.id] = count
+        set_or_drop(self.bonuses, trait, count, 0)
 
     def condition(self: Character, i: Condition) -> int:
         """A player's hunger, thirst or drunkenness; an NPC's is 0, logged."""

@@ -176,11 +176,10 @@ class Affects:
         self.aff_abils.cha = a.cha + mod
 
     def _equipment_affects(self: Character, add: bool) -> None:
-        for obj in self.worn:
-            if obj is not None:
-                for j in range(MAX_OBJ_AFFECT):
-                    af = obj.affected[j]
-                    self.modify_object_affect(af.location, af.modifier, af.specific, obj.bitvector, add)
+        for obj in self.equipment:
+            for j in range(MAX_OBJ_AFFECT):
+                af = obj.affected[j]
+                self.modify_object_affect(af.location, af.modifier, af.specific, obj.bitvector, add)
 
     def assign_affect(
         self: Character,
