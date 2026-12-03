@@ -25,7 +25,7 @@ __all__ = ["check_disabled", "do_disable", "load_disabled"]
 
 def load_disabled(g: GameWorld) -> None:
     """Each line is "<command> <subcmd> <level> <who disabled it>", up to END; the list is newest first."""
-    g.disabled_first = None  # (the C++ frees any it held)
+    g.disabled.clear()
     try:
         reader = text_reader.open(DISABLED_FILE)
     except load_error:
@@ -50,18 +50,12 @@ def load_disabled(g: GameWorld) -> None:
         else:  # add new disabled command
             p.disabled_by = by
             p.command = entry
-            p.next = g.disabled_first
-            g.disabled_first = p
+            g.disabled.insert(0, p)
 
 
 def check_disabled(g: GameWorld, command: Entry) -> bool:
     """Whether the command is disabled, by whichever of its names. (A social never is.)"""
-    p = g.disabled_first
-    while p is not None:
-        if nn(p.command).command is command.command:
-            return True
-        p = p.next
-    return False
+    return any(nn(p.command).command is command.command for p in g.disabled)
 
 
 def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
@@ -71,34 +65,23 @@ def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
 
     text = skip_spaces(argument)
     if not text:  # Nothing specified. Show disabled commands.
-        if g.disabled_first is None:  # Any disabled at all ?
+        if not g.disabled:  # Any disabled at all ?
             ch.send("There are no disabled commands.\r\n")
         else:
             ch.send("Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   --------------  -------\r\n")  # fmt: skip
-            p = g.disabled_first
-            while p is not None:
+            for p in g.disabled:
                 ch.send(" {:<12}   {:<12}    {:>3d}\r\n", nn(p.command).name, p.disabled_by, p.level)
-                p = p.next
         return
 
     # command given - first check if it is one of the disabled commands
-    p = g.disabled_first
-    while p is not None and not nn(p.command).name.startswith(text):
-        p = p.next
+    p = next((p for p in g.disabled if nn(p.command).name.startswith(text)), None)
 
     if p is not None:  # this command is disabled
         # Was it disabled by a higher level imm?
         if ch.admlevel < p.level:
             ch.send("This command was disabled by a higher power.\r\n")
             return
-        if g.disabled_first is p:  # REMOVE_FROM_LIST
-            g.disabled_first = p.next
-        else:
-            before = g.disabled_first
-            while before is not None and before.next is not p:
-                before = before.next
-            if before is not None:
-                before.next = p.next
+        g.disabled.remove(p)
         ch.send("Command '{}' enabled.\r\n", nn(p.command).name)
         mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
                nn(p.command).name)  # fmt: skip
@@ -119,8 +102,7 @@ def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
     p.command = found.entry
     p.disabled_by = ch.display_name()  # save name of disabler
     p.level = ch.admlevel  # save level of disabler
-    p.next = g.disabled_first
-    g.disabled_first = p  # add before the current first element
+    g.disabled.insert(0, p)
     ch.send("Command '{}' disabled.\r\n", found.name)
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
            found.name)  # fmt: skip
@@ -128,15 +110,13 @@ def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
 
 
 def _save_disabled(g: GameWorld) -> None:
-    if g.disabled_first is None:
+    if not g.disabled:
         # delete file if no commands are disabled
         with contextlib.suppress(OSError):
             os.remove(DISABLED_FILE)
         return
     out = text_writer(DISABLED_FILE)
-    p = g.disabled_first
-    while p is not None:
+    for p in g.disabled:
         out.print("{} {:d} {:d} {}\n", nn(p.command).name, p.subcmd, p.level, p.disabled_by)
-        p = p.next
     out.print("{}\n", END_MARKER)
     out.commit()

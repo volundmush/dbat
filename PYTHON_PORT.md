@@ -1865,6 +1865,50 @@ The constants that were really enums are classes: 51 `Enum` families in
 - **Quirk kept:** `users` shows a connection choosing a hair style as "Hair
   Color", and the other way round.
 
+### 8.12 Entity data as Python containers (`[DECIDED]`, 2026-12-02)
+
+The C++'s fixed-size arrays, counts and linked lists on the entities are
+dicts, sets and lists of what is there, as groundwork for JSON storage
+(stages D0-D7). The text files, output and scripts are as they were.
+
+- **Sparse dicts:** absent is the old empty value, and setting that value
+  removes the key (`dbat/sparse.py`, `set_or_drop()`). A character's `worn`,
+  `bonuses`, `limbs`, `training`, `news_read`, `conditions`, `comm_hist`,
+  `color_choices` and `buoys`, a room's `exits`; `bought_forms` is a set.
+- **Order is never the dict's:** what shows, saves or rolls walks the family
+  (`for slot in WearSlot`) and looks each up as it's reached, so equipment is
+  still walked by wear slot, and a script may purge a worn thing on the way.
+- **Reached through methods** (`ch.equipment[slot]`, `ch.limb()`,
+  `ch.training()`, `room.exit()`), whose setters are the hook points for
+  client updates.
+- **New families:** `Limb`, `Stat`, `NewsBoard`, `Mutation`.
+- **Genomes:** a bio-android's `genomes` is a list of `Race`, a mutant's
+  `mutations` a list of `Mutation`; `add_genome()` and `add_mutation()` refuse
+  a duplicate and a third. The files keep `Geno` and `Gen1`, read by race.
+- **An object's affects and spells** go by place, with gaps, but are only as
+  long as needed: `affect_at(i)` and `set_affect()`, `spell_at(i)` and
+  `set_spell()`. Its bits are set whether or not it has affects.
+- **A guild** has a `set[Skill]` and a set of feat numbers.
+- **References** (`entities/refs.py`): `fighting = character_ref()` beside
+  `fighting_uid: int | None`; None for nobody, where the C++ had 0. One gone
+  from the game reads as None, though its id stays.
+- **Houses, boards and their messages, bans, assemblies and disabled commands**
+  are lists, with no counts or links.
+- **Unused** fields and structs are gone.
+- **Still as they were:** `obj.value[]` (with `VAL_*`), the id lists, flags,
+  the pools of objects' unique ids. How a dict's keys are written in JSON is
+  for that plan.
+- **Changed, with the user's agreement:** a guild file's number that is no
+  skill is logged and dropped (8 lines of the real data), and gedit takes only
+  skills it lists; kyodaika is its affect, the old genome 11 being dropped (one
+  player); only a bio-android's Namek gene lets a starving character drink; a
+  giant's size is no longer a telepath's. The techniques recorded again: 16
+  cases' text, and 4,064 saves of characters that can't be made in play.
+- **Fixed:** an assembly numbered below the first of two or more overwrote
+  another (a port bug: C and Python divide -1 by 2 differently).
+- **Quirk kept, to be dealt with later:** kyodaika never turns off
+  (`has_affect_setting()` sees only affects that change no stat).
+
 ## 9. Phases
 
 
@@ -3885,3 +3929,6 @@ Traps met while porting the commands (P5):
 | 2026-12-02 | `disable`'s quirks needn't be kept: it works on the command's class. |
 | 2026-12-02 | Constants as enums (§8.11), stages E0–E6: plain `Enum` with order where a family has one, `AdminLevel` an `IntEnum`; `.id` and `by_id()` at files, menus and scripts; unused names deleted; `VAL_*` waits for its own plan. |
 | 2026-12-02 | A number that names nothing is refused: by `hydromancy flood`, `set`'s hair and eyes, and trigedit's "Intended for". |
+| 2026-12-02 | Entity data as Python containers (§8.12), stages D0–D7: sparse dicts walked by family, so orders don't change; `bonuses` keeps its numbers; a guild teaches a set of skills; references are None for nobody; `obj.value` waits for its `VAL_*` plan. |
+| 2026-12-02 | Genomes and mutations are separate lists, and never hold one twice; kyodaika is its affect, the old genome 11 dropped. |
+| 2026-12-03 | Kyodaika never turning off is left for later. |

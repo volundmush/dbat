@@ -275,7 +275,6 @@ class Character(
     majinizer: int = 0
     majinize: int = 0
     speedboost: int = 0
-    armor_last: int = 0
     accuracy: int = 0
     transclass: int = 0
     bought_forms: set[int] = field(default_factory=lambda: set[int]())  # the tiers paid for

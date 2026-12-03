@@ -305,11 +305,9 @@ def tables(g: GameWorld, out: TextIO) -> None:
         out.write(f"ban {text(b.site)} type {b.type.id:d} date {b.date:d} by {text(b.name)}\n")
     for name in g.invalid_list:
         out.write(f"invalid {text(name)}\n")
-    d = g.disabled_first
-    while d is not None:
+    for d in g.disabled:
         command = text(d.command.name) if d.command is not None else "(null)"
         out.write(f"disabled {command} sub {d.subcmd:d} by {text(d.disabled_by)} level {d.level:d}\n")
-        d = d.next
     for a in g.assemblies:
         out.write(f"assembly {a.lVnum.value:d} type {a.uchAssemblyType.id:d} components {len(a.components):d}\n")
     for i in range(25):
@@ -391,7 +389,7 @@ def _script_of(g: GameWorld, sc: script_data | None, out: TextIO) -> None:
     vnums = ""
     for t in sc.triggers:
         vnums += str_format(" {:d}", t.vnum())
-    out.write(str_format("  script types {:d} purged {:d} triggers{}\n", sc.types, int(sc.purged), vnums))
+    out.write(str_format("  script types {:d} purged 0 triggers{}\n", sc.types, vnums))
     for v in sc.global_vars:
         out.write(str_format("  var {} {} context {:d}\n", text(v.name), text(v.value), v.context))
 

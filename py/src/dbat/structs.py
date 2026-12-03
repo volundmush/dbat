@@ -60,7 +60,6 @@ __all__ = [
     "act_msgs",
     "advance_data",
     "affected_type",
-    "aging_data",
     "alias_data",
     "assembly_data",
     "autowiz_data",
@@ -81,7 +80,6 @@ __all__ = [
     "feat_info",
     "game_data",
     "game_operation",
-    "gauntlet_mob",
     "help_index_element",
     "house_control_file",
     "house_control_rec",
@@ -91,7 +89,6 @@ __all__ = [
     "obj_affected_type",
     "obj_spellbook_spell",
     "output_buffer",
-    "pclean_criteria_data",
     "player_index_element",
     "player_special_data",
     "pobj_order",
@@ -106,7 +103,6 @@ __all__ = [
     "shop_buy_data",
     "skill_data",
     "social_messg",
-    "stack_data",
     "tick_data",
     "time_data",
     "time_info_data",
@@ -130,10 +126,8 @@ SIZEOF: dict[str, int] = {
     "board_msg": 120,
     "board_memory": 48,
     "board_info": 2456,
-    "aging_data": 48,
     "alias_data": 72,
     "time_data": 40,
-    "pclean_criteria_data": 8,
     "abil_data": 6,
     "skill_data": 3,
     "player_special_data": 1632,
@@ -182,7 +176,6 @@ SIZEOF: dict[str, int] = {
     "Object": 640,
     "shop_buy_data": 40,
     "Shop": 392,
-    "stack_data": 404,
     "house_control_rec": 216,
     "house_control_file": 32,
     "mail_letter": 56,
@@ -190,7 +183,6 @@ SIZEOF: dict[str, int] = {
     "save_list_data": 8,
     "GameWorld": 815912,
     "player_index_element": 88,
-    "gauntlet_mob": 8,
     "social_messg": 608,
     "obj_index_data": 24,
     "mob_index_data": 24,
@@ -305,18 +297,6 @@ class board_info:
 
 
 @dataclass(slots=True, eq=False)
-class aging_data:
-    """dbat/consts/races.hpp"""
-
-    adult: int = 0
-    classdice: list[list[int]] = field(default_factory=lambda: [[0] * 2 for _ in range(3)])
-    middle: int = 0
-    old: int = 0
-    venerable: int = 0
-    maxdice: list[int] = field(default_factory=lambda: [0] * 2)
-
-
-@dataclass(slots=True, eq=False)
 class alias_data:
     """dbat/command.hpp"""
 
@@ -334,14 +314,6 @@ class time_data:
     maxage: int = 0
     logon: int = 0
     played: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class pclean_criteria_data:
-    """dbat/characters.hpp"""
-
-    level: int = 0
-    days: int = 0
 
 
 @dataclass(slots=True, eq=False)
@@ -373,8 +345,6 @@ class player_special_data:
     poofout: str = ""
     aliases: list[alias_data] = field(default_factory=lambda: [])
     last_tell: int = 0
-    last_olc_targ: object | None = None
-    last_olc_mode: int = 0
     host: str = ""
     wimp_level: int = 0
     freeze_level: int = 0
@@ -390,7 +360,6 @@ class player_special_data:
     olc_zone: zone_vnum | None = zone_vnum(0)
     speaking: int = 0
     color_choices: dict[int, str] = field(default_factory=lambda: {})  # those that aren't the default
-    murder: int = 0
     training: dict[Stat, int] = field(default_factory=lambda: {})  # through Character.training()
     carrying_uid: int | None = None
     carried_by_uid: int | None = None
@@ -406,7 +375,6 @@ class mob_special_data:
     """dbat/characters.hpp"""
 
     memory: id_list = field(default_factory=lambda: id_list())
-    newitem: int = 0
     attack_type: int = 0
     default_pos: Position = Position.DEAD
     damnodice: int = 0
@@ -557,13 +525,6 @@ class descriptor_data:
     chargen: chargen_draft = field(default_factory=lambda: chargen_draft())
     newsbuf: str = ""
     pobj: pobj_order = field(default_factory=lambda: pobj_order())
-    shipmenu: int = 0
-    shipsize: int = 0
-    shipextra: list[int] = field(default_factory=lambda: [0] * 4)
-    shields: int = 0
-    armor: int = 0
-    drive: int = 0
-    shipweap: int = 0
     title: str = ""
 
 
@@ -665,7 +626,6 @@ class game_operation:
     MENU: str = ""
     WELC_MESSG: str = ""
     START_MESSG: str = ""
-    imc_enabled: int = 0
 
 
 @dataclass(slots=True, eq=False)
@@ -752,9 +712,7 @@ class script_data:
     types: int = 0
     triggers: list[Trigger] = field(default_factory=lambda: [])  # first to last, as the C++'s list ran
     global_vars: Variables = field(default_factory=lambda: Variables())
-    purged: bool = False
     context: int = 0
-    next: script_data | None = None
 
 
 @dataclass(slots=True, eq=False)
@@ -804,7 +762,6 @@ class dg_run_ctx:
 class disabled_data:
     """dbat/disabled.hpp"""
 
-    next: disabled_data | None = None
     command: Entry | None = None
     disabled_by: str = ""
     level: int = 0
@@ -867,14 +824,6 @@ class shop_buy_data:
 
     type: ItemType = ItemType.UNDEFINED
     keywords: str = ""
-
-
-@dataclass(slots=True, eq=False)
-class stack_data:
-    """dbat/shop.hpp"""
-
-    data: list[int] = field(default_factory=lambda: [0] * 100)
-    len: int = 0
 
 
 @dataclass(slots=True, eq=False)
@@ -1013,10 +962,9 @@ class GameWorld:
     save_classes: list[list[int]] = field(default_factory=lambda: [[0] * 31 for _ in range(3)])
     basehit_classes: list[int] = field(default_factory=lambda: [0] * 31)
     commands: CommandTable = field(default_factory=lambda: CommandTable(()))  # what a typed word names
-    spell_sort_info: list[int] = field(default_factory=lambda: [0] * 600)
     feat_list: list[feat_info] = field(default_factory=lambda: [feat_info() for _ in range(252)])
     feat_sort_info: list[int] = field(default_factory=lambda: [0] * 750)
-    disabled_first: disabled_data | None = None
+    disabled: list[disabled_data] = field(default_factory=lambda: [])  # newest first
     soc_mess_list: list[social_messg] = field(default_factory=lambda: [])
     top_of_socialt: int = 0
     background: str = ""
@@ -1087,8 +1035,6 @@ class GameWorld:
     obj_selling_uid: int | None = None
     aucstat: AuctionState = AuctionState.NULL_STATE
     curbid: int = 0
-    bfs_queue_head: object | None = None
-    bfs_queue_tail: object | None = None
     mapnums: list[list[room_vnum | None]] = field(default_factory=lambda: [[None] * 200 for _ in range(200)])
     save_list: list[save_list_data] = field(default_factory=lambda: [])
     extractions_pending: int = 0
@@ -1137,14 +1083,6 @@ class player_index_element:
     ship: int = 0
     shiproom: int = 0
     played: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class gauntlet_mob:
-    """dbat/reset.hpp"""
-
-    vroom: room_vnum = room_vnum(0)
-    vmob: mob_vnum = mob_vnum(0)
 
 
 @dataclass(slots=True, eq=False)

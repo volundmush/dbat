@@ -93,7 +93,6 @@ class Trigger(TriggerTemplate):
     prototype: TriggerPrototype | None = None  # (trigedit's working copy has none until it is first saved)
     run: object | None = None  # dg::run_state
     wait_event: Event | None = None
-    purged: bool = False
     var_list: Variables = field(default_factory=lambda: Variables())
     # what followed it when it left its script: a walk of the triggers in progress goes on from there (quirk: as
     # the C++'s linked list did, where a removed trigger kept its next pointer, into triggers removed with it)
