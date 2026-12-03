@@ -32,9 +32,7 @@ from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
     ALIAS_FILE,
     MAX_INPUT_LENGTH,
-    MOB_TRIGGER,
     NEW_OBJ_FILES,
-    OBJ_TRIGGER,
     PASSES_PER_SEC,
     PLR_FILE,
     SCRIPT_VARS_FILE,
@@ -44,6 +42,7 @@ from dbat.consts import (
     MobTrig,
     ObjTrig,
     OcmdWhere,
+    ScriptType,
     WearSlot,
     WldTrig,
 )
@@ -62,6 +61,7 @@ from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, writ
 from dbat.io.reader import ascii_flags
 from dbat.structs import GameWorld
 from dbat.systems.fight import set_fighting
+from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import circle_srandom
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
@@ -82,7 +82,7 @@ class trigger:
     """A trigger as its file has it."""
 
     vnum: int = 0
-    attach: int = 0  # MOB_TRIGGER, OBJ_TRIGGER or WLD_TRIGGER
+    attach: ScriptType = ScriptType.MOB
     types: int = 0
     narg: int = 0
     arglist: str = ""
@@ -121,7 +121,7 @@ def read_triggers() -> list[trigger]:
             if m is None:
                 i += 1
                 continue
-            t.attach = int(m[1])
+            t.attach = nn(ScriptType.by_id(int(m[1])))
             t.narg = int(m[3]) if m[3] is not None else 0
             t.types = ascii_flags(m[2], 0, "asciiflag_conv")
             args = ""
@@ -293,9 +293,9 @@ def _owner_obj(g: GameWorld, s: stage) -> Object | None:
 
 
 def _owner_here(g: GameWorld, s: stage) -> bool:
-    if s.t.attach == MOB_TRIGGER:
+    if s.t.attach == ScriptType.MOB:
         return _owner_mob(g, s) is not None
-    if s.t.attach == OBJ_TRIGGER:
+    if s.t.attach == ScriptType.OBJECT:
         return _owner_obj(g, s) is not None
     return room_of(g, s.room) is not None
 
@@ -459,7 +459,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         away = room_vnum(_first_room_from(g, s.room.value + 1, 999999))
 
     builder = _player_in(g, "Builder", AdminLevel.IMPLEMENTOR, s.room)
-    if t.attach == MOB_TRIGGER:
+    if t.attach == ScriptType.MOB:
         v = _in_zone_or_world(g, t.vnum, _first_mob_from)
         if v == -1:
             return False
@@ -469,7 +469,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         s.owner_id = mob.id
         th.th_type(g, builder, str_format("detach mob {:d} all", v))
         attach = str_format("attach mob {:d} {:d}", t.vnum, v)
-    elif t.attach == OBJ_TRIGGER:
+    elif t.attach == ScriptType.OBJECT:
         v = _in_zone_or_world(g, t.vnum, _first_obj_from)
         if v == -1:
             return False
@@ -494,7 +494,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     if prop != -1:
         s.prop = read_object(g, obj_vnum(prop))
         s.actor.inventory.add(s.prop)
-    if t.attach == OBJ_TRIGGER:  # where the object would be for its triggers to fire
+    if t.attach == ScriptType.OBJECT:  # where the object would be for its triggers to fire
         obj = _owner_obj(g, s)
         assert obj is not None
         obj.leave()
@@ -525,7 +525,7 @@ def play(g: GameWorld, t: trigger) -> str:
     s = stage(t)
     out.append(
         str_format(
-            "== trigger {:d}: attach {:d}, types {:d}, narg {:d}, args '{}'\n", t.vnum, t.attach, t.types, t.narg,
+            "== trigger {:d}: attach {:d}, types {:d}, narg {:d}, args '{}'\n", t.vnum, t.attach.id, t.types, t.narg,
             t.arglist,
         )
     )  # fmt: skip
@@ -538,7 +538,7 @@ def play(g: GameWorld, t: trigger) -> str:
         type_ = 1 << bit
         if not (t.types & type_) or not _owner_here(g, s):
             continue
-        fire = _fire_mob if t.attach == MOB_TRIGGER else _fire_obj if t.attach == OBJ_TRIGGER else _fire_room
+        fire = _fire_mob if t.attach == ScriptType.MOB else _fire_obj if t.attach == ScriptType.OBJECT else _fire_room
         did = fire(g, s, type_)
         if not did:
             continue

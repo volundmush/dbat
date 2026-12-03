@@ -1,14 +1,20 @@
-"""Generated from dbat/consts/rents.hpp by tools/gen_py_consts.py: don't edit."""
+"""How players' things were saved."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["RENT_CRASH", "RENT_CRYO", "RENT_FORCED", "RENT_RENTED", "RENT_TIMEDOUT", "RENT_UNDEF"]
+__all__ = [
+    "Rent",
+]
 
-RENT_UNDEF: Final = 0
-RENT_CRASH: Final = 1
-RENT_RENTED: Final = 2
-RENT_CRYO: Final = 3
-RENT_FORCED: Final = 4
-RENT_TIMEDOUT: Final = 5
+
+class Rent(GameEnum):
+    """How a player's things were saved, in their file's first line."""
+
+    UNDEFINED = 0, "undefined"
+    CRASH = 1, "crash"
+    RENTED = 2, "rented"
+    CRYO = 3, "cryo"
+    FORCED = 4, "forced"
+    TIMED_OUT = 5, "timed out"

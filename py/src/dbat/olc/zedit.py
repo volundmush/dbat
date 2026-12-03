@@ -9,32 +9,13 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_ZEDIT,
-    CONTEXT_ZEDIT_ARG1,
-    CONTEXT_ZEDIT_ARG2,
-    CONTEXT_ZEDIT_ARG3,
-    CONTEXT_ZEDIT_CHANGE_ENTRY,
-    CONTEXT_ZEDIT_COMMAND_TYPE,
-    CONTEXT_ZEDIT_CONFIRM_SAVESTRING,
-    CONTEXT_ZEDIT_DELETE_ENTRY,
-    CONTEXT_ZEDIT_IF_FLAG,
-    CONTEXT_ZEDIT_MAIN_MENU,
-    CONTEXT_ZEDIT_NEW_ENTRY,
-    CONTEXT_ZEDIT_SARG1,
-    CONTEXT_ZEDIT_SARG2,
-    CONTEXT_ZEDIT_ZONE_BOT,
-    CONTEXT_ZEDIT_ZONE_LIFE,
-    CONTEXT_ZEDIT_ZONE_NAME,
-    CONTEXT_ZEDIT_ZONE_RESET,
-    CONTEXT_ZEDIT_ZONE_TOP,
-    LOG_BRF,
-    LOG_CMP,
-    MOB_TRIGGER,
-    OBJ_TRIGGER,
-    SL_ZON,
-    WLD_TRIGGER,
     AdminLevel,
+    ConnectionState,
+    ContextHelp,
     Direction,
+    LogLevel,
+    SaveKind,
+    ScriptType,
     WearSlot,
     ZoneFlag,
 )
@@ -144,7 +125,7 @@ _MOB_VNUM = _arg_kind(
 _OBJ_VNUM = _arg_kind(_say("Input object vnum : "), _obj_exists)
 _TRIGGER_TYPE = _arg_kind(
     _say("Input trigger type (0:mob, 1:obj, 2:room) :"),
-    lambda g, n: "Invalid input." if n < MOB_TRIGGER or n > WLD_TRIGGER else "",
+    lambda g, n: "Invalid input." if ScriptType.by_id(n) is None else "",
 )
 _MAX_LOADED = _arg_kind(
     _say("Input the maximum number that can exist on the mud : "), None, lambda n: min(MAX_DUPLICATES, n)
@@ -208,11 +189,11 @@ def _attached_to(type_: int) -> str:
     """What a reset command's arg1 says the thing is: a mobile, object or room"""
     return (
         "mobile"
-        if type_ == MOB_TRIGGER
+        if type_ == ScriptType.MOB.id
         else "object"
-        if type_ == OBJ_TRIGGER
+        if type_ == ScriptType.OBJECT.id
         else "room"
-        if type_ == WLD_TRIGGER
+        if type_ == ScriptType.ROOM.id
         else "????"
     )
 
@@ -303,11 +284,11 @@ def _command_room(c: reset_com, before: room_vnum | None) -> room_vnum | None:
  _MAX_LEVEL) = range(19)  # fmt: skip
 
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_ZEDIT_MAIN_MENU, _DELETE_ENTRY: CONTEXT_ZEDIT_DELETE_ENTRY, _NEW_ENTRY: CONTEXT_ZEDIT_NEW_ENTRY,
-    _CHANGE_ENTRY: CONTEXT_ZEDIT_CHANGE_ENTRY, _COMMAND_TYPE: CONTEXT_ZEDIT_COMMAND_TYPE, _IF_FLAG: CONTEXT_ZEDIT_IF_FLAG,
-    _ZONE_NAME: CONTEXT_ZEDIT_ZONE_NAME, _ZONE_LIFE: CONTEXT_ZEDIT_ZONE_LIFE, _ZONE_BOT: CONTEXT_ZEDIT_ZONE_BOT,
-    _ZONE_TOP: CONTEXT_ZEDIT_ZONE_TOP, _ZONE_RESET: CONTEXT_ZEDIT_ZONE_RESET, _CONFIRM_SAVE: CONTEXT_ZEDIT_CONFIRM_SAVESTRING,
-    _GLOBAL_NAME: CONTEXT_ZEDIT_SARG1, _GLOBAL_VALUE: CONTEXT_ZEDIT_SARG2,
+    _MAIN_MENU: ContextHelp.ZEDIT_MAIN_MENU, _DELETE_ENTRY: ContextHelp.ZEDIT_DELETE_ENTRY, _NEW_ENTRY: ContextHelp.ZEDIT_NEW_ENTRY,
+    _CHANGE_ENTRY: ContextHelp.ZEDIT_CHANGE_ENTRY, _COMMAND_TYPE: ContextHelp.ZEDIT_COMMAND_TYPE, _IF_FLAG: ContextHelp.ZEDIT_IF_FLAG,
+    _ZONE_NAME: ContextHelp.ZEDIT_ZONE_NAME, _ZONE_LIFE: ContextHelp.ZEDIT_ZONE_LIFE, _ZONE_BOT: ContextHelp.ZEDIT_ZONE_BOT,
+    _ZONE_TOP: ContextHelp.ZEDIT_ZONE_TOP, _ZONE_RESET: ContextHelp.ZEDIT_ZONE_RESET, _CONFIRM_SAVE: ContextHelp.ZEDIT_CONFIRM_SAVESTRING,
+    _GLOBAL_NAME: ContextHelp.ZEDIT_SARG1, _GLOBAL_VALUE: ContextHelp.ZEDIT_SARG2,
 }  # fmt: skip
 
 
@@ -498,7 +479,7 @@ class zone_editor(olc_session):
             zone.zone_flags = edit.zone_flags
             zone.min_level = edit.min_level
             zone.max_level = edit.max_level
-        add_to_save_list(g, zone.number, SL_ZON)
+        add_to_save_list(g, zone.number, SaveKind.ZON)
 
     def range_loses_something(self, g: GameWorld, d: descriptor_data, bot: int, top: int) -> bool:
         """Saving a zone only writes what's inside its range, so anything left outside would be gone for good after
@@ -612,7 +593,7 @@ class zone_editor(olc_session):
                         save_zone(g, self.zone)
                     else:
                         write_to_output(g, d, "Saving zone info in memory.\r\n")
-                    mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
+                    mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
                            ch.display_name(), self.room)  # fmt: skip
                 leave_olc(g, d)
         elif a == _MAIN_MENU:
@@ -722,10 +703,10 @@ class zone_editor(olc_session):
                 self.settings_changed = True
                 self.menu(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         if self.asking == _ARGUMENT:
             number = nn(self.kind).steps[self.step][0]
-            return {1: CONTEXT_ZEDIT_ARG1, 2: CONTEXT_ZEDIT_ARG2, 3: CONTEXT_ZEDIT_ARG3}.get(number)
+            return {1: ContextHelp.ZEDIT_ARG1, 2: ContextHelp.ZEDIT_ARG2, 3: ContextHelp.ZEDIT_ARG3}.get(number)
         return _CONTEXTS.get(self.asking)
 
 
@@ -738,7 +719,7 @@ def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnu
     save_zone(g, result)
     mudlog(
         g,
-        LOG_BRF,
+        LogLevel.BRIEF,
         max(AdminLevel.BUILDER, ch.invis_level),
         True,
         "OLC: {} creates new zone #{:d}",
@@ -758,6 +739,6 @@ def start_zone_editor(g: GameWorld, d: descriptor_data, editor: zone_editor, num
         return
     editor.setup(g)
     editor.menu(g, d)
-    begin_editing(g, d, CON_ZEDIT)
-    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.ZEDIT)
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

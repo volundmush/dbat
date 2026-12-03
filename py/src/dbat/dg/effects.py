@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import LOG_BRF, AffFlag, Apply, Direction, Position
+from dbat.consts import AffFlag, Apply, CastType, Direction, LogLevel, Position
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
@@ -53,7 +53,6 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
     exist for the spell unless the spell is set to spell_target.ignore; group spells are not permitted. (Code
     borrowed from do_cast().)"""
     from dbat.consts import (
-        CAST_SPELL,
         DG_CASTER_PROXY,
         DG_SPELL_LEVEL,
         MagRoutine,
@@ -136,10 +135,10 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         assert caster_room is not None
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
         caster.in_room = caster_room.number
-        call_magic(g, caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CAST_SPELL, arg)
+        call_magic(g, caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CastType.SPELL, arg)
         caster.extract()
     else:
-        call_magic(g, caster, tch, tobj, sinfo, caster.total_level(), CAST_SPELL, arg)
+        call_magic(g, caster, tch, tobj, sinfo, caster.total_level(), CastType.SPELL, arg)
 
 
 def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -237,7 +236,13 @@ def damage(g: GameWorld, vict: Character, dam: int) -> None:
     if vict.position == Position.DEAD:
         if not vict.is_npc():
             mudlog(
-                g, LOG_BRF, 0, True, "{} killed by script at {}", vict.display_name(), room_get_name(g, vict.in_room)
+                g,
+                LogLevel.BRIEF,
+                0,
+                True,
+                "{} killed by script at {}",
+                vict.display_name(),
+                room_get_name(g, vict.in_room),
             )
         die(g, vict, None)
 

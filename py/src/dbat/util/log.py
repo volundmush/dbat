@@ -7,7 +7,7 @@ import sys
 import time
 from typing import TYPE_CHECKING, TextIO
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, ConnectionState, LogLevel, PrefFlag
 from dbat.util.formatting import Formattable, str_format
 
 if TYPE_CHECKING:
@@ -42,9 +42,18 @@ def mud_log(text: str, *args: Formattable) -> None:
     _logfile.flush()
 
 
-def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Formattable) -> None:
+def log_level_of(pref: PrefFlag) -> LogLevel:
+    """How much of the log someone of those preferences sees."""
+    from dbat.consts import LogLevel, PrefFlag
+
+    if PrefFlag.LOG2 in pref:
+        return LogLevel.COMPLETE if PrefFlag.LOG1 in pref else LogLevel.NORMAL
+    return LogLevel.BRIEF if PrefFlag.LOG1 in pref else LogLevel.OFF
+
+
+def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str, *args: Formattable) -> None:
     """mud_log() if file, and the text to the immortals playing at level or above whose log setting takes type_."""
-    from dbat.consts import CON_PLAYING, PlayerFlag, PrefFlag
+    from dbat.consts import PlayerFlag
     from dbat.structs import GameWorld
 
     if args:
@@ -55,25 +64,24 @@ def mudlog(g: object, type_: int, level: int, file: bool, text: str, *args: Form
     level = max(level, AdminLevel.IMMORTAL)
     for _, i in g.descriptors.visit():
         ch = i.character
-        if i.connected != CON_PLAYING or ch is None or ch.player_specials is None:  # switch
+        if i.connected != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
         if ch.admlevel < level or PlayerFlag.WRITING in ps.player_flags:
             continue
-        if type_ > (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0):
+        if type_ > log_level_of(ps.pref):
             continue
         ch.send("@g[ {} ]\r\n@n", text)
 
 
 def log_death_trap(g: GameWorld, ch: Character) -> None:
     """A death trap hit, logged."""
-    from dbat.consts import LOG_BRF
     from dbat.entities.room_utils import room_get_name
     from dbat.vnum import raw_or_none
 
     mudlog(
         g,
-        LOG_BRF,
+        LogLevel.BRIEF,
         AdminLevel.IMMORTAL,
         True,
         "{} hit death trap #{:d} ({})",

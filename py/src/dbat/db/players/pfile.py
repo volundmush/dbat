@@ -14,8 +14,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_PLAYING,
-    LOG_NRM,
     MAX_AFFECT,
     NUM_CLASSES,
     NUM_COLOR,
@@ -73,12 +71,14 @@ from dbat.consts import (
     AuraColor,
     BonusTrait,
     Condition,
+    ConnectionState,
     DistinguishingFeature,
     EyeColor,
     FightPreference,
     HairColor,
     HairLength,
     HairStyle,
+    LogLevel,
     PindexFlag,
     PlayerFlag,
     Position,
@@ -771,7 +771,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     try:
         reader = text_reader.open(fname)
     except load_error:
-        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: Couldn't open player file {}", fname)
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: Couldn't open player file {}", fname)
         return -1
 
     # character initializations, necessary to keep some things straight
@@ -907,7 +907,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     try:
         read_pfile_tags(g, ch, reader)
     except load_error as e:
-        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: {}", e.text())
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: {}", e.text())
         return -1
 
     if not ch.time.created:
@@ -945,7 +945,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
             if not host or host == d.host:  # quirk: sets what is there
                 ch.host = d.host
         # We only update the time.played and time.logon if the character is playing.
-        if d.connected == CON_PLAYING:
+        if d.connected == ConnectionState.PLAYING:
             ch.time.played = ch.time.played + (game_now(g) - ch.time.logon)
             ch.time.logon = game_now(g)
 

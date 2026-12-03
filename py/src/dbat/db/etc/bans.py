@@ -7,17 +7,15 @@ from __future__ import annotations
 import os
 
 from dbat.consts import (
-    BAN_ALL,
     BAN_FILE,
-    BAN_NEW,
-    BAN_NOT,
     BANNED_SITE_LENGTH,
-    LOG_NRM,
     MAX_INPUT_LENGTH,
     MAX_INVALID_NAMES,
     MAX_NAME_LENGTH,
     XNAME_FILE,
     AdminLevel,
+    Ban,
+    LogLevel,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
@@ -32,7 +30,6 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
 
 __all__ = [
-    "BAN_TYPES",
     "Read_Invalid_List",
     "Valid_Name",
     "do_ban",
@@ -42,8 +39,6 @@ __all__ = [
     "load_banned",
     "save_ban_list",
 ]
-
-BAN_TYPES = ("no", "new", "select", "all", "ERROR")
 
 
 def load_banned(g: GameWorld) -> None:
@@ -67,9 +62,9 @@ def load_banned(g: GameWorld) -> None:
         if f.count != before + 4:
             break
         node = ban_list_element(site=site, name=name, date=date)
-        for i in range(BAN_NOT, BAN_ALL + 1):
-            if type_ == BAN_TYPES[i]:
-                node.type = i
+        for kind in Ban:
+            if type_ == kind.label:
+                node.type = kind
         node.next = g.ban_list
         g.ban_list = node
 
@@ -82,7 +77,7 @@ def save_ban_list(g: GameWorld) -> None:
         nodes.append(node)
         node = node.next
     for n in reversed(nodes):  # the list is newest first; the file, oldest
-        out.write(f"{BAN_TYPES[n.type]} {n.site} {n.date:d} {n.name}\n")
+        out.write(f"{n.type.label} {n.site} {n.date:d} {n.name}\n")
     out.commit()
 
 
@@ -102,11 +97,11 @@ def Read_Invalid_List(g: GameWorld) -> None:
         raise reader.fail("too many invalid names; change MAX_INVALID_NAMES in ban.hpp")
 
 
-def isbanned(g: GameWorld, hostname: str) -> int:
-    """The strongest ban on a site that is part of hostname, or 0."""
-    i = 0
+def isbanned(g: GameWorld, hostname: str) -> Ban:
+    """The strongest ban on a site that is part of hostname."""
+    i = Ban.NONE
     if not hostname:
-        return 0
+        return i
     host = hostname.lower()
     node = g.ban_list
     while node is not None:
@@ -131,7 +126,7 @@ def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
         while node is not None:
             # quirk: nine characters of the date, as a ten-byte copy of it held
             timestr = asctime_text(node.date)[:9] if node.date else "Unknown"
-            ch.send(_BAN_LIST_FORMAT, node.site, BAN_TYPES[node.type], timestr, node.name)
+            ch.send(_BAN_LIST_FORMAT, node.site, node.type.label, timestr, node.name)
             node = node.next
         return
 
@@ -154,14 +149,14 @@ def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     ban_node.site = until_nul(site)[:BANNED_SITE_LENGTH].lower()
     ban_node.name = until_nul(ch.display_name())[:MAX_NAME_LENGTH]
     ban_node.date = game_now(g)
-    for i in range(BAN_NEW, BAN_ALL + 1):
-        if str_eq_nocase(flag, BAN_TYPES[i]):
-            ban_node.type = i
+    for kind in Ban:
+        if str_eq_nocase(flag, kind.label):
+            ban_node.type = kind
     ban_node.next = g.ban_list
     g.ban_list = ban_node
 
-    mudlog(g, LOG_NRM, max(AdminLevel.GOD, ch.invis_level), True, "{} has banned {} for {} players.",
-           ch.display_name(), site, BAN_TYPES[ban_node.type])  # fmt: skip
+    mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} has banned {} for {} players.",
+           ch.display_name(), site, ban_node.type.label)  # fmt: skip
     ch.send("Site banned.\r\n")
     save_ban_list(g)
 
@@ -187,8 +182,8 @@ def do_unban(g: GameWorld, ch: Character, argument: str) -> None:
         if before is not None:
             before.next = ban_node.next
     ch.send("Site unbanned.\r\n")
-    mudlog(g, LOG_NRM, max(AdminLevel.GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
-           ch.display_name(), BAN_TYPES[ban_node.type], ban_node.site)  # fmt: skip
+    mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
+           ch.display_name(), ban_node.type.label, ban_node.site)  # fmt: skip
     save_ban_list(g)
 
 

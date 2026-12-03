@@ -11,10 +11,9 @@ from dataclasses import dataclass
 
 from dbat.commands.other.rp import log_custom
 from dbat.consts import (
-    CON_PLAYING,
-    CON_POBJ,
     VAL_WEAPON_DAMTYPE,
     AttackType,
+    ConnectionState,
     ExtraFlag,
     WearFlag,
 )
@@ -115,7 +114,7 @@ def _main_menu(g: GameWorld, d: descriptor_data) -> None:
 def _finish(d: descriptor_data) -> None:
     """The order's player is done with the menu"""
     d.pobj.asking = _step.none
-    d.connected = CON_PLAYING
+    d.connected = ConnectionState.PLAYING
 
 
 def _answer_text(g: GameWorld, d: descriptor_data, t: _order_text, line: str) -> None:
@@ -273,7 +272,7 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
         return
 
     write_to_output(g, d, "@wPurchase complete.@n\r\n")
-    d.connected = CON_PLAYING
+    d.connected = ConnectionState.PLAYING
     obj = nn(read_object(g, _CUSTOM_ARMOR if order.weapon == 0 else _CUSTOM_WEAPON))
     ch.inventory.add(obj)
     if order.weapon == 0 and order.type < len(_CUSTOM_WEAR) and (wear := _CUSTOM_WEAR[order.type]) is not None:
@@ -299,7 +298,7 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
 
 def start_custom_order(g: GameWorld, d: descriptor_data) -> None:
     """Starts the custom equipment menu, on a generic armour vest"""
-    d.connected = CON_POBJ
+    d.connected = ConnectionState.PLAYER_OBJECT
     d.pobj = pobj_order(what=_kind.custom, name="Generic Armor Vest", short_desc="@cGeneric @DArmor @WVest@n",
                         long_desc="@wA @cgeneric @Darmor @Wvest@w is lying here@n", type=1)  # fmt: skip
     _main_menu(g, d)
@@ -307,7 +306,7 @@ def start_custom_order(g: GameWorld, d: descriptor_data) -> None:
 
 def start_restring(g: GameWorld, d: descriptor_data, obj: Object) -> None:
     """Starts the restring menu for obj"""
-    d.connected = CON_POBJ
+    d.connected = ConnectionState.PLAYER_OBJECT
     d.pobj = pobj_order(what=_kind.restring, name=obj.name, short_desc=obj.short_description,
                         long_desc=obj.description, was=obj.short_description, type=1,
                         restrung_id=obj.id)  # fmt: skip

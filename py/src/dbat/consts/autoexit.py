@@ -1,12 +1,18 @@
-"""Generated from dbat/consts/autoexit.hpp by tools/gen_py_consts.py: don't edit."""
+"""How exits are shown."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["EXIT_COMPLETE", "EXIT_NA", "EXIT_NORMAL", "EXIT_OFF"]
+__all__ = [
+    "ExitDisplay",
+]
 
-EXIT_OFF: Final = 0
-EXIT_NORMAL: Final = 1
-EXIT_NA: Final = 2
-EXIT_COMPLETE: Final = 3
+
+class ExitDisplay(GameEnum):
+    """How exits are shown."""
+
+    OFF = 0, "off"
+    NORMAL = 1, "normal"
+    NA = 2, "n/a"
+    COMPLETE = 3, "complete"

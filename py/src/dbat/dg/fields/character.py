@@ -5,12 +5,12 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import (
-    MOB_TRIGGER,
     AffFlag,
     Condition,
     PlayerFlag,
     Position,
     PrefFlag,
+    ScriptType,
     Size,
 )
 from dbat.dg.diagnostics import script_log
@@ -186,7 +186,7 @@ def _global_char(q: FieldQuery, c: Character) -> str:
 
     if not c.is_npc() or c.script is None:
         return ""
-    return plain_value(q.g, q.go, c.script, None, MOB_TRIGGER, q.subfield)
+    return plain_value(q.g, q.go, c.script, None, ScriptType.MOB, q.subfield)
 
 
 def _carrying(q: FieldQuery, c: Character) -> bool:
@@ -196,7 +196,7 @@ def _carrying(q: FieldQuery, c: Character) -> bool:
 
 def _canbeseen(q: FieldQuery, c: Character) -> str:
     self_ = q.go if isinstance(q.go, Character) else None
-    return _yes_no(not (q.type == MOB_TRIGGER and self_ is not None and not self_.can_see(c)))
+    return _yes_no(not (q.type == ScriptType.MOB and self_ is not None and not self_.can_see(c)))
 
 
 def _next_in_room(q: FieldQuery, c: Character) -> str:

@@ -22,7 +22,8 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.consts import HCONTROL_FILE, MAX_GUESTS, HouseFlag
+from dbat.consts import HCONTROL_FILE, MAX_GUESTS, HouseFlag, HouseMode
+from dbat.game_enum import member_or
 from dbat.io.files import encode
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
@@ -132,7 +133,11 @@ house_fields = (
     ),
     _house_field("Exit", lambda h, f: _set(h, "exit_num", f, _long), lambda h, o, t: _write_number(o, t, h.exit_num)),
     _house_field("Built", lambda h, f: _set(h, "built_on", f, _long), lambda h, o, t: _write_number(o, t, h.built_on)),
-    _house_field("Mode", lambda h, f: _set(h, "mode", f, _long), lambda h, o, t: _write_number(o, t, h.mode)),
+    _house_field(
+        "Mode",
+        lambda h, f: _set(h, "mode", f, lambda n: member_or(HouseMode, n, HouseMode.PRIVATE, "a house")),
+        lambda h, o, t: _write_number(o, t, h.mode.id),
+    ),
     _house_field("Owner", lambda h, f: _set(h, "owner", f, _long), lambda h, o, t: _write_number(o, t, h.owner)),
     _house_field(
         "Paid", lambda h, f: _set(h, "last_payment", f, _long), lambda h, o, t: _write_number(o, t, h.last_payment)

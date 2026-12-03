@@ -10,11 +10,11 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, ConnectionState, LogLevel, ScriptType
 from dbat.net.output import write_to_output
 from dbat.structs import descriptor_data
 from dbat.util.formatting import Formattable, str_format
-from dbat.util.log import mud_log
+from dbat.util.log import log_level_of, mud_log
 
 if TYPE_CHECKING:
     from dbat.dg.program import Line
@@ -61,7 +61,6 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
 
 def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
-    from dbat.consts import WLD_TRIGGER
     from dbat.dg.triggers import owner_type
     from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx
@@ -79,7 +78,7 @@ def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
     ctx.owner_uid = go.uid
     room = go.script_room()
 
-    if ctx.owner_type == WLD_TRIGGER:
+    if ctx.owner_type == ScriptType.ROOM:
         ctx.room_vnum = ctx.owner_vnum
     elif room_of(g, room) is not None:
         assert room is not None
@@ -90,9 +89,6 @@ def at_line(g: GameWorld, ln: Line) -> None:
     """The line the run is at, for the context."""
     g.dg_ctx.line_number = ln.number
     g.dg_ctx.line = ln.body()
-
-
-_OWNER_TYPES = ("mob", "obj", "room")
 
 
 def context_text(g: GameWorld) -> str:
@@ -108,7 +104,7 @@ def context_text(g: GameWorld) -> str:
         ctx.trig_name,
         ctx.instance_id,
         where,
-        _OWNER_TYPES[ctx.owner_type] if 0 <= ctx.owner_type <= 2 else "?",
+        ctx.owner_type.label,
         ctx.owner_name,
         ctx.owner_vnum,
         ctx.owner_uid,
@@ -119,7 +115,7 @@ def context_text(g: GameWorld) -> str:
 
 def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
     """Logs an error caused by a script to the system log, and tells the builders who are listening."""
-    from dbat.consts import CON_PLAYING, LOG_NRM, PlayerFlag, PrefFlag
+    from dbat.consts import PlayerFlag
 
     if args:
         text = str_format(text, *args)
@@ -127,12 +123,12 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
     mud_log("SCRIPT ERR: {}{}", text, ctx)
     for _, i in g.descriptors.visit():
         ch = i.character
-        if i.connected != CON_PLAYING or ch is None or ch.player_specials is None:  # switch
+        if i.connected != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
         if ch.admlevel < AdminLevel.BUILDER or PlayerFlag.WRITING in ps.player_flags:
             continue
-        if (1 if PrefFlag.LOG1 in ps.pref else 0) + (2 if PrefFlag.LOG2 in ps.pref else 0) < LOG_NRM:
+        if log_level_of(ps.pref) < LogLevel.NORMAL:
             continue
         ch.send("@g[ {}{} ]\r\n@n", text, ctx)
 

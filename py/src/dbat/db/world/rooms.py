@@ -19,7 +19,7 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import SL_WLD, STRING_TERMINATOR, WLD_PREFIX, Direction, ExitFlag, Sector
+from dbat.consts import STRING_TERMINATOR, WLD_PREFIX, Direction, ExitFlag, SaveKind, Sector
 from dbat.db.world.boot import read_records
 from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.dg.triggers import read_trigger_line
@@ -216,8 +216,8 @@ def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
     if not out.commit():
         mud_log("SYSERR: save_rooms: can't write {}", out.path)
         return False
-    if in_save_list(g, zone_num.number, SL_WLD):
-        remove_from_save_list(g, zone_num.number, SL_WLD)
+    if in_save_list(g, zone_num.number, SaveKind.WLD):
+        remove_from_save_list(g, zone_num.number, SaveKind.WLD)
         create_world_index(g, zone_num.number, "wld")
         mud_log("GenOLC: save_rooms: Saving rooms '{}'", out.path)
     return True

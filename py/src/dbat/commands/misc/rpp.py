@@ -10,8 +10,8 @@ from dataclasses import dataclass
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
-    CON_PLAYING,
     Apply,
+    ConnectionState,
     ExtraFlag,
     FightPreference,
     Position,
@@ -305,7 +305,7 @@ class CmdArena(Command):
             found = False
             ch.send("@D---@CFighters in the arena@D---@n\r\n")
             for d in g.each_connection():
-                if d.connected != CON_PLAYING or d.character is None or not d.character.in_arena():
+                if d.connected != ConnectionState.PLAYING or d.character is None or not d.character.in_arena():
                     continue
                 act(
                     g,
@@ -326,7 +326,7 @@ class CmdArena(Command):
             ch.send("That is not a valid fighter number\r\n")
             return
         fighting = any(
-            d.connected == CON_PLAYING
+            d.connected == ConnectionState.PLAYING
             and d.character is not None
             and d.character.idnum == num
             and d.character.in_arena()

@@ -21,6 +21,7 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dbat.consts import ConnectionState
 from dbat.harness import th
 from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
 from dbat.harness.scene_run import Frame, run_setup
@@ -155,7 +156,7 @@ class _journey_run:
         is_open = th.th_send(self.g, d, self.c.peer, typed)
         self.print(f"> {line}\n" + (self.received() if is_open else "(closed)\n"))
         if is_open and self.still_connected():
-            self.print(f"\n[state {d.connected:d}]\n")
+            self.print(f"\n[state {d.connected.id:d}]\n")
 
     def answer_for(self, gr: login_grid, j: journey, state: int, used: list[int]) -> str:
         """The next answer for this state: the journey's own in turn, then the defaults in turn, then "1"."""
@@ -170,7 +171,6 @@ class _journey_run:
 
     def drive(self, gr: login_grid, j: journey) -> None:
         """Answers by state, until in the game, gone, or the same answer has gone round too long."""
-        from dbat.consts import CON_PLAYING
 
         used = [0] * 256
         last = -1
@@ -178,8 +178,8 @@ class _journey_run:
         for _ in range(200):
             if self.c.d is None or not self.still_connected():
                 return
-            state = self.c.d.connected
-            if state == CON_PLAYING:
+            state = self.c.d.connected.id
+            if state == ConnectionState.PLAYING.id:
                 return
             repeats = repeats + 1 if state == last else 0
             last = state
@@ -203,7 +203,7 @@ class _journey_run:
         got = self.received() if is_open else "(closed)\n"
         self.print(f"> {label}\n" + (self.summary(got) if summarized and is_open else got))
         if is_open and self.still_connected():
-            self.print(f"\n[state {d.connected:d}]\n")
+            self.print(f"\n[state {d.connected.id:d}]\n")
 
     def network_line(self, line: str) -> bool:
         """The network journeys' own doings; False if line isn't one."""

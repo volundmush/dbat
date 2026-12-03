@@ -14,13 +14,13 @@ from typing import TYPE_CHECKING
 
 from dbat.commands.base import Match, cmd_is
 from dbat.consts import (
-    CON_PLAYING,
-    LOG_NRM,
     AdminFlag,
     AdminLevel,
     AffFlag,
+    ConnectionState,
     ExtraFlag,
     FindFlag,
+    LogLevel,
     PlayerFlag,
     PrefFlag,
     RoomFlag,
@@ -120,7 +120,7 @@ def dump(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
 def num_players_in_room(g: GameWorld, room: room_vnum | None) -> int:
     num_players = 0
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         if i.character is None:
             continue
@@ -205,7 +205,7 @@ def _plural(n: int) -> str:
 def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
     """text to everyone else playing who wears a scouter."""
     for d in g.each_connection():
-        if d.connected != CON_PLAYING or nn(d.character).is_npc():
+        if d.connected != ConnectionState.PLAYING or nn(d.character).is_npc():
             continue
         if d.character is ch:
             continue
@@ -269,7 +269,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
             auc_save(g)
 
             for d in g.each_connection():
-                if d.connected != CON_PLAYING or nn(d.character).is_npc():
+                if d.connected != ConnectionState.PLAYING or nn(d.character).is_npc():
                     continue
                 other = nn(d.character)
                 if other is ch:
@@ -621,7 +621,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
             vict.bank_gold = vict.bank_gold + amount
             ch.bank_gold = ch.bank_gold - fee
             vict.pfilepos = player_i
-            mudlog(g, LOG_NRM, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
+            mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
                    "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
                    vict.display_name())  # fmt: skip
             save_char(g, vict)

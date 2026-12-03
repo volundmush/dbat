@@ -4,7 +4,7 @@ who sense a power, and scouters picking one up."""
 from __future__ import annotations
 
 from dbat.commands.informative.rp import readIntro
-from dbat.consts import CON_PLAYING, ExtraFlag, PlayerFlag, RoomFlag, WearSlot
+from dbat.consts import ConnectionState, ExtraFlag, PlayerFlag, RoomFlag, WearSlot
 from dbat.entities import Character, Object, Zone
 from dbat.entities.character_utils import (
     planet_check,
@@ -36,7 +36,7 @@ def fly_zone(g: GameWorld, zone: Zone, messg: str, ch: Character) -> None:
     for i in g.each_connection():
         tch = i.character
         if (
-            not i.connected
+            i.connected is ConnectionState.PLAYING
             and tch is not None
             and tch.is_awake()
             and tch.is_outside()
@@ -99,7 +99,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
         return
 
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
         obj = tch.equipment[WearSlot.EYE]
@@ -202,7 +202,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
         return
 
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
         obj = tch.equipment[WearSlot.EYE]
@@ -282,7 +282,7 @@ def send_to_worlds(g: GameWorld, ch: Character) -> None:
         return
 
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         who = nn(i.character)
         for planet in _QUAKE_PLANETS:

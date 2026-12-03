@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dbat.consts import CON_PLAYING, LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, PrefFlag
+from dbat.consts import LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, ConnectionState, PrefFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.io.files import encode
@@ -104,12 +104,17 @@ def process_output(g: GameWorld, t: descriptor_data) -> int:
 
     # add the extra CRLF if the person isn't in compact mode
     ch = t.character
-    if t.connected == CON_PLAYING and ch is not None and not ch.is_npc() and not has_flag(ch, PrefFlag.COMPACT):
+    if (
+        t.connected == ConnectionState.PLAYING
+        and ch is not None
+        and not ch.is_npc()
+        and not has_flag(ch, PrefFlag.COMPACT)
+    ):
         packet += "\r\n"
 
     # add a prompt
     packet += make_prompt(g, t)
-    if t.connected == CON_PLAYING:
+    if t.connected == ConnectionState.PLAYING:
         assert ch is not None
         choices = ch.player_specials.color_choices if ch.player_specials is not None else []
         packet = colourize(g, packet, _color_on(g, ch), choices, MAX_SOCK_BUF).text

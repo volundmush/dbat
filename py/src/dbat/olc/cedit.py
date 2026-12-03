@@ -14,17 +14,17 @@ from dataclasses import dataclass
 from enum import Enum, auto
 
 from dbat.consts import (
-    CON_CEDIT,
-    LOG_BRF,
-    LOG_CMP,
     MAX_INPUT_LENGTH,
-    NUM_CREATION_METHODS,
-    SL_CFG,
     AdminLevel,
-    creation_methods,
+    ConnectionState,
+    CreationMethod,
+    LogLevel,
+    SaveKind,
+    StringAdd,
 )
 from dbat.entities import Zone
 from dbat.entities.room_utils import room_of
+from dbat.game_enum import member_or
 from dbat.io.reader import c_atol, c_atoll, c_strtod, strtof_prefix, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.output import write_to_output
@@ -87,10 +87,14 @@ class cedit_option:
     def get(self, c: config_data) -> object:
         """The option's value in c."""
         holder, name = self._holder(c)
-        return getattr(holder, name)
+        v = getattr(holder, name)
+        return v.id if isinstance(v, CreationMethod) else v
 
     def set(self, c: config_data, value: object) -> None:
         holder, name = self._holder(c)
+        if self.type == CT_METHOD:
+            assert isinstance(value, int)
+            value = member_or(CreationMethod, value, CreationMethod.METHOD_1, "the game's configuration")
         setattr(holder, name, value)
 
     def _holder(self, c: config_data) -> tuple[object, str]:
@@ -844,7 +848,7 @@ CEDIT_OPTIONS: tuple[cedit_option, ...] = (
         field="creation.method",
         range=True,
         min=0,
-        max=NUM_CREATION_METHODS - 1,
+        max=len(CreationMethod) - 1,
         menu="N",
         choice="A",
         label="Character Creation Method ",
@@ -937,8 +941,8 @@ def save_config(g: GameWorld, zone: Zone | None = None) -> bool:
 
     if not out.commit():
         return False  # still listed as unsaved
-    if in_save_list(g, None, SL_CFG):
-        remove_from_save_list(g, None, SL_CFG)
+    if in_save_list(g, None, SaveKind.CFG):
+        remove_from_save_list(g, None, SaveKind.CFG)
     return True
 
 
@@ -1002,14 +1006,14 @@ class config_editor(olc_session):
         self.submenu = ""  # the submenu shown or last shown, by its main menu key
         self.option: cedit_option | None = None  # the option being asked for
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _OPTION:
             self.show_submenu(g, d, nn(self.option).menu)
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         mudlog(
             g,
-            LOG_BRF,
+            LogLevel.BRIEF,
             AdminLevel.IMMORTAL,
             True,
             "OLC: {} stops editing the game configuration",
@@ -1025,7 +1029,7 @@ class config_editor(olc_session):
         assign(g.config_info, self.config)
         if reassign:  # if we changed the dts to/from dumps, reassign - Welcor
             _reassign_rooms(g)
-        add_to_save_list(g, None, SL_CFG)
+        add_to_save_list(g, None, SaveKind.CFG)
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         clear_screen(g, d)
@@ -1050,9 +1054,7 @@ class config_editor(olc_session):
             value = str_format("{:d}", o.room_number(c))
         elif o.type == CT_METHOD:
             assert isinstance(v, int)
-            value = str_format(
-                "{:d} \r\n   {}", v, creation_methods[v] if 0 <= v < NUM_CREATION_METHODS else "<invalid>"
-            )
+            value = str_format("{:d} \r\n   {}", v, CreationMethod.label_of(v))
         elif o.type == CT_FLOAT:
             value = str_format("{:.2f}", v)  # type: ignore[arg-type]
         else:
@@ -1086,8 +1088,8 @@ class config_editor(olc_session):
         self.option = o
         if o.type == CT_METHOD:
             clear_screen(g, d)
-            for m in range(NUM_CREATION_METHODS):
-                write_to_output(g, d, str_format("@W{:d}@B) @C{}@n\r\n", m, creation_methods[m]))
+            for m in CreationMethod:
+                write_to_output(g, d, str_format("@W{:d}@B) @C{}@n\r\n", m.id, m.label))
             write_to_output(g, d, "Choose character creation type: ")
         elif o.type == CT_TEXT:
             holder, name = o._holder(self.config)  # pyright: ignore[reportPrivateUsage]
@@ -1177,7 +1179,7 @@ class config_editor(olc_session):
         self.install(g)
         mudlog(
             g,
-            LOG_CMP,
+            LogLevel.COMPLETE,
             max(AdminLevel.BUILDER, ch.invis_level),
             True,
             "OLC: {} modifies the game configuration.",
@@ -1215,5 +1217,12 @@ def start_config_editor(g: GameWorld, d: descriptor_data) -> None:
     editor = config_editor(g.config_info)
     open_session(g, d, editor, "")
     editor.menu(g, d)
-    begin_editing(g, d, CON_CEDIT)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing the game configuration.", ch.display_name())
+    begin_editing(g, d, ConnectionState.CEDIT)
+    mudlog(
+        g,
+        LogLevel.BRIEF,
+        AdminLevel.IMMORTAL,
+        True,
+        "OLC: {} starts editing the game configuration.",
+        ch.display_name(),
+    )

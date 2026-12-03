@@ -10,6 +10,7 @@ from dbat.consts import (
     AdminLevel,
     Direction,
     ExitFlag,
+    ObjectDisplay,
     Position,
     Sector,
     act_to,
@@ -280,7 +281,6 @@ def gen_map(g: GameWorld, ch: Character, num: int) -> None:
 def _scan_room(g: GameWorld, ch: Character, room: room_vnum | None, far: str, direction: str) -> None:
     """What ch sees of a room scanned: its name, what's in it, and its lava."""
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
-    from dbat.consts import SHOW_OBJ_LONG
     from dbat.entities.room_utils import room_get_name
     from dbat.registry import id_list
     from dbat.util.screen import C_NRM, CCCYN, CCNRM
@@ -290,7 +290,7 @@ def _scan_room(g: GameWorld, ch: Character, room: room_vnum | None, far: str, di
     ch.send("          {}{}{}: {} {}\n\r", CCCYN(g, ch, C_NRM), far, direction, name, CCNRM(g, ch, C_NRM))
     ch.send("@W          -----------------          @n\r\n")
     r = room_of(g, room)
-    list_obj_to_char(g, r.contents if r is not None else id_list(), ch, SHOW_OBJ_LONG, False)
+    list_obj_to_char(g, r.contents if r is not None else id_list(), ch, ObjectDisplay.LONG, False)
     list_char_to_char(g, r.people if r is not None else id_list(), ch)
     geffect = r.geffect if r is not None else 0
     if 1 <= geffect <= 5:

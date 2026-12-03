@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    CON_PLAYING,
     AdminLevel,
+    ConnectionState,
     Position,
 )
 from dbat.olc.genolc import do_show_save_list
@@ -55,7 +55,7 @@ class OasisCommand(Command):
         # Prevent forcing people in OLC to edit other stuff: 'force' hands the line to the command interpreter whatever
         # the victim's state, and someone in OLC has their input go to nanny() instead. -- Welcor 09/03 (thanks to Mark
         # Garringer for the bug report)
-        if self.ch.desc.connected != CON_PLAYING:
+        if self.ch.desc.connected != ConnectionState.PLAYING:
             return
         self.edit()
 

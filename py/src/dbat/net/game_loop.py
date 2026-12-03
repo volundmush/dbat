@@ -9,7 +9,6 @@ from dataclasses import dataclass
 
 from dbat.consts import (
     ALIAS_SIMPLE,
-    CON_PLAYING,
     MAX_INPUT_LENGTH,
     PASSES_PER_SEC,
     PULSE_1SEC,
@@ -17,6 +16,7 @@ from dbat.consts import (
     PULSE_AUCTION,
     PULSE_DG_SCRIPT,
     SECS_PER_MUD_HOUR,
+    ConnectionState,
     act_to,
 )
 from dbat.db.players.aliases import find_alias, perform_complex_alias
@@ -95,7 +95,7 @@ def game_process_commands(g: GameWorld) -> None:
         if ch is not None:
             # Reset the idle timer & pull char back from void if necessary
             ch.timer = 0
-            if d.connected == CON_PLAYING and ch.was_in_room is not None:
+            if d.connected == ConnectionState.PLAYING and ch.was_in_room is not None:
                 if ch.in_room is not None:
                     ch.leave()
                 char_to_room(g, ch, ch.was_in_room)
@@ -107,7 +107,7 @@ def game_process_commands(g: GameWorld) -> None:
         if d.str is not None:  # Writing boards, mail, etc.
             string_add(g, d, comm)
             continue
-        if d.connected != CON_PLAYING:  # In menus, etc.
+        if d.connected != ConnectionState.PLAYING:  # In menus, etc.
             nanny(g, d, comm)
             continue
         if aliased:  # To prevent recursive aliases.
@@ -124,7 +124,6 @@ def game_process_commands(g: GameWorld) -> None:
 
 def game_finish_descriptors(g: GameWorld) -> None:
     """Marks the end of a pass over the input: prompts anyone left without output, closes anyone who is leaving."""
-    from dbat.consts import CON_CLOSE, CON_DISCONNECT
     from dbat.net.output import write_to_output
 
     # Print prompts for other descriptors who had no other output
@@ -134,7 +133,7 @@ def game_finish_descriptors(g: GameWorld) -> None:
             d.has_prompt = True
     # Kick out folks in the CON_CLOSE or CON_DISCONNECT state
     for d in g.each_connection():
-        if d.connected in (CON_CLOSE, CON_DISCONNECT):
+        if d.connected in (ConnectionState.CLOSE, ConnectionState.DISCONNECT):
             close_socket(g, d)
 
 

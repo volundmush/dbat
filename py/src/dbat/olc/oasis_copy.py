@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import copy
 
-from dbat.consts import SL_WLD, AdminLevel, Direction, PrefFlag
+from dbat.consts import AdminLevel, Direction, PrefFlag, SaveKind
 from dbat.entities import Character, Room, Zone
 from dbat.entities.character_utils import (
     send_to_imm,
@@ -126,7 +126,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
     if rvnum is None:
         if room_get_dir_option(g, here, dir_) is not None:
             room_set_dir_option(g, here, dir_, None)
-            add_to_save_list(g, nn(room_get_zone(g, here)).number, SL_WLD)
+            add_to_save_list(g, nn(room_get_zone(g, here)).number, SaveKind.WLD)
             ch.send("You remove the exit to the {}.\r\n", dir_.label)
             return
         ch.send("There is no exit to the {}.\r\nNo exit removed.\r\n", dir_.label)
@@ -163,7 +163,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
     exit_.general_description = ""
     exit_.keyword = ""
     exit_.to_room = rrnum
-    add_to_save_list(g, nn(room_get_zone(g, here)).number, SL_WLD)
+    add_to_save_list(g, nn(room_get_zone(g, here)).number, SaveKind.WLD)
     save_rooms(g, room_get_zone(g, rrnum))
     ch.send("You make an exit {} to room {:d} ({}).\r\n", dir_.label, raw_or_none(rvnum), room_get_name(g, rrnum))  # fmt: skip
 
@@ -176,7 +176,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
         back.general_description = ""
         back.keyword = ""
         back.to_room = ch.in_room
-        add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SL_WLD)
+        add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
         save_rooms(g, room_get_zone(g, rrnum))
 
 
@@ -232,6 +232,6 @@ def do_rcopy(g: GameWorld, ch: Character, argument: str) -> None:
     target.room_flags = base.room_flags
     send_to_imm(g, str_format("Log: {} has copied room [{:d}] to room [{:d}].", ch.display_name(), tvnum,
                               raw_or_none(rvnum)))  # fmt: skip
-    add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SL_WLD)
+    add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
     save_rooms(g, room_get_zone(g, rrnum))
     ch.send("Room [{:d}] copied to room [{:d}].\r\n", tvnum, raw_or_none(rvnum))

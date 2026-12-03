@@ -22,16 +22,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    LOG_BRF,
     MIN_LANGUAGES,
     MOB_PREFIX,
     SKILL_LANG_COMMON,
-    SL_MOB,
     AdminLevel,
     AffFlag,
     Apply,
+    LogLevel,
     MobFlag,
     Position,
+    SaveKind,
     Sex,
     Size,
 )
@@ -329,7 +329,7 @@ def check_mobile_strings(g: GameWorld, mob: MobTemplate) -> None:
         ("short_descr", "short description"),
     ):
         if not getattr(mob, field):
-            mudlog(g, LOG_BRF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what)
+            mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what)
             setattr(mob, field, "An undefined string.")
 
 
@@ -372,10 +372,10 @@ def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
             _write_mob(g, out, vnum, mob)
     out.write("$\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
         return False
-    if in_save_list(g, zone.number, SL_MOB):
-        remove_from_save_list(g, zone.number, SL_MOB)
+    if in_save_list(g, zone.number, SaveKind.MOB):
+        remove_from_save_list(g, zone.number, SaveKind.MOB)
         create_world_index(g, zone.number, "mob")
         mud_log("GenOLC: save_mobiles: Saving mobiles '{}'", out.path)
     return True

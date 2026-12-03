@@ -6,14 +6,6 @@ the star's phases, gardens and the weather), and the moon's and the star's effec
 from __future__ import annotations
 
 from dbat.consts import (
-    SKY_CLOUDLESS,
-    SKY_CLOUDY,
-    SKY_LIGHTNING,
-    SKY_RAINING,
-    SUN_DARK,
-    SUN_LIGHT,
-    SUN_RISE,
-    SUN_SET,
     VAL_GROWTH,
     VAL_MATGOAL,
     VAL_MATURITY,
@@ -23,6 +15,8 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     RoomFlag,
+    Sky,
+    Sun,
     act_to,
 )
 from dbat.db.players.pfile import save_char
@@ -175,17 +169,17 @@ def _another_hour(g: GameWorld, mode: bool) -> None:
             if _moon_date(g) or t.day == 22:
                 send_to_moon(g, "The full moon disappears.\r\n")
         elif t.hours == 5:
-            g.weather_info.sunlight = SUN_RISE
+            g.weather_info.sunlight = Sun.RISE
             send_to_outdoor(g, "The sun rises in the east.\r\n")
             star_phase(g, None, 1 if t.day <= 14 else 2 if t.day <= 21 else 0)
         elif t.hours == 6:
-            g.weather_info.sunlight = SUN_LIGHT
+            g.weather_info.sunlight = Sun.LIGHT
             send_to_outdoor(g, "The day has begun.\r\n")
         elif t.hours == 19:
-            g.weather_info.sunlight = SUN_SET
+            g.weather_info.sunlight = Sun.SET
             send_to_outdoor(g, "The sun slowly disappears in the west.\r\n")
         elif t.hours == 20:
-            g.weather_info.sunlight = SUN_DARK
+            g.weather_info.sunlight = Sun.DARK
             send_to_outdoor(g, "The night has begun.\r\n")
         elif t.hours == 21 and _moon_date(g):
             send_to_moon(g, "The full moon has risen.\r\n")
@@ -225,9 +219,9 @@ def _oozaru_drop(g: GameWorld) -> None:
 
 
 # How the sky changes, by its number in weather_change(): (what's said, the sky after)
-_SKY_CHANGES = {1: ("The sky starts to get cloudy.\r\n", SKY_CLOUDY), 2: ("It starts to rain.\r\n", SKY_RAINING),
-                3: ("The clouds disappear.\r\n", SKY_CLOUDLESS), 4: ("Lightning starts to show in the sky.\r\n", SKY_LIGHTNING),
-                5: ("The rain stops.\r\n", SKY_CLOUDY), 6: ("The lightning stops.\r\n", SKY_RAINING)}  # fmt: skip
+_SKY_CHANGES = {1: ("The sky starts to get cloudy.\r\n", Sky.CLOUDY), 2: ("It starts to rain.\r\n", Sky.RAINING),
+                3: ("The clouds disappear.\r\n", Sky.CLOUDLESS), 4: ("Lightning starts to show in the sky.\r\n", Sky.LIGHTNING),
+                5: ("The rain stops.\r\n", Sky.CLOUDY), 6: ("The lightning stops.\r\n", Sky.RAINING)}  # fmt: skip
 
 
 def _weather_change(g: GameWorld) -> None:
@@ -240,26 +234,26 @@ def _weather_change(g: GameWorld) -> None:
     w.pressure = max(min(w.pressure, 1040), 960)
 
     change = 0
-    if w.sky == SKY_CLOUDLESS:
+    if w.sky == Sky.CLOUDLESS:
         if w.pressure < 990 or (w.pressure < 1010 and dice(g, 1, 4) == 1):
             change = 1
-    elif w.sky == SKY_CLOUDY:
+    elif w.sky == Sky.CLOUDY:
         if w.pressure < 970:
             change = 2
         elif w.pressure < 990:
             change = 2 if dice(g, 1, 4) == 1 else 0
         elif w.pressure > 1030 and dice(g, 1, 4) == 1:
             change = 3
-    elif w.sky == SKY_RAINING:
+    elif w.sky == Sky.RAINING:
         if w.pressure < 970:
             change = 4 if dice(g, 1, 4) == 1 else 0
         elif w.pressure > 1030 or (w.pressure > 1010 and dice(g, 1, 4) == 1):
             change = 5
-    elif w.sky == SKY_LIGHTNING:
+    elif w.sky == Sky.LIGHTNING:
         if w.pressure > 1010 or (w.pressure > 990 and dice(g, 1, 4) == 1):
             change = 6
     else:
-        w.sky = SKY_CLOUDLESS
+        w.sky = Sky.CLOUDLESS
 
     if change:
         text, sky = _SKY_CHANGES[change]

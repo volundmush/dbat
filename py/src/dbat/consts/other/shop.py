@@ -1,13 +1,13 @@
-"""Generated from dbat/shop.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/shop.hpp by tools/gen_py_consts.py, and maintained by hand since: the families are
+dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
 
 from __future__ import annotations
 
 from typing import Final
 
+from dbat.game_enum import GameEnum, OrderedEnum
+
 __all__ = [
-    "LIST_PRODUCE",
-    "LIST_ROOM",
-    "LIST_TRADE",
     "MAX_OPER",
     "MAX_OUTSIDE_BANK",
     "MAX_SHOP_OBJ",
@@ -23,36 +23,15 @@ __all__ = [
     "MSG_NO_SELL_RACE",
     "MSG_NO_STEAL_HERE",
     "MSG_NO_USED_WANDSTAFF",
-    "NUM_SHOP_MSGS",
     "NUM_TRADER_NAMES",
-    "OBJECT_DEAD",
-    "OBJECT_NOTOK",
-    "OBJECT_NOVAL",
-    "OBJECT_OK",
-    "OPER_AND",
-    "OPER_CLOSE_PAREN",
-    "OPER_NOT",
-    "OPER_OPEN_PAREN",
-    "OPER_OR",
-    "SHOP_MSG_BUY",
-    "SHOP_MSG_NOBUY",
-    "SHOP_MSG_NOCASH1",
-    "SHOP_MSG_NOCASH2",
-    "SHOP_MSG_NOITEM1",
-    "SHOP_MSG_NOITEM2",
-    "SHOP_MSG_SELL",
     "VERSION3_TAG",
+    "ShopList",
+    "ShopMessage",
+    "ShopOperator",
+    "TradeVerdict",
     "shop_default_msgs",
 ]
 
-NUM_SHOP_MSGS: Final = 7
-SHOP_MSG_BUY: Final = 5
-SHOP_MSG_NOBUY: Final = 2
-SHOP_MSG_NOCASH1: Final = 3
-SHOP_MSG_NOCASH2: Final = 4
-SHOP_MSG_NOITEM1: Final = 0
-SHOP_MSG_NOITEM2: Final = 1
-SHOP_MSG_SELL: Final = 6
 shop_default_msgs: Final = (
     "%s Sorry, I don't stock that item.",
     "%s You don't seem to have that.",
@@ -64,18 +43,6 @@ shop_default_msgs: Final = (
 )
 VERSION3_TAG: Final = "v3.0"
 MAX_SHOP_OBJ: Final = 100
-OBJECT_DEAD: Final = 0
-OBJECT_NOTOK: Final = 1
-OBJECT_OK: Final = 2
-OBJECT_NOVAL: Final = 3
-LIST_PRODUCE: Final = 0
-LIST_TRADE: Final = 1
-LIST_ROOM: Final = 2
-OPER_OPEN_PAREN: Final = 0
-OPER_CLOSE_PAREN: Final = 1
-OPER_OR: Final = 2
-OPER_AND: Final = 3
-OPER_NOT: Final = 4
 MAX_OPER: Final = 4
 MIN_OUTSIDE_BANK: Final = 5000
 MAX_OUTSIDE_BANK: Final = 15000
@@ -91,3 +58,42 @@ MSG_NO_USED_WANDSTAFF: Final = "I don't buy used up wands or staves!"
 MSG_CANT_KILL_KEEPER: Final = "Get out of here before I call the guards!"
 MSG_NO_BUY_BROKEN: Final = "Sorry, but I don't deal in broken items."
 NUM_TRADER_NAMES: Final = 77
+
+
+class ShopMessage(GameEnum):
+    """What a shopkeeper says."""
+
+    NOITEM1 = 0, "noitem1"
+    NOITEM2 = 1, "noitem2"
+    NOBUY = 2, "nobuy"
+    NOCASH1 = 3, "nocash1"
+    NOCASH2 = 4, "nocash2"
+    BUY = 5, "buy"
+    SELL = 6, "sell"
+
+
+class ShopList(GameEnum):
+    """A list in a shop's file."""
+
+    PRODUCE = 0, "produce"
+    TRADE = 1, "trade"
+    ROOM = 2, "room"
+
+
+class TradeVerdict(GameEnum):
+    """Whether a shop buys a thing."""
+
+    DEAD = 0, "dead"
+    NOTOK = 1, "notok"
+    OK = 2, "ok"
+    NOVAL = 3, "noval"
+
+
+class ShopOperator(OrderedEnum):
+    """An operator of a shop's keyword expressions, in order of precedence."""
+
+    OPEN_PAREN = 0, "open paren"
+    CLOSE_PAREN = 1, "close paren"
+    OR = 2, "or"
+    AND = 3, "and"
+    NOT = 4, "not"

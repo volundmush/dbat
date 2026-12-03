@@ -13,21 +13,16 @@ from dataclasses import dataclass
 
 from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
-    CON_PLAYING,
     LOC_INVENTORY,
-    LOG_BRF,
-    LOG_NRM,
     NEW_OBJ_FILES,
-    RENT_CRASH,
-    RENT_CRYO,
-    RENT_FORCED,
-    RENT_RENTED,
-    RENT_TIMEDOUT,
     SECS_PER_REAL_DAY,
     AdminLevel,
+    ConnectionState,
     ExtraFlag,
     ItemType,
+    LogLevel,
     PlayerFlag,
+    Rent,
     WearFlag,
     WearSlot,
 )
@@ -68,7 +63,7 @@ __all__ = [
 class rent_header:
     """A rent file's first line: "<rent code> <when> <cost> <gold> <bank> <items>", 0 for any it doesn't have."""
 
-    rentcode: int = 0
+    rentcode: Rent | None = Rent.UNDEFINED  # None: a code there isn't
     netcost: int = 0
     gold: int = 0
     account: int = 0
@@ -76,11 +71,12 @@ class rent_header:
     timed: int = 0
 
 
-def read_rent_header(line: str, rentcode: int) -> rent_header:
+def read_rent_header(line: str, rentcode: Rent | None) -> rent_header:
     h = rent_header(rentcode=rentcode)
     f = fields(line)
-    h.rentcode = f.number(h.rentcode)
+    code = f.number(-1)
     if f.count == 1:
+        h.rentcode = Rent.by_id(code)
         h.timed = f.number64(h.timed)
     if f.count == 2:
         h.netcost = f.number(h.netcost)
@@ -107,7 +103,7 @@ def open_rent_file(name: str, doing: str, number: int) -> tuple[text_reader | No
         return None, path
 
 
-def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: int, cost: int, save_type: str) -> bool:
+def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: Rent, cost: int, save_type: str) -> bool:
     path = player_path(NEW_OBJ_FILES, ch.display_name())
     if path is None:
         mud_log("SYSERR: {}:{:d}: get_filename failed for {} of {}", "objsave.cpp", 0, save_type, ch.display_name())
@@ -117,7 +113,7 @@ def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: int, cost: int,
     out = text_writer(path, True)
     out.print(
         "{:d} {:d} {:d} {:d} {:d} {:d}\r\n",
-        rentcode,
+        rentcode.id,
         game_now(g),
         cost,
         ch.gold,
@@ -200,7 +196,7 @@ def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
             else:  # Oops, saved a player with double equipment?
                 mudlog(
                     g,
-                    LOG_BRF,
+                    LogLevel.BRIEF,
                     AdminLevel.IMMORTAL,
                     True,
                     "SYSERR: autoeq: '{}' already equipped in position {:d}.",
@@ -231,7 +227,7 @@ def Crash_delete_crashfile(ch: Character) -> bool:
         return False
     in_ = line_cursor(file)
     in_.next()
-    if read_rent_header(in_.line, 0).rentcode == RENT_CRASH:
+    if read_rent_header(in_.line, Rent.UNDEFINED).rentcode == Rent.CRASH:
         Crash_delete_file(ch.display_name())
     return True
 
@@ -242,19 +238,19 @@ def Crash_clean_file(g: GameWorld, name: str) -> bool:
         return False
     in_ = line_cursor(file)
     in_.next()
-    h = read_rent_header(in_.line, 0)
+    h = read_rent_header(in_.line, Rent.UNDEFINED)
 
     csd = g.config_info.csd
-    if h.rentcode in (RENT_CRASH, RENT_FORCED, RENT_TIMEDOUT):
+    if h.rentcode in (Rent.CRASH, Rent.FORCED, Rent.TIMED_OUT):
         if h.timed < game_now(g) - (csd.crash_file_timeout * SECS_PER_REAL_DAY):
             Crash_delete_file(name)
             filetype = (
-                "crash" if h.rentcode == RENT_CRASH else "forced rent" if h.rentcode == RENT_FORCED else "idlesave"
+                "crash" if h.rentcode == Rent.CRASH else "forced rent" if h.rentcode == Rent.FORCED else "idlesave"
             )
             mud_log("    Deleting {}'s {} file.", name, filetype)
             return True
         # Must retrieve rented items w/in 30 days
-    elif h.rentcode == RENT_RENTED and h.timed < game_now(g) - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
+    elif h.rentcode == Rent.RENTED and h.timed < game_now(g) - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
         Crash_delete_file(name)
         mud_log("    Deleting {}'s rent file.", name)
         return True
@@ -301,7 +297,7 @@ def Crash_restore_weight_list(g: GameWorld, list_: id_list) -> None:
 def Crash_crashsave(g: GameWorld, ch: Character) -> None:
     if ch.is_npc():
         return
-    if Crash_write_safe_file(g, ch, RENT_CRASH, 0, "crashsave"):
+    if Crash_write_safe_file(g, ch, Rent.CRASH, 0, "crashsave"):
         set_flag(ch, PlayerFlag.CRASH, False)
 
 
@@ -336,7 +332,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
     else:
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             max(AdminLevel.IMMORTAL, ch.invis_level),
             True,
             "{} loading backup object file {}.",
@@ -354,7 +350,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
     )
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         max(AdminLevel.IMMORTAL, ch.invis_level),
         True,
         "{} entering game with no equipment. Loading backup failed.",
@@ -367,24 +363,24 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
     return -1
 
 
-_RENT_MESSAGES = {
-    RENT_RENTED: (LOG_NRM, "{} un-renting and entering game."),
-    RENT_CRASH: (LOG_NRM, "{} retrieving crash-saved items and entering game."),
-    RENT_CRYO: (LOG_NRM, "{} un-cryo'ing and entering game."),
-    RENT_FORCED: (LOG_NRM, "{} retrieving force-saved items and entering game."),
-    RENT_TIMEDOUT: (LOG_NRM, "{} retrieving force-saved items and entering game."),
+_RENT_MESSAGES: dict[Rent | None, tuple[LogLevel, str]] = {
+    Rent.RENTED: (LogLevel.NORMAL, "{} un-renting and entering game."),
+    Rent.CRASH: (LogLevel.NORMAL, "{} retrieving crash-saved items and entering game."),
+    Rent.CRYO: (LogLevel.NORMAL, "{} un-cryo'ing and entering game."),
+    Rent.FORCED: (LogLevel.NORMAL, "{} retrieving force-saved items and entering game."),
+    Rent.TIMED_OUT: (LogLevel.NORMAL, "{} retrieving force-saved items and entering game."),
 }
 
 
 def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     in_ = line_cursor(file)
     in_.next()
-    orig_rent_code = read_rent_header(in_.line, 0).rentcode
+    orig_rent_code = read_rent_header(in_.line, Rent.UNDEFINED).rentcode
 
-    if orig_rent_code in (RENT_RENTED, RENT_TIMEDOUT):
+    if orig_rent_code in (Rent.RENTED, Rent.TIMED_OUT):
         save_char(g, ch)
     level, message = _RENT_MESSAGES.get(
-        orig_rent_code, (LOG_BRF, "WARNING: {} entering game with undefined rent code.")
+        orig_rent_code, (LogLevel.BRIEF, "WARNING: {} entering game with undefined rent code.")
     )
     mudlog(g, level, max(AdminLevel.IMMORTAL, ch.invis_level), True, message, ch.display_name())
 
@@ -418,7 +414,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
     # Little hoarding check. -gg 3/1/98
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         max(AdminLevel.IMMORTAL, ch.invis_level),
         True,
         "{} (level {:d}) has {:d} objects (max {:d}).",
@@ -428,7 +424,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
         g.config_info.csd.max_obj_save,
     )
 
-    return orig_rent_code not in (RENT_RENTED, RENT_CRYO)
+    return orig_rent_code not in (Rent.RENTED, Rent.CRYO)
 
 
 def _Crash_is_unrentable(obj: Object | None) -> bool:
@@ -490,7 +486,7 @@ def Crash_rentsave(g: GameWorld, ch: Character, cost: int) -> None:
         return
     _Crash_extract_norent_eq(g, ch)
     _Crash_extract_from(g, ch.carrying.ids(), True)
-    if not Crash_write_safe_file(g, ch, RENT_RENTED, cost, "rentsave"):
+    if not Crash_write_safe_file(g, ch, Rent.RENTED, cost, "rentsave"):
         return
     for j in WearSlot:
         if ch.equipment[j] is not None:
@@ -509,14 +505,14 @@ def Crash_listrent(g: GameWorld, ch: Character, name: str) -> None:
 
     lines = line_cursor(file)
     lines.next()
-    code = read_rent_header(lines.line, -1).rentcode
-    if code == RENT_RENTED:
+    code = read_rent_header(lines.line, None).rentcode
+    if code == Rent.RENTED:
         ch.send("Rent\r\n")
-    elif code == RENT_CRASH:
+    elif code == Rent.CRASH:
         ch.send("Crash\r\n")
-    elif code == RENT_CRYO:
+    elif code == Rent.CRYO:
         ch.send("Cryo\r\n")
-    elif code in (RENT_TIMEDOUT, RENT_FORCED):
+    elif code in (Rent.TIMED_OUT, Rent.FORCED):
         ch.send("TimedOut\r\n")
     else:
         ch.send("Undef\r\n")
@@ -564,7 +560,7 @@ def Crash_save_all(g: GameWorld) -> None:
     """(The receptionist's) Everyone playing whose things changed has them, and themselves, saved."""
 
     for d in g.each_connection():
-        if d.connected == CON_PLAYING and not nn(d.character).is_npc():
+        if d.connected == ConnectionState.PLAYING and not nn(d.character).is_npc():
             ch = nn(d.character)
             if has_flag(ch, PlayerFlag.CRASH):
                 Crash_crashsave(g, ch)

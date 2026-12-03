@@ -14,16 +14,12 @@ import sys
 
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
-    CON_CLOSE,
-    CON_MEDIT,
-    CON_OEDIT,
-    CON_PLAYING,
-    CON_REDIT,
     COPYOVER_FILE,
     HOST_LENGTH,
-    LOG_BRF,
     AdminLevel,
     AffFlag,
+    ConnectionState,
+    LogLevel,
     PlayerFlag,
 )
 from dbat.db.etc.time_file import save_mud_time
@@ -54,7 +50,11 @@ __all__ = ["copyover_check", "copyover_recover", "execute_copyover", "game_info"
 def game_info(g: GameWorld, text: str) -> None:
     """A copyover notice to everyone playing (or editing rooms, objects or mobs)."""
     for i in g.each_connection():
-        if i.connected != CON_PLAYING and i.connected not in (CON_REDIT, CON_OEDIT, CON_MEDIT):
+        if i.connected != ConnectionState.PLAYING and i.connected not in (
+            ConnectionState.REDIT,
+            ConnectionState.OEDIT,
+            ConnectionState.MEDIT,
+        ):
             continue
         if i.character is None:
             continue
@@ -108,7 +108,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     set_empty_account(d)  # what a new connection has, for userLoad() to fill in
     d.host = host[:HOST_LENGTH]
     g.descriptors.add(d.desc_num, d)
-    d.connected = CON_CLOSE
+    d.connected = ConnectionState.CLOSE
 
     # Now, find the pfile
     ch = Character(g)
@@ -134,7 +134,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     ch.load_room = loadroom
     enter_player_game(g, d)
     ch.load_room = set_loadroom
-    d.connected = CON_PLAYING
+    d.connected = ConnectionState.PLAYING
     look_at_room(g, ch.in_room, ch, 0)
     if has_flag(ch, AffFlag.HAYASA):
         ch.speedboost = int(ch.situational_speed() * 0.5)
@@ -231,7 +231,7 @@ def execute_copyover(g: GameWorld) -> None:
     if exe is None:
         mudlog(
             g,
-            LOG_BRF,
+            LogLevel.BRIEF,
             AdminLevel.IMMORTAL,
             True,
             "SYSERR: Copyover aborted: can't run the server binary: {}",
@@ -241,7 +241,7 @@ def execute_copyover(g: GameWorld) -> None:
     if not _write_copyover_file(g):
         mudlog(
             g,
-            LOG_BRF,
+            LogLevel.BRIEF,
             AdminLevel.IMMORTAL,
             True,
             "SYSERR: Copyover aborted: can't write {}: {}",
@@ -266,7 +266,7 @@ def execute_copyover(g: GameWorld) -> None:
             continue
         if d.out.text:
             write_to_descriptor(sock, until_nul(d.out.text))  # whatever they haven't been sent yet (to a '\0')
-        if d.connected != CON_PLAYING:
+        if d.connected != ConnectionState.PLAYING:
             write_to_descriptor(sock, "\n\rWhatever you were editing has been lost.\n\r")
         Crash_rentsave(g, player, 0)
         save_char(g, player)

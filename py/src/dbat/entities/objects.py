@@ -7,7 +7,6 @@ import dataclasses
 from collections.abc import Callable
 
 from dbat.consts import (
-    LOG_BRF,
     VAL_ALL_MATERIAL,
     VAL_ARMOR_SKILL,
     VAL_FOOD_FOODVAL,
@@ -15,6 +14,7 @@ from dbat.consts import (
     AdminLevel,
     ExtraFlag,
     ItemType,
+    LogLevel,
     Material,
     WeaponType,
     armor_type,
@@ -113,7 +113,7 @@ def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
 def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
     mudlog(
         g,
-        LOG_BRF,
+        LogLevel.BRIEF,
         AdminLevel.GOD,
         True,
         "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
@@ -126,7 +126,7 @@ def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
         room = g.rooms.find(o.in_room) if o.in_room is not None else None
         mudlog(
             g,
-            LOG_BRF,
+            LogLevel.BRIEF,
             AdminLevel.GOD,
             True,
             "DUPE: " + which + ": In room: {:d} ({}), In object: {}, Carried by: {}, Worn by: {}",

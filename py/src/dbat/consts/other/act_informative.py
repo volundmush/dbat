@@ -1,22 +1,20 @@
-"""Generated from dbat/act.informative.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/act.informative.hpp by tools/gen_py_consts.py, and maintained by hand since:
+the families are dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
 
 from __future__ import annotations
 
 from typing import Final
 
+from dbat.game_enum import GameEnum
+
 __all__ = [
     "HIST_LENGTH",
     "MAX_PORTAL_TYPES",
-    "SHOW_OBJ_ACTION",
-    "SHOW_OBJ_LONG",
-    "SHOW_OBJ_SHORT",
+    "ObjectDisplay",
     "default_color_choices",
 ]
 
 MAX_PORTAL_TYPES: Final = 6
-SHOW_OBJ_LONG: Final = 0
-SHOW_OBJ_SHORT: Final = 1
-SHOW_OBJ_ACTION: Final = 2
 HIST_LENGTH: Final = 100
 default_color_choices: Final = (
     "0",
@@ -37,3 +35,11 @@ default_color_choices: Final = (
     "0;37",
     "",
 )
+
+
+class ObjectDisplay(GameEnum):
+    """How an object is shown."""
+
+    LONG = 0, "long"
+    SHORT = 1, "short"
+    ACTION = 2, "action"

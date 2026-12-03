@@ -9,12 +9,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel, Condition, Position, WearSlot
+from dbat.consts import AdminLevel, Condition, ConnectionState, Position, WearSlot
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.consts import (
-    CON_CLOSE,
-    CON_MENU,
     NO_LAST_TELL,
     SKILL_LANG_COMMON,
     AffFlag,
@@ -115,8 +113,8 @@ class Lifecycle:
                     if d is self.desc:
                         continue
                     if d.character is not None and self.idnum == d.character.idnum:
-                        d.connected = CON_CLOSE
-                self.desc.connected = CON_MENU
+                        d.connected = ConnectionState.CLOSE
+                self.desc.connected = ConnectionState.MENU
                 write_to_output(g, self.desc, g.config_info.operation.MENU)
 
         # On with the character's assets...

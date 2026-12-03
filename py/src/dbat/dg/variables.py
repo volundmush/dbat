@@ -9,7 +9,7 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from dbat.consts import MAX_DG_VAR_LENGTH, Direction
+from dbat.consts import MAX_DG_VAR_LENGTH, Direction, ScriptType
 from dbat.util.log import mud_log
 from dbat.util.stringutils import compare_nocase_n
 
@@ -299,7 +299,7 @@ def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object 
     return go.find_for_script(name)
 
 
-def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,
+def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: ScriptType,
                      var: str, field: str, subfield: str) -> str:  # fmt: skip
     """The value of var.field(subfield); type_ is go's trigger type."""
     from dbat.dg.fields import FieldReader
@@ -333,7 +333,7 @@ def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     return what.script_field(field, subfield, FieldReader(go, trig, type_))
 
 
-def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: int,
+def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: ScriptType,
                    var: str) -> str:  # fmt: skip
     """The value of a variable named var that has no field, as the script sc, of trigger type type_, sees it."""
     from dbat.consts import ROOM_ID_BASE
@@ -352,7 +352,7 @@ def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
         return str(game_now(g))
     for name, per_kind in _COMMAND_NAMES:
         if str_eq_nocase(var, name):
-            return per_kind[type_]
+            return per_kind[type_.id]
     return ""
 
 

@@ -4,11 +4,6 @@ skill_name() for numbers from files. (The skills and spells themselves are dbat.
 from __future__ import annotations
 
 from dbat.consts import (
-    CAST_POTION,
-    CAST_SCROLL,
-    CAST_STAFF,
-    CAST_STRIKE,
-    CAST_WAND,
     DEFAULT_STAFF_LVL,
     DEFAULT_WAND_LVL,
     SKILL_TABLE_SIZE,
@@ -22,6 +17,7 @@ from dbat.consts import (
     VAL_WAND_SPELL,
     AdminLevel,
     AffFlag,
+    CastType,
     FindFlag,
     ItemType,
     MagRoutine,
@@ -70,7 +66,7 @@ def skill_name(num: Ability | int | None) -> str:
 
 
 def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: Object | None,
-               spell: Spell | int, level: int, casttype: int, arg: str = "") -> int:  # fmt: skip
+               spell: Spell | int, level: int, casttype: CastType, arg: str = "") -> int:  # fmt: skip
     """The very heart of the entire magic system: all invocations of all types of magic come through here. A magic
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
@@ -98,7 +94,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
             None, act_target(act_to.room))  # fmt: skip
         return 0
 
-    if MagRoutine.NEXTSTRIKE in sinfo.routines and casttype != CAST_STRIKE:
+    if MagRoutine.NEXTSTRIKE in sinfo.routines and casttype != CastType.STRIKE:
         _mag_nextstrike(level, caster, sinfo)
         return 1
     if MagRoutine.DAMAGE in sinfo.routines and m.mag_damage(level, caster, cvict, sinfo) == -1:
@@ -177,11 +173,11 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                 i = sum(1 for _ in room_people(g, ch.in_room))
                 while i > 0:
                     i -= 1
-                    call_magic(g, ch, None, None, obj.value[VAL_STAFF_SPELL], level, CAST_STAFF)
+                    call_magic(g, ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
             else:
                 for vict in room_people(g, ch.in_room):
                     if ch is not vict:
-                        call_magic(g, ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CAST_STAFF)
+                        call_magic(g, ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
     elif kind == ItemType.WAND:
         if k == FindFlag.CHAR_ROOM:
             if tch is ch:
@@ -217,9 +213,9 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         if obj.value[VAL_WAND_LEVEL]:
             call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], obj.value[VAL_WAND_LEVEL],
-                       CAST_WAND)  # fmt: skip
+                       CastType.WAND)  # fmt: skip
         else:
-            call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CAST_WAND)
+            call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CastType.WAND)
     elif kind == ItemType.SCROLL:
         if arg:
             if k is None:
@@ -237,7 +233,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
             if call_magic(g, ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
-                          CAST_SCROLL) <= 0:  # fmt: skip
+                          CastType.SCROLL) <= 0:  # fmt: skip
                 break
         obj.extract()
     elif kind == ItemType.SENSU:
@@ -253,7 +249,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
             if call_magic(g, ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
-                          CAST_POTION) <= 0:  # fmt: skip
+                          CastType.POTION) <= 0:  # fmt: skip
                 break
         obj.extract()
     else:

@@ -7,23 +7,16 @@ Jacobson, Mark A. Heilpern, egreen and Welcor.)"""
 from __future__ import annotations
 
 from dbat.consts import (
-    CON_TRIGEDIT,
-    CONTEXT_TRIGEDIT_ARGUMENT,
-    CONTEXT_TRIGEDIT_COMMANDS,
-    CONTEXT_TRIGEDIT_CONFIRM_SAVESTRING,
-    CONTEXT_TRIGEDIT_INTENDED,
-    CONTEXT_TRIGEDIT_MAIN_MENU,
-    CONTEXT_TRIGEDIT_NAME,
-    CONTEXT_TRIGEDIT_NARG,
-    CONTEXT_TRIGEDIT_TYPES,
-    LOG_CMP,
     MAX_CMD_LENGTH,
     NUM_TRIG_TYPE_FLAGS,
-    OBJ_TRIGGER,
-    WLD_TRIGGER,
     AdminLevel,
+    ConnectionState,
+    ContextHelp,
+    LogLevel,
     MobTrig,
     ObjTrig,
+    ScriptType,
+    StringAdd,
     WldTrig,
 )
 from dbat.db.world.triggers import save_triggers
@@ -57,17 +50,17 @@ def _limit(n: int, lo: int, hi: int) -> int:
 _MAIN_MENU, _CONFIRM_SAVE, _NAME, _INTENDED, _TYPES, _COMMANDS, _NARG, _ARGUMENT, _COPY = range(9)
 
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_TRIGEDIT_MAIN_MENU, _CONFIRM_SAVE: CONTEXT_TRIGEDIT_CONFIRM_SAVESTRING, _NAME: CONTEXT_TRIGEDIT_NAME,
-    _INTENDED: CONTEXT_TRIGEDIT_INTENDED, _TYPES: CONTEXT_TRIGEDIT_TYPES, _COMMANDS: CONTEXT_TRIGEDIT_COMMANDS,
-    _NARG: CONTEXT_TRIGEDIT_NARG, _ARGUMENT: CONTEXT_TRIGEDIT_ARGUMENT,
+    _MAIN_MENU: ContextHelp.TRIGEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.TRIGEDIT_CONFIRM_SAVESTRING, _NAME: ContextHelp.TRIGEDIT_NAME,
+    _INTENDED: ContextHelp.TRIGEDIT_INTENDED, _TYPES: ContextHelp.TRIGEDIT_TYPES, _COMMANDS: ContextHelp.TRIGEDIT_COMMANDS,
+    _NARG: ContextHelp.TRIGEDIT_NARG, _ARGUMENT: ContextHelp.TRIGEDIT_ARGUMENT,
 }  # fmt: skip
 
 
-def _types_for(attach_type: int) -> name_table:
+def _types_for(attach_type: ScriptType) -> name_table:
     """The trigger types of what it is meant for"""
-    if attach_type == WLD_TRIGGER:
+    if attach_type == ScriptType.ROOM:
         return WldTrig.labels()
-    if attach_type == OBJ_TRIGGER:
+    if attach_type == ScriptType.OBJECT:
         return ObjTrig.labels()
     return MobTrig.labels()
 
@@ -83,11 +76,11 @@ class TriggerEditor(olc_session):
         self.script = ""  # its commands, as the text editor edits them
         self.changed = False
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _COMMANDS:
             self.menu(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         return _CONTEXTS.get(self.asking)
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
@@ -110,7 +103,11 @@ class TriggerEditor(olc_session):
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
         trig = self.trig
         attach = (
-            "Objects" if trig.attach_type == OBJ_TRIGGER else "Rooms" if trig.attach_type == WLD_TRIGGER else "Mobiles"
+            "Objects"
+            if trig.attach_type == ScriptType.OBJECT
+            else "Rooms"
+            if trig.attach_type == ScriptType.ROOM
+            else "Mobiles"
         )
         clear_screen(g, d)
         write_to_output(g, d, str_format(
@@ -188,7 +185,7 @@ class TriggerEditor(olc_session):
                 self.save(g, d)
                 mudlog(
                     g,
-                    LOG_CMP,
+                    LogLevel.COMPLETE,
                     max(AdminLevel.BUILDER, ch.invis_level),
                     True,
                     "OLC: {} edits trigger {:d}",
@@ -207,8 +204,13 @@ class TriggerEditor(olc_session):
         elif a == _NAME:
             trig.name = text_or_undefined(smash_tilde(line))
             self.changed = True
-        elif a == _INTENDED:  # quirk: any number is taken
-            trig.attach_type = parse_int(line)
+        elif a == _INTENDED:
+            kind = ScriptType.by_id(parse_int(line))
+            if kind is None:  # (the C++ took any number, as a mobile's)
+                write_to_output(g, d, "Invalid choice!\r\n")
+                self.menu(g, d)
+                return
+            trig.attach_type = kind
             self.changed = True
         elif a == _NARG:
             trig.narg = _limit(parse_int(line), 0, 100)
@@ -284,8 +286,8 @@ def start_trigger_editor(g: GameWorld, d: descriptor_data, editor: TriggerEditor
     else:
         editor.edit_new()
     editor.menu(g, d)
-    begin_editing(g, d, CON_TRIGEDIT)
-    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.TRIGEDIT)
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 

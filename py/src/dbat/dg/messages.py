@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import act_to
+from dbat.consts import ConnectionState, act_to
 from dbat.entities import Character, Object, Zone
 from dbat.structs import GameWorld
 
@@ -123,7 +123,7 @@ def send_to_zone(g: GameWorld, messg: str, zone: Zone) -> None:
         return
     for i in g.each_connection():
         c = i.character
-        if not i.connected and c is not None and c.is_awake() and c.in_room is not None:
+        if i.connected is ConnectionState.PLAYING and c is not None and c.is_awake() and c.in_room is not None:
             r = room_of(g, c.in_room)
             if (r.zone if r is not None else None) is zone:
                 write_to_output(g, i, messg)

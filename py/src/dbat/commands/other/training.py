@@ -14,7 +14,6 @@ from dbat.commands.misc.techniques import ash_burn
 from dbat.commands.movement import carry_drop
 from dbat.commands.other.scouter import check_eq
 from dbat.consts import (
-    LOG_NRM,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
@@ -25,6 +24,7 @@ from dbat.consts import (
     AffFlag,
     BonusTrait,
     FindFlag,
+    LogLevel,
     PlayerFlag,
     Position,
     RoomFlag,
@@ -1161,7 +1161,7 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
     if ch.overf:
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
             "OVERFLOW: {} has caused an overflow, check for illegal activity.",

@@ -1,12 +1,18 @@
-"""Generated from dbat/log.hpp by tools/gen_py_consts.py: don't edit."""
+"""How much of the log is seen."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import OrderedEnum
 
-__all__ = ["LOG_BRF", "LOG_CMP", "LOG_NRM", "LOG_OFF"]
+__all__ = [
+    "LogLevel",
+]
 
-LOG_BRF: Final = 1
-LOG_CMP: Final = 3
-LOG_NRM: Final = 2
-LOG_OFF: Final = 0
+
+class LogLevel(OrderedEnum):
+    """How much of the log an immortal sees, and how much of it a line is in."""
+
+    OFF = 0, "off"
+    BRIEF = 1, "brief"
+    NORMAL = 2, "normal"
+    COMPLETE = 3, "complete"

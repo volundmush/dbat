@@ -12,14 +12,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    DB_BOOT_GLD,
-    DB_BOOT_HLP,
-    DB_BOOT_MOB,
-    DB_BOOT_OBJ,
-    DB_BOOT_SHP,
-    DB_BOOT_TRG,
-    DB_BOOT_WLD,
-    DB_BOOT_ZON,
     GLD_PREFIX,
     HLP_PREFIX,
     INDEX_FILE,
@@ -30,6 +22,7 @@ from dbat.consts import (
     TRG_PREFIX,
     WLD_PREFIX,
     ZON_PREFIX,
+    BootMode,
 )
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, read_index, text_reader
@@ -91,7 +84,7 @@ def _report_zones(g: GameWorld, count: int) -> None:
 
 @dataclass(frozen=True, slots=True)
 class _kind:
-    mode: int
+    mode: BootMode
     prefix: str
     count: Callable[[text_reader], int]
     report: Callable[[GameWorld, int], None] | None  # logs the count; None for kinds that don't
@@ -103,18 +96,18 @@ class _kind:
 def _kinds() -> list[_kind]:
     # a function, so that the lazy imports load only when a kind is booted
     return [
-        _kind(DB_BOOT_ZON, ZON_PREFIX, _count_one, _report_zones, False, read_zone_file, None),
-        _kind(DB_BOOT_TRG, TRG_PREFIX, count_hash_records, None, False, read_trigger_file, None),
-        _kind(DB_BOOT_WLD, WLD_PREFIX, count_hash_records, _report_rooms, False, read_room_file, None),
-        _kind(DB_BOOT_MOB, MOB_PREFIX, count_hash_records, _report_mobs, False, read_mob_file, None),
-        _kind(DB_BOOT_OBJ, OBJ_PREFIX, count_hash_records, _report_objects, False, read_object_file, None),
-        _kind(DB_BOOT_SHP, SHP_PREFIX, count_hash_records, None, True, read_shop_file, None),
-        _kind(DB_BOOT_GLD, GLD_PREFIX, count_hash_records, None, True, read_guild_file, None),
-        _kind(DB_BOOT_HLP, HLP_PREFIX, count_help_keywords, _report_help, False, read_help_file, sort_help),
+        _kind(BootMode.ZON, ZON_PREFIX, _count_one, _report_zones, False, read_zone_file, None),
+        _kind(BootMode.TRG, TRG_PREFIX, count_hash_records, None, False, read_trigger_file, None),
+        _kind(BootMode.WLD, WLD_PREFIX, count_hash_records, _report_rooms, False, read_room_file, None),
+        _kind(BootMode.MOB, MOB_PREFIX, count_hash_records, _report_mobs, False, read_mob_file, None),
+        _kind(BootMode.OBJ, OBJ_PREFIX, count_hash_records, _report_objects, False, read_object_file, None),
+        _kind(BootMode.SHP, SHP_PREFIX, count_hash_records, None, True, read_shop_file, None),
+        _kind(BootMode.GLD, GLD_PREFIX, count_hash_records, None, True, read_guild_file, None),
+        _kind(BootMode.HLP, HLP_PREFIX, count_help_keywords, _report_help, False, read_help_file, sort_help),
     ]
 
 
-def boot_index(g: GameWorld, mode: int) -> None:
+def boot_index(g: GameWorld, mode: BootMode) -> None:
     """Loads every file of kind mode that its index names; load_error if the kind can't be booted."""
     kind = next((k for k in _kinds() if k.mode == mode), None)
     if kind is None:
@@ -154,7 +147,7 @@ def boot_index(g: GameWorld, mode: int) -> None:
         kind.finish(g)
 
 
-def index_boot(g: GameWorld, mode: int) -> None:
+def index_boot(g: GameWorld, mode: BootMode) -> None:
     """boot_index(), stopping the game if it fails."""
     try:
         boot_index(g, mode)

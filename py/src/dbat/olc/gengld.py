@@ -3,7 +3,7 @@ world. (Saving them is db/world/guilds.py's.)"""
 
 from __future__ import annotations
 
-from dbat.consts import LOG_BRF, SL_GLD, AdminLevel
+from dbat.consts import AdminLevel, LogLevel, SaveKind
 from dbat.entities import Guild
 from dbat.olc.genolc import add_to_save_list
 from dbat.olc.genzon import find_zone_by_thing
@@ -31,7 +31,7 @@ def add_guild(g: GameWorld, ngld: Guild) -> Guild:
         guild = g.guilds.emplace(ngld.vnum)
     copy_guild(guild, ngld)
     if rznum is not None:
-        add_to_save_list(g, rznum.number, SL_GLD)
+        add_to_save_list(g, rznum.number, SaveKind.GLD)
     else:
-        mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: GenOLC: Cannot determine guild zone.")
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: GenOLC: Cannot determine guild zone.")
     return guild

@@ -6,27 +6,14 @@ from __future__ import annotations
 from dbat.commands.other.dragonballs import load_shadow_dragons
 from dbat.commands.socials import create_command_list
 from dbat.consts import (
-    DB_BOOT_GLD,
-    DB_BOOT_HLP,
-    DB_BOOT_MOB,
-    DB_BOOT_OBJ,
-    DB_BOOT_SHP,
-    DB_BOOT_TRG,
-    DB_BOOT_WLD,
-    DB_BOOT_ZON,
     LIB_PLROBJS,
-    LOG_NRM,
     NO_ARG,
-    SKY_CLOUDLESS,
-    SKY_CLOUDY,
-    SKY_LIGHTNING,
-    SKY_RAINING,
-    SUN_DARK,
-    SUN_LIGHT,
-    SUN_RISE,
-    SUN_SET,
     AdminLevel,
+    BootMode,
     Direction,
+    LogLevel,
+    Sky,
+    Sun,
     auto_pwipe,
 )
 from dbat.db.boards import init_boards
@@ -81,7 +68,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     boot_world(g)
 
     mud_log("Loading help entries.")
-    boot_index(g, DB_BOOT_HLP)
+    boot_index(g, BootMode.HLP)
 
     mud_log("Setting up context sensitive help system for OLC")
     boot_context_help(g)
@@ -177,15 +164,15 @@ def reset_time(g: GameWorld) -> None:
     hours = g.time_info.hours
     w = g.weather_info
     if hours <= 4:
-        w.sunlight = SUN_DARK
+        w.sunlight = Sun.DARK
     elif hours == 5:
-        w.sunlight = SUN_RISE
+        w.sunlight = Sun.RISE
     elif hours <= 20:
-        w.sunlight = SUN_LIGHT
+        w.sunlight = Sun.LIGHT
     elif hours == 21:
-        w.sunlight = SUN_SET
+        w.sunlight = Sun.SET
     else:
-        w.sunlight = SUN_DARK
+        w.sunlight = Sun.DARK
     mud_log("   Current Gametime: {:d}H {:d}D {:d}M {:d}Y.", g.time_info.hours, g.time_info.day, g.time_info.month,
             g.time_info.year)  # fmt: skip
 
@@ -196,13 +183,13 @@ def reset_time(g: GameWorld) -> None:
         w.pressure += dice(g, 1, 80)
     w.change = 0
     if w.pressure <= 980:
-        w.sky = SKY_LIGHTNING
+        w.sky = Sky.LIGHTNING
     elif w.pressure <= 1000:
-        w.sky = SKY_RAINING
+        w.sky = Sky.RAINING
     elif w.pressure <= 1020:
-        w.sky = SKY_CLOUDY
+        w.sky = Sky.CLOUDY
     else:
-        w.sky = SKY_CLOUDLESS
+        w.sky = Sky.CLOUDLESS
 
 
 def boot_world(g: GameWorld) -> None:
@@ -211,13 +198,13 @@ def boot_world(g: GameWorld) -> None:
     load_levels(g)
 
     mud_log("Loading zone table.")
-    boot_index(g, DB_BOOT_ZON)
+    boot_index(g, BootMode.ZON)
 
     mud_log("Loading triggers and generating index.")
-    boot_index(g, DB_BOOT_TRG)
+    boot_index(g, BootMode.TRG)
 
     mud_log("Loading rooms.")
-    boot_index(g, DB_BOOT_WLD)
+    boot_index(g, BootMode.WLD)
 
     mud_log("Renumbering rooms.")
     renum_world(g)
@@ -226,10 +213,10 @@ def boot_world(g: GameWorld) -> None:
     check_start_rooms(g)
 
     mud_log("Loading mobs and generating index.")
-    boot_index(g, DB_BOOT_MOB)
+    boot_index(g, BootMode.MOB)
 
     mud_log("Loading objs and generating index.")
-    boot_index(g, DB_BOOT_OBJ)
+    boot_index(g, BootMode.OBJ)
 
     mud_log("Renumbering zone table.")
     renum_zone_table(g)
@@ -239,10 +226,10 @@ def boot_world(g: GameWorld) -> None:
 
     if not g.no_specials:
         mud_log("Loading shops.")
-        boot_index(g, DB_BOOT_SHP)
+        boot_index(g, BootMode.SHP)
 
         mud_log("Loading guild masters.")
-        boot_index(g, DB_BOOT_GLD)
+        boot_index(g, BootMode.GLD)
     if g.SELFISHMETER >= 10:
         mud_log("Loading Shadow Dragons.")
         load_shadow_dragons(g)
@@ -277,9 +264,9 @@ def renum_world(g: GameWorld) -> None:
 
 def log_zone_error(g: GameWorld, zone: Zone, cmd_no: int, message: str) -> None:
     """(reset.cpp)"""
-    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     cmd = zone.cmd[cmd_no]
-    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
            cmd.command, zone.number, cmd.line)  # fmt: skip
 
 

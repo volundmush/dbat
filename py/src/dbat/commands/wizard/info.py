@@ -14,12 +14,9 @@ from dbat.consts import (
     AEDIT_PERMISSION,
     C_BRI,
     C_NRM,
-    CON_PLAYING,
     HEDIT_PERMISSION,
     MAX_OBJ_AFFECT,
     MAX_SPELLS,
-    MOB_TRIGGER,
-    OBJ_TRIGGER,
     ROOM_ID_BASE,
     UID_CHAR,
     VAL_ALL_HEALTH,
@@ -57,7 +54,6 @@ from dbat.consts import (
     VAL_WEAPON_DAMSIZE,
     VAL_WEAPON_DAMTYPE,
     VAL_WEAPON_SKILL,
-    WLD_TRIGGER,
     AdminLevel,
     AffFlag,
     Apply,
@@ -65,6 +61,7 @@ from dbat.consts import (
     BodyPart,
     BonusTrait,
     Condition,
+    ConnectionState,
     Direction,
     FindFlag,
     ItemType,
@@ -74,11 +71,11 @@ from dbat.consts import (
     PindexFlag,
     Position,
     RoomFlag,
+    ScriptType,
     WeaponType,
     WearFlag,
     WearSlot,
     armor_type,
-    connected_types,
     crit_type,
 )
 from dbat.db.house import hcontrol_list_houses
@@ -263,8 +260,8 @@ class CmdVnum(Command):
 def _trigger_target(arg1: int) -> str:
     return (
         "mobile"
-        if arg1 == MOB_TRIGGER
-        else ("object" if arg1 == OBJ_TRIGGER else ("room" if arg1 == WLD_TRIGGER else "????"))
+        if arg1 == ScriptType.MOB.id
+        else ("object" if arg1 == ScriptType.OBJECT.id else ("room" if arg1 == ScriptType.ROOM.id else "????"))
     )
 
 
@@ -582,7 +579,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
 
     desc = k.desc
     if desc is not None:
-        buf = type_name(connected_types, desc.connected)
+        buf = desc.connected.label
         ch.send(", Connected: {}", buf)
 
     if k.is_npc():
@@ -1053,7 +1050,7 @@ def _show_snoop(g: GameWorld, ch: Character, value: str) -> None:
     for d in g.each_connection():
         if d.snooping is None or d.character is None:
             continue
-        if d.connected != CON_PLAYING or ch.admlevel < d.character.admlevel:
+        if d.connected != ConnectionState.PLAYING or ch.admlevel < d.character.admlevel:
             continue
         if not ch.can_see(d.character) or d.character.in_room is None:
             continue
@@ -1709,7 +1706,7 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
         return
 
     proto = trnum
-    ch.send("Checking load info for the {} trigger [{:d}] '{}':\r\n", "mobile" if proto.attach_type == MOB_TRIGGER else ("object" if proto.attach_type == OBJ_TRIGGER else "room"), tvnum.value, proto.name)  # fmt: skip
+    ch.send("Checking load info for the {} trigger [{:d}] '{}':\r\n", "mobile" if proto.attach_type == ScriptType.MOB else ("object" if proto.attach_type == ScriptType.OBJECT else "room"), tvnum.value, proto.name)  # fmt: skip
 
     for zone in g.zones.all():
         cmd_no = 0
@@ -1734,13 +1731,13 @@ def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
             elif c == "T":  # trigger to something
                 if trig_vnum(z.arg2) != tvnum:
                     continue
-                if z.arg1 == MOB_TRIGGER:
+                if z.arg1 == ScriptType.MOB.id:
                     ch.send("mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n", nn(mob_proto_of(g, lastmob_r)).vnum.value, nn(mob_proto_of(g, lastmob_r)).short_descr, lastroom_v.value)  # fmt: skip
                     found = True
-                elif z.arg1 == OBJ_TRIGGER:
+                elif z.arg1 == ScriptType.OBJECT.id:
                     ch.send("obj [{:>5d}] {:<60}  (zedit room {:d})\r\n", nn(obj_proto_of(g, lastobj_r)).vnum.value, nn(obj_proto_of(g, lastobj_r)).short_description, lastroom_v.value)  # fmt: skip
                     found = True
-                elif z.arg1 == WLD_TRIGGER:
+                elif z.arg1 == ScriptType.ROOM.id:
                     ch.send("room [{:>5d}] {:<60} (zedit)\r\n", lastroom_v.value, room_get_name(g, lastroom_r))
                     found = True
 

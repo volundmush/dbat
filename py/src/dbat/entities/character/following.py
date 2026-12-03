@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-lazy from dbat.consts import CON_MENU, AffFlag, act_to
+from dbat.consts import ConnectionState
+lazy from dbat.consts import AffFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import PARTY_EXCOL, PARTY_EXHAUST, PARTY_PLCOL, party_member
 lazy from dbat.entities.flags import has_flag
@@ -55,7 +56,7 @@ class Following:
 
         act(g, "You stop following $N.", False, self, None, master, act_target(act_to.actor))
         act(g, "$n stops following $N.", True, self, None, master, act_target(act_to.notvict))
-        if not (master.is_dead() or (master.desc is not None and master.desc.connected == CON_MENU)):
+        if not (master.is_dead() or (master.desc is not None and master.desc.connected == ConnectionState.MENU)):
             act(g, "$n stops following you.", True, self, None, master, act_target(act_to.vict))
 
         if self.has_group():

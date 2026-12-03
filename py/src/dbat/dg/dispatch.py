@@ -15,6 +15,7 @@ from dbat.consts import (
     AffFlag,
     Direction,
     ExtraFlag,
+    LogLevel,
     MobTrig,
     ObjTrig,
     OcmdWhere,
@@ -225,9 +226,10 @@ def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
     """Whether t has the text it needs; if not, that's logged as a 'what' trigger with none."""
     if t.arglist:
         return True
-    from dbat.consts import LOG_NRM
 
-    mudlog(g, LOG_NRM, AdminLevel.BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum())
+    mudlog(
+        g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "SYSERR: {} Trigger #{:d} has no text argument!", what, t.vnum()
+    )
     return False
 
 

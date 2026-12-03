@@ -9,14 +9,15 @@ import copy
 
 from dbat.commands.informative.help import search_help
 from dbat.consts import (
-    CON_HEDIT,
-    DB_BOOT_HLP,
     HEDIT_PERMISSION,
-    LOG_CMP,
     MAX_HELP_KEYWORDS,
     MAX_MESSAGE_LENGTH,
-    SL_HLP,
     AdminLevel,
+    BootMode,
+    ConnectionState,
+    LogLevel,
+    SaveKind,
+    StringAdd,
 )
 from dbat.db.text.help import save_help
 from dbat.db.world.boot import index_boot
@@ -41,10 +42,10 @@ _CONFIRM_SAVE, _CONFIRM_EDIT, _CONFIRM_ADD, _MAIN_MENU, _ENTRY, _KEYWORDS, _MIN_
 def save_help_to_disk(g: GameWorld) -> None:
     if not save_help(g):
         return  # still listed as unsaved
-    remove_from_save_list(g, HEDIT_PERMISSION, SL_HLP)
+    remove_from_save_list(g, HEDIT_PERMISSION, SaveKind.HLP)
     # Reboot the help files.
     g.help_table.clear()
-    index_boot(g, DB_BOOT_HLP)
+    index_boot(g, BootMode.HLP)
 
 
 class help_editor(olc_session):
@@ -61,10 +62,15 @@ class help_editor(olc_session):
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         mudlog(
-            g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} stops editing help files.", nn(d.character).display_name()
+            g,
+            LogLevel.COMPLETE,
+            AdminLevel.IMMORTAL,
+            True,
+            "OLC: {} stops editing help files.",
+            nn(d.character).display_name(),
         )
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _ENTRY:
             self.menu(g, d)
 
@@ -121,7 +127,7 @@ class help_editor(olc_session):
             g.help_table.append(copy.copy(self.help))
         else:
             g.help_table[self.index] = copy.copy(self.help)
-        add_to_save_list(g, HEDIT_PERMISSION, SL_HLP)
+        add_to_save_list(g, HEDIT_PERMISSION, SaveKind.HLP)
         save_help_to_disk(g)
 
     def set_keywords(self, g: GameWorld, d: descriptor_data, line: str) -> bool:
@@ -247,5 +253,5 @@ def start_help_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
     else:
         editor.ask_edit(g, d)
         editor.asking = _CONFIRM_EDIT
-    begin_editing(g, d, CON_HEDIT)
-    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing help files.", ch.display_name())
+    begin_editing(g, d, ConnectionState.HEDIT)
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing help files.", ch.display_name())

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import sys
 
-from dbat.consts import CONTEXT_HELP_FILE, CONTEXT_HELP_STRING, MAX_INPUT_LENGTH, NUM_CONTEXTS
+from dbat.consts import CONTEXT_HELP_FILE, CONTEXT_HELP_STRING, MAX_INPUT_LENGTH, ContextHelp
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
@@ -26,7 +26,7 @@ NO_HELP = "No help available (yet)!\r\n"
 def boot_context_help(g: GameWorld) -> None:
     """The context help file, text/contexthelp: "#<context>" and its text up to a "~", for each context that has
     one."""
-    g.context_help_list = [NO_HELP] * NUM_CONTEXTS  # init to "no help" string
+    g.context_help_list = [NO_HELP] * (len(ContextHelp) + 1)  # init to "no help" string
     try:
         reader = text_reader.open(CONTEXT_HELP_FILE)
     except load_error:
@@ -37,7 +37,7 @@ def boot_context_help(g: GameWorld) -> None:
             continue
         f = fields(line[1:])
         num = f.number(0)
-        if not f.count or num < 0 or num >= NUM_CONTEXTS:
+        if not f.count or (num != 0 and ContextHelp.by_id(num) is None):
             continue
         try:
             text = reader.tilde_string("Context sensitive help")
@@ -56,7 +56,7 @@ def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
     """ "help" typed in an editor's state: the help on the topic after it, or the editor's context's help. False if
     the line isn't asking for help."""
     most = MAX_INPUT_LENGTH - 1  # of the topic, as the line it was read into held
-    context: int | None = None
+    context: ContextHelp | None = None
     # skip if context help isn't wanted
     if not arg.startswith(CONTEXT_HELP_STRING):
         return False
@@ -64,8 +64,8 @@ def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
     topic = skip_spaces(topic)
     if not topic and isinstance(d.olc, olc_session):
         context = d.olc.help_context(d)
-    if context is not None and context < NUM_CONTEXTS and g.context_help_list[context]:
-        help_ = g.context_help_list[context]
+    if context is not None and g.context_help_list[context.id]:
+        help_ = g.context_help_list[context.id]
         if help_[0] == FIND_HELP_CHAR:
             CmdHelp.run(nn(d.character), help_[1 : 1 + most])
         else:

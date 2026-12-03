@@ -87,49 +87,10 @@ from dbat.consts.attacks import (
     attack_names_comp as attack_names_comp,
 )
 from dbat.consts.auction import (
-    AUC_BID as AUC_BID,
-)
-from dbat.consts.auction import (
-    AUC_GOING_ONCE as AUC_GOING_ONCE,
-)
-from dbat.consts.auction import (
-    AUC_GOING_TWICE as AUC_GOING_TWICE,
-)
-from dbat.consts.auction import (
-    AUC_LAST_CALL as AUC_LAST_CALL,
-)
-from dbat.consts.auction import (
-    AUC_NORMAL_CANCEL as AUC_NORMAL_CANCEL,
-)
-from dbat.consts.auction import (
-    AUC_NULL_STATE as AUC_NULL_STATE,
-)
-from dbat.consts.auction import (
-    AUC_OFFERING as AUC_OFFERING,
-)
-from dbat.consts.auction import (
-    AUC_QUIT_CANCEL as AUC_QUIT_CANCEL,
-)
-from dbat.consts.auction import (
-    AUC_SOLD as AUC_SOLD,
-)
-from dbat.consts.auction import (
-    AUC_STAT as AUC_STAT,
-)
-from dbat.consts.auction import (
-    AUC_WIZ_CANCEL as AUC_WIZ_CANCEL,
+    AuctionState as AuctionState,
 )
 from dbat.consts.autoexit import (
-    EXIT_COMPLETE as EXIT_COMPLETE,
-)
-from dbat.consts.autoexit import (
-    EXIT_NA as EXIT_NA,
-)
-from dbat.consts.autoexit import (
-    EXIT_NORMAL as EXIT_NORMAL,
-)
-from dbat.consts.autoexit import (
-    EXIT_OFF as EXIT_OFF,
+    ExitDisplay as ExitDisplay,
 )
 from dbat.consts.bonus import (
     BonusTrait as BonusTrait,
@@ -189,250 +150,10 @@ from dbat.consts.conditions import (
     Condition as Condition,
 )
 from dbat.consts.constates import (
-    CON_AEDIT as CON_AEDIT,
-)
-from dbat.consts.constates import (
-    CON_ALIGN as CON_ALIGN,
-)
-from dbat.consts.constates import (
-    CON_ALPHA as CON_ALPHA,
-)
-from dbat.consts.constates import (
-    CON_ALPHA2 as CON_ALPHA2,
-)
-from dbat.consts.constates import (
-    CON_ANDROID as CON_ANDROID,
-)
-from dbat.consts.constates import (
-    CON_ASSEDIT as CON_ASSEDIT,
-)
-from dbat.consts.constates import (
-    CON_AURA as CON_AURA,
-)
-from dbat.consts.constates import (
-    CON_BONUS as CON_BONUS,
-)
-from dbat.consts.constates import (
-    CON_CEDIT as CON_CEDIT,
-)
-from dbat.consts.constates import (
-    CON_CHPWD_GETNEW as CON_CHPWD_GETNEW,
-)
-from dbat.consts.constates import (
-    CON_CHPWD_GETOLD as CON_CHPWD_GETOLD,
-)
-from dbat.consts.constates import (
-    CON_CHPWD_VRFY as CON_CHPWD_VRFY,
-)
-from dbat.consts.constates import (
-    CON_CLASS_HELP as CON_CLASS_HELP,
-)
-from dbat.consts.constates import (
-    CON_CLOSE as CON_CLOSE,
-)
-from dbat.consts.constates import (
-    CON_CNFPASSWD as CON_CNFPASSWD,
-)
-from dbat.consts.constates import (
-    CON_DELCNF1 as CON_DELCNF1,
-)
-from dbat.consts.constates import (
-    CON_DELCNF2 as CON_DELCNF2,
-)
-from dbat.consts.constates import (
-    CON_DISCONNECT as CON_DISCONNECT,
-)
-from dbat.consts.constates import (
-    CON_DISTFEA as CON_DISTFEA,
-)
-from dbat.consts.constates import (
-    CON_EXDESC as CON_EXDESC,
-)
-from dbat.consts.constates import (
-    CON_EYE as CON_EYE,
-)
-from dbat.consts.constates import (
-    CON_GEDIT as CON_GEDIT,
-)
-from dbat.consts.constates import (
-    CON_GENOME as CON_GENOME,
-)
-from dbat.consts.constates import (
-    CON_GET_EMAIL as CON_GET_EMAIL,
-)
-from dbat.consts.constates import (
-    CON_GET_NAME as CON_GET_NAME,
-)
-from dbat.consts.constates import (
-    CON_GET_USER as CON_GET_USER,
-)
-from dbat.consts.constates import (
-    CON_HAIRC as CON_HAIRC,
-)
-from dbat.consts.constates import (
-    CON_HAIRL as CON_HAIRL,
-)
-from dbat.consts.constates import (
-    CON_HAIRS as CON_HAIRS,
-)
-from dbat.consts.constates import (
-    CON_HEDIT as CON_HEDIT,
-)
-from dbat.consts.constates import (
-    CON_HSEDIT as CON_HSEDIT,
-)
-from dbat.consts.constates import (
-    CON_HW as CON_HW,
-)
-from dbat.consts.constates import (
-    CON_IEDIT as CON_IEDIT,
-)
-from dbat.consts.constates import (
-    CON_LEVELUP as CON_LEVELUP,
-)
-from dbat.consts.constates import (
-    CON_MEDIT as CON_MEDIT,
-)
-from dbat.consts.constates import (
-    CON_MENU as CON_MENU,
-)
-from dbat.consts.constates import (
-    CON_NAME_CNFRM as CON_NAME_CNFRM,
-)
-from dbat.consts.constates import (
-    CON_NEGATIVE as CON_NEGATIVE,
-)
-from dbat.consts.constates import (
-    CON_NEWPASSWD as CON_NEWPASSWD,
-)
-from dbat.consts.constates import (
-    CON_NEWSEDIT as CON_NEWSEDIT,
-)
-from dbat.consts.constates import (
-    CON_OEDIT as CON_OEDIT,
-)
-from dbat.consts.constates import (
-    CON_PASSWORD as CON_PASSWORD,
-)
-from dbat.consts.constates import (
-    CON_PLAYING as CON_PLAYING,
-)
-from dbat.consts.constates import (
-    CON_POBJ as CON_POBJ,
-)
-from dbat.consts.constates import (
-    CON_Q1 as CON_Q1,
-)
-from dbat.consts.constates import (
-    CON_Q2 as CON_Q2,
-)
-from dbat.consts.constates import (
-    CON_Q3 as CON_Q3,
-)
-from dbat.consts.constates import (
-    CON_Q4 as CON_Q4,
-)
-from dbat.consts.constates import (
-    CON_Q5 as CON_Q5,
-)
-from dbat.consts.constates import (
-    CON_Q6 as CON_Q6,
-)
-from dbat.consts.constates import (
-    CON_Q7 as CON_Q7,
-)
-from dbat.consts.constates import (
-    CON_Q8 as CON_Q8,
-)
-from dbat.consts.constates import (
-    CON_Q9 as CON_Q9,
-)
-from dbat.consts.constates import (
-    CON_QANSI as CON_QANSI,
-)
-from dbat.consts.constates import (
-    CON_QCLASS as CON_QCLASS,
-)
-from dbat.consts.constates import (
-    CON_QRACE as CON_QRACE,
-)
-from dbat.consts.constates import (
-    CON_QROLLSTATS as CON_QROLLSTATS,
-)
-from dbat.consts.constates import (
-    CON_QSEX as CON_QSEX,
-)
-from dbat.consts.constates import (
-    CON_QSTATS as CON_QSTATS,
-)
-from dbat.consts.constates import (
-    CON_QX as CON_QX,
-)
-from dbat.consts.constates import (
-    CON_RACE_HELP as CON_RACE_HELP,
-)
-from dbat.consts.constates import (
-    CON_RACIAL as CON_RACIAL,
-)
-from dbat.consts.constates import (
-    CON_REDIT as CON_REDIT,
-)
-from dbat.consts.constates import (
-    CON_RMOTD as CON_RMOTD,
-)
-from dbat.consts.constates import (
-    CON_SEDIT as CON_SEDIT,
-)
-from dbat.consts.constates import (
-    CON_SKILLS as CON_SKILLS,
-)
-from dbat.consts.constates import (
-    CON_SKIN as CON_SKIN,
-)
-from dbat.consts.constates import (
-    CON_TEDIT as CON_TEDIT,
-)
-from dbat.consts.constates import (
-    CON_TRIGEDIT as CON_TRIGEDIT,
-)
-from dbat.consts.constates import (
-    CON_UMENU as CON_UMENU,
-)
-from dbat.consts.constates import (
-    CON_USER_CONF as CON_USER_CONF,
-)
-from dbat.consts.constates import (
-    CON_USER_TITLE as CON_USER_TITLE,
-)
-from dbat.consts.constates import (
-    CON_ZEDIT as CON_ZEDIT,
-)
-from dbat.consts.constates import (
-    NUM_CON_TYPES as NUM_CON_TYPES,
-)
-from dbat.consts.constates import (
-    connected_types as connected_types,
+    ConnectionState as ConnectionState,
 )
 from dbat.consts.create import (
-    CEDIT_CREATION_METHOD_1 as CEDIT_CREATION_METHOD_1,
-)
-from dbat.consts.create import (
-    CEDIT_CREATION_METHOD_2 as CEDIT_CREATION_METHOD_2,
-)
-from dbat.consts.create import (
-    CEDIT_CREATION_METHOD_3 as CEDIT_CREATION_METHOD_3,
-)
-from dbat.consts.create import (
-    CEDIT_CREATION_METHOD_4 as CEDIT_CREATION_METHOD_4,
-)
-from dbat.consts.create import (
-    CEDIT_CREATION_METHOD_5 as CEDIT_CREATION_METHOD_5,
-)
-from dbat.consts.create import (
-    NUM_CREATION_METHODS as NUM_CREATION_METHODS,
-)
-from dbat.consts.create import (
-    creation_methods as creation_methods,
+    CreationMethod as CreationMethod,
 )
 from dbat.consts.deathtype import (
     DeathType as DeathType,
@@ -477,40 +198,7 @@ from dbat.consts.fish import (
     FishState as FishState,
 )
 from dbat.consts.history import (
-    HIST_ALL as HIST_ALL,
-)
-from dbat.consts.history import (
-    HIST_AUCTION as HIST_AUCTION,
-)
-from dbat.consts.history import (
-    HIST_GOSSIP as HIST_GOSSIP,
-)
-from dbat.consts.history import (
-    HIST_GRATS as HIST_GRATS,
-)
-from dbat.consts.history import (
-    HIST_HOLLER as HIST_HOLLER,
-)
-from dbat.consts.history import (
-    HIST_SAY as HIST_SAY,
-)
-from dbat.consts.history import (
-    HIST_SHOUT as HIST_SHOUT,
-)
-from dbat.consts.history import (
-    HIST_SNET as HIST_SNET,
-)
-from dbat.consts.history import (
-    HIST_TELL as HIST_TELL,
-)
-from dbat.consts.history import (
-    HIST_WIZNET as HIST_WIZNET,
-)
-from dbat.consts.history import (
-    NUM_HIST as NUM_HIST,
-)
-from dbat.consts.history import (
-    history_types as history_types,
+    History as History,
 )
 from dbat.consts.itemdata import (
     NUM_FULLNESS as NUM_FULLNESS,
@@ -1614,13 +1302,7 @@ from dbat.consts.other.act_informative import (
     MAX_PORTAL_TYPES as MAX_PORTAL_TYPES,
 )
 from dbat.consts.other.act_informative import (
-    SHOW_OBJ_ACTION as SHOW_OBJ_ACTION,
-)
-from dbat.consts.other.act_informative import (
-    SHOW_OBJ_LONG as SHOW_OBJ_LONG,
-)
-from dbat.consts.other.act_informative import (
-    SHOW_OBJ_SHORT as SHOW_OBJ_SHORT,
+    ObjectDisplay as ObjectDisplay,
 )
 from dbat.consts.other.act_informative import (
     default_color_choices as default_color_choices,
@@ -1629,22 +1311,13 @@ from dbat.consts.other.act_movement import (
     cmd_door as cmd_door,
 )
 from dbat.consts.other.ban import (
-    BAN_ALL as BAN_ALL,
-)
-from dbat.consts.other.ban import (
-    BAN_NEW as BAN_NEW,
-)
-from dbat.consts.other.ban import (
-    BAN_NOT as BAN_NOT,
-)
-from dbat.consts.other.ban import (
-    BAN_SELECT as BAN_SELECT,
-)
-from dbat.consts.other.ban import (
     BANNED_SITE_LENGTH as BANNED_SITE_LENGTH,
 )
 from dbat.consts.other.ban import (
     MAX_INVALID_NAMES as MAX_INVALID_NAMES,
+)
+from dbat.consts.other.ban import (
+    Ban as Ban,
 )
 from dbat.consts.other.boards import (
     BOARD_DIRECTORY as BOARD_DIRECTORY,
@@ -1920,427 +1593,10 @@ from dbat.consts.other.config import (
     use_new_socials as use_new_socials,
 )
 from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_CHARGE as CONTEXT_GEDIT_CHARGE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_CLOSE as CONTEXT_GEDIT_CLOSE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_CONFIRM_SAVESTRING as CONTEXT_GEDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_MAIN_MENU as CONTEXT_GEDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_MINLVL as CONTEXT_GEDIT_MINLVL,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_NO_CASH as CONTEXT_GEDIT_NO_CASH,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_NO_SKILL as CONTEXT_GEDIT_NO_SKILL,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_NO_TRAIN as CONTEXT_GEDIT_NO_TRAIN,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_NUMERICAL_RESPONSE as CONTEXT_GEDIT_NUMERICAL_RESPONSE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_OPEN as CONTEXT_GEDIT_OPEN,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_SELECT_LANGS as CONTEXT_GEDIT_SELECT_LANGS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_SELECT_SKILLS as CONTEXT_GEDIT_SELECT_SKILLS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_SELECT_SPELLS as CONTEXT_GEDIT_SELECT_SPELLS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_SELECT_WPS as CONTEXT_GEDIT_SELECT_WPS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_GEDIT_TRAINER as CONTEXT_GEDIT_TRAINER,
-)
-from dbat.consts.other.context_help import (
     CONTEXT_HELP_STRING as CONTEXT_HELP_STRING,
 )
 from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_AC as CONTEXT_MEDIT_AC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_ACCURACY as CONTEXT_MEDIT_ACCURACY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_ADD_HP as CONTEXT_MEDIT_ADD_HP,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_AFF_FLAGS as CONTEXT_MEDIT_AFF_FLAGS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_ALIAS as CONTEXT_MEDIT_ALIAS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_ALIGNMENT as CONTEXT_MEDIT_ALIGNMENT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_ATTACK as CONTEXT_MEDIT_ATTACK,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_CONFIRM_SAVESTRING as CONTEXT_MEDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_D_DESC as CONTEXT_MEDIT_D_DESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_DAMAGE as CONTEXT_MEDIT_DAMAGE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_DEFAULT_POS as CONTEXT_MEDIT_DEFAULT_POS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_EXP as CONTEXT_MEDIT_EXP,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_GOLD as CONTEXT_MEDIT_GOLD,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_L_DESC as CONTEXT_MEDIT_L_DESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_LEVEL as CONTEXT_MEDIT_LEVEL,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_MAIN_MENU as CONTEXT_MEDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_NDD as CONTEXT_MEDIT_NDD,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_NPC_FLAGS as CONTEXT_MEDIT_NPC_FLAGS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_NUM_HP_DICE as CONTEXT_MEDIT_NUM_HP_DICE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_POS as CONTEXT_MEDIT_POS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_S_DESC as CONTEXT_MEDIT_S_DESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_SDD as CONTEXT_MEDIT_SDD,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_SEX as CONTEXT_MEDIT_SEX,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_MEDIT_SIZE_HP_DICE as CONTEXT_MEDIT_SIZE_HP_DICE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_ACTDESC as CONTEXT_OEDIT_ACTDESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_APPLY as CONTEXT_OEDIT_APPLY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_APPLYMOD as CONTEXT_OEDIT_APPLYMOD,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_CONFIRM_SAVEDB as CONTEXT_OEDIT_CONFIRM_SAVEDB,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_CONFIRM_SAVESTRING as CONTEXT_OEDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_COST as CONTEXT_OEDIT_COST,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_COSTPERDAY as CONTEXT_OEDIT_COSTPERDAY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_EDIT_NAMELIST as CONTEXT_OEDIT_EDIT_NAMELIST,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_EXTRADESC_DESCRIPTION as CONTEXT_OEDIT_EXTRADESC_DESCRIPTION,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_EXTRADESC_KEY as CONTEXT_OEDIT_EXTRADESC_KEY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_EXTRADESC_MENU as CONTEXT_OEDIT_EXTRADESC_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_EXTRAS as CONTEXT_OEDIT_EXTRAS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_LEVEL as CONTEXT_OEDIT_LEVEL,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_LONGDESC as CONTEXT_OEDIT_LONGDESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_MAIN_MENU as CONTEXT_OEDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_PERM as CONTEXT_OEDIT_PERM,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_PROMPT_APPLY as CONTEXT_OEDIT_PROMPT_APPLY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_SHORTDESC as CONTEXT_OEDIT_SHORTDESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_TIMER as CONTEXT_OEDIT_TIMER,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_TYPE as CONTEXT_OEDIT_TYPE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_VALUE_1 as CONTEXT_OEDIT_VALUE_1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_VALUE_2 as CONTEXT_OEDIT_VALUE_2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_VALUE_3 as CONTEXT_OEDIT_VALUE_3,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_VALUE_4 as CONTEXT_OEDIT_VALUE_4,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_WEAR as CONTEXT_OEDIT_WEAR,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_OEDIT_WEIGHT as CONTEXT_OEDIT_WEIGHT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_CONFIRM_SAVEDB as CONTEXT_REDIT_CONFIRM_SAVEDB,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_CONFIRM_SAVESTRING as CONTEXT_REDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_DESC as CONTEXT_REDIT_DESC,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXIT_DESCRIPTION as CONTEXT_REDIT_EXIT_DESCRIPTION,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXIT_DOORFLAGS as CONTEXT_REDIT_EXIT_DOORFLAGS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXIT_KEY as CONTEXT_REDIT_EXIT_KEY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXIT_KEYWORD as CONTEXT_REDIT_EXIT_KEYWORD,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXIT_MENU as CONTEXT_REDIT_EXIT_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXIT_NUMBER as CONTEXT_REDIT_EXIT_NUMBER,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXTRADESC_DESCRIPTION as CONTEXT_REDIT_EXTRADESC_DESCRIPTION,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXTRADESC_KEY as CONTEXT_REDIT_EXTRADESC_KEY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_EXTRADESC_MENU as CONTEXT_REDIT_EXTRADESC_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_FLAGS as CONTEXT_REDIT_FLAGS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_MAIN_MENU as CONTEXT_REDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_NAME as CONTEXT_REDIT_NAME,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_REDIT_SECTOR as CONTEXT_REDIT_SECTOR,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SCRIPT_DEL_TRIGGER as CONTEXT_SCRIPT_DEL_TRIGGER,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SCRIPT_MAIN_MENU as CONTEXT_SCRIPT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SCRIPT_NEW_TRIGGER as CONTEXT_SCRIPT_NEW_TRIGGER,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_BUY as CONTEXT_SEDIT_BUY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_BUY_PROFIT as CONTEXT_SEDIT_BUY_PROFIT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_CLOSE1 as CONTEXT_SEDIT_CLOSE1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_CLOSE2 as CONTEXT_SEDIT_CLOSE2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_CONFIRM_SAVESTRING as CONTEXT_SEDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_DELETE_PRODUCT as CONTEXT_SEDIT_DELETE_PRODUCT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_DELETE_ROOM as CONTEXT_SEDIT_DELETE_ROOM,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_DELETE_TYPE as CONTEXT_SEDIT_DELETE_TYPE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_KEEPER as CONTEXT_SEDIT_KEEPER,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_MAIN_MENU as CONTEXT_SEDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NAMELIST as CONTEXT_SEDIT_NAMELIST,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NAMELIST_MENU as CONTEXT_SEDIT_NAMELIST_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NEW_PRODUCT as CONTEXT_SEDIT_NEW_PRODUCT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NEW_ROOM as CONTEXT_SEDIT_NEW_ROOM,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NOBUY as CONTEXT_SEDIT_NOBUY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NOCASH1 as CONTEXT_SEDIT_NOCASH1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NOCASH2 as CONTEXT_SEDIT_NOCASH2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NOITEM1 as CONTEXT_SEDIT_NOITEM1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NOITEM2 as CONTEXT_SEDIT_NOITEM2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_NOTRADE as CONTEXT_SEDIT_NOTRADE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_OPEN1 as CONTEXT_SEDIT_OPEN1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_OPEN2 as CONTEXT_SEDIT_OPEN2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_PRODUCTS_MENU as CONTEXT_SEDIT_PRODUCTS_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_ROOMS_MENU as CONTEXT_SEDIT_ROOMS_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_SELL as CONTEXT_SEDIT_SELL,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_SELL_PROFIT as CONTEXT_SEDIT_SELL_PROFIT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_SHOP_FLAGS as CONTEXT_SEDIT_SHOP_FLAGS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_SEDIT_TYPE_MENU as CONTEXT_SEDIT_TYPE_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_ARGUMENT as CONTEXT_TRIGEDIT_ARGUMENT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_COMMANDS as CONTEXT_TRIGEDIT_COMMANDS,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_CONFIRM_SAVESTRING as CONTEXT_TRIGEDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_INTENDED as CONTEXT_TRIGEDIT_INTENDED,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_MAIN_MENU as CONTEXT_TRIGEDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_NAME as CONTEXT_TRIGEDIT_NAME,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_NARG as CONTEXT_TRIGEDIT_NARG,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_TRIGTYPE as CONTEXT_TRIGEDIT_TRIGTYPE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_TRIGEDIT_TYPES as CONTEXT_TRIGEDIT_TYPES,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ARG1 as CONTEXT_ZEDIT_ARG1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ARG2 as CONTEXT_ZEDIT_ARG2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ARG3 as CONTEXT_ZEDIT_ARG3,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ARG4 as CONTEXT_ZEDIT_ARG4,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_CHANGE_ENTRY as CONTEXT_ZEDIT_CHANGE_ENTRY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_COMMAND_TYPE as CONTEXT_ZEDIT_COMMAND_TYPE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_CONFIRM_SAVESTRING as CONTEXT_ZEDIT_CONFIRM_SAVESTRING,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_DELETE_ENTRY as CONTEXT_ZEDIT_DELETE_ENTRY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_IF_FLAG as CONTEXT_ZEDIT_IF_FLAG,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_MAIN_MENU as CONTEXT_ZEDIT_MAIN_MENU,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_NEW_ENTRY as CONTEXT_ZEDIT_NEW_ENTRY,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_SARG1 as CONTEXT_ZEDIT_SARG1,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_SARG2 as CONTEXT_ZEDIT_SARG2,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ZONE_BOT as CONTEXT_ZEDIT_ZONE_BOT,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ZONE_LIFE as CONTEXT_ZEDIT_ZONE_LIFE,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ZONE_NAME as CONTEXT_ZEDIT_ZONE_NAME,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ZONE_RESET as CONTEXT_ZEDIT_ZONE_RESET,
-)
-from dbat.consts.other.context_help import (
-    CONTEXT_ZEDIT_ZONE_TOP as CONTEXT_ZEDIT_ZONE_TOP,
-)
-from dbat.consts.other.context_help import (
-    NUM_CONTEXTS as NUM_CONTEXTS,
+    ContextHelp as ContextHelp,
 )
 from dbat.consts.other.db import (
     ASSEMBLIES_FILE as ASSEMBLIES_FILE,
@@ -2368,30 +1624,6 @@ from dbat.consts.other.db import (
 )
 from dbat.consts.other.db import (
     CUSTOM_FILE as CUSTOM_FILE,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_GLD as DB_BOOT_GLD,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_HLP as DB_BOOT_HLP,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_MOB as DB_BOOT_MOB,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_OBJ as DB_BOOT_OBJ,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_SHP as DB_BOOT_SHP,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_TRG as DB_BOOT_TRG,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_WLD as DB_BOOT_WLD,
-)
-from dbat.consts.other.db import (
-    DB_BOOT_ZON as DB_BOOT_ZON,
 )
 from dbat.consts.other.db import (
     DISABLED_FILE as DISABLED_FILE,
@@ -2587,6 +1819,9 @@ from dbat.consts.other.db import (
 )
 from dbat.consts.other.db import (
     ZON_PREFIX as ZON_PREFIX,
+)
+from dbat.consts.other.db import (
+    BootMode as BootMode,
 )
 from dbat.consts.other.db import (
     PindexFlag as PindexFlag,
@@ -3111,37 +2346,13 @@ from dbat.consts.other.genolc import (
     HEDIT_PERMISSION as HEDIT_PERMISSION,
 )
 from dbat.consts.other.genolc import (
-    SL_ACT as SL_ACT,
-)
-from dbat.consts.other.genolc import (
-    SL_CFG as SL_CFG,
-)
-from dbat.consts.other.genolc import (
-    SL_GLD as SL_GLD,
-)
-from dbat.consts.other.genolc import (
-    SL_HLP as SL_HLP,
-)
-from dbat.consts.other.genolc import (
     SL_MAX as SL_MAX,
 )
 from dbat.consts.other.genolc import (
-    SL_MOB as SL_MOB,
-)
-from dbat.consts.other.genolc import (
-    SL_OBJ as SL_OBJ,
-)
-from dbat.consts.other.genolc import (
-    SL_SHP as SL_SHP,
-)
-from dbat.consts.other.genolc import (
-    SL_WLD as SL_WLD,
-)
-from dbat.consts.other.genolc import (
-    SL_ZON as SL_ZON,
-)
-from dbat.consts.other.genolc import (
     STRING_TERMINATOR as STRING_TERMINATOR,
+)
+from dbat.consts.other.genolc import (
+    SaveKind as SaveKind,
 )
 from dbat.consts.other.graph import (
     SearchResult as SearchResult,
@@ -3153,19 +2364,7 @@ from dbat.consts.other.guild import (
     guild_default_no_skill as guild_default_no_skill,
 )
 from dbat.consts.other.house import (
-    HOUSE_CLAN as HOUSE_CLAN,
-)
-from dbat.consts.other.house import (
-    HOUSE_GOD as HOUSE_GOD,
-)
-from dbat.consts.other.house import (
     HOUSE_NUM_FLAGS as HOUSE_NUM_FLAGS,
-)
-from dbat.consts.other.house import (
-    HOUSE_PRIVATE as HOUSE_PRIVATE,
-)
-from dbat.consts.other.house import (
-    HOUSE_UNOWNED as HOUSE_UNOWNED,
 )
 from dbat.consts.other.house import (
     MAX_GUESTS as MAX_GUESTS,
@@ -3174,34 +2373,16 @@ from dbat.consts.other.house import (
     MAX_HOUSES as MAX_HOUSES,
 )
 from dbat.consts.other.house import (
-    NUM_HOUSE_TYPES as NUM_HOUSE_TYPES,
-)
-from dbat.consts.other.house import (
     HouseFlag as HouseFlag,
 )
-from dbat.consts.other.improved_edit import (
-    STRINGADD_ABORT as STRINGADD_ABORT,
+from dbat.consts.other.house import (
+    HouseMode as HouseMode,
 )
 from dbat.consts.other.improved_edit import (
-    STRINGADD_ACTION as STRINGADD_ACTION,
-)
-from dbat.consts.other.improved_edit import (
-    STRINGADD_OK as STRINGADD_OK,
-)
-from dbat.consts.other.improved_edit import (
-    STRINGADD_SAVE as STRINGADD_SAVE,
+    StringAdd as StringAdd,
 )
 from dbat.consts.other.log import (
-    LOG_BRF as LOG_BRF,
-)
-from dbat.consts.other.log import (
-    LOG_CMP as LOG_CMP,
-)
-from dbat.consts.other.log import (
-    LOG_NRM as LOG_NRM,
-)
-from dbat.consts.other.log import (
-    LOG_OFF as LOG_OFF,
+    LogLevel as LogLevel,
 )
 from dbat.consts.other.mail import (
     MAX_MAIL_SIZE as MAX_MAIL_SIZE,
@@ -3630,15 +2811,6 @@ from dbat.consts.other.ship import (
     SHIP_WEAPON as SHIP_WEAPON,
 )
 from dbat.consts.other.shop import (
-    LIST_PRODUCE as LIST_PRODUCE,
-)
-from dbat.consts.other.shop import (
-    LIST_ROOM as LIST_ROOM,
-)
-from dbat.consts.other.shop import (
-    LIST_TRADE as LIST_TRADE,
-)
-from dbat.consts.other.shop import (
     MAX_OPER as MAX_OPER,
 )
 from dbat.consts.other.shop import (
@@ -3684,85 +2856,25 @@ from dbat.consts.other.shop import (
     MSG_NOT_REOPEN_YET as MSG_NOT_REOPEN_YET,
 )
 from dbat.consts.other.shop import (
-    NUM_SHOP_MSGS as NUM_SHOP_MSGS,
-)
-from dbat.consts.other.shop import (
     NUM_TRADER_NAMES as NUM_TRADER_NAMES,
-)
-from dbat.consts.other.shop import (
-    OBJECT_DEAD as OBJECT_DEAD,
-)
-from dbat.consts.other.shop import (
-    OBJECT_NOTOK as OBJECT_NOTOK,
-)
-from dbat.consts.other.shop import (
-    OBJECT_NOVAL as OBJECT_NOVAL,
-)
-from dbat.consts.other.shop import (
-    OBJECT_OK as OBJECT_OK,
-)
-from dbat.consts.other.shop import (
-    OPER_AND as OPER_AND,
-)
-from dbat.consts.other.shop import (
-    OPER_CLOSE_PAREN as OPER_CLOSE_PAREN,
-)
-from dbat.consts.other.shop import (
-    OPER_NOT as OPER_NOT,
-)
-from dbat.consts.other.shop import (
-    OPER_OPEN_PAREN as OPER_OPEN_PAREN,
-)
-from dbat.consts.other.shop import (
-    OPER_OR as OPER_OR,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_BUY as SHOP_MSG_BUY,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_NOBUY as SHOP_MSG_NOBUY,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_NOCASH1 as SHOP_MSG_NOCASH1,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_NOCASH2 as SHOP_MSG_NOCASH2,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_NOITEM1 as SHOP_MSG_NOITEM1,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_NOITEM2 as SHOP_MSG_NOITEM2,
-)
-from dbat.consts.other.shop import (
-    SHOP_MSG_SELL as SHOP_MSG_SELL,
 )
 from dbat.consts.other.shop import (
     VERSION3_TAG as VERSION3_TAG,
 )
 from dbat.consts.other.shop import (
+    ShopList as ShopList,
+)
+from dbat.consts.other.shop import (
+    ShopMessage as ShopMessage,
+)
+from dbat.consts.other.shop import (
+    ShopOperator as ShopOperator,
+)
+from dbat.consts.other.shop import (
+    TradeVerdict as TradeVerdict,
+)
+from dbat.consts.other.shop import (
     shop_default_msgs as shop_default_msgs,
-)
-from dbat.consts.other.spells import (
-    CAST_POTION as CAST_POTION,
-)
-from dbat.consts.other.spells import (
-    CAST_SCROLL as CAST_SCROLL,
-)
-from dbat.consts.other.spells import (
-    CAST_SPELL as CAST_SPELL,
-)
-from dbat.consts.other.spells import (
-    CAST_STAFF as CAST_STAFF,
-)
-from dbat.consts.other.spells import (
-    CAST_STRIKE as CAST_STRIKE,
-)
-from dbat.consts.other.spells import (
-    CAST_UNDEFINED as CAST_UNDEFINED,
-)
-from dbat.consts.other.spells import (
-    CAST_WAND as CAST_WAND,
 )
 from dbat.consts.other.spells import (
     DEFAULT_STAFF_LVL as DEFAULT_STAFF_LVL,
@@ -3859,6 +2971,9 @@ from dbat.consts.other.spells import (
 )
 from dbat.consts.other.spells import (
     TYPE_UNDEFINED as TYPE_UNDEFINED,
+)
+from dbat.consts.other.spells import (
+    CastType as CastType,
 )
 from dbat.consts.other.spells import (
     MagComponent as MagComponent,
@@ -4212,22 +3327,7 @@ from dbat.consts.recipes import (
     RECIPE_VEGETABLE_SOUP as RECIPE_VEGETABLE_SOUP,
 )
 from dbat.consts.rents import (
-    RENT_CRASH as RENT_CRASH,
-)
-from dbat.consts.rents import (
-    RENT_CRYO as RENT_CRYO,
-)
-from dbat.consts.rents import (
-    RENT_FORCED as RENT_FORCED,
-)
-from dbat.consts.rents import (
-    RENT_RENTED as RENT_RENTED,
-)
-from dbat.consts.rents import (
-    RENT_TIMEDOUT as RENT_TIMEDOUT,
-)
-from dbat.consts.rents import (
-    RENT_UNDEF as RENT_UNDEF,
+    Rent as Rent,
 )
 from dbat.consts.roomflags import (
     RoomFlag as RoomFlag,
@@ -4311,16 +3411,10 @@ from dbat.consts.triggers import (
     MOB_ID_MAX as MOB_ID_MAX,
 )
 from dbat.consts.triggers import (
-    MOB_TRIGGER as MOB_TRIGGER,
-)
-from dbat.consts.triggers import (
     OBJ_ID_BASE as OBJ_ID_BASE,
 )
 from dbat.consts.triggers import (
     OBJ_ID_MAX as OBJ_ID_MAX,
-)
-from dbat.consts.triggers import (
-    OBJ_TRIGGER as OBJ_TRIGGER,
 )
 from dbat.consts.triggers import (
     PLAYER_ID_MAX as PLAYER_ID_MAX,
@@ -4341,9 +3435,6 @@ from dbat.consts.triggers import (
     UID_CHAR as UID_CHAR,
 )
 from dbat.consts.triggers import (
-    WLD_TRIGGER as WLD_TRIGGER,
-)
-from dbat.consts.triggers import (
     MobTrig as MobTrig,
 )
 from dbat.consts.triggers import (
@@ -4351,6 +3442,9 @@ from dbat.consts.triggers import (
 )
 from dbat.consts.triggers import (
     OcmdWhere as OcmdWhere,
+)
+from dbat.consts.triggers import (
+    ScriptType as ScriptType,
 )
 from dbat.consts.triggers import (
     WldTrig as WldTrig,
@@ -4398,28 +3492,10 @@ from dbat.consts.weapons import (
     crit_type as crit_type,
 )
 from dbat.consts.weather import (
-    SKY_CLOUDLESS as SKY_CLOUDLESS,
+    Sky as Sky,
 )
 from dbat.consts.weather import (
-    SKY_CLOUDY as SKY_CLOUDY,
-)
-from dbat.consts.weather import (
-    SKY_LIGHTNING as SKY_LIGHTNING,
-)
-from dbat.consts.weather import (
-    SKY_RAINING as SKY_RAINING,
-)
-from dbat.consts.weather import (
-    SUN_DARK as SUN_DARK,
-)
-from dbat.consts.weather import (
-    SUN_LIGHT as SUN_LIGHT,
-)
-from dbat.consts.weather import (
-    SUN_RISE as SUN_RISE,
-)
-from dbat.consts.weather import (
-    SUN_SET as SUN_SET,
+    Sun as Sun,
 )
 from dbat.consts.zoneflags import (
     ZoneFlag as ZoneFlag,

@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from dbat.consts import (
     BLOCK_NORMAL_RESET,
-    LOG_CMP,
-    LOG_NRM,
     NUM_GAUNTLET_ROOMS,
     PASSES_PER_SEC,
     PERFORM_NORMAL_RESET,
     RESET_GAUNTLET,
     AdminLevel,
+    ConnectionState,
+    LogLevel,
 )
 from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.character_utils import find_zone
@@ -72,10 +72,10 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
 
 
 def log_zone_error(g: GameWorld, zone: Zone, cmd: reset_com, message: str) -> None:
-    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         AdminLevel.GOD,
         True,
         "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
@@ -99,10 +99,10 @@ def attach(g: GameWorld, owner: Character | Object | Room, vnum: int) -> None:
 def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
     """For zone_update() and the random triggers: whether the zone is free of players (an immortal with nohassle on
     doesn't count; one with it off counts as present, added for testing zone reset triggers - Welcor)."""
-    from dbat.consts import CON_PLAYING, PrefFlag
+    from dbat.consts import PrefFlag
 
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         ch = i.character
         assert ch is not None
@@ -146,5 +146,7 @@ def zone_update(g: GameWorld) -> None:
         if zone.reset_mode == 2 or is_empty(g, zone):
             del g.reset_q[n]
             zone.reset()
-            mudlog(g, LOG_CMP, AdminLevel.GOD, False, "Auto zone reset: {} (Zone {:d})", zone.name, zone.number)
+            mudlog(
+                g, LogLevel.COMPLETE, AdminLevel.GOD, False, "Auto zone reset: {} (Zone {:d})", zone.name, zone.number
+            )
             break

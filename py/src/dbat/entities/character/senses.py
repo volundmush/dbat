@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel
+from dbat.consts import AdminLevel, ConnectionState
 lazy from dbat.consts import INTRO_FILE, SENSE_FILE, AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -512,7 +512,7 @@ class Senses:
         """Whether what ch did gave away their hiding spot: 0 surely, 1 by a roll, 2 to a player who spots them, 3 a
         scouter's beeping heard, 4 surely and quietly."""
         g = self.world
-        from dbat.consts import CON_PLAYING, act_to
+        from dbat.consts import act_to
         from dbat.net.messages import act, act_target
         from dbat.util.rng import axion_dice, rand_number
 
@@ -533,7 +533,7 @@ class Senses:
                 set_flag(self, AffFlag.HIDE, False)
         elif type_ == 2:
             for d in g.each_connection():
-                if d.connected != CON_PLAYING:
+                if d.connected != ConnectionState.PLAYING:
                     continue
                 tch = d.character
                 assert tch is not None
@@ -558,7 +558,7 @@ class Senses:
             act(g, "@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", True, self, None, None,
                 act_target(act_to.actor))  # fmt: skip
             for d in g.each_connection():
-                if d.connected != CON_PLAYING:
+                if d.connected != ConnectionState.PLAYING:
                     continue
                 tch = d.character
                 assert tch is not None

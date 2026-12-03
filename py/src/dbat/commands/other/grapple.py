@@ -12,7 +12,6 @@ from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    LOG_NRM,
     PULSE_2SEC,
     PULSE_3SEC,
     PULSE_4SEC,
@@ -21,6 +20,7 @@ from dbat.consts import (
     ExtraFlag,
     FindFlag,
     ItemType,
+    LogLevel,
     MobFlag,
     PlayerFlag,
     Position,
@@ -848,7 +848,7 @@ def _theft_logged(g: GameWorld, ch: Character, vict: Character, what: str) -> No
     set_flag(vict, PlayerFlag.STOLEN, True)
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         max(AdminLevel.GREATER_GOD, ch.invis_level),
         True,
         "THEFT: {} has stolen {}@n from {}",

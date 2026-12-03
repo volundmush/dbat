@@ -5,13 +5,10 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-
 from dbat.commands.base import Match
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     MAX_OBJ_AFFECT,
-    MAX_OPER,
     MAX_OUTSIDE_BANK,
     MIN_OUTSIDE_BANK,
     MSG_CLOSED_FOR_DAY,
@@ -25,15 +22,6 @@ from dbat.consts import (
     MSG_NOT_OPEN_YET,
     MSG_NOT_REOPEN_YET,
     NUM_TRADER_NAMES,
-    OBJECT_DEAD,
-    OBJECT_NOTOK,
-    OBJECT_NOVAL,
-    OBJECT_OK,
-    OPER_AND,
-    OPER_CLOSE_PAREN,
-    OPER_NOT,
-    OPER_OPEN_PAREN,
-    OPER_OR,
     PULSE_2SEC,
     VAL_ALL_HEALTH,
     VAL_MAXMATURE,
@@ -46,7 +34,9 @@ from dbat.consts import (
     ExtraFlag,
     ItemType,
     ShopFlag,
+    ShopOperator,
     TradeFlag,
+    TradeVerdict,
     act_to,
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
@@ -221,43 +211,43 @@ def _is_ok(g: GameWorld, keeper: Character, ch: Character, shop: Shop) -> bool:
     return _is_open(g, keeper, shop, True) and _is_ok_char(g, keeper, ch, shop)
 
 
-@dataclass(slots=True)
-class _stack:
-    data: list[int] = field(default_factory=lambda: [0] * 100)
-    len: int = 0
+class _stack[T]:
+    """A shop expression's operators, or its values."""
 
-    def push(self, v: int) -> None:
-        self.data[self.len] = v
-        self.len += 1
+    def __init__(self, none: T) -> None:
+        self.data: list[T] = []
+        self.none = none  # what comes off an empty one
 
-    def top(self) -> int:
-        return self.data[self.len - 1] if self.len > 0 else -1
+    def push(self, v: T) -> None:
+        self.data.append(v)
 
-    def pop(self) -> int:
-        if self.len > 0:
-            self.len -= 1
-            return self.data[self.len]
-        mud_log("SYSERR: Illegal expression {:d} in shop keyword list.", self.len)
-        return 0
+    def top(self) -> T | None:
+        return self.data[-1] if self.data else None
+
+    def pop(self) -> T:
+        if self.data:
+            return self.data.pop()
+        mud_log("SYSERR: Illegal expression {:d} in shop keyword list.", 0)
+        return self.none
 
 
-def _evaluate_operation(ops: _stack, vals: _stack) -> None:
+def _evaluate_operation(ops: _stack[ShopOperator], vals: _stack[int]) -> None:
     oper = ops.pop()
-    if oper == OPER_NOT:
+    if oper == ShopOperator.NOT:
         vals.push(int(not vals.pop()))
     else:
         val1 = vals.pop()
         val2 = vals.pop()
         # Compiler would previously short-circuit these.
-        if oper == OPER_AND:
+        if oper == ShopOperator.AND:
             vals.push(int(bool(val1 and val2)))
-        elif oper == OPER_OR:
+        elif oper == ShopOperator.OR:
             vals.push(int(bool(val1 or val2)))
 
 
-def _find_oper_num(token: str) -> int | None:
+def _find_oper_num(token: str) -> ShopOperator | None:
     """The operator token is, if it is one."""
-    return next((i for i in range(MAX_OPER + 1) if token in _OPERATOR_STR[i]), None)
+    return next((op for op in ShopOperator if token in _OPERATOR_STR[op.id]), None)
 
 
 def _evaluate_expression(obj: Object, expr: str) -> bool:
@@ -266,7 +256,7 @@ def _evaluate_expression(obj: Object, expr: str) -> bool:
     if not expr:  # Allows opening ( first.
         return True
 
-    ops, vals = _stack(), _stack()
+    ops, vals = _stack(ShopOperator.OPEN_PAREN), _stack(0)
     at = 0
     while at < len(expr):
         if is_space(expr[at]):
@@ -285,37 +275,37 @@ def _evaluate_expression(obj: Object, expr: str) -> bool:
                 vals.push(int(isname(name, obj.name)))
         else:
             temp = oper
-            if temp != OPER_OPEN_PAREN:
-                while ops.top() > temp:
+            if temp != ShopOperator.OPEN_PAREN:
+                while (top := ops.top()) is not None and top > temp:
                     _evaluate_operation(ops, vals)
-            if temp == OPER_CLOSE_PAREN:
-                if ops.pop() != OPER_OPEN_PAREN:
+            if temp == ShopOperator.CLOSE_PAREN:
+                if ops.pop() != ShopOperator.OPEN_PAREN:
                     mud_log("SYSERR: Illegal parenthesis in shop keyword expression.")
                     return False
             else:
                 ops.push(temp)
             at += 1
-    while ops.top() != -1:
+    while ops.top() is not None:
         _evaluate_operation(ops, vals)
-    temp = vals.pop()
-    if vals.top() != -1:
+    value = vals.pop()
+    if vals.top() is not None:
         mud_log("SYSERR: Extra operands left on shop keyword expression stack.")
         return False
-    return temp != 0
+    return value != 0
 
 
-def _trade_with(g: GameWorld, item: Object, shop: Shop) -> int:
+def _trade_with(g: GameWorld, item: Object, shop: Shop) -> TradeVerdict:
     if item.cost < 1:
-        return OBJECT_NOVAL
+        return TradeVerdict.NOVAL
     if has_flag(item, ExtraFlag.NOSELL):
-        return OBJECT_NOTOK
+        return TradeVerdict.NOTOK
     for buy in shop.type:
         if buy.type == item.type_flag:
             if item.value[VAL_WAND_CHARGES] == 0 and item.type_flag in (ItemType.WAND, ItemType.STAFF):
-                return OBJECT_DEAD
+                return TradeVerdict.DEAD
             if _evaluate_expression(item, buy.keywords):
-                return OBJECT_OK
-    return OBJECT_NOTOK
+                return TradeVerdict.OK
+    return TradeVerdict.NOTOK
 
 
 def _same_obj(obj1: ObjectTemplate | None, obj2: ObjectTemplate | None) -> bool:
@@ -655,19 +645,16 @@ def _get_selling_obj(
             _tell(g, keeper, npc_message(shop.no_such_item2, ch.display_name()))
         return None
     result = _trade_with(g, obj, shop)
-    if result == OBJECT_OK:
+    if result == TradeVerdict.OK:
         return obj
     if not msg:
         return None
-    if result == OBJECT_NOVAL:
+    if result == TradeVerdict.NOVAL:
         buf = str_format("{} You've got to be kidding, that thing is worthless!", ch.display_name())
-    elif result == OBJECT_NOTOK:
+    elif result == TradeVerdict.NOTOK:
         buf = npc_message(shop.do_not_buy, ch.display_name())
-    elif result == OBJECT_DEAD:
-        buf = str_format("{} {}", ch.display_name(), MSG_NO_USED_WANDSTAFF)
     else:
-        mud_log("SYSERR: Illegal return value of {:d} from trade_with() ({})", result, "shop.cpp")
-        buf = str_format("{} An error has occurred.", ch.display_name())
+        buf = str_format("{} {}", ch.display_name(), MSG_NO_USED_WANDSTAFF)
     _tell(g, keeper, buf)
     return None
 

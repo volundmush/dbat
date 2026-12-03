@@ -9,40 +9,18 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_MEDIT,
-    CONTEXT_MEDIT_AC,
-    CONTEXT_MEDIT_ACCURACY,
-    CONTEXT_MEDIT_ADD_HP,
-    CONTEXT_MEDIT_AFF_FLAGS,
-    CONTEXT_MEDIT_ALIAS,
-    CONTEXT_MEDIT_ALIGNMENT,
-    CONTEXT_MEDIT_CONFIRM_SAVESTRING,
-    CONTEXT_MEDIT_D_DESC,
-    CONTEXT_MEDIT_DAMAGE,
-    CONTEXT_MEDIT_DEFAULT_POS,
-    CONTEXT_MEDIT_EXP,
-    CONTEXT_MEDIT_GOLD,
-    CONTEXT_MEDIT_L_DESC,
-    CONTEXT_MEDIT_LEVEL,
-    CONTEXT_MEDIT_MAIN_MENU,
-    CONTEXT_MEDIT_NDD,
-    CONTEXT_MEDIT_NPC_FLAGS,
-    CONTEXT_MEDIT_NUM_HP_DICE,
-    CONTEXT_MEDIT_POS,
-    CONTEXT_MEDIT_S_DESC,
-    CONTEXT_MEDIT_SDD,
-    CONTEXT_MEDIT_SEX,
-    CONTEXT_MEDIT_SIZE_HP_DICE,
-    LOG_BRF,
-    LOG_CMP,
     MAX_PERSONALITIES,
-    MOB_TRIGGER,
     AdminLevel,
     AffFlag,
+    ConnectionState,
+    ContextHelp,
+    LogLevel,
     MobFlag,
     Position,
+    ScriptType,
     Sex,
     Size,
+    StringAdd,
     npc_personality,
 )
 from dbat.db.world.mobiles import save_mobiles
@@ -90,24 +68,28 @@ class _number_field:
     key: str
     set: Callable[[Character, int], None] | None  # None: the number is ignored
     unbalances: bool  # turns the mob's autobalance off
-    context: int
+    context: ContextHelp
 
 
 _NUMBERS = (
-    _number_field("6", lambda m, n: set_path(m, "race_level", _limit(n, 1, 150)), False, CONTEXT_MEDIT_LEVEL),
-    _number_field("7", lambda m, n: setattr(m, "alignment", _limit(n, -1000, 1000)), False, CONTEXT_MEDIT_ALIGNMENT),
-    _number_field("8", lambda m, n: set_path(m, "accuracy_mod", _limit(n, 0, 50)), True, CONTEXT_MEDIT_ACCURACY),
-    _number_field("9", None, True, CONTEXT_MEDIT_DAMAGE),  # damage mod no longer exists
-    _number_field("a", lambda m, n: set_path(m, "mob_specials.damnodice", _limit(n, 0, 30)), True, CONTEXT_MEDIT_NDD),
+    _number_field("6", lambda m, n: set_path(m, "race_level", _limit(n, 1, 150)), False, ContextHelp.MEDIT_LEVEL),
     _number_field(
-        "b", lambda m, n: set_path(m, "mob_specials.damsizedice", _limit(n, 0, 127)), True, CONTEXT_MEDIT_SDD
+        "7", lambda m, n: setattr(m, "alignment", _limit(n, -1000, 1000)), False, ContextHelp.MEDIT_ALIGNMENT
     ),
-    _number_field("c", None, True, CONTEXT_MEDIT_NUM_HP_DICE),  # hit dice no longer exist
-    _number_field("d", None, True, CONTEXT_MEDIT_SIZE_HP_DICE),
-    _number_field("e", None, True, CONTEXT_MEDIT_ADD_HP),
-    _number_field("f", lambda m, n: set_path(m, "armor", _limit(n, 10, 200000)), True, CONTEXT_MEDIT_AC),
-    _number_field("g", lambda m, n: set_path(m, "exp", _limit(n, 0, MAX_MOB_EXP)), True, CONTEXT_MEDIT_EXP),
-    _number_field("h", lambda m, n: set_path(m, "gold", _limit(n, 0, MAX_MOB_GOLD)), False, CONTEXT_MEDIT_GOLD),
+    _number_field("8", lambda m, n: set_path(m, "accuracy_mod", _limit(n, 0, 50)), True, ContextHelp.MEDIT_ACCURACY),
+    _number_field("9", None, True, ContextHelp.MEDIT_DAMAGE),  # damage mod no longer exists
+    _number_field(
+        "a", lambda m, n: set_path(m, "mob_specials.damnodice", _limit(n, 0, 30)), True, ContextHelp.MEDIT_NDD
+    ),
+    _number_field(
+        "b", lambda m, n: set_path(m, "mob_specials.damsizedice", _limit(n, 0, 127)), True, ContextHelp.MEDIT_SDD
+    ),
+    _number_field("c", None, True, ContextHelp.MEDIT_NUM_HP_DICE),  # hit dice no longer exist
+    _number_field("d", None, True, ContextHelp.MEDIT_SIZE_HP_DICE),
+    _number_field("e", None, True, ContextHelp.MEDIT_ADD_HP),
+    _number_field("f", lambda m, n: set_path(m, "armor", _limit(n, 10, 200000)), True, ContextHelp.MEDIT_AC),
+    _number_field("g", lambda m, n: set_path(m, "exp", _limit(n, 0, MAX_MOB_EXP)), True, ContextHelp.MEDIT_EXP),
+    _number_field("h", lambda m, n: set_path(m, "gold", _limit(n, 0, MAX_MOB_GOLD)), False, ContextHelp.MEDIT_GOLD),
 )
 
 
@@ -117,14 +99,14 @@ class _text_field:
 
     key: str
     set: Callable[[Character, str], None]
-    context: int
+    context: ContextHelp
 
 
 _TEXTS = (
-    _text_field("2", lambda m, t: set_path(m, "name", text_or_undefined(t)), CONTEXT_MEDIT_ALIAS),
-    _text_field("3", lambda m, t: set_path(m, "short_descr", text_or_undefined(t)), CONTEXT_MEDIT_S_DESC),
+    _text_field("2", lambda m, t: set_path(m, "name", text_or_undefined(t)), ContextHelp.MEDIT_ALIAS),
+    _text_field("3", lambda m, t: set_path(m, "short_descr", text_or_undefined(t)), ContextHelp.MEDIT_S_DESC),
     _text_field(
-        "4", lambda m, t: set_path(m, "long_descr", "undefined" if not t else t + "\r\n"), CONTEXT_MEDIT_L_DESC
+        "4", lambda m, t: set_path(m, "long_descr", "undefined" if not t else t + "\r\n"), ContextHelp.MEDIT_L_DESC
     ),
 )
 
@@ -221,9 +203,9 @@ _LISTS: dict[str, tuple[int, _list_menu]] = {
 }  # fmt: skip
 
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_MEDIT_MAIN_MENU, _CONFIRM_SAVE: CONTEXT_MEDIT_CONFIRM_SAVESTRING, _DESCRIPTION: CONTEXT_MEDIT_D_DESC,
-    _NPC_FLAGS: CONTEXT_MEDIT_NPC_FLAGS, _AFF_FLAGS: CONTEXT_MEDIT_AFF_FLAGS, _SEX: CONTEXT_MEDIT_SEX, _POSITION: CONTEXT_MEDIT_POS,
-    _DEFAULT_POSITION: CONTEXT_MEDIT_DEFAULT_POS,
+    _MAIN_MENU: ContextHelp.MEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.MEDIT_CONFIRM_SAVESTRING, _DESCRIPTION: ContextHelp.MEDIT_D_DESC,
+    _NPC_FLAGS: ContextHelp.MEDIT_NPC_FLAGS, _AFF_FLAGS: ContextHelp.MEDIT_AFF_FLAGS, _SEX: ContextHelp.MEDIT_SEX, _POSITION: ContextHelp.MEDIT_POS,
+    _DEFAULT_POSITION: ContextHelp.MEDIT_DEFAULT_POS,
 }  # fmt: skip
 
 
@@ -239,14 +221,14 @@ class mob_editor(olc_session):
         self.changed = False
         self.text: _text_field | None = None
         self.number: _number_field | None = None
-        self.script = script_editor(MOB_TRIGGER)
+        self.script = script_editor(ScriptType.MOB)
 
     def release(self, g: GameWorld) -> None:
         if self.has_mob:
             free_mobile(g, self.mob)
             self.has_mob = False
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         self.menu(g, d)
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
@@ -435,7 +417,7 @@ class mob_editor(olc_session):
                     live.scripts.assign_from_prototype(proto)
             mudlog(
                 g,
-                LOG_CMP,
+                LogLevel.COMPLETE,
                 max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits mob {:d}",
@@ -498,7 +480,7 @@ class mob_editor(olc_session):
         else:
             self.menu(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         a = self.asking
         if a == _TEXT:
             return nn(self.text).context
@@ -519,6 +501,6 @@ def start_mob_editor(g: GameWorld, d: descriptor_data, editor: mob_editor, numbe
     else:
         editor.edit_new(g)
     editor.menu(g, d)
-    begin_editing(g, d, CON_MEDIT)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.MEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

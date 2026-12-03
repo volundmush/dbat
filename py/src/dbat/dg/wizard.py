@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from dbat.consts import OBJ_TRIGGER, UID_CHAR, WLD_TRIGGER, MobTrig, ObjTrig, WldTrig
+from dbat.consts import UID_CHAR, MobTrig, ObjTrig, ScriptType, WldTrig
 from dbat.entities import Character, Object, Room
 from dbat.structs import GameWorld, script_data
 from dbat.util.args import take_arg, take_word
@@ -278,11 +278,11 @@ def do_detach(g: GameWorld, ch: Character, argument: str) -> None:
             _detach_from(g, ch, obj, trigger, obj.short_description or obj.name)
 
 
-def type_names(attach_type: int, word: int) -> str:
+def type_names(attach_type: ScriptType, word: int) -> str:
     """(consts/triggers.cpp) The names of the trigger types set in word, by what the trigger attaches to."""
-    if attach_type == OBJ_TRIGGER:
+    if attach_type == ScriptType.OBJECT:
         return ObjTrig.from_words([word]).mask_label_list() or "None "
-    if attach_type == WLD_TRIGGER:
+    if attach_type == ScriptType.ROOM:
         return WldTrig.from_words([word]).mask_label_list() or "None "
     return MobTrig.from_words([word]).mask_label_list() or "None "
 
@@ -315,9 +315,9 @@ def _script_stat(g: GameWorld, ch: Character, sc: script_data) -> None:
             raw_or_none(t.vnum()),
             g.trigger_prototypes.place(nn(t.vnum())),
         )
-        if t.attach_type == OBJ_TRIGGER:
+        if t.attach_type == ScriptType.OBJECT:
             ch.send("  Trigger Intended Assignment: Objects\r\n")
-        elif t.attach_type == WLD_TRIGGER:
+        elif t.attach_type == ScriptType.ROOM:
             ch.send("  Trigger Intended Assignment: Rooms\r\n")
         else:
             ch.send("  Trigger Intended Assignment: Mobiles\r\n")
@@ -372,9 +372,9 @@ def _do_stat_trigger(g: GameWorld, ch: Character, trig: TriggerTemplate | None) 
     sb = str_format("Name: '@y{}@n',  VNum: [@g{:>5d}@n], RNum: [{:>5d}]\r\n", trig.name, vnum,
                     g.trigger_prototypes.place(vnum))  # fmt: skip
 
-    if trig.attach_type == OBJ_TRIGGER:
+    if trig.attach_type == ScriptType.OBJECT:
         sb += "Trigger Intended Assignment: Objects\r\n"
-    elif trig.attach_type == WLD_TRIGGER:
+    elif trig.attach_type == ScriptType.ROOM:
         sb += "Trigger Intended Assignment: Rooms\r\n"
     else:
         sb += "Trigger Intended Assignment: Mobiles\r\n"

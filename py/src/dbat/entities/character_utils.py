@@ -9,10 +9,10 @@ from __future__ import annotations
 import math
 
 from dbat.consts import (
-    CON_PLAYING,
     AdminFlag,
     AdminLevel,
     AffFlag,
+    ConnectionState,
     MobFlag,
     PlayerFlag,
     Position,
@@ -134,7 +134,7 @@ def send_to_imm(g: GameWorld, text: str) -> None:
 
     for _, i in g.descriptors.visit():
         c = i.character
-        if i.connected != CON_PLAYING or c is None:
+        if i.connected != ConnectionState.PLAYING or c is None:
             continue
         if c.admlevel == AdminLevel.MORTAL or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
             continue

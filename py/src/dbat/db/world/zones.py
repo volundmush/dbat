@@ -14,7 +14,7 @@ commands.
 
 from __future__ import annotations
 
-from dbat.consts import CUR_ZONE_VERSION, LOG_BRF, NO_ARG, SL_ZON, ZON_PREFIX, AdminLevel
+from dbat.consts import CUR_ZONE_VERSION, NO_ARG, ZON_PREFIX, AdminLevel, LogLevel, SaveKind
 from dbat.entities import Zone
 from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
@@ -258,7 +258,7 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
             case "*":  # invalid commands are replaced with "*"
                 continue
             case _:
-                mudlog(g, LOG_BRF, AdminLevel.BUILDER, True,
+                mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True,
                        "SYSERR: OLC: z_save_to_disk(): Unknown cmd '{:c}' - NOT saving", cmd.command)  # fmt: skip
                 continue
         if letter != "V":
@@ -269,10 +269,12 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
                       arg4, arg5, cmd.sarg1, cmd.sarg2)  # fmt: skip
     out.write("S\n$\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: OLC: save_zones:  Can't write zone {:d}.", zone.number)
+        mudlog(
+            g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: OLC: save_zones:  Can't write zone {:d}.", zone.number
+        )
         return False
-    if in_save_list(g, zone.number, SL_ZON):
-        remove_from_save_list(g, zone.number, SL_ZON)
+    if in_save_list(g, zone.number, SaveKind.ZON):
+        remove_from_save_list(g, zone.number, SaveKind.ZON)
         create_world_index(g, zone.number, "zon")
         mud_log("GenOLC: save_zone: Saving zone '{}'", out.path)
     return True

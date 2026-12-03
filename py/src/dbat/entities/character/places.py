@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from dbat.consts import Direction, Sector
+from dbat.consts import Direction, ExitDisplay, Sector
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
@@ -44,11 +44,13 @@ class Places:
         assert first is not None
         return room_get_dir_option(g, first.to_room, door)
 
-    def exit_display_level(self: Character) -> int:
-        """0 off, 1 normal, 3 complete (2 alone can't be set)."""
+    def exit_display_level(self: Character) -> ExitDisplay:
+        """(NA, the full exits alone, can't be set.)"""
         if self.is_npc():
-            return 0
-        return (1 if has_flag(self, PrefFlag.AUTOEXIT) else 0) + (2 if has_flag(self, PrefFlag.FULL_EXIT) else 0)
+            return ExitDisplay.OFF
+        if has_flag(self, PrefFlag.FULL_EXIT):
+            return ExitDisplay.COMPLETE if has_flag(self, PrefFlag.AUTOEXIT) else ExitDisplay.NA
+        return ExitDisplay.NORMAL if has_flag(self, PrefFlag.AUTOEXIT) else ExitDisplay.OFF
 
     def can_go(self: Character, door: Direction) -> bool:
         from dbat.consts import ExitFlag

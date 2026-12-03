@@ -1,37 +1,36 @@
-"""Generated from dbat/genolc.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/genolc.hpp by tools/gen_py_consts.py, and maintained by hand since: the families are
+dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
 
 from __future__ import annotations
 
 from typing import Final
 
+from dbat.game_enum import GameEnum
 from dbat.vnum import zone_vnum
 
 __all__ = [
     "AEDIT_PERMISSION",
     "HEDIT_PERMISSION",
-    "SL_ACT",
-    "SL_CFG",
-    "SL_GLD",
-    "SL_HLP",
     "SL_MAX",
-    "SL_MOB",
-    "SL_OBJ",
-    "SL_SHP",
-    "SL_WLD",
-    "SL_ZON",
     "STRING_TERMINATOR",
+    "SaveKind",
 ]
 
 STRING_TERMINATOR: Final = 126
 AEDIT_PERMISSION: Final = zone_vnum(999)
 HEDIT_PERMISSION: Final = zone_vnum(888)
-SL_MOB: Final = 0
-SL_OBJ: Final = 1
-SL_SHP: Final = 2
-SL_WLD: Final = 3
-SL_ZON: Final = 4
-SL_CFG: Final = 5
-SL_GLD: Final = 6
 SL_MAX: Final = 6
-SL_ACT: Final = 7
-SL_HLP: Final = 8
+
+
+class SaveKind(GameEnum):
+    """A kind of thing waiting to be saved."""
+
+    MOB = 0, "mob"
+    OBJ = 1, "obj"
+    SHP = 2, "shp"
+    WLD = 3, "wld"
+    ZON = 4, "zon"
+    CFG = 5, "cfg"
+    GLD = 6, "gld"
+    ACT = 7, "act"
+    HLP = 8, "hlp"

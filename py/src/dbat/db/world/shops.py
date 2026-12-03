@@ -26,19 +26,15 @@ from __future__ import annotations
 
 from dbat.consts import (
     FLAG_WORDS,
-    LIST_PRODUCE,
-    LIST_ROOM,
-    LIST_TRADE,
-    LOG_BRF,
     MAX_SHOP_OBJ,
-    NUM_SHOP_MSGS,
-    SHOP_MSG_BUY,
-    SHOP_MSG_SELL,
     SHP_PREFIX,
-    SL_SHP,
     VERSION3_TAG,
     AdminLevel,
     ItemType,
+    LogLevel,
+    SaveKind,
+    ShopList,
+    ShopMessage,
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
@@ -80,18 +76,18 @@ def _read_real(reader: text_reader, vnum: shop_vnum, x: float, what: str) -> flo
     return x
 
 
-def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[int], type_: int, val: int) -> tuple[bool, int]:
+def _add_to_list(g: GameWorld, vnum: shop_vnum, items: list[int], type_: ShopList, val: int) -> tuple[bool, int]:
     """Adds an entry to one of a shop's lists, as the lists have always taken them: a negative one is passed over, a
     product with no prototype is dropped (val made -1, as the caller sees), and an item type there isn't is logged
     and dropped. Returns whether the list was full, and val."""
     if val < 0:
         return False, val
-    if type_ == LIST_TRADE and ItemType.by_id(val) is None:
+    if type_ == ShopList.TRADE and ItemType.by_id(val) is None:
         mud_log("SYSERR: Shop #{:d} buys item type {:d}, which doesn't exist; ignoring it.", vnum, val)
         return False, val
     if len(items) >= MAX_SHOP_OBJ:
         return True, val
-    if type_ == LIST_PRODUCE and g.object_prototypes.find(obj_vnum(val)) is None:
+    if type_ == ShopList.PRODUCE and g.object_prototypes.find(obj_vnum(val)) is None:
         val = -1
     if val != -1:
         items.append(val)
@@ -103,7 +99,7 @@ def _log_full_list(items: list[int], dropped: int) -> None:
         mud_log("SYSERR: Raise MAX_SHOP_OBJ constant in shop.hpp to {:d}", len(items) + 1 + dropped)
 
 
-def _read_list(g: GameWorld, reader: text_reader, vnum: shop_vnum, type_: int, what: str) -> list[int]:
+def _read_list(g: GameWorld, reader: text_reader, vnum: shop_vnum, type_: ShopList, what: str) -> list[int]:
     """A list of numbers, one to a line, up to a negative one."""
     items: list[int] = []
     dropped = 0
@@ -161,7 +157,7 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
             end -= 1
         keywords = keywords[:end]
 
-        full, num = _add_to_list(g, vnum, types, LIST_TRADE, num)
+        full, num = _add_to_list(g, vnum, types, ShopList.TRADE, num)
         dropped += full
         if len(types) > len(items) and (kind := ItemType.by_id(num)) is not None:
             items.append(shop_buy_data(type=kind, keywords=keywords))
@@ -171,15 +167,15 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
     return items
 
 
-def _read_message(reader: text_reader, vnum: shop_vnum, which: int) -> str:
+def _read_message(reader: text_reader, vnum: shop_vnum, which: ShopMessage) -> str:
     """A message, or its default if it is empty or would be an unsafe format for npc_message()."""
     text = reader.tilde_string(f"shop #{vnum.value:d}")
     if not text:
-        return shop_default_msgs[which]
-    problem = npc_msg_format_problem(until_nul(text), which in (SHOP_MSG_BUY, SHOP_MSG_SELL))
+        return shop_default_msgs[which.id]
+    problem = npc_msg_format_problem(until_nul(text), which in (ShopMessage.BUY, ShopMessage.SELL))
     if problem is not None:
-        mud_log("SYSERR: Shop #{:d} message #{:d}: {}; using the default.", vnum, which, problem)
-        return shop_default_msgs[which]
+        mud_log("SYSERR: Shop #{:d} message #{:d}: {}; using the default.", vnum, which.id, problem)
+        return shop_default_msgs[which.id]
     return text
 
 
@@ -208,12 +204,12 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     shop = Shop(g)
     shop.vnum = vnum
 
-    shop.producing = [obj_vnum(p) for p in _read_list(g, reader, vnum, LIST_PRODUCE, "an object it makes")]
+    shop.producing = [obj_vnum(p) for p in _read_list(g, reader, vnum, ShopList.PRODUCE, "an object it makes")]
     shop.profit_buy = _read_real(reader, vnum, shop.profit_buy, "its buy profit")
     shop.profit_sell = _read_real(reader, vnum, shop.profit_sell, "its sell profit")
     shop.type = _read_buy_types(g, reader, vnum)
-    for i in range(NUM_SHOP_MSGS):
-        setattr(shop, _MESSAGES[i], _read_message(reader, vnum, i))
+    for i in ShopMessage:
+        setattr(shop, _MESSAGES[i.id], _read_message(reader, vnum, i))
 
     shop.temper1 = _read_number(reader, vnum, shop.temper1, "its temper")
     # quirk: the flags were read with "%ld" into 4 bytes, and the keeper with "%hd" into the 2 bytes after them: on
@@ -243,7 +239,7 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     for i, w in enumerate(_with_whom(reader.line() or "", 0, context, "TRADE_WITH")):
         shop.with_who = shop.with_who.with_word(i, w)
 
-    shop.in_room = [room_vnum(r) for r in _read_list(g, reader, vnum, LIST_ROOM, "a room it is in")]
+    shop.in_room = [room_vnum(r) for r in _read_list(g, reader, vnum, ShopList.ROOM, "a room it is in")]
     shop.open1 = _read_number(reader, vnum, shop.open1, "the hour it first opens")
     shop.close1 = _read_number(reader, vnum, shop.close1, "the hour it first closes")
     shop.open2 = _read_number(reader, vnum, shop.open2, "the hour it opens again")
@@ -316,10 +312,10 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
         out.write(f"-1\n{shop.open1:d}\n{shop.close1:d}\n{shop.open2:d}\n{shop.close2:d}\n")
     out.write("$~\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot open shop file!")
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot open shop file!")
         return False
-    if in_save_list(g, zone.number, SL_SHP):
-        remove_from_save_list(g, zone.number, SL_SHP)
+    if in_save_list(g, zone.number, SaveKind.SHP):
+        remove_from_save_list(g, zone.number, SaveKind.SHP)
         create_world_index(g, zone.number, "shp")
         mud_log("GenOLC: save_shops: Saving shops '{}'", out.path)
     return True

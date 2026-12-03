@@ -10,54 +10,18 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 
 from dbat.consts import (
-    CEDIT_CREATION_METHOD_1,
-    CEDIT_CREATION_METHOD_2,
-    CEDIT_CREATION_METHOD_3,
-    CON_ALIGN,
-    CON_ANDROID,
-    CON_AURA,
-    CON_BONUS,
-    CON_CLASS_HELP,
-    CON_DISTFEA,
-    CON_EYE,
-    CON_GENOME,
-    CON_HAIRC,
-    CON_HAIRL,
-    CON_HAIRS,
-    CON_HW,
-    CON_NEGATIVE,
-    CON_Q1,
-    CON_Q2,
-    CON_Q3,
-    CON_Q4,
-    CON_Q5,
-    CON_Q6,
-    CON_Q7,
-    CON_Q8,
-    CON_Q9,
-    CON_QCLASS,
-    CON_QRACE,
-    CON_QROLLSTATS,
-    CON_QSEX,
-    CON_QSTATS,
-    CON_QX,
-    CON_RACE_HELP,
-    CON_RACIAL,
-    CON_RMOTD,
-    CON_SKILLS,
-    CON_SKIN,
-    LOG_BRF,
-    LOG_CMP,
-    LOG_NRM,
     SECS_PER_MUD_YEAR,
     AdminLevel,
     AuraColor,
     BonusTrait,
+    ConnectionState,
+    CreationMethod,
     DistinguishingFeature,
     EyeColor,
     HairColor,
     HairLength,
     HairStyle,
+    LogLevel,
     PlayerFlag,
     Sex,
     SkinColor,
@@ -293,7 +257,7 @@ def _trait_barred(g: GameWorld, ch: Character, value: BonusTrait, negatives: boo
 
 def _exchange_ccpoints(g: GameWorld, ch: Character, value: BonusTrait) -> None:
     """Takes the trait, or gives it back if taken already, paying or refunding its points."""
-    negatives = nn(ch.desc).connected != CON_BONUS
+    negatives = nn(ch.desc).connected != ConnectionState.BONUS
     t = _TRAITS[value]
 
     if ch.has_bonus(value):
@@ -621,7 +585,7 @@ def _ask_bonuses(g: GameWorld, d: descriptor_data, choose: str) -> None:
         g, d, "@CThis menu (and the Negatives menu) are for selecting various traits about your character.\n"
     )
     write_to_output(g, d, choose)
-    d.connected = CON_BONUS
+    d.connected = ConnectionState.BONUS
 
 
 def _finish_bonuses(g: GameWorld, d: descriptor_data) -> None:
@@ -633,7 +597,7 @@ def _finish_bonuses(g: GameWorld, d: descriptor_data) -> None:
         write_to_output(g, d, "\r\n@GYour left over points were spent on Practice Sessions@w")
         ch.practice_points = ch.practice_points + 100 * ch.ccpoints
     write_to_output(g, d, "\r\n*** PRESS RETURN: ")
-    d.connected = CON_QROLLSTATS
+    d.connected = ConnectionState.QROLLSTATS
 
 
 def _show_rolled_stats(g: GameWorld, d: descriptor_data) -> None:
@@ -653,8 +617,8 @@ def _finish_creation(g: GameWorld, d: descriptor_data) -> None:
     save_char(g, ch)
     save_player_index(g)
     write_to_output(g, d, str_format("{}\r\n*** PRESS RETURN: ", g.motd))
-    d.connected = CON_RMOTD
-    mudlog(g, LOG_CMP, AdminLevel.GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
+    d.connected = ConnectionState.READ_MOTD
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
            ch.sensei_name())  # fmt: skip
 
 
@@ -668,13 +632,13 @@ def _state_qrace(g: GameWorld, d: descriptor_data, arg: str) -> None:
         write_to_output(g, d, "\r\nThat's not a race.\r\nRace: ")
         return
     if len(arg) == 1:  # T: toggle between the selection and help menus
-        enter_state(g, d, CON_RACE_HELP if d.connected == CON_QRACE else CON_QRACE)
+        enter_state(g, d, ConnectionState.RACE_HELP if d.connected == ConnectionState.QRACE else ConnectionState.QRACE)
         return
     chosen_race = partial_match(arg, [r for r in Race.all() if r.playable and r.allows_sex(ch.sex)])
     if chosen_race is None:
         write_to_output(g, d, "\r\nThat's not a race.\r\nRace: ")
         return
-    if d.connected == CON_RACE_HELP:
+    if d.connected == ConnectionState.RACE_HELP:
         show_help(g, d, chosen_race.name)
         return
     if chosen_race.rpp_cost:
@@ -712,14 +676,14 @@ def _state_qsex(g: GameWorld, d: descriptor_data, arg: str) -> None:
 # ---- Appearance -------------------------------------------------------
 
 # An appearance question: the keys answering it, the values, and the field set.
-_APPEARANCES: dict[int, tuple[str, Sequence[GameEnum], str]] = {
-    CON_HAIRL: ("12345", tuple(HairLength), "hairl"),
-    CON_HAIRC: ("123456789abcd", [c for c in HairColor if c is not HairColor.NONE], "hairc"),
-    CON_HAIRS: ("123456789ab", [s for s in HairStyle if s is not HairStyle.NONE], "hairs"),
-    CON_SKIN: ("123456789abc", tuple(SkinColor), "skin"),
-    CON_EYE: ("123456789abc", tuple(EyeColor), "eye"),
-    CON_DISTFEA: ("12345", tuple(DistinguishingFeature), "distfea"),
-    CON_AURA: ("123456789", tuple(AuraColor), "aura"),
+_APPEARANCES: dict[ConnectionState, tuple[str, Sequence[GameEnum], str]] = {
+    ConnectionState.HAIR_LENGTH: ("12345", tuple(HairLength), "hairl"),
+    ConnectionState.HAIR_COLOR: ("123456789abcd", [c for c in HairColor if c is not HairColor.NONE], "hairc"),
+    ConnectionState.HAIR_STYLE: ("123456789ab", [s for s in HairStyle if s is not HairStyle.NONE], "hairs"),
+    ConnectionState.SKIN: ("123456789abc", tuple(SkinColor), "skin"),
+    ConnectionState.EYE: ("123456789abc", tuple(EyeColor), "eye"),
+    ConnectionState.DISTINGUISHING_FEATURE: ("12345", tuple(DistinguishingFeature), "distfea"),
+    ConnectionState.AURA: ("123456789", tuple(AuraColor), "aura"),
 }
 
 
@@ -755,13 +719,17 @@ def _state_qclass(g: GameWorld, d: descriptor_data, arg: str) -> None:
         if arg[0].upper() != "T":  # T: toggle between the selection and help menus
             write_to_output(g, d, "\r\nThat's not a sensei.\r\nSensei: ")
         else:
-            enter_state(g, d, CON_QCLASS if d.connected == CON_CLASS_HELP else CON_CLASS_HELP)
+            enter_state(
+                g,
+                d,
+                ConnectionState.QCLASS if d.connected == ConnectionState.CLASS_HELP else ConnectionState.CLASS_HELP,
+            )
         return
     chosen_sensei = partial_match(arg, [s for s in Sensei.all() if s.pc_ok and s.available_for(ch.race)])
     if chosen_sensei is None:
         write_to_output(g, d, "\r\nThat's not a sensei.\r\nSensei: ")
         return
-    if d.connected == CON_CLASS_HELP:
+    if d.connected == ConnectionState.CLASS_HELP:
         show_help(g, d, chosen_sensei.name)
         return
     ch.sensei = chosen_sensei
@@ -931,7 +899,7 @@ class _answer:
 
 @dataclass(frozen=True, slots=True)
 class _question:
-    state: int
+    state: ConnectionState
     gap: bool  # a blank line before "Answer the following question"
     ask: str
     answers: tuple[_answer, ...] = ()  # or none, and choices shows them
@@ -965,59 +933,59 @@ _STR, _CON, _WIS, _INTEL, _CHA, _DEX = 1, 2, 3, 4, 5, 6
 
 # The ten questions, in order; question 10 (the age) has its own handler.
 _QUESTIONS = (
-    _question(CON_Q1, False, "@wYou go to train one day, but do not know the best\r\nway to approach it, What do you do?\r\n", (
+    _question(ConnectionState.Q1, False, "@wYou go to train one day, but do not know the best\r\nway to approach it, What do you do?\r\n", (
         _answer("Ask someone with more experience what to do.", pl=_dice(5, 25), st=_dice(8, 50), ki=_dice(6, 50)),
         _answer("Jump in with some nice classic pushups!", pl=_dice(5, 55), st=_dice(8, 40), ki=_dice(6, 40)),
         _answer("Search for something magical to increase my strength.", pl=_dice(5, 125), st=_dice(8, 50), ki=_dice(6, 40)),
         _answer("Practice my favorite skills instead of working just on my body.", pl=_dice(5, 65), st=_dice(8, 65), ki=_dice(6, 65), flag=PlayerFlag.SKILLP),
         _answer("Spar with a friend so we can both improve our abilities.", pl=_dice(5, 75), st=_dice(8, 100), ki=_dice(6, 75)))),
-    _question(CON_Q2, False, "@wYou are faced with the strongest opponent you have ever\r\nfaced in your life. You both have beat each other to the\r\nlimits of both your strengths. A situation has presented \r\nan opportunity to win the fight, what do you do?\r\n", (
+    _question(ConnectionState.Q2, False, "@wYou are faced with the strongest opponent you have ever\r\nfaced in your life. You both have beat each other to the\r\nlimits of both your strengths. A situation has presented \r\nan opportunity to win the fight, what do you do?\r\n", (
         _answer("Kill my opponent in a very brutal fashion!", alignment=-200),
         _answer("Disable my opponent, but spare their life.", alignment=100),
         _answer("Kill my opponent, I have no other choice.", alignment=10),
         _answer("Try to evade my opponent till I can get away.", alignment=0),
         _answer("Take their head clean off and bathe in their blood!", alignment=-400))),
-    _question(CON_Q3, False, "@wYou are one day offered a means to gain incredible strength\r\nby some extraordinary means. The only problem is it requires\r\nthe lives of innocents to obtain. What do you do?\r\n", (
+    _question(ConnectionState.Q3, False, "@wYou are one day offered a means to gain incredible strength\r\nby some extraordinary means. The only problem is it requires\r\nthe lives of innocents to obtain. What do you do?\r\n", (
         _answer("Hell yeah I take the opportunity to get stronger!", alignment=-100, pl=_plus(100), st=_plus(80), ki=_plus(10)),
         _answer("I refuse to gain unnatural strength.", alignment=10, pl=_plus(25), st=_plus(25), ki=_plus(25)),
         _answer("I refuse to gain strength at the cost of the innocent.", alignment=50, pl=_plus(20), st=_plus(20), ki=_plus(20)),
         _answer("I kill that many innocents before breakfast anyway...", alignment=-200, pl=_plus(100), st=_plus(100), ki=_plus(100)))),
-    _question(CON_Q4, False, "@wOne day you are offered a way to make a lot of money, but in order\r\nto do so you will need to stop training for a whole month to\r\nhandle business. What do you do?\r\n", (
+    _question(ConnectionState.Q4, False, "@wOne day you are offered a way to make a lot of money, but in order\r\nto do so you will need to stop training for a whole month to\r\nhandle business. What do you do?\r\n", (
         _answer("I take the opportunity, with more money I can train better later.", gold_add=1000, pl=_take(10, 30), st=_take(10, 30), ki=_take(10, 30)),
         _answer("I refuse to waste my time. What I need is some nice hard training.", gold_set=0, pl=_add(50, 165), st=_add(50, 165), ki=_add(50, 165)),
         _answer("Hmm. With more money I can live better, certainly that is worth the time.", gold_set=2500, pl=_take(15, 25), st=_take(15, 25), ki=_take(15, 25)),
         _answer("I choose to earn a little money while still training instead.", gold_set=150, pl=_add(25, 80), st=_add(25, 80), ki=_add(25, 80)))),
-    _question(CON_Q5, False, "@wYou are introduced to a new way of training one day, what do you do?\r\n", (
+    _question(ConnectionState.Q5, False, "@wYou are introduced to a new way of training one day, what do you do?\r\n", (
         _answer("I prefer my way, it has worked so far.", pl=_add(0, 40)),
         _answer("I am open to new possibilites, sure.", pl=_add(-30, 80)),
         _answer("I will at least try it, for a little while.", pl=_add(-25, 60)),
         _answer("No way is superior to eating spinach everyday...", pl=_add(0, 50)))),
-    _question(CON_Q6, True, "@wYou have an enemy before you, what is your prefered method to attack him?@n\r\n", (
+    _question(ConnectionState.Q6, True, "@wYou have an enemy before you, what is your prefered method to attack him?@n\r\n", (
         _answer("I prefer to defend rather than attack.", pl=_add(0, 15), st=_add(0, 15), choice=1),
         _answer("I prefer to throw a strong punch at the enemy's throat.", pl=_add(0, 30), choice=2),
         _answer("I prefer to send a devestating kick at the enemy's neck.", pl=_add(0, 30), choice=3),
         _answer("I prefer to smash them with a two-handed slam!", pl=_add(0, 30), choice=4),
         _answer("I prefer to throw one of my many energy attacks!", ki=_add(0, 50), choice=5))),
-    _question(CON_Q7, True, "@wYou are camped out one night in a field, the sky is clear and the\r\nstars visible. Looking at them, what thought crosses your mind?@n\r\n", (
+    _question(ConnectionState.Q7, True, "@wYou are camped out one night in a field, the sky is clear and the\r\nstars visible. Looking at them, what thought crosses your mind?@n\r\n", (
         _answer("One day, I am going to conquer every one of those.", alignment=-10, raise_=_STR),
         _answer("I really wish I had brought that special someone along as this is a great night for romance", alignment=10, raise_=_CHA),
         _answer("Those stars hold greater meaning to you than just planets, they dictate\r\nyour life or guide you and those arround you in one form or another.", raise_=_WIS),
         _answer("You'd very much like to travel into space to get to one of these stars to study all that it holds.", raise_=_INTEL))),
-    _question(CON_Q8, True, "@wOne day, you are on the way home. You happen to walk past two\r\nof your best friends about to lock horns. Do you@n\r\n", (
+    _question(ConnectionState.Q8, True, "@wOne day, you are on the way home. You happen to walk past two\r\nof your best friends about to lock horns. Do you@n\r\n", (
         _answer("You try to talk them out of it. With a silver tongue, you can stop the fight before it has began.", alignment=10, raise_=_CHA),
         _answer("It's clear that they are quite chuffed about something, you could stop the fight now but they may just try again later. It's best to investigate and find out the source of the problem.", alignment=20, raise_=_WIS),
         _answer("Pick the one you like the most and help them to win.", alignment=-10, raise_=_STR),
         _answer("You try to sneak past them, reckoning no matter what you do there its a no win situation, so long as they don't see you.", alignment=-20, raise_=_DEX))),
-    _question(CON_Q9, True, "@wAs a kid you were confronted with this. On the way from the bakery,\r\na group of kids corner you in an alley and the leader demands that\r\nyou surrender your jam donut to him. Do you...@n\r\n", (
+    _question(ConnectionState.Q9, True, "@wAs a kid you were confronted with this. On the way from the bakery,\r\na group of kids corner you in an alley and the leader demands that\r\nyou surrender your jam donut to him. Do you...@n\r\n", (
         _answer("Throw the donut up in the air, hoping that the leader will pay enough attention to it so that you can get at least one good shot in.", raise_=_STR),
         _answer("Surrender the donut for now but come back later with your friends and gain your revenge.", alignment=-30, raise_=_WIS),
         _answer("Give him the donut, then return to the baker. You tell him a sob story and convince him to give you a replacement donut.", alignment=-10, raise_=_CHA),
         _answer("It's better just to do as he says and leave it to that. After all its only a donut.", alignment=-5, raise_=_INTEL))),
-    _question(CON_QX, True, "@wWhat do you wish your starting age to be?@n\r\n", (), _show_ages),
+    _question(ConnectionState.Q10, True, "@wWhat do you wish your starting age to be?@n\r\n", (), _show_ages),
 )  # fmt: skip
 
 
-def _question_number(state: int) -> int:
+def _question_number(state: ConnectionState) -> int:
     return next(i for i, q in enumerate(_QUESTIONS) if q.state == state)
 
 
@@ -1142,7 +1110,7 @@ def _ask_genomes(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "@wChoose: ")
     ch.genome[0] = 0
     ch.genome[1] = 0
-    d.connected = CON_GENOME
+    d.connected = ConnectionState.GENOME
 
 
 # ---- Genomes, traits and stats ---------------------------------------
@@ -1261,38 +1229,44 @@ class _step:
     """A step of creation: who is asked it (everyone, without), what not being asked sets, and what entering it shows,
     where that isn't its state's prompt."""
 
-    state: int
+    state: ConnectionState
     asked: Callable[[Character], bool] | None = None
     skipped: Callable[[Character], None] | None = None
     enter: Callable[[GameWorld, descriptor_data], None] | None = None
 
 
 _STEPS = (
-    _step(CON_QRACE),
-    _step(CON_RACIAL, _asked_racial),
-    _step(CON_QSEX, _asked_sex, _skip_sex),
-    _step(CON_HAIRL, _has_length),
-    _step(CON_HAIRC, _asked_hair_color, _skip_hair_color),
-    _step(CON_HAIRS, _asked_hair_style, _skip_hair_style),
-    _step(CON_SKIN),
-    _step(CON_EYE),
-    _step(CON_DISTFEA),
-    _step(CON_HW),
-    _step(CON_AURA),
-    _step(CON_QCLASS),
-    _step(CON_ANDROID, Race.ANDROID.matches),
-    _step(CON_Q1), _step(CON_Q2), _step(CON_Q3), _step(CON_Q4), _step(CON_Q5), _step(CON_Q6), _step(CON_Q7),
-    _step(CON_Q8), _step(CON_Q9), _step(CON_QX),
-    _step(CON_ALIGN),
-    _step(CON_SKILLS),
-    _step(CON_GENOME, _asked_genomes, None, _ask_genomes),
-    _step(CON_BONUS, None, None, _enter_bonuses),
+    _step(ConnectionState.QRACE),
+    _step(ConnectionState.RACIAL, _asked_racial),
+    _step(ConnectionState.QSEX, _asked_sex, _skip_sex),
+    _step(ConnectionState.HAIR_LENGTH, _has_length),
+    _step(ConnectionState.HAIR_COLOR, _asked_hair_color, _skip_hair_color),
+    _step(ConnectionState.HAIR_STYLE, _asked_hair_style, _skip_hair_style),
+    _step(ConnectionState.SKIN),
+    _step(ConnectionState.EYE),
+    _step(ConnectionState.DISTINGUISHING_FEATURE),
+    _step(ConnectionState.HEIGHT_WEIGHT),
+    _step(ConnectionState.AURA),
+    _step(ConnectionState.QCLASS),
+    _step(ConnectionState.ANDROID, Race.ANDROID.matches),
+    _step(ConnectionState.Q1), _step(ConnectionState.Q2), _step(ConnectionState.Q3), _step(ConnectionState.Q4), _step(ConnectionState.Q5), _step(ConnectionState.Q6), _step(ConnectionState.Q7),
+    _step(ConnectionState.Q8), _step(ConnectionState.Q9), _step(ConnectionState.Q10),
+    _step(ConnectionState.ALIGN),
+    _step(ConnectionState.SKILLS),
+    _step(ConnectionState.GENOME, _asked_genomes, None, _ask_genomes),
+    _step(ConnectionState.BONUS, None, None, _enter_bonuses),
 )  # fmt: skip
 
 
 def _next_step(g: GameWorld, d: descriptor_data) -> None:
     """On from the step d is at to the next it's asked."""
-    at = CON_QRACE if d.connected == CON_RACE_HELP else CON_QCLASS if d.connected == CON_CLASS_HELP else d.connected
+    at = (
+        ConnectionState.QRACE
+        if d.connected == ConnectionState.RACE_HELP
+        else ConnectionState.QCLASS
+        if d.connected == ConnectionState.CLASS_HELP
+        else d.connected
+    )
     n = next(i for i, s in enumerate(_STEPS) if s.state == at)
     ch = nn(d.character)
     for s in _STEPS[n + 1 :]:
@@ -1339,7 +1313,7 @@ def _apply_draft(g: GameWorld, d: descriptor_data) -> None:
 
 def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
     """CON_BONUS / CON_NEGATIVE: buy bonus traits, or take negative ones for points"""
-    negatives = d.connected == CON_NEGATIVE
+    negatives = d.connected == ConnectionState.NEGATIVE
     ch = nn(d.character)
     if not arg:
         _display_bonus_menu(g, ch, negatives)
@@ -1351,7 +1325,7 @@ def _state_traits(g: GameWorld, d: descriptor_data, arg: str) -> None:
     elif str_eq_nocase(arg, "b" if negatives else "n"):
         _display_bonus_menu(g, ch, not negatives)
         ch.send("@wChoose: ")
-        d.connected = CON_BONUS if negatives else CON_NEGATIVE
+        d.connected = ConnectionState.BONUS if negatives else ConnectionState.NEGATIVE
     elif str_eq_nocase(arg, "x"):
         _apply_draft(g, d)
         if negatives:  # negatives can take base stats to zero or below
@@ -1376,14 +1350,14 @@ def _state_qrollstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
     ch = nn(d.character)
     reroll = g.config_info.play.reroll_player
     method = g.config_info.creation.method
-    if reroll and method == CEDIT_CREATION_METHOD_1:
+    if reroll and method == CreationMethod.METHOD_1:
         if _first_char(arg).upper() != "Y":
             cedit_creation(g, ch)
             _show_rolled_stats(g, d)
             write_to_output(g, d, "\r\n\r\nKeep these stats? (y/N)")
             return
-    elif method in (CEDIT_CREATION_METHOD_2, CEDIT_CREATION_METHOD_3):
-        if reroll and method == CEDIT_CREATION_METHOD_2:
+    elif method in (CreationMethod.METHOD_2, CreationMethod.METHOD_3):
+        if reroll and method == CreationMethod.METHOD_2:
             if _first_char(arg).upper() != "Y":
                 cedit_creation(g, ch)
                 _show_rolled_stats(g, d)
@@ -1393,8 +1367,8 @@ def _state_qrollstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
                 return
         else:
             cedit_creation(g, ch)
-        start_stat_points(g, d, g.config_info.play.initial_points if method == CEDIT_CREATION_METHOD_3 else 0)
-        d.connected = CON_QSTATS
+        start_stat_points(g, d, g.config_info.play.initial_points if method == CreationMethod.METHOD_3 else 0)
+        d.connected = ConnectionState.QSTATS
         stats_disp_menu(g, d)
         return
     else:
@@ -1414,43 +1388,43 @@ def _state_qstats(g: GameWorld, d: descriptor_data, arg: str) -> None:
     a = ch.aff_abils
     total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
-    mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
            a.str, a.dex, a.con, a.intel, a.wis, a.cha, total)  # fmt: skip
 
 
 CHARGEN_STATES = (
-    con_state(CON_QRACE, _state_qrace, _display_races),
-    con_state(CON_RACE_HELP, _state_qrace, _display_races_help),
-    con_state(CON_RACIAL, _state_racial, _show_racial_menu),
-    con_state(CON_QSEX, _state_qsex, _show_sex_prompt),
-    con_state(CON_HAIRL, _state_appearance, _show_length_menu),
-    con_state(CON_HAIRC, _state_appearance, _show_color_menu),
-    con_state(CON_HAIRS, _state_appearance, _show_hair_style_menu),
-    con_state(CON_SKIN, _state_appearance, _show_skin_menu),
-    con_state(CON_EYE, _state_appearance, _show_eye_menu),
-    con_state(CON_DISTFEA, _state_appearance, _show_feature_menu),
-    con_state(CON_HW, _state_hw, _show_size_menu),
-    con_state(CON_AURA, _state_appearance, _show_aura_menu),
-    con_state(CON_QCLASS, _state_qclass, _display_classes),
-    con_state(CON_CLASS_HELP, _state_qclass, _display_classes_help),
-    con_state(CON_ANDROID, _state_android, _show_model_menu),
-    con_state(CON_Q1, _state_question, _ask_question),
-    con_state(CON_Q2, _state_question, _ask_question),
-    con_state(CON_Q3, _state_question, _ask_question),
-    con_state(CON_Q4, _state_question, _ask_question),
-    con_state(CON_Q5, _state_question, _ask_question),
-    con_state(CON_Q6, _state_question, _ask_question),
-    con_state(CON_Q7, _state_question, _ask_question),
-    con_state(CON_Q8, _state_question, _ask_question),
-    con_state(CON_Q9, _state_question, _ask_question),
-    con_state(CON_QX, _state_qx, _ask_question),
-    con_state(CON_ALIGN, _state_align, _show_alignment_menu),
-    con_state(CON_SKILLS, _state_skills, _show_skills_prompt),
-    con_state(CON_GENOME, _state_genome),
-    con_state(CON_BONUS, _state_traits),
-    con_state(CON_NEGATIVE, _state_traits),
-    con_state(CON_QROLLSTATS, _state_qrollstats),
-    con_state(CON_QSTATS, _state_qstats),
+    con_state(ConnectionState.QRACE, _state_qrace, _display_races),
+    con_state(ConnectionState.RACE_HELP, _state_qrace, _display_races_help),
+    con_state(ConnectionState.RACIAL, _state_racial, _show_racial_menu),
+    con_state(ConnectionState.QSEX, _state_qsex, _show_sex_prompt),
+    con_state(ConnectionState.HAIR_LENGTH, _state_appearance, _show_length_menu),
+    con_state(ConnectionState.HAIR_COLOR, _state_appearance, _show_color_menu),
+    con_state(ConnectionState.HAIR_STYLE, _state_appearance, _show_hair_style_menu),
+    con_state(ConnectionState.SKIN, _state_appearance, _show_skin_menu),
+    con_state(ConnectionState.EYE, _state_appearance, _show_eye_menu),
+    con_state(ConnectionState.DISTINGUISHING_FEATURE, _state_appearance, _show_feature_menu),
+    con_state(ConnectionState.HEIGHT_WEIGHT, _state_hw, _show_size_menu),
+    con_state(ConnectionState.AURA, _state_appearance, _show_aura_menu),
+    con_state(ConnectionState.QCLASS, _state_qclass, _display_classes),
+    con_state(ConnectionState.CLASS_HELP, _state_qclass, _display_classes_help),
+    con_state(ConnectionState.ANDROID, _state_android, _show_model_menu),
+    con_state(ConnectionState.Q1, _state_question, _ask_question),
+    con_state(ConnectionState.Q2, _state_question, _ask_question),
+    con_state(ConnectionState.Q3, _state_question, _ask_question),
+    con_state(ConnectionState.Q4, _state_question, _ask_question),
+    con_state(ConnectionState.Q5, _state_question, _ask_question),
+    con_state(ConnectionState.Q6, _state_question, _ask_question),
+    con_state(ConnectionState.Q7, _state_question, _ask_question),
+    con_state(ConnectionState.Q8, _state_question, _ask_question),
+    con_state(ConnectionState.Q9, _state_question, _ask_question),
+    con_state(ConnectionState.Q10, _state_qx, _ask_question),
+    con_state(ConnectionState.ALIGN, _state_align, _show_alignment_menu),
+    con_state(ConnectionState.SKILLS, _state_skills, _show_skills_prompt),
+    con_state(ConnectionState.GENOME, _state_genome),
+    con_state(ConnectionState.BONUS, _state_traits),
+    con_state(ConnectionState.NEGATIVE, _state_traits),
+    con_state(ConnectionState.QROLLSTATS, _state_qrollstats),
+    con_state(ConnectionState.QSTATS, _state_qstats),
 )
 
 
@@ -1473,7 +1447,7 @@ class stat_points(olc_session):
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         """only on a disconnection: creation ends the points itself"""
         ch = nn(d.character)
-        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
                raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -1498,7 +1472,7 @@ class stat_points(olc_session):
         if self.points <= 0:
             value = 0
             self.points = 0
-            mudlog(g, LOG_NRM, AdminLevel.IMMORTAL, True, "Stat total below 0: possible code error")
+            mudlog(g, LogLevel.NORMAL, AdminLevel.IMMORTAL, True, "Stat total below 0: possible code error")
         self.points -= value
         return value
 

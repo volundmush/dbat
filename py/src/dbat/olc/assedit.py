@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from dbat.consts import CON_ASSEDIT, AssemblyType
+from dbat.consts import AssemblyType, ConnectionState
 from dbat.entities.assemblies import (
     assemblyAddComponent,
     assemblyCreate,
@@ -148,5 +148,5 @@ def start_assembly_editor(g: GameWorld, d: descriptor_data, vnum: obj_vnum) -> N
         ch.send("Assembled item may not exist, check the vnum and assembles (show assemblies). \r\n")
         leave_olc(g, d)  # for right now we just get out!
         return
-    begin_editing(g, d, CON_ASSEDIT)
+    begin_editing(g, d, ConnectionState.ASSEDIT)
     editor.menu(g, d)

@@ -8,28 +8,14 @@ from dataclasses import dataclass
 
 from dbat.consts import (
     BOARD_MAGIC,
-    CON_CEDIT,
-    CON_EXDESC,
-    CON_HEDIT,
-    CON_IEDIT,
-    CON_MEDIT,
-    CON_MENU,
-    CON_NEWSEDIT,
-    CON_OEDIT,
-    CON_PLAYING,
-    CON_REDIT,
-    CON_TEDIT,
-    CON_TRIGEDIT,
-    LOG_BRF,
     SKILL_TABLE_SIZE,
-    STRINGADD_ABORT,
-    STRINGADD_ACTION,
-    STRINGADD_OK,
-    STRINGADD_SAVE,
     AdminLevel,
+    ConnectionState,
     FindFlag,
+    LogLevel,
     PlayerFlag,
     SkillKind,
+    StringAdd,
 )
 from dbat.db.boards import board_discard_message, locate_board, save_board
 from dbat.db.mail import notify_if_playing, store_mail
@@ -114,7 +100,7 @@ def do_skillset(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     vict.set_skill_base(skill, value)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
            vict.display_name(), skill.label, value)  # fmt: skip
     ch.send("You change {}'s {} to {:d}.\r\n", vict.display_name(), skill.label, value)
 
@@ -162,21 +148,31 @@ def string_write(d: descriptor_data, writeto: text_slot, length: int, mailto: in
 
 
 # The editors whose aborted text is put back as it was
-_RESTORING = (CON_CEDIT, CON_TEDIT, CON_NEWSEDIT, CON_REDIT, CON_MEDIT, CON_OEDIT, CON_IEDIT, CON_EXDESC, CON_TRIGEDIT,
-              CON_HEDIT)  # fmt: skip
+_RESTORING = (
+    ConnectionState.CEDIT,
+    ConnectionState.TEDIT,
+    ConnectionState.NEWSEDIT,
+    ConnectionState.REDIT,
+    ConnectionState.MEDIT,
+    ConnectionState.OEDIT,
+    ConnectionState.IEDIT,
+    ConnectionState.EXDESC,
+    ConnectionState.TRIGEDIT,
+    ConnectionState.HEDIT,
+)
 
 
 def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
     """A line typed into the text editor (d.str): text to add, an editor command, or "@" alone to end it"""
     line = smash_tilde(delete_doubledollar(typed)).replace("#", " ")  # a world file's records start with one
 
-    action = STRINGADD_SAVE if line == "@" else improved_editor_execute(g, d, line)
-    if action == STRINGADD_ACTION:
+    action = StringAdd.SAVE if line == "@" else improved_editor_execute(g, d, line)
+    if action == StringAdd.ACTION:
         return
 
     slot = d.str
     assert isinstance(slot, text_slot)
-    if action != STRINGADD_OK:
+    if action != StringAdd.OK:
         pass  # nothing to add
     elif not d.edit_text:
         if len(line) + 3 > d.max_str:  # \r\n\0
@@ -186,28 +182,28 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
             d.edit_text = line
     elif len(line) + len(d.edit_text) + 3 > d.max_str:  # \r\n\0
         nn(d.character).send("String too long.  Last line skipped.\r\n")
-        action = STRINGADD_ACTION  # No appending \r\n\0, but still let them save.
+        action = StringAdd.ACTION  # No appending \r\n\0, but still let them save.
     else:
         d.edit_text += line
 
     # Common cleanup code.
-    if action == STRINGADD_ABORT:
+    if action == StringAdd.ABORT:
         if d.connected in _RESTORING:
             slot.set(d.backstr)  # what was there before
             d.backstr = ""
             d.str = None
-        elif d.connected == CON_PLAYING:
+        elif d.connected == ConnectionState.PLAYING:
             pass  # all CON_PLAYING are handled below in playing_string_cleanup
         else:
             mud_log("SYSERR: string_add: Aborting write from unknown origin.")
-    elif action == STRINGADD_SAVE:
+    elif action == StringAdd.SAVE:
         if not d.edit_text:
             d.edit_text = "Nothing.\r\n"
         slot.set(d.edit_text)  # the cleanup below may read it from there
         d.backstr = ""
 
     # Ok, now final cleanup.
-    if action in (STRINGADD_SAVE, STRINGADD_ABORT):
+    if action in (StringAdd.SAVE, StringAdd.ABORT):
         # the editor that opened the text editor goes on from it; so does whatever opened it outside an editor
         if isinstance(d.olc, olc_session):
             d.olc.text_done(g, d, action)
@@ -222,14 +218,14 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
         if d.character is not None and not d.character.is_npc():
             set_flag(d.character, PlayerFlag.MAILING, False)
             set_flag(d.character, PlayerFlag.WRITING, False)
-    elif action != STRINGADD_ACTION and len(d.edit_text) + 3 <= d.max_str:  # 3 = \r\n\0
+    elif action != StringAdd.ACTION and len(d.edit_text) + 3 <= d.max_str:  # 3 = \r\n\0
         d.edit_text += "\r\n"
 
 
-def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot: text_slot) -> None:
+def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
     ch = nn(d.character)
     if has_flag(ch, PlayerFlag.MAILING):
-        if action == STRINGADD_SAVE and d.edit_text:
+        if action == StringAdd.SAVE and d.edit_text:
             store_mail(g, d.mail_to, ch.idnum, d.edit_text)
             write_to_output(g, d, "Message sent!\r\n")
             notify_if_playing(g, ch, d.mail_to)
@@ -239,7 +235,7 @@ def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot:
 
     if has_flag(ch, PlayerFlag.WRITING) and d.mail_to >= BOARD_MAGIC:
         board = locate_board(g, obj_vnum(d.mail_to - BOARD_MAGIC))
-        if action == STRINGADD_ABORT:
+        if action == StringAdd.ABORT:
             if board_discard_message(board, slot):
                 write_to_output(g, d, "Post aborted.\r\n")
             else:
@@ -250,19 +246,19 @@ def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot:
     # hm... I wonder what happens when you can't finish writing a note
 
 
-def _exdesc_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot: text_slot) -> None:
-    if action == STRINGADD_ABORT:
+def _exdesc_string_cleanup(g: GameWorld, d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
+    if action == StringAdd.ABORT:
         write_to_output(g, d, "Description aborted.\r\n")
     write_to_output(g, d, g.config_info.operation.MENU)
-    d.connected = CON_MENU
+    d.connected = ConnectionState.MENU
 
 
-def _news_string_cleanup(g: GameWorld, d: descriptor_data, action: int, slot: text_slot) -> None:
+def _news_string_cleanup(g: GameWorld, d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
     news_string_cleanup(g, d, action)
 
 
-_NOT_EDITORS: dict[int, Callable[[GameWorld, descriptor_data, int, text_slot], None]] = {
-    CON_EXDESC: _exdesc_string_cleanup,
-    CON_PLAYING: _playing_string_cleanup,
-    CON_NEWSEDIT: _news_string_cleanup,
+_NOT_EDITORS: dict[ConnectionState, Callable[[GameWorld, descriptor_data, StringAdd, text_slot], None]] = {
+    ConnectionState.EXDESC: _exdesc_string_cleanup,
+    ConnectionState.PLAYING: _playing_string_cleanup,
+    ConnectionState.NEWSEDIT: _news_string_cleanup,
 }

@@ -10,30 +10,19 @@ from typing import TYPE_CHECKING
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    CON_AEDIT,
-    CON_CEDIT,
-    CON_HEDIT,
-    CON_MEDIT,
-    CON_OEDIT,
-    CON_PLAYING,
-    CON_REDIT,
-    CON_SEDIT,
-    CON_TEDIT,
-    CON_TRIGEDIT,
-    CON_ZEDIT,
     CURRENT_ERA,
     INTRO_FILE,
-    LOG_NRM,
     SECS_PER_MUD_HOUR,
     SECS_PER_REAL_MIN,
     AdminFlag,
     AdminLevel,
     AffFlag,
+    ConnectionState,
+    LogLevel,
     PlayerFlag,
     Position,
     PrefFlag,
     RoomFlag,
-    connected_types,
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import readUserIndex
@@ -108,17 +97,17 @@ def _player_of(d: descriptor_data) -> Character | None:
     return d.original if d.original is not None else d.character
 
 
-_EDIT_TAGS: dict[int, str] = {
-    CON_OEDIT: " (O Edit)",
-    CON_MEDIT: " (M Edit)",
-    CON_ZEDIT: " (Z Edit)",
-    CON_SEDIT: " (S Edit)",
-    CON_REDIT: " (R Edit)",
-    CON_TEDIT: " (T Edit)",
-    CON_TRIGEDIT: " (T Edit)",
-    CON_AEDIT: " (S Edit)",  # quirk: as shop editing
-    CON_CEDIT: " (C Edit)",
-    CON_HEDIT: " (H Edit)",
+_EDIT_TAGS: dict[ConnectionState, str] = {
+    ConnectionState.OEDIT: " (O Edit)",
+    ConnectionState.MEDIT: " (M Edit)",
+    ConnectionState.ZEDIT: " (Z Edit)",
+    ConnectionState.SEDIT: " (S Edit)",
+    ConnectionState.REDIT: " (R Edit)",
+    ConnectionState.TEDIT: " (T Edit)",
+    ConnectionState.TRIGEDIT: " (T Edit)",
+    ConnectionState.AEDIT: " (S Edit)",  # quirk: as shop editing
+    ConnectionState.CEDIT: " (C Edit)",
+    ConnectionState.HEDIT: " (H Edit)",
 }
 
 # A flag who tags a player with: the flag, the tag, and whether only immortals see it.
@@ -302,9 +291,9 @@ class CmdUsers(Command):
 
         num_can_see = 0
         for d in g.each_connection():
-            if d.connected != CON_PLAYING and playing:
+            if d.connected != ConnectionState.PLAYING and playing:
                 continue
-            if d.connected == CON_PLAYING and deadweight:
+            if d.connected == ConnectionState.PLAYING and deadweight:
                 continue
             if desc_is_playing(d):
                 tch = _player_of(d)
@@ -326,10 +315,14 @@ class CmdUsers(Command):
             timeptr = asctime_text(d.login_time)[11:19]  # the time of day
 
             state = (
-                "Switched" if d.connected == CON_PLAYING and d.original is not None else connected_types[d.connected]
+                "Switched" if d.connected == ConnectionState.PLAYING and d.original is not None else d.connected.label
             )
             idletime = ""
-            if d.character is not None and d.connected == CON_PLAYING and d.character.admlevel <= ch.admlevel:
+            if (
+                d.character is not None
+                and d.connected == ConnectionState.PLAYING
+                and d.character.admlevel <= ch.admlevel
+            ):
                 idletime = str_format("{:>3d}", d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
 
             if d.original is not None and d.original.name:
@@ -347,9 +340,9 @@ class CmdUsers(Command):
             else:
                 line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.desc_num, user)
 
-            if d.connected != CON_PLAYING:
+            if d.connected != ConnectionState.PLAYING:
                 line = str_format("@g{}@n", line)
-            if d.connected != CON_PLAYING or ch.can_see(nn(d.character)):
+            if d.connected != ConnectionState.PLAYING or ch.can_see(nn(d.character)):
                 ch.send(line)
                 num_can_see += 1
 
@@ -360,7 +353,7 @@ def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         ch.send("Players in your Zone\r\n--------------------\r\n")
         for d in g.each_connection():
-            if d.connected != CON_PLAYING or d.character is ch:
+            if d.connected != ConnectionState.PLAYING or d.character is ch:
                 continue
             i = d.original if d.original is not None else d.character
             if i is None or i.in_room is None or not ch.can_see(i):
@@ -442,7 +435,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             max(AdminLevel.GREATER_GOD, ch.invis_level),
             True,
             "GODCMD: {} has checked where to check player locations",
@@ -478,7 +471,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
 
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         max(AdminLevel.GREATER_GOD, ch.invis_level),
         True,
         "GODCMD: {} has checked where for the location of {}",

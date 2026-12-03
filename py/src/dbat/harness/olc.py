@@ -161,7 +161,7 @@ def _show_output(g: GameWorld, out: list[str], who: str, ch: Character) -> None:
     text = th.th_output(ch)
     if who and not text:  # the others are shown only when they're sent something
         return
-    out.append(f"{who}{_as_written(text)}\n[state {d.connected:d}]\n")
+    out.append(f"{who}{_as_written(text)}\n[state {d.connected.id:d}]\n")
     th.th_take_output(g, ch)
 
 

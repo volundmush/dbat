@@ -10,7 +10,6 @@ from collections.abc import Callable
 from functools import cache
 
 from dbat.consts import (
-    CON_PLAYING,
     PASSES_PER_SEC,
     VAL_CONTAINER_CAPACITY,
     VAL_CONTAINER_CORPSE,
@@ -23,6 +22,7 @@ from dbat.consts import (
     AffFlag,
     BonusTrait,
     Condition,
+    ConnectionState,
     DeathType,
     Direction,
     ExtraFlag,
@@ -698,7 +698,7 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
 
 def _cleanup_arena_watch(g: GameWorld, ch: Character) -> None:
     for d in g.each_connection():
-        if d.connected != CON_PLAYING:
+        if d.connected != ConnectionState.PLAYING:
             continue
 
         watcher = nn(d.character)

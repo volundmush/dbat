@@ -12,15 +12,15 @@ from dbat.commands.informative.look import look_at_room
 from dbat.commands.informative.rp import readIntro
 from dbat.commands.objects import perform_remove
 from dbat.consts import (
-    CON_PLAYING,
-    HIST_SNET,
     AdminLevel,
     AffFlag,
     BonusTrait,
+    ConnectionState,
     Direction,
     ExitFlag,
     ExtraFlag,
     FindFlag,
+    History,
     PlayerFlag,
     Position,
     RoomFlag,
@@ -389,7 +389,7 @@ def _snet_reaches(g: GameWorld, ch: Character, d: descriptor_data) -> bool:
     """Whether a mortal with a scouter is where ch's message can reach them"""
     assert d.character is not None
     from_, there = ch.in_room, d.character.in_room
-    if d.connected != CON_PLAYING or there == from_:
+    if d.connected != ConnectionState.PLAYING or there == from_:
         return False
     if has_flag(room_of(g, there), RoomFlag.HBTC) or has_flag(room_of(g, there), RoomFlag.PAST):
         return False
@@ -500,7 +500,7 @@ class CmdSnet(Command):
                 )
                 hist = str_format("@C{} ({}) is heard, {} @G{}@n\r\n", voice, ch.display_name(), tag, said())
                 who.send(hist)
-                add_history(g, who, hist, HIST_SNET)
+                add_history(g, who, hist, History.SNET)
                 continue
             if not _snet_reaches(g, ch, d):
                 continue
@@ -526,7 +526,7 @@ class CmdSnet(Command):
                 said(),
             )
             who.send("{}", hist)
-            add_history(g, who, hist, HIST_SNET)
+            add_history(g, who, hist, History.SNET)
             if _has_scanner(g, who):
                 who.send("@WScanner@D: @Y{}@n\r\n", ch.sense_location())
 
@@ -540,7 +540,7 @@ class CmdSnet(Command):
             arg2 = CAP(arg2)
             hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", call, arg2)
         ch.send("{}", hist)
-        add_history(g, ch, hist, HIST_SNET)
+        add_history(g, ch, hist, History.SNET)
         act(
             g,
             str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", said()),
@@ -614,7 +614,7 @@ def _scouter_scan(g: GameWorld, ch: Character, obj: Object) -> None:
     for d in g.each_connection():
         who = d.character
         if (
-            d.connected != CON_PLAYING
+            d.connected != ConnectionState.PLAYING
             or who is None
             or who is ch
             or who.race is Race.ANDROID

@@ -1,237 +1,88 @@
-"""Generated from dbat/consts/constates.hpp by tools/gen_py_consts.py: don't edit."""
+"""What connections are doing."""
 
 from __future__ import annotations
 
-from typing import Final
-
-from dbat.name_table import name_table
+from dbat.game_enum import GameEnum
 
 __all__ = [
-    "CON_AEDIT",
-    "CON_ALIGN",
-    "CON_ALPHA",
-    "CON_ALPHA2",
-    "CON_ANDROID",
-    "CON_ASSEDIT",
-    "CON_AURA",
-    "CON_BONUS",
-    "CON_CEDIT",
-    "CON_CHPWD_GETNEW",
-    "CON_CHPWD_GETOLD",
-    "CON_CHPWD_VRFY",
-    "CON_CLASS_HELP",
-    "CON_CLOSE",
-    "CON_CNFPASSWD",
-    "CON_DELCNF1",
-    "CON_DELCNF2",
-    "CON_DISCONNECT",
-    "CON_DISTFEA",
-    "CON_EXDESC",
-    "CON_EYE",
-    "CON_GEDIT",
-    "CON_GENOME",
-    "CON_GET_EMAIL",
-    "CON_GET_NAME",
-    "CON_GET_USER",
-    "CON_HAIRC",
-    "CON_HAIRL",
-    "CON_HAIRS",
-    "CON_HEDIT",
-    "CON_HSEDIT",
-    "CON_HW",
-    "CON_IEDIT",
-    "CON_LEVELUP",
-    "CON_MEDIT",
-    "CON_MENU",
-    "CON_NAME_CNFRM",
-    "CON_NEGATIVE",
-    "CON_NEWPASSWD",
-    "CON_NEWSEDIT",
-    "CON_OEDIT",
-    "CON_PASSWORD",
-    "CON_PLAYING",
-    "CON_POBJ",
-    "CON_Q1",
-    "CON_Q2",
-    "CON_Q3",
-    "CON_Q4",
-    "CON_Q5",
-    "CON_Q6",
-    "CON_Q7",
-    "CON_Q8",
-    "CON_Q9",
-    "CON_QANSI",
-    "CON_QCLASS",
-    "CON_QRACE",
-    "CON_QROLLSTATS",
-    "CON_QSEX",
-    "CON_QSTATS",
-    "CON_QX",
-    "CON_RACE_HELP",
-    "CON_RACIAL",
-    "CON_REDIT",
-    "CON_RMOTD",
-    "CON_SEDIT",
-    "CON_SKILLS",
-    "CON_SKIN",
-    "CON_TEDIT",
-    "CON_TRIGEDIT",
-    "CON_UMENU",
-    "CON_USER_CONF",
-    "CON_USER_TITLE",
-    "CON_ZEDIT",
-    "NUM_CON_TYPES",
-    "connected_types",
+    "ConnectionState",
 ]
 
-CON_PLAYING: Final = 0
-CON_CLOSE: Final = 1
-CON_GET_NAME: Final = 2
-CON_NAME_CNFRM: Final = 3
-CON_PASSWORD: Final = 4
-CON_NEWPASSWD: Final = 5
-CON_CNFPASSWD: Final = 6
-CON_QSEX: Final = 7
-CON_QCLASS: Final = 8
-CON_RMOTD: Final = 9
-CON_MENU: Final = 10
-CON_EXDESC: Final = 11
-CON_CHPWD_GETOLD: Final = 12
-CON_CHPWD_GETNEW: Final = 13
-CON_CHPWD_VRFY: Final = 14
-CON_DELCNF1: Final = 15
-CON_DELCNF2: Final = 16
-CON_DISCONNECT: Final = 17
-CON_OEDIT: Final = 18
-CON_REDIT: Final = 19
-CON_ZEDIT: Final = 20
-CON_MEDIT: Final = 21
-CON_SEDIT: Final = 22
-CON_TEDIT: Final = 23
-CON_CEDIT: Final = 24
-CON_QRACE: Final = 25
-CON_ASSEDIT: Final = 26
-CON_AEDIT: Final = 27
-CON_TRIGEDIT: Final = 28
-CON_RACE_HELP: Final = 29
-CON_CLASS_HELP: Final = 30
-CON_QANSI: Final = 31
-CON_GEDIT: Final = 32
-CON_QROLLSTATS: Final = 33
-CON_IEDIT: Final = 34
-CON_LEVELUP: Final = 35
-CON_QSTATS: Final = 36
-CON_HAIRL: Final = 37
-CON_HAIRS: Final = 38
-CON_HAIRC: Final = 39
-CON_SKIN: Final = 40
-CON_EYE: Final = 41
-CON_Q1: Final = 42
-CON_Q2: Final = 43
-CON_Q3: Final = 44
-CON_Q4: Final = 45
-CON_Q5: Final = 46
-CON_Q6: Final = 47
-CON_Q7: Final = 48
-CON_Q8: Final = 49
-CON_Q9: Final = 50
-CON_QX: Final = 51
-CON_HSEDIT: Final = 52
-CON_ALPHA: Final = 53
-CON_ALPHA2: Final = 54
-CON_ANDROID: Final = 55
-CON_HEDIT: Final = 56
-CON_GET_USER: Final = 57
-CON_GET_EMAIL: Final = 58
-CON_UMENU: Final = 59
-CON_USER_CONF: Final = 60
-CON_DISTFEA: Final = 61
-CON_HW: Final = 62
-CON_AURA: Final = 63
-CON_BONUS: Final = 64
-CON_NEGATIVE: Final = 65
-CON_NEWSEDIT: Final = 66
-CON_RACIAL: Final = 67
-CON_POBJ: Final = 68
-CON_ALIGN: Final = 69
-CON_SKILLS: Final = 70
-CON_USER_TITLE: Final = 71
-CON_GENOME: Final = 72
-NUM_CON_TYPES: Final = 73
-connected_types: Final = name_table(
-    (
-        "Playing",
-        "Disconnecting",
-        "Get name",
-        "Confirm name",
-        "Get password",
-        "Get new PW",
-        "Confirm new PW",
-        "Select sex",
-        "Select class",
-        "Reading MOTD",
-        "Main Menu",
-        "Get descript.",
-        "Changing PW 1",
-        "Changing PW 2",
-        "Changing PW 3",
-        "Self-Delete 1",
-        "Self-Delete 2",
-        "Disconnecting",
-        "Object edit",
-        "Room edit",
-        "Zone edit",
-        "Mobile edit",
-        "Shop edit",
-        "Text edit",
-        "Config edit",
-        "Select race",
-        "Assembly Edit",
-        "Social edit",
-        "Trigger Edit",
-        "Race help",
-        "Class help",
-        "Query ANSI",
-        "Guild edit",
-        "Reroll stats",
-        "iObject Edit",
-        "Level Up",
-        "Qstats",
-        "Hair Length",
-        "Hair Color",
-        "Hair Style",
-        "Skin Color",
-        "Eye Color",
-        "Start Q1",
-        "Start Q2",
-        "Start Q3",
-        "Start Q4",
-        "Start Q5",
-        "Start Q6",
-        "Start Q7",
-        "Start Q8",
-        "Start Q9",
-        "Start Q10",
-        "House Edit",
-        "Alpha",
-        "Alpha 2",
-        "Android Menu",
-        "Help Edit",
-        "Get User",
-        "Get Email",
-        "Get UMenu",
-        "Confirm User",
-        "Dist. Feature",
-        "Height/Weight",
-        "Aura",
-        "Bonus/Neg",
-        "Bonus/Neg",
-        "News Edit",
-        "Racial Pref",
-        "Player Obj Edit",
-        "Align Menu",
-        "Skills Menu",
-        "User Title",
-        "Genome Selection",
-    )
-)
+
+class ConnectionState(GameEnum):
+    """What a connection is doing, which says what a line typed is for. A member is `NAME = id, label`. (quirk: the
+    labels of a hair style and color are each other's.)"""
+
+    PLAYING = 0, "Playing"
+    CLOSE = 1, "Disconnecting"
+    GET_NAME = 2, "Get name"
+    CONFIRM_NAME = 3, "Confirm name"
+    PASSWORD = 4, "Get password"
+    NEW_PASSWORD = 5, "Get new PW"
+    CONFIRM_PASSWORD = 6, "Confirm new PW"
+    QSEX = 7, "Select sex"
+    QCLASS = 8, "Select class"
+    READ_MOTD = 9, "Reading MOTD"
+    MENU = 10, "Main Menu"
+    EXDESC = 11, "Get descript."
+    CHANGE_PASSWORD_OLD = 12, "Changing PW 1"
+    CHANGE_PASSWORD_NEW = 13, "Changing PW 2"
+    CHANGE_PASSWORD_VERIFY = 14, "Changing PW 3"
+    DELETE_CONFIRM_1 = 15, "Self-Delete 1"
+    DELETE_CONFIRM_2 = 16, "Self-Delete 2"
+    DISCONNECT = 17, "Disconnecting"
+    OEDIT = 18, "Object edit"
+    REDIT = 19, "Room edit"
+    ZEDIT = 20, "Zone edit"
+    MEDIT = 21, "Mobile edit"
+    SEDIT = 22, "Shop edit"
+    TEDIT = 23, "Text edit"
+    CEDIT = 24, "Config edit"
+    QRACE = 25, "Select race"
+    ASSEDIT = 26, "Assembly Edit"
+    AEDIT = 27, "Social edit"
+    TRIGEDIT = 28, "Trigger Edit"
+    RACE_HELP = 29, "Race help"
+    CLASS_HELP = 30, "Class help"
+    QANSI = 31, "Query ANSI"
+    GEDIT = 32, "Guild edit"
+    QROLLSTATS = 33, "Reroll stats"
+    IEDIT = 34, "iObject Edit"
+    LEVELUP = 35, "Level Up"
+    QSTATS = 36, "Qstats"
+    HAIR_LENGTH = 37, "Hair Length"
+    HAIR_STYLE = 38, "Hair Color"
+    HAIR_COLOR = 39, "Hair Style"
+    SKIN = 40, "Skin Color"
+    EYE = 41, "Eye Color"
+    Q1 = 42, "Start Q1"
+    Q2 = 43, "Start Q2"
+    Q3 = 44, "Start Q3"
+    Q4 = 45, "Start Q4"
+    Q5 = 46, "Start Q5"
+    Q6 = 47, "Start Q6"
+    Q7 = 48, "Start Q7"
+    Q8 = 49, "Start Q8"
+    Q9 = 50, "Start Q9"
+    Q10 = 51, "Start Q10"
+    HSEDIT = 52, "House Edit"
+    ALPHA = 53, "Alpha"
+    ALPHA2 = 54, "Alpha 2"
+    ANDROID = 55, "Android Menu"
+    HEDIT = 56, "Help Edit"
+    GET_USER = 57, "Get User"
+    GET_EMAIL = 58, "Get Email"
+    UMENU = 59, "Get UMenu"
+    USER_CONF = 60, "Confirm User"
+    DISTINGUISHING_FEATURE = 61, "Dist. Feature"
+    HEIGHT_WEIGHT = 62, "Height/Weight"
+    AURA = 63, "Aura"
+    BONUS = 64, "Bonus/Neg"
+    NEGATIVE = 65, "Bonus/Neg"
+    NEWSEDIT = 66, "News Edit"
+    RACIAL = 67, "Racial Pref"
+    PLAYER_OBJECT = 68, "Player Obj Edit"
+    ALIGN = 69, "Align Menu"
+    SKILLS = 70, "Skills Menu"
+    USER_TITLE = 71, "User Title"
+    GENOME = 72, "Genome Selection"

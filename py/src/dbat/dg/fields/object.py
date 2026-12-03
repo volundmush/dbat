@@ -149,7 +149,7 @@ def _unknown(q: FieldQuery, o: Object, in_table: bool) -> str:
     assert q.trig is not None
     if not str_eq_nocase(q.trig.name, _RENAME_TRIGGER):
         script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown object field: '{}'", q.trig.name,
-                   q.trig.vnum(), q.type, q.field)  # fmt: skip
+                   q.trig.vnum(), q.type.id, q.field)  # fmt: skip
     return ""
 
 

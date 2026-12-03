@@ -10,14 +10,12 @@ from __future__ import annotations
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    CON_CLOSE,
-    CON_DISCONNECT,
-    CON_PLAYING,
     FASTBOOT_FILE,
     KILLSCRIPT_FILE,
     PAUSE_FILE,
     PULSE_1SEC,
     AdminLevel,
+    ConnectionState,
     Position,
 )
 from dbat.db.disabled import do_disable
@@ -187,15 +185,15 @@ class CmdDc(Command):
 
         # CON_DISCONNECT closes an in-game socket, CON_CLOSE one out of the game; someone disconnected by two immortals in
         # the same 1/10th of a second is caught here. -gg
-        if d.connected in (CON_DISCONNECT, CON_CLOSE):
+        if d.connected in (ConnectionState.DISCONNECT, ConnectionState.CLOSE):
             ch.send("They're already being disconnected.\r\n")
         else:
             # Remember that we can disconnect people not in the game and that rather confuses the code when it expected
             # there to be a character context.
-            if d.connected == CON_PLAYING:
-                d.connected = CON_DISCONNECT
+            if d.connected == ConnectionState.PLAYING:
+                d.connected = ConnectionState.DISCONNECT
             else:
-                d.connected = CON_CLOSE
+                d.connected = ConnectionState.CLOSE
             ch.send("Connection #{:d} closed.\r\n", num_to_dc)
             mud_log("(GC) Connection closed by {}.", ch.display_name())
 

@@ -7,7 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.consts import MAX_MESSAGE_LENGTH
+from dbat.consts import MAX_MESSAGE_LENGTH, ContextHelp
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
@@ -29,7 +29,7 @@ class extra_desc_style:
     description_prompt: str
     says_unfinished: bool  # going on from an unfinished description says why it can't, rather than nothing
     others_leave: bool  # a number not on the menu leaves it, as 0 does, rather than showing it again
-    contexts: tuple[int, int, int]  # the context help while asking for each mode
+    contexts: tuple[ContextHelp, ContextHelp, ContextHelp]  # the context help while asking for each mode
 
 
 class extra_desc_editor:
@@ -62,7 +62,7 @@ class extra_desc_editor:
         """The text editor writing the description has closed."""
         self._menu(g, d)
 
-    def help_context(self) -> int:
+    def help_context(self) -> ContextHelp:
         return self.how.contexts[self.asking]
 
     def parse(self, g: GameWorld, d: descriptor_data, line: str) -> bool:

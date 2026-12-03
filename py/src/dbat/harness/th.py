@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import TextIO, cast
 
 from dbat.consts import (
-    CON_PLAYING,
     CONFIG_FILE,
     MAP_COLS,
     MAP_ROWS,
@@ -21,6 +20,7 @@ from dbat.consts import (
     NEW_OBJ_FILES,
     PLR_FILE,
     AdminLevel,
+    ConnectionState,
 )
 from dbat.db.db import boot_db
 from dbat.db.etc.config_file import load_config
@@ -187,7 +187,7 @@ def th_shutdown(g: GameWorld) -> None:
 
 def _new_test_descriptor(g: GameWorld) -> descriptor_data:
     d = add_descriptor(g, None, "test")
-    d.connected = CON_PLAYING  # as it was made: the caller puts the player in the game
+    d.connected = ConnectionState.PLAYING  # as it was made: the caller puts the player in the game
     d.acct.user = d.acct.pass_ = d.acct.email = "Test"
     d.acct.slots = ["Empty"] * len(d.acct.slots)
     d.acct.customfile = True
@@ -216,7 +216,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     save_player_index(g)
 
     enter_player_game(g, d)
-    d.connected = CON_PLAYING
+    d.connected = ConnectionState.PLAYING
     if ch.total_level() == 0:
         do_start(g, ch)
     ch.set_admin_level(admlevel)
@@ -407,7 +407,7 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
         close_socket(g, d)
         return None
     enter_player_game(g, d)
-    d.connected = CON_PLAYING
+    d.connected = ConnectionState.PLAYING
     th_take_output(g, ch)
     return ch
 

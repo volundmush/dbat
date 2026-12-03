@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import CON_TRIGEDIT, PAGE_WIDTH, STRINGADD_ABORT, STRINGADD_ACTION, STRINGADD_OK, STRINGADD_SAVE
+from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
 from dbat.io.reader import fields
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, descriptor_data
@@ -276,7 +276,7 @@ def _clear_text(g: GameWorld, d: descriptor_data, args: str) -> None:
 
 
 def _format_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
-    if d.connected == CON_TRIGEDIT:  # a script is indented by its blocks instead
+    if d.connected == ConnectionState.TRIGEDIT:  # a script is indented by its blocks instead
         write_to_output(g, d, str_format("Script {}formatted.\r\n", "" if format_script(g, d) else "not "))
         return
     indent = _flagged(args, "i")
@@ -490,14 +490,14 @@ _COMMANDS: dict[str, tuple[bool, Callable[[GameWorld, descriptor_data, str], Non
 }
 
 
-def improved_editor_execute(g: GameWorld, d: descriptor_data, line: str) -> int:
+def improved_editor_execute(g: GameWorld, d: descriptor_data, line: str) -> StringAdd:
     if not line.startswith("/"):
-        return STRINGADD_OK
+        return StringAdd.OK
     letter = line[1] if len(line) > 1 else "\0"
     if letter == "a":
-        return STRINGADD_ABORT
+        return StringAdd.ABORT
     if letter == "s":
-        return STRINGADD_SAVE
+        return StringAdd.SAVE
     command = _COMMANDS.get(letter)
     if command is None:
         write_to_output(g, d, "Invalid option.\r\n")
@@ -505,4 +505,4 @@ def improved_editor_execute(g: GameWorld, d: descriptor_data, line: str) -> int:
         write_to_output(g, d, "Current buffer empty.\r\n")
     else:
         command[1](g, d, line[min(2, len(line)) :])
-    return STRINGADD_ACTION
+    return StringAdd.ACTION

@@ -1,31 +1,25 @@
-"""Generated from dbat/consts/auction.hpp by tools/gen_py_consts.py: don't edit."""
+"""An auction's states."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
 __all__ = [
-    "AUC_BID",
-    "AUC_GOING_ONCE",
-    "AUC_GOING_TWICE",
-    "AUC_LAST_CALL",
-    "AUC_NORMAL_CANCEL",
-    "AUC_NULL_STATE",
-    "AUC_OFFERING",
-    "AUC_QUIT_CANCEL",
-    "AUC_SOLD",
-    "AUC_STAT",
-    "AUC_WIZ_CANCEL",
+    "AuctionState",
 ]
 
-AUC_NULL_STATE: Final = 0
-AUC_OFFERING: Final = 1
-AUC_GOING_ONCE: Final = 2
-AUC_GOING_TWICE: Final = 3
-AUC_LAST_CALL: Final = 4
-AUC_SOLD: Final = 5
-AUC_NORMAL_CANCEL: Final = 6
-AUC_QUIT_CANCEL: Final = 7
-AUC_WIZ_CANCEL: Final = 8
-AUC_STAT: Final = 9
-AUC_BID: Final = 10
+
+class AuctionState(GameEnum):
+    """How far an auction has got, and what is said of it."""
+
+    NULL_STATE = 0, "null state"
+    OFFERING = 1, "offering"
+    GOING_ONCE = 2, "going once"
+    GOING_TWICE = 3, "going twice"
+    LAST_CALL = 4, "last call"
+    SOLD = 5, "sold"
+    NORMAL_CANCEL = 6, "normal cancel"
+    QUIT_CANCEL = 7, "quit cancel"
+    WIZ_CANCEL = 8, "wiz cancel"
+    STAT = 9, "stat"
+    BID = 10, "bid"

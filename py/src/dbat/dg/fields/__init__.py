@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, overload
 
+from dbat.consts import ScriptType
 from dbat.entities.field_paths import get_path
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
@@ -31,7 +32,7 @@ class FieldReader:
 
     go: owner_ptr
     trig: Trigger | None
-    type: int
+    type: ScriptType
 
 
 @dataclass(slots=True)
@@ -41,7 +42,7 @@ class FieldQuery:
     g: GameWorld
     go: owner_ptr  # whose script reads it
     trig: Trigger | None
-    type: int  # go's trigger type, for the logs
+    type: ScriptType  # go's trigger type, for the logs
     field: str
     subfield: str
 

@@ -10,43 +10,12 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_IEDIT,
-    CON_OEDIT,
-    CON_PLAYING,
-    CONTEXT_OEDIT_ACTDESC,
-    CONTEXT_OEDIT_APPLY,
-    CONTEXT_OEDIT_APPLYMOD,
-    CONTEXT_OEDIT_CONFIRM_SAVESTRING,
-    CONTEXT_OEDIT_COST,
-    CONTEXT_OEDIT_COSTPERDAY,
-    CONTEXT_OEDIT_EDIT_NAMELIST,
-    CONTEXT_OEDIT_EXTRADESC_DESCRIPTION,
-    CONTEXT_OEDIT_EXTRADESC_KEY,
-    CONTEXT_OEDIT_EXTRADESC_MENU,
-    CONTEXT_OEDIT_EXTRAS,
-    CONTEXT_OEDIT_LEVEL,
-    CONTEXT_OEDIT_LONGDESC,
-    CONTEXT_OEDIT_MAIN_MENU,
-    CONTEXT_OEDIT_PERM,
-    CONTEXT_OEDIT_PROMPT_APPLY,
-    CONTEXT_OEDIT_SHORTDESC,
-    CONTEXT_OEDIT_TIMER,
-    CONTEXT_OEDIT_TYPE,
-    CONTEXT_OEDIT_VALUE_1,
-    CONTEXT_OEDIT_VALUE_2,
-    CONTEXT_OEDIT_VALUE_3,
-    CONTEXT_OEDIT_VALUE_4,
-    CONTEXT_OEDIT_WEAR,
-    CONTEXT_OEDIT_WEIGHT,
-    LOG_BRF,
-    LOG_CMP,
     MAX_ARMOR_TYPES,
     MAX_CRIT_TYPE,
     MAX_MESSAGE_LENGTH,
     MAX_OBJ_AFFECT,
     MAX_SPELLS,
     NUM_OBJ_VAL_POSITIONS,
-    OBJ_TRIGGER,
     SKILL_TABLE_SIZE,
     SPELLBOOK_SIZE,
     VAL_ALL_HEALTH,
@@ -56,12 +25,17 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AttackType,
+    ConnectionState,
+    ContextHelp,
     ExtraFlag,
     ItemType,
     Liquid,
+    LogLevel,
     Material,
     PlayerFlag,
+    ScriptType,
     Size,
+    StringAdd,
     WeaponType,
     WearFlag,
     act_to,
@@ -120,7 +94,7 @@ class _number_field:
     key: str
     prompt: str
     set: Callable[[Object, int], None]
-    context: int
+    context: ContextHelp
 
 
 def _set_timer(o: Object, n: int) -> None:
@@ -129,19 +103,24 @@ def _set_timer(o: Object, n: int) -> None:
 
 _NUMBERS = (
     _number_field(
-        "8", "Enter weight : ", lambda o, n: setattr(o, "weight", _limit(n, 0, MAX_OBJ_WEIGHT)), CONTEXT_OEDIT_WEIGHT
+        "8",
+        "Enter weight : ",
+        lambda o, n: setattr(o, "weight", _limit(n, 0, MAX_OBJ_WEIGHT)),
+        ContextHelp.OEDIT_WEIGHT,
     ),
     _number_field(
-        "9", "Enter cost : ", lambda o, n: setattr(o, "cost", _limit(n, 0, MAX_OBJ_COST)), CONTEXT_OEDIT_COST
+        "9", "Enter cost : ", lambda o, n: setattr(o, "cost", _limit(n, 0, MAX_OBJ_COST)), ContextHelp.OEDIT_COST
     ),
     _number_field(
         "a",
         "Enter cost per day : ",
         lambda o, n: setattr(o, "cost_per_day", _limit(n, 0, MAX_OBJ_RENT)),
-        CONTEXT_OEDIT_COSTPERDAY,
+        ContextHelp.OEDIT_COSTPERDAY,
     ),
-    _number_field("b", "Enter timer : ", _set_timer, CONTEXT_OEDIT_TIMER),
-    _number_field("m", "Enter new minimum level: ", lambda o, n: setattr(o, "level", max(n, 0)), CONTEXT_OEDIT_LEVEL),
+    _number_field("b", "Enter timer : ", _set_timer, ContextHelp.OEDIT_TIMER),
+    _number_field(
+        "m", "Enter new minimum level: ", lambda o, n: setattr(o, "level", max(n, 0)), ContextHelp.OEDIT_LEVEL
+    ),
 )
 
 
@@ -152,13 +131,13 @@ class _text_field:
     key: str
     prompt: str
     field: str
-    context: int
+    context: ContextHelp
 
 
 _TEXTS = (
-    _text_field("1", "Enter namelist : ", "name", CONTEXT_OEDIT_EDIT_NAMELIST),
-    _text_field("2", "Enter short desc : ", "short_description", CONTEXT_OEDIT_SHORTDESC),
-    _text_field("3", "Enter long desc :-\r\n| ", "description", CONTEXT_OEDIT_LONGDESC),
+    _text_field("1", "Enter namelist : ", "name", ContextHelp.OEDIT_EDIT_NAMELIST),
+    _text_field("2", "Enter short desc : ", "short_description", ContextHelp.OEDIT_SHORTDESC),
+    _text_field("3", "Enter long desc :-\r\n| ", "description", ContextHelp.OEDIT_LONGDESC),
 )
 
 
@@ -175,7 +154,11 @@ _EXTRA_DESCS = extra_desc_style(
     description_prompt="Enter the extra description:\r\n\r\n",
     says_unfinished=False,
     others_leave=False,
-    contexts=(CONTEXT_OEDIT_EXTRADESC_MENU, CONTEXT_OEDIT_EXTRADESC_KEY, CONTEXT_OEDIT_EXTRADESC_DESCRIPTION),
+    contexts=(
+        ContextHelp.OEDIT_EXTRADESC_MENU,
+        ContextHelp.OEDIT_EXTRADESC_KEY,
+        ContextHelp.OEDIT_EXTRADESC_DESCRIPTION,
+    ),
 )
 
 # What the editor is asking
@@ -370,7 +353,7 @@ class _value_step:
     otherwise: tuple[int, int] = (0, 0)  # the range of the types without one
     others: int = 0  # the value the types without a question go on to; 0 for the main menu
     next: int = 0  # the value asked after this one; 0 for the main menu
-    context: int | None = 0  # its help, if it has one (the unused steps' 0, as the int was)
+    context: ContextHelp | None = None  # its help, if it has one
 
 
 _Q = _value_question
@@ -440,10 +423,10 @@ _VALUE_5 = (_Q(ANY_TYPE, "Enter object default quality percentage (100% MAX): ")
 # The values asked for in turn: 1 to 4, the quality (5), 7 and 9. Value 2's answers are read by hand.
 _STEPS = (
     _value_step(),
-    _value_step(_VALUE_1, _RANGES_1, (_INT_MIN, _INT_MAX), 5, 2, CONTEXT_OEDIT_VALUE_1),
-    _value_step(_VALUE_2, (), (0, 0), 5, 3, CONTEXT_OEDIT_VALUE_2),
-    _value_step(_VALUE_3, _RANGES_3, (-32000, 60000), 5, 4, CONTEXT_OEDIT_VALUE_3),
-    _value_step(_VALUE_4, _RANGES_4, (-32000, 32000), 5, 5, CONTEXT_OEDIT_VALUE_4),
+    _value_step(_VALUE_1, _RANGES_1, (_INT_MIN, _INT_MAX), 5, 2, ContextHelp.OEDIT_VALUE_1),
+    _value_step(_VALUE_2, (), (0, 0), 5, 3, ContextHelp.OEDIT_VALUE_2),
+    _value_step(_VALUE_3, _RANGES_3, (-32000, 60000), 5, 4, ContextHelp.OEDIT_VALUE_3),
+    _value_step(_VALUE_4, _RANGES_4, (-32000, 32000), 5, 5, ContextHelp.OEDIT_VALUE_4),
     _value_step(_VALUE_5, (), (1, 100), 0, 7, None),
     _value_step(),
     _value_step(_VALUE_7, _RANGES_7, (-32000, 32000), 9, 9, None),
@@ -452,9 +435,9 @@ _STEPS = (
 )
 
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_OEDIT_MAIN_MENU, _CONFIRM_SAVE: CONTEXT_OEDIT_CONFIRM_SAVESTRING, _ACTION_DESC: CONTEXT_OEDIT_ACTDESC,
-    _TYPE: CONTEXT_OEDIT_TYPE, _EXTRAS: CONTEXT_OEDIT_EXTRAS, _WEAR: CONTEXT_OEDIT_WEAR, _PERM: CONTEXT_OEDIT_PERM,
-    _PROMPT_APPLY: CONTEXT_OEDIT_PROMPT_APPLY, _APPLY: CONTEXT_OEDIT_APPLY, _APPLY_MOD: CONTEXT_OEDIT_APPLYMOD,
+    _MAIN_MENU: ContextHelp.OEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.OEDIT_CONFIRM_SAVESTRING, _ACTION_DESC: ContextHelp.OEDIT_ACTDESC,
+    _TYPE: ContextHelp.OEDIT_TYPE, _EXTRAS: ContextHelp.OEDIT_EXTRAS, _WEAR: ContextHelp.OEDIT_WEAR, _PERM: ContextHelp.OEDIT_PERM,
+    _PROMPT_APPLY: ContextHelp.OEDIT_PROMPT_APPLY, _APPLY: ContextHelp.OEDIT_APPLY, _APPLY_MOD: ContextHelp.OEDIT_APPLYMOD,
 }  # fmt: skip
 
 
@@ -472,9 +455,9 @@ class object_editor(olc_session):
         self.text: _text_field | None = None
         self.number: _number_field | None = None
         self.extra_descs = extra_desc_editor(_EXTRA_DESCS)
-        self.script = script_editor(OBJ_TRIGGER)
+        self.script = script_editor(ScriptType.OBJECT)
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _ACTION_DESC:
             self.menu(g, d)
         elif self.asking == _EXTRA_DESCS_MODE:
@@ -679,7 +662,7 @@ class object_editor(olc_session):
                     live.scripts.assign_from_prototype(proto)
             mudlog(
                 g,
-                LOG_CMP,
+                LogLevel.COMPLETE,
                 max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits obj {:d}",
@@ -736,11 +719,11 @@ class object_editor(olc_session):
         if proto_vnum is not None:
             live.scripts.assign_from_prototype(nn(obj_proto_of(g, proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
-        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
+        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
-        d.connected = CON_PLAYING
+        d.connected = ConnectionState.PLAYING
         act(g, "$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
         d.olc = None
 
@@ -1009,7 +992,7 @@ class object_editor(olc_session):
         book[self.slot].pages = max(1, (spell.spell_level if spell is not None else 0) * 2)
         self.prompt_spellbook_menu(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         a = self.asking
         if a == _TEXT:
             return nn(self.text).context
@@ -1034,8 +1017,8 @@ def start_object_editor(g: GameWorld, d: descriptor_data, editor: object_editor,
     else:
         editor.edit_new()
     editor.menu(g, d)
-    begin_editing(g, d, CON_OEDIT)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.OEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 
@@ -1053,4 +1036,4 @@ def start_iedit(g: GameWorld, d: descriptor_data, k: Object) -> None:
     editor.individual_id = k.id
     editor.menu(g, d)
     act(g, "$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
-    d.connected = CON_IEDIT
+    d.connected = ConnectionState.IEDIT

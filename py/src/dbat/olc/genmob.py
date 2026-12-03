@@ -6,7 +6,7 @@ db/world/mobiles.py's.)"""
 
 from __future__ import annotations
 
-from dbat.consts import NO_ARG, SL_GLD, SL_MOB, SL_SHP, SL_ZON
+from dbat.consts import NO_ARG, SaveKind
 from dbat.db.world.mobiles import check_mobile_strings
 from dbat.entities import Character, MobPrototype, MobTemplate
 from dbat.entities.character_utils import mob_proto_of
@@ -32,7 +32,7 @@ def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
         for live_mob in g.each_character():
             if rnum == live_mob.nr:
                 _update_mobile_strings(live_mob, proto)
-        add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SL_MOB)
+        add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SaveKind.MOB)
         mud_log("GenOLC: add_mobile: Updated existing mobile #{:d}.", vnum)
         return rnum
 
@@ -42,7 +42,7 @@ def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
     proto.number = 0
     proto.func = None
     mud_log("GenOLC: add_mobile: Added mobile {:d} at index #{:d}.", vnum, vnum)
-    add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SL_MOB)
+    add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SaveKind.MOB)
     return vnum
 
 
@@ -71,7 +71,7 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
         return None
     refpt = vnum = nn(asked)
     _extract_mobile_all(g, vnum)
-    add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SL_MOB)
+    add_to_save_list(g, nn(find_zone_by_thing(g, vnum.value)).number, SaveKind.MOB)
 
     # Update zone table.
     star = Char.of("*")
@@ -85,7 +85,7 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
                 changed = True
             cmd_no += 1
         if changed:
-            add_to_save_list(g, zone.number, SL_ZON)
+            add_to_save_list(g, zone.number, SaveKind.ZON)
 
     last_saved_zone: zone_vnum | None = None
     # Update shop keepers.
@@ -95,7 +95,7 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
         if shop.keeper == refpt:
             shop.keeper = None
             if zvnum != last_saved_zone:
-                add_to_save_list(g, zvnum, SL_SHP)
+                add_to_save_list(g, zvnum, SaveKind.SHP)
                 last_saved_zone = zvnum
 
     last_saved_zone = None
@@ -105,7 +105,7 @@ def delete_mobile(g: GameWorld, asked: mob_vnum | None) -> mob_vnum | None:
             guild.gm = None
             zvnum = nn(find_zone_by_thing(g, guild.vnum.value)).number
             if zvnum != last_saved_zone:
-                add_to_save_list(g, zvnum, SL_GLD)
+                add_to_save_list(g, zvnum, SaveKind.GLD)
                 last_saved_zone = zvnum
 
     # Copies still being extracted own everything they hold, so the prototype can go now.

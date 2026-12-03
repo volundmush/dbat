@@ -22,11 +22,11 @@ from __future__ import annotations
 from dbat.consts import (
     FLAG_WORDS,
     GLD_PREFIX,
-    LOG_BRF,
     NUM_FEATS_DEFINED,
     SKILL_TABLE_SIZE,
-    SL_GLD,
     AdminLevel,
+    LogLevel,
+    SaveKind,
     guild_default_no_gold,
     guild_default_no_skill,
 )
@@ -198,9 +198,9 @@ def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
         out.write(" ".join(f"{int32(guild.with_who.word(i)):d}" for i in range(1, FLAG_WORDS)) + "\n")
     out.write("$~\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot write guild file {}!", out.path)
-    if in_save_list(g, zone.number, SL_GLD):
-        remove_from_save_list(g, zone.number, SL_GLD)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot write guild file {}!", out.path)
+    if in_save_list(g, zone.number, SaveKind.GLD):
+        remove_from_save_list(g, zone.number, SaveKind.GLD)
         create_world_index(g, zone.number, "gld")
         mud_log("GenOLC: save_guilds: Saving guilds '{}'", out.path)
     return True

@@ -5,7 +5,7 @@
 
 from __future__ import annotations
 
-from dbat.consts import NO_ARG, SL_OBJ, SL_SHP, SL_ZON
+from dbat.consts import NO_ARG, SaveKind
 from dbat.entities import Object, ObjectPrototype
 from dbat.entities.extract import free_extracted_objects
 from dbat.entities.objects import obj_assign, obj_get_vnum, obj_proto_of
@@ -41,12 +41,12 @@ def add_object(g: GameWorld, newobj: Object, ovnum: obj_vnum) -> obj_vnum | None
         proto = nn(obj_proto_of(g, newobj.item_number))
         copy_object(g, proto, newobj)
         _update_objects(g, proto)
-        add_to_save_list(g, rznum.number, SL_OBJ)
+        add_to_save_list(g, rznum.number, SaveKind.OBJ)
         return newobj.item_number
 
     g.object_prototypes.emplace(ovnum)
     found = _index_object(g, newobj, ovnum, ovnum)
-    add_to_save_list(g, rznum.number, SL_OBJ)
+    add_to_save_list(g, rznum.number, SaveKind.OBJ)
     return found
 
 
@@ -103,7 +103,7 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
         return None
     rnum = vnum
     zrnum = nn(find_zone_by_thing(g, raw_or_none(obj_get_vnum(g, obj))))
-    add_to_save_list(g, zrnum.number, SL_OBJ)
+    add_to_save_list(g, zrnum.number, SaveKind.OBJ)
     # This is something you might want to read about in the logs.
     mud_log(
         "GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj_get_vnum(g, obj)), obj.short_description
@@ -140,7 +140,7 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
         if len(products) != before:
             zone = find_zone_by_thing(g, shop.vnum.value)
             if zone is not None:
-                add_to_save_list(g, zone.number, SL_SHP)
+                add_to_save_list(g, zone.number, SaveKind.SHP)
 
     # Zone commands that load it are turned into comments.
     star = Char.of("*")
@@ -167,7 +167,7 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
                     cmd.arg2 = NO_ARG
                     changed = True
             if changed:
-                add_to_save_list(g, zone.number, SL_ZON)
+                add_to_save_list(g, zone.number, SaveKind.ZON)
             cmd_no += 1
     g.object_prototypes.take(rnum)
     return rnum

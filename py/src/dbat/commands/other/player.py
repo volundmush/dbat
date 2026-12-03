@@ -15,17 +15,16 @@ from dbat.commands.informative.look import look_at_room
 from dbat.commands.objects import auction_seller, stop_auction
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
-    AUC_QUIT_CANCEL,
     BUG_FILE,
     IDEA_FILE,
-    LOG_BRF,
-    LOG_NRM,
     MAX_TITLE_LENGTH,
     TYPO_FILE,
     AdminLevel,
     AffFlag,
+    AuctionState,
     BonusTrait,
     FindFlag,
+    LogLevel,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -173,7 +172,7 @@ class CmdQuit(Command):
             act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
             mudlog(
                 g,
-                LOG_NRM,
+                LogLevel.NORMAL,
                 max(AdminLevel.IMMORTAL, ch.invis_level),
                 True,
                 "{} has quit the game.",
@@ -183,7 +182,7 @@ class CmdQuit(Command):
             if ch.follower_ids or ch.master is not None:
                 ch.drop_followers()
             if ch is auction_seller(g):
-                stop_auction(g, AUC_QUIT_CANCEL, None)
+                stop_auction(g, AuctionState.QUIT_CANCEL, None)
             # If someone is quitting in their house, let them load back here. (The past was refused above.)
             _remember_load_room(g, ch)
             Crash_rentsave(g, ch, 0)
@@ -668,7 +667,12 @@ class CmdFile(Command):
             req_file = text_reader.open(f[2])
         except load_error:
             mudlog(
-                g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "SYSERR: Error opening file {} using 'file' command.", f[2]
+                g,
+                LogLevel.BRIEF,
+                AdminLevel.IMPLEMENTOR,
+                True,
+                "SYSERR: Error opening file {} using 'file' command.",
+                f[2],
             )
             return
         # Counted as the get_line() loop counted them: a line with no line end at the end of the file isn't (quirk)

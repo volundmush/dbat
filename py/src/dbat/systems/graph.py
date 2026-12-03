@@ -8,10 +8,10 @@ from __future__ import annotations
 from collections import deque
 
 from dbat.consts import (
-    CON_PLAYING,
     PULSE_2SEC,
     AdminLevel,
     AffFlag,
+    ConnectionState,
     Direction,
     ExitFlag,
     ExtraFlag,
@@ -391,7 +391,7 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
     if str_eq_nocase(arg, "scan"):
         count = 0
         for i in g.each_connection():
-            if i.connected != CON_PLAYING:
+            if i.connected != ConnectionState.PLAYING:
                 continue
             other = nn(i.character)
             if other.race is Race.ANDROID:

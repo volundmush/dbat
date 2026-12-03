@@ -10,7 +10,6 @@ from dbat.consts import (
     MAX_GUESTS,
     MAX_OBJ_AFFECT,
     NUM_CLASSES,
-    NUM_CONTEXTS,
     NUM_OBJ_VAL_POSITIONS,
     SAVING_WILL,
     SKILL_LANG_COMMON,
@@ -251,7 +250,7 @@ def triggers(g: GameWorld, out: TextIO) -> None:
                 "trig {:d} {} attach {:d} types {:d} narg {:d} arg {} runs {:d} lines {:d}\n",
                 vnum,
                 text(t.name),
-                t.attach_type,
+                t.attach_type.id,
                 t.trigger_type,
                 t.narg,
                 text(t.arglist),
@@ -264,9 +263,9 @@ def triggers(g: GameWorld, out: TextIO) -> None:
 def help_(g: GameWorld, out: TextIO) -> None:
     for h in g.help_table:
         out.write(f"help {text(h.keywords)} dup {h.duplicate:d} level {h.min_level:d} {text(h.entry)}\n")
-    for i in range(NUM_CONTEXTS):
-        if g.context_help_list[i]:
-            out.write(f"context {i:d} {text(g.context_help_list[i])}\n")
+    for i, entry in enumerate(g.context_help_list):
+        if entry:
+            out.write(f"context {i:d} {text(entry)}\n")
 
 
 _SOCIAL_MESSAGES = (
@@ -305,7 +304,7 @@ def tables(g: GameWorld, out: TextIO) -> None:
     out.write("  basehit" + "".join(f" {g.basehit_classes[c]:d}" for c in range(NUM_CLASSES)) + "\n")
     b = g.ban_list
     while b is not None:
-        out.write(f"ban {text(b.site)} type {b.type:d} date {b.date:d} by {text(b.name)}\n")
+        out.write(f"ban {text(b.site)} type {b.type.id:d} date {b.date:d} by {text(b.name)}\n")
         b = b.next
     for name in g.invalid_list:
         out.write(f"invalid {text(name)}\n")
@@ -360,7 +359,7 @@ def houses(g: GameWorld, out: TextIO) -> None:
                 raw_or_none(h.atrium),
                 h.exit_num,
                 h.built_on,
-                h.mode,
+                h.mode.id,
                 h.owner,
                 h.last_payment,
                 house_flags_number(h.bitvector),  # pyright: ignore[reportArgumentType]

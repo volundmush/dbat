@@ -9,9 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    OBJ_TRIGGER,
-    WLD_TRIGGER,
     Direction,
+    ScriptType,
 )
 from dbat.dg.wizard import type_names
 from dbat.entities import Character, Zone, room_utils
@@ -236,9 +235,9 @@ def list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
         trig = index
         counter += 1
         ch.send("{:>4d}) [@g{:>5d}@n] @[1]{:<45.45} ", counter, index.vnum, trig.name)
-        if trig.attach_type == OBJ_TRIGGER:
+        if trig.attach_type == ScriptType.OBJECT:
             ch.send("obj @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
-        elif trig.attach_type == WLD_TRIGGER:
+        elif trig.attach_type == ScriptType.ROOM:
             ch.send("wld @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
         else:
             ch.send("mob @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))

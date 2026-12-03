@@ -6,7 +6,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import LOG_BRF, OBJ_TRIGGER, AdminLevel
+from dbat.consts import AdminLevel, LogLevel, ScriptType
 from dbat.dg.program import Program
 from dbat.dg.variables import Variables
 from dbat.vnum import trig_vnum
@@ -27,7 +27,7 @@ type owner_ptr = Character | Object | Room
 class TriggerTemplate:
     """What a trigger prototype and its instances share: its name, types and compiled script."""
 
-    attach_type: int = 0
+    attach_type: ScriptType = ScriptType.MOB
     data_type: int = 0
     name: str = ""
     trigger_type: int = 0
@@ -114,8 +114,8 @@ class Trigger(TriggerTemplate):
         return self.prototype.vnum
 
 
-def owner_type(owner: owner_ptr | ObjectTemplate) -> int:
-    """MOB_TRIGGER, OBJ_TRIGGER or WLD_TRIGGER: owner.trigger_kind()."""
+def owner_type(owner: owner_ptr | ObjectTemplate) -> ScriptType:
+    """owner.trigger_kind()."""
     return owner.trigger_kind()
 
 
@@ -126,17 +126,19 @@ def read_trigger_line(g: GameWorld, line: str, proto: Character | ObjectTemplate
     f.word("", 7)
     vnum = f.number_vnum(trig_vnum, trig_vnum(0))
     if f.count != 2:
-        if type_ == OBJ_TRIGGER:
+        if type_ == ScriptType.OBJECT:
             mudlog(
                 g,
-                LOG_BRF,
+                LogLevel.BRIEF,
                 AdminLevel.BUILDER,
                 True,
                 "SYSERR: dg_obj_trigger() : Error assigning trigger! - Line was:\n  {}",
                 line,
             )
         else:
-            mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "SYSERR: Error assigning trigger! - Line was\n  {}", line)
+            mudlog(
+                g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: Error assigning trigger! - Line was\n  {}", line
+            )
         return
 
     trigger = g.trigger_prototypes.find(vnum)

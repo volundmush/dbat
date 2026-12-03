@@ -3,24 +3,7 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    CON_AEDIT,
-    CON_ASSEDIT,
-    CON_CEDIT,
-    CON_GEDIT,
-    CON_HEDIT,
-    CON_HSEDIT,
-    CON_IEDIT,
-    CON_LEVELUP,
-    CON_MEDIT,
-    CON_NEWSEDIT,
-    CON_OEDIT,
-    CON_PLAYING,
-    CON_POBJ,
-    CON_REDIT,
-    CON_SEDIT,
-    CON_TEDIT,
-    CON_TRIGEDIT,
-    CON_ZEDIT,
+    ConnectionState,
     EyeColor,
     HairColor,
     HairLength,
@@ -93,9 +76,28 @@ def _level_roll(table: tuple[tuple[int, int, int, int], ...], level: int) -> tup
     return None
 
 
-_PLAYING = frozenset({CON_TEDIT, CON_REDIT, CON_MEDIT, CON_OEDIT, CON_ZEDIT, CON_SEDIT, CON_CEDIT, CON_PLAYING,
-                      CON_TRIGEDIT, CON_AEDIT, CON_GEDIT, CON_IEDIT, CON_HEDIT, CON_NEWSEDIT, CON_POBJ, CON_ASSEDIT,
-                      CON_HSEDIT, CON_LEVELUP})  # fmt: skip
+_PLAYING = frozenset(
+    {
+        ConnectionState.TEDIT,
+        ConnectionState.REDIT,
+        ConnectionState.MEDIT,
+        ConnectionState.OEDIT,
+        ConnectionState.ZEDIT,
+        ConnectionState.SEDIT,
+        ConnectionState.CEDIT,
+        ConnectionState.PLAYING,
+        ConnectionState.TRIGEDIT,
+        ConnectionState.AEDIT,
+        ConnectionState.GEDIT,
+        ConnectionState.IEDIT,
+        ConnectionState.HEDIT,
+        ConnectionState.NEWSEDIT,
+        ConnectionState.PLAYER_OBJECT,
+        ConnectionState.ASSEDIT,
+        ConnectionState.HSEDIT,
+        ConnectionState.LEVELUP,
+    }
+)
 
 
 def desc_is_playing(d: descriptor_data) -> bool:

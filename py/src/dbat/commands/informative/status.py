@@ -13,7 +13,6 @@ from typing import TYPE_CHECKING
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.show import diag_char_to_char, list_obj_to_char, show_obj_to_char
 from dbat.consts import (
-    SHOW_OBJ_SHORT,
     AdminLevel,
     AffFlag,
     BonusTrait,
@@ -22,6 +21,7 @@ from dbat.consts import (
     ExtraFlag,
     FightPreference,
     FindFlag,
+    ObjectDisplay,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -1100,7 +1100,7 @@ class CmdInventory(Command):
             ch.send("@R    You notice that you have been robbed sometime recently!\n")
             ch.send("@r   --------------------------------------------------@n\n")
             return
-        list_obj_to_char(g, ch.carrying, ch, SHOW_OBJ_SHORT, True)
+        list_obj_to_char(g, ch.carrying, ch, ObjectDisplay.SHORT, True)
         ch.send("\n")
 
 
@@ -1127,16 +1127,16 @@ class CmdEquipment(Command):
                 continue
             if wielded and has_flag(ch, PlayerFlag.THANDW):
                 ch.send("@c<@CWielded by B. Hands@c>@n ")
-                show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
+                show_obj_to_char(g, obj, ch, ObjectDisplay.SHORT)
                 continue
             ch.send("{}", i.shown)
-            show_obj_to_char(g, obj, ch, SHOW_OBJ_SHORT)
+            show_obj_to_char(g, obj, ch, ObjectDisplay.SHORT)
             if not has_flag(obj, ExtraFlag.SHEATH):
                 continue
             for thing in obj.inventory:
                 # quirk: the arrow is coloured on a sheath worn, not on one wielded
                 ch.send("@D  ---- @YSheathed@D ----> @n" if wielded else "@D  ---- @YSheathed@D ----@c> @n")
-                show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
+                show_obj_to_char(g, thing, ch, ObjectDisplay.SHORT)
 
 
 class CmdLevels(Command):

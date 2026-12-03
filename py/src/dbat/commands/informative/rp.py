@@ -11,15 +11,15 @@ from __future__ import annotations
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected, find_carried
 from dbat.consts import (
-    CON_PLAYING,
     INTRO_FILE,
-    LOG_NRM,
-    SHOW_OBJ_ACTION,
     AdminLevel,
     AffFlag,
+    ConnectionState,
     ExtraFlag,
     FindFlag,
     ItemType,
+    LogLevel,
+    ObjectDisplay,
     Position,
     RoomFlag,
     Sector,
@@ -587,7 +587,7 @@ class CmdShow(Command):
         from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
 
         act_triple(g, _SHOWOFF, ch, obj, vict)
-        show_obj_to_char(g, obj, vict, SHOW_OBJ_ACTION)
+        show_obj_to_char(g, obj, vict, ObjectDisplay.ACTION)
 
 
 def introCreate(ch: Character) -> None:
@@ -745,7 +745,11 @@ class CmdExchange(Command):
         # the user's character in the game, the last if there are more
         vict: Character | None = None
         for k in g.each_connection():
-            if k.connected == CON_PLAYING and not nn(k.character).is_npc() and str_eq_nocase(k.acct.user, arg):
+            if (
+                k.connected == ConnectionState.PLAYING
+                and not nn(k.character).is_npc()
+                and str_eq_nocase(k.acct.user, arg)
+            ):
                 vict = k.character
         if vict is None:
             reward_offline_user(g, arg, amt)
@@ -763,7 +767,7 @@ class CmdExchange(Command):
         ch.send("@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             max(AdminLevel.IMPLEMENTOR, ch.invis_level),
             True,
             "EXCHANGE: {} gave {:d} RPP to user {}",

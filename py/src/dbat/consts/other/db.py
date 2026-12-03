@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.flags import GameFlag
+from dbat.game_enum import GameEnum
 
 __all__ = [
     "ASSEMBLIES_FILE",
@@ -17,14 +18,6 @@ __all__ = [
     "CONTEXT_HELP_FILE",
     "CREDITS_FILE",
     "CUSTOM_FILE",
-    "DB_BOOT_GLD",
-    "DB_BOOT_HLP",
-    "DB_BOOT_MOB",
-    "DB_BOOT_OBJ",
-    "DB_BOOT_SHP",
-    "DB_BOOT_TRG",
-    "DB_BOOT_WLD",
-    "DB_BOOT_ZON",
     "DISABLED_FILE",
     "END_MARKER",
     "FASTBOOT_FILE",
@@ -90,17 +83,10 @@ __all__ = [
     "WLD_PREFIX",
     "XNAME_FILE",
     "ZON_PREFIX",
+    "BootMode",
     "PindexFlag",
 ]
 
-DB_BOOT_WLD: Final = 0
-DB_BOOT_MOB: Final = 1
-DB_BOOT_OBJ: Final = 2
-DB_BOOT_ZON: Final = 3
-DB_BOOT_SHP: Final = 4
-DB_BOOT_HLP: Final = 5
-DB_BOOT_TRG: Final = 6
-DB_BOOT_GLD: Final = 7
 LIB_USER: Final = "user/"
 LIB_INTRO: Final = "intro/"
 LIB_SENSE: Final = "sense/"
@@ -186,3 +172,16 @@ class PindexFlag(GameFlag):
     NODELETE = 1, "NODELETE", "protected player"
     SELFDELETE = 2, "SELFDELETE", "player is selfdeleting"
     NOWIZLIST = 3, "NOWIZLIST", "Player shouldn't be on wizlist"
+
+
+class BootMode(GameEnum):
+    """A kind of world file."""
+
+    WLD = 0, "wld"
+    MOB = 1, "mob"
+    OBJ = 2, "obj"
+    ZON = 3, "zon"
+    SHP = 4, "shp"
+    HLP = 5, "hlp"
+    TRG = 6, "trg"
+    GLD = 7, "gld"

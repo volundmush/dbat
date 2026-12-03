@@ -25,16 +25,16 @@ A record has no end marker: it runs to the next "#<vnum>", or the "$" that ends 
 from __future__ import annotations
 
 from dbat.consts import (
-    LOG_BRF,
     MAX_OBJ_AFFECT,
     NUM_OBJ_VAL_POSITIONS,
     OBJ_PREFIX,
     SKILL_TABLE_SIZE,
-    SL_OBJ,
     SPELLBOOK_SIZE,
     AdminLevel,
     Apply,
     ItemType,
+    LogLevel,
+    SaveKind,
     Size,
 )
 from dbat.db.world.boot import read_records
@@ -244,7 +244,7 @@ def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
     out.write(f"Z\n{obj.size.id:d}\n")
     for descr in obj.ex_description:
         if not descr.keyword or not descr.description:
-            mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: oedit_save_to_disk: Corrupt ex_desc!")
+            mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: oedit_save_to_disk: Corrupt ex_desc!")
             continue
         out.write(f"E\n{descr.keyword}~\n{descr.description.replace(chr(13), '')}~\n")
     for af in obj.affected:
@@ -270,10 +270,10 @@ def save_objects(g: GameWorld, zone: Zone | None) -> bool:
             _write_object(g, out, obj)
     out.write("$~\n")
     if not out.commit():
-        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: Cannot open objects file {}!", out.path)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: Cannot open objects file {}!", out.path)
         return False
-    if in_save_list(g, zone.number, SL_OBJ):
-        remove_from_save_list(g, zone.number, SL_OBJ)
+    if in_save_list(g, zone.number, SaveKind.OBJ):
+        remove_from_save_list(g, zone.number, SaveKind.OBJ)
         create_world_index(g, zone.number, "obj")
         mud_log("GenOLC: save_objects: Saving objects '{}'", out.path)
     return True

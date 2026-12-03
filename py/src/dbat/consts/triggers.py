@@ -7,6 +7,7 @@ from typing import Final
 
 from dbat.c_enum import c_enum
 from dbat.flags import GameFlag
+from dbat.game_enum import GameEnum
 from dbat.vnum import mob_vnum
 
 __all__ = [
@@ -16,28 +17,22 @@ __all__ = [
     "MAX_SCRIPT_DEPTH",
     "MOB_ID_BASE",
     "MOB_ID_MAX",
-    "MOB_TRIGGER",
     "OBJ_ID_BASE",
     "OBJ_ID_MAX",
-    "OBJ_TRIGGER",
     "PLAYER_ID_MAX",
     "ROOM_ID_BASE",
     "SCRIPT_ERROR_CODE",
     "TRIG_NEW",
     "TRIG_RESTART",
     "UID_CHAR",
-    "WLD_TRIGGER",
     "MobTrig",
     "ObjTrig",
     "OcmdWhere",
+    "ScriptType",
     "WldTrig",
     "consume_cmd",
     "dg_gods",
 ]
-
-MOB_TRIGGER: Final = 0
-OBJ_TRIGGER: Final = 1
-WLD_TRIGGER: Final = 2
 
 
 class consume_cmd(c_enum):
@@ -134,3 +129,11 @@ class OcmdWhere(GameFlag):
     EQUIP = 0, "EQUIP", "obj must be in char's equip"
     INVEN = 1, "INVEN", "obj must be in char's inven"
     ROOM = 2, "ROOM", "obj must be in char's room"
+
+
+class ScriptType(GameEnum):
+    """What a trigger is for."""
+
+    MOB = 0, "mob"
+    OBJECT = 1, "obj"
+    ROOM = 2, "room"

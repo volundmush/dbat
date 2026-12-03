@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    LOG_BRF,
     MAX_OBJ_AFFECT,
     VAL_ARMOR_APPLYAC,
     VAL_DRINKCON_CAPACITY,
@@ -27,6 +26,7 @@ from dbat.consts import (
     ExtraFlag,
     ItemType,
     Liquid,
+    LogLevel,
     MobFlag,
     PlayerFlag,
     PrefFlag,
@@ -218,8 +218,18 @@ def spell_summon(
                 "He" if ch.sex == Sex.MALE else "She"))  # fmt: skip
             ch.send(str_format("You failed because {} has summon protection on.\r\n",
                                            victim.display_name()))  # fmt: skip
-            mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, str_format("{} failed summoning {} to {}.", ch.display_name(),
-                   victim.display_name(), room_get_name(g, ch.in_room)))  # fmt: skip
+            mudlog(
+                g,
+                LogLevel.BRIEF,
+                AdminLevel.IMMORTAL,
+                True,
+                str_format(
+                    "{} failed summoning {} to {}.",
+                    ch.display_name(),
+                    victim.display_name(),
+                    room_get_name(g, ch.in_room),
+                ),
+            )
             return
 
     if has_flag(victim, MobFlag.NOSUMMON) or (

@@ -12,18 +12,19 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import LOG_BRF, STRING_TERMINATOR, TRG_PREFIX, AdminLevel
+from dbat.consts import STRING_TERMINATOR, TRG_PREFIX, AdminLevel, LogLevel, ScriptType
 from dbat.db.world.boot import read_records
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype
 from dbat.entities import Zone
+from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters
 from dbat.olc.genzon import create_world_index
 from dbat.structs import GameWorld
-from dbat.util.cint import int8, uint32
+from dbat.util.cint import uint32
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import trig_vnum
 
@@ -55,7 +56,7 @@ def _read_trigger(g: GameWorld, reader: text_reader, vnum: trig_vnum) -> None:
 
     trig = TriggerPrototype(vnum=vnum)
     trig.name = name
-    trig.attach_type = int8(attach_type) & 0xFF  # an int8_t cast, stored in a uint8_t
+    trig.attach_type = member_or(ScriptType, attach_type, ScriptType.MOB, what)
     trig.trigger_type = uint32(ascii_flags(flags, 0, "asciiflag_conv"))
     trig.narg = narg if f.count == 3 else 0
     trig.arglist = arglist
@@ -80,7 +81,7 @@ def save_triggers(g: GameWorld, in_zone: Zone) -> bool:
         out.print("#{:d}\n", i)
         out.write(
             f"{trig.name or 'unknown trigger'}{_TERMINATOR}\n"
-            f"{trig.attach_type:d} {flag_letters(trig.trigger_type)} {trig.narg:d}\n"
+            f"{trig.attach_type.id:d} {flag_letters(trig.trigger_type)} {trig.narg:d}\n"
             f"{trig.arglist}{_TERMINATOR}\n"
         )
         # the script, one line per command
@@ -93,7 +94,7 @@ def save_triggers(g: GameWorld, in_zone: Zone) -> bool:
     out.write(f"${_TERMINATOR}\n")
 
     if not out.commit():
-        mudlog(g, LOG_BRF, AdminLevel.GOD, True, 'SYSERR: OLC: Can\'t write trig file "{}"', out.path)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, 'SYSERR: OLC: Can\'t write trig file "{}"', out.path)
         return False
     create_world_index(g, zone, "trg")
     return True

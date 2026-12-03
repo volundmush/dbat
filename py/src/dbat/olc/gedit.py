@@ -6,25 +6,13 @@ saved."""
 from __future__ import annotations
 
 from dbat.consts import (
-    CON_GEDIT,
-    CONTEXT_GEDIT_CHARGE,
-    CONTEXT_GEDIT_CLOSE,
-    CONTEXT_GEDIT_CONFIRM_SAVESTRING,
-    CONTEXT_GEDIT_MAIN_MENU,
-    CONTEXT_GEDIT_MINLVL,
-    CONTEXT_GEDIT_NO_CASH,
-    CONTEXT_GEDIT_NO_SKILL,
-    CONTEXT_GEDIT_NO_TRAIN,
-    CONTEXT_GEDIT_OPEN,
-    CONTEXT_GEDIT_SELECT_LANGS,
-    CONTEXT_GEDIT_SELECT_SKILLS,
-    CONTEXT_GEDIT_TRAINER,
-    LOG_BRF,
-    LOG_CMP,
     NUM_FEATS_DEFINED,
     NUM_TRADERS,
     SKILL_TABLE_SIZE,
     AdminLevel,
+    ConnectionState,
+    ContextHelp,
+    LogLevel,
     TradeFlag,
     guild_default_no_gold,
     guild_default_no_skill,
@@ -72,10 +60,10 @@ _FIELDS = {
 }
 
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_GEDIT_MAIN_MENU, _CONFIRM_SAVE: CONTEXT_GEDIT_CONFIRM_SAVESTRING, _NO_CASH: CONTEXT_GEDIT_NO_CASH,
-    _NO_SKILL: CONTEXT_GEDIT_NO_SKILL, _CHARGE: CONTEXT_GEDIT_CHARGE, _OPEN: CONTEXT_GEDIT_OPEN, _CLOSE: CONTEXT_GEDIT_CLOSE,
-    _TRAINER: CONTEXT_GEDIT_TRAINER, _NO_TRAIN: CONTEXT_GEDIT_NO_TRAIN, _MIN_LEVEL: CONTEXT_GEDIT_MINLVL,
-    _SKILLS: CONTEXT_GEDIT_SELECT_SKILLS, _LANGUAGES: CONTEXT_GEDIT_SELECT_LANGS,
+    _MAIN_MENU: ContextHelp.GEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.GEDIT_CONFIRM_SAVESTRING, _NO_CASH: ContextHelp.GEDIT_NO_CASH,
+    _NO_SKILL: ContextHelp.GEDIT_NO_SKILL, _CHARGE: ContextHelp.GEDIT_CHARGE, _OPEN: ContextHelp.GEDIT_OPEN, _CLOSE: ContextHelp.GEDIT_CLOSE,
+    _TRAINER: ContextHelp.GEDIT_TRAINER, _NO_TRAIN: ContextHelp.GEDIT_NO_TRAIN, _MIN_LEVEL: ContextHelp.GEDIT_MINLVL,
+    _SKILLS: ContextHelp.GEDIT_SELECT_SKILLS, _LANGUAGES: ContextHelp.GEDIT_SELECT_LANGS,
     # quirk: the feats list has no context help
 }  # fmt: skip
 
@@ -199,7 +187,7 @@ class guild_editor(olc_session):
             add_guild(g, self.guild)
             mudlog(
                 g,
-                LOG_CMP,
+                LogLevel.COMPLETE,
                 max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits guild {:d}",
@@ -273,7 +261,7 @@ class guild_editor(olc_session):
         self.changed = True
         self.menu(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         return _CONTEXTS.get(self.asking)
 
 
@@ -287,6 +275,6 @@ def start_guild_editor(g: GameWorld, d: descriptor_data, editor: guild_editor, n
     else:
         editor.edit_new()
     editor.menu(g, d)
-    begin_editing(g, d, CON_GEDIT)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.GEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

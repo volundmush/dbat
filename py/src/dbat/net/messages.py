@@ -7,9 +7,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_PLAYING,
     MAX_STRING_LENGTH,
     AffFlag,
+    ConnectionState,
+    History,
     MobTrig,
     PlayerFlag,
     Position,
@@ -56,7 +57,7 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
             if i is not None and i.desc is not None:
                 write_to_output(g, i.desc, text)
     for _, d in g.descriptors.visit():
-        if d.connected != CON_PLAYING or d.character is None:
+        if d.connected != ConnectionState.PLAYING or d.character is None:
             continue
         ch = d.character
         if (
@@ -77,7 +78,7 @@ def arena_watch(g: GameWorld, ch: Character) -> room_vnum | None:
     found = False
     room: room_vnum | None = None
     for d in g.each_connection():
-        if d.connected != CON_PLAYING:
+        if d.connected != ConnectionState.PLAYING:
             continue
         assert d.character is not None
         if d.character.in_arena() and ch.arenawatch == d.character.idnum:
@@ -312,19 +313,18 @@ def act(
         for i in g.each_connection():
             c = i.character
             if (
-                not i.connected
+                i.connected is ConnectionState.PLAYING
                 and c is not None
                 and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
                 and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
                 and not has_flag(room_of(g, c.in_room), RoomFlag.SOUNDPROOF)
             ):
                 from dbat.commands.informative.help import add_history
-                from dbat.consts import HIST_GOSSIP
 
                 buf = str_format("@y{}@n", str_)
                 _perform_act(g, buf, ch, obj, vict_obj, c)
                 buf2 = str_format("{}\r\n", buf)
-                add_history(g, c, buf2, HIST_GOSSIP)
+                add_history(g, c, buf2, History.GOSSIP)
         return _last_act_message(g)
 
     # ASSUMPTION: at this point we know type must be act_to.notvict or act_to.room
@@ -337,7 +337,7 @@ def act(
 
     if type_.value & act_to.room.value:  # quirk: act_to.notvict too, which has the bit
         for d in g.each_connection():
-            if d.connected != CON_PLAYING:
+            if d.connected != ConnectionState.PLAYING:
                 continue
             dc = d.character
             assert dc is not None
@@ -375,7 +375,7 @@ def send_to_all(g: GameWorld, text: str) -> None:
     """text to everyone playing."""
 
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         write_to_output(g, i, text)
 
@@ -414,7 +414,7 @@ def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> Non
         return
     for i in g.each_connection():
         tch = i.character
-        if i.connected != CON_PLAYING or tch is None:
+        if i.connected != ConnectionState.PLAYING or tch is None:
             continue
         if not tch.is_awake() or not has_flag(room_of(g, tch.in_room), planet):
             continue
@@ -444,7 +444,7 @@ def send_to_outdoor(g: GameWorld, text: str) -> None:
     if not text:
         return
     for i in g.each_connection():
-        if i.connected != CON_PLAYING or i.character is None:
+        if i.connected != ConnectionState.PLAYING or i.character is None:
             continue
         if not i.character.is_awake() or not i.character.is_outside():
             continue
@@ -457,7 +457,7 @@ def send_to_moon(g: GameWorld, text: str) -> None:
     if not text:
         return
     for i in g.each_connection():
-        if i.connected != CON_PLAYING or i.character is None:
+        if i.connected != ConnectionState.PLAYING or i.character is None:
             continue
         if not i.character.is_awake() or not i.character.has_moon():
             continue

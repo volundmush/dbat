@@ -4,6 +4,7 @@ it, and every field that is a path names a field the entity has."""
 from __future__ import annotations
 
 import dbat.dg.fields  # noqa: F401  # pyright: ignore[reportUnusedImport] - fills the tables
+from dbat.consts import ScriptType
 from dbat.dg.fields import FieldReader
 from dbat.entities import Character, Object, Room
 from dbat.entities.field_paths import get_path
@@ -46,11 +47,11 @@ def test_read_through_the_method() -> None:
     g = game_world_create()
     obj = Object(g)
     obj.weight, obj.timer, obj.name = 12, 3, "a sword"
-    reader = FieldReader(obj, None, 1)
+    reader = FieldReader(obj, None, ScriptType.OBJECT)
     assert obj.script_field("WEIGHT", "", reader) == "12"  # names without regard to case
     assert obj.script_field("timer", "", reader) == "3"
     assert obj.script_field("name", "", reader) == "a sword"
     assert obj.script_field("weight", "5", reader) == "17"  # an argument changes it
     room = Room(g)
     room.number, room.gravity = room_vnum(300), 10  # (room 0 is the void, whose fields are the globals)
-    assert room.script_field("gravity", "", FieldReader(room, None, 2)) == "10"
+    assert room.script_field("gravity", "", FieldReader(room, None, ScriptType.ROOM)) == "10"

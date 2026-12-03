@@ -11,7 +11,6 @@ from __future__ import annotations
 from dbat.consts import (
     BACKGROUND_FILE,
     CREDITS_FILE,
-    DB_BOOT_HLP,
     GREETANSI_FILE,
     GREETINGS_FILE,
     HANDBOOK_FILE,
@@ -25,6 +24,7 @@ from dbat.consts import (
     NEWS_FILE,
     POLICIES_FILE,
     WIZLIST_FILE,
+    BootMode,
 )
 from dbat.db.text.levels import load_levels
 from dbat.db.world.boot import index_boot
@@ -120,7 +120,7 @@ _RELOAD_ALL_ORDER = ("greetings", "greetansi", "wizlist", "immlist", "news", "cr
 
 def _reload_help(g: GameWorld) -> None:
     g.help_table.clear()
-    index_boot(g, DB_BOOT_HLP)
+    index_boot(g, BootMode.HLP)
 
 
 def do_reboot(g: GameWorld, ch: Character, argument: str) -> None:

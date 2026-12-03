@@ -13,14 +13,14 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.help import add_history
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
-    CON_NEWSEDIT,
-    CON_PLAYING,
-    HIST_WIZNET,
     MAX_NAME_LENGTH,
     NEWS_FILE,
     PULSE_1SEC,
     AdminLevel,
+    ConnectionState,
     FindFlag,
+    History,
+    LogLevel,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -36,7 +36,6 @@ from dbat.entities.game_world import game_now
 from dbat.entities.iterate import room_people
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
-from dbat.name_table import name_table
 from dbat.net.messages import act, act_target
 from dbat.olc.improved_edit import send_editor_help
 from dbat.structs import GameWorld, player_special_data
@@ -45,13 +44,12 @@ from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import printf_width, str_format
-from dbat.util.log import mud_log
+from dbat.util.log import log_level_of, mud_log
 from dbat.util.stringutils import (
     CAP,
     delete_doubledollar,
     is_number,
     parse_int,
-    search_block,
     search_replace,
     str_eq_nocase,
 )
@@ -218,9 +216,6 @@ def _announce(g: GameWorld, ch: Character, argument: str, before: str, after: st
         ch.send("{}{}{}\r\n", before, text, after)
 
 
-_LOGTYPES = name_table(("off", "brief", "normal", "complete"))
-
-
 class CmdNews(Command):
     """Read the news entry"""
 
@@ -312,7 +307,7 @@ class CmdNewsedit(Command):
         g.LASTNEWS = lookup
         d.draft = ""
         string_write(d, text_slot(d, "draft"), 2000, 0)
-        d.connected = CON_NEWSEDIT
+        d.connected = ConnectionState.NEWSEDIT
 
 
 class EchoBase(Command):
@@ -418,16 +413,16 @@ class CmdSyslog(Command):
         if not arg:
             ch.send(
                 "Your syslog is currently {}.\r\n",
-                _LOGTYPES[(1 if has_flag(ch, PrefFlag.LOG1) else 0) + (2 if has_flag(ch, PrefFlag.LOG2) else 0)],
+                log_level_of(ch.preferences()).label,
             )
             return
-        tp = search_block(arg, _LOGTYPES, False)
-        if tp == -1:
+        tp = LogLevel.find(arg)
+        if tp is None:
             ch.send("Usage: syslog { Off | Brief | Normal | Complete }\r\n")
             return
-        set_flag(ch, PrefFlag.LOG1, (tp & 1) != 0)
-        set_flag(ch, PrefFlag.LOG2, (tp & 2) != 0)
-        ch.send("Your syslog is now {}.\r\n", _LOGTYPES[tp])
+        set_flag(ch, PrefFlag.LOG1, tp in (LogLevel.BRIEF, LogLevel.COMPLETE))
+        set_flag(ch, PrefFlag.LOG2, tp >= LogLevel.NORMAL)
+        ch.send("Your syslog is now {}.\r\n", tp.label)
 
 
 class CmdGecho(Command):
@@ -513,7 +508,7 @@ class CmdWiznet(Command):
             ch.send("God channel status:\r\n")
             for d in g.each_connection():
                 if (
-                    d.connected != CON_PLAYING
+                    d.connected != ConnectionState.PLAYING
                     or d.character is None
                     or d.character.admlevel < AdminLevel.IMMORTAL
                     or not ch.can_see(d.character)
@@ -543,7 +538,7 @@ class CmdWiznet(Command):
                 continue
             line = seen if who.can_see(ch) else unseen
             who.send(line)
-            add_history(g, who, line, HIST_WIZNET)
+            add_history(g, who, line, History.WIZNET)
 
         if has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(g.config_info.play.OK)

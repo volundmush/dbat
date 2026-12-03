@@ -1,25 +1,33 @@
-"""Generated from dbat/consts/weather.hpp by tools/gen_py_consts.py: don't edit."""
+"""The sky and the sun."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
 __all__ = [
-    "SKY_CLOUDLESS",
-    "SKY_CLOUDY",
-    "SKY_LIGHTNING",
-    "SKY_RAINING",
-    "SUN_DARK",
-    "SUN_LIGHT",
-    "SUN_RISE",
-    "SUN_SET",
+    "Sky",
+    "Sun",
 ]
 
-SUN_DARK: Final = 0
-SUN_RISE: Final = 1
-SUN_LIGHT: Final = 2
-SUN_SET: Final = 3
-SKY_CLOUDLESS: Final = 0
-SKY_CLOUDY: Final = 1
-SKY_RAINING: Final = 2
-SKY_LIGHTNING: Final = 3
+
+class Sky(GameEnum):
+    """The sky. A member is `NAME = id, label, look`: scripts have the label, and players see the look."""
+
+    look: str
+
+    def __init__(self, id: int, label: str, look: str) -> None:
+        self.look = look
+
+    CLOUDLESS = 0, "sunny", "cloudless"
+    CLOUDY = 1, "cloudy", "cloudy"
+    RAINING = 2, "rainy", "rainy"
+    LIGHTNING = 3, "lightning", "lit by flashes of lightning"
+
+
+class Sun(GameEnum):
+    """The sun."""
+
+    DARK = 0, "dark"
+    RISE = 1, "rise"
+    LIGHT = 2, "light"
+    SET = 3, "set"

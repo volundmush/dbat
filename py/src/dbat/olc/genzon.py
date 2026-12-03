@@ -8,15 +8,15 @@ import dataclasses
 
 from dbat.consts import (
     GLD_PREFIX,
-    LOG_BRF,
     MOB_PREFIX,
     OBJ_PREFIX,
     SHP_PREFIX,
-    SL_ZON,
     TRG_PREFIX,
     WLD_PREFIX,
     ZON_PREFIX,
     AdminLevel,
+    LogLevel,
+    SaveKind,
     ZoneFlag,
 )
 from dbat.entities import Zone
@@ -53,7 +53,7 @@ def create_world_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
     try:
         oldfile = text_reader.open(old_name)
     except load_error:
-        mudlog(g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "SYSERR: OLC: Failed to open {}.", old_name)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "SYSERR: OLC: Failed to open {}.", old_name)
         return
     newfile = text_writer(old_name)
     # Index contents must be in order: search through the old file for the right place, insert the new file, then
@@ -167,7 +167,7 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
     )  # fmt: skip
     for path, text, log, error in files:
         if not replace_file(path, text, False):
-            mudlog(g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "{}", log)
+            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "{}", log)
             return error
 
     # Update index files.
@@ -193,5 +193,5 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
         if r is not None:
             r.zone = zone
 
-    add_to_save_list(g, zone.number, SL_ZON)
+    add_to_save_list(g, zone.number, SaveKind.ZON)
     return zone

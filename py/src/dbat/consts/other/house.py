@@ -6,26 +6,18 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.flags import GameFlag
+from dbat.game_enum import GameEnum
 
 __all__ = [
-    "HOUSE_CLAN",
-    "HOUSE_GOD",
     "HOUSE_NUM_FLAGS",
-    "HOUSE_PRIVATE",
-    "HOUSE_UNOWNED",
     "MAX_GUESTS",
     "MAX_HOUSES",
-    "NUM_HOUSE_TYPES",
     "HouseFlag",
+    "HouseMode",
 ]
 
 MAX_HOUSES: Final = 1000
 MAX_GUESTS: Final = 10
-HOUSE_PRIVATE: Final = 0
-HOUSE_GOD: Final = 1
-HOUSE_CLAN: Final = 2
-HOUSE_UNOWNED: Final = 3
-NUM_HOUSE_TYPES: Final = 4
 
 
 HOUSE_NUM_FLAGS: Final = 7
@@ -41,3 +33,12 @@ class HouseFlag(GameFlag):
     RENTFREE = 4, "RENTFREE", "No rent is charged on items left here"
     SAVENORENT = 5, "SAVE_!RENT", "NORENT items are crashsaved too"
     NOSAVE = 6, "!SAVE", "Do not crash save this room - private only"
+
+
+class HouseMode(GameEnum):
+    """How a house is owned."""
+
+    PRIVATE = 0, "private"
+    GOD = 1, "god"
+    CLAN = 2, "clan"
+    UNOWNED = 3, "unowned"

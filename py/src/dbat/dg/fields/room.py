@@ -64,11 +64,8 @@ def _vnum_room(q: FieldQuery, r: Room) -> str:
     return _number(r.number.value)
 
 
-_SKY_LOOK = ("sunny", "cloudy", "rainy", "lightning")
-
-
 def _weather(q: FieldQuery, r: Room) -> str:
-    return "" if RoomFlag.INDOORS in r.room_flags else _SKY_LOOK[q.g.weather_info.sky]
+    return "" if RoomFlag.INDOORS in r.room_flags else q.g.weather_info.sky.label
 
 
 def _zone(r: Room):
@@ -83,7 +80,7 @@ def _void(q: FieldQuery, r: Room) -> str | None:
     if r.script is None:
         script_log(q.g, "Trigger: {}, Vnum {:d}, type {:d}. Trying to access Global var list of void. Apparently "
                    "this has not been set up!", q.trig.name if q.trig is not None else "none",
-                   q.trig.vnum().value if q.trig is not None else -1, q.type)  # fmt: skip
+                   q.trig.vnum().value if q.trig is not None else -1, q.type.id)  # fmt: skip
         return ""
     vd = r.script.global_vars.find(q.field)
     return vd.value if vd is not None else ""
@@ -97,7 +94,7 @@ def _unknown(q: FieldQuery, r: Room, in_table: bool) -> str:
             return vd.value
     assert q.trig is not None
     script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown room field: '{}'", q.trig.name,
-               q.trig.vnum(), q.type, q.field)  # fmt: skip
+               q.trig.vnum(), q.type.id, q.field)  # fmt: skip
     return ""
 
 

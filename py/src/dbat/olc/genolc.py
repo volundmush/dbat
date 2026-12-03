@@ -9,17 +9,8 @@ from collections.abc import Callable, Sequence
 from dbat.consts import (
     AEDIT_PERMISSION,
     HEDIT_PERMISSION,
-    SL_ACT,
-    SL_CFG,
-    SL_GLD,
-    SL_HLP,
-    SL_MAX,
-    SL_MOB,
-    SL_OBJ,
-    SL_SHP,
-    SL_WLD,
-    SL_ZON,
     AdminLevel,
+    SaveKind,
 )
 from dbat.entities import Character, Zone
 from dbat.entities.character_utils import find_zone
@@ -57,21 +48,21 @@ def genolc_zone_bottom(g: GameWorld, zone: Zone) -> int:
     return zone.bot
 
 
-def _listed(g: GameWorld, zone: zone_vnum | None, type_: int) -> save_list_data | None:
+def _listed(g: GameWorld, zone: zone_vnum | None, type_: SaveKind) -> save_list_data | None:
     for item in g.save_list:
         if item.zone == zone and item.type == type_:
             return item
     return None
 
 
-def in_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
+def in_save_list(g: GameWorld, zone: zone_vnum | None, type_: SaveKind) -> bool:
     return _listed(g, zone, type_) is not None
 
 
-def remove_from_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
+def remove_from_save_list(g: GameWorld, zone: zone_vnum | None, type_: SaveKind) -> bool:
     item = _listed(g, zone, type_)
     if item is None:
-        mud_log("SYSERR: remove_from_save_list: Saved item not found. ({:d}/{:d})", raw_or_none(zone), type_)
+        mud_log("SYSERR: remove_from_save_list: Saved item not found. ({:d}/{:d})", raw_or_none(zone), type_.id)
         return False
     g.save_list.remove(item)
     return True
@@ -133,8 +124,8 @@ def text_or_undefined(text: str) -> str:
     return text if text else "undefined"
 
 
-def _save_types() -> dict[int, tuple[Callable[[GameWorld, Zone | None], bool] | None, str]]:
-    """Each kind of save, by its SL_ number: (what writes it, if anything can, and what it's called)."""
+def _save_types() -> dict[SaveKind, tuple[Callable[[GameWorld, Zone | None], bool] | None, str]]:
+    """Each kind of save, by its SaveKind: (what writes it, if anything can, and what it's called)."""
     from dbat.db.world.guilds import save_guilds
     from dbat.db.world.mobiles import save_mobiles
     from dbat.db.world.objects import save_objects
@@ -144,15 +135,15 @@ def _save_types() -> dict[int, tuple[Callable[[GameWorld, Zone | None], bool] | 
     from dbat.olc.cedit import save_config
 
     return {
-        SL_MOB: (save_mobiles, "mobile"),
-        SL_OBJ: (save_objects, "object"),
-        SL_SHP: (save_shops, "shop"),
-        SL_WLD: (save_rooms, "room"),
-        SL_ZON: (save_zone, "zone"),
-        SL_CFG: (save_config, "config"),
-        SL_GLD: (save_guilds, "guild"),
-        SL_ACT: (None, "social"),
-        SL_HLP: (None, "help"),
+        SaveKind.MOB: (save_mobiles, "mobile"),
+        SaveKind.OBJ: (save_objects, "object"),
+        SaveKind.SHP: (save_shops, "shop"),
+        SaveKind.WLD: (save_rooms, "room"),
+        SaveKind.ZON: (save_zone, "zone"),
+        SaveKind.CFG: (save_config, "config"),
+        SaveKind.GLD: (save_guilds, "guild"),
+        SaveKind.ACT: (None, "social"),
+        SaveKind.HLP: (None, "help"),
     }
 
 
@@ -162,21 +153,19 @@ def save_all(g: GameWorld) -> bool:
     # each save takes its zone and kind off the list, newest first
     while g.save_list:
         item = g.save_list[-1]
-        if item.type < 0 or item.type > SL_MAX:
-            if item.type == SL_ACT:
-                mud_log("Actions not saved - can not autosave. Use 'aedit save'.")
-            elif item.type == SL_HLP:
-                mud_log("Help not saved - can not autosave. Use 'hedit save'.")
-            else:
-                mud_log("SYSERR: GenOLC: Invalid save type {:d} in save list.\n", item.type)
+        if item.type is SaveKind.ACT:
+            mud_log("Actions not saved - can not autosave. Use 'aedit save'.")
             g.save_list.pop()  # it can't be saved from here
+        elif item.type is SaveKind.HLP:
+            mud_log("Help not saved - can not autosave. Use 'hedit save'.")
+            g.save_list.pop()
         elif not nn(types[item.type][0])(g, find_zone(g, item.zone)):
             g.save_list.pop()  # Fatal error, skip this one.
     return True
 
 
-def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: int) -> bool:
-    if type_ == SL_CFG:
+def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: SaveKind) -> bool:
+    if type_ == SaveKind.CFG:
         return False
     if (zone is None or find_zone(g, zone) is None) and zone != AEDIT_PERMISSION and zone != HEDIT_PERMISSION:
         mud_log("SYSERR: add_to_save_list: Invalid zone number passed. ({:d})", raw_or_none(zone))
@@ -194,7 +183,7 @@ def do_show_save_list(g: GameWorld, ch: Character, argument: str) -> None:
     ch.send("The following files need saving:\r\n")
     types = _save_types()
     for item in reversed(g.save_list):  # newest first
-        if item.type != SL_CFG:
+        if item.type != SaveKind.CFG:
             ch.send(" - {} data for zone {:d}.\r\n", types[item.type][1], item.zone)
         else:
             ch.send(" - Game configuration data.\r\n")

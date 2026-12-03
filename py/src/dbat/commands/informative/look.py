@@ -12,6 +12,7 @@ from dbat.commands.base import Command, Name
 from dbat.consts import (
     AdminLevel,
     Direction,
+    ExitDisplay,
     ExitFlag,
     EyeColor,
     HairColor,
@@ -20,6 +21,7 @@ from dbat.consts import (
     ItemType,
     Liquid,
     Material,
+    ObjectDisplay,
     PlayerFlag,
     Position,
     Sector,
@@ -235,7 +237,7 @@ def _buoys_here(g: GameWorld, ch: Character, room: room_vnum | None) -> None:
         ch.send("@CYour @cBuoy #3@C is floating here.@n\r\n")
 
 
-def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, exit_mode: int) -> None:
+def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, exit_mode: ExitDisplay) -> None:
     from dbat import consts as c
     from dbat.commands.informative.map import gen_map
     from dbat.commands.objects import check_saveroom_count
@@ -244,22 +246,24 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
     from dbat.util.stringutils import CAP
     from dbat.vnum import opt_ge
 
-    if exit_mode == c.EXIT_OFF:
+    if exit_mode == ExitDisplay.OFF:
         ch.send("@D------------------------------------------------------------------------@n\r\n")
     space = room_sect(g, target_room) == Sector.SPACE and opt_ge(target_room, room_vnum(20000))
-    if exit_mode == c.EXIT_NORMAL and not space and ch.in_room == target_room:
+    if exit_mode == ExitDisplay.NORMAL and not space and ch.in_room == target_room:
         # Compass and Auto-map - Iovan 9-11-10
         ch.send("@D------------------------------------------------------------------------@n\r\n")
         ch.send("@w      Compass           Auto-Map            Map Key\r\n")
         ch.send("@R     ---------         ----------   -----------------------------\r\n")
         gen_map(g, ch, 0)
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    if exit_mode == c.EXIT_NORMAL and space:
+    if exit_mode == ExitDisplay.NORMAL and space:
         ch.send("@D------------------------------[@CRadar@D]---------------------------------@n\r\n")
         printmap(g, target_room, ch, 1, None)
         ch.send("     @D[@wTurn autoexit complete on for directions instead of radar@D]@n\r\n")
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    if exit_mode != c.EXIT_COMPLETE and not (exit_mode == c.EXIT_NORMAL and not space and ch.in_room != target_room):
+    if exit_mode != ExitDisplay.COMPLETE and not (
+        exit_mode == ExitDisplay.NORMAL and not space and ch.in_room != target_room
+    ):
         return
 
     ch.send("@D----------------------------[@gObvious Exits@D]-----------------------------@n\r\n")
@@ -335,15 +339,12 @@ class CmdExits(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        from dbat.consts import EXIT_COMPLETE, PrefFlag
+        from dbat.consts import PrefFlag
 
         if not has_flag(ch, PrefFlag.NODEC):
-            _do_auto_exits(g, ch.in_room, ch, EXIT_COMPLETE)
+            _do_auto_exits(g, ch.in_room, ch, ExitDisplay.COMPLETE)
         else:
             _do_auto_exits2(g, ch.in_room, ch)
-
-
-_exitlevels = name_table(("off", "normal", "n/a", "complete"))
 
 
 class CmdAutoexit(Command):
@@ -352,24 +353,23 @@ class CmdAutoexit(Command):
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
-        from dbat.consts import EXIT_COMPLETE, EXIT_NORMAL, EXIT_OFF, PrefFlag
+        from dbat.consts import PrefFlag
         from dbat.util.args import take_arg
-        from dbat.util.stringutils import search_block
 
         if ch.is_npc():
             return
         arg, _ = take_arg(argument)
         if not arg:
-            ch.send("Your current autoexit level is {}.\r\n", _exitlevels[ch.exit_display_level()])
+            ch.send("Your current autoexit level is {}.\r\n", ch.exit_display_level().label)
             return
-        tp = search_block(arg, _exitlevels, False)
-        if tp == -1:
+        tp = ExitDisplay.find(arg)
+        if tp is None:
             ch.send("Usage: Autoexit { Off | Normal | Complete }\r\n")
             return
-        if tp in (EXIT_OFF, EXIT_NORMAL, EXIT_COMPLETE):  # "n/a" changes nothing
-            set_flag(ch, PrefFlag.AUTOEXIT, tp != EXIT_OFF)
-            set_flag(ch, PrefFlag.FULL_EXIT, tp == EXIT_COMPLETE)
-        ch.send("Your @rautoexit level@n is now {}.\r\n", _exitlevels[ch.exit_display_level()])
+        if tp is not ExitDisplay.NA:  # "n/a" changes nothing
+            set_flag(ch, PrefFlag.AUTOEXIT, tp != ExitDisplay.OFF)
+            set_flag(ch, PrefFlag.FULL_EXIT, tp == ExitDisplay.COMPLETE)
+        ch.send("Your @rautoexit level@n is now {}.\r\n", ch.exit_display_level().label)
 
 
 def _places() -> tuple[tuple[object, str], ...]:
@@ -570,7 +570,7 @@ def look_at_room(g: GameWorld, target_room: room_vnum | None, ch: Character, ign
     elif has_flag(room_of(g, target_room), c.RoomFlag.HOUSE):
         ch.send("@D[@GItems Stored@D: @g{:d}@D]@n\r\n", check_saveroom_count(g, ch, None))
     r = room_of(g, target_room)
-    list_obj_to_char(g, r.contents if r is not None else id_list(), ch, c.SHOW_OBJ_LONG, False)
+    list_obj_to_char(g, r.contents if r is not None else id_list(), ch, ObjectDisplay.LONG, False)
     list_char_to_char(g, r.people if r is not None else id_list(), ch)
 
 
@@ -639,7 +639,7 @@ _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 
 def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | None) -> None:
     from dbat.commands.informative.show import list_obj_to_char
-    from dbat.consts import SHOW_OBJ_SHORT, ContainerFlag, FindFlag, act_to
+    from dbat.consts import ContainerFlag, FindFlag, act_to
     from dbat.entities.objects import obj_get_vnum
     from dbat.net.messages import act, act_target
 
@@ -656,7 +656,7 @@ def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | 
         ch.send(" (here): \r\n")
     elif bits == FindFlag.OBJ_EQUIP:
         ch.send(" (used): \r\n")
-    list_obj_to_char(g, obj.contains, ch, SHOW_OBJ_SHORT, True)
+    list_obj_to_char(g, obj.contains, ch, ObjectDisplay.SHORT, True)
 
 
 def _look_in_drink(g: GameWorld, ch: Character, obj: Object) -> None:
@@ -907,7 +907,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
     if bits is not None:
         assert found_obj is not None
         if not found:
-            show_obj_to_char(g, found_obj, ch, c.SHOW_OBJ_ACTION)
+            show_obj_to_char(g, found_obj, ch, ObjectDisplay.ACTION)
         elif show_obj_modifiers(g, found_obj, ch):
             ch.send("\r\n")
     elif not found:

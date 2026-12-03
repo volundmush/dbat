@@ -14,27 +14,15 @@ from collections.abc import Callable
 from dbat.commands.informative.help import search_help
 from dbat.consts import (
     AEDIT_PERMISSION,
-    CON_AEDIT,
-    CON_ASSEDIT,
-    CON_GEDIT,
-    CON_HSEDIT,
-    CON_MEDIT,
-    CON_OEDIT,
-    CON_PLAYING,
-    CON_REDIT,
-    CON_SEDIT,
-    CON_TRIGEDIT,
-    CON_ZEDIT,
-    DB_BOOT_HLP,
     HEDIT_PERMISSION,
-    LOG_BRF,
-    LOG_CMP,
-    SL_ACT,
-    SL_HLP,
     AdminLevel,
     AssemblyType,
+    BootMode,
+    ConnectionState,
+    LogLevel,
     PrefFlag,
     RoomFlag,
+    SaveKind,
     act_to,
 )
 from dbat.db.etc.hcontrol import House_save_control
@@ -134,7 +122,7 @@ def send_cannot_edit(g: GameWorld, ch: Character, zone: zone_vnum | None) -> Non
     if own is not None:
         ch.send("  Try zone {:d}.", own)
     ch.send("\r\n")
-    mudlog(g, LOG_BRF, AdminLevel.IMPLEMENTOR, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
            raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
@@ -171,7 +159,7 @@ def zone_to_edit(g: GameWorld, ch: Character, number: int, by_zone_number: bool)
 def save_zone_files(g: GameWorld, ch: Character, zone: Zone, things: str, info: str,
                     save: Callable[[GameWorld, Zone], bool]) -> None:  # fmt: skip
     ch.send("Saving all {} in zone {:d}.\r\n", things, zone.number)
-    mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
+    mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
            ch.display_name(), info, zone.number)  # fmt: skip
     save(g, zone)
 
@@ -228,7 +216,11 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         # quirk: after "save", the zone's number read as a room's
-        if dd.connected == CON_REDIT and isinstance(session, room_editor) and session.vnum == room_vnum(number):
+        if (
+            dd.connected == ConnectionState.REDIT
+            and isinstance(session, room_editor)
+            and session.vnum == room_vnum(number)
+        ):
             ch.send("That room is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -267,7 +259,11 @@ def do_oasis_oedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == CON_OEDIT and isinstance(session, object_editor) and session.vnum == obj_vnum(number):
+        if (
+            dd.connected == ConnectionState.OEDIT
+            and isinstance(session, object_editor)
+            and session.vnum == obj_vnum(number)
+        ):
             ch.send("That object is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -319,7 +315,11 @@ def do_oasis_medit(g: GameWorld, ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == CON_MEDIT and isinstance(session, mob_editor) and session.vnum == mob_vnum(number):
+        if (
+            dd.connected == ConnectionState.MEDIT
+            and isinstance(session, mob_editor)
+            and session.vnum == mob_vnum(number)
+        ):
             ch.send("That mobile is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
@@ -376,7 +376,11 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         # quirk: after "save", the zone's number read as a room's
-        if dd.connected == CON_ZEDIT and isinstance(session, zone_editor) and session.room == room_vnum(number):
+        if (
+            dd.connected == ConnectionState.ZEDIT
+            and isinstance(session, zone_editor)
+            and session.room == room_vnum(number)
+        ):
             ch.send("That zone is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -389,7 +393,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
         return
     if save:
         ch.send("Saving all zone information for zone {:d}.\r\n", zone.number)
-        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True,
+        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
                "OLC: {} saves zone information for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
         save_zone(g, zone)
         d.olc = None
@@ -411,7 +415,11 @@ def do_oasis_sedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == CON_SEDIT and isinstance(session, shop_editor) and session.number == shop_vnum(number):
+        if (
+            dd.connected == ConnectionState.SEDIT
+            and isinstance(session, shop_editor)
+            and session.number == shop_vnum(number)
+        ):
             ch.send("That shop is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -443,7 +451,11 @@ def do_oasis_gedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == CON_GEDIT and isinstance(session, guild_editor) and session.number == guild_vnum(number):
+        if (
+            dd.connected == ConnectionState.GEDIT
+            and isinstance(session, guild_editor)
+            and session.number == guild_vnum(number)
+        ):
             ch.send("That guild is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -466,7 +478,7 @@ def do_oasis_hedit(g: GameWorld, ch: Character, argument: str) -> None:
     d = ch.desc
 
     # No building as a mob or while being forced.
-    if ch.is_npc() or d is None or d.connected != CON_PLAYING:
+    if ch.is_npc() or d is None or d.connected != ConnectionState.PLAYING:
         return
     if g.HEDITS:
         ch.send("Sorry, only one person can edit help files at a time.\r\n")
@@ -485,13 +497,13 @@ def do_oasis_hedit(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Please specify a help entry to edit.\r\n")
         return
     if str_eq_nocase("save", arg):
-        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
+        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
                ch.display_name())  # fmt: skip
         if save_help(g):  # otherwise still listed as unsaved
-            remove_from_save_list(g, HEDIT_PERMISSION, SL_HLP)
+            remove_from_save_list(g, HEDIT_PERMISSION, SaveKind.HLP)
             # Reboot the help files.
             g.help_table.clear()
-            index_boot(g, DB_BOOT_HLP)
+            index_boot(g, BootMode.HLP)
         ch.send("Saving help files.\r\n")
         return
 
@@ -522,7 +534,11 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         # quirk: after "save", the zone's number read as a room's
-        if dd.connected == CON_HSEDIT and isinstance(session, house_editor) and session.number == room_vnum(number):
+        if (
+            dd.connected == ConnectionState.HSEDIT
+            and isinstance(session, house_editor)
+            and session.number == room_vnum(number)
+        ):
             ch.send("That house is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -538,13 +554,13 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
     # Everyone but IMPLs can only edit zones they have been assigned.
     if not can_edit_zone(g, ch, zone):
         ch.send(" You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
-        mudlog(g, LOG_BRF, AdminLevel.BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
+        mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
                zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
         d.olc = None
         return
     if save:
         ch.send("Saving all houses in zone {:d}.\r\n", zone.number)
-        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True,
+        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
                "OLC: {} saves house info for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
         House_save_control(g)
         d.olc = None
@@ -560,7 +576,7 @@ def do_oasis_aedit(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("You don't have access to editing socials.\r\n")
         return
     for dd in g.each_connection():
-        if dd.connected == CON_AEDIT:
+        if dd.connected == ConnectionState.AEDIT:
             ch.send("Sorry, only one can edit socials at a time.\r\n")
             return
 
@@ -571,11 +587,11 @@ def do_oasis_aedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     if str_eq_nocase("save", arg):
-        mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
+        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
                ch.display_name())  # fmt: skip
         ch.send("Writing social file..\r\n")
         if save_socials(g):  # otherwise still listed as unsaved
-            remove_from_save_list(g, AEDIT_PERMISSION, SL_ACT)
+            remove_from_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
         ch.send("Done.\r\n")
         return
 
@@ -632,7 +648,7 @@ def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == CON_TRIGEDIT and isinstance(session, TriggerEditor) and session.vnum == number:
+        if dd.connected == ConnectionState.TRIGEDIT and isinstance(session, TriggerEditor) and session.vnum == number:
             ch.send("That trigger is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
@@ -660,7 +676,7 @@ def do_oasis_cedit(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     ch.send("Saving the game configuration.\r\n")
-    mudlog(g, LOG_CMP, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves the game configuration.",
+    mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves the game configuration.",
            ch.display_name())  # fmt: skip
     save_config(g, None)
 
@@ -675,7 +691,7 @@ def do_assedit(g: GameWorld, ch: Character, argument: str) -> None:
     if ch.is_npc():
         return
     for dd in g.each_connection():
-        if dd.connected == CON_ASSEDIT:
+        if dd.connected == ConnectionState.ASSEDIT:
             ch.send("Assemblies are already being editted by someone.\r\n")
             return
 

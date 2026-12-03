@@ -7,15 +7,9 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.flags import GameFlag
+from dbat.game_enum import GameEnum
 
 __all__ = [
-    "CAST_POTION",
-    "CAST_SCROLL",
-    "CAST_SPELL",
-    "CAST_STAFF",
-    "CAST_STRIKE",
-    "CAST_UNDEFINED",
-    "CAST_WAND",
     "DEFAULT_STAFF_LVL",
     "DEFAULT_WAND_LVL",
     "MAX_LANGUAGES",
@@ -48,6 +42,7 @@ __all__ = [
     "SPELL_TYPE_STAFF",
     "SPELL_TYPE_WAND",
     "TYPE_UNDEFINED",
+    "CastType",
     "MagComponent",
     "MagRoutine",
     "MagSave",
@@ -58,13 +53,6 @@ __all__ = [
 
 DEFAULT_STAFF_LVL: Final = 12
 DEFAULT_WAND_LVL: Final = 12
-CAST_UNDEFINED: Final = -1
-CAST_SPELL: Final = 0
-CAST_POTION: Final = 1
-CAST_WAND: Final = 2
-CAST_STAFF: Final = 3
-CAST_SCROLL: Final = 4
-CAST_STRIKE: Final = 5
 
 
 TYPE_UNDEFINED: Final = -1
@@ -189,3 +177,15 @@ class SkillFlag(GameFlag):
     TIER3 = 11, "TIER3", ""
     TIER4 = 12, "TIER4", ""
     TIER5 = 13, "TIER5", ""
+
+
+class CastType(GameEnum):
+    """How a spell is cast."""
+
+    UNDEFINED = -1, "undefined"
+    SPELL = 0, "spell"
+    POTION = 1, "potion"
+    WAND = 2, "wand"
+    STAFF = 3, "staff"
+    SCROLL = 4, "scroll"
+    STRIKE = 5, "strike"

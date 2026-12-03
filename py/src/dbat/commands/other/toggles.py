@@ -6,10 +6,10 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    LOG_CMP,
     AdminLevel,
     AffFlag,
     FightPreference,
+    LogLevel,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -115,7 +115,7 @@ class CmdBuildwalk(Toggle):
         ch = self.ch
         mudlog(
             self.g,
-            LOG_CMP,
+            LogLevel.COMPLETE,
             ch.total_level(),
             True,
             "OLC: {} turned buildwalk {}. Allowed zone {:d}",

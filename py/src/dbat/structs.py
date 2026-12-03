@@ -19,13 +19,24 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AssemblyType,
+    AuctionState,
+    Ban,
+    ConnectionState,
+    ContextHelp,
+    CreationMethod,
     ExitFlag,
+    History,
     HouseFlag,
+    HouseMode,
     ItemType,
     PindexFlag,
     PlayerFlag,
     Position,
     PrefFlag,
+    SaveKind,
+    ScriptType,
+    Sky,
+    Sun,
 )
 from dbat.dg.variables import Variables
 from dbat.registry import id_list, id_table, vnum_table
@@ -253,7 +264,7 @@ class ban_list_element:
     """dbat/ban.hpp"""
 
     site: str = ""
-    type: int = 0
+    type: Ban = Ban.NONE
     date: int = 0
     name: str = ""
     next: ban_list_element | None = None
@@ -377,7 +388,7 @@ class player_special_data:
     bad_pws: int = 0
     conditions: list[int] = field(default_factory=lambda: [0] * 3)
     practice_points: int = 0
-    comm_hist: list[list[str]] = field(default_factory=lambda: [[] for _ in range(10)])
+    comm_hist: list[list[str]] = field(default_factory=lambda: [[] for _ in History])
     olc_zone: zone_vnum | None = zone_vnum(0)
     speaking: int = 0
     color_choices: list[str] = field(default_factory=lambda: [""] * 16)
@@ -438,8 +449,8 @@ class weather_data:
 
     pressure: int = 0
     change: int = 0
-    sky: int = 0
-    sunlight: int = 0
+    sky: Sky = Sky.CLOUDLESS
+    sunlight: Sun = Sun.DARK
 
 
 @dataclass(slots=True, eq=False)
@@ -525,7 +536,7 @@ class descriptor_data:
     host: str = ""
     bad_pws: int = 0
     idle_tics: int = 0
-    connected: int = 0
+    connected: ConnectionState = ConnectionState.PLAYING
     desc_num: int = 0
     login_time: int = 0
     str: object | None = None
@@ -577,7 +588,7 @@ class act_msgs:
 class con_state:
     """dbat/con_states.hpp"""
 
-    state: int = 0
+    state: ConnectionState = ConnectionState.PLAYING
     parse: object | None = None
     prompt: object | None = None
     olc: bool = False
@@ -699,7 +710,7 @@ class advance_data:
 class creation_data:
     """dbat/config.hpp"""
 
-    method: int = 0
+    method: CreationMethod = CreationMethod.METHOD_1
 
 
 @dataclass(slots=True, eq=False)
@@ -784,7 +795,7 @@ class dg_run_ctx:
     active: bool = False
     trig_vnum: int = 0
     trig_name: str = ""
-    owner_type: int = 0
+    owner_type: ScriptType = ScriptType.MOB
     owner_name: str = ""
     owner_vnum: int = 0
     owner_uid: int = 0
@@ -878,7 +889,7 @@ class house_control_rec:
     atrium: room_vnum | None = room_vnum(0)
     exit_num: int = 0
     built_on: int = 0
-    mode: int = 0
+    mode: HouseMode = HouseMode.PRIVATE
     owner: int = 0
     num_of_guests: int = 0
     guests: list[int] = field(default_factory=lambda: [0] * 10)
@@ -925,7 +936,7 @@ class save_list_data:
     """dbat/game_world.hpp"""
 
     zone: zone_vnum = zone_vnum(0)
-    type: int = 0
+    type: SaveKind = SaveKind.MOB
 
 
 @dataclass(slots=True, eq=False)
@@ -1028,7 +1039,7 @@ class GameWorld:
     GREETANSI: str = ""
     GREETINGS: str = ""
     help_table: list[help_index_element] = field(default_factory=lambda: [])
-    context_help_list: list[str] = field(default_factory=lambda: [""] * 140)
+    context_help_list: list[str] = field(default_factory=lambda: [""] * (len(ContextHelp) + 1))
     bboards: board_info | None = None
     BOARDNEWBUI: int = 0
     BOARDNEWCOD: int = 0
@@ -1081,7 +1092,7 @@ class GameWorld:
     ch_selling_uid: int = 0
     ch_buying_uid: int = 0
     obj_selling_uid: int = 0
-    aucstat: int = 0
+    aucstat: AuctionState = AuctionState.NULL_STATE
     curbid: int = 0
     bfs_queue_head: object | None = None
     bfs_queue_tail: object | None = None

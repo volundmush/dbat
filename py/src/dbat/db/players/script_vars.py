@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import os
 
-from dbat.consts import LOG_NRM, SCRIPT_VARS_FILE, AdminLevel
+from dbat.consts import SCRIPT_VARS_FILE, AdminLevel, LogLevel
 from dbat.db.fileop import player_path
 from dbat.entities import Character
 from dbat.io.load_error import load_error
@@ -55,4 +55,4 @@ def save_char_vars(g: GameWorld, ch: Character) -> None:
         if not v.name.startswith("-"):  # don't save if it begins with -
             out.write(f"{v.name} {v.context:d} {v.value}\n")
     if not out.commit():
-        mudlog(g, LOG_NRM, AdminLevel.GOD, True, "SYSERR: Could not write player variable file {}.", fn)
+        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: Could not write player variable file {}.", fn)

@@ -7,12 +7,11 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import (
     ROOM_ID_BASE,
-    SUN_DARK,
-    SUN_SET,
     Direction,
     ItemType,
     RoomFlag,
     Sector,
+    Sun,
 )
 from dbat.dg.owners import RoomOwner
 from dbat.entities.components import Occupants, RoomInventory
@@ -98,7 +97,7 @@ class Room(Entity, RoomOwner):
             return False
         if self.sector_type in (Sector.INSIDE, Sector.CITY, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE):
             return False
-        return self.world.weather_info.sunlight in (SUN_SET, SUN_DARK)
+        return self.world.weather_info.sunlight in (Sun.SET, Sun.DARK)
 
     def is_light(self) -> bool:
         return not self.is_dark()

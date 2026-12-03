@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import sys
 
+from dbat.consts import CreationMethod
 from dbat.consts.other.config import (
     DFLT_DIR,
     DFLT_IP,
@@ -49,7 +50,6 @@ from dbat.consts.other.config import (
     max_obj_save,
     max_pc_corpse_time,
     max_playing,
-    method,
     min_rent_cost,
     min_wizlist_lev,
     mob_fighting,
@@ -158,7 +158,7 @@ def load_default_config(g: GameWorld) -> None:
     c.ticks.pulse_autosave = pulse_autosave
     c.ticks.pulse_usage = pulse_usage
     c.ticks.pulse_timesave = pulse_timesave
-    c.creation.method = method
+    c.creation.method = CreationMethod.METHOD_1
 
 
 def _split_option(line: str) -> tuple[str, str]:

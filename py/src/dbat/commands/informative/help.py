@@ -12,16 +12,14 @@ from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected
 from dbat.consts import (
     C_ON,
-    HIST_ALL,
     HIST_LENGTH,
-    LOG_NRM,
-    NUM_HIST,
     AdminFlag,
     AdminLevel,
     FindFlag,
+    History,
+    LogLevel,
     Position,
     PrefFlag,
-    history_types,
     month_name,
     weekdays,
 )
@@ -89,9 +87,6 @@ class CmdTime(Command):
         ch.send("The {:d}{} Day of the {}, Year {:d}.\r\n", day, _ordinal_suffix(day), month_name[t.month], t.year)
 
 
-_SKY_LOOK = ("cloudless", "cloudy", "rainy", "lit by flashes of lightning")
-
-
 class CmdWeather(Command):
     names = ("weather",)
     min_position = Position.RESTING
@@ -102,13 +97,11 @@ class CmdWeather(Command):
         if ch.is_outside():
             ch.send(
                 "The sky is {} and {}.\r\n",
-                _SKY_LOOK[w.sky],
+                w.sky.look,
                 "you feel a warm wind from south" if w.change >= 0 else "your foot tells you bad weather is due",
             )
             if has_flag(ch, AdminFlag.KNOWWEATHER):
-                ch.send(
-                    "Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n", w.pressure, w.change, w.sky, _SKY_LOOK[w.sky]
-                )
+                ch.send("Pressure: {:d} (change: {:d}), Sky: {:d} ({})\r\n", w.pressure, w.change, w.sky.id, w.sky.look)
         else:
             ch.send("You have no feeling about the weather at all.\r\n")
 
@@ -165,7 +158,7 @@ class CmdHelp(Command):
             if ch.admlevel < AdminLevel.GOD:
                 mudlog(
                     g,
-                    LOG_NRM,
+                    LogLevel.NORMAL,
                     max(AdminLevel.IMPLEMENTOR, 0 if ch.is_npc() else ch.invis_level),
                     True,
                     "{} tried to get help on {}",
@@ -420,21 +413,21 @@ class CmdHistory(Command):
         ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
-        type_ = search_block(arg, history_types.names, False)
-        if not arg or type_ < 0:
+        type_ = History.find(arg)
+        if type_ is None:
             ch.send("Usage: history <")
-            for i in range(NUM_HIST):
-                shown = i != 3 or ch.admlevel >= AdminLevel.IMMORTAL  # the fourth is for immortals
+            for i in History:
+                shown = i is not History.WIZNET or ch.admlevel >= AdminLevel.IMMORTAL
                 if shown:
-                    ch.send(" {} ", history_types[i])
-                if i + 1 == NUM_HIST:
+                    ch.send(" {} ", i.label)
+                if i is list(History)[-1]:
                     ch.send(">\r\n")
                 elif shown:
                     ch.send("|")
             return
 
         ps = ch.player_data("comm_hist")
-        history = ps.comm_hist[type_] if ps is not None else None
+        history = ps.comm_hist[type_.id] if ps is not None else None
         if not history or not history[0]:
             ch.send("You have no history in that channel.\r\n")
             return
@@ -442,16 +435,16 @@ class CmdHistory(Command):
             ch.send(line)
 
 
-def add_history(g: GameWorld, ch: Character, text: str, type_: int) -> None:
+def add_history(g: GameWorld, ch: Character, text: str, type_: History) -> None:
     """text, stamped with the hour and minute (local time, as localtime() gives it), added to ch's history of that
     type and to the whole of it."""
     if ch.is_npc() or ch.player_specials is None:
         return
-    history = ch.player_specials.comm_hist[type_]
+    history = ch.player_specials.comm_hist[type_.id]
     now = time.localtime(game_now(g))
     history.append(str_format("{:02d}:{:02d} {}", now.tm_hour, now.tm_min, text))
     while len(history) > HIST_LENGTH:
         history.pop(0)
     # add this history message to ALL
-    if type_ != HIST_ALL:
-        add_history(g, ch, text, HIST_ALL)
+    if type_ != History.ALL:
+        add_history(g, ch, text, History.ALL)

@@ -11,11 +11,7 @@ from collections.abc import Callable
 
 from dbat.commands.other.rp import hint_system
 from dbat.consts import (
-    CON_DISCONNECT,
     IMMLIST_FILE,
-    LOG_BRF,
-    LOG_CMP,
-    SKY_RAINING,
     VAL_HATCH_DEST,
     VAL_LIGHT_HOURS,
     VAL_LIGHT_TIME,
@@ -24,10 +20,12 @@ from dbat.consts import (
     AffFlag,
     BonusTrait,
     Condition,
+    ConnectionState,
     Direction,
     ExtraFlag,
     FightPreference,
     ItemType,
+    LogLevel,
     MobFlag,
     ObjTrig,
     PlayerFlag,
@@ -35,6 +33,7 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
     Sector,
+    Sky,
     WearSlot,
     act_to,
 )
@@ -106,7 +105,7 @@ def run_autowiz(g: GameWorld) -> None:
     if g.config_info.autowiz.use_autowiz:
         cmd = str_format("nice ../bin/autowiz {:d} {} {:d} {} {:d} &", g.config_info.autowiz.min_wizlist_lev, WIZLIST_FILE,
                          AdminLevel.IMMORTAL, IMMLIST_FILE, os.getpid())  # fmt: skip
-        mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, False, "Initiating autowiz.")
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, False, "Initiating autowiz.")
         subprocess.run(cmd, shell=True, check=False)  # the C++'s system(): a program of the game's own
         reboot_wizlists(g)
 
@@ -285,7 +284,7 @@ def gain_level(g: GameWorld, ch: Character, whichclass: Sensei | None) -> None:
     if ch.total_level() < 100 and ch.exp >= level_exp(ch, ch.total_level() + 1):
         ch.level = ch.level + 1
         advance_level(g, ch, whichclass)
-        mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} advanced level to level {:d}.",
+        mudlog(g, LogLevel.BRIEF, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} advanced level to level {:d}.",
                ch.display_name(), ch.total_level())  # fmt: skip
         ch.send("You rise a level!\r\n")
         ch.exp = ch.exp - level_exp(ch, ch.total_level())
@@ -311,7 +310,7 @@ def gain_exp_regardless(g: GameWorld, ch: Character, gain: int) -> None:
             is_altered = True
 
         if is_altered:
-            mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, ch.invis_level), True,
+            mudlog(g, LogLevel.BRIEF, max(AdminLevel.IMMORTAL, ch.invis_level), True,
                    "{} advanced {:d} level{} to level {:d}.", ch.display_name(), num_levels,
                    "" if num_levels == 1 else "s", ch.total_level())  # fmt: skip
             if num_levels == 1:
@@ -444,7 +443,7 @@ def _weather_and_place(g: GameWorld, ch: Character, gain: int, arlian_mult: int)
 
 def _kanassan_hoshijin_tank(g: GameWorld, ch: Character, gain: int) -> int:
     """Kanassans in rain and underwater, Hoshijin in a star phase, and the healing tank gain more."""
-    if ch.race is Race.KANASSAN and g.weather_info.sky == SKY_RAINING and ch.is_outside():
+    if ch.race is Race.KANASSAN and g.weather_info.sky == Sky.RAINING and ch.is_outside():
         gain = _plus(gain, gain * 0.1)
     if ch.race is Race.KANASSAN and room_sunken(g, ch.in_room):
         gain *= 16
@@ -891,12 +890,12 @@ def _check_idling(g: GameWorld, ch: Character) -> None:
         d = ch.desc
         if d is not None:
             ch.send("You are idle and are extracted safely from the game.\r\n")
-            d.connected = CON_DISCONNECT
+            d.connected = ConnectionState.DISCONNECT
             # For the 'if (d->character)' test in close(). -gg 3/1/98 (Happy anniversary.)
             d.character = None
             ch.desc = None
         Crash_rentsave(g, ch, 0)
-        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "{} force-rented and extracted (idle).", ch.display_name())
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "{} force-rented and extracted (idle).", ch.display_name())
         ch.extract()
 
 

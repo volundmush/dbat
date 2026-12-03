@@ -11,14 +11,6 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.consts import (
-    CON_PLAYING,
-    HIST_AUCTION,
-    HIST_GOSSIP,
-    HIST_GRATS,
-    HIST_HOLLER,
-    HIST_SAY,
-    HIST_SHOUT,
-    HIST_TELL,
     MAX_LANGUAGES,
     MAX_NOTE_LENGTH,
     MIN_LANGUAGES,
@@ -29,8 +21,10 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     BonusTrait,
+    ConnectionState,
     ExtraFlag,
     FindFlag,
+    History,
     ItemType,
     PlayerFlag,
     Position,
@@ -292,7 +286,7 @@ class CmdSay(Command):
         else:
             said = str_format("@WYou {}, '@C{}@W'@n\r\n", verb, text[0])
             ch.send(said)
-            add_history(g, ch, said, HIST_SAY)
+            add_history(g, ch, said, History.SAY)
             # quirk: with norepeat on, Shenron doesn't hear wishes
             if not shenron_hears(g, ch, text[0]):
                 return
@@ -374,7 +368,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
     vict.send(heard)
     # a mob's tell is kept in the history only when languages are on
     if languages or not ch.is_npc():
-        add_history(g, vict, heard, HIST_TELL)
+        add_history(g, vict, heard, History.TELL)
 
     if ch.is_npc() or has_flag(ch, PrefFlag.NOREPEAT):
         ch.send(_ok(g))
@@ -385,7 +379,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
                 g, str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
             )
         ch.send(told)
-        add_history(g, ch, told, HIST_TELL)
+        add_history(g, ch, told, History.TELL)
 
     if not vict.is_npc() and not ch.is_npc():
         vict.last_tell = ch.idnum
@@ -434,7 +428,7 @@ def _player_by_account(g: GameWorld, name: str) -> Character | None:
 
     def matches(k: descriptor_data) -> bool:
         c = k.character
-        if k.connected != CON_PLAYING or c is None or c.is_npc() or not k.acct.user:
+        if k.connected != ConnectionState.PLAYING or c is None or c.is_npc() or not k.acct.user:
             return False
         return (
             str_eq_nocase(k.acct.user, name)
@@ -725,7 +719,7 @@ class CmdPage(Command):
                 ch.send("You will never be godly enough to do that!\r\n")
                 return
             for d in g.each_connection():
-                if d.connected == CON_PLAYING and d.character is not None:
+                if d.connected == ConnectionState.PLAYING and d.character is not None:
                     act(g, buf, False, ch, None, d.character, act_target(act_to.vict))
             return
         vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
@@ -748,7 +742,7 @@ class _channel:
     one who can't use it, its name and for one not on it, and its colour."""
 
     off_flag: PrefFlag
-    history: int
+    history: History | None  # None for gemote, which keeps none
     cant: str
     name: str
     not_on: str
@@ -757,18 +751,18 @@ class _channel:
 
 _MUSIC = _channel(
     PrefFlag.NOMUSIC,
-    HIST_HOLLER,
+    History.HOLLER,
     "You cannot music!!\r\n",
     "@D[@mMUSIC@D]",
     "You aren't even on the channel!\r\n",
     "@[10]",
 )
 _SHOUT = _channel(
-    PrefFlag.DEAF, HIST_SHOUT, "You cannot shout!!\r\n", "shout", "Turn off your noshout flag first!\r\n", "@[9]"
+    PrefFlag.DEAF, History.SHOUT, "You cannot shout!!\r\n", "shout", "Turn off your noshout flag first!\r\n", "@[9]"
 )
 _GOSSIP = _channel(
     PrefFlag.NOGOSS,
-    HIST_GOSSIP,
+    History.GOSSIP,
     "You cannot ooc!!\r\n",
     "@D[@BOOC@D]",
     "You aren't even on the channel!\r\n",
@@ -776,7 +770,7 @@ _GOSSIP = _channel(
 )
 _NEWBIE = _channel(
     PrefFlag.NOAUCT,
-    HIST_AUCTION,
+    History.AUCTION,
     "You cannot newbie!!\r\n",
     "newbie",
     "You aren't even on the channel!\r\n",
@@ -784,7 +778,7 @@ _NEWBIE = _channel(
 )
 _GRATS = _channel(
     PrefFlag.NOGRATZ,
-    HIST_GRATS,
+    History.GRATS,
     "You cannot congratulate!\r\n",
     "congrat",
     "You aren't even on the channel!\r\n",
@@ -792,14 +786,14 @@ _GRATS = _channel(
 )
 # quirk: reads pref_flag::brief (0), meant as no flag
 _GEMOTE = _channel(
-    PrefFlag.BRIEF, -1, "You cannot gemote!!\r\n", "gemote", "You aren't even on the channel!\r\n", "@[10]"
+    PrefFlag.BRIEF, None, "You cannot gemote!!\r\n", "gemote", "You aren't even on the channel!\r\n", "@[10]"
 )
 
 
 def _hears(g: GameWorld, ch: Character, i: descriptor_data, c: _channel) -> bool:
     """Whether whoever is at i hears ch on the channel."""
     who = i.character
-    if i.connected != CON_PLAYING or i is ch.desc or who is None:
+    if i.connected != ConnectionState.PLAYING or i is ch.desc or who is None:
         return False
     if not who.is_npc() and (has_flag(who, c.off_flag) or has_flag(who, PlayerFlag.WRITING)):
         return False
@@ -906,7 +900,7 @@ class Channel(Command):
         else:
             said = str_format("{}@WYou {}@W, '@w{}@W'{}@n\r\n", c.colour, c.name, held[0], c.colour)
             ch.send(said)
-            add_history(g, ch, said, c.history)
+            add_history(g, ch, said, nn(c.history))
 
         for i in g.each_connection():
             if not _hears(g, ch, i, c):
@@ -916,7 +910,7 @@ class Channel(Command):
             # hears() leaves only those act() sends to, so there is always a message
             sent = act(g, heard, False, ch, None, i.character, act_target(act_to.vict, even_asleep=True))
             if sent is not None:
-                add_history(g, i.character, sent, c.history)
+                add_history(g, i.character, sent, nn(c.history))
         _count_spam(g, ch)
 
 

@@ -5,15 +5,12 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import Direction, Sector, WearSlot, ZoneFlag
+from dbat.consts import Direction, ScriptType, Sector, WearSlot, ZoneFlag
 from dbat.entities.entity import Entity
 from dbat.vnum import zone_vnum
 lazy from dbat.consts import (
-    MOB_TRIGGER,
     NO_ARG,
-    OBJ_TRIGGER,
     PERFORM_NORMAL_RESET,
-    WLD_TRIGGER,
     ExitFlag,
     RoomFlag,
 )
@@ -277,13 +274,13 @@ class Zone(Entity):
                 tobj = None
 
             elif c == "T":  # trigger command
-                if cmd.arg1 == MOB_TRIGGER and tmob is not None:
+                if cmd.arg1 == ScriptType.MOB.id and tmob is not None:
                     attach(g, tmob, cmd.arg2)
                     last_cmd = True
-                elif cmd.arg1 == OBJ_TRIGGER and tobj is not None:
+                elif cmd.arg1 == ScriptType.OBJECT.id and tobj is not None:
                     attach(g, tobj, cmd.arg2)
                     last_cmd = True
-                elif cmd.arg1 == WLD_TRIGGER:
+                elif cmd.arg1 == ScriptType.ROOM.id:
                     room = room_of(g, room_vnum(cmd.arg3))
                     if room is None:
                         zone_error("Invalid room number in trigger assignment")
@@ -292,19 +289,19 @@ class Zone(Entity):
                     last_cmd = True
 
             elif c == "V":
-                if cmd.arg1 == MOB_TRIGGER and tmob is not None:
+                if cmd.arg1 == ScriptType.MOB.id and tmob is not None:
                     if tmob.script is None:
                         zone_error("Attempt to give variable to scriptless mobile")
                     else:
                         tmob.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
                     last_cmd = True
-                elif cmd.arg1 == OBJ_TRIGGER and tobj is not None:
+                elif cmd.arg1 == ScriptType.OBJECT.id and tobj is not None:
                     if tobj.script is None:
                         zone_error("Attempt to give variable to scriptless object")
                     else:
                         tobj.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
                     last_cmd = True
-                elif cmd.arg1 == WLD_TRIGGER:
+                elif cmd.arg1 == ScriptType.ROOM.id:
                     room = room_of(g, room_vnum(cmd.arg3))
                     if room is None:
                         zone_error("Invalid room number in variable assignment")

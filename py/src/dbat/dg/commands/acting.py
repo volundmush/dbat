@@ -4,7 +4,7 @@ dg_objcmd.cpp and dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
-from dbat.consts import UID_CHAR, FindFlag, PrefFlag
+from dbat.consts import UID_CHAR, ConnectionState, FindFlag, PrefFlag
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
@@ -91,7 +91,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str) -> None:
                 continue
             if (
                 vch is not ch
-                and not i.connected
+                and i.connected is ConnectionState.PLAYING
                 and vch.in_room == ch.in_room
                 and vch.total_level() < ch.total_level()
                 and ch.can_see(vch)

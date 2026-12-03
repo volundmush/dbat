@@ -1,12 +1,19 @@
-"""Generated from dbat/improved-edit.hpp by tools/gen_py_consts.py: don't edit."""
+"""First generated from dbat/improved-edit.hpp by tools/gen_py_consts.py, and maintained by hand since: the families are
+dbat.game_enum classes (PYTHON_PORT.md §8.11)."""
 
 from __future__ import annotations
 
-from typing import Final
+from dbat.game_enum import GameEnum
 
-__all__ = ["STRINGADD_ABORT", "STRINGADD_ACTION", "STRINGADD_OK", "STRINGADD_SAVE"]
+__all__ = [
+    "StringAdd",
+]
 
-STRINGADD_OK: Final = 0
-STRINGADD_SAVE: Final = 1
-STRINGADD_ABORT: Final = 2
-STRINGADD_ACTION: Final = 4
+
+class StringAdd(GameEnum):
+    """What a line did to the text editor."""
+
+    OK = 0, "ok"
+    SAVE = 1, "save"
+    ABORT = 2, "abort"
+    ACTION = 4, "action"

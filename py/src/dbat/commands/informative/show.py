@@ -9,9 +9,6 @@ from __future__ import annotations
 from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
     MAX_SPELLS,
-    SHOW_OBJ_ACTION,
-    SHOW_OBJ_LONG,
-    SHOW_OBJ_SHORT,
     SPELLBOOK_SIZE,
     VAL_ALL_HEALTH,
     VAL_ALL_MAXHEALTH,
@@ -37,6 +34,7 @@ from dbat.consts import (
     ItemType,
     Material,
     MobFlag,
+    ObjectDisplay,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -161,7 +159,7 @@ def display_scroll(g: GameWorld, ch: Character, obj: Object) -> None:
     return
 
 
-def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> None:
+def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: ObjectDisplay) -> None:
     if not obj or not ch:
         mud_log("SYSERR: NULL pointer in show_obj_to_char(): obj={} ch={}", as_pointer(obj), as_pointer(ch))
         return
@@ -169,7 +167,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
     if ch.skill(Skill.SPOT) > rand_number(g, 20, 110):
         spotted = True
     _sw2 = mode
-    if _sw2 == SHOW_OBJ_LONG:
+    if _sw2 == ObjectDisplay.LONG:
         if obj.description.startswith(".") and (ch.is_npc() or not has_flag(ch, PrefFlag.HOLYLIGHT)):
             return
         if obj.type_flag == ItemType.VEHICLE and ch.in_room == room_vnum(obj.value[(0)]):
@@ -252,7 +250,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             if obj.type_flag == ItemType.FOOD:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
                     ch.send(", and it has been ate on@n")
-    elif _sw2 == SHOW_OBJ_SHORT:
+    elif _sw2 == ObjectDisplay.SHORT:
         if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
             ch.send("[{:d}] ", raw_or_none(obj_get_vnum(g, obj)))
             if obj.script and obj.proto_script:
@@ -314,7 +312,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
                 ch.send(" @D[@rclosed@D]@n")
         if has_flag(obj, ExtraFlag.DUPLICATE):
             ch.send(" @D[@YDuplicate@D]@n")
-    elif _sw2 == SHOW_OBJ_ACTION:
+    elif _sw2 == ObjectDisplay.ACTION:
         _sw5 = obj.type_flag
         if _sw5 == ItemType.NOTE:
             if obj.action_description:
@@ -444,10 +442,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: int) -> Non
             ch.send("You could wield it {}.\r\n", wield_type(get_size(ch), obj).label)
         diag_obj_to_char(g, obj, ch)
         ch.send("It appears to be made of {}, and weighs {}", Material.label_of(obj.value[(7)]), add_commas(obj.weight))
-    else:
-        mud_log("SYSERR: Bad display mode ({:d}) in show_obj_to_char().", mode)
-        return
-    if show_obj_modifiers(g, obj, ch) or (mode != SHOW_OBJ_ACTION):
+    if show_obj_modifiers(g, obj, ch) or (mode != ObjectDisplay.ACTION):
         ch.send("\r\n")
 
 
@@ -522,7 +517,7 @@ def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
     return found
 
 
-def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: int, show: bool) -> None:
+def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: ObjectDisplay, show: bool) -> None:
     found = False
     # Loop through all objects in the list
     for i in obj_list(g, list_):
@@ -871,25 +866,25 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
             eq = i.equipment[j]
             if eq is not None and ch.can_see_object(eq) and (j != WearSlot.WIELD and j != WearSlot.OFFHAND):
                 ch.send("{}", j.shown)
-                show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
+                show_obj_to_char(g, eq, ch, ObjectDisplay.SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for thing in sheath.inventory:
                         if thing:
                             ch.send("@D  ---- @YSheathed@D ----@c> @n")
-                            show_obj_to_char(g, thing, ch, SHOW_OBJ_SHORT)
+                            show_obj_to_char(g, thing, ch, ObjectDisplay.SHORT)
             elif eq is not None and ch.can_see_object(eq) and (not has_flag(i, PlayerFlag.THANDW)):
                 ch.send("{}", j.shown)
-                show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
+                show_obj_to_char(g, eq, ch, ObjectDisplay.SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for item in sheath.inventory:
                         if item:
                             ch.send("@D  ---- @YSheathed@D ----@c> @n")
-                            show_obj_to_char(g, item, ch, SHOW_OBJ_SHORT)
+                            show_obj_to_char(g, item, ch, ObjectDisplay.SHORT)
             elif eq is not None and ch.can_see_object(eq) and (has_flag(i, PlayerFlag.THANDW)):
                 ch.send("@c<@CWielded by B. Hands@c>@n ")
-                show_obj_to_char(g, eq, ch, SHOW_OBJ_SHORT)
+                show_obj_to_char(g, eq, ch, ObjectDisplay.SHORT)
     if ch != i and ((ch.skill(Skill.KEEN_SIGHT) and has_flag(ch, AffFlag.SNEAK)) or ch.admlevel):
         found = False
         act(g, "\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
@@ -900,7 +895,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                 if ch.can_see_object(tmp_obj) and (
                     has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < ch.total_level())
                 ):
-                    show_obj_to_char(g, tmp_obj, ch, SHOW_OBJ_SHORT)
+                    show_obj_to_char(g, tmp_obj, ch, ObjectDisplay.SHORT)
                     found = True
             ch.improve_skill(Skill.KEEN_SIGHT, 1)
         elif i.is_npc() and ch.admlevel < AdminLevel.BUILDER:

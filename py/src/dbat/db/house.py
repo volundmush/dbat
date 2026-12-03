@@ -11,17 +11,15 @@ import os
 
 from dbat.consts import (
     HCONTROL_FILE,
-    HOUSE_CLAN,
-    HOUSE_PRIVATE,
-    HOUSE_UNOWNED,
     LIB_HOUSE,
-    LOG_NRM,
     MAX_GUESTS,
     MAX_HOUSES,
     AdminFlag,
     AdminLevel,
     Direction,
     ExtraFlag,
+    HouseMode,
+    LogLevel,
     RoomFlag,
 )
 from dbat.db.etc.hcontrol import House_save_control, read_house_control
@@ -226,9 +224,9 @@ def House_can_enter(g: GameWorld, ch: Character, house: room_vnum | None) -> boo
     if has_flag(ch, AdminFlag.ALLHOUSES) or i is None:
         return True
     h = g.house_control[i]
-    if h.mode in (HOUSE_CLAN, HOUSE_UNOWNED):
+    if h.mode in (HouseMode.CLAN, HouseMode.UNOWNED):
         return True
-    if h.mode == HOUSE_PRIVATE:
+    if h.mode == HouseMode.PRIVATE:
         return ch.idnum == h.owner or ch.idnum in h.guests[: h.num_of_guests]
     return False
 
@@ -334,7 +332,7 @@ def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
         return
 
     temp_house = house_control_rec()
-    temp_house.mode = HOUSE_PRIVATE
+    temp_house.mode = HouseMode.PRIVATE
     temp_house.vnum = virt_house
     temp_house.exit_num = way.id
     temp_house.built_on = game_now(g)
@@ -398,7 +396,7 @@ def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     if i is None:
         ch.send("Unknown house.\r\n")
         return
-    mudlog(g, LOG_NRM, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
+    mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
            arg, ch.display_name())  # fmt: skip
     g.house_control[i].last_payment = game_now(g)
     House_save_control(g)

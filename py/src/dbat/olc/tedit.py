@@ -9,23 +9,20 @@ import time
 
 from dbat.consts import (
     BACKGROUND_FILE,
-    CON_PLAYING,
-    CON_TEDIT,
     CREDITS_FILE,
     HANDBOOK_FILE,
     HELP_PAGE_FILE,
     IHELP_PAGE_FILE,
     IMOTD_FILE,
     INFO_FILE,
-    LOG_BRF,
-    LOG_CMP,
     MOTD_FILE,
     NEWS_FILE,
     POLICIES_FILE,
-    STRINGADD_ABORT,
-    STRINGADD_SAVE,
     AdminLevel,
+    ConnectionState,
+    LogLevel,
     PlayerFlag,
+    StringAdd,
     act_to,
 )
 from dbat.db.etc.time_file import save_mud_time
@@ -49,20 +46,20 @@ lazy from dbat.olc.modify import string_write, text_slot
 __all__ = ["TEDIT_FILES", "news_string_cleanup", "start_text_file_editor", "text_file_editor"]
 
 
-def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> None:
+def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: StringAdd) -> None:
     """The news entry written: appended to the news file, with everyone playing told; or aborted."""
     storage = NEWS_FILE
     ch = nn(d.character)
-    if terminator == STRINGADD_SAVE:
+    if terminator == StringAdd.SAVE:
         if not d.draft:
-            mudlog(g, LOG_CMP, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
+            mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
         else:
             tmstr = asctime_text(game_now(g))
             draft = d.draft.replace("\r", "")
             entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.newsbuf,
                                ch.display_name(), tmstr, draft)  # fmt: skip
             if not append_file(storage, entry):
-                mudlog(g, LOG_CMP, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
+                mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
                 write_to_output(g, d, "The news file couldn't be opened; your entry was not saved.\r\n")
             else:
                 d.newsbuf = ""
@@ -77,7 +74,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
                     if ich.lastpl < g.NEWSUPDATE:
                         ich.send("\r\n@GA news entry has been made by {}, type 'news {:d}' to see it.@n\r\n", ch.display_name(), g.TOP_OF_NEWS)  # fmt: skip
                 CmdReload.run(ch, "news")
-    elif terminator == STRINGADD_ABORT:
+    elif terminator == StringAdd.ABORT:
         write_to_output(g, d, "Edit aborted.\r\n")
         act(g, "$n stops editing the news.", True, ch, None, None, act_target(act_to.room))
     else:
@@ -85,7 +82,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: int) -> No
 
     # Common cleanup code.
     d.draft = ""
-    d.connected = CON_PLAYING
+    d.connected = ConnectionState.PLAYING
 
 
 class text_file_editor(olc_session):
@@ -99,7 +96,12 @@ class text_file_editor(olc_session):
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         mudlog(
-            g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing text files.", nn(d.character).display_name()
+            g,
+            LogLevel.BRIEF,
+            AdminLevel.IMMORTAL,
+            True,
+            "OLC: {} stops editing text files.",
+            nn(d.character).display_name(),
         )
 
     def save(self, g: GameWorld, d: descriptor_data, slot: text_slot) -> bool:
@@ -120,7 +122,7 @@ class text_file_editor(olc_session):
         if not fl.commit():
             write_to_output(g, d, "Could not write the file; nothing was changed.\r\n")
             return False
-        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
         write_to_output(g, d, "Saved.\r\n")
         if news:
             g.NEWSUPDATE = game_now(g)
@@ -137,19 +139,19 @@ class text_file_editor(olc_session):
             CmdReload.run(ch, "all")
         return True
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         slot = d.str
         if not self.file or not isinstance(slot, text_slot):
-            action = STRINGADD_ABORT
-        if action == STRINGADD_SAVE:
+            action = StringAdd.ABORT
+        if action == StringAdd.SAVE:
             self.save(g, d, nn(slot))  # type: ignore[arg-type]
-        elif action == STRINGADD_ABORT:
+        elif action == StringAdd.ABORT:
             write_to_output(g, d, "Edit aborted.\r\n")
             act(g, "$n stops editing some scrolls.", True, d.character, None, None, act_target(act_to.room))
         else:
             mud_log("SYSERR: tedit_string_cleanup: Unknown terminator status.")
         leave_olc(g, d)
-        d.connected = CON_PLAYING
+        d.connected = ConnectionState.PLAYING
 
 
 # What tedit edits: (the game's text, how long it may be, its file), by do_tedit()'s fields
@@ -174,4 +176,4 @@ def start_text_file_editor(g: GameWorld, ch: Character, which: str) -> None:
     string_write(d, text_slot(g, attr), size, 0)
     act(g, "$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
     set_flag(ch, PlayerFlag.WRITING, True)
-    d.connected = CON_TEDIT
+    d.connected = ConnectionState.TEDIT

@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import dataclasses
 
-from dbat.consts import LOG_BRF, SL_WLD, AdminLevel, Direction
+from dbat.consts import AdminLevel, Direction, LogLevel, SaveKind
 from dbat.entities import Room
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room
@@ -74,7 +74,7 @@ def add_room(g: GameWorld, room: Room) -> room_vnum | None:
         room.contents.clear()
         slot.people = people
         slot.contents = contents
-        add_to_save_list(g, nn(room.zone).number, SL_WLD)
+        add_to_save_list(g, nn(room.zone).number, SaveKind.WLD)
         mud_log("GenOLC: add_room: Updated existing room #{:d}.", vnum)
         return vnum
 
@@ -82,7 +82,7 @@ def add_room(g: GameWorld, room: Room) -> room_vnum | None:
     _assign(slot, room)
     _copy_room_strings(slot, room)
     mud_log("GenOLC: add_room: Added room {:d}.", vnum)
-    add_to_save_list(g, nn(room.zone).number, SL_WLD)
+    add_to_save_list(g, nn(room.zone).number, SaveKind.WLD)
     return vnum
 
 
@@ -96,7 +96,7 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
         mud_log("GenOLC: delete_room: Refusing to delete the mortal start room, #{:d}.", vnum)
         return False
 
-    add_to_save_list(g, nn(room.zone).number, SL_WLD)
+    add_to_save_list(g, nn(room.zone).number, SaveKind.WLD)
     # This is something you might want to read about in the logs.
     mud_log("GenOLC: delete_room: Deleting room #{:d} ({}).", vnum, room.name)
 
@@ -141,7 +141,9 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
                 if room_vnum(cmd.arg1) == vnum:
                     cmd.command = Char.of("*")  # Cancel command.
             elif c not in "GPE*":
-                mudlog(g, LOG_BRF, AdminLevel.GOD, True, "SYSERR: GenOLC: delete_room: Unknown zone entry found!")
+                mudlog(
+                    g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: GenOLC: delete_room: Unknown zone entry found!"
+                )
             j += 1
 
     # Remove this room from all shop lists.

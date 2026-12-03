@@ -10,30 +10,16 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_REDIT,
-    CONTEXT_REDIT_CONFIRM_SAVESTRING,
-    CONTEXT_REDIT_DESC,
-    CONTEXT_REDIT_EXIT_DESCRIPTION,
-    CONTEXT_REDIT_EXIT_DOORFLAGS,
-    CONTEXT_REDIT_EXIT_KEY,
-    CONTEXT_REDIT_EXIT_KEYWORD,
-    CONTEXT_REDIT_EXIT_MENU,
-    CONTEXT_REDIT_EXIT_NUMBER,
-    CONTEXT_REDIT_EXTRADESC_DESCRIPTION,
-    CONTEXT_REDIT_EXTRADESC_KEY,
-    CONTEXT_REDIT_EXTRADESC_MENU,
-    CONTEXT_REDIT_FLAGS,
-    CONTEXT_REDIT_MAIN_MENU,
-    CONTEXT_REDIT_NAME,
-    CONTEXT_REDIT_SECTOR,
-    LOG_BRF,
-    LOG_CMP,
-    WLD_TRIGGER,
     AdminLevel,
+    ConnectionState,
+    ContextHelp,
     Direction,
     ExitFlag,
+    LogLevel,
     RoomFlag,
+    ScriptType,
     Sector,
+    StringAdd,
     act_to,
 )
 from dbat.db.world.rooms import save_rooms
@@ -115,11 +101,11 @@ class _exit_field:
     key: str
     prompt: str
     set: Callable[[room_direction_data, int], None]
-    context: int | None  # its help, if it has one
+    context: ContextHelp | None  # its help, if it has one
 
 
 _EXIT_FIELDS = (
-    _exit_field("4", "Enter key number : ", _set_key, CONTEXT_REDIT_EXIT_KEY),
+    _exit_field("4", "Enter key number : ", _set_key, ContextHelp.REDIT_EXIT_KEY),
     _exit_field("7", "Enter lock DC number : ", _set_int("dclock"), None),
     _exit_field("8", "Enter door search DC number : ", _set_int("dchide"), None),
     _exit_field("a", "Enter DC for skill required to pass through exit : ", _set_int("dcmove"), None),
@@ -147,7 +133,11 @@ _EXTRA_DESCS = extra_desc_style(
     description_prompt="Enter extra description:\r\n\r\n",
     says_unfinished=True,
     others_leave=True,
-    contexts=(CONTEXT_REDIT_EXTRADESC_MENU, CONTEXT_REDIT_EXTRADESC_KEY, CONTEXT_REDIT_EXTRADESC_DESCRIPTION),
+    contexts=(
+        ContextHelp.REDIT_EXTRADESC_MENU,
+        ContextHelp.REDIT_EXTRADESC_KEY,
+        ContextHelp.REDIT_EXTRADESC_DESCRIPTION,
+    ),
 )
 
 
@@ -172,7 +162,7 @@ class room_editor(olc_session):
         self.exit_dir = Direction.NORTH  # the exit being edited
         self.field: _exit_field | None = None  # the number of it being asked for
         self.extra_descs = extra_desc_editor(_EXTRA_DESCS)
-        self.script = script_editor(WLD_TRIGGER)
+        self.script = script_editor(ScriptType.ROOM)
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         log_stops_editing(g, d, nn(self.zone).number)
@@ -359,7 +349,7 @@ class room_editor(olc_session):
         redit_save_internally(g, self.room, self.vnum, nn(self.zone), self.script.triggers)
         mudlog(
             g,
-            LOG_CMP,
+            LogLevel.COMPLETE,
             max(AdminLevel.BUILDER, ch.invis_level),
             True,
             "OLC: {} edits room {:d}.",
@@ -473,7 +463,7 @@ class room_editor(olc_session):
         else:
             write_to_output(g, d, "Try again : ")
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _DESCRIPTION:
             self.menu(g, d)
         elif self.asking == _EXIT_DESCRIPTION:
@@ -481,7 +471,7 @@ class room_editor(olc_session):
         elif self.asking == _EXTRA_DESCS_MODE:
             self.extra_descs.text_done(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         a = self.asking
         if a == _EXIT_NUMBER_FIELD:
             return nn(self.field).context
@@ -493,11 +483,11 @@ class room_editor(olc_session):
 
 
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_REDIT_MAIN_MENU, _CONFIRM_SAVE: CONTEXT_REDIT_CONFIRM_SAVESTRING, _NAME: CONTEXT_REDIT_NAME,
-    _DESCRIPTION: CONTEXT_REDIT_DESC, _FLAGS: CONTEXT_REDIT_FLAGS, _SECTOR: CONTEXT_REDIT_SECTOR,
-    _EXIT_MENU: CONTEXT_REDIT_EXIT_MENU, _EXIT_NUMBER: CONTEXT_REDIT_EXIT_NUMBER,
-    _EXIT_DESCRIPTION: CONTEXT_REDIT_EXIT_DESCRIPTION, _EXIT_KEYWORD: CONTEXT_REDIT_EXIT_KEYWORD,
-    _EXIT_FLAGS: CONTEXT_REDIT_EXIT_DOORFLAGS,
+    _MAIN_MENU: ContextHelp.REDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.REDIT_CONFIRM_SAVESTRING, _NAME: ContextHelp.REDIT_NAME,
+    _DESCRIPTION: ContextHelp.REDIT_DESC, _FLAGS: ContextHelp.REDIT_FLAGS, _SECTOR: ContextHelp.REDIT_SECTOR,
+    _EXIT_MENU: ContextHelp.REDIT_EXIT_MENU, _EXIT_NUMBER: ContextHelp.REDIT_EXIT_NUMBER,
+    _EXIT_DESCRIPTION: ContextHelp.REDIT_EXIT_DESCRIPTION, _EXIT_KEYWORD: ContextHelp.REDIT_EXIT_KEYWORD,
+    _EXIT_FLAGS: ContextHelp.REDIT_EXIT_DOORFLAGS,
 }  # fmt: skip
 
 
@@ -531,6 +521,6 @@ def start_room_editor(g: GameWorld, d: descriptor_data, editor: room_editor, num
         )  # none until it is saved, which numbers it; delete_room refuses 0, as it did -1
 
     editor.menu(g, d)
-    begin_editing(g, d, CON_REDIT)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.REDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

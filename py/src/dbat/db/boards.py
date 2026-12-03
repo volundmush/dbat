@@ -32,6 +32,7 @@ from dbat.consts import (
     VAL_BOARD_READ,
     VAL_BOARD_WRITE,
     AdminLevel,
+    ConnectionState,
     ExtraFlag,
     PlayerFlag,
     PrefFlag,
@@ -98,7 +99,7 @@ def memory_slot(g: GameWorld, msg: board_msg) -> int:
 def message_being_written(g: GameWorld, msg: board_msg) -> bool:
     """True if a player's editor is currently writing into this message."""
     for _, d in g.descriptors.visit():
-        if not d.connected and isinstance(d.str, text_slot) and d.str.is_(msg, "data"):
+        if d.connected is ConnectionState.PLAYING and isinstance(d.str, text_slot) and d.str.is_(msg, "data"):
             return True
     return False
 

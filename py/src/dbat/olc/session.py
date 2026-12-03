@@ -4,7 +4,7 @@ leaving an editor share."""
 
 from __future__ import annotations
 
-from dbat.consts import CON_PLAYING, LOG_BRF, AdminLevel, PlayerFlag, act_to
+from dbat.consts import AdminLevel, ConnectionState, ContextHelp, LogLevel, PlayerFlag, StringAdd, act_to
 from dbat.entities.flags import set_flag
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, descriptor_data, zone_vnum
@@ -23,10 +23,10 @@ class olc_session:
         """A line typed at the editor, its leading spaces gone. The editor may end the session."""
         raise NotImplementedError
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: int) -> None:
+    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
         """The text editor this editor opened has been closed: action is STRINGADD_SAVE or STRINGADD_ABORT."""
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         """The context help (a CONTEXT_* number) for what the editor is asking now, or None."""
         return None
 
@@ -42,13 +42,13 @@ def open_session(g: GameWorld, d: descriptor_data, session: olc_session, who: st
     """Gives d its session for an editor about to open; one it still has is freed, and logged as `who` noticing it
     unless who is empty."""
     if d.olc is not None and who:
-        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "SYSERR: {}: Player already had olc structure.", who)
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: {}: Player already had olc structure.", who)
     if isinstance(d.olc, olc_session):
         d.olc.release(g)
     d.olc = session
 
 
-def begin_editing(g: GameWorld, d: descriptor_data, state: int) -> None:
+def begin_editing(g: GameWorld, d: descriptor_data, state: ConnectionState) -> None:
     """The editor is open: d goes into its state, the room sees the builder start, and the builder is writing."""
     d.connected = state
     act(g, "$n starts using OLC.", True, d.character, None, None, act_target(act_to.room))
@@ -65,7 +65,7 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
         set_flag(d.character, PlayerFlag.WRITING, False)
         act(g, "$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
         session.log_leaving(g, d)
-        d.connected = CON_PLAYING
+        d.connected = ConnectionState.PLAYING
     d.olc = None
     session.release(g)
 
@@ -73,7 +73,7 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
 def log_stops_editing(g: GameWorld, d: descriptor_data, zone: zone_vnum | None) -> None:
     """The "OLC: ... stops editing zone ..." line most editors log when the builder leaves them"""
     ch = nn(d.character)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
            ch.display_name(), raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 

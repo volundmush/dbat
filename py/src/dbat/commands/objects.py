@@ -13,17 +13,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import find_exdesc
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    AUC_GOING_ONCE,
-    AUC_GOING_TWICE,
-    AUC_LAST_CALL,
-    AUC_NORMAL_CANCEL,
-    AUC_NULL_STATE,
-    AUC_OFFERING,
-    AUC_QUIT_CANCEL,
-    AUC_SOLD,
-    AUC_STAT,
-    AUC_WIZ_CANCEL,
-    CON_PLAYING,
     MAX_OBJ_AFFECT,
     PULSE_1SEC,
     PULSE_2SEC,
@@ -57,8 +46,10 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AssemblyType,
+    AuctionState,
     BonusTrait,
     Condition,
+    ConnectionState,
     ContainerFlag,
     ExtraFlag,
     FindFlag,
@@ -1051,16 +1042,17 @@ _AUCTIONEER = (
 )
 
 
-def _auction_message(i: int, bid: int, capitalised: bool = False) -> str:
+def _auction_message(i: AuctionState, bid: int, capitalised: bool = False) -> str:
     """The auctioneer's line i, with the bid where it has {:d}, capitalised if asked."""
-    message = str_format(_AUCTIONEER[i], bid) if "{:d}" in _AUCTIONEER[i] else _AUCTIONEER[i]
+    line = _AUCTIONEER[i.id]
+    message = str_format(line, bid) if "{:d}" in line else line
     return CAP(message) if capitalised else message
 
 
 def _auc_send_to_all(g: GameWorld, messg: str, buyer: bool) -> None:
     """To everyone playing but in the time chamber or the past, as the buyer or the seller says it."""
     for i in g.each_connection():
-        if i.connected != CON_PLAYING:
+        if i.connected != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
         if has_flag(room_of(g, tch.in_room), RoomFlag.HBTC) or has_flag(room_of(g, tch.in_room), RoomFlag.PAST):
@@ -1081,7 +1073,7 @@ def _auction_over(g: GameWorld) -> None:
     auction_set_seller(g, None)
     auction_set_buyer(g, None)
     g.curbid = 0
-    g.aucstat = AUC_NULL_STATE
+    g.aucstat = AuctionState.NULL_STATE
 
 
 def _auction_lost(g: GameWorld) -> None:
@@ -1108,14 +1100,14 @@ def _start_auction(g: GameWorld, ch: Character, obj: Object, bid: int) -> None:
     nn(auction_seller(g)).send(
         CAP(str_format("{} magicly flies away from your hands to be auctioned!\r\n", obj.short_description))
     )
-    _auc_send_to_all(g, _auction_message(AUC_NULL_STATE, g.curbid), False)
-    g.aucstat = AUC_OFFERING
+    _auc_send_to_all(g, _auction_message(AuctionState.NULL_STATE, g.curbid), False)
+    g.aucstat = AuctionState.OFFERING
 
 
 def _auction_sold(g: GameWorld) -> None:
     seller, buyer, obj = nn(auction_seller(g)), nn(auction_buyer(g)), nn(auction_obj(g))
 
-    _auc_send_to_all(g, _auction_message(AUC_SOLD, g.curbid), True)
+    _auc_send_to_all(g, _auction_message(AuctionState.SOLD, g.curbid), True)
     buyer.inventory.add(obj)
     buyer.send(CAP(str_format("{} flies out the sky and into your hands, what a steal!\r\n", obj.short_description)))
     seller.send("Congrats! You have sold {} for @Y{:d}@W zenni!\r\n", obj.short_description, g.curbid)
@@ -1133,7 +1125,7 @@ def _auction_sold(g: GameWorld) -> None:
 
 
 def _auc_stat(g: GameWorld, ch: Character, obj: Object | None) -> None:
-    if g.aucstat == AUC_NULL_STATE:
+    if g.aucstat == AuctionState.NULL_STATE:
         ch.send("Nothing is being auctioned!\r\n")
         return
     if ch is auction_seller(g):
@@ -1144,7 +1136,7 @@ def _auc_stat(g: GameWorld, ch: Character, obj: Object | None) -> None:
         return
     act(
         g,
-        _auction_message(AUC_STAT, g.curbid),
+        _auction_message(AuctionState.STAT, g.curbid),
         True,
         auction_seller(g),
         obj,
@@ -1156,34 +1148,34 @@ def _auc_stat(g: GameWorld, ch: Character, obj: Object | None) -> None:
 
 def check_auction(g: GameWorld) -> None:
     """The auction moved on a step, each auction pulse."""
-    if g.aucstat == AUC_NULL_STATE:
+    if g.aucstat == AuctionState.NULL_STATE:
         return
     if auction_obj(g) is None:
         _auction_lost(g)
         return
-    if g.aucstat in (AUC_OFFERING, AUC_GOING_ONCE, AUC_GOING_TWICE):
+    if g.aucstat in (AuctionState.OFFERING, AuctionState.GOING_ONCE, AuctionState.GOING_TWICE):
         _auc_send_to_all(g, _auction_message(g.aucstat, g.curbid, True), False)
-        g.aucstat += 1
-    elif g.aucstat == AUC_LAST_CALL:
+        g.aucstat = nn(AuctionState.by_id(g.aucstat.id + 1))
+    elif g.aucstat == AuctionState.LAST_CALL:
         if auction_buyer(g) is not None:
             _auction_sold(g)
             return
-        _auc_send_to_all(g, _auction_message(AUC_LAST_CALL, g.curbid, True), False)
+        _auc_send_to_all(g, _auction_message(AuctionState.LAST_CALL, g.curbid, True), False)
         _auction_return(g, nn(auction_seller(g)))
         auction_set_obj(g, None)
         _auction_over(g)
 
 
-def stop_auction(g: GameWorld, type_: int, ch: Character | None) -> None:
+def stop_auction(g: GameWorld, type_: AuctionState, ch: Character | None) -> None:
     """The auction called off, as type says (by the seller, as they quit, or by an immortal, who gets the thing)."""
     if auction_obj(g) is None:
         _auction_lost(g)
         return
-    if type_ not in (AUC_NORMAL_CANCEL, AUC_QUIT_CANCEL, AUC_WIZ_CANCEL):
+    if type_ not in (AuctionState.NORMAL_CANCEL, AuctionState.QUIT_CANCEL, AuctionState.WIZ_CANCEL):
         nn(ch).send("Sorry, that is an unrecognised cancel command, please report.")
         return
     _auc_send_to_all(g, _auction_message(type_, g.curbid), False)
-    _auction_return(g, nn(ch if type_ == AUC_WIZ_CANCEL else auction_seller(g)))
+    _auction_return(g, nn(ch if type_ == AuctionState.WIZ_CANCEL else auction_seller(g)))
     buyer = auction_buyer(g)
     if buyer is not None:
         buyer.gold = buyer.gold + g.curbid
@@ -1209,12 +1201,14 @@ def do_auction(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("[ Auction: <item> | <cancel> ]\r\n")
         return
     if is_abbrev(arg1, "cancel") or is_abbrev(arg1, "stop"):
-        if (ch is not auction_seller(g) and ch.admlevel <= AdminLevel.GREATER_GOD) or g.aucstat == AUC_NULL_STATE:
+        if (
+            ch is not auction_seller(g) and ch.admlevel <= AdminLevel.GREATER_GOD
+        ) or g.aucstat == AuctionState.NULL_STATE:
             ch.send("You're not even selling anything!\r\n")
         elif ch is auction_seller(g):
-            stop_auction(g, AUC_NORMAL_CANCEL, None)
+            stop_auction(g, AuctionState.NORMAL_CANCEL, None)
         else:
-            stop_auction(g, AUC_WIZ_CANCEL, ch)
+            stop_auction(g, AuctionState.WIZ_CANCEL, ch)
         return
     if is_abbrev(arg1, "stats") or is_abbrev(arg1, "identify"):
         _auc_stat(g, ch, auction_obj(g))
@@ -1232,7 +1226,7 @@ def do_auction(g: GameWorld, ch: Character, argument: str) -> None:
     if bid <= 0:
         ch.send("Come on? One zenni at least?\r\n")
         return
-    if g.aucstat != AUC_NULL_STATE:
+    if g.aucstat != AuctionState.NULL_STATE:
         # quirk: tells of the bid asked for, not the one standing
         ch.send(
             "Sorry, but {} is already auctioning {} at @Y{:d}@W zenni!\r\n",
@@ -1408,7 +1402,7 @@ def _place_bid(g: GameWorld, ch: Character, lot: Object, amount: int) -> None:
     mud_log("AUCTION: {} has bid {} on {}", ch.display_name(), lot.short_description, add_commas(amount))
     for d in g.each_connection():
         tch = d.character
-        if d.connected != CON_PLAYING or tch is None or tch.is_npc() or tch.equipment[WearSlot.EYE] is None:
+        if d.connected != ConnectionState.PLAYING or tch is None or tch.is_npc() or tch.equipment[WearSlot.EYE] is None:
             continue
         if tch is ch:
             ch.send(

@@ -8,22 +8,14 @@ from __future__ import annotations
 import sys
 
 from dbat.consts import (
-    BAN_ALL,
-    CON_CLOSE,
-    CON_DISCONNECT,
-    CON_GET_EMAIL,
-    CON_GET_USER,
-    CON_MENU,
-    CON_NEWPASSWD,
-    CON_PASSWORD,
-    CON_UMENU,
     CURRENT_ERA,
     HOST_LENGTH,
-    LOG_CMP,
-    LOG_NRM,
     MAX_CONNECTIONS_PER_IP,
     NUM_RESERVED_DESCS,
     AdminLevel,
+    Ban,
+    ConnectionState,
+    LogLevel,
     PlayerFlag,
     PrefFlag,
     act_to,
@@ -67,7 +59,7 @@ def init_descriptor(g: GameWorld, newd: descriptor_data, sock: object | None) ->
     newd.sock = sock
     newd.login_time = game_now(g)
     newd.has_prompt = True  # prompt is part of greetings
-    newd.connected = CON_GET_USER
+    newd.connected = ConnectionState.GET_USER
     # Numbers run from 1 to 999 and wrap, skipping any still in use.
     while True:
         g.last_desc += 1
@@ -98,7 +90,7 @@ def desc_rewrite_output(d: descriptor_data, text: str) -> None:
     d.out.text = text
 
 
-def desc_set_connected(d: descriptor_data, v: int) -> None:
+def desc_set_connected(d: descriptor_data, v: ConnectionState) -> None:
     d.connected = v
 
 
@@ -182,14 +174,14 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
         write_to_descriptor(desc, "Too many connections from your address. Please close some and try again.\r\n")
         platform.close(desc)
-        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Connection from [{}] refused: already {:d} connections from it", site,
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection from [{}] refused: already {:d} connections from it", site,
                from_same_ip)  # fmt: skip
         return 0
 
     # determine if the site is banned
-    if isbanned(g, site) == BAN_ALL:
+    if isbanned(g, site) == Ban.ALL:
         platform.close(desc)
-        mudlog(g, LOG_CMP, AdminLevel.GOD, True, "Connection attempt denied from [{}]", site)
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection attempt denied from [{}]", site)
         return 0
 
     newd = descriptor_data()
@@ -225,18 +217,18 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
         # Plug memory leak, from Eric Green.
         if not d.character.is_npc() and has_flag(d.character, PlayerFlag.MAILING) and d.str is not None:
             d.str = None  # the letter being written, in d.draft
-        if desc_is_playing(d) or d.connected == CON_DISCONNECT:
+        if desc_is_playing(d) or d.connected == ConnectionState.DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character
             # We are guaranteed to have a person.
             act(g, "$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
             save_char(g, link_challenged)
-            mudlog(g, LOG_NRM, max(AdminLevel.IMMORTAL, link_challenged.invis_level), True, "Closing link to: {}.",
+            mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, link_challenged.invis_level), True, "Closing link to: {}.",
                    link_challenged.display_name())  # fmt: skip
         else:
             d.character.free()
             d.character = None  # (free_char() can't clear it: ->desc was cut above)
     else:
-        mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "Losing descriptor without char.")
+        mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "Losing descriptor without char.")
 
     # JE 2/22/95 -- part of my unending quest to make switch stable
     if d.original is not None and d.original.desc is not None:
@@ -255,7 +247,7 @@ def _leave_olc(g: GameWorld, d: descriptor_data) -> None:
     leave_olc(g, d)
 
 
-def _time_out_idle(g: GameWorld, states: tuple[int, ...], warning: str) -> None:
+def _time_out_idle(g: GameWorld, states: tuple[ConnectionState, ...], warning: str) -> None:
     """Connections idle in one of states: the first time they're found, they're given a tic's grace (and warning, if
     there is one); the next, they're closed."""
     for d in g.each_connection():
@@ -267,13 +259,13 @@ def _time_out_idle(g: GameWorld, states: tuple[int, ...], warning: str) -> None:
                 write_to_output(g, d, warning)
             continue
         write_to_output(g, d, "\r\nTimed out... goodbye.\r\n")
-        d.connected = CON_CLOSE
+        d.connected = ConnectionState.CLOSE
 
 
 def check_idle_passwords(g: GameWorld) -> None:
-    _time_out_idle(g, (CON_PASSWORD, CON_GET_EMAIL, CON_NEWPASSWD), "")
+    _time_out_idle(g, (ConnectionState.PASSWORD, ConnectionState.GET_EMAIL, ConnectionState.NEW_PASSWORD), "")
 
 
 def check_idle_menu(g: GameWorld) -> None:
-    _time_out_idle(g, (CON_MENU, CON_GET_USER, CON_UMENU),
+    _time_out_idle(g, (ConnectionState.MENU, ConnectionState.GET_USER, ConnectionState.UMENU),
                    "\r\nYou are about to be disconnected due to inactivity in 60 seconds.\r\n")  # fmt: skip

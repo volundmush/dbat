@@ -8,15 +8,12 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
-    CON_CLOSE,
-    CON_DISCONNECT,
-    CON_PLAYING,
-    LOG_BRF,
-    LOG_NRM,
     AdminFlag,
     AdminLevel,
     AffFlag,
+    ConnectionState,
     FindFlag,
+    LogLevel,
     PlayerFlag,
     Position,
     RoomFlag,
@@ -302,7 +299,7 @@ class CmdTransfer(Command):
                 return
             for i in g.each_connection():
                 if (
-                    i.connected == CON_PLAYING
+                    i.connected == ConnectionState.PLAYING
                     and i.character is not None
                     and i.character is not ch
                     and i.character.admlevel < ch.admlevel
@@ -474,7 +471,7 @@ class CmdReturn(Command):
         usurper = d.original.desc
         if usurper is not None:
             usurper.character = None
-            usurper.connected = CON_DISCONNECT
+            usurper.connected = ConnectionState.DISCONNECT
         d.character = d.original
         d.original = None
         d.character.desc = d
@@ -596,7 +593,7 @@ class CmdPurge(Command):
                 )
                 mudlog(
                     g,
-                    LOG_BRF,
+                    LogLevel.BRIEF,
                     max(AdminLevel.GOD, ch.invis_level),
                     True,
                     "(GC) {} has purged {}.",
@@ -609,7 +606,7 @@ class CmdPurge(Command):
                 )
                 d = vict.desc
                 if d is not None:
-                    d.connected = CON_CLOSE
+                    d.connected = ConnectionState.CLOSE
                     d.character = None
                     vict.desc = None
             vict.extract()
@@ -649,7 +646,14 @@ class CmdForce(Command):
             ch.send(g.config_info.play.OK)
             act(g, forced, True, ch, None, vict, act_target(act_to.vict))
             mudlog(
-                g, LOG_NRM, log_level, True, "(GC) {} forced {} to {}", ch.display_name(), vict.display_name(), to_force
+                g,
+                LogLevel.NORMAL,
+                log_level,
+                True,
+                "(GC) {} forced {} to {}",
+                ch.display_name(),
+                vict.display_name(),
+                to_force,
             )
             vict.execute_command(to_force)
             return
@@ -658,7 +662,7 @@ class CmdForce(Command):
         if str_eq_nocase("room", arg):
             mudlog(
                 g,
-                LOG_NRM,
+                LogLevel.NORMAL,
                 log_level,
                 True,
                 "(GC) {} forced room {:d} to {}",
@@ -672,10 +676,14 @@ class CmdForce(Command):
                 act(g, forced, True, ch, None, tch, act_target(act_to.vict))
                 tch.execute_command(to_force)
             return
-        mudlog(g, LOG_NRM, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
+        mudlog(g, LogLevel.NORMAL, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
         for i in g.each_connection():
             vict = i.character
-            if i.connected != CON_PLAYING or vict is None or (not vict.is_npc() and vict.admlevel >= ch.admlevel):
+            if (
+                i.connected != ConnectionState.PLAYING
+                or vict is None
+                or (not vict.is_npc() and vict.admlevel >= ch.admlevel)
+            ):
                 continue
             act(g, forced, True, ch, None, vict, act_target(act_to.vict))
             vict.execute_command(to_force)
@@ -701,7 +709,7 @@ class CmdZreset(Command):
             ch.send("Reset world.\r\n")
             mudlog(
                 g,
-                LOG_NRM,
+                LogLevel.NORMAL,
                 max(AdminLevel.GREATER_GOD, ch.invis_level),
                 True,
                 "(GC) {} reset all MUD zones.",
@@ -718,7 +726,7 @@ class CmdZreset(Command):
         ch.send("Reset zone #{:d}: {}.\r\n", zone.number, zone.name)
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             max(AdminLevel.GREATER_GOD, ch.invis_level),
             True,
             "(GC) {} reset zone {:d} ({})",
@@ -796,7 +804,7 @@ class CmdZpurge(Command):
         ch.send("All mobiles and objects in zone {:d} purged.\r\n", raw_or_none(zone))
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             max(AdminLevel.GOD, ch.invis_level),
             True,
             "(GC) {} has purged zone {:d}.",

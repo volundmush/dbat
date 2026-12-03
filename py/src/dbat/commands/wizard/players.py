@@ -15,22 +15,20 @@ from dbat.commands.base import Command, Name
 from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     AEDIT_PERMISSION,
-    CON_CLOSE,
-    CON_PLAYING,
     HEDIT_PERMISSION,
     INTRO_FILE,
-    LOG_BRF,
-    LOG_NRM,
     SECS_PER_MUD_YEAR,
     AdminLevel,
     AffFlag,
     AuraColor,
     Condition,
+    ConnectionState,
     EyeColor,
     FindFlag,
     HairColor,
     HairLength,
     HairStyle,
+    LogLevel,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -257,7 +255,7 @@ class CmdReward(Command):
         vict: Character | None = None  # the last of the user's characters playing
         for k in g.each_connection():
             if (
-                k.connected == CON_PLAYING
+                k.connected == ConnectionState.PLAYING
                 and k.character is not None
                 and not k.character.is_npc()
                 and str_eq_nocase(k.acct.user, arg)
@@ -394,8 +392,8 @@ class CmdLockout(Command):
         Crash_rentsave(g, vict, 0)
         vict.extract()
         _lock_write(g, ch, vict.display_name())
-        if d is not None and d.connected != CON_PLAYING:
-            d.connected = CON_CLOSE
+        if d is not None and d.connected != ConnectionState.PLAYING:
+            d.connected = ConnectionState.CLOSE
             d.character = None
             vict.desc = None
 
@@ -616,7 +614,7 @@ class CmdNotitle(WizUtil):
         result = toggle_flag(vict, PlayerFlag.NOTITLE)
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             _wiz_log_level(g, ch),
             True,
             "(GC) Notitle {} for {} by {}.",
@@ -637,7 +635,7 @@ class CmdMute(WizUtil):
         result = toggle_flag(vict, PlayerFlag.NOSHOUT)
         mudlog(
             g,
-            LOG_BRF,
+            LogLevel.BRIEF,
             _wiz_log_level(g, ch),
             True,
             "(GC) Squelch {} for {} by {}.",
@@ -679,7 +677,15 @@ class CmdFreeze(WizUtil):
         vict.send("A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n")
         ch.send("Frozen.\r\n")
         act(g, "A sudden cold wind conjured from nowhere freezes $n!", False, vict, None, None, act_target(act_to.room))
-        mudlog(g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} frozen by {}.", vict.display_name(), ch.display_name())
+        mudlog(
+            g,
+            LogLevel.BRIEF,
+            _wiz_log_level(g, ch),
+            True,
+            "(GC) {} frozen by {}.",
+            vict.display_name(),
+            ch.display_name(),
+        )
         return True
 
 
@@ -701,7 +707,13 @@ class CmdThaw(WizUtil):
             )
             return False
         mudlog(
-            g, LOG_BRF, _wiz_log_level(g, ch), True, "(GC) {} un-frozen by {}.", vict.display_name(), ch.display_name()
+            g,
+            LogLevel.BRIEF,
+            _wiz_log_level(g, ch),
+            True,
+            "(GC) {} un-frozen by {}.",
+            vict.display_name(),
+            ch.display_name(),
         )
         set_flag(vict, PlayerFlag.FROZEN, False)
         vict.send("A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
@@ -756,7 +768,7 @@ class _setting:
         g, ch, vict = self.g, self.ch, self.vict
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             max(AdminLevel.GOD, ch.invis_level),
             True,
             "SET: {} has set {} for {}.",

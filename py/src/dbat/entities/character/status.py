@@ -6,9 +6,8 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.consts import AdminLevel, BonusTrait, Condition, Position
+from dbat.consts import AdminLevel, BonusTrait, Condition, LogLevel, Position
 lazy from dbat.consts import (
-    LOG_BRF,
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
     SHADOW_DRAGON3_VNUM,
@@ -112,7 +111,7 @@ class Status:
         if self.admlevel == value:
             return
         if self.admlevel < value:  # Promotion
-            mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} promoted from {} to {}",
+            mudlog(g, LogLevel.BRIEF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} promoted from {} to {}",
                    self.display_name(), self.admlevel.label, value.label)  # fmt: skip
             while self.admlevel < value:
                 self.admlevel = AdminLevel(self.admlevel + 1)
@@ -128,7 +127,7 @@ class Status:
                 set_flag(self, PrefFlag.HOLYLIGHT, True)
             return
         # Demotion
-        mudlog(g, LOG_BRF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} demoted from {} to {}",
+        mudlog(g, LogLevel.BRIEF, max(AdminLevel.IMMORTAL, self.invis_level), True, "{} demoted from {} to {}",
                self.display_name(), self.admlevel.label, value.label)  # fmt: skip
         while self.admlevel > value:
             for f in DEFAULT_ADMIN_FLAGS[self.admlevel]:

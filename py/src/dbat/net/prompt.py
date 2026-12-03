@@ -5,12 +5,11 @@
 from __future__ import annotations
 
 from dbat.consts import (
-    CON_EXDESC,
-    CON_PLAYING,
     MAX_PROMPT_LENGTH,
     AdminLevel,
     AffFlag,
     Condition,
+    ConnectionState,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -35,7 +34,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
     ch = d.character
     if d.str is not None:
         ch = nn(ch)
-        if d.connected == CON_EXDESC:
+        if d.connected == ConnectionState.EXDESC:
             prompt = "Enter Description(/h for editor help)> "
         elif has_flag(ch, PlayerFlag.WRITING) and not has_flag(ch, PlayerFlag.MAILING):
             prompt = "Enter Message(/h for editor help)> "
@@ -43,7 +42,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             prompt = "Enter Mail Message(/h for editor help)> "
         else:
             prompt = "Enter Message> "
-    elif d.connected == CON_PLAYING and not nn(ch).is_npc():
+    elif d.connected == ConnectionState.PLAYING and not nn(ch).is_npc():
         ch = nn(ch)
         if ch.invis_level:
             prompt += str_format("i{:d} ", ch.invis_level)
@@ -396,7 +395,7 @@ def make_prompt(g: GameWorld, d: descriptor_data) -> str:
             prompt += "\n"
         if len(prompt) < 5:
             prompt += ">\n"
-    elif d.connected == CON_PLAYING and nn(ch).is_npc():
+    elif d.connected == ConnectionState.PLAYING and nn(ch).is_npc():
         name = nn(ch).display_name()
         prompt = str_format("{}>\n", CAP(name))
     if len(prompt) >= MAX_PROMPT_LENGTH:

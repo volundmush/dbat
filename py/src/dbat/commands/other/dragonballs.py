@@ -11,8 +11,6 @@ from dataclasses import dataclass, field
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
-    CON_PLAYING,
-    LOG_NRM,
     PULSE_4SEC,
     SHADOW_DRAGON1_VNUM,
     SHADOW_DRAGON2_VNUM,
@@ -23,7 +21,9 @@ from dbat.consts import (
     SHADOW_DRAGON7_VNUM,
     AdminLevel,
     AffFlag,
+    ConnectionState,
     ExtraFlag,
+    LogLevel,
     PlayerFlag,
     Position,
     RoomFlag,
@@ -355,7 +355,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
         g.SELFISHMETER += 1
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
             "Shenron: {} has made {} on {}.",
@@ -425,7 +425,7 @@ def _revive(w: _wisher) -> bool:
         g.SELFISHMETER -= 2
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
             "Shenron: {} has made a revive wish on {}.",
@@ -474,7 +474,7 @@ def _revive(w: _wisher) -> bool:
     if count == 2:
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
             "Shenron: {} has made a revive wish on {}.",
@@ -484,7 +484,7 @@ def _revive(w: _wisher) -> bool:
     else:
         mudlog(
             g,
-            LOG_NRM,
+            LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
             "Shenron: {} has made a revive wish on {} and {}.",
@@ -514,7 +514,7 @@ def _immortality(w: _wisher) -> bool:
     g.SELFISHMETER += 4
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         AdminLevel.GOD,
         True,
         "Shenron: {} has made a immortal wish on {}.",
@@ -550,7 +550,7 @@ def _mortality(w: _wisher) -> bool:
     g.SELFISHMETER += 4
     mudlog(
         g,
-        LOG_NRM,
+        LogLevel.NORMAL,
         AdminLevel.GOD,
         True,
         "Shenron: {} has made a mortal wish on {}.",
@@ -576,7 +576,7 @@ def _senzus(w: _wisher) -> bool:
         ),
     )
     g.SELFISHMETER += 1
-    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Shenron: {} has made a senzu wish.", w.ch.display_name())
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Shenron: {} has made a senzu wish.", w.ch.display_name())
     return True
 
 
@@ -589,7 +589,7 @@ def _roleplay(w: _wisher) -> bool:
             "@wShenron says, '@CYour wish has been granted, {}!{}@w'@n\r\n", w.first().display_name(), _second_wish(g)
         ),
     )
-    mudlog(g, LOG_NRM, AdminLevel.GOD, True, "Shenron: {} has made a roleplay wish.", w.ch.display_name())
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Shenron: {} has made a roleplay wish.", w.ch.display_name())
     w.ch.wait = PULSE_4SEC
     return True
 
@@ -693,7 +693,7 @@ def shenron_hears(g: GameWorld, ch: Character, text: str) -> bool:
 
     w = _wisher(g, ch)
     for d in g.each_connection():
-        if d.connected != CON_PLAYING or d.character is None or d.character.display_name() not in text:
+        if d.connected != ConnectionState.PLAYING or d.character is None or d.character.display_name() not in text:
             continue
         if None in w.named:
             w.named[w.named.index(None)] = d.character

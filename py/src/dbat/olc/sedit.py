@@ -8,49 +8,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.consts import (
-    CON_SEDIT,
-    CONTEXT_SEDIT_BUY,
-    CONTEXT_SEDIT_BUY_PROFIT,
-    CONTEXT_SEDIT_CLOSE1,
-    CONTEXT_SEDIT_CLOSE2,
-    CONTEXT_SEDIT_CONFIRM_SAVESTRING,
-    CONTEXT_SEDIT_DELETE_PRODUCT,
-    CONTEXT_SEDIT_DELETE_ROOM,
-    CONTEXT_SEDIT_DELETE_TYPE,
-    CONTEXT_SEDIT_KEEPER,
-    CONTEXT_SEDIT_MAIN_MENU,
-    CONTEXT_SEDIT_NAMELIST,
-    CONTEXT_SEDIT_NAMELIST_MENU,
-    CONTEXT_SEDIT_NEW_PRODUCT,
-    CONTEXT_SEDIT_NEW_ROOM,
-    CONTEXT_SEDIT_NOBUY,
-    CONTEXT_SEDIT_NOCASH1,
-    CONTEXT_SEDIT_NOCASH2,
-    CONTEXT_SEDIT_NOITEM1,
-    CONTEXT_SEDIT_NOITEM2,
-    CONTEXT_SEDIT_NOTRADE,
-    CONTEXT_SEDIT_OPEN1,
-    CONTEXT_SEDIT_OPEN2,
-    CONTEXT_SEDIT_PRODUCTS_MENU,
-    CONTEXT_SEDIT_ROOMS_MENU,
-    CONTEXT_SEDIT_SELL,
-    CONTEXT_SEDIT_SELL_PROFIT,
-    CONTEXT_SEDIT_SHOP_FLAGS,
-    CONTEXT_SEDIT_TYPE_MENU,
-    LOG_BRF,
-    LOG_CMP,
     NUM_SHOP_FLAGS,
     NUM_TRADERS,
-    SHOP_MSG_BUY,
-    SHOP_MSG_NOBUY,
-    SHOP_MSG_NOCASH1,
-    SHOP_MSG_NOCASH2,
-    SHOP_MSG_NOITEM1,
-    SHOP_MSG_NOITEM2,
-    SHOP_MSG_SELL,
     AdminLevel,
+    ConnectionState,
+    ContextHelp,
     ItemType,
+    LogLevel,
     ShopFlag,
+    ShopMessage,
     TradeFlag,
     shop_default_msgs,
 )
@@ -93,35 +59,35 @@ class _field:
 
     key: str
     asks: int
-    context: int
+    context: ContextHelp
     where: str  # the shop's field
     kind: str  # "int" (an hour), "float" (a rate), or "str" (a message)
     allow_int: bool = False  # a message that may give the price (%d)
 
 
 _FIELDS = (
-    _field("1", _OPEN1, CONTEXT_SEDIT_OPEN1, "open1", "int"),
-    _field("2", _CLOSE1, CONTEXT_SEDIT_CLOSE1, "close1", "int"),
-    _field("3", _OPEN2, CONTEXT_SEDIT_OPEN2, "open2", "int"),
-    _field("4", _CLOSE2, CONTEXT_SEDIT_CLOSE2, "close2", "int"),
-    _field("5", _BUY_PROFIT, CONTEXT_SEDIT_BUY_PROFIT, "profit_buy", "float"),
-    _field("6", _SELL_PROFIT, CONTEXT_SEDIT_SELL_PROFIT, "profit_sell", "float"),
-    _field("7", _NO_ITEM1, CONTEXT_SEDIT_NOITEM1, "no_such_item1", "str"),
-    _field("8", _NO_ITEM2, CONTEXT_SEDIT_NOITEM2, "no_such_item2", "str"),
-    _field("9", _NO_CASH1, CONTEXT_SEDIT_NOCASH1, "missing_cash1", "str"),
-    _field("a", _NO_CASH2, CONTEXT_SEDIT_NOCASH2, "missing_cash2", "str"),
-    _field("b", _NO_BUY, CONTEXT_SEDIT_NOBUY, "do_not_buy", "str"),
-    _field("c", _BUY, CONTEXT_SEDIT_BUY, "message_buy", "str", True),
-    _field("d", _SELL, CONTEXT_SEDIT_SELL, "message_sell", "str", True),
+    _field("1", _OPEN1, ContextHelp.SEDIT_OPEN1, "open1", "int"),
+    _field("2", _CLOSE1, ContextHelp.SEDIT_CLOSE1, "close1", "int"),
+    _field("3", _OPEN2, ContextHelp.SEDIT_OPEN2, "open2", "int"),
+    _field("4", _CLOSE2, ContextHelp.SEDIT_CLOSE2, "close2", "int"),
+    _field("5", _BUY_PROFIT, ContextHelp.SEDIT_BUY_PROFIT, "profit_buy", "float"),
+    _field("6", _SELL_PROFIT, ContextHelp.SEDIT_SELL_PROFIT, "profit_sell", "float"),
+    _field("7", _NO_ITEM1, ContextHelp.SEDIT_NOITEM1, "no_such_item1", "str"),
+    _field("8", _NO_ITEM2, ContextHelp.SEDIT_NOITEM2, "no_such_item2", "str"),
+    _field("9", _NO_CASH1, ContextHelp.SEDIT_NOCASH1, "missing_cash1", "str"),
+    _field("a", _NO_CASH2, ContextHelp.SEDIT_NOCASH2, "missing_cash2", "str"),
+    _field("b", _NO_BUY, ContextHelp.SEDIT_NOBUY, "do_not_buy", "str"),
+    _field("c", _BUY, ContextHelp.SEDIT_BUY, "message_buy", "str", True),
+    _field("d", _SELL, ContextHelp.SEDIT_SELL, "message_sell", "str", True),
 )
 
 # The context help of the modes that aren't fields
 _CONTEXTS = {
-    _MAIN_MENU: CONTEXT_SEDIT_MAIN_MENU, _CONFIRM_SAVE: CONTEXT_SEDIT_CONFIRM_SAVESTRING, _PRODUCTS_MENU: CONTEXT_SEDIT_PRODUCTS_MENU,
-    _ROOMS_MENU: CONTEXT_SEDIT_ROOMS_MENU, _NAMELIST_MENU: CONTEXT_SEDIT_NAMELIST_MENU, _NAMELIST: CONTEXT_SEDIT_NAMELIST,
-    _KEEPER: CONTEXT_SEDIT_KEEPER, _TYPE_MENU: CONTEXT_SEDIT_TYPE_MENU, _DELETE_TYPE: CONTEXT_SEDIT_DELETE_TYPE,
-    _DELETE_PRODUCT: CONTEXT_SEDIT_DELETE_PRODUCT, _NEW_PRODUCT: CONTEXT_SEDIT_NEW_PRODUCT, _DELETE_ROOM: CONTEXT_SEDIT_DELETE_ROOM,
-    _NEW_ROOM: CONTEXT_SEDIT_NEW_ROOM, _SHOP_FLAGS: CONTEXT_SEDIT_SHOP_FLAGS, _NO_TRADE: CONTEXT_SEDIT_NOTRADE,
+    _MAIN_MENU: ContextHelp.SEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.SEDIT_CONFIRM_SAVESTRING, _PRODUCTS_MENU: ContextHelp.SEDIT_PRODUCTS_MENU,
+    _ROOMS_MENU: ContextHelp.SEDIT_ROOMS_MENU, _NAMELIST_MENU: ContextHelp.SEDIT_NAMELIST_MENU, _NAMELIST: ContextHelp.SEDIT_NAMELIST,
+    _KEEPER: ContextHelp.SEDIT_KEEPER, _TYPE_MENU: ContextHelp.SEDIT_TYPE_MENU, _DELETE_TYPE: ContextHelp.SEDIT_DELETE_TYPE,
+    _DELETE_PRODUCT: ContextHelp.SEDIT_DELETE_PRODUCT, _NEW_PRODUCT: ContextHelp.SEDIT_NEW_PRODUCT, _DELETE_ROOM: ContextHelp.SEDIT_DELETE_ROOM,
+    _NEW_ROOM: ContextHelp.SEDIT_NEW_ROOM, _SHOP_FLAGS: ContextHelp.SEDIT_SHOP_FLAGS, _NO_TRADE: ContextHelp.SEDIT_NOTRADE,
 }  # fmt: skip
 
 
@@ -159,13 +125,13 @@ class shop_editor(olc_session):
         shop.close1 = 28
         shop.profit_buy = 1.0
         shop.profit_sell = 1.0
-        shop.no_such_item1 = shop_default_msgs[SHOP_MSG_NOITEM1]
-        shop.no_such_item2 = shop_default_msgs[SHOP_MSG_NOITEM2]
-        shop.missing_cash1 = shop_default_msgs[SHOP_MSG_NOCASH1]
-        shop.missing_cash2 = shop_default_msgs[SHOP_MSG_NOCASH2]
-        shop.do_not_buy = shop_default_msgs[SHOP_MSG_NOBUY]
-        shop.message_buy = shop_default_msgs[SHOP_MSG_BUY]
-        shop.message_sell = shop_default_msgs[SHOP_MSG_SELL]
+        shop.no_such_item1 = shop_default_msgs[ShopMessage.NOITEM1.id]
+        shop.no_such_item2 = shop_default_msgs[ShopMessage.NOITEM2.id]
+        shop.missing_cash1 = shop_default_msgs[ShopMessage.NOCASH1.id]
+        shop.missing_cash2 = shop_default_msgs[ShopMessage.NOCASH2.id]
+        shop.do_not_buy = shop_default_msgs[ShopMessage.NOBUY.id]
+        shop.message_buy = shop_default_msgs[ShopMessage.BUY.id]
+        shop.message_sell = shop_default_msgs[ShopMessage.SELL.id]
         shop.with_who = shop.with_who.with_flag(TradeFlag.NOBROKEN, True)
 
     def done(self, g: GameWorld, d: descriptor_data) -> None:
@@ -329,7 +295,7 @@ class shop_editor(olc_session):
             add_shop(g, self.shop)
             mudlog(
                 g,
-                LOG_CMP,
+                LogLevel.COMPLETE,
                 max(AdminLevel.BUILDER, ch.invis_level),
                 True,
                 "OLC: {} edits shop {:d}",
@@ -471,7 +437,7 @@ class shop_editor(olc_session):
                 self.set(g, d, f, line)
         self.done(g, d)
 
-    def help_context(self, d: descriptor_data) -> int | None:
+    def help_context(self, d: descriptor_data) -> ContextHelp | None:
         f = _field_asked(self.asking)
         if f is not None:
             return f.context
@@ -488,6 +454,6 @@ def start_shop_editor(g: GameWorld, d: descriptor_data, editor: shop_editor, num
     else:
         editor.edit_new()
     editor.menu(g, d)
-    begin_editing(g, d, CON_SEDIT)
-    mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
+    begin_editing(g, d, ConnectionState.SEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

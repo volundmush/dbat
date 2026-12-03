@@ -9,12 +9,11 @@ import copy
 from dbat.commands.socials import create_command_list
 from dbat.consts import (
     AEDIT_PERMISSION,
-    CON_AEDIT,
-    LOG_BRF,
-    LOG_CMP,
-    SL_ACT,
     AdminLevel,
+    ConnectionState,
+    LogLevel,
     Position,
+    SaveKind,
 )
 from dbat.db.text.socials import save_socials
 from dbat.net.output import write_to_output
@@ -91,7 +90,7 @@ def find_named_command(g: GameWorld, txt: str) -> str | None:
 
 def _save_to_disk(g: GameWorld) -> None:
     if save_socials(g):  # otherwise still listed as unsaved
-        remove_from_save_list(g, AEDIT_PERMISSION, SL_ACT)
+        remove_from_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
 
 
 class social_editor(olc_session):
@@ -107,7 +106,7 @@ class social_editor(olc_session):
 
     def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
         ch = nn(d.character)
-        mudlog(g, LOG_BRF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
                raw_or_none(ch.olc_zone))  # fmt: skip
 
     def menu(self, g: GameWorld, d: descriptor_data) -> None:
@@ -162,7 +161,7 @@ class social_editor(olc_session):
             g.soc_mess_list[self.index] = self.action
         self.action = social_messg()  # the table's now
         create_command_list(g)
-        add_to_save_list(g, AEDIT_PERMISSION, SL_ACT)
+        add_to_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
         _save_to_disk(g)  # autosave by Rumble
 
     def ask_position(self, g: GameWorld, d: descriptor_data, whose: str, following: int) -> None:
@@ -184,7 +183,15 @@ class social_editor(olc_session):
             if answer in ("y", "Y"):
                 command = action.command
                 self.save(g)
-                mudlog(g, LOG_CMP, AdminLevel.IMPLEMENTOR, True, "OLC: {} edits action {}", ch.display_name(), command)
+                mudlog(
+                    g,
+                    LogLevel.COMPLETE,
+                    AdminLevel.IMPLEMENTOR,
+                    True,
+                    "OLC: {} edits action {}",
+                    ch.display_name(),
+                    command,
+                )
                 leave_olc(g, d)
                 write_to_output(g, d, "Action saved to disk.\r\n")
             elif answer in ("n", "N"):
@@ -302,5 +309,5 @@ def start_social_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
             leave_olc(g, d)
             return
     editor.ask(g, d)
-    begin_editing(g, d, CON_AEDIT)
-    mudlog(g, LOG_CMP, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", ch.display_name())
+    begin_editing(g, d, ConnectionState.AEDIT)
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", ch.display_name())

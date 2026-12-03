@@ -7,7 +7,7 @@ dg_olc.c's dg_script_menu() and dg_script_edit_parse(), by Chris Jacobson, Mark 
 
 from __future__ import annotations
 
-from dbat.consts import CONTEXT_SCRIPT_DEL_TRIGGER, CONTEXT_SCRIPT_MAIN_MENU, CONTEXT_SCRIPT_NEW_TRIGGER
+from dbat.consts import ContextHelp, ScriptType
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.structs import GameWorld, descriptor_data, trig_vnum
@@ -49,8 +49,8 @@ def _position_and_vnum(line: str) -> tuple[int, trig_vnum]:
 
 
 class script_editor:
-    def __init__(self, attach_type: int) -> None:
-        self.attach_type = attach_type  # MOB_TRIGGER, OBJ_TRIGGER or WLD_TRIGGER: what the triggers should be for
+    def __init__(self, attach_type: ScriptType) -> None:
+        self.attach_type = attach_type  # what the triggers should be for
         self.triggers: list[trig_vnum] = []  # the list being edited
         self.asking = _MAIN_MENU
 
@@ -103,6 +103,8 @@ class script_editor:
         self.menu(g, d)
         return True
 
-    def help_context(self) -> int:
-        """The context help for what is being asked (a CONTEXT_* number)."""
-        return (CONTEXT_SCRIPT_MAIN_MENU, CONTEXT_SCRIPT_NEW_TRIGGER, CONTEXT_SCRIPT_DEL_TRIGGER)[self.asking]
+    def help_context(self) -> ContextHelp:
+        """The context help for what is being asked ."""
+        return (ContextHelp.SCRIPT_MAIN_MENU, ContextHelp.SCRIPT_NEW_TRIGGER, ContextHelp.SCRIPT_DEL_TRIGGER)[
+            self.asking
+        ]

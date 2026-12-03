@@ -26,8 +26,10 @@ from dbat.consts import (
     AffFlag,
     Apply,
     AssemblyType,
+    Ban,
     Condition,
     ContainerFlag,
+    CreationMethod,
     Direction,
     ExitFlag,
     ExtraFlag,
@@ -1033,29 +1035,25 @@ def deleted_in_slot(g: GameWorld) -> None:
 
 def points_method_2(g: GameWorld) -> None:
     """Base stats set by points (creation methods 2 and 3), with rerolling or not."""
-    from dbat.consts import CEDIT_CREATION_METHOD_2
 
-    g.config_info.creation.method = CEDIT_CREATION_METHOD_2
+    g.config_info.creation.method = CreationMethod.METHOD_2
     g.config_info.play.reroll_player = True
 
 
 def points_method_2_no_reroll(g: GameWorld) -> None:
-    from dbat.consts import CEDIT_CREATION_METHOD_2
 
-    g.config_info.creation.method = CEDIT_CREATION_METHOD_2
+    g.config_info.creation.method = CreationMethod.METHOD_2
     g.config_info.play.reroll_player = False
 
 
 def points_method_3(g: GameWorld) -> None:
-    from dbat.consts import CEDIT_CREATION_METHOD_3
 
-    g.config_info.creation.method = CEDIT_CREATION_METHOD_3
+    g.config_info.creation.method = CreationMethod.METHOD_3
 
 
 def reroll_method_1(g: GameWorld) -> None:
-    from dbat.consts import CEDIT_CREATION_METHOD_1
 
-    g.config_info.creation.method = CEDIT_CREATION_METHOD_1
+    g.config_info.creation.method = CreationMethod.METHOD_1
     g.config_info.play.reroll_player = True
 
 
@@ -1066,10 +1064,9 @@ def one_player_game(g: GameWorld) -> None:
 
 def banned_address(g: GameWorld) -> None:
     """For the network journeys: a game that bans the clients' address."""
-    from dbat.consts import BAN_ALL
     from dbat.structs import ban_list_element
 
-    ban = ban_list_element(site="127.0.0.1", type=BAN_ALL)
+    ban = ban_list_element(site="127.0.0.1", type=Ban.ALL)
     ban.next = g.ban_list
     g.ban_list = ban
 
