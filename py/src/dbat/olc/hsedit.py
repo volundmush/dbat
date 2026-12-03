@@ -54,12 +54,12 @@ _FLAGS, _BUILD_DATE, _PAYMENT, _TYPE, _CONFIRM_DELETE, _NO_VNUM = 12, 13, 14, 15
 
 def _list_guests(g: GameWorld, house: house_control_rec) -> str:
     """The guests' names, as the main menu lists them"""
-    if house.num_of_guests == 0:
+    if not house.guests:
         return "NONE"
     names = ""
     printed = 0
-    for j in range(house.num_of_guests):
-        name = get_name_by_id(g, house.guests[j])
+    for guest in house.guests:
+        name = get_name_by_id(g, guest)
         if name is None:  # Avoid <UNDEF>. -gg 6/21/98
             continue
         printed += 1
@@ -146,7 +146,7 @@ class house_editor(olc_session):
     def guest_menu(self, g: GameWorld, d: descriptor_data) -> None:
         text = ""
         for i in range(MAX_GUESTS):
-            guest = self.house.guests[i]
+            guest = self.house.guests[i] if i < len(self.house.guests) else 0
             text += str_format("{}@g{:d}@D)@c {} @D(@gID: @c{:d}@D)@n\r\n", " " if i < 9 else "", i + 1, player_name_or(g, guest, "@D(@yNOT SET@D)@n"),
                                0 if guest < 1 else guest)  # fmt: skip
         text += "\r\n@gA@D)@g Add a guest\r\n@gD@D)@g Delete a guest\r\n@gC@D)@g Clear guest list\r\n@gQ@D)@g Back to main menu\r\n@gEnter selection @D(@gA@D/@gD@D/@gC@D/@gQ@D)@n: "
@@ -171,13 +171,11 @@ class house_editor(olc_session):
         house = self.house
         existing = find_house(g, self.number)
         if existing is not None:
-            assign(g.house_control[existing], house)
+            assign(existing, house)
         else:
-            added = g.num_of_houses
-            g.num_of_houses += 1
-            if added < MAX_HOUSES:
-                assign(g.house_control[added], house)
-                g.house_control[added].vnum = self.number
+            if len(g.houses) < MAX_HOUSES:
+                g.houses.append(copy.deepcopy(house))
+                g.houses[-1].vnum = self.number
             else:
                 nn(d.character).send("MAX House limit reached - Unable to save this house!")
                 mudlog(
@@ -204,18 +202,15 @@ class house_editor(olc_session):
             )
             leave_olc(g, d)
             return
-        i = found
-        room = g.house_control[i].vnum
+        room = found.vnum
         if room_of(g, room) is None:
             mud_log("SYSERR: House {:d} had invalid vnum {:d}!", raw_or_none(self.house.vnum), raw_or_none(room))
         else:
             # quirk: clears room_flag.bfs_mark, meant room_flag.house and room_flag.house_crash: their numbers or-ed as
             # bits, 11 | 12 is 15
             set_flag(room_of(g, room), RoomFlag.BFS_MARK, False)
-        House_delete_file(g.house_control[i].vnum)
-        for k in range(i, g.num_of_houses - 1):
-            assign(g.house_control[k], g.house_control[k + 1])
-        g.num_of_houses -= 1
+        House_delete_file(found.vnum)
+        g.houses.remove(found)
         nn(d.character).send("House deleted.\r\n")
         House_save_control(g)
         leave_olc(g, d)
@@ -228,13 +223,13 @@ class house_editor(olc_session):
         a = self.asking
         if a == _GUEST_MENU:
             if answer in ("a", "A"):
-                if house.num_of_guests > MAX_GUESTS - 1:
+                if len(house.guests) >= MAX_GUESTS:
                     ch.send("Guest List Full! - delete some before adding more\r\nEnter selection (A/D/C/Q) : ")
                 else:
                     ch.send("Name of guest to add: ")
                     self.asking = _GUEST_ADD
             elif answer in ("d", "D"):
-                if house.num_of_guests < 1:
+                if not house.guests:
                     ch.send(
                         "Guest List Empty! - add a guest before trying to delete one\r\nEnter selection (A/D/C/Q) : "
                     )
@@ -252,27 +247,20 @@ class house_editor(olc_session):
             return True
         if a in (_GUEST_ADD, _GUEST_DELETE):
             guest_id = get_id_by_name(g, line)
-            n = house.num_of_guests
-            at = next((k for k in range(n) if house.guests[k] == guest_id), None)
+            listed = guest_id in house.guests
             if guest_id < 0:
                 ch.send("No such player.\r\n")
             elif guest_id == ch.idnum:
                 ch.send("House owner should not be in the guest list!\r\n")
-            elif a == _GUEST_ADD and at is not None:
+            elif a == _GUEST_ADD and listed:
                 ch.send("That player is already in the guest list!.\r\n")
             elif a == _GUEST_ADD:
-                house.guests[n] = guest_id
-                house.num_of_guests += 1
+                house.guests.append(guest_id)
                 ch.send("Guest added.\r\n")
-            elif at is None:
+            elif not listed:
                 ch.send("That player isn't in the guest list!\r\n")
             else:
-                for k in range(at, n - 1):
-                    house.guests[k] = house.guests[k + 1]
-                house.guests[n - 1] = (
-                    0 if n == len(house.guests) else house.guests[n]
-                )  # what was after the list moves up, as it always did
-                house.num_of_guests -= 1
+                house.guests.remove(guest_id)
                 ch.send("Guest deleted.\r\n")
                 self.changed = True
             self.guest_menu(g, d)
@@ -282,8 +270,7 @@ class house_editor(olc_session):
                 ch.send("Invalid choice!")  # quirk: that's no answer
                 return True
             if answer in ("y", "Y"):
-                house.num_of_guests = 0
-                house.guests[:] = [0] * len(house.guests)
+                house.guests.clear()
                 ch.send("Guest List Cleared!")
                 self.changed = True
                 self.guest_menu(g, d)
@@ -469,8 +456,8 @@ def start_house_editor(g: GameWorld, d: descriptor_data, editor: house_editor, n
     editor.number = room_vnum(number)
     existing = find_house(g, editor.number)
     if existing is not None:
-        editor.house = copy.deepcopy(g.house_control[existing])
-    elif g.num_of_houses >= MAX_HOUSES:
+        editor.house = copy.deepcopy(existing)
+    elif len(g.houses) >= MAX_HOUSES:
         # quirk: the session is left behind, though the builder isn't editing
         ch.send("MAX houses limit reached ({:d}) - Unable to create more.\r\n", MAX_HOUSES)
         mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)

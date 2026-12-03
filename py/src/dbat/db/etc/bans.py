@@ -42,7 +42,7 @@ __all__ = [
 
 
 def load_banned(g: GameWorld) -> None:
-    g.ban_list = None
+    g.ban_list.clear()
     try:
         reader = text_reader.open(BAN_FILE)
     except load_error:
@@ -65,18 +65,12 @@ def load_banned(g: GameWorld) -> None:
         for kind in Ban:
             if type_ == kind.label:
                 node.type = kind
-        node.next = g.ban_list
-        g.ban_list = node
+        g.ban_list.insert(0, node)
 
 
 def save_ban_list(g: GameWorld) -> None:
     out = text_writer(BAN_FILE)
-    nodes: list[ban_list_element] = []
-    node = g.ban_list
-    while node is not None:
-        nodes.append(node)
-        node = node.next
-    for n in reversed(nodes):  # the list is newest first; the file, oldest
+    for n in reversed(g.ban_list):  # the list is newest first; the file, oldest
         out.write(f"{n.type.label} {n.site} {n.date:d} {n.name}\n")
     out.commit()
 
@@ -103,11 +97,9 @@ def isbanned(g: GameWorld, hostname: str) -> Ban:
     if not hostname:
         return i
     host = hostname.lower()
-    node = g.ban_list
-    while node is not None:
+    for node in g.ban_list:
         if node.site in host:  # if hostname is a substring
             i = max(i, node.type)
-        node = node.next
     return i
 
 
@@ -116,18 +108,16 @@ _BAN_LIST_FORMAT = "{:<40.40}  {:<8.8}  {:<10.10}  {:<16.16}\r\n"
 
 def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     if not argument:
-        if g.ban_list is None:
+        if not g.ban_list:
             ch.send("No sites are banned.\r\n")
             return
         ch.send(_BAN_LIST_FORMAT, "Banned Site Name", "Ban Type", "Banned On", "Banned By")
         dashes = "---------------------------------"
         ch.send(_BAN_LIST_FORMAT, dashes, dashes, dashes, dashes)
-        node = g.ban_list
-        while node is not None:
+        for node in g.ban_list:
             # quirk: nine characters of the date, as a ten-byte copy of it held
             timestr = asctime_text(node.date)[:9] if node.date else "Unknown"
             ch.send(_BAN_LIST_FORMAT, node.site, node.type.label, timestr, node.name)
-            node = node.next
         return
 
     flag, rest = take_arg(argument)
@@ -138,12 +128,9 @@ def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     if not (str_eq_nocase(flag, "select") or str_eq_nocase(flag, "all") or str_eq_nocase(flag, "new")):
         ch.send("Flag must be ALL, SELECT, or NEW.\r\n")
         return
-    node = g.ban_list
-    while node is not None:
-        if str_eq_nocase(node.site, until_nul(site)):
-            ch.send("That site has already been banned -- unban it to change the ban type.\r\n")
-            return
-        node = node.next
+    if any(str_eq_nocase(node.site, until_nul(site)) for node in g.ban_list):
+        ch.send("That site has already been banned -- unban it to change the ban type.\r\n")
+        return
 
     ban_node = ban_list_element()
     ban_node.site = until_nul(site)[:BANNED_SITE_LENGTH].lower()
@@ -152,8 +139,7 @@ def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     for kind in Ban:
         if str_eq_nocase(flag, kind.label):
             ban_node.type = kind
-    ban_node.next = g.ban_list
-    g.ban_list = ban_node
+    g.ban_list.insert(0, ban_node)
 
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} has banned {} for {} players.",
            ch.display_name(), site, ban_node.type.label)  # fmt: skip
@@ -166,21 +152,11 @@ def do_unban(g: GameWorld, ch: Character, argument: str) -> None:
     if not site:
         ch.send("A site to unban might help.\r\n")
         return
-    ban_node = g.ban_list
-    while ban_node is not None and not str_eq_nocase(ban_node.site, until_nul(site)):
-        ban_node = ban_node.next
+    ban_node = next((node for node in g.ban_list if str_eq_nocase(node.site, until_nul(site))), None)
     if ban_node is None:
         ch.send("That site is not currently banned.\r\n")
         return
-    # REMOVE_FROM_LIST
-    if g.ban_list is ban_node:
-        g.ban_list = ban_node.next
-    else:
-        before = g.ban_list
-        while before is not None and before.next is not ban_node:
-            before = before.next
-        if before is not None:
-            before.next = ban_node.next
+    g.ban_list.remove(ban_node)
     ch.send("Site unbanned.\r\n")
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
            ch.display_name(), ban_node.type.label, ban_node.site)  # fmt: skip
@@ -206,4 +182,4 @@ def Valid_Name(g: GameWorld, newname: str) -> bool:
 
 
 def free_ban_list(g: GameWorld) -> None:
-    g.ban_list = None
+    g.ban_list.clear()

@@ -6,7 +6,6 @@ A house file (house/<vnum>.house) holds the objects' records (dbat.db.players.ob
 
 from __future__ import annotations
 
-import dataclasses
 import os
 
 from dbat.consts import (
@@ -39,7 +38,6 @@ from dbat.structs import GameWorld, house_control_rec
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, upper_first
-from dbat.value_semantics import reset
 from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = [
@@ -130,26 +128,21 @@ def House_delete_file(vnum: room_vnum | None) -> None:
         mud_log("SYSERR: Error deleting house file #{:d}. (2): {}", raw_or_none(vnum), e.strerror or str(e))
 
 
-def find_house(g: GameWorld, vnum: room_vnum | None) -> int | None:
-    for i in range(g.num_of_houses):
-        if g.house_control[i].vnum == vnum:
-            return i
-    return None
+def find_house(g: GameWorld, vnum: room_vnum | None) -> house_control_rec | None:
+    return next((h for h in g.houses if h.vnum == vnum), None)
 
 
 def House_boot(g: GameWorld) -> None:
     """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
     owner or room is gone, or whose room is a house already, is dropped. load_error if the control file is broken."""
-    for h in g.house_control:
-        reset(h)
-
+    g.houses.clear()
     file = read_house_control()
     if file.missing:
         mud_log("   No houses to load. File '{}' does not exist.", HCONTROL_FILE)
         return
 
     for temp_house in file.houses:
-        if g.num_of_houses >= MAX_HOUSES:
+        if len(g.houses) >= MAX_HOUSES:
             break
         if get_name_by_id(g, temp_house.owner) is None:
             continue  # owner no longer exists -- skip
@@ -158,8 +151,7 @@ def House_boot(g: GameWorld) -> None:
         if find_house(g, temp_house.vnum) is not None:
             continue  # this vnum is already a house -- skip
 
-        _assign(g.house_control[g.num_of_houses], temp_house)
-        g.num_of_houses += 1
+        g.houses.append(temp_house)
         set_flag(room_of(g, temp_house.vnum), RoomFlag.HOUSE, True)
         House_load(g, temp_house.vnum)
 
@@ -173,20 +165,10 @@ def House_boot(g: GameWorld) -> None:
         )
 
 
-def _assign(h: house_control_rec, other: house_control_rec) -> None:
-    """`h = other`, by value."""
-    for f in dataclasses.fields(other):
-        name = f.name
-        v = getattr(other, name)
-        if name == "guests":
-            v = list(v)
-        setattr(h, name, v)
-
-
 def House_save_all(g: GameWorld) -> None:
-    for i in range(g.num_of_houses):
-        if room_of(g, g.house_control[i].vnum) is not None:
-            House_crashsave(g, g.house_control[i].vnum)
+    for h in g.houses:
+        if room_of(g, h.vnum) is not None:
+            House_crashsave(g, h.vnum)
 
 
 def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
@@ -220,28 +202,26 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
 
 def House_can_enter(g: GameWorld, ch: Character, house: room_vnum | None) -> bool:
     """Whether ch may enter the house: anyone, unless it is private and ch neither owns it nor is a guest."""
-    i = find_house(g, house)
-    if has_flag(ch, AdminFlag.ALLHOUSES) or i is None:
+    h = find_house(g, house)
+    if has_flag(ch, AdminFlag.ALLHOUSES) or h is None:
         return True
-    h = g.house_control[i]
     if h.mode in (HouseMode.CLAN, HouseMode.UNOWNED):
         return True
     if h.mode == HouseMode.PRIVATE:
-        return ch.idnum == h.owner or ch.idnum in h.guests[: h.num_of_guests]
+        return ch.idnum == h.owner or ch.idnum in h.guests
     return False
 
 
-def _House_list_guests(g: GameWorld, ch: Character, i: int, quiet: bool) -> None:
-    house = g.house_control[i]
-    if house.num_of_guests == 0:
+def _House_list_guests(g: GameWorld, ch: Character, house: house_control_rec, quiet: bool) -> None:
+    if not house.guests:
         if not quiet:
             ch.send("  Guests: None\r\n")
         return
 
     ch.send("  Guests: ")
     num_printed = 0
-    for j in range(house.num_of_guests):
-        temp = get_name_by_id(g, house.guests[j])  # Avoid <UNDEF>. -gg 6/21/98
+    for guest in house.guests:
+        temp = get_name_by_id(g, guest)  # Avoid <UNDEF>. -gg 6/21/98
         if temp is None:
             continue
         num_printed += 1
@@ -252,7 +232,7 @@ def _House_list_guests(g: GameWorld, ch: Character, i: int, quiet: bool) -> None
 
 
 def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
-    if not g.num_of_houses:
+    if not g.houses:
         ch.send("No houses have been defined.\r\n")
         return
 
@@ -260,8 +240,7 @@ def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
         "Address  Atrium  Build Date  Guests  Owner        Last Paymt\r\n"
         "-------  ------  ----------  ------  ------------ ----------\r\n"
     )
-    for i in range(g.num_of_houses):
-        house = g.house_control[i]
+    for house in g.houses:
         temp = get_name_by_id(g, house.owner)
         if temp is None:
             continue
@@ -271,11 +250,11 @@ def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
             "{:>7d} {:<10}    {:>2d}    {:<12} {}\r\n",
             raw_or_none(house.vnum),
             built_on,
-            house.num_of_guests,
+            len(house.guests),
             CAP(temp),
             last_pay,
         )
-        _House_list_guests(g, ch, i, True)
+        _House_list_guests(g, ch, house, True)
 
 
 # "House Control" functions
@@ -289,7 +268,7 @@ HCONTROL_FORMAT = (
 
 
 def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
-    if g.num_of_houses >= MAX_HOUSES:
+    if len(g.houses) >= MAX_HOUSES:
         ch.send("Max houses already defined.\r\n")
         return
 
@@ -338,10 +317,8 @@ def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     temp_house.built_on = game_now(g)
     temp_house.last_payment = 0
     temp_house.owner = owner
-    temp_house.num_of_guests = 0
 
-    _assign(g.house_control[g.num_of_houses], temp_house)
-    g.num_of_houses += 1
+    g.houses.append(temp_house)
 
     set_flag(room_of(g, real_house), RoomFlag.HOUSE, True)
     House_crashsave(g, virt_house)
@@ -354,36 +331,34 @@ def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
-    i = find_house(g, room_vnum(parse_int(arg)))
-    if i is None:
+    house = find_house(g, room_vnum(parse_int(arg)))
+    if house is None:
         ch.send("Unknown house.\r\n")
         return
-    real_atrium = g.house_control[i].atrium
+    real_atrium = house.atrium
     if room_of(g, real_atrium) is None:
         mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(real_atrium))
     else:
         set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, False)
 
-    real_house = g.house_control[i].vnum
+    real_house = house.vnum
     if room_of(g, real_house) is None:
         mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(real_house))
     else:
         set_flag(room_of(g, real_house), RoomFlag.HOUSE, False)
         set_flag(room_of(g, real_house), RoomFlag.HOUSE_CRASH, False)
 
-    House_delete_file(g.house_control[i].vnum)
+    House_delete_file(house.vnum)
 
-    for j in range(i, g.num_of_houses - 1):
-        _assign(g.house_control[j], g.house_control[j + 1])
-    g.num_of_houses -= 1
+    g.houses.remove(house)
 
     ch.send("House deleted.\r\n")
     House_save_control(g)
 
     # Now, reset the room_flag.atrium flag on all existing houses' atriums, just in case the house we just deleted
     # shared an atrium with another house. --JE 9/19/94
-    for k in range(g.num_of_houses):
-        real_atrium = g.house_control[k].atrium
+    for other in g.houses:
+        real_atrium = other.atrium
         if room_of(g, real_atrium) is not None:
             set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, True)
 
@@ -392,13 +367,13 @@ def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
-    i = find_house(g, room_vnum(parse_int(arg)))
-    if i is None:
+    house = find_house(g, room_vnum(parse_int(arg)))
+    if house is None:
         ch.send("Unknown house.\r\n")
         return
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
            arg, ch.display_name())  # fmt: skip
-    g.house_control[i].last_payment = game_now(g)
+    house.last_payment = game_now(g)
     House_save_control(g)
     ch.send("Payment recorded.\r\n")
 
@@ -426,34 +401,27 @@ def do_house(g: GameWorld, ch: Character, argument: str) -> None:
     if not has_flag(room_of(g, ch.in_room), RoomFlag.HOUSE):
         ch.send("You must be in your house to set guests.\r\n")
         return
-    i = find_house(g, ch.in_room)
-    if i is None:
+    house = find_house(g, ch.in_room)
+    if house is None:
         ch.send("Um.. this house seems to be screwed up.\r\n")
         return
-    house = g.house_control[i]
     if ch.idnum != house.owner:
         ch.send("Only the primary owner can set guests.\r\n")
     elif not arg:
-        _House_list_guests(g, ch, i, False)
+        _House_list_guests(g, ch, house, False)
     elif (id_ := get_id_by_name(g, arg)) < 0:
         ch.send("No such player.\r\n")
     elif id_ == ch.idnum:
         ch.send("It's your house!\r\n")
     else:
-        for j in range(house.num_of_guests):
-            if house.guests[j] == id_:
-                for k in range(j, house.num_of_guests):
-                    # quirk: the last guest's place takes what's past the array, which no one reads
-                    house.guests[k] = house.guests[k + 1] if k + 1 < MAX_GUESTS else 0
-                house.num_of_guests -= 1
-                House_save_control(g)
-                ch.send("Guest deleted.\r\n")
-                return
-        if house.num_of_guests == MAX_GUESTS:
+        if id_ in house.guests:
+            house.guests.remove(id_)
+            House_save_control(g)
+            ch.send("Guest deleted.\r\n")
+            return
+        if len(house.guests) == MAX_GUESTS:
             ch.send("You have too many guests.\r\n")
             return
-        j = house.num_of_guests
-        house.num_of_guests += 1
-        house.guests[j] = id_
+        house.guests.append(id_)
         House_save_control(g)
         ch.send("Guest added.\r\n")

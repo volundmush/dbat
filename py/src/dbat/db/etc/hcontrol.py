@@ -89,23 +89,22 @@ def _read_bits(h: house_control_rec, f: fields) -> bool:
 
 
 def _read_guests(h: house_control_rec, f: fields) -> bool:
-    h.num_of_guests = 0
+    h.guests.clear()
     while True:
         before = f.count
         id_ = f.number64(0)
         if f.count == before:
             break
-        if h.num_of_guests >= MAX_GUESTS:
+        if len(h.guests) >= MAX_GUESTS:
             return False
-        h.guests[h.num_of_guests] = id_
-        h.num_of_guests += 1
+        h.guests.append(id_)
     return f.rest.strip(" \t") == ""
 
 
 def _write_guests(h: house_control_rec, out: text_writer, tag: str) -> None:
     out.print("{}:", tag)
-    for i in range(h.num_of_guests):
-        out.print(" {:d}", h.guests[i])
+    for guest in h.guests:
+        out.print(" {:d}", guest)
     out.write("\n")
 
 
@@ -198,8 +197,7 @@ def House_save_control(g: GameWorld) -> None:
     """Saves the house control information, keeping what it held before as etc/hcontrol.bak."""
     out = text_writer(HCONTROL_FILE, True)
     out.print("{}\n", hcontrol_header)
-    for i in range(g.num_of_houses):
-        h = g.house_control[i]
+    for h in g.houses:
         out.print("#{:d}\n", raw_or_none(h.vnum))
         for field in house_fields:
             field.write(h, out, field.tag)

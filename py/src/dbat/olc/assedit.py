@@ -143,7 +143,7 @@ def start_assembly_editor(g: GameWorld, d: descriptor_data, vnum: obj_vnum) -> N
         return
     editor.vnum = existing.lVnum
     editor.type = existing.uchAssemblyType
-    editor.components = [dataclasses.replace(p) for p in existing.pComponents[: max(existing.lNumComponents, 0)]]
+    editor.components = [dataclasses.replace(p) for p in existing.components]
     if obj_proto_of(g, editor.vnum) is None:
         ch.send("Assembled item may not exist, check the vnum and assembles (show assemblies). \r\n")
         leave_olc(g, d)  # for right now we just get out!

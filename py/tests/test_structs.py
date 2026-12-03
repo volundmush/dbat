@@ -56,7 +56,7 @@ def test_game_world_create() -> None:
     g = game_world_create()
     assert g.top_of_socialt == -1 and g.exp_multiplier == 1.0 and g.SHADOW_DRAGON1 is None
     assert g.rooms.empty() and g.characters.empty()
-    assert len(g.house_control) == 1000 and g.house_control[0] is not g.house_control[1]
+    assert g.houses == [] and g.ban_list == [] and g.bboards == [] and g.assemblies == []
 
 
 def test_vnum_table_order() -> None:

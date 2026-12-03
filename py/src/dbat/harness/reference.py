@@ -149,10 +149,8 @@ def roundtrip(g: GameWorld) -> None:
     auc_save(g)
     assemblySaveAssemblies(g)
     save_player_index(g)
-    b = g.bboards
-    while b is not None:
+    for b in g.bboards:
         save_board(g, b)
-        b = b.next
     House_save_all(g)
     House_save_control(g)
 

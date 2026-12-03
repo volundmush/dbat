@@ -1065,8 +1065,7 @@ def banned_address(g: GameWorld) -> None:
     from dbat.structs import ban_list_element
 
     ban = ban_list_element(site="127.0.0.1", type=Ban.ALL)
-    ban.next = g.ban_list
-    g.ban_list = ban
+    g.ban_list.insert(0, ban)
 
 
 _PARTS: dict[str, dict[str, Callable[..., Any]]] = {

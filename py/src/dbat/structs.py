@@ -250,9 +250,8 @@ class assembly_data:
     """dbat/assemblies.hpp"""
 
     lVnum: obj_vnum = obj_vnum(0)
-    lNumComponents: int = 0
     uchAssemblyType: AssemblyType = AssemblyType.MAKE
-    pComponents: list[component_data] = field(default_factory=lambda: [])
+    components: list[component_data] = field(default_factory=lambda: [])
 
 
 @dataclass(slots=True, eq=False)
@@ -272,7 +271,6 @@ class ban_list_element:
     type: Ban = Ban.NONE
     date: int = 0
     name: str = ""
-    next: ban_list_element | None = None
 
 
 @dataclass(slots=True, eq=False)
@@ -282,8 +280,6 @@ class board_msg:
     timestamp: int = 0
     subject: str = ""
     data: str = ""
-    next: board_msg | None = None
-    prev: board_msg | None = None
     name: str = ""
 
 
@@ -292,7 +288,6 @@ class board_memory:
     """dbat/boards.hpp"""
 
     timestamp: int = 0
-    next: board_memory | None = None
     name: str = ""
 
 
@@ -303,12 +298,10 @@ class board_info:
     read_lvl: int = 0
     write_lvl: int = 0
     remove_lvl: int = 0
-    num_messages: int = 0
     vnum: obj_vnum = obj_vnum(0)
-    next: board_info | None = None
-    messages: board_msg | None = None
+    messages: list[board_msg] = field(default_factory=lambda: [])  # newest first
     version: int = 0
-    memory: list[board_memory | None] = field(default_factory=lambda: [None] * 301)
+    memory: dict[int, list[board_memory]] = field(default_factory=lambda: {})  # by memory_slot(), newest first
 
 
 @dataclass(slots=True, eq=False)
@@ -894,8 +887,7 @@ class house_control_rec:
     built_on: int = 0
     mode: HouseMode = HouseMode.PRIVATE
     owner: int = 0
-    num_of_guests: int = 0
-    guests: list[int] = field(default_factory=lambda: [0] * 10)
+    guests: list[int] = field(default_factory=lambda: [])  # up to MAX_GUESTS
     last_payment: int = 0
     bitvector: HouseFlag = field(default_factory=lambda: HouseFlag(0))
     builtby: int = 0
@@ -1043,19 +1035,17 @@ class GameWorld:
     GREETINGS: str = ""
     help_table: list[help_index_element] = field(default_factory=lambda: [])
     context_help_list: list[str] = field(default_factory=lambda: [""] * (len(ContextHelp) + 1))
-    bboards: board_info | None = None
+    bboards: list[board_info] = field(default_factory=lambda: [])  # newest first
     BOARDNEWBUI: int = 0
     BOARDNEWCOD: int = 0
     BOARDNEWDUO: int = 0
     BOARDNEWIMM: int = 0
     BOARDNEWMORT: int = 0
     mail: list[mail_letter] = field(default_factory=lambda: [])
-    house_control: list[house_control_rec] = field(default_factory=lambda: [house_control_rec() for _ in range(1000)])
-    num_of_houses: int = 0
-    ban_list: ban_list_element | None = None
+    houses: list[house_control_rec] = field(default_factory=lambda: [])  # up to MAX_HOUSES
+    ban_list: list[ban_list_element] = field(default_factory=lambda: [])  # newest first
     invalid_list: list[str] = field(default_factory=lambda: [])
-    g_pAssemblyTable: list[assembly_data] = field(default_factory=lambda: [])
-    g_lNumAssemblies: int = 0
+    assemblies: list[assembly_data] = field(default_factory=lambda: [])  # in vnum order
     SHENRON: int = 0
     DRAGONC: int = 0
     dballtime: int = 0

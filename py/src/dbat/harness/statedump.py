@@ -7,7 +7,6 @@ from collections.abc import Callable
 from typing import TextIO
 
 from dbat.consts import (
-    MAX_GUESTS,
     NUM_CLASSES,
     NUM_OBJ_VAL_POSITIONS,
     SAVING_WILL,
@@ -302,10 +301,8 @@ def tables(g: GameWorld, out: TextIO) -> None:
     for sv in range(SAVING_WILL + 1):
         out.write(f"  saves {sv:d}" + "".join(f" {g.save_classes[sv][c]:d}" for c in range(NUM_CLASSES)) + "\n")
     out.write("  basehit" + "".join(f" {g.basehit_classes[c]:d}" for c in range(NUM_CLASSES)) + "\n")
-    b = g.ban_list
-    while b is not None:
+    for b in g.ban_list:
         out.write(f"ban {text(b.site)} type {b.type.id:d} date {b.date:d} by {text(b.name)}\n")
-        b = b.next
     for name in g.invalid_list:
         out.write(f"invalid {text(name)}\n")
     d = g.disabled_first
@@ -313,9 +310,8 @@ def tables(g: GameWorld, out: TextIO) -> None:
         command = text(d.command.name) if d.command is not None else "(null)"
         out.write(f"disabled {command} sub {d.subcmd:d} by {text(d.disabled_by)} level {d.level:d}\n")
         d = d.next
-    for i in range(g.g_lNumAssemblies):
-        a = g.g_pAssemblyTable[i]
-        out.write(f"assembly {a.lVnum.value:d} type {a.uchAssemblyType.id:d} components {a.lNumComponents:d}\n")
+    for a in g.assemblies:
+        out.write(f"assembly {a.lVnum.value:d} type {a.uchAssemblyType.id:d} components {len(a.components):d}\n")
     for i in range(25):
         if g.topname[i]:  # none before the toplist loads, which is after the dump
             out.write(f"top {i:d} {text(g.topname[i])} {g.toppoint[i]:d}\n")
@@ -348,9 +344,8 @@ def tables(g: GameWorld, out: TextIO) -> None:
 
 
 def houses(g: GameWorld, out: TextIO) -> None:
-    for i in range(g.num_of_houses):
-        h = g.house_control[i]
-        guests = "".join(str_format(" {:d}", h.guests[j]) for j in range(min(h.num_of_guests, MAX_GUESTS)))
+    for h in g.houses:
+        guests = "".join(str_format(" {:d}", guest) for guest in h.guests)
         out.write(
             str_format(
                 "house {:d} atrium {:d} exit {:d} built {:d} mode {:d} owner {:d} paid {:d} bits {:d} by {:d} "
@@ -376,19 +371,13 @@ def mail(g: GameWorld, out: TextIO) -> None:
 
 
 def boards(g: GameWorld, out: TextIO) -> None:
-    b = g.bboards
-    while b is not None:
-        n = 0
-        m = b.messages
-        while m is not None:
+    for b in g.bboards:
+        for n, m in enumerate(b.messages):
             out.write(
                 str_format(
                     "board {:d} message {:d} at {:d} {} {}\n", b.vnum, n, m.timestamp, text(m.subject), text(m.data)
                 )
             )
-            n += 1
-            m = m.next
-        b = b.next
 
 
 def _ids(ids: list[int]) -> str:

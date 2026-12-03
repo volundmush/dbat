@@ -110,19 +110,6 @@ def message_saveable(g: GameWorld, msg: board_msg) -> bool:
     return bool(msg.data) and not message_being_written(g, msg)
 
 
-def add_message_tail(board: board_info, msg: board_msg) -> None:
-    last = board.messages
-    msg.next = None
-    if last is None:
-        msg.prev = None
-        board.messages = msg
-        return
-    while last.next is not None:
-        last = last.next
-    last.next = msg
-    msg.prev = last
-
-
 def parse_header(g: GameWorld, line: str, t: list[int], vnum: obj_vnum, path: str) -> None:
     """Reads the "Board File" level line: read write remove count version. Missing fields get defaults."""
     f = fields(line)
@@ -147,6 +134,10 @@ def parse_header(g: GameWorld, line: str, t: list[int], vnum: obj_vnum, path: st
         t[4] = CURRENT_BOARD_VER
 
 
+def _remember(board: board_info, slot: int, reader: str, timestamp: int) -> None:
+    board.memory.setdefault(slot, []).insert(0, board_memory(name=reader, timestamp=timestamp))
+
+
 def parse_memory_line(g: GameWorld, board: board_info, line: str) -> None:
     """ "S<slot> <reader> <timestamp>": a read record. Kept only if it still matches a loaded message, so messages
     must be loaded first. Records are dropped silently: deleted messages are normal."""
@@ -158,14 +149,8 @@ def parse_memory_line(g: GameWorld, board: board_info, line: str) -> None:
         return
     if slot < 0 or slot >= BOARD_MEMORY_SLOTS:
         return
-    msg = board.messages
-    while msg is not None:
-        if msg.timestamp == timestamp and memory_slot(g, msg) == slot:
-            break
-        msg = msg.next
-    if msg is None:
-        return
-    board.memory[slot] = board_memory(name=reader, timestamp=timestamp, next=board.memory[slot])
+    if any(msg.timestamp == timestamp and memory_slot(g, msg) == slot for msg in board.messages):
+        _remember(board, slot, reader, timestamp)
 
 
 def parse_message(in_: text_reader, board: board_info) -> bool:
@@ -186,7 +171,7 @@ def parse_message(in_: text_reader, board: board_info) -> bool:
         return False
     subject = in_.line() or ""
     data = in_.tilde_string(f"board {board.vnum.value}'s message")
-    add_message_tail(board, board_msg(name=poster, timestamp=timestamp, subject=subject, data=data))
+    board.messages.append(board_msg(name=poster, timestamp=timestamp, subject=subject, data=data))
     return True
 
 
@@ -254,23 +239,20 @@ def load_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
         board.write_lvl = obj.value[VAL_BOARD_WRITE]
         board.remove_lvl = obj.value[VAL_BOARD_ERASE]
         board.version = t[4]
-    board.num_messages = t[3]
 
-    msg_num = 0
     while (line := file.line()) is not None:
         if line.startswith("S"):
             parse_memory_line(g, board, line)
         elif line.startswith("#"):
-            msg_num += parse_message(file, board)
+            parse_message(file, board)
 
-    if msg_num != board.num_messages:
+    if len(board.messages) != t[3]:
         mud_log(
             "Board [vnum: {:d}] message count ({:d}) not equal to actual message count ({:d}). Correcting.",
             board.vnum,
-            board.num_messages,
-            msg_num,
+            t[3],
+            len(board.messages),
         )
-        board.num_messages = msg_num
     # rewrite the file, which also repairs anything corrected above
     save_board(g, board)
     return board
@@ -300,19 +282,10 @@ def init_boards(g: GameWorld) -> None:
             mud_log("SYSERR: {}", e.text())
             raise SystemExit(1) from None
         if board is not None:
-            board.next = g.bboards
-            g.bboards = board
+            g.bboards.insert(0, board)
 
-    boards = messages = 0
-    b = g.bboards
-    while b is not None:
-        m = b.messages
-        while m is not None:
-            messages += 1
-            m = m.next
-        boards += 1
-        b = b.next
-    mud_log("There are {:d} boards located; {:d} messages", boards, messages)
+    messages = sum(len(b.messages) for b in g.bboards)
+    mud_log("There are {:d} boards located; {:d} messages", len(g.bboards), messages)
 
 
 def create_new_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
@@ -345,50 +318,32 @@ def create_new_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
     if not save_board(g, board):
         mud_log("Hm. Error while creating new board file [vnum: {:d}]. Unable to create new file.", board_vnum)
         return None
-    board.next = g.bboards
-    g.bboards = board
+    g.bboards.insert(0, board)
     return board
 
 
 def locate_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
-    board = g.bboards
-    while board is not None:
-        if board.vnum == board_vnum:
-            return board
-        board = board.next
-    return None
+    return next((board for board in g.bboards if board.vnum == board_vnum), None)
 
 
 def save_board(g: GameWorld, board: board_info | None) -> bool:
     if board is None:
         return False
     out = text_writer(board_path(board.vnum))
-    saved = 0
-    msg = board.messages
-    while msg is not None:
-        if message_saveable(g, msg):
-            saved += 1
-        msg = msg.next
+    saved = [msg for msg in board.messages if message_saveable(g, msg)]
     out.print(
         "Board File\n{:d} {:d} {:d} {:d} {:d}\n",
         board.read_lvl,
         board.write_lvl,
         board.remove_lvl,
-        saved,
+        len(saved),
         CURRENT_BOARD_VER,
     )
-    i = 1
-    msg = board.messages
-    while msg is not None:
-        if message_saveable(g, msg):
-            out.print("#{:d}\n{}\n{:d}\n{}\n{}~\n", i, msg.name, msg.timestamp, msg.subject, msg.data)
-            i += 1
-        msg = msg.next
-    for slot in range(BOARD_MEMORY_SLOTS):
-        mem = board.memory[slot]
-        while mem is not None:
+    for i, msg in enumerate(saved, 1):
+        out.print("#{:d}\n{}\n{:d}\n{}\n{}~\n", i, msg.name, msg.timestamp, msg.subject, msg.data)
+    for slot in sorted(board.memory):
+        for mem in board.memory[slot]:
             out.print("S{:d} {} {:d}\n", slot, mem.name, mem.timestamp)
-            mem = mem.next
     if not out.commit():
         mud_log(
             "Hm. Error while creating attempting to save board [vnum: {:d}].  Unable to create file '{}'",
@@ -466,42 +421,11 @@ def board_login_notices(g: GameWorld, ch: Character) -> None:
         ch.send("\r\n@GThere is a new bulletin board post.@n\r\n")
 
 
-def _add_message_head(board: board_info, msg: board_msg) -> None:
-    msg.prev = None
-    msg.next = board.messages
-    if board.messages is not None:
-        board.messages.prev = msg
-    board.messages = msg
-
-
-def _unlink_message(board: board_info, msg: board_msg) -> None:
-    """REMOVE_FROM_DOUBLE_LIST(): the head is unlinked from its next; any other from the one before it, if found."""
-    if msg is board.messages:
-        board.messages = msg.next
-        if board.messages is not None:
-            board.messages.prev = None
-        return
-    temp = board.messages
-    while temp is not None and temp.next is not msg:
-        temp = temp.next
-    if temp is not None:
-        temp.next = msg.next
-        if msg.next is not None:
-            msg.next.prev = temp
-
-
 def _nth_message(board: board_info, n: int, from_oldest: bool) -> board_msg | None:
     """The n'th message (1-based), counted from the newest, or from the oldest if from_oldest."""
-    msg = board.messages
-    if n < 1 or msg is None:
+    if not 1 <= n <= len(board.messages):
         return None
-    if from_oldest:
-        while msg.next is not None:
-            msg = msg.next
-    while msg is not None and n != 1:
-        msg = msg.prev if from_oldest else msg.next
-        n -= 1
-    return msg
+    return board.messages[-n if from_oldest else n - 1]
 
 
 def _new_message(g: GameWorld, ch: Character, subject: str) -> board_msg:
@@ -509,20 +433,17 @@ def _new_message(g: GameWorld, ch: Character, subject: str) -> board_msg:
 
 
 def _has_read(g: GameWorld, board: board_info, msg: board_msg, ch: Character) -> bool:
-    mem = board.memory[memory_slot(g, msg)]
-    while mem is not None:
-        if mem.name == ch.display_name() and mem.timestamp == msg.timestamp:
-            return True
-        mem = mem.next
-    return False
+    return any(
+        mem.name == ch.display_name() and mem.timestamp == msg.timestamp
+        for mem in board.memory.get(memory_slot(g, msg), ())
+    )
 
 
 def _mark_read(g: GameWorld, board: board_info, msg: board_msg, ch: Character) -> bool:
     """Records that ch has read msg. Returns True if that is new."""
     if _has_read(g, board, msg, ch):
         return False
-    slot = memory_slot(g, msg)
-    board.memory[slot] = board_memory(name=ch.display_name(), timestamp=msg.timestamp, next=board.memory[slot])
+    _remember(board, memory_slot(g, msg), ch.display_name(), msg.timestamp)
     return True
 
 
@@ -574,21 +495,18 @@ def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
     obj = board_proto(g, board_vnum)
     _send_board_banner(g, ch, obj, board_vnum)
 
-    if not board.num_messages or board.messages is None:
+    if not board.messages:
         ch.send("                  @WThe board is empty.@n\r\n")
         return
-    one = board.num_messages == 1
+    one = len(board.messages) == 1
     ch.send(
         "                  @WThere {} {:d} {} on the board.@n\r\n",
         "is" if one else "are",
-        board.num_messages,
+        len(board.messages),
         "message" if one else "messages",
     )
 
-    count = 0
-    msg = _nth_message(board, 1, oldest_first)
-    while msg is not None:
-        count += 1
+    for count, msg in enumerate(reversed(board.messages) if oldest_first else board.messages, 1):
         ch.send(
             "@D[{}] (@C{:>2d}@D) : @W{:>6.10} @D(@G{:<10}@D) ::@w {:<45}\r\n",
             "@GX@D" if _has_read(g, board, msg, ch) else "@RX@D",
@@ -597,7 +515,6 @@ def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
             CAP(msg.name),
             msg.subject,
         )
-        msg = msg.prev if oldest_first else msg.next
     ch.send("@rO@b============================================================================@rO@n\n")
 
     if obj is not None:
@@ -617,7 +534,7 @@ def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: in
     if ch.admlevel < board.read_lvl:
         ch.send("You try but fail to understand the holy words.\r\n")
         return
-    if board.messages is None:
+    if not board.messages:
         ch.send("The board is empty!\r\n")
         return
     if board_proto(g, board_vnum) is None:
@@ -650,8 +567,7 @@ def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: in
 
 def _start_post(g: GameWorld, board: board_info, msg: board_msg, ch: Character) -> None:
     """Shared by write and respond: puts msg on the board and opens the editor on its text."""
-    board.num_messages = max(board.num_messages + 1, 1)
-    _add_message_head(board, msg)
+    board.messages.insert(0, msg)
     set_flag(ch, PlayerFlag.WRITING, True)
     string_write(nn(ch.desc), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
     _announce_new_post(g, board.vnum)
@@ -700,8 +616,8 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) 
         ch.send("You are not holy enough to respond to this board.\r\n")
         return
     if has_flag(ch, PrefFlag.VIEWORDER):
-        mnum = (board.num_messages - mnum) + 1
-    other = _nth_message(board, mnum, False) if 1 <= mnum <= board.num_messages else None
+        mnum = (len(board.messages) - mnum) + 1
+    other = _nth_message(board, mnum, False)
     if other is None:
         ch.send("You can only respond to an actual message.\r\n")
         return
@@ -733,7 +649,7 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: int
         ch.send("You must specify the (positive) number of the message to be read!\r\n")
         return
     if has_flag(ch, PrefFlag.VIEWORDER):
-        arg = board.num_messages - arg + 1
+        arg = len(board.messages) - arg + 1
     msg = _nth_message(board, arg, False)
     if msg is None:
         ch.send("That message exists only in your imagination.\r\n")
@@ -749,8 +665,7 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: int
         ch.send("At least wait until the author is finished before removing it!\r\n")
         return
 
-    _unlink_message(board, msg)
-    board.num_messages -= 1
+    board.messages.remove(msg)
     ch.send("Message removed.\r\n")
     act(g, str_format("$n just removed message {:d}.", arg), False, ch, None, None, act_target(act_to.room))
     save_board(g, board)
@@ -760,11 +675,8 @@ def board_discard_message(board: board_info | None, data: text_slot) -> bool:
     """The message whose text the editor was writing taken off the board (its post aborted)."""
     if board is None:
         return False
-    msg = board.messages
-    while msg is not None:
-        if data.is_(msg, "data"):
-            _unlink_message(board, msg)
-            board.num_messages -= 1
-            return True
-        msg = msg.next
-    return False
+    msg = next((msg for msg in board.messages if data.is_(msg, "data")), None)
+    if msg is None:
+        return False
+    board.messages.remove(msg)
+    return True

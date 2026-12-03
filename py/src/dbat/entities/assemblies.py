@@ -11,6 +11,8 @@ with a blank line between assemblies.
 
 from __future__ import annotations
 
+import bisect
+
 from dbat.consts import ASSEMBLIES_FILE, AssemblyType
 from dbat.entities import Character, Object
 from dbat.entities.objects import obj_proto_of
@@ -39,59 +41,21 @@ __all__ = [
 ]
 
 
-def _get_index(g: GameWorld, v: obj_vnum) -> int:
-    """The assembly's place in the table, by binary search, or -1 (C's division, as the C++ searches)."""
-    table = g.g_pAssemblyTable
-    bottom, top = 0, g.g_lNumAssemblies - 1
-    while True:
-        middle = (bottom + top) // 2
-        if table[middle].lVnum == v:
-            return middle
-        if bottom >= top:
-            return -1
-        if table[middle].lVnum > v:
-            top = middle - 1
-        else:
-            bottom = middle + 1
+def _place(g: GameWorld, v: obj_vnum) -> int:
+    """Where v's assembly is in the table, or would be put."""
+    return bisect.bisect_left(g.assemblies, v, key=lambda a: a.lVnum)
 
 
 def assemblyGetAssemblyPtr(g: GameWorld, v: obj_vnum) -> assembly_data | None:
-    if not g.g_pAssemblyTable:
-        return None
-    i = _get_index(g, v)
-    return g.g_pAssemblyTable[i] if i >= 0 else None
+    i = _place(g, v)
+    return g.assemblies[i] if i < len(g.assemblies) and g.assemblies[i].lVnum == v else None
 
 
 def assemblyCreate(g: GameWorld, v: obj_vnum, assembled_type: AssemblyType) -> bool:
     """A new, empty assembly for v, in its place in the table; False if v is out of range, or has one."""
-    if v.value < 0:
+    if v.value < 0 or assemblyGetAssemblyPtr(g, v) is not None:
         return False
-    table = g.g_pAssemblyTable
-    middle = 0
-    if not table:
-        g.g_lNumAssemblies = 1
-        table.append(assembly_data())
-    else:
-        bottom, top = 0, g.g_lNumAssemblies - 1
-        while True:
-            middle = (bottom + top) // 2
-            if table[middle].lVnum == v:
-                return False
-            if bottom >= top:
-                break
-            if table[middle].lVnum > v:
-                top = middle - 1
-            else:
-                bottom = middle + 1
-        if table[middle].lVnum <= v:
-            middle += 1
-        table.insert(middle, assembly_data())
-        g.g_lNumAssemblies += 1
-    a = table[middle]
-    a.lNumComponents = 0
-    a.lVnum = v
-    a.pComponents = []
-    a.uchAssemblyType = assembled_type
+    g.assemblies.insert(_place(g, v), assembly_data(lVnum=v, uchAssemblyType=assembled_type))
     return True
 
 
@@ -103,8 +67,7 @@ def assemblyAddComponent(g: GameWorld, v: obj_vnum, component: obj_vnum, extract
     if g.object_prototypes.find(component) is None:
         mud_log("SYSERR: assemblyAddComponent(): Invalid 'lComponentVnum' #{:d}.", component)
         return False
-    a.pComponents.append(component_data(bExtract=extract, bInRoom=in_room, lVnum=component))
-    a.lNumComponents += 1
+    a.components.append(component_data(bExtract=extract, bInRoom=in_room, lVnum=component))
     return True
 
 
@@ -156,14 +119,12 @@ def assemblyBootAssemblies(g: GameWorld) -> None:
 
 def assemblySaveAssemblies(g: GameWorld) -> None:
     out = text_writer(ASSEMBLIES_FILE)
-    for i in range(g.g_lNumAssemblies):
-        a = g.g_pAssemblyTable[i]
-        out.write(f"Vnum                #{a.lVnum.value:d} {a.uchAssemblyType.label}\n")
-        for j in range(a.lNumComponents):
-            c = a.pComponents[j]
-            out.write(f"Component           #{c.lVnum.value:d} {int(c.bExtract):d} {int(c.bInRoom):d}\n")
-        if i < g.g_lNumAssemblies - 1:
+    for i, a in enumerate(g.assemblies):
+        if i > 0:
             out.write("\n")
+        out.write(f"Vnum                #{a.lVnum.value:d} {a.uchAssemblyType.label}\n")
+        for c in a.components:
+            out.write(f"Component           #{c.lVnum.value:d} {int(c.bExtract):d} {int(c.bInRoom):d}\n")
     out.commit()
 
 
@@ -182,15 +143,14 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
     if assembly is None:
         mud_log("SYSERR: NULL assemblyCheckComponents(): Invalid 'lVnum' #{:d}.", raw_or_none(lVnum))
         return False
-    if not assembly.pComponents or assembly.lNumComponents <= 0:
+    if not assembly.components:
         return False
 
-    found: list[Object | None] = [None] * assembly.lNumComponents
+    found: list[Object | None] = [None] * len(assembly.components)
     ok = True
-    for i in range(assembly.lNumComponents):
+    for i, part in enumerate(assembly.components):
         if not ok:
             break
-        part = assembly.pComponents[i]
         if obj_proto_of(g, part.lVnum) is None:
             ok = False
         elif part.bInRoom:
@@ -211,7 +171,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
     for i, obj in enumerate(found):
         if obj is None:
             continue
-        part = assembly.pComponents[i]
+        part = assembly.components[i]
         if part.bExtract and ok and extract_yes:
             obj.extract()
         elif part.bInRoom:
@@ -233,9 +193,9 @@ def assemblyFindAssembly(g: GameWorld, pszAssemblyName: str) -> obj_vnum | None:
     """The first assembly whose object is named so."""
     from dbat.systems.search import isname
 
-    if not g.g_pAssemblyTable or not pszAssemblyName:
+    if not pszAssemblyName:
         return None
-    for a in g.g_pAssemblyTable[: g.g_lNumAssemblies]:
+    for a in g.assemblies:
         proto = obj_proto_of(g, a.lVnum)
         if proto is None:
             mud_log("SYSERR: assemblyFindAssembly(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
@@ -251,13 +211,12 @@ def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
     if pCharacter is None:
         mud_log("SYSERR: assemblyListAssembliesToChar(): NULL 'pCharacter'.")
         return
-    if not g.g_pAssemblyTable:
+    if not g.assemblies:
         pCharacter.send("No assemblies exist.\r\n")
         return
 
     pCharacter.send("The following assemblies exists:\r\n")
-    for i in range(g.g_lNumAssemblies):
-        a = g.g_pAssemblyTable[i]
+    for a in g.assemblies:
         proto = obj_proto_of(g, a.lVnum)
         if proto is None:
             pCharacter.send("[-----] ***RESERVED***\r\n")
@@ -271,8 +230,7 @@ def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
                 a.uchAssemblyType.label,
             )
         )
-        for j in range(a.lNumComponents):
-            c = a.pComponents[j]
+        for c in a.components:
             part = obj_proto_of(g, c.lVnum)
             if part is None:
                 pCharacter.send(" -----: ***RESERVED***\r\n")
@@ -295,10 +253,9 @@ def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
 
 def assemblyDestroy(g: GameWorld, v: obj_vnum) -> bool:
     """Takes v's assembly out of the table; False, and logged, if it has none."""
-    i = _get_index(g, v) if g.g_pAssemblyTable else -1
-    if i < 0:
+    a = assemblyGetAssemblyPtr(g, v)
+    if a is None:
         mud_log(str_format("SYSERR: assemblyDestroy(): Invalid 'lVnum' #{:d}.", v))
         return False
-    del g.g_pAssemblyTable[i]
-    g.g_lNumAssemblies -= 1
+    g.assemblies.remove(a)
     return True
