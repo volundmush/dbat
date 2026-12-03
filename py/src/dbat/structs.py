@@ -399,8 +399,8 @@ class player_special_data:
     color_choices: dict[int, str] = field(default_factory=lambda: {})  # those that aren't the default
     murder: int = 0
     training: dict[Stat, int] = field(default_factory=lambda: {})  # through Character.training()
-    carrying_uid: int = 0
-    carried_by_uid: int = 0
+    carrying_uid: int | None = None
+    carried_by_uid: int | None = None
     racial_pref: int = 0
     gauntlet: int = 0
     tlevel: int = 0
@@ -1063,7 +1063,7 @@ class GameWorld:
     DRAGONR: room_vnum | None = room_vnum(0)
     DRAGONZ: zone_vnum = zone_vnum(0)
     WISH: list[int] = field(default_factory=lambda: [0] * 2)
-    EDRAGON_uid: int = 0
+    EDRAGON_uid: int | None = None
     SHADOW_DRAGON1: room_vnum | None = room_vnum(0)
     SHADOW_DRAGON2: room_vnum | None = room_vnum(0)
     SHADOW_DRAGON3: room_vnum | None = room_vnum(0)
@@ -1092,9 +1092,9 @@ class GameWorld:
     PCOUNTDAY: int = 0
     topname: list[str] = field(default_factory=lambda: [""] * 25)
     toppoint: list[int] = field(default_factory=lambda: [0] * 25)
-    ch_selling_uid: int = 0
-    ch_buying_uid: int = 0
-    obj_selling_uid: int = 0
+    ch_selling_uid: int | None = None
+    ch_buying_uid: int | None = None
+    obj_selling_uid: int | None = None
     aucstat: AuctionState = AuctionState.NULL_STATE
     curbid: int = 0
     bfs_queue_head: object | None = None

@@ -277,15 +277,15 @@ def auction_obj(g: GameWorld) -> Object | None:
 
 
 def auction_set_seller(g: GameWorld, ch: Character | None) -> None:
-    g.ch_selling_uid = ch.id if ch is not None else 0
+    g.ch_selling_uid = (ch.id or None) if ch is not None else None
 
 
 def auction_set_buyer(g: GameWorld, ch: Character | None) -> None:
-    g.ch_buying_uid = ch.id if ch is not None else 0
+    g.ch_buying_uid = (ch.id or None) if ch is not None else None
 
 
 def auction_set_obj(g: GameWorld, obj: Object | None) -> None:
-    g.obj_selling_uid = obj.id if obj is not None else 0
+    g.obj_selling_uid = (obj.id or None) if obj is not None else None
 
 
 def _last_carried(g: GameWorld, ch: Character, pick: Callable[[Object], bool]) -> Object | None:

@@ -220,15 +220,13 @@ def do_mtransform(g: GameWorld, ch: Character, argument: str) -> None:
     tmpmob.script = ch.script
     tmpmob.memory = ch.memory
     tmpmob.follower_ids = ch.follower_ids
-    master = ch.master
-    tmpmob.master_uid = master.id if master is not None else 0
+    tmpmob.master = ch.master
     tmpmob.was_in_room = ch.was_in_room
     tmpmob.gold = ch.gold
     tmpmob.position = ch.position
     tmpmob.carry_weight = ch.carry_weight
     tmpmob.carry_items = ch.carry_items
-    fighting = ch.fighting
-    tmpmob.fighting_uid = fighting.id if fighting is not None else 0
+    tmpmob.fighting = ch.fighting
     char_assign(ch, tmpmob)
 
     for pos, o in was_worn:

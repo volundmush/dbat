@@ -120,8 +120,9 @@ class id_table[T]:
     def __init__(self) -> None:
         self._items: dict[int, T] = {}  # oldest first: a dict keeps the order things were added in
 
-    def find(self, id_: int) -> T | None:
-        return self._items.get(id_)
+    def find(self, id_: int | None) -> T | None:
+        """The entity with this id, or None (as for None, nobody's)."""
+        return self._items.get(id_) if id_ is not None else None
 
     def add(self, id_: int, item: T) -> bool:
         """Adds item as the newest. False if the id is taken, or isn't positive."""

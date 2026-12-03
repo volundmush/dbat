@@ -269,10 +269,10 @@ class Lifecycle:
         g = self.world
         self.worn.clear()
         self.follower_ids.clear()
-        self.master_uid = 0
+        self.master = None
         self.in_room = None
         self.carrying.clear()
-        self.fighting_uid = 0
+        self.fighting = None
         self.position = Position.STANDING
         self.mob_specials.default_pos = Position.STANDING
         self.carry_weight = 0

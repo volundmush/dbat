@@ -161,11 +161,11 @@ def reset_session_state(g: GameWorld, ch: Character) -> None:
         set_flag(ch, PlayerFlag.KNOCKED, False)
     if ch.race is Race.ANDROID and not has_flag(ch, AffFlag.INFRAVISION):
         set_flag(ch, AffFlag.INFRAVISION, True)
-    ch.absorbing_uid = 0
-    ch.absorbby_uid = 0
-    ch.sits_uid = 0
-    ch.blocked_uid = 0
-    ch.blocks_uid = 0
+    ch.absorbing = None
+    ch.absorbby = None
+    ch.sits = None
+    ch.blocked = None
+    ch.blocks = None
     ch.overf = False
     ch.spam = 0
     ch.rage_meter = 0

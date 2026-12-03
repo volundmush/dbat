@@ -101,9 +101,9 @@ _PAIRS: tuple[tuple[str, str, str, _get, _get], ...] = (
 )
 
 
-def _pair(g: GameWorld, a: _audit, ch: Character, name: str, uid: int, mine: str, theirs: str, get_mine: _get,
+def _pair(g: GameWorld, a: _audit, ch: Character, name: str, uid: int | None, mine: str, theirs: str, get_mine: _get,
           get_theirs: _get) -> None:  # fmt: skip
-    if uid:
+    if uid is not None:
         partner = get_mine(g, ch)
         if partner is None or not a.has_char(partner):
             a.problem("{}: {} someone who isn't in the game", name, mine)
@@ -123,20 +123,20 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
     def carrier(_g: GameWorld, c: Character) -> Character | None:
         return c.carrier()
 
-    _pair(g, a, ch, name, ps.carrying_uid if ps is not None else 0, "carrying", "carried_by", carrying, carrier)
-    _pair(g, a, ch, name, ps.carried_by_uid if ps is not None else 0, "carried_by", "carrying", carrier, carrying)
+    _pair(g, a, ch, name, ps.carrying_uid if ps is not None else None, "carrying", "carried_by", carrying, carrier)
+    _pair(g, a, ch, name, ps.carried_by_uid if ps is not None else None, "carried_by", "carrying", carrier, carrying)
 
     # a mind link can be one-way, and a poisoner can poison many
-    if ch.mindlink_uid and not a.has_char(ch.mindlink):
+    if ch.mindlink_uid is not None and not a.has_char(ch.mindlink):
         a.problem("{}: mind-linked to someone who isn't in the game", name)
-    if ch.poisonby_uid and not a.has_char(ch.poisonby):
+    if ch.poisonby_uid is not None and not a.has_char(ch.poisonby):
         a.problem("{}: poisoned by someone who isn't in the game", name)
-    if ch.master_uid and not a.has_char(ch.master):
+    if ch.master_uid is not None and not a.has_char(ch.master):
         a.problem("{}: follows someone who isn't in the game", name)
-    if ch.fighting_uid and not a.has_char(ch.fighting):
+    if ch.fighting_uid is not None and not a.has_char(ch.fighting):
         a.problem("{}: fighting someone who isn't in the game", name)
 
-    if ch.sits_uid:
+    if ch.sits_uid is not None:
         seat = ch.sits
         if seat is None or not a.has_obj(seat):
             a.problem("{}: sits on an object that isn't in the game", name)
@@ -261,19 +261,19 @@ def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
 
     _audit_object_is_listed(g, a, obj)
 
-    if obj.sitting_uid:
+    if obj.sitting_uid is not None:
         sitter = obj.sitting
         if sitter is None or not a.has_char(sitter):
             a.problem("object {:d}: sat on by someone who isn't in the game", vnum)
         elif sitter.sits is not obj:
             a.problem("object {:d}: sat on by {}, who says otherwise", vnum, sitter.display_name())
-    if obj.user_uid and not a.has_char(obj.user):
+    if obj.user_uid is not None and not a.has_char(obj.user):
         a.problem("object {:d}: used by someone who isn't in the game", vnum)
-    if obj.target_uid and not a.has_char(obj.target):
+    if obj.target_uid is not None and not a.has_char(obj.target):
         a.problem("object {:d}: targets someone who isn't in the game", vnum)
-    if obj.posted_to_uid and not a.has_obj(obj.posted_to):
+    if obj.posted_to_uid is not None and not a.has_obj(obj.posted_to):
         a.problem("object {:d}: posted to an object that isn't in the game", vnum)
-    if obj.fellow_wall_uid and not a.has_obj(obj.fellow_wall):
+    if obj.fellow_wall_uid is not None and not a.has_obj(obj.fellow_wall):
         a.problem("object {:d}: joined to a wall that isn't in the game", vnum)
 
     missing = False

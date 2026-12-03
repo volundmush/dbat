@@ -56,6 +56,7 @@ from dbat.entities.character.status import Status, StatusTemplate
 from dbat.entities.character.vitals import Vitals, VitalsTemplate
 from dbat.entities.components import CarriedInventory, Equipment, Followers, character_leave
 from dbat.entities.entity import Entity
+from dbat.entities.refs import character_ref, object_ref
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.senseis import Sensei
@@ -192,21 +193,21 @@ class Character(
     script: script_data | None = None
     memory: list[script_memory] = field(default_factory=lambda: [])  # oldest first
     follower_ids: id_list = field(default_factory=lambda: id_list())
-    master_uid: int = 0
+    master_uid: int | None = None
     master_id: int = 0
-    fighting_uid: int = 0
+    fighting_uid: int | None = None
     timer: int = 0
-    sits_uid: int = 0
-    blocks_uid: int = 0
-    blocked_uid: int = 0
-    absorbing_uid: int = 0
-    absorbby_uid: int = 0
-    defender_uid: int = 0
-    defending_uid: int = 0
-    poisonby_uid: int = 0
+    sits_uid: int | None = None
+    blocks_uid: int | None = None
+    blocked_uid: int | None = None
+    absorbing_uid: int | None = None
+    absorbby_uid: int | None = None
+    defender_uid: int | None = None
+    defending_uid: int | None = None
+    poisonby_uid: int | None = None
     grap: int = 0
-    grappling_uid: int = 0
-    grappled_uid: int = 0
+    grappling_uid: int | None = None
+    grappled_uid: int | None = None
     skill_slots: int = 0
     forgeting: Skill | None = None  # the skill being forgotten
     forgetcount: int = 0
@@ -237,9 +238,9 @@ class Character(
     listenroom: room_vnum | None = room_vnum(0)
     eavesdir: Direction | None = Direction.NORTH
     arenawatch: int = 0
-    drag_uid: int = 0
-    dragged_uid: int = 0
-    mindlink_uid: int = 0
+    drag_uid: int | None = None
+    dragged_uid: int | None = None
+    mindlink_uid: int | None = None
     lasthit: int = 0
     limbs: dict[Limb, int] = field(default_factory=lambda: {})  # through limb()
     bodyparts: BodyPart = field(default_factory=lambda: BodyPart(0))
@@ -292,135 +293,27 @@ class Character(
     lifebonus: int = 0
     asb: int = 0
     regen: int = 0
-    original_uid: int = 0
+    original_uid: int | None = None
     clones: int = 0
     relax_count: int = 0
 
-    @property
-    def fighting(self) -> Character | None:
-        """By id (fighting_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.fighting_uid) if self.fighting_uid else None
-
-    @fighting.setter
-    def fighting(self, v: Character | None) -> None:
-        self.fighting_uid = v.id if v is not None else 0
-
-    @property
-    def sits(self) -> Object | None:
-        """By id (sits_uid): None if it's 0 or names no object now."""
-        return self.world.objects.find(self.sits_uid) if self.sits_uid else None
-
-    @sits.setter
-    def sits(self, v: Object | None) -> None:
-        self.sits_uid = v.id if v is not None else 0
-
-    @property
-    def mindlink(self) -> Character | None:
-        """By id (mindlink_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.mindlink_uid) if self.mindlink_uid else None
-
-    @mindlink.setter
-    def mindlink(self, v: Character | None) -> None:
-        self.mindlink_uid = v.id if v is not None else 0
-
-    @property
-    def drag(self) -> Character | None:
-        """By id (drag_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.drag_uid) if self.drag_uid else None
-
-    @drag.setter
-    def drag(self, v: Character | None) -> None:
-        self.drag_uid = v.id if v is not None else 0
-
-    @property
-    def dragged(self) -> Character | None:
-        """By id (dragged_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.dragged_uid) if self.dragged_uid else None
-
-    @dragged.setter
-    def dragged(self, v: Character | None) -> None:
-        self.dragged_uid = v.id if v is not None else 0
-
-    @property
-    def grappling(self) -> Character | None:
-        """By id (grappling_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.grappling_uid) if self.grappling_uid else None
-
-    @grappling.setter
-    def grappling(self, v: Character | None) -> None:
-        self.grappling_uid = v.id if v is not None else 0
-
-    @property
-    def grappled(self) -> Character | None:
-        """By id (grappled_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.grappled_uid) if self.grappled_uid else None
-
-    @grappled.setter
-    def grappled(self, v: Character | None) -> None:
-        self.grappled_uid = v.id if v is not None else 0
-
-    @property
-    def original(self) -> Character | None:
-        """By id (original_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.original_uid) if self.original_uid else None
-
-    @original.setter
-    def original(self, v: Character | None) -> None:
-        self.original_uid = v.id if v is not None else 0
-
-    @property
-    def defender(self) -> Character | None:
-        """By id (defender_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.defender_uid) if self.defender_uid else None
-
-    @defender.setter
-    def defender(self, v: Character | None) -> None:
-        self.defender_uid = v.id if v is not None else 0
-
-    @property
-    def defending(self) -> Character | None:
-        """By id (defending_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.defending_uid) if self.defending_uid else None
-
-    @defending.setter
-    def defending(self, v: Character | None) -> None:
-        self.defending_uid = v.id if v is not None else 0
-
-    @property
-    def blocks(self) -> Character | None:
-        """By id (blocks_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.blocks_uid) if self.blocks_uid else None
-
-    @blocks.setter
-    def blocks(self, v: Character | None) -> None:
-        self.blocks_uid = v.id if v is not None else 0
-
-    @property
-    def blocked(self) -> Character | None:
-        """By id (blocked_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.blocked_uid) if self.blocked_uid else None
-
-    @blocked.setter
-    def blocked(self, v: Character | None) -> None:
-        self.blocked_uid = v.id if v is not None else 0
-
-    @property
-    def absorbing(self) -> Character | None:
-        """By id (absorbing_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.absorbing_uid) if self.absorbing_uid else None
-
-    @absorbing.setter
-    def absorbing(self, v: Character | None) -> None:
-        self.absorbing_uid = v.id if v is not None else 0
-
-    @property
-    def absorbby(self) -> Character | None:
-        """By id (absorbby_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.absorbby_uid) if self.absorbby_uid else None
-
-    @absorbby.setter
-    def absorbby(self, v: Character | None) -> None:
-        self.absorbby_uid = v.id if v is not None else 0
+    # The entities it points at, by the ids above
+    fighting = character_ref()
+    sits = object_ref()
+    mindlink = character_ref()
+    drag = character_ref()
+    dragged = character_ref()
+    grappling = character_ref()
+    grappled = character_ref()
+    original = character_ref()
+    defender = character_ref()
+    defending = character_ref()
+    blocks = character_ref()
+    blocked = character_ref()
+    absorbing = character_ref()
+    absorbby = character_ref()
+    master = character_ref()
+    poisonby = character_ref()
 
     @property
     def gauntlet(self) -> int:
@@ -601,24 +494,6 @@ class Character(
         ps = self.player_data("feat_points")
         if ps is not None:
             ps.feat_points = v
-
-    @property
-    def master(self) -> Character | None:
-        """By id (master_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.master_uid) if self.master_uid else None
-
-    @master.setter
-    def master(self, v: Character | None) -> None:
-        self.master_uid = v.id if v is not None else 0
-
-    @property
-    def poisonby(self) -> Character | None:
-        """By id (poisonby_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.poisonby_uid) if self.poisonby_uid else None
-
-    @poisonby.setter
-    def poisonby(self, v: Character | None) -> None:
-        self.poisonby_uid = v.id if v is not None else 0
 
     @property
     def uid(self) -> int:

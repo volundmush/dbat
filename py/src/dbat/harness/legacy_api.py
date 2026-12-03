@@ -276,47 +276,47 @@ def room_set_sector_type(room: Room, v: Sector) -> None:
 
 
 def char_set_sits(ch: Character, v: Object | None) -> None:
-    ch.sits_uid = v.id if v is not None else 0
+    ch.sits = v
 
 
 def char_set_mindlink(ch: Character, v: Character | None) -> None:
-    ch.mindlink_uid = v.id if v is not None else 0
+    ch.mindlink = v
 
 
 def char_set_drag(ch: Character, v: Character | None) -> None:
-    ch.drag_uid = v.id if v is not None else 0
+    ch.drag = v
 
 
 def char_set_dragged(ch: Character, v: Character | None) -> None:
-    ch.dragged_uid = v.id if v is not None else 0
+    ch.dragged = v
 
 
 def char_set_grappling(ch: Character, v: Character | None) -> None:
-    ch.grappling_uid = v.id if v is not None else 0
+    ch.grappling = v
 
 
 def char_set_grappled(ch: Character, v: Character | None) -> None:
-    ch.grappled_uid = v.id if v is not None else 0
+    ch.grappled = v
 
 
 def char_set_original(ch: Character, v: Character | None) -> None:
-    ch.original_uid = v.id if v is not None else 0
+    ch.original = v
 
 
 def char_set_defender(ch: Character, v: Character | None) -> None:
-    ch.defender_uid = v.id if v is not None else 0
+    ch.defender = v
 
 
 def char_set_defending(ch: Character, v: Character | None) -> None:
-    ch.defending_uid = v.id if v is not None else 0
+    ch.defending = v
 
 
 def char_set_blocks(ch: Character, v: Character | None) -> None:
-    ch.blocks_uid = v.id if v is not None else 0
+    ch.blocks = v
 
 
 def char_set_blocked(ch: Character, v: Character | None) -> None:
-    ch.blocked_uid = v.id if v is not None else 0
+    ch.blocked = v
 
 
 def char_set_last_tell(g: GameWorld, ch: Character, v: int) -> None:
@@ -326,11 +326,11 @@ def char_set_last_tell(g: GameWorld, ch: Character, v: int) -> None:
 
 
 def obj_set_sitting(obj: Object, v: Character | None) -> None:
-    obj.sitting_uid = v.id if v is not None else 0
+    obj.sitting = v
 
 
 def obj_set_user(obj: Object, v: Character | None) -> None:
-    obj.user_uid = v.id if v is not None else 0
+    obj.user = v
 
 
 def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:

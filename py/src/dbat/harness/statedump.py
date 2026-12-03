@@ -476,7 +476,7 @@ def object_instances(g: GameWorld, out: TextIO) -> None:
                 text(o.description),
                 o.healcharge,
                 o.foob,
-                o.posted_to_uid,
+                o.posted_to_uid or 0,
                 o.posttype,
             )
         )

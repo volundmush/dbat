@@ -223,11 +223,11 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str) -> None:
     master = ch.master
     if master is not None:
         master.follower_ids.remove(ch.id)
-        ch.master_uid = 0
+        ch.master = None
     if ch is leader:
         return
     if ch.would_follow_in_circle(leader):
         r.log("mfollow: Following in circles.")
         return
-    ch.master_uid = leader.id
+    ch.master = leader
     leader.follower_ids.add(ch.id)

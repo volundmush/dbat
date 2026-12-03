@@ -217,7 +217,7 @@ def stop_fighting(g: GameWorld, ch: Character) -> None:
         ch.combo = -1
         ch.combhits = 0
     g.combat_list.remove(ch.id, ch)
-    ch.fighting_uid = 0
+    ch.fighting = None
     if has_flag(ch, AffFlag.POSITION):
         set_flag(ch, AffFlag.POSITION, False)
     update_pos(g, ch)

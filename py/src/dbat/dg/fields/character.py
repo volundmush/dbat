@@ -190,8 +190,7 @@ def _global_char(q: FieldQuery, c: Character) -> str:
 
 
 def _carrying(q: FieldQuery, c: Character) -> bool:
-    ps = c.player_specials
-    return ps is not None and bool(ps.carrying_uid) and q.g.characters.find(ps.carrying_uid) is not None
+    return c.carried_character() is not None
 
 
 def _canbeseen(q: FieldQuery, c: Character) -> str:

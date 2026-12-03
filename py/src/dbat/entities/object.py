@@ -33,6 +33,7 @@ from dbat.consts import (
 from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
+from dbat.entities.refs import character_ref, object_ref
 from dbat.registry import id_list
 from dbat.skills import Skill
 from dbat.structs import obj_affected_type, obj_spellbook_spell
@@ -195,14 +196,14 @@ class Object(ObjectTemplate):
     generation: int = 0
     unique_id: int = 0
     script: script_data | None = None
-    sitting_uid: int = 0
+    sitting_uid: int | None = None
     scoutfreq: int = 0
     lload: int = 0
     healcharge: int = 0
     kicharge: int = 0
     kitype: Skill | None = None  # the ki attack that made it
-    user_uid: int = 0
-    target_uid: int = 0
+    user_uid: int | None = None
+    target_uid: int | None = None
     distance: int = 0
     foob: int = 0
     aucter: int = 0
@@ -212,53 +213,15 @@ class Object(ObjectTemplate):
     startbid: int = 0
     auctname: str = ""
     posttype: int = 0
-    posted_to_uid: int = 0
-    fellow_wall_uid: int = 0
+    posted_to_uid: int | None = None
+    fellow_wall_uid: int | None = None
 
-    @property
-    def sitting(self) -> Character | None:
-        """By id (sitting_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.sitting_uid) if self.sitting_uid else None
-
-    @sitting.setter
-    def sitting(self, v: Character | None) -> None:
-        self.sitting_uid = v.id if v is not None else 0
-
-    @property
-    def posted_to(self) -> Object | None:
-        """By id (posted_to_uid): None if it's 0 or names no object now."""
-        return self.world.objects.find(self.posted_to_uid) if self.posted_to_uid else None
-
-    @posted_to.setter
-    def posted_to(self, v: Object | None) -> None:
-        self.posted_to_uid = v.id if v is not None else 0
-
-    @property
-    def fellow_wall(self) -> Object | None:
-        """By id (fellow_wall_uid): None if it's 0 or names no object now."""
-        return self.world.objects.find(self.fellow_wall_uid) if self.fellow_wall_uid else None
-
-    @fellow_wall.setter
-    def fellow_wall(self, v: Object | None) -> None:
-        self.fellow_wall_uid = v.id if v is not None else 0
-
-    @property
-    def target(self) -> Character | None:
-        """By id (target_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.target_uid) if self.target_uid else None
-
-    @target.setter
-    def target(self, v: Character | None) -> None:
-        self.target_uid = v.id if v is not None else 0
-
-    @property
-    def user(self) -> Character | None:
-        """By id (user_uid): None if it's 0 or names no character now."""
-        return self.world.characters.find(self.user_uid) if self.user_uid else None
-
-    @user.setter
-    def user(self, v: Character | None) -> None:
-        self.user_uid = v.id if v is not None else 0
+    # The entities it points at, by the ids above
+    sitting = character_ref()
+    posted_to = object_ref()
+    fellow_wall = object_ref()
+    target = character_ref()
+    user = character_ref()
 
     @property
     def uid(self) -> int:
