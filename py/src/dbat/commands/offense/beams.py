@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Outcome
 from dbat.commands.base import Name
 from dbat.commands.movement import do_simple_move
@@ -26,7 +27,6 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
@@ -563,7 +563,7 @@ def beam_knockback(s: ki_shot, how: Outcome) -> None:
                 act_target(act_to.notvict),
             )
             s.dmg *= 2
-            hurt(g, 1, 195, ch, vict, None, s.dmg, DamageSort.KI)
+            Hit(ch, vict, s.dmg, DamageSort.KI, limb_chance=195, leg=True).deal()
 
 
 DUALBEAM = ki_attack(

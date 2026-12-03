@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.area import (
@@ -33,7 +34,6 @@ from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld
-from dbat.systems.combat import hurt
 from dbat.systems.techniques import tech_impact_scenery
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -130,7 +130,7 @@ def renzokou_strike(s: ki_shot, where: int) -> bool:
     else:
         s.dmg = int(s.dmg * 0.01)
         s.dmg *= s.tally
-    hurt(s.g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+    Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
     return True
 
 

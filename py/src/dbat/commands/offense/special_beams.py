@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from dbat.combat.kinds import AttackKind, DamageSort, Outcome
+from dbat.combat.hit import Hit
+from dbat.combat.kinds import AttackKind, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_absorb, ki_attack, ki_shot
 from dbat.consts import (
@@ -21,7 +22,7 @@ from dbat.net.messages import act, act_msgs, act_target, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
-from dbat.systems.combat import calc_critical, check_ruby, damtype, hurt
+from dbat.systems.combat import calc_critical, check_ruby, damtype
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -74,7 +75,7 @@ def honoo_at_object(s: ki_shot) -> bool:
         s.dmg *= 3
     act(g, s.attack.obj_to_char, False, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, False, s.ch, s.obj, None, act_target(act_to.room))
-    hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, DamageSort.PHYSICAL)
+    Hit(s.ch, s.obj, s.dmg).deal()
     s.ch.pay_points(s.attperc, 0)
     return True
 

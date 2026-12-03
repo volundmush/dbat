@@ -8,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.area import (
@@ -35,7 +36,7 @@ from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum
-from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_defender, hurt
+from dbat.systems.combat import calc_critical, damtype, handle_cooldown, handle_defender
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_handle_charge, tech_handle_crashdown
 from dbat.util.args import take_arg
@@ -578,7 +579,7 @@ def form_charged_ball(g: GameWorld, ch: Character, argument: str, b: charged_bal
     if prob < perc - 20:
         act(g, b.fail_to_char, True, ch, None, None, act_target(act_to.actor))
         act(g, b.fail_to_room, True, ch, None, None, act_target(act_to.room))
-        hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
+        Hit(ch, vict, 0, DamageSort.KI).deal()
         ch.pay_points(attperc, 0)
         if b.cooldown:
             handle_cooldown(g, ch, b.cooldown)

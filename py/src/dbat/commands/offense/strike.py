@@ -11,6 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import ClassVar
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command
 from dbat.consts import (
@@ -39,7 +40,6 @@ from dbat.systems.combat import (
     handle_defender,
     handle_defense,
     handle_multihit,
-    hurt,
     roll_accuracy,
     roll_hitloc,
 )
@@ -108,8 +108,8 @@ class strike_attack:
     parry_crit: int = 1  # calc_critical()'s argument for a counterblow
     block_kind: AttackKind | None = None  # what it counts as when blocked, if not kind
     avoid_die: int = 0  # blocking and dodging it are rolled against rand_number(1, this), if not axion_dice(10)
-    limb_hurt: int = 0  # hurt()'s limb argument for a hit on an arm or a leg
-    leg_flag: int = 0  # hurt()'s first argument for a hit on a leg
+    limb_hurt: int = 0  # a Hit's limb_chance, on an arm or a leg
+    hurts_legs: bool = False  # a hit on a leg can hurt one (quirk: if not, an arm)
     fireshield: str = ""  # what of the user a fire shield burns when it hits
     spent_hurts_first: bool = False  # quirk: a miss of someone with no stamina left hurts them before the user pays
     spent_free: bool = False  # quirk: and the user then pays nothing
@@ -193,7 +193,7 @@ def _land(s: strike_shot) -> None:
     act_triple(g, atk.hits[where - 1], s.ch, None, vict)
     if atk.on_spot is not None:
         atk.on_spot(s, where)
-    leg = limb = 0  # hurt()'s first two arguments
+    limb_chance = 0
     spot = (atk.spots or _STANDARD)[where - 1]
     if spot is HitSpot.BODY:
         if s.ch.has_bonus(BonusTrait.SOFT):
@@ -202,14 +202,13 @@ def _land(s: strike_shot) -> None:
         s.dmg = int(s.dmg * (atk.head_crit(s) if atk.head_crit is not None else calc_critical(g, s.ch, 0)))
     elif spot is HitSpot.ARM:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
-        limb = atk.limb_hurt
+        limb_chance = atk.limb_hurt
     else:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
-        leg = atk.leg_flag
-        limb = atk.limb_hurt
+        limb_chance = atk.limb_hurt
     if atk.before_damage is not None:
         atk.before_damage(s, where)
-    hurt(g, leg, limb, s.ch, s.vict, None, s.dmg, DamageSort.PHYSICAL)
+    Hit(s.ch, s.vict, s.dmg, limb_chance=limb_chance, leg=atk.hurts_legs and spot is HitSpot.LEG).deal()
     dam_eq_loc(g, s.vict, spot)
 
 
@@ -249,11 +248,11 @@ def _at_victim(s: strike_shot) -> None:
         if vict.current_stamina() <= 0:
             act_triple(g, atk.miss_spent, s.ch, None, vict)
             if atk.spent_hurts_first:
-                hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.PHYSICAL)
+                Hit(s.ch, vict, 0).deal()
                 _pay(s, 0 if atk.spent_free else s.stcost // 2)
             else:
                 _pay(s, s.stcost // 2)
-                hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.PHYSICAL)
+                Hit(s.ch, vict, 0).deal()
             return
         if pry > rand_number(g, 1, 140) and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(g, atk.parry, s.ch, None, vict)
@@ -262,7 +261,7 @@ def _at_victim(s: strike_shot) -> None:
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             s.dmg = damtype(g, vict, AttackKind.COUNTER, s.skill, 0)
             s.dmg = int(s.dmg * calc_critical(g, s.ch, atk.parry_crit))
-            hurt(g, 0, 0, vict, s.ch, None, s.dmg, DamageSort.COUNTER)  # the counterblow
+            Hit(vict, s.ch, s.dmg, DamageSort.COUNTER).deal()  # the counterblow
             return
         if avoids(blk):
             act_triple(g, atk.block, s.ch, None, vict)
@@ -270,17 +269,17 @@ def _at_victim(s: strike_shot) -> None:
             _pay(s, s.stcost // 2)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             s.dmg = damtype(g, s.ch, atk.block_kind if atk.block_kind is not None else atk.kind, s.skill, 0) // 4
-            hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.PHYSICAL)
+            Hit(s.ch, vict, s.dmg).deal()
             return
         if avoids(dge):
             act_triple(g, atk.dodge, s.ch, None, vict)
             vict.improve_skill(Skill.DODGE, 0)
             _pay(s, s.stcost // 2)
-            hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.PHYSICAL)
+            Hit(s.ch, vict, 0).deal()
             return
         act_triple(g, atk.miss, s.ch, None, vict)
         _pay(s, s.stcost // 2)
-        hurt(g, 0, 0, s.ch, vict, None, 0, DamageSort.PHYSICAL)
+        Hit(s.ch, vict, 0).deal()
         return
 
     _land(s)
@@ -300,7 +299,7 @@ def _at_object(s: strike_shot) -> None:
     s.dmg = s.ch.current_power_level() // 10000 + s.ch.aff_abils.str
     act(g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
-    hurt(g, 0, 0, s.ch, None, s.obj, s.dmg, DamageSort.PHYSICAL)
+    Hit(s.ch, s.obj, s.dmg).deal()
     _pay(s, s.stcost)
 
 

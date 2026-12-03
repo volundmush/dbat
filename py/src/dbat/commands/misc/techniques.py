@@ -13,6 +13,7 @@ from __future__ import annotations
 import dataclasses
 from dataclasses import dataclass
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
@@ -64,7 +65,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.combat import handle_cooldown, hurt
+from dbat.systems.combat import handle_cooldown
 from dbat.systems.fight import die, group_gain, set_fighting, solo_gain
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
@@ -265,7 +266,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         )
         ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
         dmg = int(ch.effective_maximum_power_level() * 0.08)
-        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
+        Hit(ch, vict, dmg).deal()
         ch.wait = PULSE_3SEC
         return
     act_triple(
@@ -462,7 +463,7 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
             act_target(act_to.room),
         )
         do_simple_move(g, vict, dir_, True)
-        hurt(g, 0, 0, ch, vict, None, cost * 4, DamageSort.KI)
+        Hit(ch, vict, cost * 4, DamageSort.KI).deal()
 
 
 def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chance: int, cost: int) -> None:

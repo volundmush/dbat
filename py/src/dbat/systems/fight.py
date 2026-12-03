@@ -1,5 +1,5 @@
 """Fighting, as libs/dbat/src/systems/fight.cpp: starting and stopping fights, the violence round (fight_stack()) and
-what mobs do in it, dying (die(), raw_kill(), the corpses) and the gains of a kill. What hurts (hurt()) and the
+what mobs do in it, dying (die(), raw_kill(), the corpses) and the gains of a kill. What hurts (combat.hit) and the
 fighter's balance are combat.cpp's (systems/combat.py)."""
 
 # ruff: noqa: E501, SIM102 - made from the C++ one for one
@@ -9,7 +9,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from functools import cache
 
-from dbat.combat.kinds import DamageSort
 from dbat.consts import (
     PASSES_PER_SEC,
     VAL_CONTAINER_CAPACITY,
@@ -70,6 +69,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import raw_or_none
+lazy from dbat.combat.hit import Hit
 lazy from dbat.commands.base import Command
 lazy from dbat.commands.combat import (
     CmdHeadbutt,
@@ -133,7 +133,7 @@ lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg import events
 lazy from dbat.net.messages import act, send_to_all, send_to_room
 lazy from dbat.systems.broadcast import send_to_scouter, send_to_sense, send_to_worlds
-lazy from dbat.systems.combat import handle_spiral, hurt, roll_balance
+lazy from dbat.systems.combat import handle_spiral, roll_balance
 lazy from dbat.systems.local_limits import gain_exp
 
 __all__ = [
@@ -1281,7 +1281,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         act(g, "@C$n@W crushes YOU@W some more!@n", True, ch, None, held, act_target(act_to.vict))
         act(g, "@C$n@W crushes @c$N@W some more!@n", True, ch, None, held, act_target(act_to.notvict))
         damg = int(ch.aff_abils.str * (10 + ch.effective_maximum_power_level() * 0.005))
-        hurt(g, 0, 0, ch, held, None, damg, DamageSort.PHYSICAL)
+        Hit(ch, held, damg).deal()
     if ch.grappled is not None and rand_number(g, 1, 2) == 2:
         ch.send("@CTry 'escape' to break free from the hold!@n\r\n")
     if ch.race is Race.HALFBREED and has_flag(ch, PlayerFlag.FURY):

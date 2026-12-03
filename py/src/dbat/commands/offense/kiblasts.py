@@ -4,7 +4,8 @@
 
 from __future__ import annotations
 
-from dbat.combat.kinds import AttackKind, DamageSort, HitSpot, Outcome
+from dbat.combat.hit import Hit
+from dbat.combat.kinds import AttackKind, HitSpot, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.area import (
     EXPLOSION_ESCAPE,
@@ -34,7 +35,6 @@ from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.combat import hurt
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
@@ -183,7 +183,7 @@ def shogekiha_at_object(s: ki_shot) -> bool:
         obj.kicharge = obj.kicharge - (ch.charge)
         ch.charge = 0
         s.dmg = obj.kicharge
-        hurt(g, 0, 0, nn(obj.user), ch, None, s.dmg, DamageSort.PHYSICAL)
+        Hit(nn(obj.user), ch, s.dmg).deal()
         obj.extract()
         return True
     return False
@@ -514,7 +514,7 @@ SHOGEKIHA = ki_attack(
     cooldown=5,
     limb_hurt=0,
     soft_crit=False,
-    leg_flag=0,
+    hurts_legs=False,
     dodge_scatters=False,
     block=act_msgs(
         "@C$N@W moves quickly and blocks shogekiha!@n",

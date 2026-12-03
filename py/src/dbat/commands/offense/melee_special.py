@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
@@ -47,7 +48,6 @@ from dbat.systems.combat import (
     handle_defense,
     handle_knockdown,
     handle_parry,
-    hurt,
     roll_accuracy,
     roll_hitloc,
 )
@@ -220,7 +220,7 @@ def rogafufuken_counterblow(s: ki_shot) -> None:
     nn(s.vict).pay_points(0, nn(s.vict).effective_maximum_power_level() // 500)
     s.dmg = damtype(g, nn(s.vict), AttackKind.COUNTER, s.skill, s.attperc)
     s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
-    hurt(g, 0, 0, nn(s.vict), s.ch, None, s.dmg, DamageSort.COUNTER)
+    Hit(nn(s.vict), s.ch, s.dmg, DamageSort.COUNTER).deal()
 
 
 def rogafufuken_fireshield(s: ki_shot) -> None:
@@ -238,7 +238,7 @@ HEELDROP = strike_attack(
     skill_before_grav=True,
     parry_crit=0,
     limb_hurt=180,
-    leg_flag=1,
+    hurts_legs=True,
     fireshield="leg",
     parry=act_msgs(
         "@C$N@W parries your heeldrop with a punch of $S own!@n",
@@ -314,7 +314,7 @@ SLAM = strike_attack(
     stamina_share=100,
     improve_mode=1,
     limb_hurt=195,
-    leg_flag=1,
+    hurts_legs=True,
     fireshield="hands",
     parry=act_msgs(
         "@C$N@W parries your slam with a punch of $S own!@n",
@@ -397,7 +397,7 @@ TAILWHIP = strike_attack(
     keeps_combo=True,
     block_kind=AttackKind.KNEE,
     limb_hurt=195,
-    leg_flag=1,
+    hurts_legs=True,
     fireshield="tail",
     parry=act_msgs(
         "@C$N@W parries your tailwhip with a punch of $S own!@n",
@@ -612,7 +612,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
                 vict,
             )
             ch.pay_points(0, stcost // 2)
-            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
+            Hit(ch, vict, 0).deal()
             return
         if pry > rand_number(g, 1, 140) and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)):
             act_triple(
@@ -632,7 +632,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             dmg = damtype(g, vict, AttackKind.WEAPON, skill, 0)
             dmg = int(dmg * calc_critical(g, ch, 1))
-            hurt(g, 0, 0, vict, ch, None, dmg, DamageSort.COUNTER)
+            Hit(vict, ch, dmg, DamageSort.COUNTER).deal()
             return
         if blk > axion_dice(g, 10):
             act_triple(
@@ -651,7 +651,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             ch.pay_points(0, stcost // 2)
             vict.pay_points(0, vict.effective_maximum_power_level() // 500)
             dmg = damtype(g, ch, AttackKind.SLAM, skill, 0) // 4
-            hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
+            Hit(ch, vict, dmg).deal()
             return
         if dge > axion_dice(g, 10):
             act_triple(
@@ -668,7 +668,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             )
             vict.improve_skill(Skill.DODGE, 0)
             ch.pay_points(0, stcost // 2)
-            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
+            Hit(ch, vict, 0).deal()
             return
         act_triple(
             g,
@@ -683,7 +683,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             vict,
         )
         ch.pay_points(0, stcost // 2)
-        hurt(g, 0, 0, ch, vict, None, 0, DamageSort.PHYSICAL)
+        Hit(ch, vict, 0).deal()
         return
     dmg = damtype(g, ch, AttackKind.HEELDROP, skill, 0)
     if not ch.is_npc():
@@ -697,7 +697,7 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
             dmg = int(dmg * calc_critical(g, ch, bite_crit))
         elif ch.has_bonus(BonusTrait.SOFT):
             dmg = int(dmg * calc_critical(g, ch, 2))
-        hurt(g, 0, 0, ch, vict, None, dmg, DamageSort.PHYSICAL)
+        Hit(ch, vict, dmg).deal()
         dam_eq_loc(g, vict, bite_eq)
     if not ch.is_npc() and axion_dice(g, 0) > vict.aff_abils.con and rand_number(g, 1, 5) == 5:
         act(g, "@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
@@ -761,7 +761,7 @@ class CmdBite(Command):
         act(
             g, "@C$n@W bites $p@W extremely hard!@n", True, ch, obj, None, act_target(act_to.room)
         )  # quirk: the biter isn't told
-        hurt(g, 0, 0, ch, None, obj, dmg, DamageSort.PHYSICAL)
+        Hit(ch, obj, dmg).deal()
         ch.pay_points(0, stcost)
 
 

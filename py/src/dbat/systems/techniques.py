@@ -6,7 +6,6 @@ The C++'s out-parameters come back as a tuple."""
 
 from __future__ import annotations
 
-from dbat.combat.kinds import DamageSort
 from dbat.consts import (
     AffFlag,
     BonusTrait,
@@ -25,6 +24,7 @@ from dbat.structs import GameWorld, id_list, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
+lazy from dbat.combat.hit import Hit
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.fight import impact_sound
 lazy from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
@@ -239,7 +239,6 @@ def tech_impact_scenery(
 
 
 def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: str) -> None:
-    from dbat.systems.combat import hurt
 
     if (
         vict.current_power_level() > 0
@@ -278,7 +277,7 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         )
         dmg = int(vict.maximum_ki() * 0.02)
         vict.burns += 1
-        hurt(g, 0, 0, vict, ch, None, dmg, DamageSort.PHYSICAL)
+        Hit(vict, ch, dmg).deal()
         if ch.has_bonus(BonusTrait.FIRE_PRONE):
             ch.send("@RYou are extremely flammable and are burned by the attack!@n\r\n")
             vict.send("@RThey are easily burned!@n\r\n")

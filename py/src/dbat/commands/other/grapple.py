@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.combat.kinds import DamageSort
+from dbat.combat.hit import Hit
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     PULSE_2SEC,
@@ -36,7 +36,6 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum
-from dbat.systems.combat import hurt
 from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, isname, search_target
@@ -640,7 +639,7 @@ def _struggle(
     """After a failed try, a one in three chance of hurting the holder enough to break free if it knocks them out"""
     _tell_of_hold(g, _STRUGGLES, holder, ch)
     if rand_number(g, 1, 3) == 3:
-        hurt(g, 0, 0, ch, holder, None, int(ch.effective_maximum_power_level() * 0.025), DamageSort.PHYSICAL)
+        Hit(ch, holder, int(ch.effective_maximum_power_level() * 0.025)).deal()
         # the blow can end the hold itself, knocking out or killing the holder; it used to crash here then
         still = holder_now()
         if still is not None and still.position == Position.SLEEPING:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
 from dbat.commands.base import Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_act, ki_attack, ki_shot
@@ -26,7 +27,7 @@ from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
-from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype, hurt
+from dbat.systems.combat import calc_critical, check_ruby, dam_eq_loc, damtype
 from dbat.systems.fight import die, group_gain, remove_limb, solo_gain
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
@@ -73,14 +74,14 @@ def cleave(s: ki_shot, m: cut_msgs) -> bool:
         if vict.skill(Skill.REGENERATE) > rand_number(g, 1, 101) and (vict.current_ki()) >= vict.maximum_ki() // 40:
             ki_act(s, m.regenerates)
             vict.lose_ki(vict.maximum_ki() // 40, 0)
-            hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
+            Hit(s.ch, vict, s.dmg, DamageSort.KI).deal()
         else:
             ki_act(s, m.kills)
             if m.beheads:
                 vict.death_type = DeathType.HEAD
             slay(s)
     else:
-        hurt(g, 0, 0, s.ch, vict, None, s.dmg, DamageSort.KI)
+        Hit(s.ch, vict, s.dmg, DamageSort.KI).deal()
         return True
     return False
 
@@ -198,7 +199,7 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     if _sw1 == 1:
         if s.ch.has_bonus(BonusTrait.SOFT):
             s.dmg = int(s.dmg * calc_critical(g, s.ch, 2))
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.BODY)
         cut_tail(s, TWIN_SLASH_TAIL)
         return True
@@ -211,13 +212,13 @@ def twin_slash_hit(s: ki_shot, where: int, sever_odds: int) -> bool:
     elif _sw1 == 4:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, TWIN_SLASH_ARMS, 2, 1, sever_odds)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw1 == 5:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, TWIN_SLASH_LEGS, 4, 3, sever_odds)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
     return False
@@ -258,7 +259,7 @@ def phoenix_slash_at_object(s: ki_shot) -> bool:
     s.dmg *= 3
     act(s.g, s.attack.obj_to_char, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.actor))
     act(s.g, s.attack.obj_to_room, s.attack.obj_hide, s.ch, s.obj, None, act_target(act_to.room))
-    hurt(s.g, 0, 0, s.ch, None, s.obj, s.dmg, DamageSort.PHYSICAL)
+    Hit(s.ch, s.obj, s.dmg).deal()
     s.ch.pay_points(s.attperc, 0)
     return True
 
@@ -372,13 +373,13 @@ def kienzan_strike(s: ki_shot, where: int) -> bool:
     elif _sw2 == 4:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, KIENZAN_ARMS, 2, 1)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.ARM)
         return True
     elif _sw2 == 5:
         s.dmg = int(s.dmg * calc_critical(g, s.ch, 1))
         sever(s, KIENZAN_LEGS, 4, 3)
-        hurt(g, 0, 0, s.ch, nn(s.vict), None, s.dmg, DamageSort.KI)
+        Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
         dam_eq_loc(g, nn(s.vict), HitSpot.LEG)
         return True
     return False

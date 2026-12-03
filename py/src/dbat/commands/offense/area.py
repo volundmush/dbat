@@ -12,6 +12,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import ClassVar
 
+from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command
 from dbat.commands.offense.ki_attack import charge_share
@@ -24,7 +25,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
-from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown, hurt
+from dbat.systems.combat import damtype, handle_cooldown, handle_dodge, handle_knockdown
 from dbat.systems.techniques import tech_handle_charge
 from dbat.util.args import take_arg
 from dbat.util.rng import rand_number
@@ -184,13 +185,13 @@ def _catch_everyone(s: area_shot) -> None:
         dge = handle_dodge(g, vict)
         if area_vanishes(g, ch, vict, atk.vanish):
             if atk.vanish_hurts:
-                hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
+                Hit(ch, vict, 0, DamageSort.KI).deal()
             continue
         if dge + rand_number(g, atk.dodge_low, 5) > s.skill:
             act_triple(g, atk.escape, ch, None, vict)
             if atk.dodge_improves_first:
                 vict.improve_skill(Skill.DODGE, 0)
-            hurt(g, 0, 0, ch, vict, None, 0, DamageSort.KI)
+            Hit(ch, vict, 0, DamageSort.KI).deal()
             if not atk.dodge_improves_first:
                 vict.improve_skill(Skill.DODGE, 0)
             continue
@@ -200,7 +201,7 @@ def _catch_everyone(s: area_shot) -> None:
             and (atk.knockdown == area_knockdown.always or rand_number(g, 1, 4) == 4)
         ):  # fmt: skip
             handle_knockdown(g, vict)
-        hurt(g, 0, 0, ch, vict, None, s.dmg, DamageSort.KI)
+        Hit(ch, vict, s.dmg, DamageSort.KI).deal()
 
 
 def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area_attack) -> None:

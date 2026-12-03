@@ -64,7 +64,7 @@ UPPERCUT = strike_attack(
     stamina_share=200,
     improve_mode=1,
     limb_hurt=195,
-    leg_flag=1,
+    hurts_legs=True,
     fireshield="hand",
     parry=act_msgs(
         "@C$N@W parries your uppercut with a punch of $S own!@n",
@@ -143,7 +143,7 @@ ROUNDHOUSE = strike_attack(
     improve_mode=1,
     needs=strike_needs.legs,
     limb_hurt=195,
-    leg_flag=1,
+    hurts_legs=True,
     fireshield="leg",
     parry=act_msgs(
         "@C$N@W parries your roundhouse with a punch of $S own!@n",

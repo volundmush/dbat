@@ -100,7 +100,7 @@ class AttackKind(GameEnum):
 
 
 class DamageSort(Enum):
-    """How hurt() counts a hit's damage. The physical sorts are the strikes' and weapons', the counterblow's too."""
+    """How a Hit's damage counts. The physical sorts are the strikes' and weapons', the counterblow's too."""
 
     PHYSICAL = 0, True
     KI = 1, False
