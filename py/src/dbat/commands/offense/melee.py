@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dbat.combat.balance import knock_down
 from dbat.combat.engine.strike import Needs, Strike
 from dbat.combat.kinds import AttackKind, HitSpot
 from dbat.commands.base import Name
@@ -10,7 +11,6 @@ from dbat.consts import AffFlag, Position
 from dbat.entities.flags import has_flag
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.combat import handle_knockdown
 from dbat.util.rng import rand_number
 
 __all__ = ["CmdElbow", "CmdKick", "CmdKnee", "CmdPunch", "CmdRoundhouse", "CmdUppercut"]
@@ -61,7 +61,7 @@ class CmdRoundhouse(Strike):
             and self.vict.position == Position.STANDING
             and rand_number(self.g, 1, 8) >= 7
         ):
-            handle_knockdown(self.g, self.vict)
+            knock_down(self.vict)
 
 
 class CmdElbow(Strike):

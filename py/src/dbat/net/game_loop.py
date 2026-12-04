@@ -201,11 +201,11 @@ def _copyover_check(g: GameWorld) -> None:
 
 
 def _homing_huge_broken(g: GameWorld) -> None:
-    from dbat.systems.combat import homing_update, huge_update
+    from dbat.combat.flight import charged_balls_tick, homing_balls_tick
 
     if rand_number(g, 1, 2) == 2:
-        homing_update(g)
-    huge_update(g)
+        homing_balls_tick(g)
+    charged_balls_tick(g)
     broken_update(g)
 
 

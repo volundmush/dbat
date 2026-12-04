@@ -6,6 +6,7 @@ from typing import ClassVar, Final
 
 from dbat.combat.accuracy import critical
 from dbat.combat.arith import add_share
+from dbat.combat.balance import knock_down
 from dbat.combat.damage import attack_damage
 from dbat.combat.defence import Defences, parry_roll
 from dbat.combat.engine.ki import KiAttack
@@ -34,9 +35,6 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.combat import (
-    handle_knockdown,
-)
 from dbat.systems.fight import impact_sound
 from dbat.systems.techniques import (
     tech_handle_crashdown,
@@ -216,7 +214,7 @@ class CmdTailwhip(Strike):
             and self.vict.position == Position.STANDING
             and rand_number(self.g, 1, 8) >= (6 if self.spot is HitSpot.HEAD else 7)
         ):
-            handle_knockdown(self.g, self.vict)
+            knock_down(self.vict)
 
 
 class CmdHeadbutt(Strike):

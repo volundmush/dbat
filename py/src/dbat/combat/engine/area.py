@@ -22,7 +22,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
-lazy from dbat.systems.combat import handle_knockdown
+lazy from dbat.combat.balance import knock_down
 
 __all__ = ["AreaAttack", "AreaText", "fair_game", "ungrouped", "vanishes"]
 
@@ -178,7 +178,7 @@ class AreaAttack(KiAttack):
             and vict.position == Position.STANDING
             and (self.knockdown_odds == 1 or rand_number(self.g, 1, self.knockdown_odds) == self.knockdown_odds)
         ):
-            handle_knockdown(self.g, vict)
+            knock_down(vict)
 
     def tell_all(self, msgs: act_msgs) -> None:
         """The attacker, and then the room."""

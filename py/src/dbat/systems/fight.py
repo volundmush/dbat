@@ -38,6 +38,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
+lazy from dbat.combat.balance import balance_roll
 lazy from dbat.combat.hit import Hit
 lazy from dbat.commands.base import Command
 lazy from dbat.commands.misc.techniques import CmdEnsnare, CmdFireshield
@@ -97,7 +98,6 @@ lazy from dbat.commands.other.items import CmdRepair
 lazy from dbat.dg import events
 lazy from dbat.net.messages import act, send_to_room
 lazy from dbat.systems.broadcast import send_to_scouter, send_to_sense, send_to_worlds
-lazy from dbat.systems.combat import roll_balance
 
 __all__ = [
     "appear",
@@ -1014,7 +1014,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
             ch.send("@YYour life force has kept you strong@n!\r\n")
 
     if not has_flag(ch, AffFlag.POSITION):
-        if roll_balance(g, ch) > axion_dice(g, 0) and rand_number(g, 1, 10) >= 7:
+        if balance_roll(ch) > axion_dice(g, 0) and rand_number(g, 1, 10) >= 7:
             vict = ch.fighting
             if vict is not None:
                 if not has_flag(vict, AffFlag.POSITION):
@@ -1037,7 +1037,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
                         act_target(act_to.room),
                     )
                     set_flag(ch, AffFlag.POSITION, True)
-                elif roll_balance(g, ch) > roll_balance(g, vict):
+                elif balance_roll(ch) > balance_roll(vict):
                     act(
                         g,
                         "@YYou struggle to gain a better position than @y$N@Y and succeed!@n",
@@ -1067,7 +1067,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
                     )
                     set_flag(vict, AffFlag.POSITION, False)
                     set_flag(ch, AffFlag.POSITION, True)
-    elif roll_balance(g, ch) < axion_dice(g, -30) or ch.position < Position.STANDING:
+    elif balance_roll(ch) < axion_dice(g, -30) or ch.position < Position.STANDING:
         act(g, "@YYou are moved out of your position!@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@y$n@Y is moved out of $s position!@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, AffFlag.POSITION, False)

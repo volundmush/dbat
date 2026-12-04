@@ -24,6 +24,7 @@ from dbat.structs import GameWorld, id_list, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
+lazy from dbat.combat.balance import knock_down
 lazy from dbat.combat.hit import Hit
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.fight import impact_sound
@@ -320,7 +321,6 @@ def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> 
 
 
 def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
-    from dbat.systems.combat import handle_knockdown
 
     if has_flag(vict, AffFlag.FLYING):
         act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
@@ -330,7 +330,7 @@ def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
         vict.altitude = 0
         vict.position = Position.SITTING
     else:
-        handle_knockdown(g, vict)
+        knock_down(vict)
 
 
 def tech_handle_arms(g: GameWorld, ch: Character) -> bool:

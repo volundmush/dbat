@@ -14,6 +14,7 @@ from dbat.consts import (
     PULSE_3SEC,
     AffFlag,
     BonusTrait,
+    ExtraFlag,
     Position,
     act_to,
 )
@@ -24,7 +25,6 @@ from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import act, act_target, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.systems.combat import check_ruby
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum
@@ -33,12 +33,26 @@ __all__ = ["CmdDeathbeam", "CmdHonoo", "CmdKousengan", "CmdPsychic", "CmdSbc", "
 
 
 GLACIER_WALL: Final = obj_vnum(79)
+RUBY: Final = obj_vnum(6600)
+
+
+def ruby_flares(ch: Character) -> bool:
+    """Whether they had a hot ruby, which aids fire; spent."""
+    g = ch.world
+    ruby = next((o for o in ch.inventory if obj_get_vnum(g, o) == RUBY and has_flag(o, ExtraFlag.HOT)), None)
+    if ruby is None:
+        return False
+    act(g, "@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", True, ch, ruby, None,
+        act_target(act_to.actor))  # fmt: skip
+    act(g, "@R$n's@R $p@R flares up and disappears!@n", True, ch, ruby, None, act_target(act_to.room))
+    ruby.extract()
+    return True
 
 
 def in_flames(attack: KiAttack) -> None:
     """What fire does to them, and a ruby to the fire."""
     vict = attack.vict
-    if check_ruby(attack.g, attack.ch):
+    if ruby_flares(attack.ch):
         attack.dmg = add_share(attack.dmg, 0.2)
     if vict.has_bonus(BonusTrait.FIREPROOF):
         attack.dmg = add_share(attack.dmg, -0.4)

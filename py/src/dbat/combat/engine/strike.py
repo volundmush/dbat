@@ -17,7 +17,8 @@ from dbat.net.messages import act, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
-lazy from dbat.systems.combat import dam_eq_loc, handle_multihit
+lazy from dbat.combat.worn import damage_worn
+lazy from dbat.systems.combat import handle_multihit
 lazy from dbat.systems.techniques import tech_handle_fireshield
 
 __all__ = ["Needs", "Strike"]
@@ -187,7 +188,7 @@ class Strike(Attack):
             limb_chance=self.limb_chance if on_limb else 0,
             leg=self.hurts_legs and self.spot is HitSpot.LEG,
         ).deal()
-        dam_eq_loc(self.g, self.vict, self.worn_spot())
+        damage_worn(self.vict, self.worn_spot())
 
     def worn_spot(self) -> HitSpot:
         """Where what they wear is damaged."""

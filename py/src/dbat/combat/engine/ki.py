@@ -25,7 +25,8 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.args import take_arg
 from dbat.util.rng import rand_number
-lazy from dbat.systems.combat import dam_eq_loc, dodge_ki, parry_ki
+lazy from dbat.combat.flight import deflected, goes_on
+lazy from dbat.combat.worn import damage_worn
 lazy from dbat.systems.techniques import tech_handle_android_absorb, tech_handle_arms, tech_handle_charge
 
 __all__ = ["Absorbed", "Cutter", "KiAttack", "Scatter", "SwordAttack", "charge_share"]
@@ -66,7 +67,7 @@ class KiAttack(Attack):
     perfections: ClassVar[bool] = False  # 1 uses 5% more, 2 adds 5 to the chance, 3 takes 5% off the least and the cost
     surer: ClassVar[int] = 0  # added to the chance at the last
     absorbed_costs: ClassVar[Absorbed | None] = None  # none if androids can't absorb it
-    parry_title: ClassVar[str] = ""  # as parry_ki() names it, if not title
+    parry_title: ClassVar[str] = ""  # as the message of one that is deflected names it, if not title
     blockable: ClassVar[bool] = True
     block_improves: ClassVar[bool] = False  # blocking it improves the victim's block skill
     block_tires: ClassVar[bool] = True  # ... and costs them stamina
@@ -237,7 +238,7 @@ class KiAttack(Attack):
 
     def goes_on(self, flight: Flight) -> None:
         kind = self.dodge_kind if self.dodge_kind is not None else self.kind
-        dodge_ki(self.g, self.ch, self.vict, flight, kind, self.roll, self.skill)
+        goes_on(self.ch, self.vict, flight, kind, self.roll, self.skill)
 
     def absorbed(self) -> bool:
         if self.absorbed_costs is None or not tech_handle_android_absorb(self.g, self.ch, self.vict):
@@ -258,10 +259,7 @@ class KiAttack(Attack):
 
     def deflected(self) -> None:
         """Parried, it goes on at someone or something else."""
-        parry_ki(
-            self.g, self.uses, self.ch, self.vict, self.parry_title or self.title, self.chance, self.needed, self.roll,
-            self.kind,
-        )  # fmt: skip
+        deflected(self.ch, self.vict, self.parry_title or self.title, self.kind, self.roll, self.uses)
 
     def scatters(self, scatter: Scatter) -> None:
         """The room the attacker is in takes the stray blast's damage."""
@@ -351,7 +349,7 @@ class KiAttack(Attack):
                 self.dmg = int(self.dmg * critical(self.ch, self.spot))
 
     def damage_worn(self, spot: HitSpot) -> None:
-        dam_eq_loc(self.g, self.vict, spot)
+        damage_worn(self.vict, spot)
 
     # What a ki attack may have of its own
 

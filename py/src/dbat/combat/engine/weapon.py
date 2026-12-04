@@ -42,7 +42,8 @@ from dbat.skills import Skill
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
-lazy from dbat.systems.combat import dam_eq_loc, handle_multihit
+lazy from dbat.combat.worn import damage_worn
+lazy from dbat.systems.combat import handle_multihit
 lazy from dbat.systems.guild import slot_count
 lazy from dbat.systems.techniques import tech_handle_zanzoken
 
@@ -292,7 +293,7 @@ class WeaponBlow(Attack):
             case _:
                 pass
         Hit(self.ch, self.vict, self.dmg).deal()
-        dam_eq_loc(self.g, self.vict, self.mark.spot)
+        damage_worn(self.vict, self.mark.spot)
         self.style.after_hit(self)
         return True
 

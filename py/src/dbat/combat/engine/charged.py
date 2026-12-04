@@ -1,5 +1,4 @@
-"""Balls of ki charged over the user's head before they're thrown: what they do is the ball's (systems.combat's
-huge_update())."""
+"""Balls of ki charged over the user's head before they're thrown: what they do is the ball's (combat.flight)."""
 
 from __future__ import annotations
 
