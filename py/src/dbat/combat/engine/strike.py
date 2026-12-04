@@ -11,10 +11,9 @@ from dbat.combat.damage import attack_damage
 from dbat.combat.engine.attack import Attack
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
-from dbat.consts import AffFlag, BonusTrait, Limb, MobFlag, WearSlot, act_to
+from dbat.consts import BonusTrait, Limb, WearSlot, act_to
 from dbat.entities import Character
-from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_msgs, act_target
+from dbat.net.messages import act, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
@@ -30,9 +29,6 @@ class Needs(Enum):
     HANDS = auto()  # arms, and a hand free of weapons
     LEGS = auto()  # legs, a broken one being hurt further
     NOTHING = auto()
-
-
-_KNOCKED_OUT: Final = act_msgs("@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True)
 
 
 class Strike(Attack):
@@ -101,10 +97,6 @@ class Strike(Attack):
     def pay(self, stamina: int) -> None:
         self.ch.pay_points(0, stamina)
 
-    def tire_victim(self, share: int) -> None:
-        """Avoiding it costs the victim a 1/that share of their max power level in stamina."""
-        self.vict.pay_points(0, self.vict.effective_maximum_power_level() // share)
-
     def vanished(self) -> None:
         self.ch.combo = None
         self.ch.combhits = 0
@@ -134,12 +126,6 @@ class Strike(Attack):
         else:
             self.pay(self.stcost // 2)
             Hit(self.ch, self.vict, 0).deal()
-
-    def parries(self) -> bool:
-        vict = self.vict
-        return self.avoiding.parry > rand_number(self.g, 1, 140) and (
-            not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)
-        )
 
     def parried(self) -> None:
         """And answered with a blow."""
@@ -215,20 +201,6 @@ class Strike(Attack):
 
     def after_hit(self) -> None:
         """After a hit and the fire shield, before it is paid for."""
-
-    def knock_out(self, *, die: int, least: int) -> bool:
-        """The victim may be knocked out, by a roll of 1 to die; whether they were."""
-        vict = self.vict
-        if (
-            has_flag(vict, AffFlag.KNOCKED)
-            or rand_number(self.g, 1, die) < least
-            or vict.current_power_level() <= self.ch.current_power_level() // 5
-            or has_flag(vict, AffFlag.SANCTUARY)
-        ):
-            return False
-        self.tell(_KNOCKED_OUT)
-        vict.knock_out()
-        return True
 
     # ---- at something ----
 

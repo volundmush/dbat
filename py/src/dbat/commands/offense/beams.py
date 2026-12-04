@@ -1,33 +1,25 @@
-"""The beams, as libs/dbat/src/commands/offense/beams.cpp."""
-
-# ruff: noqa: E501, SIM102 - made from the C++ one for one
+"""The beams."""
 
 from __future__ import annotations
 
+from dbat.combat.arith import add_share, tier
+from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Outcome
 from dbat.commands.base import Name
 from dbat.commands.movement import do_simple_move
-from dbat.commands.offense.ki_attack import (
-    KiAttack,
-    ki_absorb,
-    ki_attack,
-    ki_refund,
-    ki_shot,
-)
+from dbat.commands.offense.texts import beams as texts
 from dbat.consts import (
     PULSE_2SEC,
     PULSE_3SEC,
     AffFlag,
     Direction,
     Position,
-    act_to,
 )
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_msgs, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.util.asserts import nn
+from dbat.systems.combat import handle_multihit
 from dbat.util.rng import rand_number
 
 __all__ = [
@@ -42,721 +34,202 @@ __all__ = [
 ]
 
 
-def tribeam_life_force(s: ki_shot) -> None:
-    if s.ch.skill(Skill.TRIBEAM) >= 100:
-        s.dmg = int(s.dmg + (s.ch.maximum_life_force()) * 0.20)
-    elif s.ch.skill(Skill.TRIBEAM) >= 60:
-        s.dmg = int(s.dmg + (s.ch.maximum_life_force()) * 0.10)
-    elif s.ch.skill(Skill.TRIBEAM) >= 40:
-        s.dmg = int(s.dmg + (s.ch.maximum_life_force()) * 0.05)
-
-
-def tribeam_stun(s: ki_shot) -> None:
-    if not nn(s.vict).is_npc():
-        nn(s.vict).wait = PULSE_2SEC
-
-
-def dodonpa_drain_ki(s: ki_shot) -> None:
-    if rand_number(s.g, 1, 3) == 2:
-        nn(s.vict).lose_ki(s.dmg // 4, 0)
-        nn(s.vict).send("@RYou feel some of your ki drained away by the attack!@n\r\n")
-
-
-def dodonpa_wait(s: ki_shot, how: Outcome) -> None:
-    if how is not Outcome.OBJECT and s.ch.skill_perfection(Skill.DODONPA) == 3:
-        s.ch.wait = PULSE_3SEC
-
-
-def masenko_bonus(s: ki_shot) -> None:
-    if s.ch.skill(Skill.MASENKO) >= 100:
-        s.dmg = int(s.dmg + s.dmg * 0.08)
-    if s.ch.sensei is Sensei.PICCOLO:
-        if s.ch.skill_base(Skill.FIGHTING_ARTS) >= 100:
-            s.dmg = int(s.dmg + (s.ch.maximum_ki() * 0.08))
-        elif s.ch.skill_base(Skill.FIGHTING_ARTS) >= 60:
-            s.dmg = int(s.dmg + (s.ch.maximum_ki() * 0.05))
-        elif s.ch.skill_base(Skill.FIGHTING_ARTS) >= 40:
-            s.dmg = int(s.dmg + (s.ch.maximum_ki() * 0.03))
-
-
-def masenko_drain_stamina(s: ki_shot) -> None:
-    if rand_number(s.g, 1, 2) == 2 and not has_flag(nn(s.vict), AffFlag.SANCTUARY):
-        nn(s.vict).send("@RThe attack seems to have taken a toll on your stamina!@n\r\n")
-        nn(s.vict).lose_stamina(s.dmg // 4, 0)
-
-
-def kamehameha_refund(s: ki_shot, how: Outcome) -> None:
-    if how is Outcome.ABSORBED:
-        return
-    ki_refund(s, 0.25)
-    if s.ch.skill_perfection(Skill.KAMEHAMEHA) == 3:
-        s.ch.wait = PULSE_3SEC
-
-
-GALIKGUN = ki_attack(
-    skill=Skill.GALIK_GUN,
-    name="Galik Gun",
-    kind=AttackKind.GALIK_GUN,
-    attperc=0.15,
-    minimum=0.1,
-    cooldown=6,
-    perfection=True,
-    absorb=ki_absorb.costs_one,
-    block_improves=True,
-    multihit=True,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your Galik Gun!@n",
-        "@WYou move quickly and block @C$n's@W Galik Gun!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W Galik Gun!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your Galik Gun, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W Galik Gun, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W Galik Gun, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your Galik Gun misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a Galik Gun at you, but misses!@n ",
-        "@c$n@W fires a Galik Gun at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your Galik Gun misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a Galik Gun at you, but misses!@n",
-        "@c$n@W fires a Galik Gun at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S body!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your body!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S face!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your face!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S gut!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your gut!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S arm!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your arm!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S leg!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your leg!@n",
-            "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a Galik Gun at $p@W!@n",
-    obj_to_room="@C$n@W fires a Galik Gun at $p@W!@n",
-)
-
-FINAL_FLASH = ki_attack(
-    skill=Skill.FINAL_FLASH,
-    name="Final Flash",
-    kind=AttackKind.FINAL_FLASH,
-    attperc=0.2,
-    minimum=0.10,
-    cooldown=7,
-    dodge_dmg_cap=90,
-    dodge_dmg=10,
-    limb_hurt=180,
-    powerhit_crit=True,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your final flash!@n",
-        "@WYou move quickly and block @C$n's@W final flash!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W final flash!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your final flash, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W final flash, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W final flash, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your final flash misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a final flash at you, but misses!@n ",
-        "@c$n@W fires a final flash at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your final flash misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a final flash at you, but misses!@n",
-        "@c$n@W fires a final flash at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's body!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR body!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's face!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR face!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's gut!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR gut!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's arm!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR arm!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's leg!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR leg!@n",
-            "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a final flash at $p@W!@n",
-    obj_to_room="@C$n@W fires a final flash at $p@W!@n",
-)
-
-TRIBEAM = ki_attack(
-    skill=Skill.TRIBEAM,
-    name="Tribeam",
-    kind=AttackKind.TRIBEAM,
-    attperc=0.2,
-    minimum=0.10,
-    cooldown=7,
-    dodge_dmg_cap=90,
-    dodge_dmg=10,
-    limb_hurt=180,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your tribeam!@n",
-        "@WYou move quickly and block @C$n's@W tribeam!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W tribeam!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your tribeam, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W tribeam, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W tribeam, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your tribeam misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a tribeam at you, but misses!@n ",
-        "@c$n@W fires a tribeam at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your tribeam misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a tribeam at you, but misses!@n",
-        "@c$n@W fires a tribeam at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S body!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR body!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S head!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR head!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's head!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S gut!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR gut!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S arm!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR arm!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S leg!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR leg!@n",
-            "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a tribeam at $p@W!@n",
-    obj_to_room="@C$n@W fires a tribeam at $p@W!@n",
-    bonus_damage=tribeam_life_force,
-    after_hit=tribeam_stun,
-)
-
-DODONPA = ki_attack(
-    skill=Skill.DODONPA,
-    name="Dodonpa",
-    kind=AttackKind.DODONPA,
-    attperc=0.1,
-    minimum=0.05,
-    cooldown=6,
-    perfection=True,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your dodonpa!@n",
-        "@WYou move quickly and block @C$n's@W dodonpa!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W dodonpa!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your dodonpa, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W dodonpa, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W dodonpa, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your dodonpa misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a dodonpa at you, but misses!@n ",
-        "@c$n@W fires a dodonpa at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your dodonpa misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a dodonpa at you, but misses!@n",
-        "@c$n@W fires a dodonpa at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S body and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your body and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's body and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S face and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your face and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's face and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S gut and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your gut and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's gut and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S arm and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your arm and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's arm and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S leg and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your leg and explodes!@n",
-            "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's leg and explodes!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a dodonpa at $p@W!@n",
-    obj_to_room="@C$n@W fires a dodonpa at $p@W!@n",
-    after_hit=dodonpa_drain_ki,
-    after_paying=dodonpa_wait,
-)
-
-MASENKO = ki_attack(
-    skill=Skill.MASENKO,
-    name="Masenko",
-    kind=AttackKind.MASENKO,
-    attperc=0.15,
-    minimum=0.05,
-    cooldown=6,
-    perfection=True,
-    absorb=ki_absorb.costs_all,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your masenko!@n",
-        "@WYou move quickly and block @C$n's@W masenko!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W masenko!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your masenko, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W masenko, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W masenko, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your masenko misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a masenko at you, but misses!@n ",
-        "@c$n@W fires a masenko at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your masenko misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a masenko at you, but misses!@n",
-        "@c$n@W fires a masenko at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S body!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR body!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S face!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR face!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S gut!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR gut!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S arm!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR arm!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S leg!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR leg!@n",
-            "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a masenko at $p@W!@n",
-    obj_to_room="@C$n@W fires a masenko at $p@W!@n",
-    bonus_damage=masenko_bonus,
-    after_hit=masenko_drain_stamina,
-)
-
-KAMEHAMEHA = ki_attack(
-    skill=Skill.KAMEHAMEHA,
-    name="KameHameHa Wave",
-    kind=AttackKind.KAMEHAMEHA,
-    attperc=0.15,
-    minimum=0.05,
-    cooldown=6,
-    perfection=True,
-    absorb=ki_absorb.costs_all,
-    block_improves=True,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your kamehameha!@n",
-        "@WYou move quickly and block @C$n's@W kamehameha!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W kamehameha!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your kamehameha, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W kamehameha, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W kamehameha, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your kamehameha misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a kamehameha at you, but misses!@n ",
-        "@c$n@W fires a kamehameha at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your kamehameha misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a kamehameha at you, but misses!@n",
-        "@c$n@W fires a kamehameha at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S body and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your body and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S body and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S face and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your face and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S face and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S gut and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your gut and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S gut and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S arm and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your arm and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S arm and explodes!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S leg and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your leg and explodes!@n",
-            "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S leg and explodes!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a kamehameha at $p@W!@n",
-    obj_to_room="@C$n@W fires a kamehameha at $p@W!@n",
-    after_paying=kamehameha_refund,
-)
-
-
-def dualbeam_aim(s: ki_shot, hitspot: int) -> int:
-    if s.ch.skill(Skill.DUAL_BEAM) >= 100:
-        if rand_number(s.g, 1, 100) >= 60:
-            hitspot = 2
-    elif s.ch.skill(Skill.DUAL_BEAM) >= 60:
-        if rand_number(s.g, 1, 100) >= 80:
-            hitspot = 2
-    elif s.ch.skill(Skill.DUAL_BEAM) >= 40:
-        if rand_number(s.g, 1, 100) >= 95:
-            hitspot = 2
-    return hitspot
-
-
-def beam_knockback(s: ki_shot, how: Outcome) -> None:
-    if how is not Outcome.HIT:
-        return
-    g = s.g
-    ch = s.ch
-    vict = nn(s.vict)
-    master_roll = rand_number(g, 1, 100)
-    master_chance = 0
-    master_pass = False
-    if s.skill >= 100:
-        master_chance = 20
-    elif s.skill >= 75:
-        master_chance = 10
-    elif s.skill >= 50:
-        master_chance = 5
-    if master_chance >= master_roll:
-        master_pass = True
-    if vict.current_power_level() > 0 and s.dmg > vict.effective_maximum_power_level() // 4 and master_pass:
-        rand_number(g, 0, len(Direction))  # (a roll that comes to nothing: the first way open is taken)
-        attempt = next((d for d in Direction if vict.can_go(d)), Direction.OUTSIDE)
-        if vict.can_go(attempt):
-            act(g, "$N@W is pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.actor))
-            act(g, "@WYou are pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.vict))
-            act(g, "$N@W is pushed away by the blast!@n", True, ch, None, vict, act_target(act_to.notvict))
-            do_simple_move(g, vict, attempt, True)
-        else:
-            act(
-                g,
-                "$N@W is pushed away by the blast, but is slammed into an obstruction!@n",
-                True,
-                ch,
-                None,
-                vict,
-                act_target(act_to.actor),
-            )
-            act(
-                g,
-                "@WYou are pushed away by the blast, but are slammed into an obstruction!@n",
-                True,
-                ch,
-                None,
-                vict,
-                act_target(act_to.vict),
-            )
-            act(
-                g,
-                "$N@W is pushed away by the blast, but is slammed into an obstruction!@n",
-                True,
-                ch,
-                None,
-                vict,
-                act_target(act_to.notvict),
-            )
-            s.dmg *= 2
-            Hit(ch, vict, s.dmg, DamageSort.KI, limb_chance=195, leg=True).deal()
-
-
-DUALBEAM = ki_attack(
-    skill=Skill.DUAL_BEAM,
-    name="Dualbeam",
-    kind=AttackKind.DUAL_BEAM,
-    attperc=0.1,
-    minimum=0.05,
-    cooldown=6,
-    shots=2,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your dualbeam!@n",
-        "@WYou move quickly and block @C$n's@W dualbeam!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W dualbeam!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your dualbeam, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W dualbeam, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W dualbeam, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your dualbeam misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a dualbeam at you, but misses!@n ",
-        "@c$n@W fires a dualbeam at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your dualbeam misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a dualbeam at you, but misses!@n",
-        "@c$n@W fires a dualbeam at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S body in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR body in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S body in that instant!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S face in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR face in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S face in that instant!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S gut in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR gut in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S gut in that instant!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S arm in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR arm in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S arm in that instant!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S leg in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR leg in that instant!@n",
-            "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S leg in that instant!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a dualbeam at $p@W!@n",
-    obj_to_room="@C$n@W fires a dualbeam at $p@W!@n",
-    aim=dualbeam_aim,
-)
-
-BEAM = ki_attack(
-    skill=Skill.BEAM,
-    name="beam",
-    kind=AttackKind.BEAM,
-    attperc=0.1,
-    minimum=0.01,
-    cooldown=5,
-    absorb=ki_absorb.costs_one,
-    block_improves=True,
-    limb_hurt=195,
-    needs_free_hand=True,
-    dodge_explosion="",
-    parry=act_msgs(
-        "@C$N@W deflects your beam, sending it flying away!@n",
-        "@WYou deflect @C$n's@W beam sending it flying away!@n",
-        "@C$N@W deflects @c$n's@W beam sending it flying away!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks beam!@n",
-        "@WYou move quickly and block @C$n's@W beam!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W beam!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your beam, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W beam, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W beam, letting it slam into the surroundings!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your beam misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a bright yellow beam at you, but misses!@n ",
-        "@c$n@W fires a bright yellow beam at @C$N@W, but somehow misses!@n ",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your beam misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a bright yellow beam at you, but misses!@n",
-        "@c$n@W fires a bright yellow beam at @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S chest!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your chest!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's chest!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S face!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your face!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S gut!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your gut!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S arm!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your arm!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S leg!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your leg!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a beam at $p@W!@n",
-    obj_to_room="@C$n@W fires a beam at $p@W!@n",
-    obj_hide=True,
-    after_paying=beam_knockback,
-)
-
-
 class CmdGalikgun(KiAttack):
     names = (Name("galikgun", "galik"),)
     min_position = Position.FIGHTING
-    attack = GALIKGUN
+    skill = Skill.GALIK_GUN
+    kind = AttackKind.GALIK_GUN
+    title = "Galik Gun"
+    text = texts.GALIKGUN
+    share = 0.15
+    least = 0.1
+    cooldown = 6
+    perfections = True
+    block_improves = True
+    absorbed_costs = Absorbed.ONE
+
+    def landed(self) -> None:
+        super().landed()
+        handle_multihit(self.g, self.ch, self.vict)
 
 
 class CmdFinalflash(KiAttack):
     names = ("finalflash",)
     min_position = Position.FIGHTING
-    attack = FINAL_FLASH
+    skill = Skill.FINAL_FLASH
+    kind = AttackKind.FINAL_FLASH
+    title = "Final Flash"
+    text = texts.FINAL_FLASH
+    share = 0.2
+    least = 0.10
+    cooldown = 7
+    limb_chance = 180
+    power_critical = True
+    scatter = Scatter(damage=10, cap=90)
 
 
 class CmdTribeam(KiAttack):
     names = (Name("tribeam", "tribe"),)
     priority = 10
     min_position = Position.FIGHTING
-    attack = TRIBEAM
+    skill = Skill.TRIBEAM
+    kind = AttackKind.TRIBEAM
+    title = "Tribeam"
+    text = texts.TRIBEAM
+    share = 0.2
+    least = 0.10
+    cooldown = 7
+    limb_chance = 180
+    scatter = Scatter(damage=10, cap=90)
 
+    def bonus_damage(self) -> None:
+        share = self.by_skill(0.20, 0.10, 0.05)
+        if share is not None:
+            self.dmg = int(self.dmg + self.ch.maximum_life_force() * share)
 
-class CmdDualbeam(KiAttack):
-    names = (Name("dualbeam", "dualbea"),)
-    min_position = Position.FIGHTING
-    attack = DUALBEAM
+    def after_hit(self) -> None:
+        if not self.vict.is_npc():
+            self.vict.wait = PULSE_2SEC
 
 
 class CmdDodonpa(KiAttack):
     names = (Name("dodonpa", "dodon"),)
     min_position = Position.FIGHTING
-    attack = DODONPA
+    skill = Skill.DODONPA
+    kind = AttackKind.DODONPA
+    title = "Dodonpa"
+    text = texts.DODONPA
+    share = 0.1
+    least = 0.05
+    cooldown = 6
+    perfections = True
+
+    def after_hit(self) -> None:
+        if rand_number(self.g, 1, 3) == 2:
+            self.vict.lose_ki(self.dmg // 4, 0)
+            self.vict.send("@RYou feel some of your ki drained away by the attack!@n\r\n")
+
+    def paid(self, outcome: Outcome) -> None:
+        if outcome is not Outcome.OBJECT and self.ch.skill_perfection(Skill.DODONPA) == 3:
+            self.ch.wait = PULSE_3SEC
 
 
 class CmdMasenko(KiAttack):
     names = (Name("masenko", "masenk"),)
     priority = 10
     min_position = Position.FIGHTING
-    attack = MASENKO
+    skill = Skill.MASENKO
+    kind = AttackKind.MASENKO
+    title = "Masenko"
+    text = texts.MASENKO
+    share = 0.15
+    least = 0.05
+    cooldown = 6
+    perfections = True
+    absorbed_costs = Absorbed.ALL
+
+    def bonus_damage(self) -> None:
+        ch = self.ch
+        if ch.skill(Skill.MASENKO) >= 100:
+            self.dmg = add_share(self.dmg, 0.08)
+        if ch.sensei is Sensei.PICCOLO:
+            share = tier(ch.skill_base(Skill.FIGHTING_ARTS), ((100, 0.08), (60, 0.05), (40, 0.03)))
+            if share is not None:
+                self.dmg = int(self.dmg + (ch.maximum_ki() * share))
+
+    def after_hit(self) -> None:
+        if rand_number(self.g, 1, 2) == 2 and not has_flag(self.vict, AffFlag.SANCTUARY):
+            self.vict.send("@RThe attack seems to have taken a toll on your stamina!@n\r\n")
+            self.vict.lose_stamina(self.dmg // 4, 0)
 
 
 class CmdKamehameha(KiAttack):
     names = (Name("kamehameha", "kame"),)
     min_position = Position.FIGHTING
-    attack = KAMEHAMEHA
+    skill = Skill.KAMEHAMEHA
+    kind = AttackKind.KAMEHAMEHA
+    title = "KameHameHa Wave"
+    text = texts.KAMEHAMEHA
+    share = 0.15
+    least = 0.05
+    cooldown = 6
+    perfections = True
+    block_improves = True
+    absorbed_costs = Absorbed.ALL
+
+    def paid(self, outcome: Outcome) -> None:
+        if outcome is Outcome.ABSORBED:
+            return
+        self.refund(0.25)
+        if self.ch.skill_perfection(Skill.KAMEHAMEHA) == 3:
+            self.ch.wait = PULSE_3SEC
+
+
+class CmdDualbeam(KiAttack):
+    names = (Name("dualbeam", "dualbea"),)
+    min_position = Position.FIGHTING
+    skill = Skill.DUAL_BEAM
+    kind = AttackKind.DUAL_BEAM
+    title = "Dualbeam"
+    text = texts.DUALBEAM
+    share = 0.1
+    least = 0.05
+    cooldown = 6
+
+    def resolve(self) -> None:
+        """Two shots, the second a fifth less likely to land; the last is paid for, or the one that leaves them down."""
+        vict = self.vict
+        if (has_flag(vict, AffFlag.SPIRIT) or vict.current_power_level() <= 0) and not vict.is_npc():
+            return
+        self.pays = False
+        if self.shoot() is Outcome.HIT and vict.current_power_level() <= 0:
+            self.pay(Outcome.HIT)
+            return
+        self.pays = True
+        self.chance -= self.chance // 5
+        self.shoot()
+
+    def locate(self) -> int:
+        """Those skilled in it can find the head."""
+        place = super().locate()
+        least = self.by_skill(60, 80, 95)
+        return 2 if least is not None and rand_number(self.g, 1, 100) >= least else place
 
 
 class CmdBeam(KiAttack):
     names = (Name("beam", "bea"),)
     min_position = Position.FIGHTING
-    attack = BEAM
+    skill = Skill.BEAM
+    kind = AttackKind.BEAM
+    title = "beam"
+    text = texts.BEAM
+    share = 0.1
+    least = 0.01
+    cooldown = 5
+    needs_free_hand = True
+    block_improves = True
+    limb_chance = 195
+    absorbed_costs = Absorbed.ONE
+    scatter = Scatter(explosion="")
+
+    def paid(self, outcome: Outcome) -> None:
+        """A master's can push them away."""
+        if outcome is not Outcome.HIT:
+            return
+        g, ch, vict = self.g, self.ch, self.vict
+        roll = rand_number(g, 1, 100)
+        if (
+            vict.current_power_level() <= 0
+            or self.dmg <= vict.effective_maximum_power_level() // 4
+            or (tier(self.roll, ((100, 20), (75, 10), (50, 5))) or 0) < roll
+        ):
+            return
+        rand_number(g, 0, len(Direction))  # (a roll that comes to nothing: the first way open is taken)
+        way = next((d for d in Direction if vict.can_go(d)), None)
+        if way is not None:
+            self.tell(texts.BEAM_PUSHES)
+            do_simple_move(g, vict, way, True)
+        else:
+            self.tell(texts.BEAM_SLAMS)
+            self.dmg *= 2
+            Hit(ch, vict, self.dmg, DamageSort.KI, limb_chance=195, leg=True).deal()

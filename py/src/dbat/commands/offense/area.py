@@ -15,10 +15,10 @@ from typing import ClassVar
 from dbat.combat.accuracy import cool_down
 from dbat.combat.damage import attack_damage
 from dbat.combat.defence import dodge_roll
+from dbat.combat.engine.ki import charge_share
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.commands.base import Command
-from dbat.commands.offense.ki_attack import charge_share
 from dbat.consts import AffFlag, MobFlag, Position, RoomFlag, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
@@ -224,7 +224,7 @@ def perform_area_attack(g: GameWorld, ch: Character, argument: str, attack: area
     if not ok:
         return
     if ch.maximum_ki() * s.attperc > ch.charge:
-        s.attperc = charge_share(g, ch)
+        s.attperc = charge_share(ch)
     if not ch.has_points_for(int(ch.maximum_ki() * s.minimum), 0):
         return
     if not attack.in_peace and has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):

@@ -1,7 +1,5 @@
 """The special strikes: heeldrop, slam, tailwhip, headbutt and bash; and rogafufuken and bite."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from typing import ClassVar, Final
@@ -10,11 +8,11 @@ from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, spee
 from dbat.combat.arith import add_share
 from dbat.combat.damage import attack_damage
 from dbat.combat.defence import Defences, defences, defender_intercepts, evasion, parry_roll
+from dbat.combat.engine.ki import KiAttack
 from dbat.combat.engine.strike import Needs, Strike
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command, Name
-from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
 from dbat.commands.offense.texts import strikes as texts
 from dbat.consts import (
     AffFlag,
@@ -60,93 +58,6 @@ from dbat.util.rng import axion_dice, rand_number
 
 __all__ = ["CmdBash", "CmdBite", "CmdHeadbutt", "CmdHeeldrop", "CmdRogafufuken", "CmdSlam", "CmdTailwhip"]
 
-
-def rogafufuken_counterblow(s: ki_shot) -> None:
-    nn(s.vict).improve_skill(Skill.PARRY, 0)
-    s.ch.pay_points(0, nn(s.vict).effective_maximum_power_level() // 300)
-    nn(s.vict).pay_points(0, nn(s.vict).effective_maximum_power_level() // 500)
-    s.dmg = attack_damage(nn(s.vict), AttackKind.COUNTER, s.skill, s.attperc)
-    s.dmg = int(s.dmg * critical(s.ch, HitSpot.ARM))
-    Hit(nn(s.vict), s.ch, s.dmg, DamageSort.COUNTER).deal()
-
-
-def rogafufuken_fireshield(s: ki_shot) -> None:
-    tech_handle_fireshield(s.g, s.ch, nn(s.vict), "hands and feet")
-
-
-ROGAFUFUKEN = ki_attack(
-    skill=Skill.ROGAFUFUKEN,
-    name="Rogafufuken",
-    kind=AttackKind.ROGAFUFUKEN,
-    attperc=0.05,
-    minimum=0.01,
-    cooldown=7,
-    stamina_share=50,
-    ki_accuracy=False,
-    limb_hurt=170,
-    dodge_scatters=False,
-    parry=act_msgs(
-        "@C$N@W parries your rogafufuken with a punch of $s own!@n",
-        "@WYou parry @C$n's@W rogafufuken with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W rogafufuken with a punch of $s own!@n",
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your rogafufuken!@n",
-        "@WYou move quickly and block @C$n's@W rogafufuken!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W rogafufuken!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your rogafufuken!@n",
-        "@WYou dodge @C$n's@W rogafufuken!@n",
-        "@C$N@W manages to dodge @c$n's@W rogafufuken!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your rogafufuken misses!@n",
-        "@C$n@W fires a rogafufuken at you, but misses!@n ",
-        "@c$n@W fires a rogafufuken at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your rogafufuken misses!@n",
-        "@C$n@W fires a rogafufuken at you, but misses!@n",
-        "@c$n@W fires a rogafufuken at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's body!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR body!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's face!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR face!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's gut!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR gut!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's arm!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR arm!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's leg!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR leg!@n",
-            "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a rogafufuken at $p@W!@n",
-    obj_to_room="@C$n@W fires a rogafufuken at $p@W!@n",
-    on_parry=rogafufuken_counterblow,
-    after_hit=rogafufuken_fireshield,
-)
 
 # Where a bite lands, by roll_place(): (the messages, what it counts as if critical, what it hits)
 BITES = (
@@ -317,12 +228,6 @@ def bite_victim(g: GameWorld, ch: Character, vict: Character, skill: int, stcost
         duration = ch.aff_abils.intel // 50 + 1
         vict.assign_affect(AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
     ch.pay_points(0, stcost)
-
-
-class CmdRogafufuken(KiAttack):
-    names = (Name("rogafufuken", "rogafu"),)
-    min_position = Position.FIGHTING
-    attack = ROGAFUFUKEN
 
 
 class CmdBite(Command):
@@ -610,3 +515,34 @@ class CmdBash(Strike):
             tech_handle_crashdown(self.g, self.vict, self.ch)
         if rand_number(self.g, 1, 5) >= 5:
             tech_handle_crashdown(self.g, self.ch, self.vict)
+
+
+class CmdRogafufuken(KiAttack):
+    names = (Name("rogafufuken", "rogafu"),)
+    min_position = Position.FIGHTING
+    skill = Skill.ROGAFUFUKEN
+    kind = AttackKind.ROGAFUFUKEN
+    title = "Rogafufuken"
+    text = texts.ROGAFUFUKEN
+    share = 0.05
+    least = 0.01
+    cooldown = 7
+    ki_aim = False
+    limb_chance = 170
+    scatter = None
+
+    def stamina_needed(self) -> int:
+        return self.ch.effective_maximum_power_level() // 50
+
+    def parried(self) -> None:
+        """And answered with a blow."""
+        self.tell(self.text.parry)
+        self.vict.improve_skill(Skill.PARRY, 0)
+        self.ch.pay_points(0, self.vict.effective_maximum_power_level() // 300)
+        self.tire_victim(500)
+        damage = attack_damage(self.vict, AttackKind.COUNTER, self.roll, self.uses)
+        damage = int(damage * critical(self.ch, HitSpot.ARM))
+        Hit(self.vict, self.ch, damage, DamageSort.COUNTER).deal()
+
+    def after_hit(self) -> None:
+        tech_handle_fireshield(self.g, self.ch, self.vict, "hands and feet")

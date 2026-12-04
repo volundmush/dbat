@@ -1,9 +1,11 @@
-"""The barrages, as libs/dbat/src/commands/offense/barrages.cpp."""
+"""The barrages."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
 from __future__ import annotations
 
+from dbat.combat.arith import tier
+from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, Outcome
 from dbat.commands.base import Name
@@ -14,13 +16,8 @@ from dbat.commands.offense.area import (
     area_fair_game_ungrouped,
     area_shot,
 )
-from dbat.commands.offense.ki_attack import (
-    KiAttack,
-    ki_absorb,
-    ki_act,
-    ki_attack,
-    ki_shot,
-)
+from dbat.commands.offense.special_beams import shock_mind
+from dbat.commands.offense.texts import barrages as texts
 from dbat.consts import (
     AffFlag,
     Position,
@@ -35,439 +32,9 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.techniques import tech_impact_scenery
-from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["CmdBarrage", "CmdKakusanha", "CmdRenzokou", "CmdScatter", "CmdTsuihidan"]
-
-
-def psychic_barrage_mind(s: ki_shot) -> None:
-    g = s.g
-    vict = nn(s.vict)
-    if not has_flag(vict, AffFlag.MBREAK) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
-        act(
-            g,
-            "@mYour mind's eye has been shattered, you can't charge ki until you recover!@n",
-            True,
-            vict,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(g, "@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
-        set_flag(vict, AffFlag.MBREAK, True)
-    elif not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
-        act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
-        act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
-        set_flag(vict, AffFlag.SHOCKED, True)
-
-
-def scatter_shot_cooldown(s: ki_shot) -> int:
-    if s.ch.sensei is not Sensei.PICCOLO:
-        return 8
-    style = s.ch.skill_base(Skill.FIGHTING_ARTS)
-    return 5 if style >= 100 else (6 if style >= 75 else (7 if style >= 40 else 8))
-
-
-def scatter_shot_spread(s: ki_shot, prob: int) -> int:
-    prob += rand_number(s.g, 10, 20)
-    return prob
-
-
-def renzokou_mastery(s: ki_shot, prob: int) -> int:
-    roll = rand_number(s.g, 1, 100)
-    master_chance = 10 if s.skill >= 100 else (5 if s.skill >= 50 else 0)
-    half_chance = 20 if s.skill >= 100 else (10 if s.skill >= 75 else (5 if s.skill >= 50 else 0))
-    if master_chance >= roll:
-        s.mastery = 1
-    elif half_chance >= roll:
-        s.mastery = 2
-    if s.mastery == 1:
-        s.ch.send("@GYour mastery of the technique has made your use of energy more efficient!@n\r\n")
-    elif s.mastery == 2:
-        s.ch.send("@GYour mastery of the technique has made your use of energy as efficient as possible!@n\r\n")
-    return prob
-
-
-def renzokou_cost(s: ki_shot, how: Outcome) -> float:
-    return s.attperc * 0.25 if s.mastery == 1 else (s.attperc * 0.5 if s.mastery == 2 else s.attperc)
-
-
-def renzokou_count(s: ki_shot, prob: int, perc: int) -> bool:
-    count = 0
-    if prob + 20 < perc:
-        count = 0
-    elif prob + 15 < perc:
-        count = 10
-    elif prob + 10 < perc:
-        count = 25
-    elif prob + 5 < perc:
-        count = 50
-    elif prob > perc:
-        count = 100
-    if count > 0:
-        if s.ch.sensei is Sensei.NAIL:
-            skill = s.ch.skill(Skill.RENZOKOU_ENERGY_DAN)
-            count += 200 if skill >= 100 else (100 if skill >= 60 else (40 if skill >= 40 else 0))
-        if rand_number(s.g, 1, 5) >= 5:
-            count += rand_number(s.g, -15, 25)
-    s.tally = count
-    return count != 0
-
-
-def renzokou_locate(s: ki_shot) -> int:
-    return (
-        1
-        if s.tally >= 100
-        else (2 if s.tally >= 75 else (3 if s.tally >= 50 else (4 if s.tally >= 25 else (5 if s.tally >= 10 else 0))))
-    )
-
-
-def renzokou_strike(s: ki_shot, where: int) -> bool:
-    if where == 5:
-        s.dmg = s.dmg // 100
-        s.dmg *= s.tally
-    else:
-        s.dmg = int(s.dmg * 0.01)
-        s.dmg *= s.tally
-    Hit(s.ch, nn(s.vict), s.dmg, DamageSort.KI).deal()
-    return True
-
-
-def tsuihidan_mastery(s: ki_shot, prob: int) -> int:
-    roll = rand_number(s.g, 1, 100)
-    chance = 20 if s.skill >= 100 else (10 if s.skill >= 75 else (5 if s.skill >= 50 else 0))
-    s.mastery = chance >= roll
-    return prob
-
-
-def tsuihidan_sap(s: ki_shot) -> None:
-    if not s.mastery:
-        return
-    nn(s.vict).lose_stamina(s.dmg, 0)
-    ki_act(
-        s,
-        act_msgs(
-            "@CYour tsuihidan hits a vital spot and seems to sap some of @c$N's@C stamina!@n",
-            "@C$n's@C tsuihidan hits a vital spot and saps some of your stamina!@n",
-            "@C$n's@C tsuihidan hits a vital spot and saps some of @c$N's@C stamina!",
-            True,
-        ),
-    )
-
-
-PSYCHIC_BARRAGE = ki_attack(
-    skill=Skill.PSYCHIC_BARRAGE,
-    name="Psychic Barrage",
-    kind=AttackKind.PSYCHIC_BARRAGE,
-    attperc=0.2,
-    minimum=0.15,
-    cooldown=7,
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your psychic barrage!@n",
-        "@WYou move quickly and block @C$n's@W psychic barrage!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W psychic barrage!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your psychic barrage, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W psychic barrage, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W psychic barrage, letting it slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your psychic barrage misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a psychic barrage at you, but misses!@n ",
-        "@c$n@W fires a psychic barrage at @C$N@W, but somehow misses!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your psychic barrage misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a psychic barrage at you, but misses!@n",
-        "@c$n@W fires a psychic barrage at @C$N@W, but somehow misses!@n",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensly. Invisible waves of psychic energy slam into $S body!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensly. Invisible waves of psychic energy slam into YOUR body!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensly. Invisible waves of psychic energy slam into @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensly. Invisible waves of psychic energy slam into $S head!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensly. Invisible waves of psychic energy slam into YOUR head!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensly. Invisible waves of psychic energy slam into @c$N@W's head!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensly. Invisible waves of psychic energy slam into $S gut!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensly. Invisible waves of psychic energy slam into YOUR gut!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensly. Invisible waves of psychic energy slam into @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensly. Invisible waves of psychic energy slam into $S arm!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensly. Invisible waves of psychic energy slam into YOUR arm!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensly. Invisible waves of psychic energy slam into @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensly. Invisible waves of psychic energy slam into $S leg!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensly. Invisible waves of psychic energy slam into YOUR leg!@n",
-            "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensly. Invisible waves of psychic energy slam into @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a psychic barrage at $p@W!@n",
-    obj_to_room="@C$n@W fires a psychic barrage at $p@W!@n",
-    after_hit=psychic_barrage_mind,
-)
-
-SCATTER_SHOT = ki_attack(
-    skill=Skill.SCATTER_SHOT,
-    name="Scatter Shot",
-    kind=AttackKind.BALEFIRE,
-    attperc=0.3,
-    minimum=0.15,
-    kill_mode=3,
-    dodge_dmg_cap=80,
-    dodge_dmg=20,
-    limb_hurt=170,
-    dodge_explosion="@wBright explosions erupts from the impacts!\r\n",
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks every kiball of your scatter shot!@n",
-        "@WYou move quickly and block every kiball of @C$n's@W scatter shot!@n",
-        "@C$N@W moves quickly and blocks every kiball of @c$n's@W scatter shot!@n",
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your scatter shot kiballs, letting them slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W scatter shot kiballs, letting them slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W scatter shot kiballs, letting them slam into the surroundings!@n",
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but all the kiballs of your scatter shot miss, flying through the air harmlessly!@n",
-        "@C$n@W fires scatter shot kiballs at you, but they miss!@n ",
-        "@c$n@W fires scatter shot kiballs at @C$N@W, but somehow they miss!@n ",
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but all the kiballs of your scatter shot miss, flying through the air harmlessly!@n",
-        "@C$n@W fires scatter shot kiballs at you, but they miss!@n ",
-        "@c$n@W fires scatter shot kiballs at @C$N@W, but somehow they miss!@n ",
-    ),
-    hits=(
-        act_msgs(
-            "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's body!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR body!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's head!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR head!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's head!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's gut!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR gut!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's arm!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR arm!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's leg!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR leg!@n",
-            "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a scatter shot at $p@W!@n",
-    obj_to_room="@C$n@W fires a scatter shot at $p@W!@n",
-    cooldown_for=scatter_shot_cooldown,
-    steady=scatter_shot_spread,
-)
-
-RENZOKOU = ki_attack(
-    skill=Skill.RENZOKOU_ENERGY_DAN,
-    name="Renzokou Energy Dan",
-    kind=AttackKind.RENZOKOU,
-    attperc=0.125,
-    minimum=0.05,
-    cooldown=5,
-    absorb=ki_absorb.costs_one,
-    parry_returns=False,
-    parry_scatters=False,
-    targets_first=True,
-    dodge_scatters=False,
-    parry=act_msgs(
-        "@C$N@W deflects every shot of your renzokou energy dan, sending them flying away!@n",
-        "@WYou deflect every shot @C$n's@W renzokou energy dan sending them flying away!@n",
-        "@C$N@W deflects every shot of @c$n's@W renzokou energy dan sending them flying away!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks every renzokou energy dan shot with $S arms!@n",
-        "@WYou move quickly and block @C$n's@W renzokou energy dan!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W renzokou energy dan with $S arms!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge all your renzokou energy dan shots, letting them slam into the surroundings!@n",
-        "@WYou dodge all of @C$n's @Wrenzokou energy dan shots, letting them slam into the surroundings!@n",
-        "@C$N@W manages to dodge all @c$n's@W renzokou energy dan shots, letting them slam into the surroundings!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but all your renzokou energy dan shots miss, flying through the air harmlessly!@n",
-        "@C$n@W fires hundreds of renzokou energy dan shots at you, but misses!@n ",
-        "@c$n@W fires hundreds of renzokou energy dan shots at @C$N@W, but somehow misses!@n ",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but all your renzokou energy dan shots miss, flying through the air harmlessly!@n",
-        "@C$n@W fires hundreds of renzokou energy dan shots at you, but misses!@n",
-        "@c$n@W fires hundreds of renzokou energy dan shots at @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! All of the shots hit!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! All of the shots hit!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! All of the shots hit!",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Most of the shots hit, but some of them are avoided by $M!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Most of the shots hit, but some of them you manage to avoid!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Most of the shots hit, but some of them are avoided by $M!",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! About half of the shots hit, the rest are avoided by $M!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! About half of the shots hit, the rest you manage to avoid!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! About half of the shots hit, the rest are avoided by $M!",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Few of the shots hit, the rest are avoided by $M!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Few of the shots hit, the rest you manage to avoid!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Few of the shots hit, the rest are avoided by $M!",
-            True,
-        ),
-        act_msgs(
-            "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Very few of the shots hit, the rest are avoided by $M!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Very few of the shots hit, the rest you manage to avoid!",
-            "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Very few of the shots hit, the rest are avoided by $M!",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire hundreds of renzokou energy dan shots at $p@W!@n",
-    obj_to_room="@C$n@W fires hundreds of renzokou energy dan shots at $p@W!@n",
-    obj_hide=True,
-    cost=renzokou_cost,
-    steady=renzokou_mastery,
-    through=renzokou_count,
-    locate=renzokou_locate,
-    strike=renzokou_strike,
-)
-
-TSUIHIDAN = ki_attack(
-    skill=Skill.TSUIHIDAN,
-    name="Tsuihidan",
-    parry_name="tsuihidan",
-    kind=AttackKind.TSUIHIDAN,
-    attperc=0.1,
-    minimum=0.05,
-    cooldown=5,
-    absorb=ki_absorb.costs_one,
-    limb_hurt=195,
-    steers=Flight.HOMING,
-    homing=True,
-    parry_scatters=False,
-    soft_crit=False,
-    dodge_scatters=False,
-    parry=act_msgs(
-        "@C$N@W deflects your tsuihidan, sending it flying away!@n",
-        "@WYou deflect @C$n's@W tsuihidan sending it flying away!@n",
-        "@C$N@W deflects @c$n's@W tsuihidan sending it flying away!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks tsuihidan!@n",
-        "@WYou move quickly and block @C$n's@W tsuihidan!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W tsuihidan!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your tsuihidan, letting it slam into the surroundings!@n",
-        "@WYou dodge @C$n's@W tsuihidan, letting it slam into the surroundings!@n",
-        "@C$N@W manages to dodge @c$n's@W tsuihidan, letting it slam into the surroundings!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your tsuihidan misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a tsuihidan at you, but misses!@n ",
-        "@c$n@W fires a tsuihidan at @C$N@W, but somehow misses!@n ",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your tsuihidan misses, flying through the air harmlessly!@n",
-        "@C$n@W fires a tsuihidan at you, but misses!@n",
-        "@c$n@W fires a tsuihidan at @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s chest!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your chest!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's chest!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s face!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your face!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s gut!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your gut!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s arm!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your arm!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s leg!@n",
-            "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your leg!@n",
-            "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou fire a tsuihidan at $p@W!@n",
-    obj_to_room="@C$n@W fires a tsuihidan at $p@W!@n",
-    obj_hide=True,
-    steady=tsuihidan_mastery,
-    after_hit=tsuihidan_sap,
-)
-
-
-class CmdBarrage(KiAttack):
-    names = ("barrage",)
-    min_position = Position.FIGHTING
-    attack = PSYCHIC_BARRAGE
-
-
-class CmdScatter(KiAttack):
-    names = (Name("scatter", "scatte"),)
-    min_position = Position.FIGHTING
-    attack = SCATTER_SHOT
 
 
 def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
@@ -558,15 +125,154 @@ class CmdKakusanha(AreaAttack):
     attack = KAKUSANHA
 
 
+class CmdBarrage(KiAttack):
+    names = ("barrage",)
+    min_position = Position.FIGHTING
+    skill = Skill.PSYCHIC_BARRAGE
+    kind = AttackKind.PSYCHIC_BARRAGE
+    title = "Psychic Barrage"
+    text = texts.PSYCHIC_BARRAGE
+    share = 0.2
+    least = 0.15
+    cooldown = 7
+
+    def after_hit(self) -> None:
+        g, vict = self.g, self.vict
+        if not has_flag(vict, AffFlag.MBREAK) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
+            act(g, "@mYour mind's eye has been shattered, you can't charge ki until you recover!@n", True, vict, None,
+                None, act_target(act_to.actor))  # fmt: skip
+            act(g, "@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
+            set_flag(vict, AffFlag.MBREAK, True)
+        else:
+            shock_mind(self)
+
+
+class CmdScatter(KiAttack):
+    names = (Name("scatter", "scatte"),)
+    min_position = Position.FIGHTING
+    skill = Skill.SCATTER_SHOT
+    kind = AttackKind.BALEFIRE
+    title = "Scatter Shot"
+    text = texts.SCATTER_SHOT
+    share = 0.3
+    least = 0.15
+    kill_mode = 3
+    limb_chance = 170
+    scatter = Scatter(damage=20, cap=80, explosion="@wBright explosions erupts from the impacts!\r\n")
+
+    def cooldown_time(self) -> int:
+        if self.ch.sensei is not Sensei.PICCOLO:
+            return 8
+        return tier(self.ch.skill_base(Skill.FIGHTING_ARTS), ((100, 5), (75, 6), (40, 7))) or 8
+
+    def aim(self) -> None:
+        super().aim()
+        self.chance += rand_number(self.g, 10, 20)
+
+
 class CmdRenzokou(KiAttack):
     names = (Name("renzokou", "renzo"),)
     priority = 10
     min_position = Position.FIGHTING
-    attack = RENZOKOU
+    skill = Skill.RENZOKOU_ENERGY_DAN
+    kind = AttackKind.RENZOKOU
+    title = "Renzokou Energy Dan"
+    text = texts.RENZOKOU
+    share = 0.125
+    least = 0.05
+    cooldown = 5
+    targets_first = True
+    absorbed_costs = Absorbed.ONE
+    scatter = None
+
+    cheaper: float  # the share of the cost that mastery leaves
+    count: int  # how many of them hit
+
+    def aim(self) -> None:
+        super().aim()
+        roll = rand_number(self.g, 1, 100)
+        self.cheaper = 1
+        if roll <= (tier(self.roll, ((100, 10), (50, 5))) or 0):
+            self.cheaper = 0.25
+            self.send("@GYour mastery of the technique has made your use of energy more efficient!@n\r\n")
+        elif roll <= (tier(self.roll, ((100, 20), (75, 10), (50, 5))) or 0):
+            self.cheaper = 0.5
+            self.send("@GYour mastery of the technique has made your use of energy as efficient as possible!@n\r\n")
+
+    def cost(self, outcome: Outcome) -> float:
+        return self.uses * self.cheaper if self.cheaper != 1 else self.uses
+
+    def gets_through(self) -> bool:
+        """How many of them do, by how far off the aim is. (quirk: none, for one a little off)"""
+        short = self.needed - self.chance
+        self.count = 0
+        for more_than, count in ((20, 0), (15, 10), (10, 25), (5, 50)):
+            if short > more_than:
+                self.count = count
+                break
+        else:
+            if short < 0:
+                self.count = 100
+        if self.count > 0:
+            if self.ch.sensei is Sensei.NAIL:
+                self.count += self.by_skill(200, 100, 40) or 0
+            if rand_number(self.g, 1, 5) >= 5:
+                self.count += rand_number(self.g, -15, 25)
+        return self.count != 0
+
+    def deflected(self) -> None:
+        """They go nowhere."""
+
+    def locate(self) -> int:
+        """Where doesn't matter: how many is what is told."""
+        return tier(self.count, ((100, 1), (75, 2), (50, 3), (25, 4), (10, 5))) or 0
+
+    def strike(self) -> None:
+        self.dmg = self.dmg // 100 if self.place == 5 else int(self.dmg * 0.01)
+        self.dmg *= self.count
+        Hit(self.ch, self.vict, self.dmg, DamageSort.KI).deal()
 
 
 class CmdTsuihidan(KiAttack):
     names = (Name("tsuihidan", "tsuihida"),)
     priority = 10
     min_position = Position.FIGHTING
-    attack = TSUIHIDAN
+    skill = Skill.TSUIHIDAN
+    kind = AttackKind.TSUIHIDAN
+    title = "Tsuihidan"
+    text = texts.TSUIHIDAN
+    share = 0.1
+    least = 0.05
+    cooldown = 5
+    parry_title = "tsuihidan"
+    steers = Flight.HOMING
+    limb_chance = 195
+    soft_critical = False
+    absorbed_costs = Absorbed.ONE
+    scatter = None
+
+    mastered: bool
+
+    def aim(self) -> None:
+        super().aim()
+        roll = rand_number(self.g, 1, 100)
+        self.mastered = (tier(self.roll, ((100, 20), (75, 10), (50, 5))) or 0) >= roll
+
+    def vanished(self) -> None:
+        self.tire_victim(200)
+        self.goes_on(Flight.HOMING)
+        self.hit_for_nothing()
+        self.pay(Outcome.ZANZOKEN)
+
+    def missed_spent(self) -> None:
+        """quirk: hurts for nothing before it is paid for, and again after"""
+        self.tell(self.text.spent)
+        self.steer()
+        self.hit_for_nothing()
+        self.pay_shot(Outcome.SPENT)
+        self.hit_for_nothing()
+
+    def after_hit(self) -> None:
+        if self.mastered:
+            self.vict.lose_stamina(self.dmg, 0)
+            self.tell(texts.TSUIHIDAN_SAPS)

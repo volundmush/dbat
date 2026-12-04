@@ -8,7 +8,7 @@ from typing import Final, NamedTuple
 from dbat.combat.kinds import HitSpot
 from dbat.net.messages import act_msgs
 
-__all__ = ["NO_MSGS", "AttackText", "Landing"]
+__all__ = ["NO_MSGS", "AttackText", "CutText", "Landing", "SeverText"]
 
 NO_MSGS: Final = act_msgs()
 
@@ -34,3 +34,21 @@ class AttackText:
     @property
     def spent(self) -> act_msgs:
         return self.miss_spent if self.miss_spent is not None else self.miss
+
+
+@dataclass(slots=True, frozen=True, eq=False)
+class CutText:
+    """A cut that can kill outright."""
+
+    kills: act_msgs
+    regenerates: act_msgs
+    beheads: bool = False  # the head comes off
+
+
+@dataclass(slots=True, frozen=True, eq=False)
+class SeverText:
+    """A cut that can take off the left or the right of a pair of limbs."""
+
+    left: act_msgs
+    right: act_msgs
+    told_to_vict: bool = False  # quirk: the third message goes to the victim again rather than to the room

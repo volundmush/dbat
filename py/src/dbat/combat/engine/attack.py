@@ -9,15 +9,16 @@ family (Strike, KiAttack) says what its steps are. A class that lacks something 
 
 from __future__ import annotations
 
-from typing import ClassVar
+from typing import ClassVar, Final
 
 from dbat.combat.accuracy import accuracy, cool_down, speed_edge
 from dbat.combat.defence import Defences, defences, defender_intercepts, evasion
 from dbat.combat.engine.text import AttackText
 from dbat.combat.kinds import AttackKind
 from dbat.commands.base import Command
-from dbat.consts import act_to
+from dbat.consts import AffFlag, MobFlag, act_to
 from dbat.entities import Character, Object
+from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.skills import Skill
 from dbat.util.args import take_arg
@@ -26,6 +27,8 @@ from dbat.util.rng import axion_dice, rand_number
 lazy from dbat.systems.techniques import tech_handle_targeting, tech_handle_zanzoken
 
 __all__ = ["Attack"]
+
+_KNOCKED_OUT: Final = act_msgs("@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True)
 
 
 class Attack(Command):
@@ -97,7 +100,7 @@ class Attack(Command):
     # ---- at someone ----
 
     def at_victim(self) -> None:
-        if not self.ch.can_kill(self.vict, None, self.kill_mode):
+        if not self.may_attack():
             return
         if defender_intercepts(self.vict, self.ch):
             self.vict = nn(self.vict.defender)
@@ -107,6 +110,9 @@ class Attack(Command):
             self.vanished()
         else:
             self.resolve()
+
+    def may_attack(self) -> bool:
+        return bool(self.ch.can_kill(self.vict, None, self.kill_mode))
 
     def aim(self) -> None:
         """The attack's chance, what it is against, and the victim's defences."""
@@ -128,6 +134,33 @@ class Attack(Command):
     def avoids(self, defence: int) -> bool:
         """Whether the victim blocks or dodges it."""
         return defence > (rand_number(self.g, 1, self.avoid_die) if self.avoid_die else axion_dice(self.g, 10))
+
+    def parries(self) -> bool:
+        vict = self.vict
+        return self.avoiding.parry > rand_number(self.g, 1, 140) and (
+            not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY)
+        )
+
+    def tire_victim(self, share: int) -> None:
+        """Avoiding it costs the victim a 1/that share of their max power level in stamina."""
+        self.vict.pay_points(0, self.vict.effective_maximum_power_level() // share)
+
+    def knock_out(self, *, die: int, least: int) -> bool:
+        """The victim may be knocked out, by a roll of 1 to die; whether they were."""
+        vict = self.vict
+        if (
+            has_flag(vict, AffFlag.KNOCKED)
+            or rand_number(self.g, 1, die) < least
+            or vict.current_power_level() <= self.ch.current_power_level() // 5
+            or has_flag(vict, AffFlag.SANCTUARY)
+        ):
+            return False
+        self.knocked_out()
+        return True
+
+    def knocked_out(self) -> None:
+        self.tell(_KNOCKED_OUT)
+        self.vict.knock_out()
 
     def vanished(self) -> None:
         """The victim's zanzoken got them away."""

@@ -40,14 +40,9 @@ from dbat.util.stringutils import add_commas
 lazy from dbat.combat.hit import Hit
 lazy from dbat.commands.base import Command
 lazy from dbat.commands.combat import (
-    CmdKoteiru,
     CmdNova,
-    CmdSeishou,
     CmdSpiral,
-    CmdStarbreaker,
     CmdThrow,
-    CmdWaterrazor,
-    CmdWaterspikes,
     do_breath,
     do_ram,
     do_strike,
@@ -76,11 +71,20 @@ lazy from dbat.commands.offense.kiblasts import (
     CmdHellflash,
     CmdKiblast,
     CmdShogekiha,
+    CmdStarbreaker,
 )
 lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch, CmdRoundhouse, CmdUppercut
 lazy from dbat.commands.offense.melee_special import CmdBite, CmdHeadbutt, CmdHeeldrop, CmdSlam, CmdTailwhip
 lazy from dbat.commands.offense.slashes import CmdDarkness, CmdKienzan, CmdPhoenix, CmdTwinslash
-lazy from dbat.commands.offense.special_beams import CmdDeathbeam, CmdHonoo, CmdKousengan, CmdPsychic, CmdSbc
+lazy from dbat.commands.offense.special_beams import (
+    CmdDeathbeam,
+    CmdHonoo,
+    CmdKousengan,
+    CmdPsychic,
+    CmdSbc,
+    CmdSeishou,
+)
+lazy from dbat.commands.offense.water import CmdKoteiru, CmdWaterrazor, CmdWaterspikes
 lazy from dbat.commands.other.abilities import (
     CmdAbsorb,
     CmdBarrier,

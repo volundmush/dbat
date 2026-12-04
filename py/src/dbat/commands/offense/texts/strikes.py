@@ -844,3 +844,79 @@ SLAM_CRATER = act_msgs(
     "@W$N@W slams into the ground forming a large crater with $S body!@n",
     True,
 )
+
+ROGAFUFUKEN = AttackText(
+    parry=act_msgs(
+        "@C$N@W parries your rogafufuken with a punch of $s own!@n",
+        "@WYou parry @C$n's@W rogafufuken with a punch of your own!@n",
+        "@C$N@W parries @c$n's@W rogafufuken with a punch of $s own!@n",
+    ),
+    block=act_msgs(
+        "@C$N@W moves quickly and blocks your rogafufuken!@n",
+        "@WYou move quickly and block @C$n's@W rogafufuken!@n",
+        "@C$N@W moves quickly and blocks @c$n's@W rogafufuken!@n",
+    ),
+    dodge=act_msgs(
+        "@C$N@W manages to dodge your rogafufuken!@n",
+        "@WYou dodge @C$n's@W rogafufuken!@n",
+        "@C$N@W manages to dodge @c$n's@W rogafufuken!@n",
+    ),
+    miss=act_msgs(
+        "@WYou can't believe it but your rogafufuken misses!@n",
+        "@C$n@W fires a rogafufuken at you, but misses!@n ",
+        "@c$n@W fires a rogafufuken at @C$N@W, but somehow misses!@n ",
+    ),
+    miss_spent=act_msgs(
+        "@WYou can't believe it but your rogafufuken misses!@n",
+        "@C$n@W fires a rogafufuken at you, but misses!@n",
+        "@c$n@W fires a rogafufuken at @C$N@W, but somehow misses!@n",
+    ),
+    landings=(
+        Landing(
+            HitSpot.BODY,
+            act_msgs(
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's body!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR body!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's body!@n",
+                True,
+            ),
+        ),
+        Landing(
+            HitSpot.HEAD,
+            act_msgs(
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's face!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR face!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's face!@n",
+                True,
+            ),
+        ),
+        Landing(
+            HitSpot.BODY,
+            act_msgs(
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's gut!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR gut!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's gut!@n",
+                True,
+            ),
+        ),
+        Landing(
+            HitSpot.ARM,
+            act_msgs(
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's arm!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR arm!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's arm!@n",
+                True,
+            ),
+        ),
+        Landing(
+            HitSpot.LEG,
+            act_msgs(
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's leg!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR leg!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's leg!@n",
+                True,
+            ),
+        ),
+    ),
+    at_object=("@WYou fire a rogafufuken at $p@W!@n", "@C$n@W fires a rogafufuken at $p@W!@n"),
+)
