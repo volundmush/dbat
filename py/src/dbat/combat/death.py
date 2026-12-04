@@ -348,16 +348,8 @@ def _let_go(ch: Character) -> None:
     if (other := ch.dragged) is not None:
         other.drag = None
         ch.dragged = None
-    if (other := ch.grappling) is not None:
-        other.grap = -1
-        other.grappled = None
-        ch.grappling = None
-        ch.grap = -1
-    if (other := ch.grappled) is not None:
-        other.grap = -1
-        other.grappling = None
-        ch.grappled = None
-        ch.grap = -1
+    ch.release_held()
+    ch.break_hold()
     if (other := ch.blocked) is not None:
         other.blocks = None
         ch.blocked = None

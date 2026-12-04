@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from dbat.combat.kinds import Hold
 from dbat.consts import Limb, Mutation, WearSlot
 from dbat.races import GENOMES
 from dbat.sparse import set_or_drop
@@ -117,8 +118,8 @@ class Body:
         grappling, grappled = self.grappling, self.grappled
         free = (
             (grappling is None and grappled is None)
-            or (grappling is not None and self.grap == 3)
-            or (grappled is not None and self.grap != 1 and self.grap != 4)
+            or (grappling is not None and self.hold is Hold.GRAB)
+            or (grappled is not None and self.hold is not Hold.HOLD and self.hold is not Hold.WRAP)
         )
         return arms and free
 
@@ -134,8 +135,8 @@ class Body:
         grappling, grappled = self.grappling, self.grappled
         free = (
             (grappling is None and grappled is None)
-            or (grappling is not None and self.grap == 3)
-            or (grappled is not None and self.grap != 1)
+            or (grappling is not None and self.hold is Hold.GRAB)
+            or (grappled is not None and self.hold is not Hold.HOLD)
         )
         return legs and free
 
@@ -146,10 +147,10 @@ class Body:
 
         if self.is_npc():
             return not (has_flag(self, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90)
-        if self.grappling and self.grap != 3:
+        if self.grappling and self.hold is not Hold.GRAB:
             self.send("You are too busy grappling!\r\n")
             return False
-        if self.grappled and self.grap in (1, 4):
+        if self.grappled and self.hold in (Hold.HOLD, Hold.WRAP):
             self.send("You are unable to move while in this hold! Try using 'escape' to get out of it!\r\n")
             return False
         if self.is_playing_song():

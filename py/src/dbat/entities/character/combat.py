@@ -7,7 +7,7 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
-from dbat.combat.kinds import AttackKind
+from dbat.combat.kinds import AttackKind, Hold
 from dbat.consts import BonusTrait, Condition, Mutation, Position
 lazy from dbat.consts import (
     AffFlag,
@@ -42,6 +42,32 @@ class Combat:
     def note_attack(self: Character, kind: AttackKind) -> None:
         self.lastattack = kind
         self.burns = 0
+
+    @property
+    def hold(self: Character) -> Hold | None:
+        """The hold they have someone in, or are in."""
+        return Hold.by_id(self.grap)
+
+    def seize(self: Character, vict: Character, hold: Hold) -> None:
+        self.grappling = vict
+        vict.grappled = self
+        self.grap = vict.grap = hold.id
+
+    def release_held(self: Character) -> None:
+        """Lets go of whoever they have in a hold."""
+        held = self.grappling
+        if held is not None:
+            held.grappled = None
+            self.grappling = None
+            self.grap = held.grap = -1
+
+    def break_hold(self: Character) -> None:
+        """Gets loose of whoever has them in a hold."""
+        holder = self.grappled
+        if holder is not None:
+            holder.grappling = None
+            self.grappled = None
+            self.grap = holder.grap = -1
 
     def burned_back(self: Character) -> bool:
         """Whether their fire shield has burned someone and the damage is still to be dealt. (quirk: after a weapon's
@@ -97,8 +123,8 @@ class Combat:
             if vict.majinize == self.id:
                 self.send("You can not harm your servant.\r\n")
                 return False
-            if ((self.grappling and self.grap != 3)
-                    or (self.grappled and self.grap in (1, 4))):  # fmt: skip
+            if ((self.grappling and self.hold is not Hold.GRAB)
+                    or (self.grappled and self.hold in (Hold.HOLD, Hold.WRAP))):  # fmt: skip
                 self.send("You are too busy grappling!{}\r\n", " Try 'escape'!" if self.grappled is not None else "")  # fmt: skip
                 return False
             if self.grappling and self.grappling is not vict:

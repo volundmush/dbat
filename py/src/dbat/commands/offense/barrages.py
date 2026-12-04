@@ -42,7 +42,7 @@ class CmdBarrage(KiAttack):
             act(g, "@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
             set_flag(vict, AffFlag.MBREAK, True)
         else:
-            shock_mind(self)
+            shock_mind(self.vict)
 
 
 class CmdScatter(KiAttack):

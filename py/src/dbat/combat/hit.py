@@ -13,7 +13,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Final, assert_never
 
 from dbat.combat.arith import add_percent, add_share
-from dbat.combat.kinds import AttackKind, DamageSort
+from dbat.combat.kinds import AttackKind, DamageSort, Hold
 from dbat.consts import (
     PULSE_3SEC,
     AffFlag,
@@ -502,7 +502,7 @@ def race_taken(hit: Hit) -> None:
 
 
 def in_a_hold(hit: Hit) -> None:
-    if hit.attacker.grappling == hit.victim and hit.attacker.grap == 3:
+    if hit.attacker.grappling == hit.victim and hit.attacker.hold is Hold.GRAB:
         hit.damage += hit.damage // 100 * 20
 
 

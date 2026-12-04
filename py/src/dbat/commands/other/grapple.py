@@ -1,7 +1,4 @@
-"""Grappling and other physical actions, as libs/dbat/src/commands/other/grapple.cpp (split from act.other.c):
-grapple, trip, rip, drag, stop, escape, block and steal.
-
-Whatever hurts someone (hurt) raises until fighting is ported (P5h)."""
+"""Grappling and other physical actions: grapple, trip, rip, drag, stop, escape, block and steal."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
@@ -11,6 +8,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.combat.hit import Hit
+from dbat.combat.kinds import Hold
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     PULSE_2SEC,
@@ -94,14 +92,6 @@ def _zanzoken_escape(g: GameWorld, ch: Character, vict: Character, msgs: _zanzok
     return False
 
 
-def _release_grapple(holder: Character, held: Character) -> None:
-    """Ends whatever hold holder has on held"""
-    holder.grap = -1
-    holder.grappling = None
-    held.grappled = None
-    held.grap = -1
-
-
 def _release_absorb(holder: Character, held: Character) -> None:
     holder.absorbing = None
     held.absorbby = None
@@ -111,16 +101,14 @@ def _release_absorb(holder: Character, held: Character) -> None:
 class _grapple_hold:
     """The holds grapple takes, by name"""
 
-    name: str
-    grap: int
+    hold: Hold
     msgs: act_msgs
     revealed: bool  # whether ch comes out of hiding to do it
 
 
 _GRAPPLE_HOLDS = (
     _grapple_hold(
-        "hold",
-        1,
+        Hold.HOLD,
         act_msgs(
             "@RYou rush at @r$N@R and manage to get $M in a hold from behind!@n",
             "@r$n@R rushes at YOU and manages to get you in a hold from behind!@n",
@@ -130,8 +118,7 @@ _GRAPPLE_HOLDS = (
         True,
     ),
     _grapple_hold(
-        "choke",
-        2,
+        Hold.CHOKE,
         act_msgs(
             "@RYou rush at @r$N@R and manage to grab $S throat with both hands!@n",
             "@r$n@R rushes at YOU and manages to grab your throat with both hands!@n",
@@ -141,8 +128,7 @@ _GRAPPLE_HOLDS = (
         True,
     ),
     _grapple_hold(
-        "wrap",
-        4,
+        Hold.WRAP,
         act_msgs(
             "@MMoving quickly you stretch your body out and wrap it around the length of @c$N's@M body! You tighten your body until you begin crushing @c$N@M!",
             "@C$n@M quickly stretches out $s body and wraps it around @RYOU@M! You feel $s body begin to crush your own!@n",
@@ -152,8 +138,7 @@ _GRAPPLE_HOLDS = (
         False,
     ),
     _grapple_hold(
-        "grab",
-        3,
+        Hold.GRAB,
         act_msgs(
             "@RYou rush at @r$N@R and manage to lock your arm onto $S!@n",
             "@r$n@R rushes at YOU and manages to lock $s arm onto your's!@n",
@@ -240,7 +225,7 @@ class CmdGrapple(Command):
                 None,
                 held,
             )
-            _release_grapple(ch, held)
+            ch.release_held()
             return
         if ch.grappled is not None:
             ch.send("You are currently a victim of grappling! Try 'escape' to break free!\r\n")
@@ -272,7 +257,7 @@ class CmdGrapple(Command):
         if refusal:
             ch.send(refusal)
             return
-        hold = next((h for h in _GRAPPLE_HOLDS if str_eq_nocase(h.name, arg2)), None)
+        hold = next((h for h in _GRAPPLE_HOLDS if str_eq_nocase(h.hold.label, arg2)), None)
         if hold is None:
             ch.send("Syntax: grapple (target) (hold | choke | grab | wrap)\r\n")
             return
@@ -292,19 +277,16 @@ class CmdGrapple(Command):
         if perc < prob:
             _grapple_fails(g, ch, vict, _AVOIDED, cost)
             return
-        if hold.grap == 3 and not vict.has_arms():
+        if hold.hold is Hold.GRAB and not vict.has_arms():
             ch.send("They don't even have an arm to grab onto!\r\n")
             return
-        if hold.grap == 4 and ch.race is not Race.MAJIN:
+        if hold.hold is Hold.WRAP and ch.race is not Race.MAJIN:
             ch.send("Your body is not flexible enough to wrap around a target!\r\n")
             return
         if hold.revealed:
             ch.reveal_hiding(0)
         act_triple(g, hold.msgs, ch, None, vict)
-        ch.grappling = vict
-        ch.grap = hold.grap
-        vict.grappled = ch
-        vict.grap = hold.grap
+        ch.seize(vict, hold.hold)
         _grapple_tried(g, ch, cost)
 
 
@@ -700,9 +682,9 @@ class CmdEscape(Command):
         grappler = ch.grappled
         if grappler is not None:
             if not escaped:
-                _struggle(g, ch, grappler, lambda: ch.grappled, lambda holder: _release_grapple(holder, ch))
+                _struggle(g, ch, grappler, lambda: ch.grappled, lambda _: ch.break_hold())
                 return
-            if grappler.grap == 4:
+            if grappler.hold is Hold.WRAP:
                 act_triple(
                     g,
                     act_msgs(
@@ -730,7 +712,7 @@ class CmdEscape(Command):
             else:
                 _tell_of_hold(g, _BROKE_LOOSE, grappler, ch)
             _fight_back(g, ch, grappler)
-            _release_grapple(grappler, ch)
+            ch.break_hold()
 
 
 def _stop_blocking(g: GameWorld, ch: Character, blocked: Character) -> None:

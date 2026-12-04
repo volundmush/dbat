@@ -9,7 +9,7 @@ from dbat.consts import WearSlot
 from dbat.game_enum import GameEnum
 from dbat.skills import Skill
 
-__all__ = ["AttackKind", "DamageSort", "Flight", "GroupAttack", "HitSpot", "Outcome"]
+__all__ = ["AttackKind", "DamageSort", "Flight", "GroupAttack", "HitSpot", "Hold", "Outcome"]
 
 
 class AttackKind(GameEnum):
@@ -159,6 +159,15 @@ class Flight(Enum):
     STRAIGHT = auto()  # into the room
     HOMING = auto()  # after them, perhaps
     GUIDED = auto()  # turned around and sent back after them
+
+
+class Hold(GameEnum):
+    """How one grapples another: both have it (Character.grap has its number, 0 or -1 for none)."""
+
+    HOLD = 1, "hold"  # from behind
+    CHOKE = 2, "choke"
+    GRAB = 3, "grab"  # by the arm, which leaves both free to fight
+    WRAP = 4, "wrap"  # a majin's
 
 
 class GroupAttack(GameEnum):

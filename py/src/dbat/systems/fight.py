@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from functools import cache
 
+from dbat.combat.kinds import Hold
 from dbat.consts import (
     AffFlag,
     BonusTrait,
@@ -39,10 +40,6 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 lazy from dbat.combat.hit import Hit
 lazy from dbat.commands.base import Command
-lazy from dbat.commands.combat import (
-    CmdSpiral,
-    CmdThrow,
-)
 lazy from dbat.commands.misc.techniques import CmdEnsnare, CmdFireshield
 lazy from dbat.commands.movement import CmdFly, CmdStand, CmdWake
 lazy from dbat.commands.objects import CmdGet
@@ -82,6 +79,8 @@ lazy from dbat.commands.offense.special_beams import (
     CmdSbc,
     CmdSeishou,
 )
+lazy from dbat.commands.offense.spiral import CmdSpiral, SpiralBlast
+lazy from dbat.commands.offense.throw import CmdThrow
 lazy from dbat.commands.offense.water import CmdKoteiru, CmdWaterrazor, CmdWaterspikes
 lazy from dbat.commands.other.abilities import (
     CmdAbsorb,
@@ -98,7 +97,7 @@ lazy from dbat.commands.other.items import CmdRepair
 lazy from dbat.dg import events
 lazy from dbat.net.messages import act, send_to_room
 lazy from dbat.systems.broadcast import send_to_scouter, send_to_sense, send_to_worlds
-lazy from dbat.systems.combat import handle_spiral, roll_balance
+lazy from dbat.systems.combat import roll_balance
 
 __all__ = [
     "appear",
@@ -908,7 +907,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
     if ch.position == Position.FIGHTING:
         ch.position = Position.STANDING
     if has_flag(ch, PlayerFlag.SPIRAL):
-        handle_spiral(g, ch, None, ch.skill(Skill.SPIRAL_COMET), False)
+        SpiralBlast.fire(ch, None, ch.skill(Skill.SPIRAL_COMET))
     if ch.is_npc() and ch.cooldown > 0:
         ch.cooldown -= 1
         if rand_number(g, 1, 2) == 2 and ch.cooldown > 0:
@@ -1073,7 +1072,7 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
         act(g, "@y$n@Y is moved out of $s position!@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, AffFlag.POSITION, False)
     held = ch.grappling
-    if held is not None and ch.grap == 2 and rand_number(g, 1, 11) >= 8:
+    if held is not None and ch.hold is Hold.CHOKE and rand_number(g, 1, 11) >= 8:
         if held.current_stamina() >= held.maximum_stamina() // 8:
             act(g, "@WYou choke @C$N@W!@n", True, ch, None, held, act_target(act_to.actor))
             act(g, "@C$n@W chokes YOU@W!@n", True, ch, None, held, act_target(act_to.vict))
@@ -1085,11 +1084,8 @@ def _fight_round(g: GameWorld, ch: Character) -> None:
             act(g, "@C$n@W chokes @c$N@W, and $E passes out!@n", True, ch, None, held, act_target(act_to.notvict))
             set_flag(held, AffFlag.KNOCKED, True)
             held.position = Position.SLEEPING
-            held.grap = -1
-            held.grappled = None
-            ch.grappling = None
-            ch.grap = -1
-    elif held is not None and ch.grap == 4 and rand_number(g, 1, 12) >= 8:
+            ch.release_held()
+    elif held is not None and ch.hold is Hold.WRAP and rand_number(g, 1, 12) >= 8:
         act(g, "@WYou crush @C$N@W some more!@n", True, ch, None, held, act_target(act_to.actor))
         act(g, "@C$n@W crushes YOU@W some more!@n", True, ch, None, held, act_target(act_to.vict))
         act(g, "@C$n@W crushes @c$N@W some more!@n", True, ch, None, held, act_target(act_to.notvict))

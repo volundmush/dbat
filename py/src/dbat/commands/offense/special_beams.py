@@ -17,6 +17,7 @@ from dbat.consts import (
     Position,
     act_to,
 )
+from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
@@ -46,9 +47,9 @@ def in_flames(attack: KiAttack) -> None:
     set_flag(vict, AffFlag.ASHED, True)
 
 
-def shock_mind(attack: KiAttack) -> None:
+def shock_mind(vict: Character) -> None:
     """The victim's mind may be shocked."""
-    g, vict = attack.g, attack.vict
+    g = vict.world
     if not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
         act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
         act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
@@ -120,7 +121,7 @@ class CmdPsychic(KiAttack):
         if vict.charge > 0 and rand_number(self.g, 1, 3) == 2:
             vict.charge = max(0, vict.charge - self.dmg // 5)
             vict.send("@RYou lose some of your charged ki!@n\r\n")
-        shock_mind(self)
+        shock_mind(self.vict)
 
 
 class CmdSbc(KiAttack):

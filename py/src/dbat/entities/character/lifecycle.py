@@ -146,17 +146,11 @@ class Lifecycle:
         if (grappling := self.grappling) is not None:
             act(g, "@WYou stop grappling with @C$N@W!@n", True, self, None, grappling, act_target(act_to.actor))
             act(g, "@C$n@W stops grappling with @c$N@W!@n", True, self, None, grappling, act_target(act_to.room))
-            grappling.grap = -1
-            grappling.grappled = None
-            self.grappling = None
-            self.grap = -1
+            self.release_held()
         if (grappled := self.grappled) is not None:
             act(g, "@WYou stop being grappled with by @C$N@W!@n", True, self, None, grappled, act_target(act_to.actor))
             act(g, "@C$n@W stops being grappled with by @c$N@W!@n", True, self, None, grappled, act_target(act_to.room))
-            grappled.grap = -1
-            grappled.grappling = None
-            self.grappled = None
-            self.grap = -1
+            self.break_hold()
 
         if self.carried_character() is not None:
             carry_drop(g, self, 3)

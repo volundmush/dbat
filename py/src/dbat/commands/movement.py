@@ -229,16 +229,10 @@ def handle_teleport(g: GameWorld, ch: Character, tar: Character | None, location
         _stop_dragging(g, ch)
     grappling = ch.grappling
     if grappling is not None and grappling.is_npc():
-        grappling.grap = -1
-        grappling.grappled = None
-        ch.grappling = None
-        ch.grap = -1
+        ch.release_held()
     grappled = ch.grappled
     if grappled is not None and grappled.is_npc():
-        grappled.grap = -1
-        grappled.grappling = None
-        ch.grappled = None
-        ch.grap = -1
+        ch.break_hold()
 
 
 class CmdCarry(Command):
