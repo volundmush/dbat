@@ -187,7 +187,7 @@ ELBOW = AttackText(
     ),
     miss_spent=act_msgs(
         "@WYou can't believe it, your elbow strike misses!@n",
-        "@C$n@W throws an elbow stike at you, but thankfully misses!@n",
+        "@C$n@W throws an elbow strike at you, but thankfully misses!@n",
         "@c$n@W throws an elbow strike at @C$N@W, but misses!@n",
         True,
     ),
@@ -238,7 +238,7 @@ ELBOW = AttackText(
             ),
         ),
     ),
-    at_object=("@WYou elbow stike $p@W as hard as you can!@n", "@C$n@W elbow strikes $p@W extremely hard!@n"),
+    at_object=("@WYou elbow strike $p@W as hard as you can!@n", "@C$n@W elbow strikes $p@W extremely hard!@n"),
     at_object_hidden=True,
 )
 
@@ -339,7 +339,7 @@ KNEE = AttackText(
     ),
     miss_spent=act_msgs(
         "@WYou can't believe it, your  knee strike misses!@n",
-        "@C$n@W throws a knee stike at you, but thankfully misses!@n",
+        "@C$n@W throws a knee strike at you, but thankfully misses!@n",
         "@c$n@W throws a knee strike at @C$N@W, but misses!@n",
         True,
     ),
@@ -390,7 +390,7 @@ KNEE = AttackText(
             ),
         ),
     ),
-    at_object=("@WYou knee stike $p@W as hard as you can!@n", "@C$n@W knee strikes $p@W extremely hard!@n"),
+    at_object=("@WYou knee strike $p@W as hard as you can!@n", "@C$n@W knee strikes $p@W extremely hard!@n"),
     at_object_hidden=True,
 )
 

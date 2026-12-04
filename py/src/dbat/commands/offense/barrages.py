@@ -92,25 +92,22 @@ class CmdRenzokou(KiAttack):
         self.cheaper = 1
         if roll <= (tier(self.roll, ((100, 10), (50, 5))) or 0):
             self.cheaper = 0.25
-            self.send("@GYour mastery of the technique has made your use of energy more efficient!@n\r\n")
+            self.send("@GYour mastery of the technique has made your use of energy as efficient as possible!@n\r\n")
         elif roll <= (tier(self.roll, ((100, 20), (75, 10), (50, 5))) or 0):
             self.cheaper = 0.5
-            self.send("@GYour mastery of the technique has made your use of energy as efficient as possible!@n\r\n")
+            self.send("@GYour mastery of the technique has made your use of energy more efficient!@n\r\n")
 
     def cost(self, outcome: Outcome) -> float:
         return self.uses * self.cheaper if self.cheaper != 1 else self.uses
 
     def gets_through(self) -> bool:
-        """How many of them do, by how far off the aim is. (quirk: none, for one a little off)"""
+        """How many of them do, by how far off the aim is."""
         short = self.needed - self.chance
-        self.count = 0
-        for more_than, count in ((20, 0), (15, 10), (10, 25), (5, 50)):
+        self.count = 100
+        for more_than, count in ((20, 0), (15, 10), (10, 25), (-1, 50)):
             if short > more_than:
                 self.count = count
                 break
-        else:
-            if short < 0:
-                self.count = 100
         if self.count > 0:
             if self.ch.sensei is Sensei.NAIL:
                 self.count += self.by_skill(200, 100, 40) or 0
@@ -161,14 +158,6 @@ class CmdTsuihidan(KiAttack):
         self.goes_on(Flight.HOMING)
         self.hit_for_nothing()
         self.pay(Outcome.ZANZOKEN)
-
-    def missed_spent(self) -> None:
-        """quirk: hurts for nothing before it is paid for, and again after"""
-        self.tell(self.text.spent)
-        self.steer()
-        self.hit_for_nothing()
-        self.pay_shot(Outcome.SPENT)
-        self.hit_for_nothing()
 
     def after_hit(self) -> None:
         if self.mastered:

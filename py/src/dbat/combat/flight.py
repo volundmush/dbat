@@ -18,8 +18,7 @@ from dbat.combat.rewards import slay
 from dbat.commands.offense.texts import flight as texts
 from dbat.consts import AffFlag, ExtraFlag, MobFlag, RoomFlag, Sector, act_to
 from dbat.entities import Character, Object
-from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
+from dbat.entities.flags import has_flag
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import (
     room_get_dmg,
@@ -50,8 +49,6 @@ HOMING_BALL: Final = obj_vnum(80)
 GUIDED_BALL: Final = obj_vnum(81)
 KIENZAN: Final = obj_vnum(84)
 CHARGED_BALLS: Final = (obj_vnum(82), obj_vnum(83))
-AUCTION_ROOM: Final = room_vnum(80)
-AUCTION_TIME: Final = 604800
 
 
 def _scar(g: GameWorld, room: room_vnum | None) -> None:
@@ -265,8 +262,7 @@ class GuidedKienzan(Guided):
         if damage <= vict.effective_maximum_power_level() // 5:
             self.tell(texts.SLAMS)
             Hit(ch, vict, damage, DamageSort.KI).deal()
-        elif (vict.race is Race.MAJIN or vict.race is Race.BIO) and (self.regenerates() or self.regenerates()):
-            # (they have two tries at it)
+        elif (vict.race is Race.MAJIN or vict.race is Race.BIO) and self.regenerates():
             act_triple(self.g, texts.REGENERATES, ch, None, vict)
             vict.lose_ki(vict.maximum_ki() // 40, 0)
             Hit(ch, vict, damage, DamageSort.KI).deal()
@@ -298,7 +294,7 @@ def homing_balls_tick(g: GameWorld) -> None:
 
 @dataclass(slots=True, eq=False)
 class Sky:
-    """What the charged balls that come down at one time share. (quirk: that they share it)"""
+    """What a charged ball that comes down goes by."""
 
     g: GameWorld
     times: int = 1  # what a target's power level counts for: 2 if the user was there
@@ -307,10 +303,12 @@ class Sky:
 
 @dataclass(slots=True, eq=False)
 class FallingBall:
-    """A charged ball that has come down. (quirk: one whose target or user is gone stops everything: it raises)"""
+    """A charged ball that has come down, at the one it was aimed at, as they were then."""
 
     sky: Sky
     ball: Object
+    target: Character
+    ch: Character  # whose it is
 
     skill: ClassVar[Skill]
     told: ClassVar[texts.Falling]
@@ -322,14 +320,10 @@ class FallingBall:
     def g(self) -> GameWorld:
         return self.sky.g
 
-    @property
-    def target(self) -> Character:
-        return nn(self.ball.target)
-
     def falls(self) -> None:
         g, ball = self.g, self.ball
+        ch = self.ch
         if self.target.in_room != ball.in_room:
-            ch = nn(ball.user)
             send_to_room(g, ball.in_room, self.told.on_area)
             roll = ch.skill_for_attempt(self.skill)
             for vict in room_people(g, ball.in_room):
@@ -337,7 +331,6 @@ class FallingBall:
                     self.engulfs(ch, vict, roll, ball.kicharge // 2, counted=False)
             self.explodes(ch)
             return
-        ch = nn(ball.user)
         if ch.in_room == ball.in_room:
             self.sky.times = 2
         self.tell(self.told.on_target)
@@ -420,25 +413,18 @@ _FALLING: Final[dict[Skill | None, type[FallingBall]]] = {
 
 
 def charged_balls_tick(g: GameWorld) -> None:
-    sky = Sky(g)
     for obj in g.each_object():
-        if _expires(g, obj) or obj.kicharge <= 0 or obj_get_vnum(g, obj) not in CHARGED_BALLS:
+        if obj.kicharge <= 0 or obj_get_vnum(g, obj) not in CHARGED_BALLS:
             continue
         if obj.distance > 0:
             act(g, "$p@W descends slowly towards the ground!@n", True, None, obj, None, act_target(act_to.room))
             obj.distance -= 1
             continue
         kind = _FALLING.get(obj.kitype)
-        if kind is not None:
-            kind(sky, obj).falls()
-        else:
+        if kind is None:
             obj.extract()
-
-
-def _expires(g: GameWorld, obj: Object) -> bool:
-    """Whether it was a lot of the auction's, whose time is up; gone. (quirk: here, of all places)"""
-    if obj.aucter <= 0 or obj.aucTime + AUCTION_TIME > game_now(g) or obj.in_room != AUCTION_ROOM:
-        return False
-    set_flag(room_of(g, obj.in_room), RoomFlag.HOUSE_CRASH, False)
-    obj.extract()
-    return True
+        elif obj.target is None or obj.user is None:
+            act(g, "$p@W dissipates harmlessly.@n", True, None, obj, None, act_target(act_to.room))
+            obj.extract()
+        else:
+            kind(Sky(g), obj, nn(obj.target), nn(obj.user)).falls()

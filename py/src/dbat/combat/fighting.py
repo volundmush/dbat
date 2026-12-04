@@ -65,9 +65,11 @@ def regrow_limbs(ch: Character) -> None:
         if 0 < ch.limb(limb) < 50:
             to_char = str_format("The bones in your {} have mended them selves.", limb.label)
             to_room = str_format("$n starts moving $s {} gingerly for a moment.", limb.label)
-        elif ch.limb(limb) <= 0:  # quirk: every limb regrows as the right arm
-            to_char = "Your right arm begins to grow back very quickly. Within moments it is whole again!"
-            to_room = "$n's right arm starts to regrow! Within moments the arm is whole again!."
+        elif ch.limb(limb) <= 0:
+            to_char = str_format(
+                "Your {} begins to grow back very quickly. Within moments it is whole again!", limb.label
+            )
+            to_room = str_format("$n's {} starts to regrow! Within moments it is whole again!", limb.label)
         else:
             continue
         act(g, to_char, True, ch, None, None, act_target(act_to.actor))

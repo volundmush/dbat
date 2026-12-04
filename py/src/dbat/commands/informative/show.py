@@ -1404,7 +1404,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
         act(g, "@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, PlayerFlag.OOZARU) and i.charge and (i.race is Race.SAIYAN or i.race is Race.HALFBREED):
         act(g, "@w...$e is in the form of a @rgreat ape@w!", True, i, None, ch, act_target(act_to.vict))
-    if i.has_affect_setting(AffFlag.KYODAIKA):
+    if i.is_giant():
         act(g, "@w...$e has expanded $s body size@w!", True, i, None, ch, act_target(act_to.vict))
     if has_flag(i, AffFlag.HAYASA):
         act(g, "@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))

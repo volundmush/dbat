@@ -19,7 +19,7 @@ from collections.abc import Callable
 from random import Random
 from typing import Any
 
-from dbat.combat.kinds import GroupAttack
+from dbat.combat.kinds import GroupAttack, Hold
 from dbat.consts import (
     VAL_ALL_HEALTH,
     VAL_ALL_MATERIAL,
@@ -493,6 +493,7 @@ class Fight:
                 continue
             ps = ch.player_specials
             flags = ps.player_flags.value if ps is not None else ch.mob_flags.value
+            hold = ch.hold.id if ch.hold is not None else 0
             worn = " ".join(
                 f"{o.worn_on.id if o.worn_on is not None else -1}:{o.value[VAL_ALL_HEALTH]}" for o in ch.equipment
             )
@@ -501,7 +502,7 @@ class Fight:
                 f"st {ch.current_stamina()} lf {ch.current_life_force()} charge {ch.charge} barrier {ch.barrier} "
                 f"exp {ch.exp} gold {ch.gold} level {ch.level} ps {ch.practice_points} up {ch.upgrade} wait {ch.wait} "
                 f"fury {ch.fury} rage {ch.rage_meter} cool {ch.cooldown} mobcharge {ch.mobcharge} alt {ch.altitude} "
-                f"grap {ch.grap} hits {ch.combhits} sup {ch.suppressed()} limbs {[ch.limb(x) for x in Limb]} "
+                f"grap {hold} hits {ch.combhits} sup {ch.suppressed()} limbs {[ch.limb(x) for x in Limb]} "
                 f"worn {worn} aff {ch.affected_by.value:x} act {flags:x} affects {len(ch.affected)} "
                 f"death {ch.death_type.id}\n"
             )  # fmt: skip
@@ -909,7 +910,7 @@ def dragons(f: Fight) -> None:
     if f.chance(0.2):
         m.grappled = f.att
         f.att.grappling = m
-        f.att.grap = m.grap = 2
+        f.att.hold = m.hold = Hold.CHOKE
     if f.chance(0.2):
         f.att.altitude = 1
         set_flag(f.att, AffFlag.FLYING, True)
@@ -1217,7 +1218,7 @@ def holds(f: Fight) -> None:
     if kind < 0.6:
         f.att.grappling = f.vict
         f.vict.grappled = f.att
-        f.att.grap = f.vict.grap = r.choice((1, 2, 3, 4))
+        f.att.hold = f.vict.hold = Hold.by_id(r.choice((1, 2, 3, 4)))
     elif kind < 0.8:
         f.att.drag = f.vict
         f.vict.dragged = f.att
@@ -1373,7 +1374,7 @@ def _changes() -> list[Callable[[Fight, Character], None]]:
         other = f.vict if ch is f.att else f.att
         ch.grappling = other
         other.grappled = ch
-        ch.grap = other.grap = grap
+        ch.hold = other.hold = Hold.by_id(grap)
 
     def add(change: Callable[..., None], *args: Any) -> None:
         out.append(lambda f, ch: change(f, ch, *args))

@@ -124,8 +124,7 @@ class Spear(Style):
             blow.dmg = add_share(blow.dmg, SPEAR_REACH[blow.level - 1])
 
     def practised(self, blow: WeaponBlow) -> None:
-        """quirk: skill adds less at 100 than at 50"""
-        share = tier(blow.roll, ((100, 0.04), (50, 0.1)))
+        share = tier(blow.roll, ((100, 0.1), (50, 0.04)))
         if share is not None:
             blow.dmg = add_share(blow.dmg, share)
 
@@ -352,8 +351,7 @@ class MainBlow(WeaponBlow):
         if not ch.has_points_for(0, self.stcost) or not self.find_target():
             return
         self.take_up(weapon)
-        # quirk: a gun in the off hand alone is free, and does a weapon's damage, not a gun's
-        self.gun = self.style.gun and in_main is not None
+        self.gun = self.style.gun
         if self.obj is None and not ch.can_kill(self.vict, None, 1 if self.style.gun else 0):
             return
         self.practise_style()
@@ -506,9 +504,9 @@ class OffHandBlow(WeaponBlow):
         avoiding = super().defences()
         if not self.mastered:
             return avoiding
-        # quirk: each is cut by a tenth of the parry that is left
-        parry = add_share(avoiding.parry, -0.1)
-        return Defences(parry, int(avoiding.block - parry * 0.1), int(avoiding.dodge - parry * 0.1))
+        return Defences(
+            add_share(avoiding.parry, -0.1), add_share(avoiding.block, -0.1), add_share(avoiding.dodge, -0.1)
+        )
 
     def followed_up(self) -> None:
         if not self.style.gun:

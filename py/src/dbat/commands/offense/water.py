@@ -81,7 +81,7 @@ class CmdWaterspikes(KiAttack):
     min_position = Position.STANDING
     skill = Skill.WATER_SPIKES
     kind = AttackKind.WATER_SPIKES
-    title = "attack"
+    title = "Water Spikes"
     text = texts.WATER_SPIKES
     share = 0.14
     least = 0.05

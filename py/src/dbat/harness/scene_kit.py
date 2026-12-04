@@ -9,6 +9,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 
 from dbat.combat import fighting
+from dbat.combat.kinds import Hold
 from dbat.consts import (
     VAL_ALL_MATERIAL,
     VAL_WEAPON_DAMTYPE,
@@ -499,8 +500,7 @@ def grappled_by(victim: Character, by: Character, grap: int = 1) -> None:
 
     victim.grappled = by
     by.grappling = victim
-    victim.grap = grap
-    by.grap = grap
+    victim.hold = by.hold = Hold.by_id(grap)
 
 
 def absorbed_by(victim: Character, by: Character) -> None:

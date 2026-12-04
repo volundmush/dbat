@@ -38,7 +38,7 @@ class CmdGenkidama(ChargedBall):
     cooldown = 10
 
     def gather(self) -> None:
-        """Everyone in the group who is there gives some. (quirk: it's the user's own)"""
+        """Everyone in the group who is there gives some of their ki."""
         ch = self.ch
         for friend in room_people(self.g, ch.in_room):
             if (
@@ -46,5 +46,5 @@ class CmdGenkidama(ChargedBall):
                 and has_flag(friend, AffFlag.GROUP)
                 and (friend.master == ch or ch.master == friend or friend.master == ch.master)
             ):
-                ch.charge += ch.current_ki() // 10
-                ch.lose_ki(ch.current_ki() // 20, 0)
+                ch.charge += friend.current_ki() // 10
+                friend.lose_ki(friend.current_ki() // 20, 0)

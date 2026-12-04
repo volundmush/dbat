@@ -108,7 +108,6 @@ class CmdThrow(Command):
     obj: Object
     damage: int
     wear: int
-    level: int  # its weapon level (quirk: 1 for one of none, though it gets no share for it)
     gun: bool
     roll: int  # of their skill
     dodge: int  # of the victim's
@@ -211,7 +210,6 @@ class CmdThrow(Command):
         level = weapon_level(obj)
         if level:
             damage = add_share(damage, LEVEL_SHARE[level - 1])
-        level = max(level, 1)
         weapon = obj.type_flag == ItemType.WEAPON
         gun = weapon and obj.attack_type() is AttackType.BLAST
         if gun:
@@ -226,7 +224,7 @@ class CmdThrow(Command):
             self.penalty = 15
             self.multithrow = False
             damage = int(damage * 0.45)
-        self.damage = damage + LEVEL_BONUS[level - 1]
+        self.damage = damage + (LEVEL_BONUS[level - 1] if level else 0)
         self.wear = min(wear, 1) if weapon and not gun else wear
         self.again = chance + self.penalty
 
@@ -279,8 +277,7 @@ class CmdThrow(Command):
         self.energize_or_tell()
         self.wear_down(self.wear)
         ch.note_attack(AttackKind.THROW)
-        # quirk: the wear counts twice here
-        if obj.value[VAL_ALL_HEALTH] - self.wear <= 0 and not has_flag(obj, ExtraFlag.UNBREAKABLE):
+        if obj.value[VAL_ALL_HEALTH] <= 0 and not has_flag(obj, ExtraFlag.UNBREAKABLE):
             self.tell(texts.BREAKS)
             toggle_flag(obj, ExtraFlag.BROKEN)
         elif ch.aff_abils.dex >= axion_dice(g, 0):
@@ -349,7 +346,7 @@ class CmdThrow(Command):
     def throw_someone(self, who: Character) -> None:
         g, ch, vict = self.g, self.ch, self.vict
         if who is vict:
-            self.send("You can't throw someone at theirself.\r\n")
+            self.send("You can't throw someone at themselves.\r\n")
             return
         if not ch.can_kill(who, None, 0):
             self.send("The one you are throwing can't be harmed.\r\n")

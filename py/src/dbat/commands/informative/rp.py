@@ -191,7 +191,7 @@ class CmdKyodaika(Command):
             ch.send("You are not a namek!\r\n")
             return
 
-        if not ch.has_affect_setting(AffFlag.KYODAIKA):
+        if not ch.is_giant():
             act(
                 g,
                 "@GYou growl as your body grows to ten times its normal size!@n",

@@ -80,7 +80,6 @@ class CmdSelfdestruct(Command):
         if wide:
             damage = int(damage * 1.5)
         ch.lose_health_percent(1, 1)
-        ch.set_suppressed(0)
         ch.suppression = 0
         return damage
 
@@ -108,9 +107,9 @@ class CmdSelfdestruct(Command):
                 continue
             act_triple(g, texts.CAUGHT, ch, None, vict)
             Hit(ch, vict, damage, DamageSort.KI).deal()
-        self.recovers_slowly()
-        die(ch, None)  # quirk: before the flags are cleared, unlike above
         self.spent()
+        self.recovers_slowly()
+        die(ch, None)
         self.learn()
 
     def spent(self) -> None:
@@ -122,8 +121,6 @@ class CmdSelfdestruct(Command):
             self.ch.con_sdcooldown = 600
 
     def learn(self) -> None:
-        """Each teaches it: quirk: it becomes the skill and a roll, unless twice the skill and the roll is more than
-        100, when it becomes 100."""
+        """Each teaches it: 10 to 20 more, up to 100."""
         skill = self.ch.skill(Skill.SELF_DESTRUCT)
-        num = rand_number(self.g, 10, 20) + skill
-        self.ch.set_skill_base(Skill.SELF_DESTRUCT, num if skill + num <= 100 else 100)
+        self.ch.set_skill_base(Skill.SELF_DESTRUCT, min(skill + rand_number(self.g, 10, 20), 100))

@@ -81,7 +81,6 @@ class Hit:
     asked: int = field(init=False)  # the damage it set out with
     shared: int = field(init=False)  # what of that each one in a hold with the target takes, as it is halved
     guard: int = field(init=False, default=0)  # how much toughness and armour take off
-    suppressed: bool = field(init=False, default=False)  # a suppressed power level took it all
     killed: bool = field(init=False, default=False)
     over: bool = field(init=False, default=False)  # no step follows
 
@@ -183,7 +182,7 @@ def infused(hit: Hit) -> None:
     cost = ch.percent_of_maximum_ki(0.005)
     if hit.damage <= 0:
         return
-    if ch.current_ki() - cost:  # quirk: only a cost of exactly what they have ends it
+    if ch.current_ki() >= cost:
         ch.lose_ki(cost, 0)
         send_to_room(hit.world, ch.in_room, "@CA swirl of ki explodes from the attack!@n\r\n")
         return
@@ -363,8 +362,7 @@ def toughness(hit: Hit) -> None:
     if hit.sort is DamageSort.PHYSICAL:
         power = hit.victim.effective_maximum_power_level()
         divisor = next((d for limit, d in _TOUGHNESS if power < 2000000000 * limit), 25000)
-        if power != 2000000000 * 30:  # quirk: exactly that is no help
-            hit.guard += power // divisor * (hit.victim.aff_abils.con // 2)
+        hit.guard += power // divisor * (hit.victim.aff_abils.con // 2)
     if hit.victim.is_npc():
         hit.guard //= 3
 
@@ -401,8 +399,6 @@ def armor(hit: Hit) -> None:
         against, bonus = _MATERIAL_ARMOR.get(obj.material(), (against, bonus))
     if hit.sort in against:
         reduce = add_share(reduce, bonus)
-        if hit.sort is DamageSort.KI:  # quirk: so what's meant to guard against ki halves it
-            reduce //= 2
     hit.guard += reduce
 
 
@@ -670,21 +666,20 @@ def sparring(hit: Hit) -> None:
     """Those who spar stop short of killing; a mob stops sparring with one who doesn't."""
     g, ch, vict = hit.world, hit.attacker, hit.victim
     ours, theirs = ch.is_sparring(), vict.is_sparring()
-    if ours and theirs and (vict.suppressed() + vict.current_health()) - hit.damage <= 0:
+    if ours and theirs and vict.current_health() - hit.damage <= 0:
         if vict.is_npc():
             _admits_defeat(hit)
             return
         hit.tell(_SPAR_FAINTS)
         _knocked_out(hit)
-    elif ours and (vict.suppressed() + vict.current_power_level()) - hit.damage <= 0:
+    elif ours and vict.current_power_level() - hit.damage <= 0:
         hit.tell(_SPARED)
-        _knocked_out(hit, spared=True)
+        _knocked_out(hit)
     elif ours and not theirs and ch.is_npc():
         act(g, "@w$n@w stops sparring!@n", True, ch, None, vict, act_target(act_to.room))
         set_flag(ch, MobFlag.SPAR, False)
     elif not ours and theirs and vict.is_npc():
-        # quirk: the attacker is said to
-        act(g, "@w$n@w stops sparring!@n", True, ch, None, vict, act_target(act_to.room))
+        act(g, "@w$n@w stops sparring!@n", True, vict, None, ch, act_target(act_to.room))
         set_flag(vict, MobFlag.SPAR, False)
 
 
@@ -694,12 +689,9 @@ def _stop_both(hit: Hit) -> None:
             stop_fighting(who)
 
 
-def _knocked_out(hit: Hit, *, spared: bool = False) -> None:
+def _knocked_out(hit: Hit) -> None:
     vict = hit.victim
     vict.set_current_health(1)
-    if not spared and vict.suppressed() > 0:
-        vict.set_suppressed(0)
-        vict.suppression = 0
     _stop_both(hit)
     vict.position = Position.SLEEPING
     if not hit.attacker.is_npc():
@@ -723,21 +715,6 @@ def _admits_defeat(hit: Hit) -> None:
     vict.set_current_health(0)
     vict.extract()
     hit.end()
-
-
-def suppression(hit: Hit) -> None:
-    """(Nobody's power level is ever suppressed: suppressed() is 0)"""
-    vict = hit.victim
-    if vict.suppressed() <= 0 or vict.suppression <= 0:
-        return
-    if vict.suppressed() > hit.damage:
-        vict.set_suppressed(vict.suppressed() - hit.damage)
-        hit.suppressed = True
-    else:
-        vict.send("@GYou no longer have any reserve powerlevel suppressed.@n\r\n")
-        hit.damage -= vict.suppressed()
-        vict.set_suppressed(0)
-        vict.suppression = 0
 
 
 _SAVED_BY_IMMORTALITY: Final = act_msgs(
@@ -804,9 +781,8 @@ def wound_or_kill(hit: Hit) -> None:
     ch, vict = hit.attacker, hit.victim
     left = vict.current_power_level() - hit.damage
     if not ch.is_sparring() and not has_flag(vict, PlayerFlag.IMMORTAL) and left <= 0:
-        if not hit.suppressed:
-            _kill(hit)
-    elif left > 0 or hit.suppressed:
+        _kill(hit)
+    elif left > 0:
         _wound(hit)
 
 
@@ -883,41 +859,40 @@ def _last_blow(hit: Hit) -> None:
     if not ch.is_sparring() and vict.is_npc():
         blow = hit.sort is DamageSort.PHYSICAL
         if rand_number(g, 1, 100) >= (97 if blow else 93):
-            if blow:  # quirk: ki's bonus goes untold
-                ch.send("@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!@n\r\n")
-            gain_exp(g, ch, int(vict.exp * 0.05) + 1)
+            bonus = int(vict.exp * 0.05) + 1
+            gained = "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!"
+            ch.send("{} @D[@G+{}@D]@n\r\n", gained, add_commas(bonus))
+            gain_exp(g, ch, bonus)
     if vict.has_affect_setting(AffFlag.ECHAINS) and hit.sort is DamageSort.PHYSICAL:
         chains = "@CEthereal chains burn into existence! They quickly latch onto "
         hampers = " body and begin temporarily hampering $s actions!@n"
         act(g, chains + "@RYOUR@C" + hampers, True, ch, None, vict, act_target(act_to.actor))
         act(g, chains + "@c$n's@C" + hampers, True, ch, None, vict, act_target(act_to.room))
         if ch.is_npc():
-            vict.assign_affect(AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)  # quirk: the dying's, not the mob's
+            ch.assign_affect(AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)
         else:
             ch.wait = PULSE_3SEC
 
 
 def _wound(hit: Hit) -> None:
     ch, vict = hit.attacker, hit.victim
-    if not hit.suppressed:
-        vict.lose_health(hit.damage, 0)
+    vict.lose_health(hit.damage, 0)
     if ch.fighting is None:
         set_fighting(ch, vict)
     if vict.fighting is None:
         set_fighting(vict, ch)
     hurts = hit.damage > 1
-    if hurts and not hit.suppressed:
+    if hurts:
         if hit.sort is DamageSort.PHYSICAL:
             _spirited(ch)
         _natural_energy(hit)
-    elif ch.is_npc() or has_flag(ch, PrefFlag.NODEC):  # quirk: and so the victim isn't told either
-        return
     amount = f"@R{add_commas(hit.damage)}" if hurts else "@BPitiful..."
-    ch.send("@D[@GDamage@W: {}@D]@n", amount)
-    vict.send("@D[@rDamage@W: {}{}@D]@n\r\n", amount, " @c-Suppression-" if hit.suppressed else "")
-    if hit.suppressed:
-        vict.send("@D[Suppression@W: @G{}@D]@n\r\n", add_commas(vict.suppressed()))
-    _scouter_reading(ch, vict)
+    told = hurts or not (ch.is_npc() or has_flag(ch, PrefFlag.NODEC))  # NODEC quiets their own weak hits
+    if told:
+        ch.send("@D[@GDamage@W: {}@D]@n", amount)
+    vict.send("@D[@rDamage@W: {}@D]@n\r\n", amount)
+    if told:
+        _scouter_reading(ch, vict)
 
 
 # The power level each scouter can't read (the ultimate reads any)
@@ -997,7 +972,7 @@ CHARACTER_STEPS: Final[tuple[Step, ...]] = (
     ki_fighter, barrier, fireshield, toughness, armor, stoneskin, shell, withered, drunk, ethereal_armor, ki_taken,
     skin, furious, race_taken, in_a_hold, nanite_armor,
     rolls_up, noticed, awoken, guarded, limbs, sadistic, drops_carried, stands,
-    sparring, suppression, immortal, holds,
+    sparring, immortal, holds,
     wound_or_kill,
     focus_learned, fury_grows, spar_gains, saiyan_gains, arlian_evolves, loot,
 )  # fmt: skip

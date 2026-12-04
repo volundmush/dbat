@@ -10,7 +10,7 @@ whether it took the command.
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from dbat.commands.base import Match, cmd_is
 from dbat.consts import (
@@ -67,6 +67,7 @@ __all__ = [
     "bank",
     "check_mob_in_room",
     "dump",
+    "expire_auction_lots",
     "gravity",
     "guild",
     "healtank",
@@ -213,9 +214,21 @@ def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
             nn(d.character).send(text)
 
 
+AUCTION_ROOM: Final = room_vnum(80)
+AUCTION_TIME: Final = 604800  # how long a lot stays up
+
+
+def expire_auction_lots(g: GameWorld) -> None:
+    """The lots whose time is up are gone."""
+    for obj in list(room_contents(g, AUCTION_ROOM)):
+        if obj.aucter > 0 and obj.aucTime + AUCTION_TIME <= game_now(g):
+            set_flag(room_of(g, AUCTION_ROOM), RoomFlag.HOUSE_CRASH, False)
+            obj.extract()
+
+
 def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     found = False
-    auct_room = room_vnum(80)  # Gross.
+    auct_room = AUCTION_ROOM
 
     if cmd_is(cmd, "cancel"):
         for obj in room_contents(g, auct_room):

@@ -36,7 +36,7 @@ def form_upkeep(ch: Character) -> None:
         act(ch.world, "@mExhausted of stamina, your body forcibly reverts from its form.@n", True, ch, None, None,
             act_target(act_to.actor))  # fmt: skip
         _room_sees(ch, "@C$n @wbreathing heavily, reverts from $s form, returning to normal.@n")
-        if ch.kaioken < 1:  # quirk: it is those who aren't using the kaioken that stop
+        if ch.kaioken > 0:
             CmdKaioken.run(ch, "0")
         CmdTransform.run(ch, "revert")
     share = _form_cost(ch)
@@ -45,30 +45,18 @@ def form_upkeep(ch: Character) -> None:
 
 
 def _form_cost(ch: Character) -> int:
-    """A 1/this share of their max stamina a round; 0 for none. (quirk: one they can't afford is free, or what another
-    form costs)"""
-    stamina, most = ch.current_stamina(), ch.maximum_stamina()
+    """A 1/this share of their max stamina a round, by the form they are in; 0 for none. What they can't afford takes
+    the last of it, and so reverts them."""
     strong = ch.race is Race.SAIYAN and ch.current_life_force() >= ch.maximum_life_force() * 0.7
-
-    def in_form(form: PlayerFlag, share: int) -> bool:
-        return stamina >= most // share and has_flag(ch, form)
-
-    if in_form(PlayerFlag.TRANS1, 800):
-        if has_flag(ch, PlayerFlag.FPSSJ):
-            return 0
-        return 900 if strong else 800
-    if in_form(PlayerFlag.TRANS2, 600) and ch.race not in (Race.KONATSU, Race.KAI, Race.NAMEK):
-        return 700 if strong else 600
-    if in_form(PlayerFlag.TRANS2, 500):
-        return 500
-    if in_form(PlayerFlag.TRANS3, 400) and ch.race is not Race.SAIYAN:
-        return 400
-    if in_form(PlayerFlag.TRANS3, 250):
-        return 300 if strong else 250
-    if in_form(PlayerFlag.TRANS4, 200) and ch.race is not Race.SAIYAN:
-        return 200
-    if in_form(PlayerFlag.TRANS4, 170):
-        return 240 if strong else 170
+    saiyan = ch.race is Race.SAIYAN
+    if has_flag(ch, PlayerFlag.TRANS1):
+        return 0 if has_flag(ch, PlayerFlag.FPSSJ) else 900 if strong else 800
+    if has_flag(ch, PlayerFlag.TRANS2):
+        return 500 if ch.race in (Race.KONATSU, Race.KAI, Race.NAMEK) else 700 if strong else 600
+    if has_flag(ch, PlayerFlag.TRANS3):
+        return (300 if strong else 250) if saiyan else 400
+    if has_flag(ch, PlayerFlag.TRANS4):
+        return (240 if strong else 170) if saiyan else 200
     return 0
 
 
@@ -104,7 +92,7 @@ _SIGHTS: Final = (
     (
         300000000,
         "@RYou continue to powerup, as huge chunks of ground are ripped apart beneath you!@n",
-        "@R$n continues to powerup, as huge chunks of ground are ripped apart beanth $m!@n",
+        "@R$n continues to powerup, as huge chunks of ground are ripped apart beneath $m!@n",
     ),
 )
 _GREATEST_SIGHT: Final = (
@@ -175,7 +163,7 @@ _FADES: Final = (
 )  # fmt: skip
 _GROWS: Final = (
     (
-        "$n@w's aura ripples magnificantly while growing brighter!@n",
+        "$n@w's aura ripples magnificently while growing brighter!@n",
         "Your aura grows bright as you charge more ki.\r\n",
     ),
     ("$n@w's aura ripples with power as it grows larger!@n", "Your aura ripples with power as you charge more ki.\r\n"),
@@ -215,7 +203,7 @@ def charge_fades(ch: Character) -> None:
         ch.charge -= ch.charge // 20
     elif ch.charge != 0:
         ch.send("Your charged energy is completely gone as your aura fades.\r\n")
-        _room_sees(ch, "$n@w's aura fades away dimmly.@n")
+        _room_sees(ch, "$n@w's aura fades away dimly.@n")
         ch.charge = 0
 
 

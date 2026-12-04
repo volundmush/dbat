@@ -76,7 +76,6 @@ class AreaAttack(KiAttack):
     told: ClassVar[AreaText]
     cooldown_last: ClassVar[int] = 0  # once it has been made, as cooldown is once there is someone to catch
     cooldown_early: ClassVar[bool] = False  # quirk: cooldown comes before the roll to hit, not after
-    in_peace: ClassVar[bool] = False  # quirk: it can be made in a peaceful room
     dodge_low: ClassVar[int] = 0  # escaping it is dodge_roll() + rand_number(this, 5) beating the skill
     dodge_improves_first: ClassVar[bool] = False  # quirk: an escape improves dodge before it hurts, not after
     vanish_hurts: ClassVar[bool] = False  # a vanish hurts (for nothing), as starting a fight
@@ -123,7 +122,7 @@ class AreaAttack(KiAttack):
             cool_down(ch, self.cooldown_last)
 
     def at_war(self) -> bool:
-        if not self.in_peace and has_flag(room_of(self.g, self.ch.in_room), RoomFlag.PEACEFUL):
+        if has_flag(room_of(self.g, self.ch.in_room), RoomFlag.PEACEFUL):
             self.send("This room just has such a peaceful, easy feeling...\r\n")
             return False
         return True

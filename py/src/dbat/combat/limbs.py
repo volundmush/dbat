@@ -4,27 +4,22 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from dbat.consts import Limb, PlayerFlag
+from dbat.consts import PlayerFlag
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act_msgs
 from dbat.util.rng import axion_dice, rand_number
 
 if TYPE_CHECKING:
     from dbat.combat.hit import Hit
-lazy from dbat.combat.corpse import Severed, leave_part
+from dbat.combat.corpse import Severed
+from dbat.util.asserts import nn
+lazy from dbat.combat.corpse import leave_part
 
 __all__ = ["hurt_limb"]
 
-# The limbs an attack can hurt, left first: (limb, the flag checked, the flag cleared, name). (quirk: the right arm
-# checks the left's flag, and both legs check and clear the left's)
-_ARMS: Final = (
-    (Limb.LEFT_ARM, PlayerFlag.CLARM, PlayerFlag.CLARM, "left arm"),
-    (Limb.RIGHT_ARM, PlayerFlag.CLARM, PlayerFlag.CRARM, "right arm"),
-)
-_LEGS: Final = (
-    (Limb.LEFT_LEG, PlayerFlag.CLLEG, PlayerFlag.CLLEG, "left leg"),
-    (Limb.RIGHT_LEG, PlayerFlag.CLLEG, PlayerFlag.CLLEG, "right leg"),
-)
+# The limbs an attack can hurt, left first
+_ARMS: Final = (Severed.LEFT_ARM, Severed.RIGHT_ARM)
+_LEGS: Final = (Severed.LEFT_LEG, Severed.RIGHT_LEG)
 
 # How badly a hit of more than this share of the victim's power level hurts: (the share, from, to)
 _HURTS: Final = ((0.5, 25, 40), (0.25, 15, 24), (0.10, 8, 14), (0.05, 4, 7))
@@ -48,8 +43,11 @@ def hurt_limb(hit: Hit) -> None:
         hurt -= rand_number(g, 0, 1)
     if hurt <= 0 or hit.attacker.is_sparring():
         return
-    for limb, checked, cleared, name in _LEGS if hit.leg else _ARMS:
-        if vict.limb(limb) - hurt <= 0:  # quirk: one already gone is destroyed again
+    for part in _LEGS if hit.leg else _ARMS:
+        limb, name = nn(part.limb), part.label
+        if vict.limb(limb) <= 0:
+            continue
+        if vict.limb(limb) - hurt <= 0:
             does = "@YDESTROYS"
             hit.tell(
                 act_msgs(
@@ -62,18 +60,15 @@ def hurt_limb(hit: Hit) -> None:
             vict.set_limb(limb, 0)
             if has_flag(vict, PlayerFlag.THANDW):
                 set_flag(vict, PlayerFlag.THANDW, False)
-            if has_flag(vict, checked):
-                set_flag(vict, cleared, False)
-            leave_part(vict, Severed.LEFT_ARM)  # quirk: the left arm, whichever limb it was
+            leave_part(vict, part)  # its cybernetic flag goes with it
             return
-        if vict.limb(limb) > 0:
-            vict.set_limb(limb, vict.limb(limb) - hurt)
-            hit.tell(
-                act_msgs(
-                    f"@RYour attack hurts @r$N's@R {name}!@n",
-                    f"@r$n's@R attack hurts YOUR {name}!@n",
-                    f"@r$n's@R attack hurts @r$N's@R {name}!@n",
-                    True,
-                )
+        vict.set_limb(limb, vict.limb(limb) - hurt)
+        hit.tell(
+            act_msgs(
+                f"@RYour attack hurts @r$N's@R {name}!@n",
+                f"@r$n's@R attack hurts YOUR {name}!@n",
+                f"@r$n's@R attack hurts @r$N's@R {name}!@n",
+                True,
             )
-            return
+        )
+        return

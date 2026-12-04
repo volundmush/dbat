@@ -380,13 +380,13 @@ TWIN_SLASH_ARMS = SeverText(
     act_msgs(
         "@RYour attack severs $N's left arm!@n",
         "@R$n's attack severs your left arm!@n",
-        "@R$N's left arm is severered in the attack!@n",
+        "@R$N's left arm is severed in the attack!@n",
         True,
     ),
     act_msgs(
         "@RYour attack severs $N's right arm!@n",
         "@R$n's attack severs your right arm!@n",
-        "@R$N's right arm is severered in the attack!@n",
+        "@R$N's right arm is severed in the attack!@n",
         True,
     ),
     True,
@@ -396,13 +396,13 @@ TWIN_SLASH_LEGS = SeverText(
     act_msgs(
         "@RYour attack severs $N's left leg!@n",
         "@R$n's attack severs your left leg!@n",
-        "@R$N's left leg is severered in the attack!@n",
+        "@R$N's left leg is severed in the attack!@n",
         True,
     ),
     act_msgs(
         "@RYour attack severs $N's right leg!@n",
         "@R$n's attack severs your right leg!@n",
-        "@R$N's right leg is severered in the attack!@n",
+        "@R$N's right leg is severed in the attack!@n",
         True,
     ),
     True,
@@ -444,14 +444,14 @@ KIENZAN_HEAD = CutText(
 
 KIENZAN_ARMS = SeverText(
     act_msgs(
-        "@RYour attack severes $N's left arm!@n",
-        "@R$n's attack severes your left arm!@n",
+        "@RYour attack severs $N's left arm!@n",
+        "@R$n's attack severs your left arm!@n",
         "@R$N's left arm is severed in the attack!@n",
         True,
     ),
     act_msgs(
-        "@RYour attack severes $N's right arm!@n",
-        "@R$n's attack severes your right arm!@n",
+        "@RYour attack severs $N's right arm!@n",
+        "@R$n's attack severs your right arm!@n",
         "@R$N's right arm is severed in the attack!@n",
         True,
     ),
@@ -460,14 +460,14 @@ KIENZAN_ARMS = SeverText(
 
 KIENZAN_LEGS = SeverText(
     act_msgs(
-        "@RYour attack severes $N's left leg!@n",
-        "@R$n's attack severes your left leg!@n",
+        "@RYour attack severs $N's left leg!@n",
+        "@R$n's attack severs your left leg!@n",
         "@R$N's left leg is severed in the attack!@n",
         True,
     ),
     act_msgs(
-        "@RYour attack severes $N's right leg!@n",
-        "@R$n's attack severes your right leg!@n",
+        "@RYour attack severs $N's right leg!@n",
+        "@R$n's attack severs your right leg!@n",
         "@R$N's right leg is severed in the attack!@n",
         True,
     ),

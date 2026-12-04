@@ -1907,7 +1907,54 @@ dicts, sets and lists of what is there, as groundwork for JSON storage
 - **Fixed:** an assembly numbered below the first of two or more overwrote
   another (a port bug: C and Python divide -1 by 2 differently).
 - **Quirk kept, to be dealt with later:** kyodaika never turns off
-  (`has_affect_setting()` sees only affects that change no stat).
+  (`has_affect_setting()` sees only affects that change no stat). Fixed in
+  §8.13: kyodaika asks `is_giant()`.
+
+### 8.13 Pythonic combat (`[DECIDED]`, 2026-12-03)
+
+The fighting code is a package of its own, `dbat/combat/`, written as Python
+rather than as the C++'s long functions (stages C0-C11). Until C11 nothing
+changed: all 65,908 combat-driver cases stayed identical through C1-C10.
+
+- **Coverage first (C0):** a combat driver, `harness/combat.py`, with scenes
+  written in Python and recorded into `tests/reference/combat`. No stage
+  started before the driver reached its code.
+- **Names for the numbers** (`combat/kinds.py`): `AttackKind` (with its range,
+  per-level cost, whether it's physical, raged or a blow), `DamageSort`,
+  `HitSpot`, `Outcome`, `Flight`, `Hold`, `GroupAttack`. Files and scenes keep
+  their numbers (`.id`, `by_id()`). `combo` and `combine` are an `AttackKind`
+  and a `GroupAttack`, or None; `Character.hold` is a `Hold` or None.
+- **`Hit`** (`combat/hit.py`) replaces `hurt()`: `Hit(attacker, target, damage,
+  sort).deal()` runs a tuple of small named steps in order, each of which may
+  end the hit. Objects have steps of their own (`hit_object.py`).
+- **One engine** (`combat/engine/`): `Attack` with `Strike`, `KiAttack`,
+  `WeaponBlow`, `BeastAttack`, `AreaAttack` and `ChargedBall`. A command is
+  made for each use, so it is the shot. Data is class attributes, a hook is an
+  overridden method, and a class missing what it needs is refused at import.
+- **Texts** are `AttackText` records in `commands/offense/texts/`, moved by
+  codemod so that no text was retyped.
+- **Death messages** are a table by terrain, sort and roll (`death_msgs.py`);
+  balls in flight are a view of the object for each kind, with `tick()`
+  (`flight.py`); rounds, combos, mob AI and powering up have modules of their
+  own.
+- **Speed:** a fight-heavy benchmark beside the pulse one. Fights ended about
+  11% faster, and the pulse about 2% slower.
+- **Quirks:** kept through C10, each a named flag or method. In C11 the user
+  went through 71 of them: 60 fixed, 11 kept. The fixes are listed in the
+  decision log and in `CHANGELOG_GAMEPLAY.md`. The combat cases were recorded
+  again, and every changed case was put down to a chosen fix by its first
+  difference.
+- **Kept on purpose** (balance, or a choice the user made): only the last worn
+  piece with a material counts for armour; only the first follower is incensed
+  by a death; each spiral blast costs five times its ki; two-handing makes you
+  harder to hit with; disarm gives no chance half the time; an off hand's arm
+  and leg hits land on the chest; fury favours ki and weapons; mob
+  counterblows go by intelligence; the costs of missing a spent victim;
+  genocide's vanishing doesn't start a fight; a sadist's kill halves the mob's
+  experience; heeldrop and area attacks check things in their own order.
+- **Suppression** has no part in a fight any more: the reserve it would have
+  used is never kept (`suppressed()` is always 0), so this changed nothing.
+  The `suppression` field, and its save tags, stay.
 
 ## 9. Phases
 
@@ -3932,3 +3979,6 @@ Traps met while porting the commands (P5):
 | 2026-12-02 | Entity data as Python containers (§8.12), stages D0–D7: sparse dicts walked by family, so orders don't change; `bonuses` keeps its numbers; a guild teaches a set of skills; references are None for nobody; `obj.value` waits for its `VAL_*` plan. |
 | 2026-12-02 | Genomes and mutations are separate lists, and never hold one twice; kyodaika is its affect, the old genome 11 dropped. |
 | 2026-12-03 | Kyodaika never turning off is left for later. |
+| 2026-12-04 | Pythonic combat (§8.13), stages C0–C11: a `dbat/combat/` package; names for the numbers in `kinds.py`; `Hit(...).deal()` as ordered steps; one attack engine with a class per attack and its texts beside it; tables for death messages; views for balls in flight. Byte-identical through C10. |
+| 2026-12-04 | Of 71 combat quirks, 60 are fixed and 11 kept on purpose (§8.13). The fixes, each also in `CHANGELOG_GAMEPLAY.md`: (1–2) a charged ball whose target or user is gone fizzles, and one whose target dies as it lands doesn't stop the rest; (3) flee while absorbed uses the absorber's skill; (4) a mob's ethereal chains go on the mob; (5) a follower who readied nothing doesn't join a combine; (6) combine finds an attack by the start of its name without spaces (`partial_match`), so attacks of two words can be combined; (7) no "DGE:" line; (8) a combine block is told as a block; (9) water spikes is named "Water Spikes"; (10) a regrown limb is named; (11, 31, 37) a destroyed limb leaves itself, clears its own cybernetic flag, and isn't destroyed again; (12) the glacier wall's far side is told in its room; (13) the mob that stops sparring is named; (14) renzokou's mastery messages swapped back; (15) the android leader's gifts say what they give; (16) a weak hit by a mob or a NODEC player tells the victim; (17) biting an object tells the biter; (18) bonus experience says how much, for ki too; (19) 24 spellings fixed in combat texts; (20) ki armour no longer halves; (22) a shattered weapon is the attacker's to remove; (23) one burn for any attack; (24) exhaustion stops the kaioken of those using it; (25) genki dama friends give their own ki; (26) a mob's sensei special is rolled; (27) a combo with no known strike ends rather than hanging; (28) infuse stops when ki is short; (29) toughness at exactly 60 billion; (30) each charged ball its own count; (32) limbless mobs are hit where they have limbs; (33) combo and combine default to None; (34) suppression removed from fights (it never ran); (35) auction expiry in its own update; (36) a cut limb is 0; (38) deathball arm hits get the limb critical; (39) sunder damages gear where it hits; (40) beasts damage gear where the hit is told; (41) ki doesn't put a head back; (43) self-destruct learns 10–20 up to 100 and clears its flags before death; (44) throw counts wear once, level 0 gets no bonus; (46) star breaker's own skill; (47) a parried bite is a counterblow; (48) renzokou 0–5 short hits half; (49) shogekiha shatters a ball of equal charge; (50) tsuihidan and spirit ball hurt a spent victim once; (51) the spar level difference before the rolls; (52) a form costs its own stamina, down to 0; (55) backstab by the victim's dexterity; (56) spear +10% at 100, +4% at 50; (57) an off-hand gun pays and does gun damage; (58) dual wield mastery cuts each defence by its own tenth; (61) roll's own dodge tiers; (62) a combine leader not charged is stopped; (64) a strike's stamina cost is rolled once it can be made; (65) one regeneration try against a guided kienzan; (69) kakusanha not in peaceful rooms; (70) kyodaika toggles; (71) `Character.hold` is a `Hold` or None (it was never saved). |
+| 2026-12-04 | Kept: armour by the last material worn (21), only the first follower incensed (42), spiral's ki cost (45), two-handing harder to hit (53), disarm's no-chance half (54), an off hand's limb hits land on the chest (58), fury's favourites (59), mob counterblows by intelligence (60), the costs of missing a spent victim (63), genocide's vanish (66), a sadist's halved experience (67), heeldrop's and area attacks' order of checks (68). |

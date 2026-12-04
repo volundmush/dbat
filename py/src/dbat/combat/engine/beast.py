@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from typing import ClassVar, Final
+from typing import ClassVar
 
 from dbat.combat.engine.attack import Attack
 from dbat.combat.engine.strike import Strike
-from dbat.combat.kinds import AttackKind, HitSpot
+from dbat.combat.kinds import AttackKind
 from dbat.consts import FindFlag
 from dbat.entities.room_utils import room_contents_slot
 from dbat.skills import Skill
@@ -14,9 +14,6 @@ from dbat.structs import id_list
 lazy from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 
 __all__ = ["BeastAttack"]
-
-# quirk: what is worn where a hit lands, by its place, isn't where it's told to land
-_WORN: Final = (HitSpot.HEAD, HitSpot.BODY, HitSpot.BODY, HitSpot.ARM, HitSpot.LEG)
 
 
 class BeastAttack(Strike):
@@ -92,6 +89,3 @@ class BeastAttack(Strike):
         self.land()
         self.pay(self.stcost)
         self.after_hit()
-
-    def worn_spot(self) -> HitSpot:
-        return _WORN[self.place - 1]

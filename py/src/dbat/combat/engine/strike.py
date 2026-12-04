@@ -59,11 +59,11 @@ class Strike(Attack):
     # ---- before it is made ----
 
     def prepare(self) -> bool:
-        self.stcost = self.ch.physical_cost(self.skill)  # (rolled even for one who can't make it)
         if not self.able() or not self.body_ready() or not self.someone_named():
             return False
         if not self.ch.has_points_for(0, self.ch.effective_maximum_power_level() // self.stamina_share):
             return False
+        self.stcost = self.ch.physical_cost(self.skill)  # (once it can be made)
         self.roll = self.ch.skill_for_attempt(self.skill)
         return self.find_target()
 

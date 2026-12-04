@@ -42,7 +42,7 @@ def tell_death(ch: Character, vict: Character, *, ki: bool) -> None:
     roll = rand_number(ch.world, 1, 5) - 1
     act_triple(ch.world, (BY_KI if ki else BY_BLOW)[Terrain.around(vict)][roll], ch, None, vict)
     left = (LEFT_BY_KI if ki else LEFT_BY_BLOW)[roll]
-    if left is not None and (ki or vict.death_type != DeathType.HEAD):  # quirk: ki puts a severed head back
+    if left is not None and vict.death_type != DeathType.HEAD:  # a severed head stays off
         vict.death_type = left
 
 
@@ -200,7 +200,7 @@ BY_BLOW: Final[dict[Terrain, tuple[act_msgs, ...]]] = {
             True,
         ),
         act_msgs(
-            "@R$N@r writhes and thrases in the water trying to scream before finally dying!@n",
+            "@R$N@r writhes and thrashes in the water trying to scream before finally dying!@n",
             "@rYou writhe and thrash in the water trying to scream before finally dying!@n",
             "@R$N@r writhes and thrashes in the water trying to scream before finally dying!@n",
             True,
@@ -339,7 +339,7 @@ BY_KI: Final[dict[Terrain, tuple[act_msgs, ...]]] = {
         ),
         act_msgs(
             "@rWhat's left of @R$N@r's body falls toward the ground as $E dies!@n",
-            "@rWhat's left of yor body falls toward the ground as you die!@n",
+            "@rWhat's left of your body falls toward the ground as you die!@n",
             "@rWhat's left of @R$N@r's body falls toward the ground as $E dies!@n",
             True,
         ),
@@ -371,7 +371,7 @@ BY_KI: Final[dict[Terrain, tuple[act_msgs, ...]]] = {
         ),
         act_msgs(
             "@rWhat's left of @R$N@r's body floats limply as $E dies!@n",
-            "@rWhat's left of yor body floats limply as you die!@n",
+            "@rWhat's left of your body floats limply as you die!@n",
             "@rWhat's left of @R$N@r's body floats limply as $E dies!@n",
             True,
         ),

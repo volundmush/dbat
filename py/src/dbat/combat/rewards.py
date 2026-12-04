@@ -232,10 +232,10 @@ def _androids_gift(ch: Character, leader: Character) -> None:
     elif has_flag(leader, PlayerFlag.ABSORB):
         ch.gain_ki_percent(0.02, True)
         ch.gain_stamina_percent(0.02, True)
-        told("2% PL/ST/Ki Recovered!")
+        told("2% ST/Ki Recovered!")
     elif has_flag(leader, PlayerFlag.REPAIR):
         ch.gain_health_percent(0.02, True)
-        told("5% PL Repaired")
+        told("2% PL Repaired")
     elif has_flag(leader, PlayerFlag.SENSEM) and not has_flag(ch, PlayerFlag.ABSORB):
         ch.upgrade += 5
         told("+5 @mUpgrade Points")
@@ -403,13 +403,13 @@ def spar_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int) -> Non
     cost = 2
     if _working_out(ch):
         cost += 2 if _in_hbtc(ch) else 1
-    difference = _attacker_gain(ch, vict, sort, dmg, cost)
-    if difference is not None and not vict.is_npc():
+    difference = 0 if vict.is_npc() else abs(ch.total_level() - vict.total_level())
+    if _attacker_gain(ch, vict, sort, dmg, cost, difference) and not vict.is_npc():
         _defender_gain(ch, vict, dmg, cost, difference)
 
 
-def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, cost: int) -> int | None:
-    """Gives how many levels are between them, if that mattered (quirk: 0 for no gain to judge it by); None to stop."""
+def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, cost: int, difference: int) -> bool:
+    """Whether the one hit may gain too: not if their levels are too far apart."""
     g = ch.world
     hard = dmg > vict.effective_maximum_power_level() // 10
     chance = _relaxed(ch, rand_number(g, 20, 100) if hard else rand_number(g, 1, 75))
@@ -426,17 +426,12 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
     if _capped(ch):
         power = ki = 0
     if chance < rand_number(g, 60, 75):
-        return 0
+        return True
     worth = _spar_worth(ch.total_level())
-    difference = 0
-    if vict.is_npc():
-        gain = int(int(worth * 0.7) * 1.5)
-    else:
-        gain = large_rand(g, int(worth * 0.7), worth)
-        difference = abs(ch.total_level() - vict.total_level())
+    gain = int(int(worth * 0.7) * 1.5) if vict.is_npc() else large_rand(g, int(worth * 0.7), worth)
     if difference >= 51:
         ch.send(TOO_DIFFERENT)
-        return None
+        return False
     gain = _level_cut(gain, difference)
     bonus = 1
     if not vict.is_npc() and has_flag(vict, PrefFlag.INSTRUCT) and vict.practice_points > 10:
@@ -456,7 +451,7 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
     gain = ch.gear_experience(gain)
     if ch.practice_points < cost:
         ch.send(TOO_FEW_SESSIONS, cost)
-        return difference
+        return True
     ch.practice_points -= cost
     gain *= bonus
     gain_exp(g, ch, gain)
@@ -470,7 +465,7 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
             ch.gain_base_ki(ki, False)
     ch.send("@D[@R- @M{:d} @mPS@D]@n ", cost)
     ch.send("\r\n")
-    return difference
+    return True
 
 
 def _defender_gain(ch: Character, vict: Character, dmg: int, cost: int, difference: int) -> None:

@@ -43,15 +43,10 @@ class Combat:
         self.lastattack = kind
         self.burns = 0
 
-    @property
-    def hold(self: Character) -> Hold | None:
-        """The hold they have someone in, or are in."""
-        return Hold.by_id(self.grap)
-
     def seize(self: Character, vict: Character, hold: Hold) -> None:
         self.grappling = vict
         vict.grappled = self
-        self.grap = vict.grap = hold.id
+        self.hold = vict.hold = hold
 
     def release_held(self: Character) -> None:
         """Lets go of whoever they have in a hold."""
@@ -59,7 +54,7 @@ class Combat:
         if held is not None:
             held.grappled = None
             self.grappling = None
-            self.grap = held.grap = -1
+            self.hold = held.hold = None
 
     def break_hold(self: Character) -> None:
         """Gets loose of whoever has them in a hold."""
@@ -67,12 +62,11 @@ class Combat:
         if holder is not None:
             holder.grappling = None
             self.grappled = None
-            self.grap = holder.grap = -1
+            self.hold = holder.hold = None
 
     def burned_back(self: Character) -> bool:
-        """Whether their fire shield has burned someone and the damage is still to be dealt. (quirk: after a weapon's
-        blow or a throw it takes two, as the C++ added 1000 to the attack's number, below 0 for those)"""
-        return self.burns > (0 if self.lastattack.id >= 0 else 1)
+        """Whether their fire shield has burned someone and the damage is still to be dealt."""
+        return self.burns > 0
 
     def can_kill(self: Character, vict: Character | None, obj: Object | None, num: int) -> bool:
         """Whether ch may attack vict (or obj), telling them why not. num: 0 a melee attack, 2 a ki one (which the

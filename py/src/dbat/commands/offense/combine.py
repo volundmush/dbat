@@ -22,6 +22,7 @@ from dbat.systems.techniques import tech_handle_burn
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
+from dbat.util.match import partial_match
 from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["CmdCombine"]
@@ -90,9 +91,7 @@ class CmdCombine(Command):
         elif str_eq_nocase(word, "stop"):
             self.stop()
         else:
-            # quirk: the attack is the first whose name is in the word, so those of two words (twin slash and the
-            # renzokou energy dan, and with them the sword and Nail's student checks) are never found
-            attack = next((a for a in GroupAttack if a.word in word), None)
+            attack = partial_match(word, GroupAttack, key=lambda a: a.word.replace(" ", ""))
             if attack is None:
                 self.tell_syntax("Follower Cancel")
             elif not self.knows(attack):
@@ -147,8 +146,9 @@ class CmdCombine(Command):
         if attack is GroupAttack.RENZOKOU_ENERGY_DAN and ch.sensei is not Sensei.NAIL:
             self.send("Only students of Nail know how to combine that attack effectively.\r\n")
             return False
-        if not _charged(ch):  # quirk: and a leader goes on
+        if not _charged(ch):
             self.send("You need to have the minimum of 5{} ki charged to combine.\r\n", "%")
+            return False
         return True
 
     def ready(self, attack: GroupAttack) -> None:
@@ -213,15 +213,14 @@ def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
     members = 1
     same = True
     for fol in ch.followers:
-        if not has_flag(fol, AffFlag.GROUP):
+        readied = fol.combine
+        if not has_flag(fol, AffFlag.GROUP) or readied is None:
             continue
-        same = same and fol.combine is attack
+        same = same and readied is attack
         total = _draw(fol, joint.share, total)
         members += 1
-        # quirk: one who has readied nothing joins with the last of them, and a blank name
-        readied = fol.combine if fol.combine is not None else GroupAttack.RENZOKOU_ENERGY_DAN
         skills += fol.skill(readied.skill)
-        called = readied.label if fol.combine is not None else "\n"
+        called = readied.label
         act(g, str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called), True, fol,
             None, None, act_target(act_to.room))  # fmt: skip
         act(g, str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called), True, fol,
@@ -243,12 +242,12 @@ def _avoided(ch: Character, vict: Character, speed: int) -> bool:
     g = ch.world
     if speed < vict.skill(Skill.DODGE) + ch.aff_abils.cha // 10:
         told = "@GYou manage to dodge nimbly through the combined attack of your enemies!@n"
+        room = "@r$n@G manages to dodge nimbly through the combined attack!@n"
     elif speed < vict.skill(Skill.BLOCK) + ch.aff_abils.str // 10:
-        told = "@GYou manage to effectivly block the combined attack of your enemies with the help of your great strength!@n"  # noqa: E501
+        told = "@GYou manage to effectively block the combined attack of your enemies with the help of your great strength!@n"  # noqa: E501
+        room = "@r$n@G manages to block the combined attack!@n"
     else:
         return False
     act(g, told, True, vict, None, None, act_target(act_to.actor))
-    # quirk: so it is told of a block too
-    act(g, "@r$n@G manages to dodge nimbly through the combined attack!@n", True, vict, None, None,
-        act_target(act_to.room))  # fmt: skip
+    act(g, room, True, vict, None, None, act_target(act_to.room))
     return True

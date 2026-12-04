@@ -152,12 +152,12 @@ class CmdShogekiha(KiAttack):
             self.vict.charge = int(self.vict.charge - self.vict.charge * 0.25)
 
     def strike_object(self) -> None:
-        """At a ball in flight, it's their charge against the ball's. (quirk: the same is neither)"""
+        """At a ball in flight, it's their charge against the ball's: as much or more shatters it."""
         ch, ball = self.ch, nn(self.obj)
-        if ball.kicharge <= 0 or ch.charge == ball.kicharge:
+        if ball.kicharge <= 0:
             super().strike_object()
             return
-        shatters = ch.charge > ball.kicharge
+        shatters = ch.charge >= ball.kicharge
         to_char, to_room = texts.SHOGEKIHA_SHATTERS if shatters else texts.SHOGEKIHA_WEAKENS
         act(self.g, to_char, True, ch, ball, None, act_target(act_to.actor))
         act(self.g, to_room, True, ch, ball, None, act_target(act_to.room))
@@ -238,9 +238,7 @@ class CmdSunder(KiAttack):
         arm = self.spot is HitSpot.ARM or (self.spot is HitSpot.BODY and self.wrench >= 10)
         leg = self.spot is HitSpot.LEG or (self.spot is HitSpot.BODY and 8 <= self.wrench < 10)
         Hit(self.ch, self.vict, self.dmg, DamageSort.KI, limb_chance=160 if arm or leg else 0, leg=leg).deal()
-        # quirk: an arm's damages what is worn on the legs, and a leg's on the arms
-        worn = {HitSpot.ARM: HitSpot.LEG, HitSpot.LEG: HitSpot.ARM}
-        self.damage_worn(worn.get(self.spot, self.spot))
+        self.damage_worn(self.spot)
 
 
 class CmdMalice(KiAttack):

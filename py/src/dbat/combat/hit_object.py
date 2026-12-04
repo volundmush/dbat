@@ -67,12 +67,12 @@ def glacier_wall(hit: Hit) -> None:
     other = wall.fellow_wall
     if other:
         other.weight -= hit.damage
-        # quirk: told of this side, and so not in the next room
-        if hit.sort.bodily:
-            act(hit.world, "$p@w cracks some. A humanoid shadow can be seen moving on the other side.@n", True, None,
-                wall, None, act_target(act_to.room))  # fmt: skip
-        else:
-            act(hit.world, "$p@w melts some.@n", True, ch, wall, None, act_target(act_to.room))
+        told = (
+            "$p@w cracks some. A humanoid shadow can be seen moving on the other side.@n"
+            if hit.sort.bodily
+            else "$p@w melts some.@n"
+        )
+        act(hit.world, told, True, None, other, None, act_target(act_to.room))
 
 
 def cracks(hit: Hit) -> None:

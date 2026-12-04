@@ -13,7 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.combat.kinds import AttackKind, GroupAttack
+from dbat.combat.kinds import AttackKind, GroupAttack, Hold
 from dbat.consts import (
     AdminFlag,
     AdminLevel,
@@ -206,7 +206,7 @@ class Character(
     defender_uid: int | None = None
     defending_uid: int | None = None
     poisonby_uid: int | None = None
-    grap: int = 0
+    hold: Hold | None = None  # the hold they have someone in, or are in
     grappling_uid: int | None = None
     grappled_uid: int | None = None
     skill_slots: int = 0
@@ -251,7 +251,7 @@ class Character(
     rp: int = 0
     trp: int = 0
     rbank: int = 0
-    combo: AttackKind | None = AttackKind.PUNCH  # the strike a combo asks for (quirk: of whom none was asked, a punch)
+    combo: AttackKind | None = None  # the strike a combo asks for
     lastattack: AttackKind = AttackKind.PUNCH  # through last_blow and note_attack()
     burns: int = 0  # how often their fire shield has burned someone since, less what burned_back() counted off
     combhits: int = 0
@@ -283,7 +283,7 @@ class Character(
     kaioken: int = 0
     fishstate: FishState = FishState.NONE
     temp_prompt: str = ""
-    combine: GroupAttack | None = GroupAttack.KAMEHAMEHA  # what they've readied (quirk: a mob, a kamehameha)
+    combine: GroupAttack | None = None  # what they've readied
     linker: bool = False
     throws: int = 0
     lifeperc: int = 0

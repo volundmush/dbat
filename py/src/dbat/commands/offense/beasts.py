@@ -80,7 +80,6 @@ class CmdBite(BeastAttack):
     needs_share = 200
     cooldown = 4
     can_parry = True
-    counter_kind = AttackKind.WEAPON  # quirk: so that it's the parrier's last attack
 
     def stamina_cost(self) -> int:
         return 20 + super().stamina_cost()

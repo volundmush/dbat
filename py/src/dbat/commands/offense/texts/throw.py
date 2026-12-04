@@ -63,9 +63,9 @@ DODGED = act_msgs(
     True,
 )
 MISSES = act_msgs(
-    "You throw $p at $N@n, but unfortunatly miss!",
+    "You throw $p at $N@n, but unfortunately miss!",
     "$n@n throws $p at you, but thankfully misses you.",
-    "$n@n throws $p at $N@n, but unfortunatly misses!",
+    "$n@n throws $p at $N@n, but unfortunately misses!",
     True,
 )
 BREAKS = act_msgs(
@@ -112,13 +112,13 @@ GRABS = act_msgs(
 FLUNG_DODGED = act_msgs(
     "@WThrown through the air, YOU fly at @c$N@W, but $E manages to dodge and you manage recover your bearings a moment later!@n",
     "@WThrown through the air, @C$n@W flies at YOU, but you manage to dodge and @C$n@W recovers $s bearings a moment later!@n",
-    "@WThrown through the air, @C$n@W flies at @c$N@W, but $E manages to dodge and @C$n@W recovers $s bearingsa moment later!@n",
+    "@WThrown through the air, @C$n@W flies at @c$N@W, but $E manages to dodge and @C$n@W recovers $s bearings a moment later!@n",
     True,
 )
 FLUNG_MISSES = act_msgs(
     "@WThrown through the air, YOU fly at @c$N@W, but the throw is a miss! You manage recover your bearings a moment later!@n",
     "@WThrown through the air, @C$n@W flies at YOU, but the throw is a miss! @C$n@W recovers $s bearings a moment later!@n",
-    "@WThrown through the air, @C$n@W flies at @c$N@W, but the throw is a miss! @C$n@W recovers $s bearingsa moment later!@n",
+    "@WThrown through the air, @C$n@W flies at @c$N@W, but the throw is a miss! @C$n@W recovers $s bearings a moment later!@n",
     True,
 )
 FLUNG_HITS = act_msgs(

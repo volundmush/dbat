@@ -99,9 +99,11 @@ _NEXT: Final[tuple[tuple[int, _Asks], ...]] = (  # by how many blows there have 
 _AN: Final = (K.ELBOW, K.UPPERCUT)
 
 
-def _ask(ch: Character, asks: _Asks) -> AttackKind:
-    """A strike they know, set as the one asked for. (quirk: if they know none of them, it is asked for ever)"""
+def _ask(ch: Character, asks: _Asks) -> AttackKind | None:
+    """A strike they know, set as the one asked for; None if they know none of them."""
     die, rows = asks
+    if not any(ch.skill(_SKILLS[kind]) > 0 for _, kinds in rows for kind, _, _ in kinds):
+        return None
     while True:
         roll = rand_number(ch.world, 1, die)
         for kind, odds, needed in next(kinds for upto, kinds in rows if roll <= upto):
@@ -129,6 +131,8 @@ def combo_goes_on(ch: Character, vict: Character) -> bool:
         return False
     if ch.combo is None and rand_number(ch.world, 1, 100) > _chance_of_none(ch, vict, last):
         kind = _ask(ch, _FIRST)
+        if kind is None:
+            return False
         ch.send("@GYou have a chance for a COMBO! Try {}@R {} @Gnext!@n\r\n", "an" if kind in _AN else "a", kind.label)
         return False
     if last is not ch.combo:
@@ -141,7 +145,11 @@ def combo_goes_on(ch: Character, vict: Character) -> bool:
         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n", ch.combhits)
         return False
     _, asks = next(row for row in _NEXT if ch.combhits >= row[0])
-    ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try {}@G!@n\r\n", ch.combhits, _named(_ask(ch, asks)))
+    kind = _ask(ch, asks)
+    if kind is None:
+        _end(ch)
+        return False
+    ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try {}@G!@n\r\n", ch.combhits, _named(kind))
     return True
 
 

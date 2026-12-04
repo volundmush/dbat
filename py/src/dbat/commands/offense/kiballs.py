@@ -96,14 +96,10 @@ class CmdDeathball(KiAttack):
         self.chance -= rand_number(self.g, 8, 10)
 
     def critical(self) -> None:
-        """quirk: an arm counts as the head"""
-        match self.spot:
-            case HitSpot.HEAD:
-                self.dmg *= 4
-            case HitSpot.ARM:
-                self.dmg = int(self.dmg * critical(self.ch, HitSpot.HEAD))
-            case _:
-                super().critical()
+        if self.spot is HitSpot.HEAD:
+            self.dmg *= 4
+        else:
+            super().critical()
 
 
 class CmdSpiritball(KiAttack):
@@ -127,11 +123,6 @@ class CmdSpiritball(KiAttack):
         self.goes_on(Flight.GUIDED)
         self.hit_for_nothing()
         self.tire_victim(200)
-
-    def missed_spent(self) -> None:
-        """quirk: hurts for nothing twice"""
-        super().missed_spent()
-        self.hit_for_nothing()
 
     def parried(self) -> None:
         super().parried()

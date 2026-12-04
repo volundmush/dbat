@@ -162,7 +162,7 @@ class Flight(Enum):
 
 
 class Hold(GameEnum):
-    """How one grapples another: both have it (Character.grap has its number, 0 or -1 for none)."""
+    """How one grapples another: both have it (Character.hold)."""
 
     HOLD = 1, "hold"  # from behind
     CHOKE = 2, "choke"
@@ -186,7 +186,7 @@ class GroupAttack(GameEnum):
     CRUSHER_BALL = 8, "Crusher Ball", Skill.CRUSHER_BALL
     WATER_SPIKES = 9, "Water Spikes", Skill.WATER_SPIKES
     TRIBEAM = 10, "Tribeam", Skill.TRIBEAM
-    STAR_BREAKER = 11, "Star Breaker", Skill.STARNOVA  # quirk: goes by the star nova's skill
+    STAR_BREAKER = 11, "Star Breaker", Skill.STAR_BREAKER
     SEISHOU_ENKO = 12, "Seishou Enko", Skill.SEISHOU_ENKO
     RENZOKOU_ENERGY_DAN = 13, "Renzokou Energy Dan", Skill.RENZOKOU_ENERGY_DAN
 

@@ -735,18 +735,18 @@ STAR_BREAKER = AttackText(
 )
 
 SHOGEKIHA_DISSIPATES = act_msgs(
-    "@CYour skillful shogekiha disipated some of @c$N's@C charged ki!@n",
-    "@C$n@C's skillful shogekiha disipated some of YOUR charged ki!@n",
-    "@C$n@C's skillful shogekiha disipated some of @c$N's@C charged ki!",
+    "@CYour skillful shogekiha dissipated some of @c$N's@C charged ki!@n",
+    "@C$n@C's skillful shogekiha dissipated some of YOUR charged ki!@n",
+    "@C$n@C's skillful shogekiha dissipated some of @c$N's@C charged ki!",
     True,
 )
 
 SHOGEKIHA_SHATTERS = (
     "@WYou leap at $p@W with your arms spread out to your sides. As you are about to make contact with $p@W you scream and shatter the attack with your ki!@n",
-    "@C$n@W leaps out at $p@W with $s arms spead out to $s sides. As $e is about to make contact with $p@W $e screams and shatters the attack with $s ki!@n",
+    "@C$n@W leaps out at $p@W with $s arms spread out to $s sides. As $e is about to make contact with $p@W $e screams and shatters the attack with $s ki!@n",
 )
 
 SHOGEKIHA_WEAKENS = (
     "@WYou leap at $p@W with your arms spread out to your sides. As you are about to make contact with $p@W you scream and weaken the attack with your ki before taking the rest of the attack in the chest!@n",
-    "@C$n@W leaps out at $p@W with $s arms spead out to $s sides. As $e is about to make contact with $p@W $e screams and weakens the attack with $s ki before taking the rest of the attack in the chest!@n",
+    "@C$n@W leaps out at $p@W with $s arms spread out to $s sides. As $e is about to make contact with $p@W $e screams and weakens the attack with $s ki before taking the rest of the attack in the chest!@n",
 )

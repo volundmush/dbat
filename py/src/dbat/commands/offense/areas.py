@@ -82,7 +82,6 @@ class CmdKakusanha(AreaAttack):
     cooldown = 5
     cooldown_early = True
     cooldown_last = 5
-    in_peace = True
     dodge_low = -10
     dodge_improves_first = True
     vanish_hurts = True
@@ -226,7 +225,6 @@ class CmdLight(AreaAttack):
         if vanishes(self.ch, vict, self.told.vanish):
             return not direct
         if dodge > axion_dice(g, int(self.roll * 0.5)) and direct:
-            self.send("DGE: {:d}\n", dodge)  # quirk
             self.tell(texts.LIGHT_DODGED)
             self.hit_for_nothing()
             vict.improve_skill(Skill.DODGE, 0)

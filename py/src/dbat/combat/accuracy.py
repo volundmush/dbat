@@ -110,11 +110,8 @@ def _place_on_mob(vict: Character, place: int) -> int:
     legless = not has_flag(vict, MobFlag.RLEG) and not has_flag(vict, MobFlag.LLEG)
     if place == 4 and armless:
         place = 5
-    if place == 5:
-        if legless:  # quirk: an arm, though it has none
-            return 4
-        if armless:  # quirk: so a leg is never hit
-            return 1
+    if place == 5 and legless:
+        place = 1 if armless else 4
     return place
 
 

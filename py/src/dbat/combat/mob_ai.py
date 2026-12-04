@@ -402,7 +402,7 @@ def _ki_attack(ch: Character, target: str, power: int, special: int) -> None:
             Breath.run(ch, target)
         if ch.mobcharge == 7:
             ch.mobcharge = 0
-            _taught_special(ch, target, special)
+            _taught_special(ch, target, rand_number(g, 40, 100))
         return
     _, vanishes, breathes, attack = row
     if vanishes and special > 80:
@@ -415,7 +415,7 @@ def _ki_attack(ch: Character, target: str, power: int, special: int) -> None:
 
 
 def _taught_special(ch: Character, target: str, special: int) -> None:
-    """(quirk: it is always the first, since special is never less than 100 here)"""
+    """The first its sensei taught that is as special as the moment."""
     for least, command, arg in _sensei_specials().get(ch.sensei, ()):
         if special >= least:
             command.run(ch, target if arg is None else arg)

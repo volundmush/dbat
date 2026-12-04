@@ -113,9 +113,9 @@ def wear_out(ch: Character, weapon: Object, vict: Character) -> None:
     if weapon.value[VAL_ALL_HEALTH] <= 0:
         act_triple(g, texts.WEAPON_SHATTERS, ch, weapon, vict)
         set_flag(weapon, ExtraFlag.BROKEN, True)
-        # quirk: the victim puts theirs away
-        perform_remove(g, vict, WearSlot.WIELD)
-        perform_remove(g, vict, WearSlot.OFFHAND)
+        for hand in (WearSlot.WIELD, WearSlot.OFFHAND):
+            if ch.equipment[hand] is weapon:
+                perform_remove(g, ch, hand)
         return
     msgs = tier(wear, _WORN)
     if msgs is not None:
@@ -194,8 +194,7 @@ def backstab(ch: Character, vict: Character, level: int, damage: int) -> bool:
     if chance < roll:
         return False
     stealth = ch.skill(Skill.MOVE_SILENTLY) + ch.skill(Skill.SPOT) + ch.aff_abils.dex + rand_number(g, -5, 5)
-    # quirk: the victim notices by the attacker's dexterity
-    notice = vict.skill(Skill.SPOT) + vict.skill(Skill.LISTEN) + ch.aff_abils.dex + rand_number(g, -5, 5)
+    notice = vict.skill(Skill.SPOT) + vict.skill(Skill.LISTEN) + vict.aff_abils.dex + rand_number(g, -5, 5)
     if stealth <= notice:
         return False
     act_triple(g, texts.BACKSTAB, ch, None, vict)
@@ -210,9 +209,9 @@ def _loses(ch: Character, vict: Character, limb: str) -> None:
     act(g, str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.notvict))
 
 
-# A player's limbs, and what losing one sets its condition to (quirk: only the left arm's is 0)
-_PLAYER_ARMS: Final = ((Limb.LEFT_ARM, 0), (Limb.RIGHT_ARM, 100))
-_PLAYER_LEGS: Final = ((Limb.LEFT_LEG, 100), (Limb.RIGHT_LEG, 100))
+# A player's limbs that a slash can take off, left first
+_PLAYER_ARMS: Final = (Limb.LEFT_ARM, Limb.RIGHT_ARM)
+_PLAYER_LEGS: Final = (Limb.LEFT_LEG, Limb.RIGHT_LEG)
 _MOB_ARMS: Final = ((MobFlag.LARM, Severed.LEFT_ARM), (MobFlag.RARM, Severed.RIGHT_ARM))
 _MOB_LEGS: Final = ((MobFlag.LLEG, Severed.LEFT_LEG), (MobFlag.RLEG, Severed.RIGHT_LEG))
 
@@ -240,12 +239,10 @@ def cut_limb(ch: Character, vict: Character, level: int, mark: Mark) -> None:
                 _loses(ch, vict, part.label)
                 return
         return
-    for limb, left in _PLAYER_ARMS if arm else _PLAYER_LEGS:
+    for limb in _PLAYER_ARMS if arm else _PLAYER_LEGS:
         if vict.limb(limb) > 0:
             part = Severed.of(limb)
-            vict.set_limb(limb, left)
-            if part.cybernetic is not None and has_flag(vict, part.cybernetic):
-                set_flag(vict, part.cybernetic, False)
+            vict.set_limb(limb, 0)
             _loses(ch, vict, part.label)
             leave_part(vict, part)
             return

@@ -277,6 +277,6 @@ BITE = AttackText(
             ),
         ),
     ),
-    at_object=("", "@C$n@W bites $p@W extremely hard!@n"),  # quirk: the biter isn't told
+    at_object=("@WYou bite $p@W extremely hard!@n", "@C$n@W bites $p@W extremely hard!@n"),
     at_object_hidden=True,
 )

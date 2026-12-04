@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 
-from dbat.combat.kinds import GroupAttack
+from dbat.combat.kinds import GroupAttack, Hold
 from dbat.commands.base import Command
 from dbat.consts import (
     AdminLevel,
@@ -169,7 +169,7 @@ def char_set_combatexpertise(ch: Character, v: int) -> None:
 
 
 def char_set_grap(ch: Character, v: int) -> None:
-    ch.grap = v
+    ch.hold = Hold.by_id(v)
 
 
 def char_set_listenroom(ch: Character, v: room_vnum | None) -> None:

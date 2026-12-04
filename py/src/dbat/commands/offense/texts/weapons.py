@@ -235,7 +235,7 @@ DISARMED = act_msgs(
 )
 
 DISARM_SAVED = act_msgs(
-    "@y$N@Y almosts disarms you, but your handling of @w$p@Y saves it from slipping from your grasp!@n",
+    "@y$N@Y almost disarms you, but your handling of @w$p@Y saves it from slipping from your grasp!@n",
     "@YYou almost disarm @R$n@Y, but $s handling of @w$p@Y saves it from slipping from $s grasp!@n",
     "@y$N@Y almost disarms @R$n@Y, but $s handling of @w$p@Y saves it from slipping from $s grasp!@n",
     True,
@@ -243,7 +243,7 @@ DISARM_SAVED = act_msgs(
 
 BACKSTAB = act_msgs(
     "@RYou manage to sneak behind @r$N@R and stab $M in the back!@n",
-    "@RYou feel @r$n's@R dagger thrust into your back unexpectantly!@n",
+    "@RYou feel @r$n's@R dagger thrust into your back unexpectedly!@n",
     "@r$n@R sneaks up behind @r$N@R and stabs $M in the back!@n",
     True,
 )

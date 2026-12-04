@@ -437,8 +437,7 @@ class CmdFlee(Command):
                     return
                 absorbby = ch.absorbby
                 if absorbby is not None:
-                    # quirk: reads the skill of whoever ch absorbs, who is no one here (the C++ crashes)
-                    if axion_dice(g, 0) < nn(ch.absorbing).skill(Skill.ABSORB):  # pyright: ignore[reportUnknownMemberType]
+                    if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
                         ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
                         absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
                         ch.wait = PULSE_2SEC

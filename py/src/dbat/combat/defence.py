@@ -107,10 +107,8 @@ def dodge_roll(ch: Character) -> int:
     dodge = _player_roll(ch, skill)
     survival = ch.skill_base(Skill.SURVIVAL)
     dodge += next((b for least, b in ((100, 3), (75, 2), (50, 1)) if survival >= least), 0)
-    if ch.skill_base(Skill.ROLL) >= 100:
-        dodge += 5
-    else:  # quirk: below that it goes by survival, not by rolling
-        dodge += next((b for least, b in ((80, 4), (60, 3), (40, 2), (20, 1)) if survival >= least), 0)
+    rolling = ch.skill_base(Skill.ROLL)
+    dodge += next((b for least, b in ((100, 5), (80, 4), (60, 3), (40, 2), (20, 1)) if rolling >= least), 0)
     if leader_sensei(ch) is Sensei.TAPION:
         dodge = int(dodge + dodge * 0.05)
     return dodge
