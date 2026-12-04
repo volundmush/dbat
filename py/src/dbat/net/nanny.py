@@ -925,7 +925,7 @@ def _settle_entered_player(g: GameWorld, ch: Character) -> None:
         ch.leave()
         char_to_room(g, ch, _room_or_void(g, room_vnum(300)))
     else:
-        look_at_room(g, ch.in_room, ch, 0)
+        look_at_room(ch.in_room, ch, 0)
 
 
 def _enter_game(g: GameWorld, d: descriptor_data) -> None:

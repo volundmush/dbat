@@ -1111,7 +1111,7 @@ def command_function(name: str) -> Callable[[Character, str, int, int], None]:
         ("do_switch", 0): CmdSwitch,
         ("do_write", 0): communication.CmdWrite,
     }
-    functions: dict[str, Callable[[GameWorld, Character, str], None]] = {
+    functions: dict[str, Callable[[Character, str], None]] = {
         "do_gmote": socials.do_gmote,
         "do_insult": socials.do_insult,
     }
@@ -1119,7 +1119,7 @@ def command_function(name: str) -> Callable[[Character, str, int, int], None]:
     def call(ch: Character, argument: str, cmd: int, subcmd: int) -> None:
         function = functions.get(name)
         if function is not None:
-            function(ch.world, ch, argument)
+            function(ch, argument)
         else:
             classes[name, subcmd].run(ch, argument)
 

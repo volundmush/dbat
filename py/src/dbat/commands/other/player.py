@@ -50,7 +50,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Spell
-from dbat.structs import GameWorld, room_vnum
+from dbat.structs import room_vnum
 from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
 from dbat.systems.search import get_char_vis, search_target
@@ -107,8 +107,9 @@ class CmdSpar(Command):
         toggle_flag(ch, PlayerFlag.SPAR)
 
 
-def _cannot_quit(g: GameWorld, ch: Character) -> str:
+def _cannot_quit(ch: Character) -> str:
     """Why ch can't quit here, if they can't."""
+    g = ch.world
     room = ch.in_room
     if has_flag(room_of(g, room), RoomFlag.PAST):
         return "This is the past, you can't quit here!\r\n"
@@ -123,7 +124,7 @@ def _cannot_quit(g: GameWorld, ch: Character) -> str:
     return ""
 
 
-def _remember_load_room(g: GameWorld, ch: Character) -> None:
+def _remember_load_room(ch: Character) -> None:
     """Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket
     dimension."""
     room = ch.in_room
@@ -142,7 +143,7 @@ class CmdQuit(Command):
         g, ch = self.g, self.ch
         if ch.is_npc() or ch.desc is None:
             return
-        why = _cannot_quit(g, ch)
+        why = _cannot_quit(ch)
         if why:
             ch.send(why)
             return
@@ -150,13 +151,13 @@ class CmdQuit(Command):
         if mind is not None and not ch.linker:
             ch.send("@RYou feel like the mind that is linked with yours is preventing you from quiting!@n\r\n")
             if mind.in_room is not None:
-                look_at_room(g, mind.in_room, ch, 0)
+                look_at_room(mind.in_room, ch, 0)
                 ch.send("You get an impression of where this interference is originating from.\r\n")
             return
         if ch.in_room == room_vnum(2070):
             ch.send("You can't quit here!\r\n")
             return
-        if dball_count(g, ch):
+        if dball_count(ch):
             ch.send("You can not quit while you have dragon balls! Place them somewhere first.")
             return
 
@@ -184,7 +185,7 @@ class CmdQuit(Command):
             if ch is auction_seller(g):
                 stop_auction(g, AuctionState.QUIT_CANCEL, None)
             # If someone is quitting in their house, let them load back here. (The past was refused above.)
-            _remember_load_room(g, ch)
+            _remember_load_room(ch)
             Crash_rentsave(g, ch, 0)
             ch.extract()  # Char is saved before extracting.
         # Remove any snoopers
@@ -212,10 +213,10 @@ class CmdSave(Command):
                 write_aliases(g, ch)
                 save_char(g, ch)
                 Crash_crashsave(g, ch)
-                _remember_load_room(g, ch)
+                _remember_load_room(ch)
                 return
         write_aliases(g, ch)
-        _remember_load_room(g, ch)
+        _remember_load_room(ch)
         save_char(g, ch)
         Crash_crashsave(g, ch)
 
@@ -245,7 +246,7 @@ class CmdSkills(Command):
             list_skills(ch, arg)
 
 
-def _appear(g: GameWorld, ch: Character) -> None:
+def _appear(ch: Character) -> None:
     """(fight.cpp) ch visible again."""
     if ch.is_affected_by(Spell.INVISIBILITY):
         ch.remove_affects_of(Spell.INVISIBILITY)
@@ -262,11 +263,11 @@ class CmdVisible(Command):
     min_level = 1
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.admlevel:
             ch.invis_level = 0  # perform_immort_vis()
         elif has_flag(ch, AffFlag.INVISIBLE):
-            _appear(g, ch)
+            _appear(ch)
             ch.send("You break the spell of invisibility.\r\n")
         else:
             ch.send("You are already visible.\r\n")
@@ -292,7 +293,7 @@ class CmdTitle(Command):
             ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
 
 
-def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
+def _perform_group(ch: Character, vict: Character) -> bool:
     """vict joins ch's group, if they will."""
     if has_flag(vict, AffFlag.GROUP) or not ch.can_see(vict):
         return False
@@ -313,7 +314,7 @@ def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     return True
 
 
-def _kicked_out(g: GameWorld, ch: Character, vict: Character) -> None:
+def _kicked_out(ch: Character, vict: Character) -> None:
     act_triple(
         act_msgs(
             "$N is no longer a member of your group." if ch is not vict else "",
@@ -326,7 +327,7 @@ def _kicked_out(g: GameWorld, ch: Character, vict: Character) -> None:
     )
 
 
-def _group_line(g: GameWorld, k: Character, role: str, low: bool) -> str:
+def _group_line(k: Character, role: str, low: bool) -> str:
     """A member's line in the group list: L for the leader, F for a follower; red powerlevel when they're low."""
     return str_format(
         "@g{}@D: @w$N @W- @D[@RPL@Y: @{}{} @CKi@Y: @c{} @GST@Y: @c{}@D] [@w{:>2d} {} {}@D]{}",
@@ -342,7 +343,7 @@ def _group_line(g: GameWorld, k: Character, role: str, low: bool) -> str:
     )
 
 
-def _print_group(g: GameWorld, ch: Character) -> None:
+def _print_group(ch: Character) -> None:
     if not has_flag(ch, AffFlag.GROUP):
         ch.send("But you are not the member of a group!\r\n")
         return
@@ -353,16 +354,16 @@ def _print_group(g: GameWorld, ch: Character) -> None:
     if has_flag(k, AffFlag.GROUP):
         ch.send("@D----------------@n\r\n")
         if k.current_power_level() > k.effective_maximum_power_level() // 10:
-            buf = _group_line(g, k, "L", False)
+            buf = _group_line(k, "L", False)
         if k.current_power_level() <= (k.effective_maximum_power_level() - k.carried_weight()) // 10:
-            buf = _group_line(g, k, "L", True)
+            buf = _group_line(k, "L", True)
         act(buf, False, ch, None, k, act_target(act_to.actor))
     for fol in k.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
         ch.send("@D----------------@n\r\n")
         low = fol.current_power_level() <= (fol.effective_maximum_power_level() - fol.carried_weight()) // 10
-        act(_group_line(g, fol, "F", low), False, ch, None, fol, act_target(act_to.actor))
+        act(_group_line(fol, "F", low), False, ch, None, fol, act_target(act_to.actor))
     ch.send("@D----------------@n\r\n")
 
 
@@ -380,7 +381,7 @@ class CmdGroup(Command):
             ch.send("You can not group as you prefer to be alone.\r\n")
             return
         if not buf:
-            _print_group(g, ch)
+            _print_group(ch)
             return
         if ch.master is not None:
             act(
@@ -393,10 +394,10 @@ class CmdGroup(Command):
             )
             return
         if str_eq_nocase(buf, "all"):
-            _perform_group(g, ch, ch)
+            _perform_group(ch, ch)
             found = 0
             for foll in ch.followers:
-                found += _perform_group(g, ch, foll)
+                found += _perform_group(ch, foll)
             if not found:
                 ch.send("Everyone following you is already in your group.\r\n")
             return
@@ -406,20 +407,20 @@ class CmdGroup(Command):
         elif vict.master is not ch and vict is not ch:
             act("$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
         elif has_flag(vict, AffFlag.GROUP):
-            _kicked_out(g, ch, vict)
+            _kicked_out(ch, vict)
             set_flag(vict, AffFlag.GROUP, False)
         else:
             if not has_flag(ch, AffFlag.GROUP):
                 ch.send("You form a group, with you as leader.\r\n")
                 set_flag(ch, AffFlag.GROUP, True)
-            _perform_group(g, ch, vict)
+            _perform_group(ch, vict)
 
 
 class CmdUngroup(Command):
     names = ("ungroup",)
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         buf, _ = take_arg(argument)
 
         if not buf:
@@ -449,7 +450,7 @@ class CmdUngroup(Command):
             return
         set_flag(tch, AffFlag.GROUP, False)
         tch.combatexpertise = 0
-        _kicked_out(g, ch, tch)
+        _kicked_out(ch, tch)
         if not has_flag(tch, AffFlag.CHARM):
             tch.stop_following()
 

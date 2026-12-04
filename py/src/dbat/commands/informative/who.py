@@ -128,7 +128,7 @@ def _char_is_spoiled(ch: Character) -> bool:
     return ch.time.played > 86400
 
 
-def _who_line(g: GameWorld, ch: Character, d: descriptor_data, tch: Character) -> None:
+def _who_line(ch: Character, d: descriptor_data, tch: Character) -> None:
     line_color = "@w"
     usr = str_format(
         "@W(@R{}@W){}",
@@ -217,7 +217,7 @@ class CmdWho(Command):
                 if tch is None or not _in_rank(tch, rank) or not in_view(tch) or hidden(tch):
                     continue
                 num_can_see += 1
-                _who_line(g, ch, d, tch)
+                _who_line(ch, d, tch)
             ch.send("\r\n")
 
         if not num_can_see:
@@ -349,7 +349,8 @@ class CmdUsers(Command):
         ch.send("\r\n{:d} visible sockets connected.\r\n", num_can_see)
 
 
-def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
+def _perform_mortal_where(ch: Character, arg: str) -> None:
+    g = ch.world
     if not arg:
         ch.send("Players in your Zone\r\n--------------------\r\n")
         for d in g.each_connection():
@@ -382,7 +383,8 @@ def _perform_mortal_where(g: GameWorld, ch: Character, arg: str) -> None:
     ch.send("{:<25} - {}\r\n", tch.display_name(), room_get_name(g, tch.in_room))
 
 
-def _print_object_location(g: GameWorld, num: int, obj: Object, ch: Character, recur: bool) -> None:
+def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) -> None:
+    g = obj.world
     if num > 0:
         ch.send("O{:>3d}. {:<25} - ", num, obj.short_description)
     else:
@@ -403,7 +405,7 @@ def _print_object_location(g: GameWorld, num: int, obj: Object, ch: Character, r
     elif in_obj is not None:
         ch.send("inside {}{}\r\n", in_obj.short_description, ", which is" if recur else " ")
         if recur:
-            _print_object_location(g, 0, in_obj, ch, recur)
+            _print_object_location(0, in_obj, ch, recur)
     else:
         ch.send("in an unknown location\r\n")
 
@@ -431,7 +433,8 @@ def _planet_name(g: GameWorld, room: room_vnum | None) -> str:
     return next((name for name, has in _PLANETS if has(g, room)), "@RUNKOWN@n")
 
 
-def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
+def _perform_immort_where(ch: Character, arg: str) -> None:
+    g = ch.world
     if not arg:
         mudlog(
             g,
@@ -501,7 +504,7 @@ def _perform_immort_where(g: GameWorld, ch: Character, arg: str) -> None:
     for k in g.each_object():
         if ch.can_see_object(k) and isname(arg, k.name):
             num += 1
-            _print_object_location(g, num, k, ch, True)
+            _print_object_location(num, k, ch, True)
     if not num:
         ch.send("Couldn't find any such thing.\r\n")
     else:
@@ -515,13 +518,13 @@ class CmdWhere(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if has_flag(ch, AdminFlag.FULLWHERE) or ch.admlevel >= AdminLevel.GREATER_GOD:
-            _perform_immort_where(g, ch, arg)
+            _perform_immort_where(ch, arg)
         else:
-            _perform_mortal_where(g, ch, arg)
+            _perform_mortal_where(ch, arg)
 
 
 # The toplist file has five names for each, in this order; the last, roleplay points, isn't shown.

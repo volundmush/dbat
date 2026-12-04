@@ -563,7 +563,7 @@ def _mana_gain(ch: Character) -> int:
     if ch.foodr > 0 and rand_number(g, 1, 2) == 2:
         ch.foodr = ch.foodr - 1
     if not ch.is_npc() and has_flag(ch, PrefFlag.HINTS) and rand_number(g, 1, 5) == 5:
-        hint_system(g, ch, 0)
+        hint_system(ch, 0)
     if has_flag(ch, AffFlag.POISON):
         gain = gain // 4
     if cook_element(g, ch.in_room) == 1:
@@ -884,7 +884,7 @@ def _void_load_room(ch: Character) -> None:
 
 def _check_idling(ch: Character) -> None:
     g = ch.world
-    if dball_count(g, ch):
+    if dball_count(ch):
         return
     ch.timer = ch.timer + 1
     if ch.timer <= g.config_info.play.idle_void:

@@ -444,7 +444,6 @@ class Combat:
         self.position = Position.SLEEPING
 
     def cure_knockout(self: Character, announce: bool) -> None:
-        g = self.world
         from dbat.commands.movement import carry_drop
         from dbat.net.messages import act, act_target
 
@@ -461,7 +460,7 @@ class Combat:
                 self.send("You are no longer knocked out, and wake up!@n\r\n")
             carrier = self.carrier()
             if carrier is not None:
-                carry_drop(g, carrier, 0 if carrier.alignment > 50 else 1)
+                carry_drop(carrier, 0 if carrier.alignment > 50 else 1)
             set_flag(self, AffFlag.KNOCKED, False)
             self.position = Position.SITTING
 

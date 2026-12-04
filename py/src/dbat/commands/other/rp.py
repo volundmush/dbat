@@ -88,7 +88,7 @@ _SHORT_OF_RPP = "You do not have enough RPP for that selection.\r\n"
 _NOT_ACCEPTABLE = "That is not an acceptable option for changing alignment.\r\n"
 
 
-def _short_of(g: GameWorld, ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
+def _short_of(ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
     """Sends why and returns True when ch can't pay."""
     if ch.rp >= pay:
         return False
@@ -96,7 +96,8 @@ def _short_of(g: GameWorld, ch: Character, pay: int, why: str = _SHORT_OF_RPP) -
     return True
 
 
-def _pay_rpp(g: GameWorld, ch: Character, pay: int) -> None:
+def _pay_rpp(ch: Character, pay: int) -> None:
+    g = ch.world
     ch.rp = ch.rp - pay
     d = ch.desc
     assert d is not None
@@ -111,7 +112,7 @@ def _experience_price(ch: Character) -> int:
     return max(1, 1 + ch.total_level() // 40)
 
 
-def _show_rewards(g: GameWorld, ch: Character) -> None:
+def _show_rewards(ch: Character) -> None:
     ch.send("@C                             Rewards Menu\n")
     ch.send("@b  ------------------------------------------------------------------\n")
     ch.send("  @C1@D)@R Disabled            @D[@G -- RPP @D]  @C2@D)@R Disabled              @D[@G -- RPP @D]@n\n")
@@ -132,24 +133,26 @@ def _show_rewards(g: GameWorld, ch: Character) -> None:
 
 
 # A reward does what it can and returns what it costs: 0 when it charged nothing.
-type _reward = Callable[[GameWorld, Character, str], int]
+type _reward = Callable[[Character, str], int]
 
 
-def _disabled(g: GameWorld, ch: Character, arg: str) -> int:
+def _disabled(ch: Character, arg: str) -> int:
     return 0
 
 
-def _house_capsule(g: GameWorld, ch: Character, arg: str) -> int:
+def _house_capsule(ch: Character, arg: str) -> int:
     """quirk: the menu calls this one disabled"""
-    if _short_of(g, ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"):
+    g = ch.world
+    if _short_of(ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"):
         return 0
     ch.send("You now have an Excel House Capsule!\r\n")
     ch.inventory.add(read_object(g, obj_vnum(6)))
     return 6500
 
 
-def _custom_equipment(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 20, "You need at least 20 RPP to initiate a custom equipment build.\r\n"):
+def _custom_equipment(ch: Character, arg: str) -> int:
+    g = ch.world
+    if _short_of(ch, 20, "You need at least 20 RPP to initiate a custom equipment build.\r\n"):
         return 0
     start_custom_order(g, nn(ch.desc))
     return 0
@@ -171,8 +174,8 @@ _ALIGNMENTS = (
 )
 
 
-def _alignment(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 20):
+def _alignment(ch: Character, arg: str) -> int:
+    if _short_of(ch, 20):
         return 0
     if not arg:
         ch.send("What do you want to change your alignment to? (evil, sorta-evil, neutral, sorta-good, good)")
@@ -186,8 +189,8 @@ def _alignment(g: GameWorld, ch: Character, arg: str) -> int:
     return 20
 
 
-def _zenni(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 1):
+def _zenni(ch: Character, arg: str) -> int:
+    if _short_of(ch, 1):
         return 0
     ch.bank_gold = ch.bank_gold + 7500
     ch.send("Your bank zenni has been increased by 7,500\r\n")
@@ -212,8 +215,8 @@ _RAISED_STATS = (
 )
 
 
-def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 2):
+def _raise_stat(ch: Character, arg: str) -> int:
+    if _short_of(ch, 2):
         return 0
     if not arg:
         ch.send("What stat? (str, con, int, wis, spd, agl)")
@@ -233,17 +236,17 @@ def _raise_stat(g: GameWorld, ch: Character, arg: str) -> int:
     return 2
 
 
-def _practice(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 4):
+def _practice(ch: Character, arg: str) -> int:
+    if _short_of(ch, 4):
         return 0
     ch.practice_points = ch.practice_points + 750
     ch.send("Your practices have been increased by 750\r\n")
     return 4
 
 
-def _experience(g: GameWorld, ch: Character, arg: str) -> int:
+def _experience(ch: Character, arg: str) -> int:
     pay = _experience_price(ch)
-    if _short_of(g, ch, pay):
+    if _short_of(ch, pay):
         return 0
     if ch.total_level() >= 100:
         ch.send("You can not buy experience anymore at your level. I think you know why.\r\n")
@@ -259,8 +262,8 @@ def _experience(g: GameWorld, ch: Character, arg: str) -> int:
 # An aura's number is its place here.
 
 
-def _aura(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 2):
+def _aura(ch: Character, arg: str) -> int:
+    if _short_of(ch, 2):
         return 0
     if not arg:
         ch.send("Change your aura to what? (white, blue, red, green, pink, purple, yellow, black, orange)")
@@ -274,8 +277,8 @@ def _aura(g: GameWorld, ch: Character, arg: str) -> int:
     return 2
 
 
-def _softcap(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 5):
+def _softcap(ch: Character, arg: str) -> int:
+    if _short_of(ch, 5):
         return 0
     if ch.total_level() >= 100:
         ch.send("You can't use this at level 100.\r\n")
@@ -290,25 +293,26 @@ def _softcap(g: GameWorld, ch: Character, arg: str) -> int:
     return 5
 
 
-def _store(g: GameWorld, ch: Character, arg: str) -> int:
+def _store(ch: Character, arg: str) -> int:
     if not arg:
-        disp_rpp_store(g, ch)
+        disp_rpp_store(ch)
         return 0
     choice = parse_int(arg)
     if choice <= 0:
         ch.send("That is not a choice in the RPP store!\r\n")
         return 0
-    handle_rpp_store(g, ch, choice)
+    handle_rpp_store(ch, choice)
     return 0
 
 
-def _feature(g: GameWorld, ch: Character, arg: str) -> int:
-    rpp_feature(g, ch, arg)
+def _feature(ch: Character, arg: str) -> int:
+    rpp_feature(ch, arg)
     return 0
 
 
-def _restring(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
+def _restring(ch: Character, arg: str) -> int:
+    g = ch.world
+    if _short_of(ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
         return 0
     obj = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
     if obj is None:
@@ -322,8 +326,8 @@ def _restring(g: GameWorld, ch: Character, arg: str) -> int:
     return 0
 
 
-def _skillslot(g: GameWorld, ch: Character, arg: str) -> int:
-    if _short_of(g, ch, 3, "You do not have enough RPP in your bank for that selection.\r\n"):
+def _skillslot(ch: Character, arg: str) -> int:
+    if _short_of(ch, 3, "You do not have enough RPP in your bank for that selection.\r\n"):
         return 0
     if ch.skill_slots >= (65 if ch.has_bonus(BonusTrait.GOOD_MEMORY) else 60):
         ch.send("You are already at your skillslot cap.\r\n")
@@ -359,7 +363,7 @@ class CmdRpp(Command):
     min_position = Position.SLEEPING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_word(argument)
         arg2 = skip_spaces(rest)
 
@@ -367,7 +371,7 @@ class CmdRpp(Command):
             return
 
         if not arg:
-            _show_rewards(g, ch)
+            _show_rewards(ch)
             return
 
         selection = parse_int(arg)
@@ -376,9 +380,9 @@ class CmdRpp(Command):
                 "You must choose a number from the menu. Enter the command again with no arguments for the menu.\r\n"
             )
             return
-        pay = _REWARDS[selection - 1](g, ch, arg2)
+        pay = _REWARDS[selection - 1](ch, arg2)
         if pay > 0:
-            _pay_rpp(g, ch, pay)
+            _pay_rpp(ch, pay)
 
 
 class CmdCommune(Command):
@@ -545,8 +549,9 @@ _HINTS = (
 )
 
 
-def hint_system(g: GameWorld, ch: Character, num: int) -> None:
+def hint_system(ch: Character, num: int) -> None:
     """Hint num, or (for 0) one at random"""
+    g = ch.world
     if num == 0:
         num = rand_number(g, 0, 21)
     if num == 1 and (ch.race is Race.ANDROID or ch.race is Race.NAMEK):  # who never eat or drink

@@ -38,7 +38,7 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.net.messages import act, act_target
 from dbat.olc.improved_edit import send_editor_help
-from dbat.structs import GameWorld, player_special_data
+from dbat.structs import player_special_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -174,9 +174,10 @@ def _next_news_number(file: text_reader) -> int:
     return 1 if entries == 0 else 0
 
 
-def _named_in(g: GameWorld, ch: Character, text: str) -> tuple[Character | None, str]:
+def _named_in(ch: Character, text: str) -> tuple[Character | None, str]:
     """The first other person in the room the text names as "*Name" (or by the name ch knows them by), and that name
     (capitalised: CAP() changes it in place)"""
+    g = ch.world
     name = ""
     for vict in room_people(g, ch.in_room):
         if vict is ch:
@@ -201,8 +202,9 @@ def _emote_markup(buf: str, named: Character | None, name: str) -> str:
     return buf
 
 
-def _announce(g: GameWorld, ch: Character, argument: str, before: str, after: str) -> None:
+def _announce(ch: Character, argument: str, before: str, after: str) -> None:
     """text to everyone playing, between before and after, and to ch unless they don't want it repeated"""
+    g = ch.world
     text = delete_doubledollar(skip_spaces(argument))
     if not text:
         ch.send("That must be a mistake...\r\n")
@@ -326,7 +328,7 @@ class EchoBase(Command):
             ch.send("Yes.. but what?\r\n")
             return
 
-        tch, name = _named_in(g, ch, text)
+        tch, name = _named_in(ch, text)
         buf = self.compose(text, tch, name)
         if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(g.config_info.play.OK)
@@ -429,8 +431,8 @@ class CmdGecho(Command):
     min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
-        _announce(g, ch, argument, "", "")
+        ch, argument = self.ch, self.args
+        _announce(ch, argument, "", "")
 
 
 class CmdInfo(Command):
@@ -438,8 +440,8 @@ class CmdInfo(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
-        _announce(g, ch, argument, "@D[@GINFO@D] @g", "@n")
+        ch, argument = self.ch, self.args
+        _announce(ch, argument, "@D[@GINFO@D] @g", "@n")
 
 
 class PoofSet(Command):
@@ -537,7 +539,7 @@ class CmdWiznet(Command):
                 continue
             line = seen if who.can_see(ch) else unseen
             who.send(line)
-            add_history(g, who, line, History.WIZNET)
+            add_history(who, line, History.WIZNET)
 
         if has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(g.config_info.play.OK)

@@ -115,7 +115,7 @@ def wear_out(ch: Character, weapon: Object, vict: Character) -> None:
         set_flag(weapon, ExtraFlag.BROKEN, True)
         for hand in (WearSlot.WIELD, WearSlot.OFFHAND):
             if ch.equipment[hand] is weapon:
-                perform_remove(g, ch, hand)
+                perform_remove(ch, hand)
         return
     msgs = tier(wear, _WORN)
     if msgs is not None:
@@ -143,7 +143,7 @@ def disarm(ch: Character, vict: Character) -> None:
         return
     act_triple_vict_last(texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict)
     if not keeps:
-        perform_remove(g, ch, slot)
+        perform_remove(ch, slot)
         if obj_get_vnum(g, weapon) != BOUND_SWORD:
             weapon.leave()
             obj_to_room(g, weapon, ch.in_room)

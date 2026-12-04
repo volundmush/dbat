@@ -30,7 +30,7 @@ from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -41,7 +41,8 @@ from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 __all__ = ["CmdAssist", "CmdCharge", "CmdFlee", "CmdKill", "CmdPowerup", "CmdRescue"]
 
 
-def _aura_gone(g: GameWorld, ch: Character) -> None:
+def _aura_gone(ch: Character) -> None:
+    g = ch.world
     r = rand_number(g, 1, 3)
     if r == 1:
         act("$n@w's aura disappears.@n", True, ch, None, None, act_target(act_to.room))
@@ -84,7 +85,7 @@ class CmdCharge(Command):
             return
         if str_eq_nocase("release", arg) and has_flag(ch, PlayerFlag.CHARGE) and ch.charge > 0:
             ch.send("You stop charging and release your pent up energy.\r\n")
-            _aura_gone(g, ch)
+            _aura_gone(ch)
             ch.gain_ki(ch.charge, True)
             ch.charge = 0
             ch.chargeto = 0
@@ -92,14 +93,14 @@ class CmdCharge(Command):
             return
         if str_eq_nocase("release", arg) and ch.charge > 0:
             ch.send("You release your pent up energy.\r\n")
-            _aura_gone(g, ch)
+            _aura_gone(ch)
             ch.gain_ki(ch.charge, True)
             ch.charge = 0
             ch.chargeto = 0
             return
         if str_eq_nocase("cancel", arg) and has_flag(ch, PlayerFlag.CHARGE):
             ch.send("You stop charging.\r\n")
-            _aura_gone(g, ch)
+            _aura_gone(ch)
             set_flag(ch, PlayerFlag.CHARGE, False)
             ch.chargeto = 0
             return
@@ -197,7 +198,7 @@ _POWERUP_TOP = (
 )
 
 
-def _powerup_begins(g: GameWorld, ch: Character) -> None:
+def _powerup_begins(ch: Character) -> None:
     pl = ch.effective_maximum_power_level()
     to_char, to_room = next(((c, r) for below, c, r in _POWERUP_STARTS if pl < below), _POWERUP_TOP)
     act(to_char, True, ch, None, None, act_target(act_to.actor))
@@ -209,10 +210,10 @@ class CmdPowerup(Command):
     min_position = Position.FIGHTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             set_flag(ch, MobFlag.POWERUP, True)
-            _powerup_begins(g, ch)
+            _powerup_begins(ch)
             return
         if has_flag(ch, PlayerFlag.AURALIGHT):
             ch.send("@WYou are concentrating too much on your aura to be able to power up.")
@@ -234,7 +235,7 @@ class CmdPowerup(Command):
             ch.send("@WYou do not have enough ki to powerup!@n")
             return
         ch.reveal_hiding(0)
-        _powerup_begins(g, ch)
+        _powerup_begins(ch)
         set_flag(ch, PlayerFlag.POWERUP, True)
 
 
@@ -464,7 +465,7 @@ class CmdFlee(Command):
                     )
                     absorbby.absorbing = None
                     ch.absorbby = None
-                if do_simple_move(g, ch, attempt, True):
+                if do_simple_move(ch, attempt, True):
                     ch.send("You flee head over heels.\r\n")
                     ch.wait = PULSE_2SEC
                 else:

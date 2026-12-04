@@ -97,7 +97,7 @@ class Places:
 
         self.leave()
         char_to_room(g, self, rnum)
-        look_at_room(g, self.in_room, self, 0)
+        look_at_room(self.in_room, self, 0)
         update_position(self)
 
     def ghostify(self: Character) -> None:
@@ -137,7 +137,7 @@ class Places:
             char_to_room(g, self, droom)
         else:
             char_to_room(g, self, self.sensei.start_room())
-        look_at_room(g, self.in_room, self, 0)
+        look_at_room(self.in_room, self, 0)
 
         dur = 100
         if mode == 1:

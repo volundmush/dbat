@@ -109,7 +109,7 @@ def _onoff(a: bool) -> str:
     return "ON" if a else "OFF"
 
 
-def _print_lockout(g: GameWorld, ch: Character) -> None:
+def _print_lockout(ch: Character) -> None:
     if ch.is_npc():
         return
 
@@ -139,8 +139,9 @@ def _print_lockout(g: GameWorld, ch: Character) -> None:
     ch.send(buf)
 
 
-def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
+def _lock_write(ch: Character, name: str) -> None:
     """Locks name out, or lets them back in if they were"""
+    g = ch.world
     capped = CAP(name)
 
     path = player_path(INTRO_FILE, "lockout")
@@ -191,7 +192,8 @@ def _lock_write(g: GameWorld, ch: Character, name: str) -> None:
         mud_log("ERROR: could not save Lockout File, {}.", nn(path))
 
 
-def _perform_immort_invis(g: GameWorld, ch: Character, level: int) -> None:
+def _perform_immort_invis(ch: Character, level: int) -> None:
+    g = ch.world
     for tch in room_people(g, ch.in_room):
         if tch is ch:
             continue
@@ -379,17 +381,17 @@ class CmdLockout(Command):
             ch.send("What are you smoking? You can't lockout senior imms.\r\n")
             return
         if str_eq_nocase(arg, "list"):
-            _print_lockout(g, ch)
+            _print_lockout(ch)
             return
 
         vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
-            _lock_write(g, ch, arg)
+            _lock_write(ch, arg)
             return
         d = vict.desc
         Crash_rentsave(g, vict, 0)
         vict.extract()
-        _lock_write(g, ch, vict.display_name())
+        _lock_write(ch, vict.display_name())
         if d is not None and d.connected != ConnectionState.PLAYING:
             d.connected = ConnectionState.CLOSE
             d.character = None
@@ -530,7 +532,7 @@ class CmdRestore(Command):
         log_imm_action(g, str_format("RESTORE: {} has restored {}.", ch.display_name(), vict.display_name()))
 
 
-def perform_immort_vis(g: GameWorld, ch: Character) -> None:
+def perform_immort_vis(ch: Character) -> None:
     ch.invis_level = 0
 
 
@@ -539,7 +541,7 @@ class CmdInvis(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc():
             ch.send("You can't do that!\r\n")
             return
@@ -547,20 +549,20 @@ class CmdInvis(Command):
         arg, _ = take_arg(argument)
         if not arg:
             if ch.invis_level > 0:
-                perform_immort_vis(g, ch)
+                perform_immort_vis(ch)
             else:
-                _perform_immort_invis(g, ch, ch.admlevel)
+                _perform_immort_invis(ch, ch.admlevel)
             return
         level = parse_int(arg)
         if level > ch.admlevel:
             ch.send("You can't go invisible above your own level.\r\n")
         elif level < 1:
-            perform_immort_vis(g, ch)
+            perform_immort_vis(ch)
         else:
-            _perform_immort_invis(g, ch, level)
+            _perform_immort_invis(ch, level)
 
 
-def _wiz_log_level(g: GameWorld, ch: Character) -> int:
+def _wiz_log_level(ch: Character) -> int:
     return max(AdminLevel.GOD, ch.invis_level)
 
 
@@ -613,7 +615,7 @@ class CmdNotitle(WizUtil):
         mudlog(
             g,
             LogLevel.NORMAL,
-            _wiz_log_level(g, ch),
+            _wiz_log_level(ch),
             True,
             "(GC) Notitle {} for {} by {}.",
             _onoff(result),
@@ -634,7 +636,7 @@ class CmdMute(WizUtil):
         mudlog(
             g,
             LogLevel.BRIEF,
-            _wiz_log_level(g, ch),
+            _wiz_log_level(ch),
             True,
             "(GC) Squelch {} for {} by {}.",
             _onoff(result),
@@ -678,7 +680,7 @@ class CmdFreeze(WizUtil):
         mudlog(
             g,
             LogLevel.BRIEF,
-            _wiz_log_level(g, ch),
+            _wiz_log_level(ch),
             True,
             "(GC) {} frozen by {}.",
             vict.display_name(),
@@ -707,7 +709,7 @@ class CmdThaw(WizUtil):
         mudlog(
             g,
             LogLevel.BRIEF,
-            _wiz_log_level(g, ch),
+            _wiz_log_level(ch),
             True,
             "(GC) {} un-frozen by {}.",
             vict.display_name(),
@@ -1213,8 +1215,9 @@ def _strtoll(s: str) -> int:
     return max(-(2**63), min(2**63 - 1, v))
 
 
-def _perform_set(g: GameWorld, ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
+def _perform_set(ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
     # Check to make sure all the levels are correct
+    g = ch.world
     if ch.admlevel != AdminLevel.IMPLEMENTOR and not vict.is_npc() and ch.admlevel <= vict.admlevel and vict is not ch:
         ch.send("Maybe that's not such a great idea...\r\n")
         return False
@@ -1306,7 +1309,7 @@ class CmdSet(Command):
                 return
 
         # save the character if a change was made
-        if _perform_set(g, ch, vict, _find_set_field(field), value):
+        if _perform_set(ch, vict, _find_set_field(field), value):
             if is_file:
                 vict.pfilepos = player_i
                 save_char(g, vict)

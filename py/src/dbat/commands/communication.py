@@ -97,7 +97,7 @@ def _tongue(listener: Character, ch: Character) -> str:
     return "," if listener.language(ch.speaking()) else ", in an unfamiliar tongue,"
 
 
-def _list_languages(g: GameWorld, ch: Character) -> None:
+def _list_languages(ch: Character) -> None:
     a = 0
     ch.send("Languages:\r\n[")
     for i in range(MIN_LANGUAGES, MAX_LANGUAGES + 1):
@@ -172,7 +172,7 @@ class CmdLanguages(Command):
             return
         arg, _ = take_arg(argument)
         if not arg:
-            _list_languages(g, ch)
+            _list_languages(ch)
             return
         known = search_block(arg, _languages, False)
         if known < 0 or MIN_LANGUAGES + known > MAX_LANGUAGES or not ch.language(MIN_LANGUAGES + known):
@@ -212,8 +212,9 @@ def _strip_address(text: list[str], name: str) -> bool:
     return True
 
 
-def _addressed(g: GameWorld, ch: Character, text: list[str]) -> Character | None:
+def _addressed(ch: Character, text: list[str]) -> Character | None:
     """Who in the room, if anyone, ch is talking to. Later ones win."""
+    g = ch.world
     from dbat.commands.informative.rp import readIntro
 
     to = None
@@ -258,7 +259,7 @@ class CmdSay(Command):
             return
 
         verb = _say_verb(text[0])
-        sch = _addressed(g, ch, text)
+        sch = _addressed(ch, text)
         if sch is None:
             act(str_format("@w$n @W{}s, '@C{}@W'@n", verb, text[0]), True, ch, None, None, act_target(act_to.room))
         else:
@@ -284,9 +285,9 @@ class CmdSay(Command):
         else:
             said = str_format("@WYou {}, '@C{}@W'@n\r\n", verb, text[0])
             ch.send(said)
-            add_history(g, ch, said, History.SAY)
+            add_history(ch, said, History.SAY)
             # quirk: with norepeat on, Shenron doesn't hear wishes
-            if not shenron_hears(g, ch, text[0]):
+            if not shenron_hears(ch, text[0]):
                 return
 
         # trigger check
@@ -295,10 +296,9 @@ class CmdSay(Command):
             mob_talk(ch, text[0])
 
 
-def _tell_group_member(
-    g: GameWorld, ch: Character, who: Character, said: list[str], as_act: str, garbled: bool
-) -> None:
+def _tell_group_member(ch: Character, who: Character, said: list[str], as_act: str, garbled: bool) -> None:
     """One of ch's group hears what ch told it."""
+    g = ch.world
     if not has_flag(who, AffFlag.GROUP) or who is ch or not who.is_awake():
         return
     if not g.config_info.play.enable_languages:
@@ -337,16 +337,17 @@ class CmdGsay(Command):
         leader = master if master is not None else ch
         said = [argument]
         as_act = str_format("$n@W tells the group @W'@G{}@W'@n\r\n", said[0])
-        _tell_group_member(g, ch, leader, said, as_act, False)
+        _tell_group_member(ch, leader, said, as_act, False)
         for fol in leader.followers:
-            _tell_group_member(g, ch, fol, said, as_act, True)
+            _tell_group_member(ch, fol, said, as_act, True)
         if has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
             ch.send("@WYou tell the group, '@G{}@W'@n\r\n", argument)
 
 
-def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> None:
+def _perform_tell(ch: Character, vict: Character, arg: str) -> None:
+    g = ch.world
     from dbat.commands.informative.help import add_history
 
     languages = g.config_info.play.enable_languages
@@ -366,7 +367,7 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
     vict.send(heard)
     # a mob's tell is kept in the history only when languages are on
     if languages or not ch.is_npc():
-        add_history(g, vict, heard, History.TELL)
+        add_history(vict, heard, History.TELL)
 
     if ch.is_npc() or has_flag(ch, PrefFlag.NOREPEAT):
         ch.send(_ok(g))
@@ -377,14 +378,15 @@ def _perform_tell(g: GameWorld, ch: Character, vict: Character, arg: str) -> Non
                 g, str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
             )
         ch.send(told)
-        add_history(g, ch, told, History.TELL)
+        add_history(ch, told, History.TELL)
 
     if not vict.is_npc() and not ch.is_npc():
         vict.last_tell = ch.idnum
 
 
-def _is_tell_ok(g: GameWorld, ch: Character, vict: Character) -> bool:
+def _is_tell_ok(ch: Character, vict: Character) -> bool:
     """Whether ch may tell vict something, saying why not."""
+    g = ch.world
     mortal, to_mortal, player = ch.admlevel < AdminLevel.IMMORTAL, vict.admlevel < AdminLevel.IMMORTAL, not ch.is_npc()
     asleep_too = act_target(act_to.actor, even_asleep=True)
     if ch is vict:
@@ -466,8 +468,8 @@ class CmdTell(Command):
             if vict is None:
                 ch.send(g.config_info.play.NOPERSON)
                 return
-        if _is_tell_ok(g, ch, vict):
-            _perform_tell(g, ch, vict, what)
+        if _is_tell_ok(ch, vict):
+            _perform_tell(ch, vict, what)
 
 
 class CmdReply(Command):
@@ -496,8 +498,8 @@ class CmdReply(Command):
         tch = next((c for c in g.each_character() if not c.is_npc() and c.idnum == last), None)
         if tch is None:
             ch.send("They are no longer playing.\r\n")
-        elif _is_tell_ok(g, ch, tch):
-            _perform_tell(g, ch, tch, text)
+        elif _is_tell_ok(ch, tch):
+            _perform_tell(ch, tch, text)
 
 
 # The letters lost from a whisper overheard so well, any of three ways
@@ -527,7 +529,8 @@ def _overhear(g: GameWorld, buf: list[str], level: int) -> str:
 _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little of"))
 
 
-def _handle_whisper(g: GameWorld, buf: list[str], ch: Character, vict: Character) -> None:
+def _handle_whisper(buf: list[str], ch: Character, vict: Character) -> None:
+    g = ch.world
     for tch in room_people(g, ch.in_room):
         if tch.is_npc() or tch is ch or tch is vict or not tch.skill(Skill.LISTEN):
             continue
@@ -606,7 +609,7 @@ class CmdWhisper(PrivateSay):
     others = "$n whispers something to $N."
 
     def overheard(self, what: list[str], vict: Character) -> None:
-        _handle_whisper(self.g, what, self.ch, vict)
+        _handle_whisper(what, self.ch, vict)
 
 
 class CmdAsk(PrivateSay):
@@ -616,16 +619,15 @@ class CmdAsk(PrivateSay):
     others = "$n asks $N a question."
 
 
-def _board_at_hand(g: GameWorld, ch: Character) -> Object | None:
+def _board_at_hand(ch: Character) -> Object | None:
+    g = ch.world
     board = next((o for o in ch.inventory if o.type_flag == ItemType.BOARD), None)
     if board is not None:
         return board
     return next((o for o in room_contents(g, ch.in_room) if o.type_flag == ItemType.BOARD), None)
 
 
-def _writing_things(
-    g: GameWorld, ch: Character, papername: search_target, penname: search_target
-) -> tuple[Object, Object] | None:
+def _writing_things(ch: Character, papername: search_target, penname: search_target) -> tuple[Object, Object] | None:
     """The paper and pen for write, from what was named and what's held; None if they can't be found, having said
     why. (The names are the C++'s, by reference: what the searches leave of them is what the messages show.)"""
     if penname.name:  # both named
@@ -665,7 +667,7 @@ class CmdWrite(Command):
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         # before we do anything, lets see if there's a board involved.
-        board = _board_at_hand(g, ch)
+        board = _board_at_hand(ch)
         if board is not None:
             write_board_message(g, board_vnum_of(g, board), ch, argument)
             return
@@ -676,7 +678,7 @@ class CmdWrite(Command):
         if not papername:
             ch.send("write on [what] with [what pen?]\r\n")
             return
-        found = _writing_things(g, ch, search_target(papername), search_target(penname))
+        found = _writing_things(ch, search_target(papername), search_target(penname))
         if found is None:
             return
         paper, pen = found
@@ -787,8 +789,9 @@ _GEMOTE = _channel(
 )
 
 
-def _hears(g: GameWorld, ch: Character, i: descriptor_data, c: _channel) -> bool:
+def _hears(ch: Character, i: descriptor_data, c: _channel) -> bool:
     """Whether whoever is at i hears ch on the channel."""
+    g = ch.world
     who = i.character
     if i.connected != ConnectionState.PLAYING or i is ch.desc or who is None:
         return False
@@ -800,8 +803,9 @@ def _hears(g: GameWorld, ch: Character, i: descriptor_data, c: _channel) -> bool
     return c is not _SHOUT or (room_get_zone(g, ch.in_room) is room_get_zone(g, who.in_room) and who.is_awake())
 
 
-def _heard_as(g: GameWorld, ch: Character, who: Character, c: _channel, text: list[str]) -> str:
+def _heard_as(ch: Character, who: Character, c: _channel, text: list[str]) -> str:
     """What `who` hears of ch on the channel, as act() takes it."""
+    g = ch.world
     if g.config_info.play.enable_languages:
         # quirk: the garbling of what's said piles up, from each listener to the next
         _garble_text(g, text, who.language(ch.speaking()), ch.speaking())
@@ -831,8 +835,9 @@ def _heard_as(g: GameWorld, ch: Character, who: Character, c: _channel, text: li
     return str_format("{}@W{} {}s@W, '@w{}@W'@n{}", c.colour, ch.account_name(), c.name, t, c.colour)
 
 
-def _count_spam(g: GameWorld, ch: Character) -> None:
+def _count_spam(ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
+    g = ch.world
     if ch.spam >= 3 and ch.admlevel < AdminLevel.IMMORTAL:
         send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", ch.display_name()))
         send_to_all(
@@ -875,7 +880,7 @@ class Channel(Command):
         text = skip_spaces(argument)
         first = text[:1] or "\0"  # text[0], as a std::string gives it when empty
         if c is _GEMOTE or (c is _GOSSIP and first == "*"):
-            do_gmote(g, ch, text[1:] if first in ("*", ":") else text)
+            do_gmote(ch, text[1:] if first in ("*", ":") else text)
             return
 
         # level_can_shout defined in config.c
@@ -897,18 +902,18 @@ class Channel(Command):
         else:
             said = str_format("{}@WYou {}@W, '@w{}@W'{}@n\r\n", c.colour, c.name, held[0], c.colour)
             ch.send(said)
-            add_history(g, ch, said, nn(c.history))
+            add_history(ch, said, nn(c.history))
 
         for i in g.each_connection():
-            if not _hears(g, ch, i, c):
+            if not _hears(ch, i, c):
                 continue
             assert i.character is not None
-            heard = _heard_as(g, ch, i.character, c, held)
+            heard = _heard_as(ch, i.character, c, held)
             # hears() leaves only those act() sends to, so there is always a message
             sent = act(heard, False, ch, None, i.character, act_target(act_to.vict, even_asleep=True))
             if sent is not None:
-                add_history(g, i.character, sent, nn(c.history))
-        _count_spam(g, ch)
+                add_history(i.character, sent, nn(c.history))
+        _count_spam(ch)
 
 
 class CmdMusic(Channel):
@@ -958,7 +963,7 @@ class CmdRespond(Command):
         if ch.is_npc():
             ch.send("As a mob, you never bothered to learn to read or write.\r\n")
             return
-        board = _board_at_hand(g, ch)
+        board = _board_at_hand(ch)
         if board is None:
             ch.send("Sorry, you may only reply to messages posted on a board.\r\n")
             return

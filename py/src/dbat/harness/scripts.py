@@ -508,7 +508,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         )
         pos = None
         if commanded:
-            pos = find_eq_pos(g, s.actor, obj, "")
+            pos = find_eq_pos(s.actor, obj, "")
         if pos is not None:
             s.actor.equipment.equip(obj, pos)
         elif carried:

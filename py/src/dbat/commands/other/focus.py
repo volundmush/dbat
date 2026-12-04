@@ -30,7 +30,6 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
@@ -42,25 +41,25 @@ lazy from dbat.commands.offense.general import CmdCharge
 __all__ = ["CmdFocus"]
 
 
-def _act_self(g: GameWorld, m: act_msgs, ch: Character) -> None:
+def _act_self(m: act_msgs, ch: Character) -> None:
     """to the user, then to the room, of something they do to themselves"""
     act(m.to_char, True, ch, None, None, act_target(act_to.actor))
     act(m.to_room, True, ch, None, None, act_target(act_to.room))
 
 
-def _focus_cost(g: GameWorld, ch: Character) -> int:
+def _focus_cost(ch: Character) -> int:
     """What it costs: a twentieth of the user's max ki"""
     return ch.maximum_ki() // 20
 
 
-def _has_ki_for(g: GameWorld, ch: Character, cost: int, msg: str) -> bool:
+def _has_ki_for(ch: Character, cost: int, msg: str) -> bool:
     if ch.current_ki() < cost:
         ch.send("{}", msg)
         return False
     return True
 
 
-def _focus_target(g: GameWorld, ch: Character, name: str, who: str, kill_flag: int) -> Character | None:
+def _focus_target(ch: Character, name: str, who: str, kill_flag: int) -> Character | None:
     """Another to focus on, in the room: or no one, having been told why"""
     vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_ROOM)
     if vict is None:
@@ -71,7 +70,7 @@ def _focus_target(g: GameWorld, ch: Character, name: str, who: str, kill_flag: i
     return vict
 
 
-def _worth_ki(g: GameWorld, ch: Character, vict: Character) -> bool:
+def _worth_ki(ch: Character, vict: Character) -> bool:
     if vict.is_npc():
         ch.send("Whatever would you waste your ki on them for?\r\n")
         return False
@@ -88,7 +87,7 @@ class _focus_limit:
     msg: str
 
 
-type _focus_after = Callable[[GameWorld, Character, Character, bool], None]
+type _focus_after = Callable[[Character, Character, bool], None]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -118,7 +117,7 @@ class _focus_buff:
     after: _focus_after | None = None
 
 
-def _within_limits(g: GameWorld, ch: Character, target: Character, limits: tuple[_focus_limit, ...]) -> bool:
+def _within_limits(ch: Character, target: Character, limits: tuple[_focus_limit, ...]) -> bool:
     for lim in limits:
         if target.has_bonus(lim.bonus) and lim.stat(target) + lim.rise > 70:
             ch.send("{}", lim.msg)
@@ -126,7 +125,8 @@ def _within_limits(g: GameWorld, ch: Character, target: Character, limits: tuple
     return True
 
 
-def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> None:
+def _focus_buff_on(ch: Character, name: str, b: _focus_buff) -> None:
+    g = ch.world
     if not ch.knows_skill(b.skill):
         return
 
@@ -136,31 +136,31 @@ def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> No
         if has_flag(ch, b.aff):
             ch.send("{}", b.self_has)
             return
-        if not _within_limits(g, ch, ch, b.self_limits):
+        if not _within_limits(ch, ch, b.self_limits):
             return
         if b.demon_immune and ch.race is Race.DEMON:
             ch.send("You are immune to curses!\r\n")
             return
     else:
-        vict = _focus_target(g, ch, name, b.who, b.kill_flag)
+        vict = _focus_target(ch, name, b.who, b.kill_flag)
         if vict is None:
             return
         if has_flag(vict, b.aff):
             ch.send("{}", b.vict_has)
             return
-        if not _within_limits(g, ch, vict, b.vict_limits) or not _worth_ki(g, ch, vict):
+        if not _within_limits(ch, vict, b.vict_limits) or not _worth_ki(ch, vict):
             return
         if b.demon_immune and vict.race is Race.DEMON:
             ch.send("They are immune to curses!\r\n")
             return
-    if not _has_ki_for(g, ch, _focus_cost(g, ch), b.self_no_ki if self else b.vict_no_ki):
+    if not _has_ki_for(ch, _focus_cost(ch), b.self_no_ki if self else b.vict_no_ki):
         return
 
     if ch.skill(b.skill) < axion_dice(g, 0):
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         if self:
-            _act_self(g, b.self_fail, ch)
+            _act_self(b.self_fail, ch)
         elif b.vict_fail_unnamed:
             act(b.vict_fail.to_char, True, ch, None, None, act_target(act_to.actor))
             act_triple(act_msgs("", b.vict_fail.to_vict, b.vict_fail.to_room, True), ch, None, vict)
@@ -173,7 +173,7 @@ def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> No
     if b.pays_first:
         if self and b.self_sets_flag:
             set_flag(ch, b.aff, True)
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         duration = roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         target.assign_affect(b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
     else:
@@ -183,20 +183,21 @@ def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> No
             else roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         )
         target.assign_affect(b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     if b.before_msgs is not None:
-        b.before_msgs(g, ch, target, self)
+        b.before_msgs(ch, target, self)
     if self:
-        _act_self(g, b.self_done, ch)
+        _act_self(b.self_done, ch)
     else:
         act_triple(b.vict_done, ch, None, vict)
     if b.after is not None:
-        b.after(g, ch, target, self)
+        b.after(ch, target, self)
 
 
-def _kai_learns_from_another(g: GameWorld, ch: Character, vict: Character, self: bool) -> None:
+def _kai_learns_from_another(ch: Character, vict: Character, self: bool) -> None:
     """A kai grouped with another they helped may learn from it"""
+    g = ch.world
     if self:
         return
     if (
@@ -211,8 +212,9 @@ def _kai_learns_from_another(g: GameWorld, ch: Character, vict: Character, self:
 _SHARES = ((100, 0.15), (60, 0.10), (40, 0.05))
 
 
-def _jinto_enlightens(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
+def _jinto_enlightens(ch: Character, target: Character, self: bool) -> None:
     """A jinto's enlightenment, for 15 practices, may give whoever is enlightened a share of their next level"""
+    g = ch.world
     if (
         ch.sensei is Sensei.JINTO
         and level_exp(target, target.total_level() + 1) - target.exp > 0
@@ -235,7 +237,7 @@ def _jinto_enlightens(g: GameWorld, ch: Character, target: Character, self: bool
             )
 
 
-def _bless_level(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
+def _bless_level(ch: Character, target: Character, self: bool) -> None:
     """How well the blessed heal: as well as a kabito blesses themselves, or a kai another (quirk)"""
     if ch.sensei is Sensei.KABITO if self else ch.race is Race.KAI:
         target.blesslvl = ch.skill(Skill.BLESS)
@@ -243,14 +245,14 @@ def _bless_level(g: GameWorld, ch: Character, target: Character, self: bool) -> 
         target.blesslvl = 0
 
 
-def _blessed(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
-    _kai_learns_from_another(g, ch, target, self)
+def _blessed(ch: Character, target: Character, self: bool) -> None:
+    _kai_learns_from_another(ch, target, self)
     if has_flag(target, AffFlag.CURSE):
         target.send("Your cursing was nullified!\r\n")
         target.remove_empty_affects_setting(AffFlag.CURSE)
 
 
-def _cursed(g: GameWorld, ch: Character, target: Character, self: bool) -> None:
+def _cursed(ch: Character, target: Character, self: bool) -> None:
     if has_flag(target, AffFlag.BLESS):
         target.send("Your blessing was nullified!\r\n")
         target.remove_empty_affects_setting(AffFlag.BLESS)
@@ -588,11 +590,12 @@ _CURSE = _focus_buff(
 )
 
 
-def _buff(b: _focus_buff) -> Callable[[GameWorld, Character, str], None]:
-    return lambda g, ch, name: _focus_buff_on(g, ch, name, b)
+def _buff(b: _focus_buff) -> Callable[[Character, str], None]:
+    return lambda ch, name: _focus_buff_on(ch, name, b)
 
 
-def _wither(g: GameWorld, ch: Character, name: str) -> None:
+def _wither(ch: Character, name: str) -> None:
+    g = ch.world
     if not ch.knows_skill(Skill.WITHER):
         return
     vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_ROOM)
@@ -607,10 +610,10 @@ def _wither(g: GameWorld, ch: Character, name: str) -> None:
     if vict.has_affect_setting(AffFlag.WITHER):  # quirk: never so of a wither, whose affects are on strength and speed
         ch.send("They already have been withered!\r\n")
         return
-    if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to wither them.\r\n"):
+    if not _has_ki_for(ch, _focus_cost(ch), "You do not have enough ki to wither them.\r\n"):
         return
     if ch.skill(Skill.WITHER) < axion_dice(g, 0):
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
             act_msgs(
@@ -624,7 +627,7 @@ def _wither(g: GameWorld, ch: Character, name: str) -> None:
             vict,
         )
         return
-    ch.lose_ki(_focus_cost(g, ch), 0)
+    ch.lose_ki(_focus_cost(ch), 0)
     vict.assign_affect(AffFlag.WITHER, Skill.WITHER, -1, -3, 0, 0, 0, 0, -3)
     save_char(g, vict)
     ch.reveal_hiding(0)
@@ -641,10 +644,11 @@ def _wither(g: GameWorld, ch: Character, name: str) -> None:
     )
 
 
-def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
+def _yoikominminken(ch: Character, name: str) -> None:
+    g = ch.world
     if not ch.knows_skill(Skill.YOIKOMINMINKEN):
         return
-    vict = _focus_target(g, ch, name, "Use Yoikominminken on who?\r\n", 0)
+    vict = _focus_target(ch, name, "Use Yoikominminken on who?\r\n", 0)
     if vict is None:
         return
     if has_flag(vict, AffFlag.SLEEP):
@@ -656,10 +660,10 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
     if has_flag(vict, AffFlag.BLIND):
         ch.send("They appear to be blind!\r\n")
         return
-    if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to use Yoikominminken.\r\n"):
+    if not _has_ki_for(ch, _focus_cost(ch), "You do not have enough ki to use Yoikominminken.\r\n"):
         return
     if vict.has_bonus(BonusTrait.INSOMNIAC):
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
             act_msgs(
@@ -676,7 +680,7 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
     if ch.skill(Skill.YOIKOMINMINKEN) < axion_dice(g, 0) or (
         ch.aff_abils.intel + rand_number(g, 1, 3) < vict.aff_abils.intel + rand_number(g, 1, 5)
     ):
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
             act_msgs(
@@ -692,7 +696,7 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         return
     duration = rand_number(g, 1, 2)
     vict.assign_affect(AffFlag.SLEEP, Skill.YOIKOMINMINKEN, duration, 0, 0, 0, 0, 0, 0)
-    ch.lose_ki(_focus_cost(g, ch), 0)
+    ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     act_triple(
         act_msgs(
@@ -711,17 +715,18 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         vict.altitude = 0
 
 
-def _vigor(g: GameWorld, ch: Character, name: str) -> None:
+def _vigor(ch: Character, name: str) -> None:
     """Ki into stamina: a tenth of the user's max ki for as much, or an eighth for a healer"""
+    g = ch.world
     if not ch.knows_skill(Skill.VIGOR):
         return
     self = not name
     vict: Character | None = None
     if not self:
-        vict = _focus_target(g, ch, name, "VIGOR who?\r\n", 2)
-        if vict is None or not _worth_ki(g, ch, vict):
+        vict = _focus_target(ch, name, "VIGOR who?\r\n", 2)
+        if vict is None or not _worth_ki(ch, vict):
             return
-    if not _has_ki_for(g, ch, ch.maximum_ki() // 10, "You do not have enough ki to use vigor.\r\n"):
+    if not _has_ki_for(ch, ch.maximum_ki() // 10, "You do not have enough ki to use vigor.\r\n"):
         return
     # on another, whether they need it is asked before the roll; on themselves, after it (quirk)
     if vict is not None and vict.current_stamina() >= vict.maximum_stamina():
@@ -732,7 +737,6 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
         ch.reveal_hiding(0)
         if self:
             _act_self(
-                g,
                 act_msgs(
                     "You focus ki into your very cells, but fail at re-engerizing them!",
                     "",
@@ -767,7 +771,6 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
     ch.reveal_hiding(0)
     if self:
         _act_self(
-            g,
             act_msgs(
                 "You focus ki into your very cells, and manage to re-energize them!",
                 "",
@@ -790,27 +793,27 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
     ch.wait = PULSE_2SEC
 
 
-def _cure(g: GameWorld, ch: Character, name: str) -> None:
+def _cure(ch: Character, name: str) -> None:
+    g = ch.world
     if not ch.knows_skill(Skill.CURE_POISON):
         return
     self = not name
     vict: Character | None = None
     if not self:
-        vict = _focus_target(g, ch, name, "cure who?\r\n", 2)
+        vict = _focus_target(ch, name, "cure who?\r\n", 2)
         if vict is None:
             return
     target = ch if self else nn(vict)
     if not has_flag(target, AffFlag.POISON):
         ch.send("You are not poisoned!\r\n" if self else "They are not poisoned!\r\n")
         return
-    if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to cure.\r\n"):
+    if not _has_ki_for(ch, _focus_cost(ch), "You do not have enough ki to cure.\r\n"):
         return
     if ch.skill(Skill.CURE_POISON) < axion_dice(g, 0):
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         if self:
             _act_self(
-                g,
                 act_msgs(
                     "You focus ki and aim a pulsing light at your body. Nothing happens!",
                     "",
@@ -832,11 +835,10 @@ def _cure(g: GameWorld, ch: Character, name: str) -> None:
             )
         return
     target.remove_affects_of(Spell.POISON)
-    ch.lose_ki(_focus_cost(g, ch), 0)
+    ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     if self:
         _act_self(
-            g,
             act_msgs(
                 "You focus ki and aim a pulsing light at your body. You feel the poison in your blood disappear!",
                 "",
@@ -859,10 +861,11 @@ def _cure(g: GameWorld, ch: Character, name: str) -> None:
     target.remove_empty_affects_setting(AffFlag.POISON)
 
 
-def _poison(g: GameWorld, ch: Character, name: str) -> None:
+def _poison(ch: Character, name: str) -> None:
+    g = ch.world
     if not ch.knows_skill(Skill.POISON):
         return
-    vict = _focus_target(g, ch, name, "Poison who?\r\n", 0)
+    vict = _focus_target(ch, name, "Poison who?\r\n", 0)
     if vict is None:
         return
     if vict.is_npc() and has_flag(vict, MobFlag.NOPOISON):
@@ -871,10 +874,10 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     if has_flag(vict, AffFlag.POISON):
         ch.send("They already have been poisoned!\r\n")
         return
-    if not _has_ki_for(g, ch, _focus_cost(g, ch), "You do not have enough ki to poison.\r\n"):
+    if not _has_ki_for(ch, _focus_cost(ch), "You do not have enough ki to poison.\r\n"):
         return
     if ch.skill(Skill.POISON) < axion_dice(g, 0):
-        ch.lose_ki(_focus_cost(g, ch), 0)
+        ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
             act_msgs(
@@ -888,7 +891,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
             vict,
         )
         return
-    ch.lose_ki(_focus_cost(g, ch), 0)
+    ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     act_triple(
         act_msgs(
@@ -924,7 +927,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     vict.assign_affect(AffFlag.POISON, Skill.POISON, duration, 0, 0, 0, 0, 0, 0)
 
 
-_FOCUSES: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = (
+_FOCUSES: tuple[tuple[str, Callable[[Character, str], None]], ...] = (
     ("tough", _buff(_TOUGH)),
     ("might", _buff(_MIGHT)),
     ("wither", _wither),
@@ -946,7 +949,7 @@ class CmdFocus(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         name, rest = take_arg(rest)
 
@@ -963,4 +966,4 @@ class CmdFocus(Command):
         if focus is None:
             ch.send("What do you want to focus?\r\n")
             return
-        focus(g, ch, name)
+        focus(ch, name)

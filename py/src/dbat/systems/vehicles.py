@@ -126,7 +126,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
                 act_target(act_to.room),
             )
         ch.send("@wThe ship flies onward:\r\n")
-        look_at_room(g, is_in, ch, 0)
+        look_at_room(is_in, ch, 0)
         if controls is not None:
             fuel = controls.value[(2)]
             ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
@@ -479,7 +479,7 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
             if ch.desc is not None:
                 act("", True, ch, None, None, act_target(act_to.room))
             ch.send("@wThe ship flies onward:\r\n")
-            look_at_room(g, vehicle.in_room, ch, 0)
+            look_at_room(vehicle.in_room, ch, 0)
             send_to_room(g, is_in, str_format("{} @wenters.\r\n", vehicle.short_description))
 
 
@@ -503,7 +503,7 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     if ch.desc is not None:
         act(roar, True, ch, None, None, act_target(act_to.room))
     ch.send("@wThe ship flies onward:\r\n")
-    look_at_room(g, vehicle.in_room, ch, 0)
+    look_at_room(vehicle.in_room, ch, 0)
     for door in Direction:
         if ch.can_go(door):
             send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, roar + "\r\n")
@@ -778,14 +778,14 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
     if not crashing:
         buf3 = str_format("{} @wcomes in from above and slowly settles on the launch-pad.@n\r\n",
                           vehicle.short_description)  # fmt: skip
-        look_at_room(g, vehicle.in_room, ch, 0)
+        look_at_room(vehicle.in_room, ch, 0)
         send_to_room(g, vehicle.in_room, buf3)
     else:
         buf3 = str_format("{} @wcomes in from above and slams into the ground!@n\r\n", vehicle.short_description)
         room_set_dmg(g, vehicle.in_room, room_get_dmg(g, vehicle.in_room) + 1)
         if room_get_dmg(g, vehicle.in_room) >= 10:
             room_set_dmg(g, vehicle.in_room, 10)
-        look_at_room(g, vehicle.in_room, ch, 0)
+        look_at_room(vehicle.in_room, ch, 0)
         send_to_room(g, vehicle.in_room, buf3)
 
 
@@ -820,7 +820,7 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
             controls.value[(2)] = 0
     vehicle.leave()
     obj_to_room(g, vehicle, room_vnum(orbit))
-    look_at_room(g, vehicle.in_room, ch, 0)
+    look_at_room(vehicle.in_room, ch, 0)
     fuel = controls.value[(2)]
     ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
 

@@ -108,12 +108,13 @@ __all__ = [
 ]
 
 
-def _is_clone_of(g: GameWorld, tch: Character, ch: Character) -> bool:
+def _is_clone_of(tch: Character, ch: Character) -> bool:
     """A multiform of ch's, here with them"""
     return tch is not ch and tch.is_npc() and tch.mob_vnum() == mob_vnum(25) and tch.original is ch
 
 
-def _generate_multiform(g: GameWorld, ch: Character) -> None:
+def _generate_multiform(ch: Character) -> None:
+    g = ch.world
     clone_vnum = mob_vnum(25)
     if mob_proto_of(g, clone_vnum) is None:
         send_to_imm(g, "Multiform Clone doesn't exist!")
@@ -170,7 +171,7 @@ def _generate_multiform(g: GameWorld, ch: Character) -> None:
     clone.follow(ch)
 
 
-def _let_go(g: GameWorld, ch: Character) -> None:
+def _let_go(ch: Character) -> None:
     """A grappler, a grappled one or someone dragged can't hold on to liquid"""
     grappled = ch.grappled
     if grappled is not None:
@@ -186,14 +187,14 @@ def _let_go(g: GameWorld, ch: Character) -> None:
         ch.drag = None
 
 
-def _liquefy_cost(g: GameWorld, ch: Character) -> float:
+def _liquefy_cost(ch: Character) -> float:
     return (ch.maximum_ki() * 0.002) + 150
 
 
 _LIQUEFY_SYNTAX = "Syntax: liquefy hide\nSyntax: liquefy explode (target)\r\n"
 
 
-def _liquefy_fumble(g: GameWorld, ch: Character) -> None:
+def _liquefy_fumble(ch: Character) -> None:
     act(
         "@MYour body starts to become loose and sag, but you lose focus and it reverts to its original shape!@n",
         True,
@@ -210,25 +211,26 @@ def _liquefy_fumble(g: GameWorld, ch: Character) -> None:
         None,
         act_target(act_to.room),
     )
-    ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
+    ch.lose_ki(int(_liquefy_cost(ch)), 0)
 
 
-def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
-    _let_go(g, ch)
+def _liquefy_explode(ch: Character, target: str) -> None:
+    g = ch.world
+    _let_go(ch)
     if not target:
         ch.send(_LIQUEFY_SYNTAX)
         return
     if ch.current_ki() < (ch.maximum_ki() * 0.10) + 150:
         ch.send("You do not have enough ki for that action!@n\r\n")
         return
-    vict = find_char(g, ch, search_target(target), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
-    if reject(vict, g, ch):
+    vict = find_char(ch, search_target(target), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+    if reject(vict, ch):
         return
     if not ch.can_kill(vict, None, 1):
         ch.send("You can't kill them!\r\n")
         return
     if axion_dice(g, 0) > ch.total_level():
-        _liquefy_fumble(g, ch)
+        _liquefy_fumble(ch)
         ch.wait = PULSE_3SEC
         return
     if ch.speed() < vict.speed():
@@ -243,7 +245,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
             None,
             vict,
         )
-        ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
+        ch.lose_ki(int(_liquefy_cost(ch)), 0)
         if not ch.fighting:
             set_fighting(ch, vict)
         if not vict.fighting:
@@ -262,7 +264,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
             None,
             vict,
         )
-        ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
+        ch.lose_ki(int(_liquefy_cost(ch)), 0)
         dmg = int(ch.effective_maximum_power_level() * 0.08)
         Hit(ch, vict, dmg).deal()
         ch.wait = PULSE_3SEC
@@ -278,7 +280,7 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         None,
         vict,
     )
-    ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
+    ch.lose_ki(int(_liquefy_cost(ch)), 0)
     kill_gain(ch, vict)
     die(vict, ch)
     set_flag(ch, AffFlag.LIQUEFIED, True)
@@ -305,7 +307,7 @@ _SHIMMER_PLACES = (
 )
 
 
-def _shimmer_usage(g: GameWorld, ch: Character) -> None:
+def _shimmer_usage(ch: Character) -> None:
     ch.send("Who or where do you want to shimmer to? [target | planet-(planet name) | afterlife]\r\n")
     ch.send("Example: shimmer goku\nExample 2: shimmer planet-earth\r\n")
 
@@ -315,13 +317,14 @@ _SHIMMER_SELF = (
 )
 
 
-def _hydromancy_syntax(g: GameWorld, ch: Character, first: str) -> None:
+def _hydromancy_syntax(ch: Character, first: str) -> None:
     ch.send(first)
     ch.send("Example: hydromancy flood nw\r\n")
     ch.send("\nSyntax 2: hydromancy spike\r\n")
 
 
-def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> None:
+def _hydromancy_spike(ch: Character, skill: int, chance: int) -> None:
+    g = ch.world
     cost = int(100 + (ch.skill(Skill.FIGHTING_ARTS) / (1 + (ch.maximum_ki() * 0.5))))
     if ch.current_ki() < cost:
         ch.send("You do not have enough ki to form an ice spike.\r\n")
@@ -386,8 +389,9 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
     ch.con_cooldown = 10
 
 
-def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, cost: int) -> None:
+def _flood_over(ch: Character, vict: Character, dir_: Direction, cost: int) -> None:
     """What the flood does to someone else in the room"""
+    g = ch.world
     if not ch.can_kill(vict, None, 1):
         # quirk: act_to.vict with no victim, so vict isn't told
         act("@CYou are protected from the water!@n", True, vict, None, None, act_target(act_to.vict))
@@ -446,13 +450,14 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
             None,
             act_target(act_to.room),
         )
-        do_simple_move(g, vict, dir_, True)
+        do_simple_move(vict, dir_, True)
         Hit(ch, vict, cost * 4, DamageSort.KI).deal()
 
 
-def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chance: int, cost: int) -> None:
+def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: int) -> None:
+    g = ch.world
     if not where:
-        _hydromancy_syntax(g, ch, "Syntax 1: hydromancy flood (direction)\r\n")
+        _hydromancy_syntax(ch, "Syntax 1: hydromancy flood (direction)\r\n")
         return
     dir_ = Direction.find(where, abbreviations=False)
     if dir_ is None or not ch.can_go(dir_):
@@ -500,7 +505,7 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
     )
     for vict in room_people(g, ch.in_room):
         if vict is not ch:
-            _flood_over(g, ch, vict, dir_, cost)
+            _flood_over(ch, vict, dir_, cost)
     room_set_geffect(g, nn(ch.exit(dir_)).to_room, -3)
     ch.lastattack, ch.burns = last, burns
     ch.wait = PULSE_2SEC
@@ -554,8 +559,9 @@ _SNARE_HIT = _snare_outcome(act_msgs(
     True, False, False)  # fmt: skip
 
 
-def _outpaced(g: GameWorld, ch: Character, vict: Character) -> bool:
+def _outpaced(ch: Character, vict: Character) -> bool:
     """vict is quicker than ch, this time"""
+    g = ch.world
     return ch.speed() + rand_number(g, 1, 100) < vict.speed() + rand_number(g, 1, 100)
 
 
@@ -686,11 +692,11 @@ class CmdMultiform(Command):
         arg, _ = take_arg(argument)
 
         if str_eq_nocase(arg, "merge"):
-            if not any(_is_clone_of(g, tch, ch) for tch in room_people(g, ch.in_room)):
+            if not any(_is_clone_of(tch, ch) for tch in room_people(g, ch.in_room)):
                 ch.send("You have no multiforms present to merge with!\r\n")
                 return
             for tch in room_people(g, ch.in_room):
-                if _is_clone_of(g, tch, ch):
+                if _is_clone_of(tch, ch):
                     tch.extract()
             return
 
@@ -746,10 +752,10 @@ class CmdMultiform(Command):
             None,
             act_target(act_to.room),
         )
-        _generate_multiform(g, ch)
+        _generate_multiform(ch)
 
 
-def handle_multi_merge(g: GameWorld, form: Character) -> None:
+def handle_multi_merge(form: Character) -> None:
     """A multiform rejoining its original (who is told), the form taken out."""
     ch = form.original
     if ch is None:
@@ -828,7 +834,7 @@ class CmdMoondust(Command):
         ch.send("@RHeal@Y: @C{}@n\r\n", add_commas(heal))
 
         for vict in room_people(g, ch.in_room):
-            if vict is ch or not grouped_with(g, ch, vict):
+            if vict is ch or not grouped_with(ch, vict):
                 continue
             vict.gain_health(heal, True)
             act(
@@ -958,19 +964,19 @@ class CmdLiquefy(Command):
         if not arg:
             ch.send(_LIQUEFY_SYNTAX)
             return
-        if ch.current_ki() < _liquefy_cost(g, ch):
+        if ch.current_ki() < _liquefy_cost(ch):
             ch.send("You do not have enough ki to manage this level of body control!\r\n")
             return
 
         if str_eq_nocase(arg, "explode"):
-            _liquefy_explode(g, ch, arg2)
+            _liquefy_explode(ch, arg2)
             return
         if not str_eq_nocase(arg, "hide"):
             ch.send(_LIQUEFY_SYNTAX)
             return
-        _let_go(g, ch)
+        _let_go(ch)
         if axion_dice(g, 0) > ch.total_level():
-            _liquefy_fumble(g, ch)
+            _liquefy_fumble(ch)
             return
         act(
             "@MYour body starts to become loose and sag. It continues to droop down until it begins to run down like a river of goo flowing from where your body was.@n",
@@ -988,7 +994,7 @@ class CmdLiquefy(Command):
             None,
             act_target(act_to.room),
         )
-        ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
+        ch.lose_ki(int(_liquefy_cost(ch)), 0)
         set_flag(ch, AffFlag.LIQUEFIED, True)
 
 
@@ -1447,7 +1453,7 @@ class CmdShimmer(Command):
             ch.send("@rYou are in a pocket dimension!@n\r\n")
             return
         if not arg:
-            _shimmer_usage(g, ch)
+            _shimmer_usage(ch)
             return
 
         cost = ch.maximum_ki() // 40
@@ -1465,7 +1471,7 @@ class CmdShimmer(Command):
             tar = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
             if tar is None:
                 ch.send("@RThat target doesn't exist.@n\r\n")
-                _shimmer_usage(g, ch)
+                _shimmer_usage(ch)
                 return
 
         if skill < perc or (ch.fighting and rand_number(g, 1, 2) <= 1):
@@ -1497,7 +1503,7 @@ class CmdShimmer(Command):
                 tar,
                 act_target(act_to.notvict),
             )
-            handle_teleport(g, ch, None, location)
+            handle_teleport(ch, None, location)
             return
         if tar is ch:
             ch.send(_SHIMMER_SELF)
@@ -1533,7 +1539,7 @@ class CmdShimmer(Command):
             tar,
         )
         set_flag(ch, PlayerFlag.TRANSMISSION, True)
-        handle_teleport(g, ch, tar, room_vnum(0))
+        handle_teleport(ch, tar, room_vnum(0))
 
 
 class CmdChannel(Command):
@@ -1644,13 +1650,13 @@ class CmdHydromancy(Command):
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
         if not arg:
-            _hydromancy_syntax(g, ch, "Syntax 1: hydromancy flood (direction)\r\n")
+            _hydromancy_syntax(ch, "Syntax 1: hydromancy flood (direction)\r\n")
         elif str_eq_nocase(arg, "spike"):
-            _hydromancy_spike(g, ch, skill, chance)
+            _hydromancy_spike(ch, skill, chance)
         elif str_eq_nocase(arg, "flood"):
-            _hydromancy_flood(g, ch, arg2, skill, chance, cost)
+            _hydromancy_flood(ch, arg2, skill, chance, cost)
         else:
-            _hydromancy_syntax(g, ch, "Syntax 1: hydromancy (flood) (direction)\r\n")
+            _hydromancy_syntax(ch, "Syntax 1: hydromancy (flood) (direction)\r\n")
 
 
 class CmdKanso(Command):
@@ -1821,7 +1827,7 @@ class CmdEnsnare(Command):
         if not ch.knows_skill(Skill.ENSNARE):
             return
 
-        obj = next((o for o in ch.inventory if valid_silk(g, o) and not has_flag(o, ExtraFlag.FORGED)), None)
+        obj = next((o for o in ch.inventory if valid_silk(o) and not has_flag(o, ExtraFlag.FORGED)), None)
         if obj is None:
             ch.send("You do not have a bundle of silk to ensnare an opponent with!\r\n")
             return
@@ -1847,11 +1853,11 @@ class CmdEnsnare(Command):
         elif vict_zanzoken and not ch_zanzoken:
             outcome = _SNARE_ZANZOKENED
         elif vict_zanzoken:
-            outcome = _SNARE_BOTH_ZANZOKEN_MISS if _outpaced(g, ch, vict) else _SNARE_BOTH_ZANZOKEN_HIT
+            outcome = _SNARE_BOTH_ZANZOKEN_MISS if _outpaced(ch, vict) else _SNARE_BOTH_ZANZOKEN_HIT
         elif ch_zanzoken:
             outcome = _SNARE_ZANZOKEN_HIT
         else:
-            outcome = _SNARE_DODGED if _outpaced(g, ch, vict) else _SNARE_HIT
+            outcome = _SNARE_DODGED if _outpaced(ch, vict) else _SNARE_HIT
 
         act_triple(outcome.msgs, ch, None, vict)
         obj.extract()

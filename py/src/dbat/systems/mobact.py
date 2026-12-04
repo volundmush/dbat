@@ -114,7 +114,7 @@ def mobile_activity(g: GameWorld) -> None:
                 and not has_flag(best_obj, ExtraFlag.NOPICKUP)
             ):
                 act(_SCAVENGE_LINES[rand_number(g, 1, 5) - 1], True, ch, None, None, act_target(act_to.room))
-                perform_get_from_room(g, ch, best_obj)
+                perform_get_from_room(ch, best_obj)
 
         # Mob Movement
         if (
@@ -138,7 +138,7 @@ def mobile_activity(g: GameWorld) -> None:
                 and not has_flag(ch, AffFlag.PARALYZE)
                 and ch.gets_past_blockers()
             ):
-                perform_move(g, ch, door, True)
+                perform_move(ch, door, True)
 
         # RESPOND TO A HUGE ATTACK
         for hugeatk in room_contents(g, ch.in_room):

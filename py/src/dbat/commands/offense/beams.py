@@ -228,7 +228,7 @@ class CmdBeam(KiAttack):
         way = next((d for d in Direction if vict.can_go(d)), None)
         if way is not None:
             self.tell(texts.BEAM_PUSHES)
-            do_simple_move(g, vict, way, True)
+            do_simple_move(vict, way, True)
         else:
             self.tell(texts.BEAM_SLAMS)
             self.dmg *= 2

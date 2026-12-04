@@ -33,7 +33,7 @@ from dbat.util.stringutils import str_eq_nocase
 __all__ = ["CmdSong", "grouped_with", "handle_songs"]
 
 
-def grouped_with(g: GameWorld, ch: Character, vict: Character) -> bool:
+def grouped_with(ch: Character, vict: Character) -> bool:
     """Whether ch and vict are in a group together."""
     if not has_flag(ch, AffFlag.GROUP) or not has_flag(vict, AffFlag.GROUP):
         return False
@@ -80,8 +80,9 @@ def _song_name(song: Song | None) -> str:
     return names.get(song, "Teleportation Melody")
 
 
-def _held_instrument(g: GameWorld, ch: Character) -> obj_vnum | None:
+def _held_instrument(ch: Character) -> obj_vnum | None:
     """The vnum of the last ocarina ch carries, if any"""
+    g = ch.world
     instrument = None
     for obj in ch.inventory:
         v = obj_get_vnum(g, obj)
@@ -90,7 +91,7 @@ def _held_instrument(g: GameWorld, ch: Character) -> obj_vnum | None:
     return instrument
 
 
-def _out_of_ki(g: GameWorld, ch: Character) -> bool:
+def _out_of_ki(ch: Character) -> bool:
     """The song stops when ch's ki runs out"""
     if ch.current_ki() > 0:
         return False
@@ -113,7 +114,7 @@ _LIMBS = (
 )
 
 
-def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
+def _play_safety(ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
             "@CYour skillfully playing of the Song of Safety has an effect on @c$N@C.@n",
@@ -156,7 +157,7 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
     ch.lose_ki(int((ch.maximum_ki() * 0.0003) + skill), 0)
 
 
-def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
+def _play_shadow_stitch(ch: Character, vict: Character, skill: int) -> None:
     act_triple(
         act_msgs(
             "@CYour forboding music has caused @c$N's@C shadows to stitch into $S body, slowing $S actions!@n",
@@ -175,7 +176,7 @@ def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int
         vict.assign_affect(AffFlag.SHADOW_STITCH, Skill.MYSTIC_MUSIC, -1, 0, 0, 0, 0, 0, -2)
 
 
-def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
+def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
             "@CYour triumphant and soaring music has powered a barrier around @c$N@C!@n",
@@ -218,7 +219,8 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
     ch.lose_ki(ch.percent_of_maximum_ki(0.02) + skill, 0)
 
 
-def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destination) -> None:
+def _teleport_listener(ch: Character, vict: Character, to: _destination) -> None:
+    g = ch.world
     act_triple(
         act_msgs(
             str_format("@CYour Teleportation Melody has transported @c$N@C to {} in a flash!@n", to.planet),
@@ -234,13 +236,14 @@ def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destin
     char_to_room(g, vict, room_vnum(to.room))
 
 
-def _resolve_song(g: GameWorld, ch: Character) -> None:
+def _resolve_song(ch: Character) -> None:
     """One verse of ch's song, played to everyone in the room"""
+    g = ch.world
     diceroll = axion_dice(g, 0)
     skill = ch.skill(Skill.MYSTIC_MUSIC)
     song = ch.song
 
-    if _held_instrument(g, ch) is None:
+    if _held_instrument(ch) is None:
         ch.send("You do not have an instrument.\r\n")
         act(_STOPS, True, ch, None, None, act_target(act_to.room))
         ch.song = None
@@ -277,25 +280,25 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
     teleport = _destination_of(song)
     for vict in room_people(g, ch.in_room):
         if song == Song.SAFETY:
-            if vict is ch or grouped_with(g, ch, vict):
-                _play_safety(g, ch, vict, skill)
-            if _out_of_ki(g, ch):
+            if vict is ch or grouped_with(ch, vict):
+                _play_safety(ch, vict, skill)
+            if _out_of_ki(ch):
                 return
         elif song == Song.SHADOW_STITCH:
             # quirk: only allies who have leaders are spared, so a leader's own music stitches them
-            if ch.master and vict.master and grouped_with(g, ch, vict):
+            if ch.master and vict.master and grouped_with(ch, vict):
                 continue
             if skill > diceroll + 10:
-                _play_shadow_stitch(g, ch, vict, skill)
-            if _out_of_ki(g, ch):
+                _play_shadow_stitch(ch, vict, skill)
+            if _out_of_ki(ch):
                 return
         elif song == Song.SHIELDING:
-            if vict is ch or grouped_with(g, ch, vict):
-                _play_shielding(g, ch, vict, skill)
-            if _out_of_ki(g, ch):
+            if vict is ch or grouped_with(ch, vict):
+                _play_shielding(ch, vict, skill)
+            if _out_of_ki(ch):
                 return
-        elif teleport is not None and vict is not ch and grouped_with(g, ch, vict):
-            _teleport_listener(g, ch, vict, teleport)
+        elif teleport is not None and vict is not ch and grouped_with(ch, vict):
+            _teleport_listener(ch, vict, teleport)
 
     # The player goes last
     if teleport is None:
@@ -348,7 +351,7 @@ def handle_songs(g: GameWorld) -> None:
     """A verse of every song being played (the heartbeat's)."""
     for d in g.each_connection():
         if desc_is_playing(d) and d.character is not None and d.character.song is not None:
-            _resolve_song(g, d.character)
+            _resolve_song(d.character)
 
 
 class CmdSong(Command):
@@ -356,12 +359,12 @@ class CmdSong(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if not ch.skill(Skill.MYSTIC_MUSIC):
             ch.send("You do not know how to play mystical music.\r\n")
             return
 
-        instrument = _held_instrument(g, ch)
+        instrument = _held_instrument(ch)
         if instrument is None:
             ch.send("You do not have an instrument.\r\n")
             return

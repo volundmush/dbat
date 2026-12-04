@@ -127,11 +127,11 @@ class Lifecycle:
             self.sits = None
 
         if self.is_npc() and self.mob_vnum() == mob_vnum(25) and self.original is not None:
-            handle_multi_merge(g, self)
+            handle_multi_merge(self)
         if not self.is_npc() and self.clones > 0:
             for clone in g.each_character():
                 if clone.is_npc() and clone.mob_vnum() == mob_vnum(25) and clone.original is self:
-                    handle_multi_merge(g, clone)
+                    handle_multi_merge(clone)
 
         self._purge_homing_on_extract()
 
@@ -153,9 +153,9 @@ class Lifecycle:
             self.break_hold()
 
         if self.carried_character() is not None:
-            carry_drop(g, self, 3)
+            carry_drop(self, 3)
         if (carrier := self.carrier()) is not None:
-            carry_drop(g, carrier, 3)
+            carry_drop(carrier, 3)
 
         if self.poisonby is not None:
             self.poisonby = None

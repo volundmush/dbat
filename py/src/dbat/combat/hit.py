@@ -631,7 +631,7 @@ def drops_carried(hit: Hit) -> None:
         and hit.damage > vict.effective_maximum_power_level() * 0.01
         and rand_number(hit.world, 1, 10) >= 8
     ):
-        carry_drop(hit.world, vict, 2)
+        carry_drop(vict, 2)
 
 
 def stands(hit: Hit) -> None:
@@ -735,11 +735,11 @@ def immortal(hit: Hit) -> None:
         )
         ch.leave()
         char_to_room(g, ch, ARENA_LOBBY)
-        look_at_room(g, ch.in_room, ch, 0)
+        look_at_room(ch.in_room, ch, 0)
         vict.leave()
         char_to_room(g, vict, ARENA_LOBBY)
         vict.set_current_health(1)
-        look_at_room(g, vict.in_room, vict, 0)
+        look_at_room(vict.in_room, vict, 0)
         _stop_both(hit)
         return
     hit.tell(_SAVED_BY_IMMORTALITY)

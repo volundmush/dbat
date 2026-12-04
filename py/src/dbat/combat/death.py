@@ -175,7 +175,7 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
     ch.leave()
     char_to_room(g, ch, ARENA_LOBBY)
     ch.lose_health_percent(1, 1)
-    look_at_room(g, ch.in_room, ch, 0)
+    look_at_room(ch.in_room, ch, 0)
     _let_go(ch)
 
 
@@ -334,12 +334,12 @@ def _let_go(ch: Character) -> None:
     if not ch.is_npc() and ch.clones > 0:
         for clone in ch.world.each_character():
             if clone.is_npc() and clone.mob_vnum() == CLONE and clone.original is ch:
-                handle_multi_merge(ch.world, clone)
+                handle_multi_merge(clone)
     if ch.carried_character() is not None:
-        carry_drop(ch.world, ch, 2)
+        carry_drop(ch, 2)
     carrier = ch.carrier()
     if carrier is not None:
-        carry_drop(ch.world, carrier, 2)
+        carry_drop(carrier, 2)
     if (other := ch.drag) is not None:
         other.dragged = None
         ch.drag = None

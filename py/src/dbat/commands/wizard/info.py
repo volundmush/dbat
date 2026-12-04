@@ -170,14 +170,16 @@ def _yesno(a: int) -> str:
     return "YES" if a else "NO"
 
 
-def _next_char_in_room(g: GameWorld, room: Room, k: Character) -> bool:
+def _next_char_in_room(room: Room, k: Character) -> bool:
     """Whether someone follows k among the people in its room, as char_next_in_room() finds them."""
+    g = room.world
     nxt = room.people.after(k.id)
     return nxt != 0 and g.characters.find(nxt) is not None
 
 
-def _next_obj_in(g: GameWorld, lst: id_list, j: Object) -> bool:
+def _next_obj_in(lst: id_list, j: Object) -> bool:
     """Whether something follows j in the list it's in, as obj_next_in_list() finds it."""
+    g = j.world
     nxt = lst.after(j.id)
     return nxt != 0 and g.objects.find(nxt) is not None
 
@@ -264,7 +266,8 @@ def _trigger_target(arg1: int) -> str:
     )
 
 
-def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> None:
+def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
+    g = ch.world
     zrnum = find_zone_by_thing(g, rvnum)
     rrnum: room_vnum | None = rvnum
     cmd_room: room_vnum | None = None
@@ -312,7 +315,8 @@ def _list_zone_commands_room(g: GameWorld, ch: Character, rvnum: room_vnum) -> N
         ch.send("None!\r\n")
 
 
-def _do_stat_room(g: GameWorld, ch: Character) -> None:
+def _do_stat_room(ch: Character) -> None:
+    g = ch.world
     rm = nn(room_of(g, ch.in_room))
 
     ch.send("Room name: @c{}@n\r\n", rm.name)
@@ -342,7 +346,7 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
         column += ch.send("{} @y{}@n({})", "," if found else "", k.display_name(), "PC" if not k.is_npc() else ("NPC" if not k.is_mob() else "MOB"))  # fmt: skip
         found += 1
         if column >= 62:
-            ch.send("{}\r\n", "," if _next_char_in_room(g, rm, k) else "")
+            ch.send("{}\r\n", "," if _next_char_in_room(rm, k) else "")
             found = 0
             column = 0
 
@@ -358,7 +362,7 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
             column += ch.send("{} {}", "," if found else "", j.short_description)
             found += 1
             if column >= 62:
-                ch.send("{}\r\n", "," if _next_obj_in(g, rm.contents, j) else "")
+                ch.send("{}\r\n", "," if _next_obj_in(rm.contents, j) else "")
                 found = 0
                 column = 0
         ch.send("@n")
@@ -377,10 +381,11 @@ def _do_stat_room(g: GameWorld, ch: Character) -> None:
     # check the room for a script
     stat_room_scripts(g, ch, rm)
 
-    _list_zone_commands_room(g, ch, rm.number)
+    _list_zone_commands_room(ch, rm.number)
 
 
-def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
+def _do_stat_object(ch: Character, j: Object) -> None:
+    g = ch.world
     vnum = raw_or_none(obj_get_vnum(g, j))  # printed: -1 for one with no prototype
     if j.lload > 0:
         ch.send("LOADED DROPPED: [{}]\r\n", asctime_text(j.lload))
@@ -484,7 +489,7 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
             column += ch.send("{} {}", "," if found else "", j2.short_description)
             found += 1
             if column >= 62:
-                ch.send("{}\r\n", "," if _next_obj_in(g, j.contains, j2) else "")
+                ch.send("{}\r\n", "," if _next_obj_in(j.contains, j2) else "")
                 found = 0
                 column = 0
         ch.send("@n")
@@ -509,7 +514,8 @@ def _do_stat_object(g: GameWorld, ch: Character, j: Object) -> None:
     stat_object_scripts(g, ch, j)
 
 
-def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
+def _do_stat_character(ch: Character, k: Character) -> None:
+    g = ch.world
     found = 0
 
     if k.is_npc():
@@ -603,7 +609,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
     counts = 0
     i = 0
     for item in k.inventory:
-        counts += check_insidebag(g, item, 0.5)
+        counts += check_insidebag(item, 0.5)
         counts += 1
         i += 1
     total = counts
@@ -613,7 +619,7 @@ def _do_stat_character(g: GameWorld, ch: Character, k: Character) -> None:
         eq = k.equipment[i]
         if eq is not None:
             i2 += 1
-            total += check_insidebag(g, eq, 0.5) + 1
+            total += check_insidebag(eq, 0.5) + 1
     ch.send("Carried: weight: {:d}, Total Items (includes bagged items): {:d}, EQ: {:d}\r\n", k.carry_weight, total, i2)
 
     if not k.is_npc():
@@ -715,24 +721,24 @@ class CmdVarstat(Command):
 
 
 # stat <kind> <name>, kind by kind
-def _stat_mob(g: GameWorld, ch: Character, name: str) -> None:
+def _stat_mob(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which mobile?\r\n")
         return
-    found = find_char(g, ch, search_target(name), FindFlag.CHAR_WORLD, "No such mobile around.\r\n")
-    if not reject(found, g, ch):
+    found = find_char(ch, search_target(name), FindFlag.CHAR_WORLD, "No such mobile around.\r\n")
+    if not reject(found, ch):
         assert isinstance(found, Character)
-        _do_stat_character(g, ch, found)
+        _do_stat_character(ch, found)
 
 
-def _stat_player(g: GameWorld, ch: Character, name: str) -> None:
+def _stat_player(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which player?\r\n")
         return
-    found = find_player(g, ch, search_target(name), FindFlag.CHAR_WORLD, "No such player around.\r\n")
-    if not reject(found, g, ch):
+    found = find_player(ch, search_target(name), FindFlag.CHAR_WORLD, "No such player around.\r\n")
+    if not reject(found, ch):
         assert isinstance(found, Character)
-        _do_stat_character(g, ch, found)
+        _do_stat_character(ch, found)
 
 
 def _new_player_specials(g: GameWorld) -> Character:
@@ -743,13 +749,14 @@ def _new_player_specials(g: GameWorld) -> Character:
     return victim
 
 
-def _stat_file(g: GameWorld, ch: Character, name: str) -> None:
+def _stat_file(ch: Character, name: str) -> None:
+    g = ch.world
     if not name:
         ch.send("Stats on which player?\r\n")
         return
     victim = get_player_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
     if victim is not None:
-        _do_stat_character(g, ch, victim)
+        _do_stat_character(ch, victim)
         return
     victim = _new_player_specials(g)
     if load_char(g, name, victim) < 0:
@@ -760,54 +767,56 @@ def _stat_file(g: GameWorld, ch: Character, name: str) -> None:
     if victim.admlevel > ch.admlevel:
         ch.send("Sorry, you can't do that.\r\n")
     else:
-        _do_stat_character(g, ch, victim)
+        _do_stat_character(ch, victim)
     victim.extract_final()
 
 
-def _stat_object(g: GameWorld, ch: Character, name: str) -> None:
+def _stat_object(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which object?\r\n")
         return
     obj = get_obj_vis(ch, search_target(name))
     if obj is not None:
-        _do_stat_object(g, ch, obj)
+        _do_stat_object(ch, obj)
     else:
         ch.send("No such object around.\r\n")
 
 
-def _stat_zone(g: GameWorld, ch: Character, name: str) -> None:
+def _stat_zone(ch: Character, name: str) -> None:
+    g = ch.world
     if not name:
         ch.send("Stats on which zone?\r\n")
     else:
         print_zone(g, ch, zone_vnum(parse_int(name)))
 
 
-def _stat_room(g: GameWorld, ch: Character, name: str) -> None:
-    _do_stat_room(g, ch)
+def _stat_room(ch: Character, name: str) -> None:
+    _do_stat_room(ch)
 
 
-def _stat_anything(g: GameWorld, ch: Character, name: str) -> None:
+def _stat_anything(ch: Character, name: str) -> None:
     """Anything by that name: worn, carried, here, then anywhere"""
+    g = ch.world
     t = search_target(name)
     t.number = get_number(t)
 
     if (obj := get_obj_in_equip_vis(ch, t, ch.equipment)) is not None or (
         obj := get_obj_in_list_vis(ch, t, ch.carrying)
     ) is not None:
-        _do_stat_object(g, ch, obj)
+        _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_ROOM)) is not None:
-        _do_stat_character(g, ch, victim)
+        _do_stat_character(ch, victim)
     elif (obj := get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())) is not None:
-        _do_stat_object(g, ch, obj)
+        _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_WORLD)) is not None:
-        _do_stat_character(g, ch, victim)
+        _do_stat_character(ch, victim)
     elif (obj := get_obj_vis(ch, t)) is not None:
-        _do_stat_object(g, ch, obj)
+        _do_stat_object(ch, obj)
     else:
         ch.send("Nothing around by that name.\r\n")
 
 
-_STAT_KINDS: tuple[tuple[str, Callable[[GameWorld, Character, str], None]], ...] = (
+_STAT_KINDS: tuple[tuple[str, Callable[[Character, str], None]], ...] = (
     ("room", _stat_room), ("mob", _stat_mob), ("player", _stat_player), ("file", _stat_file), ("object", _stat_object),
     ("zone", _stat_zone),
 )  # fmt: skip
@@ -818,7 +827,7 @@ class CmdStat(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         kind, rest = take_word(argument)
         name = skip_spaces(rest)
 
@@ -827,9 +836,9 @@ class CmdStat(Command):
             return
         for word, stat in _STAT_KINDS:
             if is_abbrev(kind, word):
-                stat(g, ch, name)
+                stat(ch, name)
                 return
-        _stat_anything(g, ch, kind)
+        _stat_anything(ch, kind)
 
 
 class CmdVstat(Command):
@@ -855,7 +864,7 @@ class CmdVstat(Command):
                 return
             mob = nn(read_mobile(g, mr_num))
             char_to_room(g, mob, room_vnum(0))
-            _do_stat_character(g, ch, mob)
+            _do_stat_character(ch, mob)
             mob.extract()
         elif is_abbrev(buf, "obj"):
             or_num = obj_vnum(parse_int(buf2))
@@ -863,7 +872,7 @@ class CmdVstat(Command):
                 ch.send("There is no object with that number.\r\n")
                 return
             obj = nn(read_object(g, or_num))
-            _do_stat_object(g, ch, obj)
+            _do_stat_object(ch, obj)
             obj.extract()
         else:
             ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
@@ -913,8 +922,9 @@ class CmdLast(Command):
         vict.free()  # refused or not
 
 
-def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
+def _zone_summary(zone: Zone, listall: bool) -> str:
     """single zone printing fn used by "show zone" so it's not repeated in the code 3 times ... -je, 4/6/93"""
+    g = zone.world
     if listall:
         text = str_format("{:>3d} {:<30.30} By: {:<10.10} Age: {:>3d}; Reset: {:>3d} ({:>1d}); Range: {:>5d}-{:>5d}\r\n",
                           zone.number.value, zone.name, zone.builders, zone.age, zone.lifespan, zone.reset_mode,
@@ -942,16 +952,16 @@ def _show_zones(ch: Character, value: str) -> None:
     g = ch.world
     buf = ""
     if value == ".":
-        buf = _zone_summary(g, nn(room_get_zone(g, ch.in_room)), True)
+        buf = _zone_summary(nn(room_get_zone(g, ch.in_room)), True)
     elif value and is_number(value):
         zone = find_zone(g, zone_vnum(parse_int(value)))
         if zone is None:
             ch.send("That is not a valid zone.\r\n")
             return
-        buf = _zone_summary(g, zone, True)
+        buf = _zone_summary(zone, True)
     else:
         for zone in g.zones.all():
-            buf += _zone_summary(g, zone, False)
+            buf += _zone_summary(zone, False)
     ch.send(buf)
 
 
@@ -1616,7 +1626,8 @@ class CmdZcheck(Command):
             ch.send("More than 1/3 of the rooms are not linked.\r\n")
 
 
-def _mob_checkload(g: GameWorld, ch: Character, mvnum: mob_vnum) -> None:
+def _mob_checkload(ch: Character, mvnum: mob_vnum) -> None:
+    g = ch.world
     count = 0
     mrnum = mvnum
 
@@ -1641,7 +1652,8 @@ def _mob_checkload(g: GameWorld, ch: Character, mvnum: mob_vnum) -> None:
         ch.send("@D[@nTotal counted: {}.@D]@n\r\n", add_commas(count))
 
 
-def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
+def _obj_checkload(ch: Character, ovnum: obj_vnum) -> None:
+    g = ch.world
     count = 0
     ornum = ovnum
     lastroom_v = room_vnum(0)
@@ -1699,7 +1711,8 @@ def _obj_checkload(g: GameWorld, ch: Character, ovnum: obj_vnum) -> None:
         ch.send("@D[@nTotal counted: {}.@D]@n\r\n", add_commas(count))
 
 
-def _trg_checkload(g: GameWorld, ch: Character, tvnum: trig_vnum) -> None:
+def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
+    g = ch.world
     found = False
     trnum = g.trigger_prototypes.find(tvnum)
     lastroom_v = room_vnum(0)
@@ -1776,7 +1789,7 @@ class CmdCheckload(Command):
     min_admin = AdminLevel.GOD
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         kind, rest = take_arg(argument)
         number, _ = take_arg(rest)
 
@@ -1785,11 +1798,11 @@ class CmdCheckload(Command):
             return
         c = lower(kind[0])
         if c == "m":
-            _mob_checkload(g, ch, mob_vnum(parse_int(number)))
+            _mob_checkload(ch, mob_vnum(parse_int(number)))
         elif c == "o":
-            _obj_checkload(g, ch, obj_vnum(parse_int(number)))
+            _obj_checkload(ch, obj_vnum(parse_int(number)))
         elif c == "t":
-            _trg_checkload(g, ch, trig_vnum(parse_int(number)))
+            _trg_checkload(ch, trig_vnum(parse_int(number)))
 
 
 # Zone Checker code above

@@ -37,7 +37,7 @@ from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of
 from dbat.net.messages import act, act_target, send_to_all, send_to_room
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
-from dbat.structs import GameWorld, id_list, mob_vnum, obj_vnum, zone_vnum
+from dbat.structs import id_list, mob_vnum, obj_vnum, zone_vnum
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -70,9 +70,10 @@ __all__ = [
 ]
 
 
-def find_target_room(g: GameWorld, ch: Character, rawroomstr: str) -> room_vnum | None:
+def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     """The room a wizard command names: by number, or where a character or object of that name is; None, having
     told ch why, if there's none they may go to."""
+    g = ch.world
     roomstr, _ = take_arg(rawroomstr)
     if not roomstr:
         ch.send("You must supply a room number or name.\r\n")
@@ -128,18 +129,19 @@ def find_target_room(g: GameWorld, ch: Character, rawroomstr: str) -> room_vnum 
     return location
 
 
-def _transfer(g: GameWorld, ch: Character, victim: Character) -> None:
+def _transfer(ch: Character, victim: Character) -> None:
     """victim, by ch's doing, to where ch is"""
+    g = ch.world
     act("$n disappears in a mushroom cloud.", False, victim, None, None, act_target(act_to.room))
     victim.leave()
     char_to_room(g, victim, ch.in_room)
     act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act("$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
-    look_at_room(g, victim.in_room, victim, 0)
+    look_at_room(victim.in_room, victim, 0)
     events.enter(nn(room_of(g, victim.in_room)), victim, None)
 
 
-def _stop_snooping(g: GameWorld, ch: Character) -> None:
+def _stop_snooping(ch: Character) -> None:
     d = nn(ch.desc)
     if d.snooping is None:
         ch.send("You aren't snooping anyone.\r\n")
@@ -209,7 +211,7 @@ class CmdRecall(Command):
             return
         ch.leave()
         char_to_room(g, ch, room_vnum(2))
-        look_at_room(g, ch.in_room, ch, 0)
+        look_at_room(ch.in_room, ch, 0)
         ch.load_room = ch.in_room
 
 
@@ -229,7 +231,7 @@ class CmdAt(Command):
         if not command:
             ch.send("What do you want to do there?\r\n")
             return
-        location = find_target_room(g, ch, buf)
+        location = find_target_room(ch, buf)
         if location is None:
             return
 
@@ -250,7 +252,7 @@ class CmdGoto(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        location = find_target_room(g, ch, argument)
+        location = find_target_room(ch, argument)
         if location is None:
             return
         if has_flag(ch, PlayerFlag.HEALT):
@@ -275,7 +277,7 @@ class CmdGoto(Command):
             None,
             act_target(act_to.room),
         )
-        look_at_room(g, ch.in_room, ch, 0)
+        look_at_room(ch.in_room, ch, 0)
         events.enter(nn(room_of(g, ch.in_room)), ch, None)
 
 
@@ -302,7 +304,7 @@ class CmdTransfer(Command):
                     and i.character is not ch
                     and i.character.admlevel < ch.admlevel
                 ):
-                    _transfer(g, ch, i.character)
+                    _transfer(ch, i.character)
             ch.send(g.config_info.play.OK)
             return
 
@@ -318,7 +320,7 @@ class CmdTransfer(Command):
         if has_flag(victim, PlayerFlag.HEALT):
             ch.send("They are inside a healing tank!\r\n")
             return
-        _transfer(g, ch, victim)
+        _transfer(ch, victim)
 
 
 class CmdTeleport(Command):
@@ -347,7 +349,7 @@ class CmdTeleport(Command):
         if refusal:
             ch.send(refusal)
             return
-        target = find_target_room(g, ch, buf2)
+        target = find_target_room(ch, buf2)
         if target is None:
             return
         if has_flag(victim, PlayerFlag.HEALT):
@@ -359,7 +361,7 @@ class CmdTeleport(Command):
         char_to_room(g, victim, target)
         act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
         act("$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
-        look_at_room(g, victim.in_room, victim, 0)
+        look_at_room(victim.in_room, victim, 0)
         events.enter(nn(room_of(g, victim.in_room)), victim, None)
 
 
@@ -388,7 +390,7 @@ class CmdSnoop(Command):
 
         arg, _ = take_arg(argument)
         if not arg:
-            _stop_snooping(g, ch)
+            _stop_snooping(ch)
             return
         victim = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
         if self.reject(victim):
@@ -398,7 +400,7 @@ class CmdSnoop(Command):
             ch.send("There's no link.. nothing to snoop.\r\n")
             return
         if victim is ch:
-            _stop_snooping(g, ch)
+            _stop_snooping(ch)
             return
         if vd.snoop_by is not None:
             ch.send("Busy already. \r\n")

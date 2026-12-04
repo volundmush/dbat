@@ -135,7 +135,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     enter_player_game(g, d)
     ch.load_room = set_loadroom
     d.connected = ConnectionState.PLAYING
-    look_at_room(g, ch.in_room, ch, 0)
+    look_at_room(ch.in_room, ch, 0)
     if has_flag(ch, AffFlag.HAYASA):
         ch.speedboost = int(ch.situational_speed() * 0.5)
 

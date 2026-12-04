@@ -122,7 +122,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str) -> None:
     if not arg1 or not arg2:
         r.log("mteleport: bad syntax")
         return
-    target = find_target_room(g, ch, arg2)
+    target = find_target_room(ch, arg2)
     if target is None:
         r.log("mteleport target is an invalid room")
         return
@@ -157,7 +157,7 @@ def do_mat(g: GameWorld, ch: Character, argument: str) -> None:
     if not arg or not rest:
         MobRunner(ch).log("mat: bad argument")
         return
-    location = find_target_room(g, ch, arg)
+    location = find_target_room(ch, arg)
     if location is None:
         MobRunner(ch).log("mat: invalid location")
         return
@@ -182,11 +182,11 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str) -> None:
     if not arg:
         MobRunner(ch).log("mgoto called with no argument")
         return
-    location = find_target_room(g, ch, arg)
+    location = find_target_room(ch, arg)
     if location is None and ch.mob_vnum() != mob_vnum(3):
         MobRunner(ch).log("mgoto: invalid location")
         return
-    location = find_target_room(g, ch, arg)
+    location = find_target_room(ch, arg)
     if location is None:
         return
     if ch.fighting is not None:

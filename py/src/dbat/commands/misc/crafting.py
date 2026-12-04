@@ -154,7 +154,8 @@ _FISHING_WATERS = (
 )
 
 
-def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
+def _catch_fish(ch: Character, quality: int) -> None:
+    g = ch.world
     here = ch.in_room
     fresh = has_flag(room_of(g, here), RoomFlag.FISHFRESH)
     num = 1000
@@ -223,8 +224,9 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
     _stop_fishing(ch)
 
 
-def _fish_tick(g: GameWorld, ch: Character) -> None:
+def _fish_tick(ch: Character) -> None:
     """A pulse of ch's fishing"""
+    g = ch.world
     if ch.accuracy_mod <= 0 and ch.fishstate == FishState.REELING:  # We've caught it
         if ch.accuracy >= rand_number(g, 60, 100):
             quality = rand_number(g, 0, 3) + rand_number(g, 0, 3) + rand_number(g, 0, 3)
@@ -232,7 +234,7 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             quality = rand_number(g, 0, 3) + rand_number(g, 0, 3)
         else:
             quality = rand_number(g, 0, 3)
-        _catch_fish(g, ch, quality)
+        _catch_fish(ch, quality)
         return
     if rand_number(g, 1, 5) < 3:
         return
@@ -291,7 +293,8 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
         ch.fishstate = FishState.BITE
 
 
-def _fish_cast(g: GameWorld, ch: Character) -> None:
+def _fish_cast(ch: Character) -> None:
+    g = ch.world
     if has_flag(ch, PlayerFlag.FISHING):
         ch.send("You are already fishing! Syntax: fish stop\r\n")
         return
@@ -336,7 +339,8 @@ def _fish_cast(g: GameWorld, ch: Character) -> None:
     ch.send("@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod)
 
 
-def _fish_hook(g: GameWorld, ch: Character) -> None:
+def _fish_hook(ch: Character) -> None:
+    g = ch.world
     if not has_flag(ch, PlayerFlag.FISHING):
         ch.send(_NOT_EVEN)
         return
@@ -390,7 +394,7 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
     ch.fishstate = FishState.REELING
 
 
-def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
+def _fish_apply(ch: Character, what: str) -> None:
     pole = ch.equipment[WearSlot.OFFHAND]
     if pole is None:
         ch.send(_NO_POLE)
@@ -404,8 +408,8 @@ def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
     if not what:
         ch.send("Syntax: fish apply (bait)\r\n")
         return
-    bait = find_carried(g, ch, search_target(what), "You don't have that bait.\r\n")
-    if reject(bait, g, ch):
+    bait = find_carried(ch, search_target(what), "You don't have that bait.\r\n")
+    if reject(bait, ch):
         return
     if bait.type_flag != ItemType.FISH_BAIT:
         ch.send("That isn't fishing bait!\r\n")
@@ -417,7 +421,7 @@ def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
     bait.extract()
 
 
-def _fish_stop(g: GameWorld, ch: Character) -> None:
+def _fish_stop(ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.FISHING):
         ch.send(_NOT_EVEN)
         return
@@ -430,16 +434,17 @@ def _fish_stop(g: GameWorld, ch: Character) -> None:
 # ---- ink ----
 
 
-def _combine_ink(g: GameWorld, ch: Character, first: str, second: str) -> None:
+def _combine_ink(ch: Character, first: str, second: str) -> None:
+    g = ch.world
     obj = find_carried(
-        g, ch, search_target(first), "You do not have the first bottle that you were wanting to combine.\r\n"
+        ch, search_target(first), "You do not have the first bottle that you were wanting to combine.\r\n"
     )
-    if reject(obj, g, ch):
+    if reject(obj, ch):
         return
     obj2 = find_carried(
-        g, ch, search_target(second), "You do not have the second bottle that you were wanting to combine.\r\n"
+        ch, search_target(second), "You do not have the second bottle that you were wanting to combine.\r\n"
     )
-    if reject(obj2, g, ch):
+    if reject(obj2, ch):
         return
     if obj_get_vnum(g, obj) != obj_vnum(3424) or obj_get_vnum(g, obj2) != obj_vnum(3424):
         ch.send("That is not an ink bottle!\r\n")
@@ -459,7 +464,8 @@ def _combine_ink(g: GameWorld, ch: Character, first: str, second: str) -> None:
     from_.extract()
 
 
-def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: int) -> None:
+def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
+    g = ch.world
     if obj.value[VAL_MAXMATURE] != 0 and obj.value[VAL_MATURITY] < obj.value[VAL_MAXMATURE]:
         ch.send("It's not mature enough to extract from!\r\n")
         return
@@ -600,7 +606,6 @@ _RUNES = (
 
 
 def _write_rune(
-    g: GameWorld,
     ch: Character,
     vict: Character,
     r: _rune,
@@ -610,6 +615,7 @@ def _write_rune(
     skill: int,
     cost: int,
 ) -> None:
+    g = ch.world
     flash = "" if effect.affect != AffFlag.DONTUSE else " The rune flashes out of existence immediately!"
     ch.lose_ki(cost, 0)
     if vict is ch:
@@ -709,17 +715,19 @@ _SILK_BUNDLES = ((100, 16700), (90, 16701), (80, 16702), (50, 16703), (0, 16704)
 _BUNDLES = tuple(obj_vnum(v) for v in (16700, 16701, 16702, 16703, 16704, 16708))
 
 
-def valid_silk(g: GameWorld, obj: Object) -> bool:
+def valid_silk(obj: Object) -> bool:
     """This determines of an object is a suitable bundle of silk or not"""
+    g = obj.world
     vnum = obj_get_vnum(g, obj)
     return vnum is not None and vnum in _BUNDLES
 
 
-def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) -> None:
+def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
+    g = ch.world
     if not what:
         ch.send("Syntax: silk weave (head | wrist | belt)\r\n")
         return
-    obj = next((o for o in ch.inventory if valid_silk(g, o) and not has_flag(o, ExtraFlag.FORGED)), None)
+    obj = next((o for o in ch.inventory if valid_silk(o) and not has_flag(o, ExtraFlag.FORGED)), None)
     if obj is None:
         ch.send("You do not have an acceptable bundle of silk in your inventory!\r\n")
         return
@@ -782,7 +790,8 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
     ch.wait = PULSE_4SEC
 
 
-def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
+def _spin_silk(ch: Character, prob: int, perc: int) -> None:
+    g = ch.world
     cost = int(((ch.maximum_ki() * 0.01) * (prob * 0.20)) + (ch.aff_abils.intel * ch.total_level()))
     if ch.current_ki() < cost:
         ch.send("You do not have enough ki to weave any bundles of silk.\r\n")
@@ -931,9 +940,10 @@ def _ingredient_of(vnum: obj_vnum) -> int:
     return next((k for k, kind in enumerate(_INGREDIENT_KINDS) if vnum in kind[0]), -1)
 
 
-def _gather_ingredients(g: GameWorld, ch: Character, d: _dish, use_up: bool) -> bool:
+def _gather_ingredients(ch: Character, d: _dish, use_up: bool) -> bool:
     """Goes through what ch carries for the dish's ingredients, using them up if use_up. Returns whether ch has them
     all; if not, ch is told what's missing."""
+    g = ch.world
     needed = [0] * len(_INGREDIENT_KINDS)
     for kind, count in d.portions:
         needed[kind] += count
@@ -994,7 +1004,7 @@ class CmdFish(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc():
             return
 
@@ -1003,13 +1013,13 @@ class CmdFish(Command):
         if not arg:
             ch.send("Syntax: fish ( cast | hook | reel | apply | stop)\r\n")
         elif str_eq_nocase(arg, "cast"):
-            _fish_cast(g, ch)
+            _fish_cast(ch)
         elif str_eq_nocase(arg, "hook"):
-            _fish_hook(g, ch)
+            _fish_hook(ch)
         elif str_eq_nocase(arg, "apply"):
-            _fish_apply(g, ch, arg2)
+            _fish_apply(ch, arg2)
         elif str_eq_nocase(arg, "stop"):
-            _fish_stop(g, ch)
+            _fish_stop(ch)
         else:
             ch.send("Syntax: fish ( cast | hook | reel | apply | stop )\r\n")
 
@@ -1022,7 +1032,7 @@ def fish_update(g: GameWorld) -> None:
         if not has_flag(room_of(g, ch.in_room), RoomFlag.FISHING) or not _has_pole(ch):
             _stop_fishing(ch)
         else:
-            _fish_tick(g, ch)
+            _fish_tick(ch)
 
 
 class CmdExtract(Command):
@@ -1044,7 +1054,7 @@ class CmdExtract(Command):
             ch.send("Syntax: extract combine (bottle1) (bottle2)\r\n")
             return
         if str_eq_nocase(arg, "combine"):
-            _combine_ink(g, ch, arg2, arg3)
+            _combine_ink(ch, arg2, arg3)
             return
 
         obj = self.find_carried(search_target(arg), "You do not have that item.\r\n")
@@ -1053,7 +1063,7 @@ class CmdExtract(Command):
         if obj_get_vnum(g, obj) != obj_vnum(3425):
             ch.send("That is not something you can extract from.\r\n")
             return
-        _extract_ink(g, ch, obj, skill, chance)
+        _extract_ink(ch, obj, skill, chance)
 
 
 class CmdRunic(Command):
@@ -1178,7 +1188,7 @@ class CmdRunic(Command):
             return
         effect = r.on_self if vict is ch else r.on_other
         if effect is not None:
-            _write_rune(g, ch, vict, r, effect, bottle, inkcost, skill, cost)
+            _write_rune(ch, vict, r, effect, bottle, inkcost, skill, cost)
         if not r.practised:
             return
         ch.improve_skill(Skill.RUNIC, 1)
@@ -1373,9 +1383,9 @@ class CmdSilk(Command):
         prob, perc = ch.skill(Skill.SILK), rand_number(g, 1, 120)
 
         if str_eq_nocase(arg, "weave"):
-            _weave_silk(g, ch, arg2, prob, perc)
+            _weave_silk(ch, arg2, prob, perc)
         elif str_eq_nocase(arg, "bundle"):
-            _spin_silk(g, ch, prob, perc)
+            _spin_silk(ch, prob, perc)
         else:
             ch.send("Syntax: silk (weave | bundle)\r\n")
 
@@ -1427,12 +1437,12 @@ class CmdCook(Command):
         d = _DISHES[num - 1]
         prob += d.difficulty
 
-        if not _gather_ingredients(g, ch, d, False):
+        if not _gather_ingredients(ch, d, False):
             return
         if cook_elem == 1 and not d.campfire:
             ch.send("You can not cook that dish over a campfire.\r\n")
             return
-        _gather_ingredients(g, ch, d, True)
+        _gather_ingredients(ch, d, True)
         if skill < prob:
             act(
                 "@wYou screw up the preparation of the recipe and end up wasting the ingredients!@n",
@@ -1495,7 +1505,7 @@ class CmdFeed(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc():
             return
 
@@ -1525,7 +1535,7 @@ class CmdFeed(Command):
         if vict.fighting:
             ch.send("They are a bit busy at the moment!\r\n")
             return
-        if not grouped_with(g, ch, vict):
+        if not grouped_with(ch, vict):
             ch.send("You need to be grouped with them first.\r\n")
             return
         act_triple(

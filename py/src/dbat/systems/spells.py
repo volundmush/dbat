@@ -146,13 +146,12 @@ def spell_create_water(level: int, ch: Character, victim: Character | None, obj:
                 obj.value[VAL_DRINKCON_LIQUID] = Liquid.WATER.id
                 obj.value[VAL_DRINKCON_HOWFULL] = obj.value[VAL_DRINKCON_HOWFULL] + water
                 name_to_drinkcon(g, obj, Liquid.WATER)
-                weight_change_object(g, obj, water)
+                weight_change_object(obj, water)
                 act("$p is filled.", False, ch, obj, None, act_target(act_to.actor))
 
 
 def _arrive(victim: Character) -> None:
-    g = victim.world
-    look_at_room(g, victim.in_room, victim, 0)
+    look_at_room(victim.in_room, victim, 0)
     events.entry_remembered(victim)
     events.greet(victim, None)
     events.greet_remembered(victim)

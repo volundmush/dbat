@@ -330,7 +330,7 @@ def act(
                 buf = str_format("@y{}@n", str_)
                 _perform_act(g, buf, ch, obj, vict_obj, c)
                 buf2 = str_format("{}\r\n", buf)
-                add_history(g, c, buf2, History.GOSSIP)
+                add_history(c, buf2, History.GOSSIP)
         return _last_act_message(g)
 
     # ASSUMPTION: at this point we know type must be act_to.notvict or act_to.room

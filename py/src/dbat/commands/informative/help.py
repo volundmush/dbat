@@ -435,9 +435,10 @@ class CmdHistory(Command):
             ch.send(line)
 
 
-def add_history(g: GameWorld, ch: Character, text: str, type_: History) -> None:
+def add_history(ch: Character, text: str, type_: History) -> None:
     """text, stamped with the hour and minute (local time, as localtime() gives it), added to ch's history of that
     type and to the whole of it."""
+    g = ch.world
     if ch.is_npc() or ch.player_specials is None:
         return
     history = ch.player_specials.comm_hist.setdefault(type_, [])
@@ -447,4 +448,4 @@ def add_history(g: GameWorld, ch: Character, text: str, type_: History) -> None:
         history.pop(0)
     # add this history message to ALL
     if type_ != History.ALL:
-        add_history(g, ch, text, History.ALL)
+        add_history(ch, text, History.ALL)

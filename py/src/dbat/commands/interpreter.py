@@ -20,7 +20,6 @@ from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_proto_of
 from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
@@ -49,9 +48,10 @@ def _allowed_while_restrained(cmd: str, liquefied: bool) -> bool:
     )
 
 
-def _command_pass(g: GameWorld, cmd: str, ch: Character) -> bool:
+def _command_pass(cmd: str, ch: Character) -> bool:
     """Whether ch's condition lets them do cmd: the liquefied, petrified or frozen can do only a few things, and
     paralysis can be overcome by a roll against one's intelligence."""
+    g = ch.world
     liquefied = has_flag(ch, AffFlag.LIQUEFIED)
     held = (
         "liquefied"
@@ -78,14 +78,16 @@ def _command_pass(g: GameWorld, cmd: str, ch: Character) -> bool:
     return True
 
 
-def _obj_spec(g: GameWorld, obj: Object) -> object | None:
+def _obj_spec(obj: Object) -> object | None:
+    g = obj.world
     index = obj_proto_of(g, obj.item_number)
     return index.func if index is not None else None
 
 
-def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
+def special(ch: Character, cmd: Match | None, arg: str) -> bool:
     """Whether a special procedure took the command: the room's, then those of what ch wears and carries, then the
     mobs' and objects' in the room."""
+    g = ch.world
     in_a_room = ch.in_room is not None  # forced or scripted commands can come from between rooms
     room = room_of(g, ch.in_room)
     if in_a_room and room is not None and room.func is not None and room.func(ch, room, cmd, arg):  # type: ignore[operator]
@@ -93,13 +95,13 @@ def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
     for j in WearSlot:
         eq = ch.equipment[j]
         if eq is not None:
-            func = _obj_spec(g, eq)
+            func = _obj_spec(eq)
             if func is not None and func(ch, eq, cmd, arg):  # type: ignore[operator]
                 return True
     for id_ in ch.carrying.ids():
         i = g.objects.find(id_)
         if i is not None:
-            func = _obj_spec(g, i)
+            func = _obj_spec(i)
             if func is not None and func(ch, i, cmd, arg):  # type: ignore[operator]
                 return True
     if not in_a_room or room is None:
@@ -114,14 +116,15 @@ def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
     for id_ in room.contents.ids():
         i = g.objects.find(id_)
         if i is not None:
-            func = _obj_spec(g, i)
+            func = _obj_spec(i)
             if func is not None and func(ch, i, cmd, arg):  # type: ignore[operator]
                 return True
     return False
 
 
-def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
+def command_interpreter(ch: Character, argument: str) -> None:
     """Runs a line of input as ch's command."""
+    g = ch.world
     if ch.position in (Position.DEAD, Position.INCAPACITATED, Position.MORTALLY_WOUNDED, Position.STUNNED):
         ch.position = Position.SITTING
 
@@ -159,7 +162,7 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
     entry = match.entry
 
     # immortals ignore their condition, so don't even test it (it has messages and a die roll)
-    if ch.admlevel < AdminLevel.IMMORTAL and not _command_pass(g, entry.name, ch):
+    if ch.admlevel < AdminLevel.IMMORTAL and not _command_pass(entry.name, ch):
         ch.send("It's unfortunate...\r\n")
     elif check_disabled(g, entry):  # is it disabled?
         ch.send("This command has been temporarily disabled.\r\n")
@@ -175,5 +178,5 @@ def command_interpreter(g: GameWorld, ch: Character, argument: str) -> None:
         pos = ch.position.id
         if pos < len(TOO_LOW):
             ch.send(TOO_LOW[pos])
-    elif g.no_specials or not special(g, ch, match, line):
+    elif g.no_specials or not special(ch, match, line):
         match.command.run(ch, line, match)

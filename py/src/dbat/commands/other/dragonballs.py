@@ -180,8 +180,9 @@ _FIRST_DRAGON_BALL = obj_vnum(20)
 _LAST_DRAGON_BALL = obj_vnum(26)
 
 
-def _dragon_ball_index(g: GameWorld, obj: Object) -> int | None:
+def _dragon_ball_index(obj: Object) -> int | None:
     """Which dragon ball obj is, 0 for the one-star to 6 for the seven-star, if it is one."""
+    g = obj.world
     vnum = obj_get_vnum(g, obj)
     if vnum is None or vnum < _FIRST_DRAGON_BALL or vnum > _LAST_DRAGON_BALL:
         return None
@@ -206,7 +207,7 @@ class CmdSummon(Command):
         # all seven, and none of them fakes
         held = [False] * 7
         for obj in ch.inventory:
-            ball = _dragon_ball_index(g, obj)
+            ball = _dragon_ball_index(obj)
             if ball is not None and not has_flag(obj, ExtraFlag.FORGED):
                 held[ball] = True
         if not all(held):
@@ -241,7 +242,7 @@ class CmdSummon(Command):
         # the first of each ball carried is used up; quirk: a fake can be used up in place of the real one
         used = [False] * 7
         for obj in ch.inventory:
-            ball = _dragon_ball_index(g, obj)
+            ball = _dragon_ball_index(obj)
             if ball is None or used[ball]:
                 continue
             used[ball] = True
@@ -255,9 +256,9 @@ class CmdSummon(Command):
         g.EDRAGON_uid = mob.id
 
 
-def dball_count(g: GameWorld, ch: Character) -> bool:
+def dball_count(ch: Character) -> bool:
     """Whether ch carries any dragon ball, fake or not."""
-    return any(_dragon_ball_index(g, obj) is not None for obj in ch.inventory)
+    return any(_dragon_ball_index(obj) is not None for obj in ch.inventory)
 
 
 # Wishes: what Shenron does with what is said to him.
@@ -292,8 +293,8 @@ def _shenron_says_no(g: GameWorld) -> None:
 
 def _raise_by_10(
     get: Callable[[Character], int], set_: Callable[[Character, int], None]
-) -> Callable[[GameWorld, Character], None]:
-    def raise_(g: GameWorld, wch: Character) -> None:
+) -> Callable[[Character], None]:
+    def raise_(wch: Character) -> None:
         set_(wch, get(wch) + 10)
         if get(wch) > 100:
             set_(wch, 100)
@@ -301,25 +302,27 @@ def _raise_by_10(
     return raise_
 
 
-def _more_practice(g: GameWorld, wch: Character) -> None:
+def _more_practice(wch: Character) -> None:
+    g = wch.world
     wch.practice_points = wch.practice_points + rand_number(g, 2000, 5000)
 
 
-def _more_armor(g: GameWorld, wch: Character) -> None:
+def _more_armor(wch: Character) -> None:
     wch.armor = wch.armor + 5000
 
 
-def _more_skill_slots(g: GameWorld, wch: Character) -> None:
+def _more_skill_slots(wch: Character) -> None:
+    g = wch.world
     roll = rand_number(g, 1, 3)
     wch.send("@GYou suddenly feel like you could learn {:d} more skills!@n\r\n", roll)
     wch.skill_slots = wch.skill_slots + roll
 
 
-def _more_money(g: GameWorld, wch: Character) -> None:
+def _more_money(wch: Character) -> None:
     wch.bank_gold = wch.bank_gold + 1000000
 
 
-def _immunity(g: GameWorld, wch: Character) -> None:
+def _immunity(wch: Character) -> None:
     set_flag(wch, AffFlag.IMMUNITY, True)
 
 
@@ -329,7 +332,7 @@ class _boon:
 
     granted: str  # "{name} ..."
     logged: str  # "... has made {logged} on {name}."
-    bestow: Callable[[GameWorld, Character], None]
+    bestow: Callable[[Character], None]
     saves: bool
 
 
@@ -347,7 +350,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
                 _second_wish(g),
             ),
         )
-        b.bestow(g, wch)
+        b.bestow(wch)
         if b.saves:
             save_char(g, wch)
         g.SELFISHMETER += 1
@@ -374,7 +377,8 @@ def _refuse(w: _wisher) -> bool:
     return False
 
 
-def _not_dead(g: GameWorld, wch: Character) -> None:
+def _not_dead(wch: Character) -> None:
+    g = wch.world
     send_to_room(
         g,
         g.DRAGONR,
@@ -382,15 +386,16 @@ def _not_dead(g: GameWorld, wch: Character) -> None:
     )
 
 
-def _return_to_life(g: GameWorld, wch: Character, zero_is_300: bool) -> None:
+def _return_to_life(wch: Character, zero_is_300: bool) -> None:
     """quirk: reviving one sends a death room of 0 to room 300, reviving more sends them to room 0"""
+    g = wch.world
     if room_of(g, wch.droom) is None:
         wch.droom = room_vnum(300)
     if room_of(g, wch.droom) is None:
         return
     wch.leave()
     char_to_room(g, wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
-    look_at_room(g, wch.in_room, wch, 0)
+    look_at_room(wch.in_room, wch, 0)
     wch.send(
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n"
     )
@@ -408,7 +413,7 @@ def _revive(w: _wisher) -> bool:
 
     if count == 1:
         if not dead(named[0]):
-            _not_dead(g, named[0])
+            _not_dead(named[0])
             return False
         send_to_room(
             g,
@@ -419,7 +424,7 @@ def _revive(w: _wisher) -> bool:
                 _second_wish(g),
             ),
         )
-        _return_to_life(g, named[0], True)
+        _return_to_life(named[0], True)
         g.SELFISHMETER -= 2
         mudlog(
             g,
@@ -435,9 +440,9 @@ def _revive(w: _wisher) -> bool:
     # The first ones are told of each, the last only if it is the one alive.
     for c in named[:-1]:
         if not dead(c):
-            _not_dead(g, c)
+            _not_dead(c)
     if not dead(named[-1]):
-        _not_dead(g, named[-1])
+        _not_dead(named[-1])
         return False
     if not all(dead(c) for c in named):
         return False
@@ -466,7 +471,7 @@ def _revive(w: _wisher) -> bool:
             ),
         )
     for c in named:
-        _return_to_life(g, c, False)
+        _return_to_life(c, False)
     g.SELFISHMETER -= 3
     # quirk: the log leaves out the first one revived
     if count == 2:
@@ -680,9 +685,10 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
 )
 
 
-def shenron_hears(g: GameWorld, ch: Character, text: str) -> bool:
+def shenron_hears(ch: Character, text: str) -> bool:
     """Whether what ch said goes on to be heard as speech: Shenron, summoned where ch is, takes a wish naming someone
     (quirk: then nothing else hears it, not even the speech triggers)."""
+    g = ch.world
     if not g.SHENRON or ch.in_room != g.DRAGONR:
         return True
     dragon = g.characters.find(g.EDRAGON_uid)

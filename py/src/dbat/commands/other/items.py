@@ -86,9 +86,10 @@ __all__ = [
 ]
 
 
-def _boost_obj(g: GameWorld, obj: Object, ch: Character) -> None:
+def _boost_obj(obj: Object, ch: Character) -> None:
     """Worn equipment made by someone level 30 or more gets their level, rounded down to ten (at most 100), and
     stats to match."""
+    g = obj.world
     level = ch.total_level()
     if level < 30:
         return
@@ -118,7 +119,7 @@ class _form_request:
     discount: float
 
 
-def _has_ki_for(g: GameWorld, ch: Character, req: _form_request, cost: int) -> bool:
+def _has_ki_for(ch: Character, req: _form_request, cost: int) -> bool:
     if ch.current_ki() >= cost:
         return True
     ch.send("You do not have enough ki to create {}\r\n", req.what)
@@ -131,7 +132,7 @@ def _conjure(g: GameWorld, vnum: obj_vnum) -> Object:
     return obj
 
 
-def _created(g: GameWorld, ch: Character, obj: Object, cost: int, cooldown: bool = True) -> None:
+def _created(ch: Character, obj: Object, cost: int, cooldown: bool = True) -> None:
     """The end of every creation: obj (the last made) is shown off and paid for."""
     ch.reveal_hiding(0)
     if cooldown:
@@ -146,9 +147,7 @@ _GRADES = (("mid", 50), ("high", 75), ("highest", 100))
 _WEAPON_GRADES = (("mid", 30), ("high", 50), ("higher", 75), ("highest", 100))
 
 
-def _pick_grade(
-    g: GameWorld, ch: Character, word: str, skill: int, grades: tuple[tuple[str, int], ...], syntax: str
-) -> int:
+def _pick_grade(ch: Character, word: str, skill: int, grades: tuple[tuple[str, int], ...], syntax: str) -> int:
     if not word:
         ch.send(
             "Making lowest quality version of object. To make a higher quality use, Syntax: create (type) ({})\r\n",
@@ -173,19 +172,20 @@ class _creation:
     cooldown: bool = True
 
 
-def _make(c: _creation) -> Callable[[GameWorld, Character, _form_request], None]:
-    def make(g: GameWorld, ch: Character, req: _form_request) -> None:
+def _make(c: _creation) -> Callable[[Character, _form_request], None]:
+    def make(ch: Character, req: _form_request) -> None:
+        g = ch.world
         cost = c.cost(ch.maximum_ki(), req.skill)
         cost = int(cost * req.discount)
 
-        if not _has_ki_for(g, ch, req, cost):
+        if not _has_ki_for(ch, req, cost):
             return
 
-        grade = _pick_grade(g, ch, req.arg2, req.skill, _GRADES, "mid | high | highest") if c.graded else 0
+        grade = _pick_grade(ch, req.arg2, req.skill, _GRADES, "mid | high | highest") if c.graded else 0
 
         obj = _conjure(g, obj_vnum(c.vnums[grade]))
         if c.boosted:
-            _boost_obj(g, obj, ch)
+            _boost_obj(obj, ch)
         if c.on_floor:
             obj_to_room(g, obj, ch.in_room)
         else:
@@ -195,7 +195,7 @@ def _make(c: _creation) -> Callable[[GameWorld, Character, _form_request], None]
             set_flag(obj, ExtraFlag.NOSELL, True)
         if c.sized:
             obj.size = get_size(ch)
-        _created(g, ch, obj, cost, c.cooldown)
+        _created(ch, obj, cost, c.cooldown)
 
     return make
 
@@ -234,17 +234,18 @@ _WEAPONS = (
 )
 
 
-def _weapon(g: GameWorld, ch: Character, req: _form_request) -> None:
+def _weapon(ch: Character, req: _form_request) -> None:
+    g = ch.world
     cost = ch.maximum_ki() // 5
     cost = int(cost * req.discount)
 
-    if not _has_ki_for(g, ch, req, cost):
+    if not _has_ki_for(ch, req, cost):
         return
     if not req.arg2:
         ch.send("What type of weapon?\r\nSyntax: create weapon (sword | club | spear | dagger | gun)\r\n")
         return
 
-    grade = _pick_grade(g, ch, req.arg3, req.skill, _WEAPON_GRADES, "mid | high | higher | highest")
+    grade = _pick_grade(ch, req.arg3, req.skill, _WEAPON_GRADES, "mid | high | higher | highest")
     kind = next((vnums for name, vnums in _WEAPONS if str_eq_nocase(req.arg2, name)), None)
     if kind is None:
         ch.send("What type of weapon?\r\nSyntax: create weapon (sword | club | spear | dagger | gun)\r\n")
@@ -253,15 +254,16 @@ def _weapon(g: GameWorld, ch: Character, req: _form_request) -> None:
     obj = _conjure(g, obj_vnum(kind[grade]))
     ch.inventory.add(obj)
     obj.size = get_size(ch)
-    _created(g, ch, obj, cost)
+    _created(ch, obj, cost)
 
 
-def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
+def _clothesbeam(ch: Character, req: _form_request) -> None:
     """A full set of clothes, put on a follower"""
+    g = ch.world
     cost = ch.maximum_ki() // 2
     cost = int(cost * req.discount)
 
-    if not _has_ki_for(g, ch, req, cost):
+    if not _has_ki_for(ch, req, cost):
         return
     if not req.arg2:
         ch.send("Who do you want to hit with clothesbeam?\r\nSyntax: create clothesbeam (target)\r\n")
@@ -278,18 +280,19 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
     obj: Object | None = None
     for vnum in (92, 91, 1528, 1528, 1532):  # gi, pants, two wristbands, boots
         obj = _conjure(g, obj_vnum(vnum))
-        _boost_obj(g, obj, ch)
+        _boost_obj(obj, ch)
         vict.inventory.add(obj)
         obj.size = get_size(vict)
     CmdWear.run(vict, "all")
-    _created(g, ch, nn(obj), cost)
+    _created(ch, nn(obj), cost)
 
 
-def _elixir(g: GameWorld, ch: Character, req: _form_request) -> None:
+def _elixir(ch: Character, req: _form_request) -> None:
+    g = ch.world
     cost = ch.maximum_ki() - 1
     cost = int(cost * req.discount)
 
-    if not _has_ki_for(g, ch, req, cost):
+    if not _has_ki_for(ch, req, cost):
         return
     if ch.current_power_level() < ch.effective_maximum_power_level():
         ch.send("You need to be at full powerlevel to create {}\r\n", req.what)
@@ -301,13 +304,14 @@ def _elixir(g: GameWorld, ch: Character, req: _form_request) -> None:
     obj = _conjure(g, obj_vnum(86))
     obj_to_room(g, obj, ch.in_room)
     obj.size = get_size(ch)
-    _created(g, ch, obj, cost)
+    _created(ch, obj, cost)
     ch.lose_health_percent(1, 1)
     ch.practice_points = ch.practice_points - 10
 
 
-def _senzu(g: GameWorld, ch: Character, req: _form_request) -> None:
+def _senzu(ch: Character, req: _form_request) -> None:
     """Costs everything, and no less with concentration"""
+    g = ch.world
     cost = ch.maximum_ki()
     cost2 = ch.effective_maximum_power_level() - 1
 
@@ -326,7 +330,7 @@ def _senzu(g: GameWorld, ch: Character, req: _form_request) -> None:
 
     obj = _conjure(g, obj_vnum(1))
     ch.inventory.add(obj)
-    _created(g, ch, obj, cost)
+    _created(ch, obj, cost)
     ch.lose_health(cost2, 0)
     ch.lose_stamina_percent(1, 1)
     ch.practice_points = ch.practice_points - 50
@@ -337,7 +341,7 @@ class _form_kind:
     name: str
     skill: int  # the creation skill it takes
     menu: str
-    make: Callable[[GameWorld, Character, _form_request], None]
+    make: Callable[[Character, _form_request], None]
 
 
 # In the menu's order. Names match exactly.
@@ -366,7 +370,7 @@ class CmdCreate(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_word(argument)
         arg2, rest = take_word(rest)
         arg3 = skip_spaces(rest)  # the rest of the line, as half_chop left it
@@ -390,7 +394,7 @@ class CmdCreate(Command):
             ch.send("What do you want to create?\r\n")
             return
 
-        kind.make(g, ch, _form_request(kind.name, arg2, arg3, skill, _concentration_discount(ch)))
+        kind.make(ch, _form_request(kind.name, arg2, arg3, skill, _concentration_discount(ch)))
 
 
 class CmdRecharge(Command):
@@ -526,7 +530,7 @@ def _upgradable_named(name: str) -> _upgradable | None:
     return next((u for u in _UPGRADABLE if str_eq_nocase(u.name, name)), None)
 
 
-def _augment(g: GameWorld, ch: Character, what: str) -> None:
+def _augment(ch: Character, what: str) -> None:
     """upgrade augment (what): an augmentation kit, for androids of level 80 or more"""
     if ch.total_level() < 80:
         ch.send("You need to be at least level 80 to use these kits.\r\n")
@@ -564,7 +568,7 @@ class CmdUpgrade(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -582,7 +586,7 @@ class CmdUpgrade(Command):
             )
             return
         if str_eq_nocase("augment", arg):
-            _augment(g, ch, arg2)
+            _augment(ch, arg2)
             return
         if has_flag(ch, PlayerFlag.ABSORB):
             ch.send("You are an absorb model and can only upgrade with augmentation kits.\r\n")
@@ -615,7 +619,7 @@ class CmdUpgrade(Command):
         u.gain(ch, bonus, True)
 
 
-def _cannot_ingest(g: GameWorld, ch: Character, vict: Character) -> str:
+def _cannot_ingest(ch: Character, vict: Character) -> str:
     """Why a majin of ch's level and appetite can't ingest vict, if they can't"""
     level, absorbs = ch.total_level(), ch.absorbs
     if absorbs > 3:
@@ -635,8 +639,9 @@ def _cannot_ingest(g: GameWorld, ch: Character, vict: Character) -> str:
     return ""
 
 
-def _takes_after(g: GameWorld, ch: Character, vict: Character) -> None:
+def _takes_after(ch: Character, vict: Character) -> None:
     """What ingesting vict changes about ch's looks: one thing, each in turn a one in three chance"""
+    g = ch.world
     if rand_number(g, 1, 3) == 3:
         ch.send("You get {}'s eye color.\r\n", vict.display_name())
         ch.eye = vict.eye
@@ -685,7 +690,7 @@ class CmdIngest(Command):
         if absorbby is not None:
             ch.send("{} is already absorbing from them!", absorbby.display_name())
             return
-        why = _cannot_ingest(g, ch, vict)
+        why = _cannot_ingest(ch, vict)
         if why:
             ch.send(why)
             return
@@ -752,7 +757,7 @@ class CmdIngest(Command):
             add_commas(ki),
             add_commas(stam),
         )
-        _takes_after(g, ch, vict)
+        _takes_after(ch, vict)
         handle_ingest_learn(ch, vict)
         die(vict, None)
 
@@ -869,8 +874,9 @@ def _between(v: obj_vnum | None, low: int, high: int) -> bool:
     return opt_ge(v, obj_vnum(low)) and opt_le(v, obj_vnum(high))
 
 
-def _unforgeable(g: GameWorld, obj: Object) -> str:
+def _unforgeable(obj: Object) -> str:
     """Why obj can't be forged, if it can't"""
+    g = obj.world
     vnum = obj_get_vnum(g, obj)
     if vnum is None:  # a corpse, money or the like: there's no prototype to make the copy from
         return "You can not make a forgery of that!\r\n"
@@ -883,8 +889,9 @@ def _unforgeable(g: GameWorld, obj: Object) -> str:
     return ""
 
 
-def _usable_kit(g: GameWorld, ch: Character, vnum: obj_vnum) -> Object | None:
+def _usable_kit(ch: Character, vnum: obj_vnum) -> Object | None:
     """The first of ch's kits of this number that's neither broken nor fake"""
+    g = ch.world
     return next(
         (
             obj
@@ -913,7 +920,7 @@ class CmdForgery(Command):
         original = self.find_carried(search_target(arg), "You want to make a fake copy of what?\r\n")
         if self.reject(original):
             return
-        kit = _usable_kit(g, ch, obj_vnum(19))
+        kit = _usable_kit(ch, obj_vnum(19))
         if kit is None:
             ch.send("You need a forgery kit.\r\n")
             return
@@ -930,7 +937,7 @@ class CmdForgery(Command):
             )
             ch.wait = PULSE_2SEC
             return
-        why = _unforgeable(g, original)
+        why = _unforgeable(original)
         if why:
             ch.send(why)
             return
@@ -1003,8 +1010,9 @@ def _token_slots(obj: Object) -> str:
     return ""
 
 
-def _appraise_bonuses(g: GameWorld, ch: Character, obj: Object) -> None:
+def _appraise_bonuses(ch: Character, obj: Object) -> None:
     """The bonuses obj gives, as appraise lists them after "Bonuses:" """
+    g = ch.world
     found = False
     for aff in obj.affected:
         if not aff.modifier:
@@ -1085,7 +1093,7 @@ class CmdAppraise(Command):
             None,
             act_target(act_to.room),
         )
-        _appraise_bonuses(g, ch, obj)
+        _appraise_bonuses(ch, obj)
         ch.wait = PULSE_2SEC
 
 
@@ -1134,8 +1142,9 @@ class CmdDisguise(Command):
         ch.lose_stamina(ch.maximum_stamina() // 50, 0)
 
 
-def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
+def _use_supply(ch: Character, item: Object) -> None:
     """use (medical supplies): each of these does its own thing; anything else isn't to be used"""
+    g = ch.world
     match raw_or_none(obj_get_vnum(g, item)):
         case 381:  # stamina injector
             if ch.current_stamina() >= ch.maximum_stamina():
@@ -1266,7 +1275,7 @@ class CmdUse(UseBase):
         if self.ch.race is Race.ANDROID:
             self.ch.send("You are not biological enough to use these, Tincan.\r\n")
             return
-        _use_supply(self.g, self.ch, item)
+        _use_supply(self.ch, item)
 
 
 class CmdSwallow(UseBase):
@@ -1402,8 +1411,9 @@ def _unfixable(obj: Object) -> str:
     return ""
 
 
-def _fix_thing(g: GameWorld, ch: Character, obj: Object, kit: Object) -> None:
+def _fix_thing(ch: Character, obj: Object, kit: Object) -> None:
     """fix (obj), with a repair kit"""
+    g = ch.world
     if ch.skill(Skill.FIX) < axion_dice(g, 0):
         act("You try to repair $p but screw up..", True, ch, obj, None, act_target(act_to.actor))
         act("$n tries to repair $p but screws up..", True, ch, obj, None, act_target(act_to.room))
@@ -1438,8 +1448,9 @@ def _fix_thing(g: GameWorld, ch: Character, obj: Object, kit: Object) -> None:
     ch.wait = PULSE_2SEC
 
 
-def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
+def _fix_self(ch: Character, kit: Object) -> None:
     """fix self, an android's body, with a repair kit"""
+    g = ch.world
     if ch.current_power_level() >= ch.effective_maximum_power_level():
         ch.send("Your body is already in peak condition.\r\n")
         return
@@ -1490,7 +1501,7 @@ class CmdFix(Command):
                 return
         # custom gear takes an orb
         custom = obj is not None and obj_get_vnum(g, obj) in (obj_vnum(20099), obj_vnum(20098))
-        kit = _usable_kit(g, ch, obj_vnum(13593 if custom else 48))
+        kit = _usable_kit(ch, obj_vnum(13593 if custom else 48))
         if kit is None:
             ch.send(
                 "You do not even have a Nano-tech Repair Orb.\r\n"
@@ -1499,6 +1510,6 @@ class CmdFix(Command):
             )
             return
         if self:
-            _fix_self(g, ch, kit)
+            _fix_self(ch, kit)
         else:
-            _fix_thing(g, ch, nn(obj), kit)
+            _fix_thing(ch, nn(obj), kit)

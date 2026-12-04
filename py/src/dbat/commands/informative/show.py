@@ -57,7 +57,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.skills import Skill, Spell, label_of
-from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.spells import roll_resisted
@@ -81,7 +81,7 @@ __all__ = [
 ]
 
 
-def _see_plant(g: GameWorld, obj: Object, ch: Character) -> None:
+def _see_plant(obj: Object, ch: Character) -> None:
     water = obj.value[VAL_WATERLEVEL]
     if water >= 0:
         _sw1 = obj.value[VAL_MATURITY]
@@ -139,7 +139,7 @@ def _see_plant(g: GameWorld, obj: Object, ch: Character) -> None:
 _weapon_disp = ("Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
 
 
-def display_spells(g: GameWorld, ch: Character, obj: Object) -> None:
+def display_spells(ch: Character, obj: Object) -> None:
     ch.send("The spellbook contains the following spells:\r\n")
     ch.send("@c---@wSpell Name@c------------------------------------@w# of pages@c-----@n\r\n")
     for spell in obj.spellbook:
@@ -149,14 +149,15 @@ def display_spells(g: GameWorld, ch: Character, obj: Object) -> None:
             ch.send("@y{:<20}@n					[@R{:>2d}@n]\r\n", label_of(spell.spellname), spell.pages)
 
 
-def display_scroll(g: GameWorld, ch: Character, obj: Object) -> None:
+def display_scroll(ch: Character, obj: Object) -> None:
     ch.send("The scroll contains the following spell:\r\n")
     ch.send("@c---@wSpell Name@c---------------------------------------------------@n\r\n")
     ch.send("@y{:<20}@n\r\n", skill_name(obj.value[VAL_SCROLL_SPELL1]))
     return
 
 
-def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: ObjectDisplay) -> None:
+def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
+    g = obj.world
     if not obj or not ch:
         mud_log("SYSERR: NULL pointer in show_obj_to_char(): obj={} ch={}", as_pointer(obj), as_pointer(ch))
         return
@@ -176,7 +177,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: ObjectDispl
         if obj.type_flag == ItemType.PLANT and (
             has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN2)
         ):
-            _see_plant(g, obj, ch)
+            _see_plant(obj, ch)
             return
         if has_flag(obj, ExtraFlag.BURIED):
             bury = ""
@@ -352,10 +353,10 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: ObjectDispl
                 ch.send("Condition of the food: Insignificant.")
         elif _sw5 == ItemType.SPELLBOOK:
             ch.send("It looks like an arcane tome.\r\n")
-            display_spells(g, ch, obj)
+            display_spells(ch, obj)
         elif _sw5 == ItemType.SCROLL:
             ch.send("It looks like an arcane scroll.\r\n")
-            display_scroll(g, ch, obj)
+            display_scroll(ch, obj)
         elif _sw5 == ItemType.VEHICLE:
             if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
@@ -381,7 +382,7 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: ObjectDispl
         elif _sw5 == ItemType.WINDOW:
             from dbat.commands.informative.look import look_out_window
 
-            look_out_window(g, ch, obj.name)
+            look_out_window(ch, obj.name)
             return
         else:
             if not obj.is_corpse():
@@ -437,13 +438,14 @@ def show_obj_to_char(g: GameWorld, obj: Object, ch: Character, mode: ObjectDispl
                 num = 5
             ch.send("The weapon type of {}@n is '{}'.\r\n", obj.short_description, _weapon_disp[num])
             ch.send("You could wield it {}.\r\n", wield_type(get_size(ch), obj).label)
-        diag_obj_to_char(g, obj, ch)
+        diag_obj_to_char(obj, ch)
         ch.send("It appears to be made of {}, and weighs {}", Material.label_of(obj.value[(7)]), add_commas(obj.weight))
-    if show_obj_modifiers(g, obj, ch) or (mode != ObjectDisplay.ACTION):
+    if show_obj_modifiers(obj, ch) or (mode != ObjectDisplay.ACTION):
         ch.send("\r\n")
 
 
-def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
+def show_obj_modifiers(obj: Object, ch: Character) -> bool:
+    g = obj.world
     found = False
     if has_flag(obj, ExtraFlag.INVISIBLE):
         ch.send(" (invisible)")
@@ -514,7 +516,8 @@ def show_obj_modifiers(g: GameWorld, obj: Object, ch: Character) -> bool:
     return found
 
 
-def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: ObjectDisplay, show: bool) -> None:
+def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: bool) -> None:
+    g = ch.world
     found = False
     # Loop through all objects in the list
     for i in obj_list(g, list_):
@@ -561,7 +564,7 @@ def list_obj_to_char(g: GameWorld, list_: id_list, ch: Character, mode: ObjectDi
                                             or has_flag(ch, PrefFlag.HOLYLIGHT))) or d.type_flag == ItemType.LIGHT:  # fmt: skip
             if num > 1:
                 ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
-            show_obj_to_char(g, d, ch, mode)
+            show_obj_to_char(d, ch, mode)
             found = True
     if not found and show:
         ch.send(" Nothing.\r\n")
@@ -579,7 +582,7 @@ _OBJ_DIAGNOSIS = (
 )
 
 
-def diag_obj_to_char(g: GameWorld, obj: Object, ch: Character) -> None:
+def diag_obj_to_char(obj: Object, ch: Character) -> None:
     objs = obj.short_description_for(ch)
     max_health = obj.value[VAL_ALL_MAXHEALTH]
     percent = 100 * obj.value[VAL_ALL_HEALTH] // max_health if max_health > 0 else 0  # How could MAX_HIT be < 1??
@@ -607,7 +610,7 @@ _CHAR_DIAGNOSIS = (
 )
 
 
-def diag_char_to_char(g: GameWorld, i: Character, ch: Character) -> None:
+def diag_char_to_char(i: Character, ch: Character) -> None:
     percent = int(clampHealth(i.health) * 100.0)
     ar_index = 0
     while _CHAR_DIAGNOSIS[ar_index][0] >= 0:
@@ -617,7 +620,8 @@ def diag_char_to_char(g: GameWorld, i: Character, ch: Character) -> None:
         ar_index += 1
 
 
-def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
+def look_at_char(i: Character, ch: Character) -> None:
+    g = i.world
     j = 0
     found = False
     if not ch.desc:
@@ -627,7 +631,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
     if not has_flag(i, MobFlag.JUSTDESC):
         from dbat.commands.informative.look import bringdesc
 
-        bringdesc(g, ch, i)
+        bringdesc(ch, i)
     ch.send("\r\n")
     if not i.is_npc():
         if i.limb(Limb.RIGHT_ARM) >= 50 and not has_flag(i, PlayerFlag.CRARM):
@@ -747,7 +751,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
         ch.send("\r\n         @D----------------------------------------@n\r\n")
         from dbat.commands.informative.status import trans_check
 
-        trans_check(g, ch, i)
+        trans_check(ch, i)
         ch.send("         @D----------------------------------------@n\r\n")
     ch.send("\r\n")
     if not has_flag(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not i.is_npc()):
@@ -851,7 +855,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
             ch.send(" appears to be a bit older than you, and ")
         elif i.age_years() > ch.age_years():
             ch.send(" appears to be slightly older than you, and ")
-    diag_char_to_char(g, i, ch)
+    diag_char_to_char(i, ch)
     found = any(ch.can_see_object(eq) for eq in i.equipment)
     if found and (not ch.is_npc() and not has_flag(ch, PrefFlag.NOEQSEE)):
         ch.send("\r\n")
@@ -863,25 +867,25 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
             eq = i.equipment[j]
             if eq is not None and ch.can_see_object(eq) and (j != WearSlot.WIELD and j != WearSlot.OFFHAND):
                 ch.send("{}", j.shown)
-                show_obj_to_char(g, eq, ch, ObjectDisplay.SHORT)
+                show_obj_to_char(eq, ch, ObjectDisplay.SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for thing in sheath.inventory:
                         if thing:
                             ch.send("@D  ---- @YSheathed@D ----@c> @n")
-                            show_obj_to_char(g, thing, ch, ObjectDisplay.SHORT)
+                            show_obj_to_char(thing, ch, ObjectDisplay.SHORT)
             elif eq is not None and ch.can_see_object(eq) and (not has_flag(i, PlayerFlag.THANDW)):
                 ch.send("{}", j.shown)
-                show_obj_to_char(g, eq, ch, ObjectDisplay.SHORT)
+                show_obj_to_char(eq, ch, ObjectDisplay.SHORT)
                 if has_flag(eq, ExtraFlag.SHEATH):
                     sheath = eq
                     for item in sheath.inventory:
                         if item:
                             ch.send("@D  ---- @YSheathed@D ----@c> @n")
-                            show_obj_to_char(g, item, ch, ObjectDisplay.SHORT)
+                            show_obj_to_char(item, ch, ObjectDisplay.SHORT)
             elif eq is not None and ch.can_see_object(eq) and (has_flag(i, PlayerFlag.THANDW)):
                 ch.send("@c<@CWielded by B. Hands@c>@n ")
-                show_obj_to_char(g, eq, ch, ObjectDisplay.SHORT)
+                show_obj_to_char(eq, ch, ObjectDisplay.SHORT)
     if ch != i and ((ch.skill(Skill.KEEN_SIGHT) and has_flag(ch, AffFlag.SNEAK)) or ch.admlevel):
         found = False
         act("\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
@@ -892,7 +896,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
                 if ch.can_see_object(tmp_obj) and (
                     has_flag(ch, AdminFlag.SEEINV) or (rand_number(g, 0, 20) < ch.total_level())
                 ):
-                    show_obj_to_char(g, tmp_obj, ch, ObjectDisplay.SHORT)
+                    show_obj_to_char(tmp_obj, ch, ObjectDisplay.SHORT)
                     found = True
             ch.improve_skill(Skill.KEEN_SIGHT, 1)
         elif i.is_npc() and ch.admlevel < AdminLevel.BUILDER:
@@ -908,7 +912,7 @@ def look_at_char(g: GameWorld, i: Character, ch: Character) -> None:
             ch.improve_skill(Skill.KEEN_SIGHT, 1)
 
 
-def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
+def _list_one_char(i: Character, ch: Character) -> None:
     chair = None
     count = False
     positions = (
@@ -1412,7 +1416,8 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
             act(rdis, False, i, None, ch, act_target(act_to.vict))
 
 
-def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
+def list_char_to_char(list_: id_list, ch: Character) -> None:
+    g = ch.world
     hidden: list[Character] = []
     for i in char_list(g, list_):
         if has_flag(i, AffFlag.HIDE) and roll_resisted(i, Skill.HIDE, ch, Skill.SPOT):
@@ -1458,7 +1463,7 @@ def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
             ch.send("@w")
             if num > 1:
                 ch.send("@D(@Rx@Y{:>2d}@D)@n ", num)
-            _list_one_char(g, i, ch)
+            _list_one_char(i, ch)
             ch.send("@n")
         elif room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and has_flag(i, AffFlag.INFRAVISION):
             ch.send("@wYou see a pair of glowing red eyes looking your way.@n\r\n")

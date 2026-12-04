@@ -54,7 +54,7 @@ from dbat.olc.genzon import find_zone_by_thing
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import GameWorld, affected_type, obj_vnum, room_vnum
+from dbat.structs import affected_type, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import (
@@ -679,8 +679,9 @@ _IMPLANTS = (
 )
 
 
-def _sound_kit(g: GameWorld, ch: Character, vnum: int) -> Object | None:
+def _sound_kit(ch: Character, vnum: int) -> Object | None:
     """The first of ch's things of this number that's neither broken nor fake"""
+    g = ch.world
     return next(
         (
             obj
@@ -698,7 +699,7 @@ class CmdImplant(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -713,7 +714,7 @@ class CmdImplant(Command):
             if self.reject(found):
                 return
             vict = found
-        limb = _sound_kit(g, ch, 66)
+        limb = _sound_kit(ch, 66)
         if limb is None:
             ch.send("You do not have a cybernetic limb to implant.\r\n")
             return
@@ -1002,15 +1003,16 @@ _ABSORB_AVOIDED = act_msgs(
 )
 
 
-def _fight_each_other(g: GameWorld, ch: Character, vict: Character) -> None:
+def _fight_each_other(ch: Character, vict: Character) -> None:
     if not ch.fighting:
         set_fighting(ch, vict)
     if not vict.fighting:
         set_fighting(vict, ch)
 
 
-def _android_absorb(g: GameWorld, ch: Character, vict: Character) -> None:
+def _android_absorb(ch: Character, vict: Character) -> None:
     """An android grabbing on to drain vict"""
+    g = ch.world
     if not ch.is_npc() and not has_flag(ch, PlayerFlag.ABSORB):
         ch.send("You are not an absorbtion model.\r\n")
         return
@@ -1035,7 +1037,7 @@ def _android_absorb(g: GameWorld, ch: Character, vict: Character) -> None:
         act_triple(_ABSORB_AVOIDED, ch, None, vict)
         ch.improve_skill(Skill.ABSORB, 1)
         if vict.is_npc() and vict.is_humanoid() and rand_number(g, 1, 3) == 3:
-            _fight_each_other(g, ch, vict)
+            _fight_each_other(ch, vict)
     else:
         act_triple(
             act_msgs(
@@ -1054,8 +1056,9 @@ def _android_absorb(g: GameWorld, ch: Character, vict: Character) -> None:
     ch.wait = PULSE_3SEC
 
 
-def _bio_swallow(g: GameWorld, ch: Character, vict: Character) -> None:
+def _bio_swallow(ch: Character, vict: Character) -> None:
     """A bio-android swallowing vict whole with its tail"""
+    g = ch.world
     absorbby = vict.absorbby
     if absorbby is not None:
         ch.send("{} is already absorbing from them!", absorbby.display_name())
@@ -1072,7 +1075,7 @@ def _bio_swallow(g: GameWorld, ch: Character, vict: Character) -> None:
     if ch.skill(Skill.ABSORB) < axion_dice(g, 0):
         act_triple(_ABSORB_AVOIDED, ch, None, vict)
         ch.improve_skill(Skill.ABSORB, 1)
-        _fight_each_other(g, ch, vict)
+        _fight_each_other(ch, vict)
         ch.wait = PULSE_3SEC
         return
     act_triple(
@@ -1112,8 +1115,9 @@ def _bio_swallow(g: GameWorld, ch: Character, vict: Character) -> None:
     die(vict, None)
 
 
-def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
+def _bio_extract(ch: Character, vict: Character) -> None:
     """A bio-android draining a mob's bio extract, leaving a husk"""
+    g = ch.world
     failthresh = rand_number(g, 1, 125)
     if vict.total_level() > 99:
         failthresh += (vict.total_level() - 95) * 2
@@ -1138,7 +1142,7 @@ def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
     if ch.skill(Skill.ABSORB) < failthresh:
         act_triple(_ABSORB_AVOIDED, ch, None, vict)
         ch.improve_skill(Skill.ABSORB, 0)
-        _fight_each_other(g, ch, vict)
+        _fight_each_other(ch, vict)
         ch.wait = PULSE_4SEC
         return
     act_triple(
@@ -1240,11 +1244,11 @@ class CmdAbsorb(Command):
             ch.send("You can't absorb them, they have a barrier!\r\n")
             return
         if android:
-            _android_absorb(g, ch, vict)
+            _android_absorb(ch, vict)
         elif arg == "swallow":
-            _bio_swallow(g, ch, vict)
+            _bio_swallow(ch, vict)
         elif arg == "extract":
-            _bio_extract(g, ch, vict)
+            _bio_extract(ch, vict)
         else:
             ch.send("Syntax: absorb (extract | swallow) (target)\r\n")
 
@@ -1274,7 +1278,7 @@ _REGROWN = (
 )
 
 
-def _regrow_limbs(g: GameWorld, ch: Character) -> None:
+def _regrow_limbs(ch: Character) -> None:
     for limb, name, regrown_first, mended_first in _REGROWN:
         condition = ch.limb(limb)
         regrown, mended = condition <= 0, 0 < condition < 50
@@ -1298,7 +1302,7 @@ class CmdRegenerate(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         skill = ch.skill_for_attempt(Skill.REGENERATE)
@@ -1387,7 +1391,7 @@ class CmdRegenerate(Command):
             ch.remove_empty_affects_setting(AffFlag.BURNED)
         if ch.is_npc():
             return
-        _regrow_limbs(g, ch)
+        _regrow_limbs(ch)
         if not has_flag(ch, PlayerFlag.TAIL) and ch.race is Race.BIO:
             set_flag(ch, PlayerFlag.TAIL, True)
             act("You regrow your tail!", True, ch, None, None, act_target(act_to.actor))
@@ -1643,7 +1647,7 @@ class CmdSolarflare(Command):
 _HEALING = ((100, 20, 5), (90, 16, 10), (75, 14, 12), (50, 12, 15), (25, 10, 20), (-(2**31), 6, 20))
 
 
-def _mend(g: GameWorld, ch: Character, vict: Character, heal: int) -> None:
+def _mend(ch: Character, vict: Character, heal: int) -> None:
     """A healing's mending beyond powerlevel, by ch of vict"""
     self = vict is ch
     # nail's students restore stamina too
@@ -1783,7 +1787,7 @@ class CmdHeal(Command):
             )
         ch.lose_ki(cost, 0)
         vict.gain_health(heal, True)
-        _mend(g, ch, vict, heal)
+        _mend(ch, vict, heal)
         ch.improve_skill(Skill.HEAL, 0)
         # a namekian of nail's teaching learns a little from healing a companion who needed it
         if (not self and (vict.master is ch or ch.master is vict or ch.master is vict.master)
@@ -1919,8 +1923,9 @@ _SELF_TRANSMISSION = (
 )
 
 
-def _unreachable(g: GameWorld, ch: Character, tar: Character) -> str:
+def _unreachable(ch: Character, tar: Character) -> str:
     """Why ch can't reach tar, if they can't"""
+    g = ch.world
     if tar is ch:
         return _SELF_TRANSMISSION
     if ch.grappling and ch.grappling is tar:
@@ -1940,8 +1945,9 @@ def _unreachable(g: GameWorld, ch: Character, tar: Character) -> str:
     return ""
 
 
-def _cannot_transmit(g: GameWorld, ch: Character) -> str:
+def _cannot_transmit(ch: Character) -> str:
     """Why ch can't use instant transmission at all just now, if they can't"""
+    g = ch.world
     room = ch.in_room
     if not ch.skill(Skill.SENSE) and not has_flag(ch, PlayerFlag.SENSEM):
         return "You can't sense them to go to there!\r\n"
@@ -1975,7 +1981,7 @@ class CmdInstant(Command):
             ch.send("You stop watching the arena action.\r\n")
         if not ch.knows_skill(Skill.INSTANT_TRANSMISSION):
             return
-        why = _cannot_transmit(g, ch)
+        why = _cannot_transmit(ch)
         if why:
             ch.send(why)
             return
@@ -2043,10 +2049,10 @@ class CmdInstant(Command):
                 None,
                 act_target(act_to.notvict),
             )
-            handle_teleport(g, ch, None, location)
+            handle_teleport(ch, None, location)
             ch.improve_skill(Skill.INSTANT_TRANSMISSION, 2)
             return
-        why = _unreachable(g, ch, tar)
+        why = _unreachable(ch, tar)
         if why:
             ch.send(why)
             return
@@ -2063,7 +2069,7 @@ class CmdInstant(Command):
             tar,
         )
         set_flag(ch, PlayerFlag.TRANSMISSION, True)
-        handle_teleport(g, ch, tar, room_vnum(0))
+        handle_teleport(ch, tar, room_vnum(0))
         ch.improve_skill(Skill.INSTANT_TRANSMISSION, 2)
 
 
@@ -2183,8 +2189,9 @@ _MEDICAL_PRODUCTS = (
 )  # fmt: skip
 
 
-def _construct_aid(g: GameWorld, ch: Character, p: _medical_product, kit: Object) -> None:
+def _construct_aid(ch: Character, p: _medical_product, kit: Object) -> None:
     """aid (product): one made with a construction kit, which is used up either way"""
+    g = ch.world
     if ch.skill(Skill.FIRST_AID) < p.skill:
         ch.send("You need at least a skill level of {:d} in First Aid.\r\n", p.skill)
         return
@@ -2210,10 +2217,11 @@ def _construct_aid(g: GameWorld, ch: Character, p: _medical_product, kit: Object
     ch.wait = PULSE_3SEC
 
 
-def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None:
+def _bandage(ch: Character, target: str, bandages: Object) -> None:
     """aid (anything else) (target): bandaging their wounds"""
-    vict = find_char(g, ch, search_target(target), FindFlag.CHAR_ROOM, "Apply first aid to who?\r\n")
-    if reject(vict, g, ch):
+    g = ch.world
+    vict = find_char(ch, search_target(target), FindFlag.CHAR_ROOM, "Apply first aid to who?\r\n")
+    if reject(vict, ch):
         return
     if vict.is_npc():
         ch.send("What ever for?\r\n")
@@ -2289,7 +2297,7 @@ class CmdAid(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -2303,7 +2311,7 @@ class CmdAid(Command):
         # a product made with a construction kit (380), or else bandages (47)
         product = next((p for p in _MEDICAL_PRODUCTS if str_eq_nocase(arg, p.word)), None)
         constructing = product is not None
-        supplies = _sound_kit(g, ch, 380 if constructing else 47)
+        supplies = _sound_kit(ch, 380 if constructing else 47)
         if supplies is None:
             ch.send(
                 "You need a TCX-Medical Equipment Construction Kit.\r\n"
@@ -2312,9 +2320,9 @@ class CmdAid(Command):
             )
             return
         if product is not None:
-            _construct_aid(g, ch, product, supplies)
+            _construct_aid(ch, product, supplies)
         else:
-            _bandage(g, ch, arg2, supplies)
+            _bandage(ch, arg2, supplies)
 
 
 class CmdAura(Command):

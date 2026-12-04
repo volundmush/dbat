@@ -140,8 +140,9 @@ _SEXED_INSULTS = (
 )
 
 
-def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
+def do_insult(ch: Character, argument: str) -> None:
     """No command calls this any more: insult is out of the command table."""
+    g = ch.world
     from dbat.consts import FindFlag, act_to
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target
@@ -166,7 +167,8 @@ def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
     act("$n insults $N.", True, ch, None, victim, act_target(act_to.notvict))
 
 
-def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
+def do_gmote(ch: Character, argument: str) -> None:
+    g = ch.world
     from dbat.consts import FindFlag, RoomFlag, act_to
     from dbat.net.messages import act, act_target
     from dbat.systems.search import get_char_vis, search_target

@@ -43,7 +43,6 @@ from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -252,8 +251,9 @@ class CmdTable(Command):
         ch.send("{}", card.action_description)
 
 
-def _at_duel_table(g: GameWorld, ch: Character) -> bool:
+def _at_duel_table(ch: Character) -> bool:
     """Whether ch sits at one of the official duel tables."""
+    g = ch.world
     sits = ch.sits
     if sits is None:
         ch.send("You are not sitting at a duel table.\r\n")
@@ -264,8 +264,8 @@ def _at_duel_table(g: GameWorld, ch: Character) -> bool:
     return True
 
 
-def _card_case(g: GameWorld, ch: Character) -> Object | Rejected:
-    return find_carried(g, ch, search_target("case"), "You don't have a case.\r\n")
+def _card_case(ch: Character) -> Object | Rejected:
+    return find_carried(ch, search_target("case"), "You don't have a case.\r\n")
 
 
 def _is_card(obj: Object) -> bool:
@@ -277,10 +277,10 @@ class CmdDraw(Command):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
-        if not _at_duel_table(g, ch):
+        ch = self.ch
+        if not _at_duel_table(ch):
             return
-        box = _card_case(g, ch)
+        box = _card_case(ch)
         if self.reject(box):
             return
 
@@ -300,9 +300,9 @@ class CmdShuffle(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if not _at_duel_table(g, ch):
+        if not _at_duel_table(ch):
             return
-        box = _card_case(g, ch)
+        box = _card_case(ch)
         if self.reject(box):
             return
 
@@ -478,7 +478,8 @@ class CmdPlay(Command):
         table.inventory.add(card)
 
 
-def _nickname_ship(g: GameWorld, ch: Character, nick: str) -> None:
+def _nickname_ship(ch: Character, nick: str) -> None:
+    g = ch.world
     ship = next(
         (
             o
@@ -512,7 +513,7 @@ class CmdNickname(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -530,7 +531,7 @@ class CmdNickname(Command):
             ch.send("You can't nickname items with any name longer than 20 characters.\r\n")
             return
         if ship:
-            _nickname_ship(g, ch, arg2)
+            _nickname_ship(ch, arg2)
             return
 
         assert not isinstance(item, Rejected)
@@ -561,7 +562,7 @@ class CmdShow(Command):
     names = ("show",)
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -577,7 +578,7 @@ class CmdShow(Command):
         from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
 
         act_triple(_SHOWOFF, ch, obj, vict)
-        show_obj_to_char(g, obj, vict, ObjectDisplay.ACTION)
+        show_obj_to_char(obj, vict, ObjectDisplay.ACTION)
 
 
 def introCreate(ch: Character) -> None:

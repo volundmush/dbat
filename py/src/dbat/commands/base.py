@@ -151,23 +151,23 @@ class Command:
     # What the arguments name, or a Rejected to pass to reject(): dbat.commands.cmdargs, for self.ch
 
     def find_carried(self, word: search_target, why: str) -> Object | Rejected:
-        return cmdargs.find_carried(self.g, self.ch, word, why)
+        return cmdargs.find_carried(self.ch, word, why)
 
     def find_in_room(self, word: search_target, why: str) -> Object | Rejected:
-        return cmdargs.find_in_room(self.g, self.ch, word, why)
+        return cmdargs.find_in_room(self.ch, word, why)
 
     def find_inside(self, word: search_target, container: Object, why: str) -> Object | Rejected:
-        return cmdargs.find_inside(self.g, self.ch, word, container, why)
+        return cmdargs.find_inside(self.ch, word, container, why)
 
     def find_char(self, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
-        return cmdargs.find_char(self.g, self.ch, word, where, why)
+        return cmdargs.find_char(self.ch, word, where, why)
 
     def find_player(self, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
-        return cmdargs.find_player(self.g, self.ch, word, where, why)
+        return cmdargs.find_player(self.ch, word, where, why)
 
     def reject(self, p: object) -> TypeIs[Rejected]:
         """Whether p is a Rejected, having sent its message."""
-        return cmdargs.reject(p, self.g, self.ch)
+        return cmdargs.reject(p, self.ch)
 
     def execute(self) -> None:
         raise NotImplementedError(f"{type(self).__qualname__} has no execute()")

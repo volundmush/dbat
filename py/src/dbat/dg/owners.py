@@ -100,7 +100,7 @@ class CharacterOwner(_HasScripts):
         (Objects and rooms have the same method, for the script commands they run.)"""
         from dbat.commands.interpreter import command_interpreter
 
-        command_interpreter(self.world, self, line)
+        command_interpreter(self, line)
 
     def find_for_script(self: Character, name: str) -> Character | Object | Room | None:
         """What a script of this mob finds by name: worn, carried, in the room, then anywhere."""

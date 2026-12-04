@@ -158,7 +158,7 @@ def do_attach(g: GameWorld, ch: Character, argument: str) -> None:
         if "." in targ_name:
             rnum = ch.in_room
         elif is_digit(targ_name[0]):
-            rnum = find_target_room(g, ch, targ_name)
+            rnum = find_target_room(ch, targ_name)
         else:
             rnum = None
         if rnum is None:

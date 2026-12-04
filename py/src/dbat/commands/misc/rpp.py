@@ -30,7 +30,7 @@ from dbat.entities.objects import read_object
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
 from dbat.skills import Skill
-from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.races import get_size
 from dbat.systems.search import search_target
 from dbat.util.args import take_arg
@@ -106,14 +106,15 @@ _RPP_STORE = (
 )
 
 
-def _receipt(g: GameWorld, ch: Character, item: _rpp_item) -> None:
+def _receipt(ch: Character, item: _rpp_item) -> None:
     if item.bank_wording:
         ch.send("@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
     else:
         ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", item.cost)
 
 
-def _hand_over(g: GameWorld, ch: Character, vnum: obj_vnum, heavy: int) -> None:
+def _hand_over(ch: Character, vnum: obj_vnum, heavy: int) -> None:
+    g = ch.world
     obj = nn(read_object(g, vnum))
     if heavy:
         obj.weight = heavy
@@ -153,7 +154,8 @@ class CmdPreference(Command):
             ch.set_skill_base(Skill.THROW, 100)
 
 
-def rpp_feature(g: GameWorld, ch: Character, arg: str) -> None:
+def rpp_feature(ch: Character, arg: str) -> None:
+    g = ch.world
     cost = 2
 
     if not arg:
@@ -296,7 +298,7 @@ class CmdArena(Command):
                 ch.send("You are not even watching anyone in the arena.\r\n")
                 return
             if arena_watch(g, ch) is not None:
-                look_at_room(g, arena_watch(g, ch), ch, 0)
+                look_at_room(arena_watch(g, ch), ch, 0)
             return
 
         if str_eq_nocase(arg, "scan"):
@@ -345,7 +347,7 @@ class CmdArena(Command):
         ch.arenawatch = num
 
 
-def disp_rpp_store(g: GameWorld, ch: Character) -> None:
+def disp_rpp_store(ch: Character) -> None:
     """This handles displaying the rpp item store to a player."""
     ch.send("@m                        RPP Item Store@n\n")
     ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\n")
@@ -363,8 +365,9 @@ def disp_rpp_store(g: GameWorld, ch: Character) -> None:
     ch.send("@wSyntax: rpp 12 (choice number)@n\r\n")
 
 
-def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
+def handle_rpp_store(ch: Character, choice: int) -> None:
     """This handles buying an item from the rpp item store."""
+    g = ch.world
     if choice < 1 or choice > len(_RPP_STORE):
         ch.send("That is not a selection option!\r\n")
         return
@@ -387,14 +390,14 @@ def handle_rpp_store(g: GameWorld, ch: Character, choice: int) -> None:
         return
 
     for v in range(item.first, item.last + 1):
-        _hand_over(g, ch, obj_vnum(v), item.heavy)
+        _hand_over(ch, obj_vnum(v), item.heavy)
         if item.doubled is not None and v >= item.doubled:
-            _hand_over(g, ch, obj_vnum(v), item.heavy)
+            _hand_over(ch, obj_vnum(v), item.heavy)
     ch.rp = ch.rp - item.cost
     d = ch.desc
     assert d is not None
     d.acct.rpp = ch.rp
     save_account(d)
     save_char(g, ch)
-    _receipt(g, ch, item)
+    _receipt(ch, item)
     send_to_imm(g, str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))

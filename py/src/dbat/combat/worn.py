@@ -43,7 +43,7 @@ def damage_worn(vict: Character, spot: HitSpot) -> None:
         worn.value[VAL_ALL_HEALTH] = 0
         set_flag(worn, ExtraFlag.BROKEN, True)
         _tell(vict, worn, "completely breaks")
-        perform_remove(g, vict, slot)
+        perform_remove(vict, slot)
         if not vict.is_npc():
             save_char(g, vict)
         return

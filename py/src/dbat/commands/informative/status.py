@@ -47,7 +47,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int, str_eq_nocase, until_nul
 
 if TYPE_CHECKING:
-    from dbat.structs import GameWorld
+    pass
 
 __all__ = [
     "CmdConsider",
@@ -185,7 +185,7 @@ def perf_skill(skill: Skill) -> bool:
     return skill in _PERFECTABLE
 
 
-def _perfection_types(g: GameWorld, ch: Character) -> None:
+def _perfection_types(ch: Character) -> None:
     ch.send("@WType @G1@D: @wOver Charged@n\r\n")
     ch.send("@WType @G2@D: @wAccurate@n\r\n")
     ch.send("@WType @G3@D: @wEfficient@n\r\n")
@@ -203,7 +203,7 @@ class CmdPerfect(Command):
     names = (Name("perfect", "perfec"),)
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -211,7 +211,7 @@ class CmdPerfect(Command):
             ch.send("I don't think so.\r\n")
             return
         if not arg or not arg2:
-            _perfection_types(g, ch)
+            _perfection_types(ch)
             ch.send("Syntax: perfect (skillname) (type 1/2/or 3)\r\n")
             return
         if len(arg) < 4:
@@ -240,7 +240,7 @@ class CmdPerfect(Command):
             return
         type_ = parse_int(arg2)
         if type_ < 1 or type_ > 3:
-            _perfection_types(g, ch)
+            _perfection_types(ch)
             ch.send("@RType must be a number between 1 and 3.@n\r\n")
             return
         ch.send("You perfect the skill {} {}\r\n", skill.label, _PERFECTIONS[type_ - 1])
@@ -561,7 +561,7 @@ def _current_form(ch: Character, vict: Character) -> str:
     )
 
 
-def trans_check(g: GameWorld, ch: Character, vict: Character) -> None:
+def trans_check(ch: Character, vict: Character) -> None:
     ch.send("         @cCurrent Transformation@D: {}@n\r\n", _current_form(ch, vict))
 
 
@@ -575,7 +575,7 @@ _LIMBS: tuple[tuple[str, Limb, PlayerFlag, PlayerFlag], ...] = (
 )
 
 
-def _appendages_status(g: GameWorld, ch: Character) -> None:
+def _appendages_status(ch: Character) -> None:
     if has_flag(ch, PlayerFlag.HEAD):
         ch.send("            @D[@cHead        @D: @GHave.          @D]@n\r\n")
     else:
@@ -609,7 +609,7 @@ def _appendages_status(g: GameWorld, ch: Character) -> None:
 type _rung = tuple[int, str]
 
 
-def _climb(g: GameWorld, ch: Character, value: int, rungs: Sequence[_rung], otherwise: str) -> None:
+def _climb(ch: Character, value: int, rungs: Sequence[_rung], otherwise: str) -> None:
     says = next((s for least, s in rungs if value >= least), otherwise)
     if says:
         ch.send("{}", says)
@@ -663,7 +663,7 @@ class _flag_kind(Enum):
 type _flag_line = tuple[_flag_kind, PlayerFlag | PrefFlag | AffFlag | Spell, str]
 
 
-def _has_flag(g: GameWorld, ch: Character, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
+def _has_flag(ch: Character, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
     match kind:
         case _flag_kind.plr:
             assert isinstance(flag, PlayerFlag)
@@ -682,9 +682,9 @@ def _has_flag(g: GameWorld, ch: Character, kind: _flag_kind, flag: PlayerFlag | 
             return ch.is_affected_by(flag)
 
 
-def _say_flags(g: GameWorld, ch: Character, lines: Sequence[_flag_line]) -> None:
+def _say_flags(ch: Character, lines: Sequence[_flag_line]) -> None:
     for kind, flag, says in lines:
-        if _has_flag(g, ch, kind, flag):
+        if _has_flag(ch, kind, flag):
             ch.send("{}", says)
 
 
@@ -720,9 +720,10 @@ _FORGET_LEVELS = name_table(
 )
 
 
-def _info_status(g: GameWorld, ch: Character) -> None:
+def _info_status(ch: Character) -> None:
+    g = ch.world
     ch.send("         @D--------------------@D[@GInfo@D]---------------------@n\r\n")
-    trans_check(g, ch, ch)
+    trans_check(ch, ch)
     ch.send("         You have died {:d} times.\r\n", ch.dcount)
     if has_flag(ch, PlayerFlag.NOSHOUT):
         ch.send("         You have been @rmuted@n on public channels.\r\n")
@@ -861,7 +862,7 @@ _AFFECT_LINES: tuple[tuple[str, str], ...] = (
 )
 
 
-def _affects_status(g: GameWorld, ch: Character) -> None:
+def _affects_status(ch: Character) -> None:
     """Each effect is told once for a run of affects of its skill."""
     lasttype: Ability | None = None
     for aff in ch.affected:
@@ -872,7 +873,7 @@ def _affects_status(g: GameWorld, ch: Character) -> None:
             ch.send("{} ({:>2d} Mud Hours)\r\n", says, aff.duration + 1)
 
 
-def _sleep_status(g: GameWorld, ch: Character) -> None:
+def _sleep_status(ch: Character) -> None:
     sleep = ch.sleeptime
 
     if ch.has_bonus(BonusTrait.INSOMNIAC):
@@ -903,7 +904,7 @@ _POSITIONS = {
 }
 
 
-def _position_status(g: GameWorld, ch: Character) -> None:
+def _position_status(ch: Character) -> None:
     pos = ch.position
     if pos == Position.FIGHTING:
         fighting = ch.fighting
@@ -912,10 +913,10 @@ def _position_status(g: GameWorld, ch: Character) -> None:
         ch.send(_POSITIONS.get(pos, "You are floating.\r\n"))
 
 
-def _condition_status(g: GameWorld, ch: Character) -> None:
+def _condition_status(ch: Character) -> None:
     ch.send("\r\n@D<@b-------------------------@D[@BCondition@D]@b--------------------------@D>@n\r\n")
-    _sleep_status(g, ch)
-    _climb(g, ch, ch.relax_count, _RELAX_RUNGS, "")
+    _sleep_status(ch)
+    _climb(ch, ch.relax_count, _RELAX_RUNGS, "")
 
     if ch.mimic is not None:
         ch.send(
@@ -935,17 +936,17 @@ def _condition_status(g: GameWorld, ch: Character) -> None:
         ch.send("You have used kyodaika.\r\n")
     if has_flag(ch, PrefFlag.NOPARRY):
         ch.send("You have decided not to parry attacks.\r\n")
-    _position_status(g, ch)
+    _position_status(ch)
     if ch.has_group():
         ch.send("@GGroup Victories@D: @w{}@n\r\n", add_commas(ch.combatexpertise))
 
-    _say_flags(g, ch, _STEALTH_LINES)
+    _say_flags(ch, _STEALTH_LINES)
     if ch.song is not None:
         ch.send("You are playing @y'@Y{}@y'@n.\r\n", ch.song.label)
-    _say_flags(g, ch, _READY_LINES)
-    _climb(g, ch, ch.condition(Condition.DRUNK), _DRUNK_RUNGS, "")
-    _affects_status(g, ch)
-    _say_flags(g, ch, _AFFLICTION_LINES)
+    _say_flags(ch, _READY_LINES)
+    _climb(ch, ch.condition(Condition.DRUNK), _DRUNK_RUNGS, "")
+    _affects_status(ch)
+    _say_flags(ch, _AFFLICTION_LINES)
 
     if ch.regen > 0:
         ch.send("Something is augmenting your regen rate by +{:d}%!\r\n", ch.regen)
@@ -1018,7 +1019,7 @@ _TRAITS = (
 _FIRST_NEGATIVE = 26
 
 
-def _bonus_status(g: GameWorld, ch: Character) -> None:
+def _bonus_status(ch: Character) -> None:
     if ch.is_npc():
         return
 
@@ -1039,12 +1040,12 @@ class CmdStatus(Command):
     names = (Name("status", "statu"),)
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if arg:
             if str_eq_nocase(arg, "traits"):
-                _bonus_status(g, ch)
+                _bonus_status(ch)
             else:
                 ch.send(
                     "The only argument status takes is 'traits'. If you just want your status do not use an argument.\r\n"
@@ -1055,15 +1056,15 @@ class CmdStatus(Command):
 
         ch.send("@D<@b------------------------@D[@YYour Status@D]@b-------------------------@D>@n\r\n\r\n")
         ch.send("            @D---------------@CAppearance@D---------------\n")
-        bringdesc(g, ch, ch)
+        bringdesc(ch, ch)
         ch.send("            @D---------------@RAppendages@D---------------\n")
-        _appendages_status(g, ch)
+        _appendages_status(ch)
 
         ch.send("         @D-----------------@YHunger@D/@yThirst@D-----------------@n\r\n")
-        _climb(g, ch, ch.condition(Condition.HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
-        _climb(g, ch, ch.condition(Condition.THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
-        _info_status(g, ch)
-        _condition_status(g, ch)
+        _climb(ch, ch.condition(Condition.HUNGER), _HUNGER_RUNGS, "         You need not eat.\r\n")
+        _climb(ch, ch.condition(Condition.THIRST), _THIRST_RUNGS, "         You need not drink.\r\n")
+        _info_status(ch)
+        _condition_status(ch)
         ch.send("@D<@b--------------------------------------------------------------@D>@n\r\n")
         ch.send("To view your bonus/negative traits enter: status traits\r\n")
 
@@ -1073,7 +1074,7 @@ class CmdInventory(Command):
     priority = 100  # ties with inside, by name: "i" picks inventory, "in" inside
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         ch.send("@w              @YInventory\r\n@D-------------------------------------@w\r\n")
         if not ch.is_npc() and has_flag(ch, PlayerFlag.STOLEN):
             set_flag(ch, PlayerFlag.STOLEN, False)
@@ -1081,7 +1082,7 @@ class CmdInventory(Command):
             ch.send("@R    You notice that you have been robbed sometime recently!\n")
             ch.send("@r   --------------------------------------------------@n\n")
             return
-        list_obj_to_char(g, ch.carrying, ch, ObjectDisplay.SHORT, True)
+        list_obj_to_char(ch.carrying, ch, ObjectDisplay.SHORT, True)
         ch.send("\n")
 
 
@@ -1090,7 +1091,7 @@ class CmdEquipment(Command):
     min_position = Position.SLEEPING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         ch.send("        @YEquipment Being Worn\r\n@D-------------------------------------@w\r\n")
         for i in WearSlot:
             if i is WearSlot.LIGHT:
@@ -1108,16 +1109,16 @@ class CmdEquipment(Command):
                 continue
             if wielded and has_flag(ch, PlayerFlag.THANDW):
                 ch.send("@c<@CWielded by B. Hands@c>@n ")
-                show_obj_to_char(g, obj, ch, ObjectDisplay.SHORT)
+                show_obj_to_char(obj, ch, ObjectDisplay.SHORT)
                 continue
             ch.send("{}", i.shown)
-            show_obj_to_char(g, obj, ch, ObjectDisplay.SHORT)
+            show_obj_to_char(obj, ch, ObjectDisplay.SHORT)
             if not has_flag(obj, ExtraFlag.SHEATH):
                 continue
             for thing in obj.inventory:
                 # quirk: the arrow is coloured on a sheath worn, not on one wielded
                 ch.send("@D  ---- @YSheathed@D ----> @n" if wielded else "@D  ---- @YSheathed@D ----@c> @n")
-                show_obj_to_char(g, thing, ch, ObjectDisplay.SHORT)
+                show_obj_to_char(thing, ch, ObjectDisplay.SHORT)
 
 
 class CmdLevels(Command):
@@ -1197,4 +1198,4 @@ class CmdDiagnose(Command):
             ch.send("Diagnose who?\r\n")
             return
         ch.send("{}", _pronoun(vict))
-        diag_char_to_char(g, vict, ch)
+        diag_char_to_char(vict, ch)
