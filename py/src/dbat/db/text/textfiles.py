@@ -123,7 +123,8 @@ def _reload_help(g: GameWorld) -> None:
     index_boot(g, BootMode.HLP)
 
 
-def do_reboot(g: GameWorld, ch: Character, argument: str) -> None:
+def do_reboot(ch: Character, argument: str) -> None:
+    g = ch.world
     arg, _ = take_arg(argument)
 
     if str_eq_nocase(arg, "all") or arg[:1] == "*":

@@ -3666,7 +3666,7 @@ class CmdRemove(Command):
         if board is not None and is_digit(arg[0]):
             msg = parse_int(arg)
             if msg:
-                remove_board_msg(g, board_vnum_of(g, board), ch, msg)
+                remove_board_msg(board_vnum_of(board), ch, msg)
                 return
 
         dotmode, arg = find_all_dots(arg)

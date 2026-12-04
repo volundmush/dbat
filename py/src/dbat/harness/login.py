@@ -153,7 +153,7 @@ class _journey_run:
         typed = (line + "\r\n").encode("utf-8", "surrogateescape")
         d = self.c.d
         assert d is not None
-        is_open = th.th_send(self.g, d, self.c.peer, typed)
+        is_open = th.th_send(d, self.c.peer, typed)
         self.print(f"> {line}\n" + (self.received() if is_open else "(closed)\n"))
         if is_open and self.still_connected():
             self.print(f"\n[state {d.connected.id:d}]\n")
@@ -199,7 +199,7 @@ class _journey_run:
         """Sends bytes exactly as they are, shown as label."""
         d = self.c.d
         assert d is not None
-        is_open = th.th_send(self.g, d, self.c.peer, data)
+        is_open = th.th_send(d, self.c.peer, data)
         got = self.received() if is_open else "(closed)\n"
         self.print(f"> {label}\n" + (self.summary(got) if summarized and is_open else got))
         if is_open and self.still_connected():

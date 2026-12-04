@@ -210,9 +210,10 @@ def read_object_records(
         loaded(temp, locate)
 
 
-def write_object_record(g: GameWorld, out: text_writer, obj: Object, locate: int) -> None:
+def write_object_record(out: text_writer, obj: Object, locate: int) -> None:
     """Writes obj's record, where it is being kept at locate: a wear position + 1, 0 for carried or in the room, or
     -n for n containers deep."""
+    g = obj.world
     flags = [flag_letters(obj.extra_flags.word(i)) for i in range(4)]
     out.print("#{:d}\n{:d}", raw_or_none(obj_get_vnum(g, obj)), locate)
     for i in range(8):

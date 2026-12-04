@@ -12,7 +12,7 @@ class CmdHouse(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        do_house(self.g, self.ch, self.args)
+        do_house(self.ch, self.args)
 
 
 class CmdHcontrol(Command):
@@ -20,4 +20,4 @@ class CmdHcontrol(Command):
     min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
-        do_hcontrol(self.g, self.ch, self.args)
+        do_hcontrol(self.ch, self.args)

@@ -118,17 +118,17 @@ def roundtrip(g: GameWorld) -> None:
         pc = Character(g)
         clear_char(pc)
         pc.player_specials = player_special_data()
-        pos = load_char(g, g.player_table[i].name, pc)
+        pos = load_char(g.player_table[i].name, pc)
         if pos < 0:
             continue
         pc.pfilepos = pos  # save_char() skips characters without a player-file position
-        save_char(g, pc)
+        save_char(pc)
         read_saved_vars(pc)
-        save_char_vars(g, pc)
-        read_aliases(g, pc)
-        write_aliases(g, pc)
-        if Crash_load(g, pc) >= 0:  # and what they carry, in a file of its own
-            Crash_crashsave(g, pc)
+        save_char_vars(pc)
+        read_aliases(pc)
+        write_aliases(pc)
+        if Crash_load(pc) >= 0:  # and what they carry, in a file of its own
+            Crash_crashsave(pc)
     for _, _, names in os.walk("user"):  # every account, by its file's name
         for name in names:
             if name.endswith(".usr"):
@@ -142,7 +142,7 @@ def roundtrip(g: GameWorld) -> None:
         save_shops(g, z)
         save_guilds(g, z)
         if g.trigger_prototypes.vnums_in(trig_vnum(z.bot), trig_vnum(z.top)):  # as on disk: no file for a zone without
-            save_triggers(g, z)
+            save_triggers(z)
         save_zone(g, z)
     save_config(g, None)
     save_mud_time(g, g.time_info)

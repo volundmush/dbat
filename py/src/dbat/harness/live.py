@@ -41,7 +41,7 @@ def _prepare(dest: str, world: str | None) -> None:
     g = th.th_boot_at(int(time.time()))  # now, or the server's boot cleans Builder out as too old
     ch = th.th_player_as(g, "Builder", AdminLevel.IMPLEMENTOR, Race.HUMAN, Sensei.ROSHI)
     # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
-    save_char(g, ch)
+    save_char(ch)
     save_player_index(g)
     os.makedirs("user/P-T", exist_ok=True)
     with open("user/P-T/probe.usr", "w", encoding="utf-8", newline="") as fl:

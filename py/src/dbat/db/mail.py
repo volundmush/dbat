@@ -93,7 +93,8 @@ def _read_delete(g: GameWorld, recipient: int) -> str:
 # Below is the spec_proc for a postmaster using the above routines. Written by Jeremy Elson (jelson@circlemud.org)
 
 
-def postmaster(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def postmaster(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+    g = ch.world
     if ch.desc is None or ch.is_npc():
         return False  # so mobs don't get caught here
     if not (cmd_is(cmd, "mail") or cmd_is(cmd, "check") or cmd_is(cmd, "receive")):
@@ -105,16 +106,17 @@ def postmaster(g: GameWorld, ch: Character, me: object, cmd: Match | None, argum
     mailman = me
     assert isinstance(mailman, Character)
     if cmd_is(cmd, "mail"):
-        _postmaster_send_mail(g, ch, mailman, cmd, argument)
+        _postmaster_send_mail(ch, mailman, cmd, argument)
         return True
     if cmd_is(cmd, "check"):
-        _postmaster_check_mail(g, ch, mailman, cmd, argument)
+        _postmaster_check_mail(ch, mailman, cmd, argument)
         return True
-    _postmaster_receive_mail(g, ch, mailman, cmd, argument)
+    _postmaster_receive_mail(ch, mailman, cmd, argument)
     return True
 
 
-def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
+def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
+    g = ch.world
     if ch.total_level() < MIN_MAIL_LEVEL and ch.admlevel < AdminLevel.IMMORTAL:
         buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
         act(buf, False, mailman, None, ch, act_target(act_to.vict))
@@ -151,7 +153,8 @@ def _postmaster_send_mail(g: GameWorld, ch: Character, mailman: Character, cmd: 
     string_write(d, text_slot(d, "draft"), MAX_MAIL_SIZE, recipient)
 
 
-def _postmaster_check_mail(g: GameWorld, ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
+def _postmaster_check_mail(ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
+    g = ch.world
     if has_mail(g, ch.idnum):
         act("$n tells you, 'You have mail waiting.'", False, mailman, None, ch, act_target(act_to.vict))
     else:
@@ -159,9 +162,8 @@ def _postmaster_check_mail(g: GameWorld, ch: Character, mailman: Character, cmd:
             act_target(act_to.vict))  # fmt: skip
 
 
-def _postmaster_receive_mail(
-    g: GameWorld, ch: Character, mailman: Character | None, cmd: Match | None, arg: str
-) -> None:
+def _postmaster_receive_mail(ch: Character, mailman: Character | None, cmd: Match | None, arg: str) -> None:
+    g = ch.world
     if not has_mail(g, ch.idnum) and mailman is not None:
         act("$n tells you, 'Sorry, you don't have any mail waiting.'", False, mailman, None, ch,
             act_target(act_to.vict))  # fmt: skip
@@ -201,7 +203,8 @@ def _postmaster_receive_mail(
             obj.extract()
 
 
-def notify_if_playing(g: GameWorld, from_: Character, recipient_id: int) -> None:
+def notify_if_playing(from_: Character, recipient_id: int) -> None:
+    g = from_.world
     for d in g.each_connection():
         if desc_is_playing(d) and nn(d.character).idnum == recipient_id and has_mail(g, nn(d.character).idnum):
             nn(d.character).send("\r\n\007\007\007@G@lYou have new mudmail from {}.@n\r\n", from_.display_name())

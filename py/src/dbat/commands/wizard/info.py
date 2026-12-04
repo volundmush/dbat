@@ -759,7 +759,7 @@ def _stat_file(ch: Character, name: str) -> None:
         _do_stat_character(ch, victim)
         return
     victim = _new_player_specials(g)
-    if load_char(g, name, victim) < 0:
+    if load_char(name, victim) < 0:
         ch.send("There is no such player.\r\n")
         victim.free()
         return
@@ -910,7 +910,7 @@ class CmdLast(Command):
             return
 
         vict = _new_player_specials(g)
-        if load_char(g, arg, vict) < 0:
+        if load_char(arg, vict) < 0:
             ch.send("There is no such player.\r\n")
         elif vict.admlevel > ch.admlevel and ch.admlevel < AdminLevel.IMPLEMENTOR:
             ch.send("You are not sufficiently godly for that!\r\n")
@@ -970,7 +970,7 @@ def _show_player(ch: Character, value: str) -> None:
         ch.send("A name would help.\r\n")
         return
     vict = _new_player_specials(g)
-    if load_char(g, value, vict) < 0:
+    if load_char(value, vict) < 0:
         ch.send("There is no such player.\r\n")
         vict.free()
         return
@@ -985,11 +985,10 @@ def _show_player(ch: Character, value: str) -> None:
 
 
 def _show_rent(ch: Character, value: str) -> None:
-    g = ch.world
     if not value:
         ch.send("A name would help.\r\n")
         return
-    Crash_listrent(g, ch, value)
+    Crash_listrent(ch, value)
 
 
 def _show_stats(ch: Character, value: str) -> None:
@@ -1054,8 +1053,7 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[Character, str]
 
 
 def _show_houses(ch: Character, value: str) -> None:
-    g = ch.world
-    hcontrol_list_houses(g, ch)
+    hcontrol_list_houses(ch)
 
 
 def _show_snoop(ch: Character, value: str) -> None:

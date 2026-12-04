@@ -303,13 +303,13 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
                 vict = Character(g)
                 clear_char(vict)
                 vict.player_specials = player_special_data()
-                player_i = load_char(g, obj.auctname, vict)
+                player_i = load_char(obj.auctname, vict)
                 if player_i <= -1:
                     vict.free()
                     continue
                 vict.bank_gold = vict.bank_gold + obj.bid
                 vict.pfilepos = player_i
-                save_char(g, vict)
+                save_char(vict)
                 vict.free()
 
         if not found:
@@ -476,7 +476,6 @@ _AUGMENTS = (
 
 def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """This controls stat augmenter functions."""
-    g = ch.world
     arg, _ = take_arg(argument)
 
     if not cmd_is(cmd, "augment"):  # They are not using the right command, ignore them.
@@ -508,7 +507,7 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
                 None, None, act_target(act_to.room))  # fmt: skip
             setattr(r, field, getattr(r, field) + 1)
             ch.gold = ch.gold - cost
-            save_char(g, ch)
+            save_char(ch)
         return True
     ch.send("Syntax: augment [str | con | int | wis | agi | spe]\r\n")
     return True
@@ -626,7 +625,7 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
             clear_char(vict)
             vict.player_specials = player_special_data()
             name = rIntro(ch, arg2)
-            player_i = load_char(g, name, vict)
+            player_i = load_char(name, vict)
             if player_i <= -1:
                 vict.free()
                 ch.send("That person doesn't exist.\r\n")
@@ -645,7 +644,7 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
             mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
                    "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
                    vict.display_name())  # fmt: skip
-            save_char(g, vict)
+            save_char(vict)
             vict.free()
         else:
             vict.bank_gold = vict.bank_gold + amount
@@ -714,10 +713,9 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
 
 def postmaster(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """(mail.cpp) The postmaster: mail, check, receive (dbat.db.mail does them)."""
-    g = ch.world
     from dbat.db.mail import postmaster as _postmaster
 
-    return _postmaster(g, ch, me, cmd, argument)
+    return _postmaster(ch, me, cmd, argument)
 
 
 def shop_keeper(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:

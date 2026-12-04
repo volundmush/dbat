@@ -808,11 +808,11 @@ def _read_board(ch: Character, arg: str) -> None:
         return
     # "read 5" or "read 4.mail": a period means a name
     if isname(number, obj.name):
-        show_board(g, board_vnum_of(g, obj), ch)
+        show_board(board_vnum_of(obj), ch)
     elif not is_digit(number[0]) or not parse_int(number) or "." in number:
         _look_at_target(ch, number + " " + rest, False)
     else:
-        board_display_msg(g, board_vnum_of(g, obj), ch, parse_int(number))
+        board_display_msg(board_vnum_of(obj), ch, parse_int(number))
 
 
 def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
@@ -892,7 +892,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         if i != fnum:
             continue
         if item.type_flag == ItemType.BOARD:
-            show_board(g, board_vnum_of(g, item), ch)
+            show_board(board_vnum_of(item), ch)
         else:
             ch.send("{}", desc)
             if isname(arg, item.name):
@@ -910,7 +910,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         if i != fnum:
             continue
         if thing.type_flag == ItemType.BOARD:
-            show_board(g, board_vnum_of(g, thing), ch)
+            show_board(board_vnum_of(thing), ch)
         else:
             ch.send("{}", desc)
             _tell_of_thing(ch, thing)

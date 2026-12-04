@@ -618,7 +618,6 @@ _SENSE_LIMITS: tuple[tuple[Callable[[Character], bool], int], ...] = (
 
 def _forgetting_along(ch: Character) -> None:
     """A step more forgotten of what ch is trying to forget, and it gone at the fifth."""
-    g = ch.world
     ch.forgetcount = ch.forgetcount + 1
     forgetting = ch.forgeting
     if ch.forgetcount >= 5 and forgetting is not None:
@@ -626,7 +625,7 @@ def _forgetting_along(ch: Character) -> None:
         ch.send("@MYou have finally forgotten what little you knew of {}@n\r\n", forgetting.label)
         ch.forgeting = None
         ch.forgetcount = 0
-        save_char(g, ch)
+        save_char(ch)
 
 
 def _handle_practice(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:

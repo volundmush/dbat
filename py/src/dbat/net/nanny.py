@@ -121,7 +121,7 @@ def place_player(d: descriptor_data) -> int:
     ch.id = ch.idnum
     register_character(ch)
     char_to_room(g, ch, load_room)
-    load_result = Crash_load(g, ch)
+    load_result = Crash_load(ch)
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
     read_saved_vars(ch)
@@ -134,7 +134,7 @@ def place_player(d: descriptor_data) -> int:
             and not check.would_follow_in_circle(ch)
         ):
             check.follow(ch)
-    save_char(g, ch)
+    save_char(ch)
     return load_result
 
 
@@ -206,11 +206,10 @@ def apply_race(ch: Character) -> None:
 
 def enter_player_game(d: descriptor_data) -> int:
     """d's character into the game: placed, their objects and variables loaded; Crash_load()'s result."""
-    g = d.world
     ch = d.character
     assert ch is not None
     ch.reset()
-    read_aliases(g, ch)
+    read_aliases(ch)
     racial_body_parts(ch)
     if has_flag(ch, PlayerFlag.INVSTART):
         ch.invis_level = ch.total_level()
@@ -314,7 +313,7 @@ def _login_notices(d: descriptor_data, reconnecting: bool) -> None:
             write_to_output(d, "You have mail waiting.\r\n")
         else:
             ch.send("\r\nYou have mail waiting.\r\n")
-    board_login_notices(g, ch)
+    board_login_notices(ch)
     if ch.lastpl < g.NEWSUPDATE:
         ch.send("\r\n@GThe NEWS file has been updated, type 'news {:d}' to see the latest entry or 'news list' to see available entries.@n\r\n", g.LASTNEWS)  # fmt: skip
     _pay_login_interest(ch, reconnecting)
@@ -603,7 +602,7 @@ def _state_get_name(d: descriptor_data, arg: str) -> None:
     if not tmp_name:
         write_to_output(d, "Invalid name, please try another.\r\nName: ")
         return
-    player_i = load_char(g, tmp_name, ch)
+    player_i = load_char(tmp_name, ch)
     if player_i < 0:
         if d.writenew <= 0:
             _character_missing(d)
@@ -889,9 +888,8 @@ def _option_password(d: descriptor_data) -> None:
 
 
 def _option_customs(d: descriptor_data) -> None:
-    g = d.world
     write_to_output(d, "\n")
-    customRead(g, d, 0, "")  # the name is only read for type 1
+    customRead(d, 0, "")  # the name is only read for type 1
     write_to_output(d, "\r\n@n--Press Enter--\n@n")
 
 
@@ -1066,7 +1064,7 @@ def _state_delcnf2(d: descriptor_data, arg: str) -> None:
             return
         if ch.admlevel < AdminLevel.GREATER_GOD:
             set_flag(ch, PlayerFlag.DELETED, True)
-        save_char(g, ch)
+        save_char(ch)
         Crash_delete_file(ch.display_name())
         # If the selfdelete_fastwipe flag is set (in config.c), remove all the player's immediately
         if selfdelete_fastwipe:
@@ -1142,7 +1140,6 @@ def enter_state(d: descriptor_data, state: ConnectionState) -> None:
 
 def nanny(d: descriptor_data, line: str) -> None:
     """Runs a line of input from a connection that isn't playing, by its state's handler."""
-    g = d.world
     # as long as the input buffer it once went through holds, and up to a '\0', where the C string it was ended
     arg = skip_spaces(line)[: MAX_INPUT_LENGTH - 1]
     arg = arg.split("\0", 1)[0]
@@ -1153,7 +1150,7 @@ def nanny(d: descriptor_data, line: str) -> None:
     s = _find_state(d.connected)
     if s is not None:
         # send context-sensitive help if need be
-        if s.olc and context_help(g, d, arg):
+        if s.olc and context_help(d, arg):
             return
         s.parse(d, arg)  # type: ignore[operator]
         return

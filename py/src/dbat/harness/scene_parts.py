@@ -97,7 +97,7 @@ def speaks(ch: Character, language: int, skill: int = 50) -> None:
     ch.set_speaking(language)
 
 
-def prefers(g: GameWorld, ch: Character, flag: PrefFlag) -> None:
+def prefers(ch: Character, flag: PrefFlag) -> None:
 
     set_flag(ch, flag, True)
 
@@ -116,11 +116,11 @@ def accounts(att: Character, victim: Character) -> None:
     _account(cast.helper, "Helper")
 
 
-def party(g: GameWorld, att: Character, victim: Character, asleep: bool = False) -> None:
+def party(att: Character, victim: Character, asleep: bool = False) -> None:
     """... leading a group of the victim and the helper, with one of them asleep if asked."""
     assert cast.helper is not None
-    kit.group(g, att, victim)
-    kit.group(g, att, cast.helper)
+    kit.group(att, victim)
+    kit.group(att, cast.helper)
     if asleep:
         cast.helper.position = Position.SLEEPING
 
@@ -132,8 +132,9 @@ def listeners(victim: Character, skill: int) -> None:
     _skill(cast.helper, Skill.LISTEN, skill)
 
 
-def thing(g: GameWorld, ch: Character, name: str, type_: ItemType) -> Object:
+def thing(ch: Character, name: str, type_: ItemType) -> Object:
 
+    g = ch.world
     obj = _obj(g, 70)
     obj.name = name
     obj.type_flag = type_
@@ -141,8 +142,9 @@ def thing(g: GameWorld, ch: Character, name: str, type_: ItemType) -> Object:
     return obj
 
 
-def held(g: GameWorld, ch: Character, name: str, type_: ItemType) -> Object:
+def held(ch: Character, name: str, type_: ItemType) -> Object:
 
+    g = ch.world
     obj = _obj(g, 70)
     obj.name = name
     obj.type_flag = type_
@@ -187,7 +189,7 @@ def make(g: GameWorld, m: made) -> Object:
 
     obj = _obj(g, 70)
     if m.vnum != obj_vnum(70):
-        kit.renumber(g, obj, m.vnum)
+        kit.renumber(obj, m.vnum)
     obj.name = m.name
     obj.weight = m.weight
     if m.type is not None:
@@ -201,8 +203,9 @@ def make(g: GameWorld, m: made) -> Object:
     return obj
 
 
-def carry(g: GameWorld, ch: Character, m: made) -> Object:
+def carry(ch: Character, m: made) -> Object:
     """... carrying it."""
+    g = ch.world
 
     obj = make(g, m)
     ch.inventory.add(obj)
@@ -218,25 +221,27 @@ def here(g: GameWorld, m: made, room: room_vnum = ARENA) -> Object:
     return obj
 
 
-def inside(g: GameWorld, cont: Object, m: made) -> Object:
+def inside(cont: Object, m: made) -> Object:
     """... it in that container."""
+    g = cont.world
 
     obj = make(g, m)
     cont.inventory.add(obj)
     return obj
 
 
-def worn(g: GameWorld, ch: Character, m: made, where: WearSlot) -> Object:
+def worn(ch: Character, m: made, where: WearSlot) -> Object:
     """... wearing it there."""
+    g = ch.world
 
     obj = make(g, m)
     ch.equipment.equip(obj, where)
     return obj
 
 
-def pebbles(g: GameWorld, ch: Character, count: int, name: str = "pebble") -> None:
+def pebbles(ch: Character, count: int, name: str = "pebble") -> None:
     for _ in range(count):
-        carry(g, ch, made(name=name))
+        carry(ch, made(name=name))
 
 
 def stuffed(g: GameWorld, count: int) -> None:
@@ -248,7 +253,7 @@ def stuffed(g: GameWorld, count: int) -> None:
         here(g, made(name="clutter"))
 
 
-def bare(g: GameWorld, ch: Character) -> None:
+def bare(ch: Character) -> None:
     """... carrying nothing, not even the souls players start with."""
 
     for obj in ch.inventory:
@@ -294,45 +299,48 @@ def armless(ch: Character) -> None:
     ch.set_limb(Limb.LEFT_ARM, 0)
 
 
-def unarmed(g: GameWorld, ch: Character) -> None:
+def unarmed(ch: Character) -> None:
 
     if ch.equipment[WearSlot.WIELD] is not None:
         ch.equipment.unequip(WearSlot.WIELD).extract()
 
 
-def conditions(g: GameWorld, ch: Character, hunger: int, thirst: int, drunk: int = 0) -> None:
+def conditions(ch: Character, hunger: int, thirst: int, drunk: int = 0) -> None:
     set_ = _game("char_set_conditions")
-    set_(g, ch, Condition.HUNGER, hunger)
-    set_(g, ch, Condition.THIRST, thirst)
-    set_(g, ch, Condition.DRUNK, drunk)
+    set_(ch, Condition.HUNGER, hunger)
+    set_(ch, Condition.THIRST, thirst)
+    set_(ch, Condition.DRUNK, drunk)
     ch.foodr = 0
 
 
 _RIPE_STOCK = (1131, 17212, 17213, 17215, 17217, 17219, 17221, 17223, 17225, 17227, 3703)
 
 
-def ripe(g: GameWorld, att: Character, skill: int, plant: obj_vnum, soil: int, stocked: bool = True) -> None:
+def ripe(att: Character, skill: int, plant: obj_vnum, soil: int, stocked: bool = True) -> None:
     """garden: a ripe plant of this vnum in soil of this quality, by a gardener of this skill with clippers."""
-    p = kit.gardening(g, att, skill, plant)
+    g = att.world
+    p = kit.gardening(att, skill, plant)
     assert p is not None
     p.value[VAL_MATURITY] = 6
     p.value[VAL_MAXMATURE] = 6
     p.value[VAL_SOILQ] = soil
-    kit.carries_as(g, att, obj_vnum(253)).value[VAL_ALL_HEALTH] = 5
+    kit.carries_as(att, obj_vnum(253)).value[VAL_ALL_HEALTH] = 5
     if stocked:
         kit.stock(g, [obj_vnum(v) for v in _RIPE_STOCK])
 
 
-def ship(g: GameWorld, att: Character, controls: obj_vnum, fuel: int, canisters: list[int] | None = None) -> None:
+def ship(att: Character, controls: obj_vnum, fuel: int, canisters: list[int] | None = None) -> None:
     """refuel: a ship's controls of this vnum, with this much fuel, and canisters of these weights."""
+    g = att.world
 
     here(g, made(name="controls", vnum=controls, type=ItemType.CONTROL, values=[(2, fuel)]))
     for weight in canisters or []:
-        carry(g, att, made(name="canister", vnum=obj_vnum(17290), weight=weight))
+        carry(att, made(name="canister", vnum=obj_vnum(17290), weight=weight))
 
 
-def house(g: GameWorld, att: Character, vnum: obj_vnum, keyed: bool, type_: ItemType = ItemType.VEHICLE) -> Object:
+def house(att: Character, vnum: obj_vnum, keyed: bool, type_: ItemType = ItemType.VEHICLE) -> Object:
     """pack: a house of this vnum, its rooms with something in each, and its key if asked."""
+    g = att.world
     home = here(g, made(name="house", vnum=vnum, type=type_))
     key = obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(vnum.value - 1)
     for n in range(key.value, key.value + 4):
@@ -340,16 +348,17 @@ def house(g: GameWorld, att: Character, vnum: obj_vnum, keyed: bool, type_: Item
         kit.room_stock(g, room)
         here(g, made(name="furnishing"), room)
     if keyed:
-        carry(g, att, made(name="key", vnum=key))
+        carry(att, made(name="key", vnum=key))
     return home
 
 
-def capsule(g: GameWorld, att: Character, vnum: obj_vnum, rpp: int = 10, sect: Sector = Sector.FIELD) -> None:
+def capsule(att: Character, vnum: obj_vnum, rpp: int = 10, sect: Sector = Sector.FIELD) -> None:
     """deploy: a capsule of this vnum, a place for a house, and the house sites from `first`, `taken` of them
     taken."""
+    g = att.world
     from dbat.entities.room_utils import room_of
 
-    carry(g, att, made(name="capsule", vnum=vnum))
+    carry(att, made(name="capsule", vnum=vnum))
     _game("char_set_rp")(att, rpp)
     r = room_of(g, ARENA)
     if r is not None:
@@ -367,22 +376,23 @@ def sites(g: GameWorld, first: room_vnum, step: int, taken: int) -> None:
         taken -= 1
 
 
-def furniture(g: GameWorld, att: Character, vnum: obj_vnum, flags: list[RoomFlag] | None = None) -> None:
+def furniture(att: Character, vnum: obj_vnum, flags: list[RoomFlag] | None = None) -> None:
     """... a furniture capsule of this vnum, in a house unless `where` says otherwise."""
+    g = att.world
     from dbat.harness.scene_kit import room_set_flag
 
-    carry(g, att, made(name="capsule", vnum=vnum))
+    carry(att, made(name="capsule", vnum=vnum))
     for flag in flags if flags is not None else [RoomFlag.HOUSE]:
         room_set_flag(g, ARENA, flag, True)
     kit.stock(g, [obj_vnum(v) for v in (19090, 19091, 19092, 19093, 11)])
 
 
-def rock(g: GameWorld, ch: Character, flags: list[ExtraFlag] | None = None) -> Object:
+def rock(ch: Character, flags: list[ExtraFlag] | None = None) -> Object:
     """auction: selling a rock for this much (said before the line, and the pulses of it played `calls` times)."""
-    return carry(g, ch, made(name="rock", flags=list(flags or [])))
+    return carry(ch, made(name="rock", flags=list(flags or [])))
 
 
-def auction(g: GameWorld, ch: Character, what: str) -> None:
+def auction(ch: Character, what: str) -> None:
     from dbat.commands.objects import do_auction
 
     do_auction(ch, what)
@@ -403,8 +413,9 @@ def lot(g: GameWorld, owner: int, bidder: int, bid: int, age: int, m: made | Non
     return obj
 
 
-def lots(g: GameWorld, att: Character, victim: Character) -> None:
+def lots(att: Character, victim: Character) -> None:
     """... one of every kind the list shows."""
+    g = att.world
     lot(g, victim.id, -1, 100, 60)
     lot(g, victim.id, att.id, 200, 60)
     lot(g, 99999, victim.id, 300, 90000)
@@ -413,23 +424,24 @@ def lots(g: GameWorld, att: Character, victim: Character) -> None:
     lot(g, victim.id, att.id, 500, 86400)
 
 
-def bidder(g: GameWorld, att: Character, gold: int = 1000) -> None:
-    kit.scouter_on(g, att)
+def bidder(att: Character, gold: int = 1000) -> None:
+    kit.scouter_on(att)
     att.gold = gold
 
 
-def appraiser(g: GameWorld, att: Character, skill: int = 100) -> None:
-    kit.scouter_on(g, att)
+def appraiser(att: Character, skill: int = 100) -> None:
+    kit.scouter_on(att)
     _skill(att, Skill.APPRAISE, skill)
 
 
-def toolkit(g: GameWorld, att: Character, health: int = 100) -> None:
+def toolkit(att: Character, health: int = 100) -> None:
     """build: a toolkit of this health; the chest's parts; a campfire, and a beacon, to make."""
-    carry(g, att, made(name="toolkit", vnum=obj_vnum(386), values=[(VAL_ALL_HEALTH, health)]))
+    carry(att, made(name="toolkit", vnum=obj_vnum(386), values=[(VAL_ALL_HEALTH, health)]))
 
 
-def parts(g: GameWorld, att: Character, build: int = 100) -> None:
+def parts(att: Character, build: int = 100) -> None:
 
+    g = att.world
     att.inventory.add(_obj(g, 301))
     att.inventory.add(_obj(g, 302))
     _skill(att, Skill.BUILD, build)
@@ -445,8 +457,9 @@ def named_proto(g: GameWorld, vnum: obj_vnum, name: str) -> None:
     proto.short_description = name
 
 
-def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
+def campfire(att: Character, survival: int = 50) -> None:
 
+    g = att.world
     named_proto(g, obj_vnum(1611), "campfire")
     _game("assemblyCreate")(g, obj_vnum(1611), AssemblyType.BREW)
     _game("assemblyAddComponent")(g, obj_vnum(1611), obj_vnum(302), True, False)
@@ -454,8 +467,9 @@ def campfire(g: GameWorld, att: Character, survival: int = 50) -> None:
     _skill(att, Skill.SURVIVAL, survival)
 
 
-def beacon(g: GameWorld, att: Character, build: int) -> None:
+def beacon(att: Character, build: int) -> None:
 
+    g = att.world
     named_proto(g, obj_vnum(5001), "signal beacon")
     _game("assemblyCreate")(g, obj_vnum(5001), AssemblyType.BREW)
     _game("assemblyAddComponent")(g, obj_vnum(5001), obj_vnum(301), True, False)
@@ -463,8 +477,9 @@ def beacon(g: GameWorld, att: Character, build: int) -> None:
     _skill(att, Skill.BUILD, build)
 
 
-def truffle(g: GameWorld, att: Character, cost: int, bonuses: int) -> None:
+def truffle(att: Character, cost: int, bonuses: int) -> None:
     """... a truffle, the chest worth this much, with bonuses at so many of its places."""
+    g = att.world
     from dbat.entities.objects import obj_proto_of
 
     att.race = Race.TRUFFLE
@@ -475,15 +490,16 @@ def truffle(g: GameWorld, att: Character, cost: int, bonuses: int) -> None:
         proto.set_affect(i, Apply.STRENGTH, 1)
 
 
-def bag(g: GameWorld, att: Character, capacity: int = 100, flags: list[ExtraFlag] | None = None,
+def bag(att: Character, capacity: int = 100, flags: list[ExtraFlag] | None = None,
         closed: int = 0) -> Object:  # fmt: skip
     """put and get: a bag, of this capacity, flagged so."""
-    return carry(g, att, made(name="bag", type=ItemType.CONTAINER, values=[(0, capacity), (1, closed)],
+    return carry(att, made(name="bag", type=ItemType.CONTAINER, values=[(0, capacity), (1, closed)],
                               flags=list(flags or [])))  # fmt: skip
 
 
-def sheath(g: GameWorld, att: Character, holds: int, swords: int) -> Object:
+def sheath(att: Character, holds: int, swords: int) -> Object:
 
+    g = att.world
     obj = make(
         g, made(name="sheath", type=ItemType.CONTAINER, weight=holds, values=[(0, 100)], flags=[ExtraFlag.SHEATH])
     )
@@ -493,20 +509,18 @@ def sheath(g: GameWorld, att: Character, holds: int, swords: int) -> Object:
     return obj
 
 
-def flask(g: GameWorld, att: Character, liquid: int = Liquid.WATER.id, full: int = 10, capacity: int = 10,
+def flask(att: Character, liquid: int = Liquid.WATER.id, full: int = 10, capacity: int = 10,
           flags: list[ExtraFlag] | None = None, poison: int = 0, name: str = "flask") -> Object:  # fmt: skip
     """drink: a flask of this liquid, so full of so much."""
     values = [(0, capacity), (1, full), (2, liquid), (3, poison)]
-    return carry(
-        g, att, made(name=name, type=ItemType.DRINK_CONTAINER, weight=12, values=values, flags=list(flags or []))
-    )
+    return carry(att, made(name=name, type=ItemType.DRINK_CONTAINER, weight=12, values=values, flags=list(flags or [])))
 
 
-def thirsty(g: GameWorld, att: Character, thirst: int = 10, hunger: int = 20, drunk: int = 0) -> None:
-    conditions(g, att, hunger, thirst, drunk)
+def thirsty(att: Character, thirst: int = 10, hunger: int = 20, drunk: int = 0) -> None:
+    conditions(att, hunger, thirst, drunk)
 
 
-def wellspring(g: GameWorld, att: Character, drained_all: bool = True, deep: bool = False) -> None:
+def wellspring(att: Character, drained_all: bool = True, deep: bool = False) -> None:
     """... a wellspring, with a deep well of ki if asked, spent or nearly so."""
 
     _skill(att, Skill.WELLSPRING, 50)
@@ -514,21 +528,22 @@ def wellspring(g: GameWorld, att: Character, drained_all: bool = True, deep: boo
         att.baseki = 1000000000
         att.restore_vitals(False)
     if drained_all:
-        kit.drained(g, att)
+        kit.drained(att)
     else:
         att.lose_ki(1, 0)
 
 
-def bread(g: GameWorld, att: Character, food: int = 10, flags: list[ExtraFlag] | None = None, poison: int = 0,
+def bread(att: Character, food: int = 10, flags: list[ExtraFlag] | None = None, poison: int = 0,
           type_: ItemType = ItemType.FOOD, weight: int = 2) -> Object:  # fmt: skip
     """eat: food, so nourishing."""
     values = [(0, food), (1, 10), (2, 5), (3, poison), (6, 10)]
-    return carry(g, att, made(name="bread", type=type_, weight=weight, values=values, flags=list(flags or [])))
+    return carry(att, made(name="bread", type=type_, weight=weight, values=values, flags=list(flags or [])))
 
 
-def wearable(g: GameWorld, att: Character, name: str, wear: WearFlag, flags: list[ExtraFlag] | None = None,
+def wearable(att: Character, name: str, wear: WearFlag, flags: list[ExtraFlag] | None = None,
              level: int = 0, type_: ItemType | None = None) -> Object:  # fmt: skip
     """wear: something that goes there."""
+    g = att.world
 
     obj = make(g, made(name=name, type=type_, flags=list(flags or []), wear=[wear]))
     obj.level = level
@@ -541,24 +556,25 @@ _WARDROBE = (WearFlag.FINGER, WearFlag.NECK, WearFlag.BODY, WearFlag.HEAD, WearF
              WearFlag.HOLD, WearFlag.PACK, WearFlag.EAR, WearFlag.SH, WearFlag.EYE)  # fmt: skip
 
 
-def wardrobe(g: GameWorld, att: Character) -> None:
+def wardrobe(att: Character) -> None:
     """... one of everything."""
     for wear in _WARDROBE:
-        wearable(g, att, "garment", wear)
+        wearable(att, "garment", wear)
 
 
 # ---- misc ----------------------------------------------------------------------------------------------------------
 
 
-def musician(g: GameWorld, att: Character, skill: int = 100, ocarina: obj_vnum = obj_vnum(8807)) -> None:
+def musician(att: Character, skill: int = 100, ocarina: obj_vnum = obj_vnum(8807)) -> None:
     """... knowing mystic music this well, carrying an ocarina of this vnum unless it's 0."""
     _skill(att, Skill.MYSTIC_MUSIC, skill)
     if ocarina.value != 0:
-        kit.carries_as(g, att, ocarina, "ocarina")
+        kit.carries_as(att, ocarina, "ocarina")
 
 
-def playing(g: GameWorld, att: Character, song: Song) -> None:
+def playing(att: Character, song: Song) -> None:
     """... playing this song, a verse of which the pulse plays before the command."""
+    g = att.world
     att.song = song
     _game("handle_songs")(g)
 
@@ -571,22 +587,20 @@ def limbs_hurt(victim: Character, right_arm: int = 95) -> None:
     victim.set_limb(Limb.LEFT_LEG, 95)
 
 
-def token(
-    g: GameWorld, att: Character, stat: Apply = Apply.STRENGTH, flag: ExtraFlag | None = ExtraFlag.TOKEN
-) -> Object:
+def token(att: Character, stat: Apply = Apply.STRENGTH, flag: ExtraFlag | None = ExtraFlag.TOKEN) -> Object:
     """... a token of this stat, flagged as asked."""
 
-    obj = kit.holding(g, att, "token")
+    obj = kit.holding(att, "token")
     if flag is not None:
         set_flag(obj, flag, True)
     obj.set_affect(0, stat, 3)
     return obj
 
 
-def ring(g: GameWorld, att: Character, slots: list[ExtraFlag], stats: list[Apply] | None = None) -> Object:
+def ring(att: Character, slots: list[ExtraFlag], stats: list[Apply] | None = None) -> Object:
     """... a ring with slots so, and its affects at these locations."""
 
-    obj = kit.holding(g, att, "ring")
+    obj = kit.holding(att, "ring")
     obj.wear_flags = obj.wear_flags.with_flag(WearFlag.FINGER, True)
     for slot in slots:
         set_flag(obj, slot, True)
@@ -615,8 +629,9 @@ def named(att: Character, name: str) -> None:
     att.name = name
 
 
-def silk(g: GameWorld, att: Character, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> Object:
+def silk(att: Character, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> Object:
     """... a bundle of silk of this vnum."""
+    g = att.world
     from dbat.entities.objects import read_object
 
     obj = read_object(g, vnum)
@@ -627,9 +642,10 @@ def silk(g: GameWorld, att: Character, vnum: obj_vnum = obj_vnum(16703), forged:
     return obj
 
 
-def angler(g: GameWorld, att: Character, bait: int = 5, fresh: bool = True,
+def angler(att: Character, bait: int = 5, fresh: bool = True,
            planet: RoomFlag | None = RoomFlag.EARTH) -> Object:  # fmt: skip
     """... fishing at the arena, of this water, with a pole baited so."""
+    g = att.world
     from dbat.harness.scene_kit import room_set_flag
 
     room_set_flag(g, ARENA, RoomFlag.FISHING, True)
@@ -637,14 +653,15 @@ def angler(g: GameWorld, att: Character, bait: int = 5, fresh: bool = True,
         room_set_flag(g, ARENA, RoomFlag.FISHFRESH, True)
     if planet is not None:
         room_set_flag(g, ARENA, planet, True)
-    pole = kit.wearing(g, att, "pole", WearSlot.OFFHAND, ItemType.FISHING_POLE)
+    pole = kit.wearing(att, "pole", WearSlot.OFFHAND, ItemType.FISHING_POLE)
     pole.value[0] = bait
     kit.stock(g, [obj_vnum(v) for v in range(1000, 1016)])
     return pole
 
 
-def fishing(g: GameWorld, att: Character, state: FishState, distance: int, accuracy: int = 50) -> None:
+def fishing(att: Character, state: FishState, distance: int, accuracy: int = 50) -> None:
     """... cast already, the fish so, and a pulse of fishing played."""
+    g = att.world
     from dbat.consts import PlayerFlag
 
     set_flag(att, PlayerFlag.FISHING, True)
@@ -654,46 +671,49 @@ def fishing(g: GameWorld, att: Character, state: FishState, distance: int, accur
     _game("fish_update")(g)
 
 
-def runic(g: GameWorld, att: Character, ink: int = 24, skill: int = 100) -> None:
+def runic(att: Character, ink: int = 24, skill: int = 100) -> None:
     """... a runic writer with a brush and a bottle of this much ink."""
     _skill(att, Skill.RUNIC, skill)
-    kit.carries_as(g, att, obj_vnum(3427), "brush")
+    kit.carries_as(att, obj_vnum(3427), "brush")
     if ink >= 0:
-        kit.holding_as(g, att, "bottle", obj_vnum(3424)).value[6] = ink
+        kit.holding_as(att, "bottle", obj_vnum(3424)).value[6] = ink
 
 
 _COOK_STOCK = tuple(range(1220, 1238))
 
 
-def cook(g: GameWorld, att: Character, ingredients: list[obj_vnum], stove: bool = False, skill: int = 100) -> None:
+def cook(att: Character, ingredients: list[obj_vnum], stove: bool = False, skill: int = 100) -> None:
     """... a cook by a campfire, or a stove, with the ingredients of these vnums and the meals in stock."""
+    g = att.world
     from dbat.entities.relocate import obj_to_room
 
     _skill(att, Skill.COOKING, skill)
     if stove:
         fire = _obj(g, 70)
-        kit.renumber(g, fire, obj_vnum(19093))
+        kit.renumber(fire, obj_vnum(19093))
         obj_to_room(g, fire, ARENA)
     else:
         kit.thing_here(g, "campfire", ItemType.CAMPFIRE)
     for vnum in ingredients:
-        kit.carries_as(g, att, vnum, "ingredient")
+        kit.carries_as(att, vnum, "ingredient")
     kit.stock(g, [obj_vnum(v) for v in _COOK_STOCK])
 
 
-def ruby_ready(g: GameWorld, att: Character, hot: bool = False) -> None:
+def ruby_ready(att: Character, hot: bool = False) -> None:
     """... dressed as a demon, at a lava flow, with a blood ruby."""
+    g = att.world
     from dbat.entities.room_utils import room_set_geffect
 
     att.race = Race.DEMON
     _skill(att, Skill.FIGHTING_ARTS, 100)
     room_set_geffect(g, ARENA, 3)
-    ruby = kit.holding_as(g, att, "ruby", obj_vnum(6600))
+    ruby = kit.holding_as(att, "ruby", obj_vnum(6600))
     if hot:
         set_flag(ruby, ExtraFlag.HOT, True)
 
 
-def tsuna(g: GameWorld, att: Character, style: int = 100) -> None:
+def tsuna(att: Character, style: int = 100) -> None:
+    g = att.world
     from dbat.entities.room_utils import room_of
 
     att.sensei = Sensei.TSUNA
@@ -704,16 +724,16 @@ def tsuna(g: GameWorld, att: Character, style: int = 100) -> None:
     kit.stock(g, [obj_vnum(19056), obj_vnum(19057), obj_vnum(19058)])
 
 
-def at_sea(g: GameWorld, att: Character, where: room_vnum = room_vnum(4600)) -> None:
+def at_sea(att: Character, where: room_vnum = room_vnum(4600)) -> None:
     _skill(att, Skill.WARP_POOL, 100)
-    kit.moved(g, att, where)
+    kit.moved(att, where)
 
 
-def ashes(g: GameWorld, att: Character) -> None:
+def ashes(att: Character) -> None:
     att.race = Race.DEMON
     att.aff_abils.intel = 100
     spirited(att, 10000000)
-    kit.holding_as(g, att, "ash", obj_vnum(1305))
+    kit.holding_as(att, "ash", obj_vnum(1305))
 
 
 # ---- movement (act.movement.cpp's) ---------------------------------------------------------------------------------
@@ -751,20 +771,21 @@ def room_to(g: GameWorld, dir_: Direction, to: room_vnum, sect: Sector | None = 
     return r
 
 
-def orbiting(g: GameWorld, att: Character, above: room_vnum, landings: list[int]) -> None:
+def orbiting(att: Character, above: room_vnum, landings: list[int]) -> None:
+    g = att.world
     for landing in landings:
         kit.room_stock(g, room_vnum(landing))
-    kit.moved(g, att, above)
+    kit.moved(att, above)
 
 
 def asleep(ch: Character) -> None:
     ch.position = Position.SLEEPING
 
 
-def carrying(g: GameWorld, att: Character, victim: Character) -> None:
+def carrying(att: Character, victim: Character) -> None:
     asleep(victim)
-    _game("char_set_carrying")(g, att, victim)
-    _game("char_set_carried_by")(g, victim, att)
+    _game("char_set_carrying")(att, victim)
+    _game("char_set_carried_by")(victim, att)
 
 
 def dragging(att: Character, victim: Character) -> None:
@@ -777,13 +798,14 @@ def thing_named(g: GameWorld, name: str, type_: ItemType, values: list[tuple[int
                 vnum: obj_vnum = obj_vnum(70)) -> Object:  # fmt: skip
     obj = kit.thing_here(g, name, type_, values)
     if vnum != obj_vnum(70):
-        kit.renumber(g, obj, vnum)
+        kit.renumber(obj, vnum)
     return obj
 
 
-def _movement_seated_on(g: GameWorld, ch: Character, type_: ItemType, position: Position = Position.SITTING,
+def _movement_seated_on(ch: Character, type_: ItemType, position: Position = Position.SITTING,
                         name: str = "seat") -> Object:  # fmt: skip
     """... sitting on a seat of this type."""
+    g = ch.world
 
     seat = thing_named(g, name, type_)
     ch.sits = seat
@@ -802,20 +824,21 @@ def flying(ch: Character, altitude: int = 1) -> None:
     ch.altitude = altitude
 
 
-def picker(g: GameWorld, att: Character, skill: int = 100) -> None:
+def picker(att: Character, skill: int = 100) -> None:
     _skill(att, Skill.OPEN_LOCK, skill)
-    kit.carries_as(g, att, obj_vnum(18), "kit")
+    kit.carries_as(att, obj_vnum(18), "kit")
 
 
-def keyed(g: GameWorld, att: Character, key: obj_vnum) -> None:
+def keyed(att: Character, key: obj_vnum) -> None:
     """... carrying the key of this vnum."""
-    kit.carries_as(g, att, key, "key")
+    kit.carries_as(att, key, "key")
 
 
-def ship_at(g: GameWorld, att: Character, vnum: obj_vnum, aboard: bool, in_space: bool = False, closed: bool = True,
+def ship_at(att: Character, vnum: obj_vnum, aboard: bool, in_space: bool = False, closed: bool = True,
             locked: bool = False) -> None:  # fmt: skip
     """... a ship of this vnum by the arena (in space if asked), with a hatch inside it in room 81, closed and locked
     as asked; att aboard by the hatch, or by the ship."""
+    g = att.world
     from dbat.entities.relocate import obj_to_room
     from dbat.harness.scene_kit import room_set_flag
 
@@ -832,12 +855,12 @@ def ship_at(g: GameWorld, att: Character, vnum: obj_vnum, aboard: bool, in_space
     hatch.value[VAL_HATCH_FLAGS] = flags
     hatch.value[VAL_KEY_KEYCODE] = 1
     if vnum.value > 19199:  # a ship's hatch is numbered as ships are
-        kit.renumber(g, hatch, obj_vnum(vnum.value + 1))
+        kit.renumber(hatch, obj_vnum(vnum.value + 1))
     obj_to_room(g, hatch, room_vnum(81))
     if in_space:
         room_set_flag(g, ARENA, RoomFlag.SPACE, True)
     if aboard:
-        kit.moved(g, att, room_vnum(81))
+        kit.moved(att, room_vnum(81))
 
 
 def limbs(ch: Character, ra: int, la: int, rl: int, ll: int) -> None:
@@ -884,7 +907,7 @@ NEWS = ("#1 First news\nThe first.\nThe first.\nTHE FIRST.\nAnd more.\n#2 Second
         "Nothing.\n#3 Third\nThe third.\n")  # fmt: skip
 
 
-def imm(g: GameWorld, att: Character, level: AdminLevel = AdminLevel.IMPLEMENTOR) -> None:
+def imm(att: Character, level: AdminLevel = AdminLevel.IMPLEMENTOR) -> None:
     """... an immortal of this level, with the powers it brings."""
 
     att.set_admin_level(level)
@@ -917,7 +940,7 @@ def lockout_file(names: list[str], count: int = 0) -> None:
             fl.write(f"Locked{i}\n")
 
 
-def account_named(g: GameWorld, ch: Character, user: str, playing: bool = True) -> None:
+def account_named(ch: Character, user: str, playing: bool = True) -> None:
     """... with a user file for this account name, which ch plays unless asked."""
     d = ch.desc
     assert d is not None
@@ -927,8 +950,9 @@ def account_named(g: GameWorld, ch: Character, user: str, playing: bool = True) 
         d.acct.user = ""
 
 
-def one_of_a_kind(g: GameWorld, att: Character) -> Object:
+def one_of_a_kind(att: Character) -> Object:
     """... carrying something one of a kind, with no prototype."""
+    g = att.world
     from dbat.entities.objects import create_obj
 
     obj = create_obj(g)
@@ -943,9 +967,9 @@ def one_of_a_kind(g: GameWorld, att: Character) -> Object:
     return obj
 
 
-def typed(g: GameWorld, att: Character, type_: ItemType) -> Object:
+def typed(att: Character, type_: ItemType) -> Object:
     """... a thing here of this type, for stat to show."""
-    obj = kit.holding(g, att, "thing", type_)
+    obj = kit.holding(att, "thing", type_)
     for i in range(12):
         obj.value[i] = 0 if i in (6, 7, 8) else 1
     return obj
@@ -1025,7 +1049,7 @@ def deleted_in_slot(g: GameWorld) -> None:
     pc.pfilepos = create_entry(g, pc.name)
     pc.init_new_player()
     set_flag(pc, PlayerFlag.DELETED, True)
-    save_char(g, pc)
+    save_char(pc)
     save_player_index(g)
     pc.free()
     _account_file(40, 3, "Gonechar")
@@ -1112,20 +1136,21 @@ def constant(part: str, name: str) -> Any:
 # ---- olc.grid's setups (test_olc), each given the builder ----
 
 
-def zone_3(g: GameWorld, ch: Character) -> None:
+def zone_3(ch: Character) -> None:
     from dbat.vnum import zone_vnum
 
     ch.olc_zone = zone_vnum(3)
 
 
-def zone_4(g: GameWorld, ch: Character) -> None:
+def zone_4(ch: Character) -> None:
     from dbat.vnum import zone_vnum
 
     ch.olc_zone = zone_vnum(4)
 
 
-def ten_players(g: GameWorld, ch: Character) -> None:
+def ten_players(ch: Character) -> None:
     """Ten more players, Guesta to Guestj, to fill a house's guest list"""
+    g = ch.world
     from dbat.db.players.index import create_entry
 
     for i, last in enumerate("abcdefghij"):
@@ -1133,32 +1158,34 @@ def ten_players(g: GameWorld, ch: Character) -> None:
         g.player_table[pos].id = 5000 + i
 
 
-def rich(g: GameWorld, ch: Character) -> None:
+def rich(ch: Character) -> None:
     """With RPP and zenni to spend"""
 
     ch.rp = 400
     ch.gold = 100000
 
 
-def droid_only(g: GameWorld, ch: Character) -> None:
+def droid_only(ch: Character) -> None:
     """A mortal holding the remodeling droid"""
+    g = ch.world
     from dbat.entities.objects import read_object
     from dbat.vnum import obj_vnum
 
     ch.inventory.add(read_object(g, obj_vnum(19094)))
 
 
-def remodelable(g: GameWorld, ch: Character) -> None:
+def remodelable(ch: Character) -> None:
     """In a room that can be remodeled"""
+    g = ch.world
     from dbat.consts import RoomFlag
     from dbat.harness.scene_kit import room_set_flag
 
     room_set_flag(g, ch.in_room, RoomFlag.CANREMODEL, True)
 
 
-def with_droid(g: GameWorld, ch: Character) -> None:
-    droid_only(g, ch)
-    remodelable(g, ch)
+def with_droid(ch: Character) -> None:
+    droid_only(ch)
+    remodelable(ch)
 
 
 _PARTS["olc"] = {"droid_only": droid_only, "remodelable": remodelable, "rich": rich, "ten_players": ten_players,

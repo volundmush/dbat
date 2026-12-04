@@ -88,10 +88,11 @@ def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Chara
             char_to_room(g, who, room_vnum(300))
 
 
-def missile(g: GameWorld, att: Character, damtype: int = AttackType.SLASH.number(), material: int = Material.STEEL.id,
+def missile(att: Character, damtype: int = AttackType.SLASH.number(), material: int = Material.STEEL.id,
             flag: ExtraFlag | None = None) -> Object:  # fmt: skip
     """A sword in att's hands for throwing (steel, slashing, three pounds, at full health), made into what is
     asked."""
+    g = att.world
 
     obj = _obj(g, 301)
     obj.value[VAL_WEAPON_DAMTYPE] = damtype
@@ -102,7 +103,7 @@ def missile(g: GameWorld, att: Character, damtype: int = AttackType.SLASH.number
     return obj
 
 
-def group(g: GameWorld, leader: Character, follower: Character) -> None:
+def group(leader: Character, follower: Character) -> None:
     """att leads helper's group, or follows them."""
     from dbat.harness.scene_bindings import game_index
 
@@ -114,10 +115,9 @@ def group(g: GameWorld, leader: Character, follower: Character) -> None:
     set_flag(follower, AffFlag.GROUP, True)
 
 
-def wield(
-    g: GameWorld, att: Character, damtype: int, pos: WearSlot = WearSlot.WIELD, flag: ExtraFlag | None = None
-) -> Object:
+def wield(att: Character, damtype: int, pos: WearSlot = WearSlot.WIELD, flag: ExtraFlag | None = None) -> Object:
     """att wields a sword made into this damage type in pos, in place of whatever was there."""
+    g = att.world
 
     if att.equipment[pos] is not None:
         att.equipment.unequip(pos).extract()
@@ -131,19 +131,19 @@ def wield(
     return obj
 
 
-def off_hand(g: GameWorld, att: Character, damtype: int) -> None:
+def off_hand(att: Character, damtype: int) -> None:
     """... in the off hand alone."""
 
     if att.equipment[WearSlot.WIELD] is not None:
         att.equipment.unequip(WearSlot.WIELD).extract()
-    wield(g, att, damtype, WearSlot.OFFHAND)
+    wield(att, damtype, WearSlot.OFFHAND)
 
 
-def dual(g: GameWorld, att: Character, damtype: int, mastery: int = 100) -> None:
+def dual(att: Character, damtype: int, mastery: int = 100) -> None:
     """... and a sword in the main hand, and a mastery of the two."""
 
-    wield(g, att, AttackType.SLASH.number())
-    wield(g, att, damtype, WearSlot.OFFHAND)
+    wield(att, AttackType.SLASH.number())
+    wield(att, damtype, WearSlot.OFFHAND)
     att.set_skill_base(Skill.DUAL_WIELD, mastery)
 
 
@@ -168,12 +168,12 @@ def focuses(att: Character, level: int) -> None:
         att.set_skill_base(skill, level)
 
 
-def drained(g: GameWorld, ch: Character) -> None:
+def drained(ch: Character) -> None:
 
     ch.lose_ki(ch.maximum_ki(), 0)
 
 
-def creates(g: GameWorld, att: Character, skill: int, concentration: int = 0, practices: int = 0) -> None:
+def creates(att: Character, skill: int, concentration: int = 0, practices: int = 0) -> None:
     """att knows how to create things, at this level, with this much concentration."""
 
     att.set_skill_base(Skill.CREATE, skill)
@@ -181,9 +181,10 @@ def creates(g: GameWorld, att: Character, skill: int, concentration: int = 0, pr
     att.practice_points = practices
 
 
-def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
+def trains(att: Character, share: float = 0.3) -> None:
     """att trains at level 70 with every stat at 30, carrying 1 in gravity that makes the training about this share of
     their power level."""
+    g = att.world
     from dbat.entities.room_utils import room_set_gravity
 
     obj = _obj(g, 70)
@@ -196,8 +197,9 @@ def trains(g: GameWorld, att: Character, share: float = 0.3) -> None:
     room_set_gravity(g, att.in_room, int(att.effective_maximum_power_level() * share))
 
 
-def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
+def with_sensei(att: Character, paid: bool = True) -> None:
     """... with their sensei (a commoner's is in the town square), who is paid."""
+    g = att.world
     from dbat.entities.relocate import char_to_room
 
     att.sensei = Sensei.COMMONER  # (it was an Assassin, now a Commoner like every old d20 class)
@@ -207,8 +209,9 @@ def with_sensei(g: GameWorld, att: Character, paid: bool = True) -> None:
     att.practice_points = 1
 
 
-def exercises(g: GameWorld, att: Character, gravity: int, vigor: int = 0) -> None:
+def exercises(att: Character, gravity: int, vigor: int = 0) -> None:
     """att exercises at level 50 in this gravity, with this much more stamina, ki and power."""
+    g = att.world
     from dbat.entities.room_utils import room_set_gravity
 
     att.level = 50
@@ -219,8 +222,9 @@ def exercises(g: GameWorld, att: Character, gravity: int, vigor: int = 0) -> Non
     att.restore_vitals(False)
 
 
-def to_lift(g: GameWorld, att: Character, weight: int = 1) -> Object:
+def to_lift(att: Character, weight: int = 1) -> Object:
     """... sitting by item70, of this weight, to meditate on."""
+    g = att.world
     from dbat.entities.relocate import obj_to_room
 
     obj = _obj(g, 70)
@@ -230,7 +234,7 @@ def to_lift(g: GameWorld, att: Character, weight: int = 1) -> Object:
     return obj
 
 
-def lasting(g: GameWorld, att: Character, skill: str) -> None:
+def lasting(att: Character, skill: str) -> None:
     """att is under a lasting effect of the skill of this name."""
     from dbat.harness.scene_bindings import game_index
     from dbat.systems.spell_parser import skill_name
@@ -246,8 +250,9 @@ def lasting(g: GameWorld, att: Character, skill: str) -> None:
             return
 
 
-def before_shenron(g: GameWorld, att: Character, dragon: Character, wishes: int = 0) -> None:
+def before_shenron(att: Character, dragon: Character, wishes: int = 0) -> None:
     """... with Shenron summoned where they stand, played by the victim."""
+    g = att.world
     g.SHENRON = True
     g.DRAGONR = att.in_room
     g.EDRAGON_uid = dragon.id
@@ -255,16 +260,18 @@ def before_shenron(g: GameWorld, att: Character, dragon: Character, wishes: int 
     g.WISH[1] = int(wishes > 1)
 
 
-def the_dead(g: GameWorld, att: Character, alive: str = "") -> None:
+def the_dead(att: Character, alive: str = "") -> None:
     """... and every player there dead, but `alive`."""
+    g = att.world
 
     for c in _people(g, att.in_room):
         if not c.is_npc():
             set_flag(c, AffFlag.SPIRIT, c.display_name() != alive)
 
 
-def _snooped(g: GameWorld, att: Character) -> Iterator[Character]:
+def _snooped(att: Character) -> Iterator[Character]:
     """... with the first other player there snooping them: each snooper, as it is set."""
+    g = att.world
     for c in _people(g, att.in_room):
         if c is not att and c.desc is not None and att.desc is not None and att.desc.snoop_by is None:
             c.desc.snooping = att.desc
@@ -282,9 +289,10 @@ def exit_to(g: GameWorld, dir_: Direction, to: room_vnum | None, description: st
     room_set_dir_option(g, ARENA, dir_, exit_)
 
 
-def renumber(g: GameWorld, obj: Object, vnum: obj_vnum) -> None:
+def renumber(obj: Object, vnum: obj_vnum) -> None:
     """Gives obj the vnum of something the fixture world doesn't have, with an index and a bare prototype made for
     it."""
+    g = obj.world
     from dbat.entities.objects import obj_proto_of
 
     index = g.object_prototypes.find(vnum)
@@ -298,19 +306,21 @@ def renumber(g: GameWorld, obj: Object, vnum: obj_vnum) -> None:
     obj.item_number = vnum
 
 
-def carries_as(g: GameWorld, att: Character, vnum: obj_vnum, name: str = "item70 tool") -> Object:
+def carries_as(att: Character, vnum: obj_vnum, name: str = "item70 tool") -> Object:
     """... carrying something standing in for gardening gear (or a plant) of this vnum."""
+    g = att.world
 
     obj = _obj(g, 70)
-    renumber(g, obj, vnum)
+    renumber(obj, vnum)
     obj.name = name
     obj.weight = 1
     att.inventory.add(obj)
     return obj
 
 
-def gardening(g: GameWorld, att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) -> Object | None:
+def gardening(att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) -> Object | None:
     """... a gardener of this skill, in a garden of the arena, by a seedling of this vnum planted there."""
+    g = att.world
     from dbat.entities.relocate import obj_to_room
 
     att.set_skill_base(Skill.GARDENING, skill)
@@ -318,7 +328,7 @@ def gardening(g: GameWorld, att: Character, skill: int, seedling: obj_vnum = obj
     if seedling.value < 0:
         return None
     plant = _obj(g, 70)
-    renumber(g, plant, seedling)
+    renumber(plant, seedling)
     plant.name = "seedling"
     plant.type_flag = ItemType.PLANT
     obj_to_room(g, plant, ARENA)
@@ -349,8 +359,9 @@ def toplist_of(places: int) -> None:
         pass
 
 
-def player_named(g: GameWorld, att: Character, name: str) -> Character | None:
+def player_named(att: Character, name: str) -> Character | None:
     """... another player there, by name."""
+    g = att.world
 
     for c in _people(g, att.in_room):
         if not c.is_npc() and c.display_name() == name:
@@ -358,8 +369,9 @@ def player_named(g: GameWorld, att: Character, name: str) -> Character | None:
     return None
 
 
-def holding(g: GameWorld, att: Character, name: str, type_: ItemType | None = None) -> Object:
+def holding(att: Character, name: str, type_: ItemType | None = None) -> Object:
     """... holding item70 under another name, of another type."""
+    g = att.world
 
     obj = _obj(g, 70)
     obj.name = name
@@ -370,21 +382,22 @@ def holding(g: GameWorld, att: Character, name: str, type_: ItemType | None = No
     return obj
 
 
-def at_duel_table(g: GameWorld, att: Character, cards: int) -> Object:
+def at_duel_table(att: Character, cards: int) -> Object:
     """... sitting at an official duel table (vnum 604), its own table (600) in the room, with a case of cards."""
+    g = att.world
     from dbat.entities.relocate import obj_to_room
 
     seat = _obj(g, 70)
-    renumber(g, seat, obj_vnum(604))
+    renumber(seat, obj_vnum(604))
     obj_to_room(g, seat, att.in_room)
     att.sits = seat
     seat.sitting = att
     att.position = Position.SITTING
     table = _obj(g, 70)
-    renumber(g, table, obj_vnum(600))
+    renumber(table, obj_vnum(600))
     table.name = "table"
     obj_to_room(g, table, att.in_room)
-    box = holding(g, att, "case")
+    box = holding(att, "case")
     for _ in range(cards):
         card = _obj(g, 70)
         card.name = "card"
@@ -457,8 +470,9 @@ def described(list_: list[extra_descr_data], keyword: str) -> None:
     list_.append(extra_descr_data(keyword, "You see it closely.\r\n"))
 
 
-def scouter_on(g: GameWorld, ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> Object:
+def scouter_on(ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> Object:
     """... a scouter on ch's eye (item70), flagged as asked and tuned to freq."""
+    g = ch.world
 
     obj = _obj(g, 70)
     obj.name = "scouter"
@@ -469,25 +483,26 @@ def scouter_on(g: GameWorld, ch: Character, flag: ExtraFlag | None = None, freq:
     return obj
 
 
-def away(g: GameWorld, ch: Character, freq: int = -1) -> None:
+def away(ch: Character, freq: int = -1) -> None:
     """... moved to room 300, by the arena, wearing a scouter on freq unless it's -1."""
+    g = ch.world
     from dbat.entities.relocate import char_to_room
 
     ch.leave()
     char_to_room(g, ch, room_vnum(300))
     if freq >= 0:
-        scouter_on(g, ch, None, freq)
+        scouter_on(ch, None, freq)
 
 
-def telepath(g: GameWorld, att: Character, victim: Character, victim_away: bool = True) -> None:
+def telepath(att: Character, victim: Character, victim_away: bool = True) -> None:
     """... a telepath, the victim away by the arena unless asked."""
 
     att.set_skill_base(Skill.TELEPATHY, 100)
     if victim_away:
-        away(g, victim)
+        away(victim)
 
 
-def tired(g: GameWorld, victim: Character, sixteenths: int) -> None:
+def tired(victim: Character, sixteenths: int) -> None:
     """... with the victim at sixteenths/16 of their stamina."""
     from dbat.util.cint import cdiv
 
@@ -523,15 +538,16 @@ def repair_model(att: Character) -> None:
     set_flag(att, PlayerFlag.REPAIR, True)
 
 
-def holding_as(g: GameWorld, att: Character, name: str, vnum: obj_vnum, type_: ItemType | None = None) -> Object:
+def holding_as(att: Character, name: str, vnum: obj_vnum, type_: ItemType | None = None) -> Object:
     """... carrying item70 as an item of another number, named so."""
-    obj = holding(g, att, name, type_)
-    renumber(g, obj, vnum)
+    obj = holding(att, name, type_)
+    renumber(obj, vnum)
     return obj
 
 
-def wearing(g: GameWorld, att: Character, name: str, where: WearSlot, type_: ItemType | None = None) -> Object:
+def wearing(att: Character, name: str, where: WearSlot, type_: ItemType | None = None) -> Object:
     """... wearing item70, named so, where asked."""
+    g = att.world
 
     obj = _obj(g, 70)
     obj.name = name
@@ -557,15 +573,15 @@ def medical_stock(g: GameWorld) -> None:
 
     for vnum in (381, 382, 383, 385):
         spare = _obj(g, 70)
-        renumber(g, spare, obj_vnum(vnum))
+        renumber(spare, obj_vnum(vnum))
         spare.extract()
 
 
-def dragon_balls(g: GameWorld, att: Character, stars: list[int], forged: int = 0) -> None:
+def dragon_balls(att: Character, stars: list[int], forged: int = 0) -> None:
     """... carrying dragon balls: those of these stars, forged where asked."""
 
     for star in stars:
-        ball = holding_as(g, att, "ball", obj_vnum(19 + star))
+        ball = holding_as(att, "ball", obj_vnum(19 + star))
         if star == forged:
             set_flag(ball, ExtraFlag.FORGED, True)
 
@@ -577,7 +593,7 @@ def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
         if g.object_prototypes.find(vnum) is not None:
             continue
         spare = _obj(g, 70)
-        renumber(g, spare, vnum)
+        renumber(spare, vnum)
         spare.extract()
 
 
@@ -607,7 +623,8 @@ def room_stock(g: GameWorld, vnum: room_vnum) -> None:
     room.name = "A built room"
 
 
-def moved(g: GameWorld, ch: Character, to: room_vnum) -> None:
+def moved(ch: Character, to: room_vnum) -> None:
+    g = ch.world
     from dbat.entities.relocate import char_to_room
 
     room_stock(g, to)
@@ -615,8 +632,9 @@ def moved(g: GameWorld, ch: Character, to: room_vnum) -> None:
     char_to_room(g, ch, to)
 
 
-def laden(g: GameWorld, att: Character) -> None:
+def laden(att: Character) -> None:
     """... carrying as much weight as can be carried."""
+    g = att.world
 
     rock = _obj(g, 70)
     rock.name = "boulder"
@@ -624,25 +642,26 @@ def laden(g: GameWorld, att: Character) -> None:
     att.inventory.add(rock)
 
 
-def crowded(g: GameWorld, att: Character) -> None:
+def crowded(att: Character) -> None:
     """... carrying as many things as can be carried."""
 
     while att.carry_items < att.maximum_carried_items():
-        holding(g, att, "pebble")
+        holding(att, "pebble")
 
 
 # ---- For the scene files: what their translations of the setups above call ---------------------------------------
 
 
-def others_of(g: GameWorld, att: Character) -> Iterator[Character]:
+def others_of(att: Character) -> Iterator[Character]:
     """Everyone in att's room but att, walked as room_people() is."""
+    g = att.world
     return (c for c in _people(g, att.in_room) if c is not att)
 
 
-def snoop_first(g: GameWorld, att: Character) -> Character | None:
+def snoop_first(att: Character) -> Character | None:
     """snooped() with no `then`: the snooper, or None."""
     found = None
-    for c in _snooped(g, att):
+    for c in _snooped(att):
         if found is None:
             found = c
     return found
@@ -701,7 +720,7 @@ def first_obj_in(g: GameWorld, room: room_vnum) -> Object | None:
     return r.inventory.first() if r is not None else None
 
 
-def first_carried(g: GameWorld, ch: Character) -> Object | None:
+def first_carried(ch: Character) -> Object | None:
 
     return ch.inventory.first()
 
@@ -723,10 +742,10 @@ def throw_ready(att: Character) -> None:
     att.set_skill_base(Skill.THROW, 100)
 
 
-def th_type(g: GameWorld, ch: Character, line: str) -> None:
+def th_type(ch: Character, line: str) -> None:
     from dbat.harness import th
 
-    th.th_type(g, ch, line)
+    th.th_type(ch, line)
 
 
 def range_(a: int, b: int) -> list[int]:
@@ -734,7 +753,7 @@ def range_(a: int, b: int) -> list[int]:
     return list(range(a, b))
 
 
-def get_char_room_vis(g: GameWorld, ch: Character, name: str, number: int | None = None) -> Character | None:
+def get_char_room_vis(ch: Character, name: str, number: int | None = None) -> Character | None:
     """The game's get_char_room_vis() as the C++ binds it: the name, and the count or nullptr."""
     from dbat.systems.search import get_char_room_vis as find
     from dbat.systems.search import search_target
@@ -765,7 +784,7 @@ def char_plr_set(ch: Character, flag: PlayerFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
-def char_prf_set(g: GameWorld, ch: Character, flag: PrefFlag, on: bool) -> None:
+def char_prf_set(ch: Character, flag: PrefFlag, on: bool) -> None:
     set_flag(ch, flag, on)
 
 
@@ -793,5 +812,5 @@ def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool
     set_flag(room_of(g, room), flag, on)
 
 
-def set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
+def set_fighting(ch: Character, vict: Character) -> None:
     fighting.set_fighting(ch, vict)

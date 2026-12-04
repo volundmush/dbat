@@ -320,7 +320,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send("There appears to be nothing written on it.\r\n")
             return
         elif _sw5 == ItemType.BOARD:
-            show_board(g, board_vnum_of(g, obj), ch)
+            show_board(board_vnum_of(obj), ch)
         elif _sw5 == ItemType.CONTROL:
             ch.send(
                 "@RFUEL@D: {}{}@n\r\n",

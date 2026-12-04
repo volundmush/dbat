@@ -264,7 +264,7 @@ class TriggerEditor(olc_session):
         write_to_output(
             d,
             "Trigger saved to disk.\r\n"
-            if save_triggers(g, nn(self.zone))
+            if save_triggers(nn(self.zone))
             else "Could not write the trigger file; nothing was changed.\r\n",
         )
 

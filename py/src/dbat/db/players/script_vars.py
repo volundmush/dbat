@@ -12,7 +12,7 @@ from dbat.entities import Character
 from dbat.io.load_error import load_error
 from dbat.io.reader import c_atol, text_reader
 from dbat.io.writer import text_writer
-from dbat.structs import GameWorld, script_data
+from dbat.structs import script_data
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.log import mud_log, mudlog
 
@@ -38,8 +38,9 @@ def read_saved_vars(ch: Character) -> None:
         ch.script.global_vars.set(name, skip_spaces(rest), c_atol(context))
 
 
-def save_char_vars(g: GameWorld, ch: Character) -> None:
+def save_char_vars(ch: Character) -> None:
     """Saves a character's variables out to disk."""
+    g = ch.world
     if ch.script is None or ch.is_npc():  # no script, and so no variables, while the player is logging in
         return
     fn = player_path(SCRIPT_VARS_FILE, ch.display_name())

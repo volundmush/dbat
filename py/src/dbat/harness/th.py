@@ -212,7 +212,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     ch.pfilepos = create_entry(g, ch.name)
     ch.init_new_player()
     ch.time.birth = game_now(g) - birth_age(ch)  # what the first load would do anyway
-    save_char(g, ch)
+    save_char(ch)
     save_player_index(g)
 
     enter_player_game(d)
@@ -220,12 +220,13 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     if ch.total_level() == 0:
         do_start(ch)
     ch.set_admin_level(admlevel)
-    th_take_output(g, ch)
+    th_take_output(ch)
     return ch
 
 
-def th_type(g: GameWorld, ch: Character, line: str) -> None:
+def th_type(ch: Character, line: str) -> None:
     """Queues a line of input for ch and runs it, as if it had just been typed."""
+    g = ch.world
     d = ch.desc
     assert d is not None
     write_to_q(line[: MAX_INPUT_LENGTH - 1], d.input, False)  # process_input() never lets a longer line through
@@ -254,8 +255,9 @@ def th_connect(g: GameWorld) -> tuple[descriptor_data | None, int]:
     return None, -1
 
 
-def th_send(g: GameWorld, d: descriptor_data, peer: int, data: bytes) -> bool:
+def th_send(d: descriptor_data, peer: int, data: bytes) -> bool:
     """The client sends data, and the game reads it and runs what it can: False if the game closed the connection."""
+    g = d.world
     from dbat.net.connection import close_socket
     from dbat.net.game_loop import game_read_input
 
@@ -317,7 +319,7 @@ def th_output(ch: Character) -> str:
     return desc_output(d)
 
 
-def th_take_output(g: GameWorld, ch: Character) -> None:
+def th_take_output(ch: Character) -> None:
     assert ch.desc is not None
     desc_discard_output(ch.desc)
 
@@ -349,8 +351,8 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
     out = [str_format("rng {:d}\n", g.rng_seed)]
     for ch in chars:
         out.append(str_format("== {} sees:\n{}\n", ch.display_name(), th_output(ch)))
-        Crash_crashsave(g, ch)
-        save_char(g, ch)
+        Crash_crashsave(ch)
+        save_char(ch)
         path = player_path(PLR_FILE, ch.display_name())
         if path is not None:
             out.append(str_format("== {} saved: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
@@ -403,17 +405,18 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     ch.player_specials = player_special_data()
     ch.desc = d
     d.character = ch
-    if load_char(g, name, ch) < 0:
+    if load_char(name, ch) < 0:
         close_socket(d)
         return None
     enter_player_game(d)
     d.connected = ConnectionState.PLAYING
-    th_take_output(g, ch)
+    th_take_output(ch)
     return ch
 
 
-def th_type_at(g: GameWorld, d: descriptor_data, line: str) -> None:
+def th_type_at(d: descriptor_data, line: str) -> None:
     """Queues a line of input on d and runs it, as if it had just been typed."""
+    g = d.world
     write_to_q(line[: MAX_INPUT_LENGTH - 1], d.input, False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0

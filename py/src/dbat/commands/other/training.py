@@ -297,7 +297,7 @@ class CmdTrain(Command):
             ):
                 ch.exp = int(ch.exp + (level_exp(ch, ch.total_level() + 1) * 0.25))
                 ch.send("You gained quite a bit of experience from that!\r\n")
-            save_char(g, ch)
+            save_char(ch)
 
 
 class CmdPotential(Command):
@@ -1102,7 +1102,7 @@ def _player_tick(ch: Character, cash: bool) -> None:
         if has_flag(ch, PlayerFlag.PILOTING) and ch.ping == 0:
             ch.send("Your radar is ready to calculate the direction of another destination.\r\n")
     if ch.admlevel < AdminLevel.IMMORTAL and g.TOPCOUNTDOWN <= 0 and ch.total_level() > 0:
-        topWrite(g, ch)
+        topWrite(ch)
     if has_flag(ch, PlayerFlag.SELFD) and not has_flag(ch, PlayerFlag.SELFD2):
         if rand_number(g, 4, 100) < ch.skill(Skill.SELF_DESTRUCT):
             ch.send("You feel you are ready to self destruct!\r\n")

@@ -321,7 +321,7 @@ def _player_dies(ch: Character) -> None:
         ch.upgrade -= loss
         ch.send("@rYou lose @R{}@r upgrade points!@n\r\n", add_commas(loss))
     Crash_delete_crashfile(ch)
-    save_char(g, ch)
+    save_char(ch)
     ch.wait = g.config_info.ticks.pulse_violence * PASSES_PER_SEC
 
 

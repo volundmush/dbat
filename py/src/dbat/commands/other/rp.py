@@ -104,7 +104,7 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     assert d is not None
     d.acct.rpp = ch.rp
     save_account(d)
-    save_char(g, ch)
+    save_char(ch)
     ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)
     send_to_imm(g, str_format("RPP Purchase: {} {:d}", ch.display_name(), pay))
 
@@ -513,7 +513,7 @@ class CmdPose(Command):
             act(to_room, True, ch, None, None, act_target(act_to.room))
             ch.send("@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
             ch.assign_affect(AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
-            save_char(g, ch)
+            save_char(ch)
             before = ch.maximum_life_force()
             ch.gain_life_force(
                 ch.maximum_life_force() - before, True

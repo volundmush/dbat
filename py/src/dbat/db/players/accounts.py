@@ -15,7 +15,7 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, account, descriptor_data
+from dbat.structs import account, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -166,7 +166,7 @@ def customWrite(ch: Character, obj: Object) -> None:
     out.commit()
 
 
-def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
+def customRead(d: descriptor_data, type_: int, name: str) -> None:
     """The customs of the account by that name (type 1, for another's eyes) or of d's own."""
     path = player_path(CUSTOME_FILE, name if type_ == 1 else d.acct.user)
     if path is None:

@@ -110,12 +110,12 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
             players.append(ch)
         chars = [victim, *players]
         for ch in chars:
-            th.th_take_output(g, ch)  # what logging in sent them
+            th.th_take_output(ch)  # what logging in sent them
 
         def play_case(out: list[str], ch: Character, state: int, line: str, seed: int) -> None:
             circle_srandom(g, seed)
             run_setup(gr.states[state].setup, Frame(g, ch, victim, "", {}, "commands.grid"))
-            th.th_type(g, ch, line)
+            th.th_type(ch, line)
             th.th_pulses(g, 3)
             if world_audit(g, lambda problem: out.append(f"AUDIT: {problem}\n")):
                 raise CaseExit(3)

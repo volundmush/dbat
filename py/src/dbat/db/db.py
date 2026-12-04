@@ -262,8 +262,9 @@ def renum_world(g: GameWorld) -> None:
                 exit_.to_room = None
 
 
-def log_zone_error(g: GameWorld, zone: Zone, cmd_no: int, message: str) -> None:
+def log_zone_error(zone: Zone, cmd_no: int, message: str) -> None:
     """(reset.cpp)"""
+    g = zone.world
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     cmd = zone.cmd[cmd_no]
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}",
@@ -316,6 +317,6 @@ def renum_zone_table(g: GameWorld) -> None:
             if NO_ARG in (a, b, cc):
                 if not g.mini_mud:
                     bad = olda if a == NO_ARG else oldb if b == NO_ARG else oldc
-                    log_zone_error(g, zone, cmd_no, f"Invalid vnum {bad:d}, cmd disabled")
+                    log_zone_error(zone, cmd_no, f"Invalid vnum {bad:d}, cmd disabled")
                 c.command = Char.of("*")
             cmd_no += 1

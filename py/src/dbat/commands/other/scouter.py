@@ -695,7 +695,7 @@ class CmdScouter(Command):
             ch.send("Your scouter overloads and explodes!\r\n")
             act("$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
             obj.extract()
-            save_char(g, ch)
+            save_char(ch)
             return
         percent = max(vict.current_stamina(), 1) / max(vict.maximum_stamina(), 1) * 100
         act_triple(_POINTED, ch, None, vict)

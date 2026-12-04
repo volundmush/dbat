@@ -103,7 +103,8 @@ def open_rent_file(name: str, doing: str, number: int) -> tuple[text_reader | No
         return None, path
 
 
-def Crash_write_safe_file(g: GameWorld, ch: Character, rentcode: Rent, cost: int, save_type: str) -> bool:
+def Crash_write_safe_file(ch: Character, rentcode: Rent, cost: int, save_type: str) -> bool:
+    g = ch.world
     path = player_path(NEW_OBJ_FILES, ch.display_name())
     if path is None:
         mud_log("SYSERR: {}:{:d}: get_filename failed for {} of {}", "objsave.cpp", 0, save_type, ch.display_name())
@@ -169,8 +170,9 @@ _WEAR_FITS: dict[WearSlot, WearFlag | None] = {
 }
 
 
-def auto_equip(g: GameWorld, ch: Character, obj: Object, location: int) -> None:
+def auto_equip(ch: Character, obj: Object, location: int) -> None:
     # Lots of checks...
+    g = ch.world
     if location > 0:  # Was wearing it.
         j = WearSlot.by_id(location - 1)
         if j == WearSlot.LIGHT:
@@ -268,7 +270,7 @@ def Crash_save(g: GameWorld, obj: Object | None, out: text_writer, location: int
     if obj is None:
         return
     Crash_save_list(g, obj.contains, out, min(0, location) - 1)
-    write_object_record(g, out, obj, location)
+    write_object_record(out, obj, location)
     tmp = obj.in_obj
     while tmp is not None:
         tmp.weight = tmp.weight - obj.weight
@@ -294,16 +296,17 @@ def Crash_restore_weight_list(g: GameWorld, list_: id_list) -> None:
         Crash_restore_weight(g, g.objects.find(id_))
 
 
-def Crash_crashsave(g: GameWorld, ch: Character) -> None:
+def Crash_crashsave(ch: Character) -> None:
     if ch.is_npc():
         return
-    if Crash_write_safe_file(g, ch, Rent.CRASH, 0, "crashsave"):
+    if Crash_write_safe_file(ch, Rent.CRASH, 0, "crashsave"):
         set_flag(ch, PlayerFlag.CRASH, False)
 
 
-def Crash_load(g: GameWorld, ch: Character) -> int:
+def Crash_load(ch: Character) -> int:
     """Loads ch's objects from their rent file (or its backup, if it can't be read): 1 if they have none, -1 if
     neither could be read, else whether they should be charged for them (0) or not (1)."""
+    g = ch.world
     path = player_path(NEW_OBJ_FILES, ch.display_name())
     if path is None:
         return 1
@@ -314,7 +317,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
     except load_error:
         pass
     else:
-        return Crash_load_file(g, ch, file)
+        return Crash_load_file(ch, file)
 
     if not os.path.exists(path) and not os.path.exists(backup):
         return 1  # never had any, or lost them all and saved that
@@ -339,7 +342,7 @@ def Crash_load(g: GameWorld, ch: Character) -> int:
             ch.display_name(),
             backup,
         )
-        return Crash_load_file(g, ch, file)
+        return Crash_load_file(ch, file)
 
     mud_log(
         "SYSERR: {}:{:d}: fopen backup object file failed for {}: {}",
@@ -372,13 +375,14 @@ _RENT_MESSAGES: dict[Rent | None, tuple[LogLevel, str]] = {
 }
 
 
-def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
+def Crash_load_file(ch: Character, file: text_reader) -> int:
+    g = ch.world
     in_ = line_cursor(file)
     in_.next()
     orig_rent_code = read_rent_header(in_.line, Rent.UNDEFINED).rentcode
 
     if orig_rent_code in (Rent.RENTED, Rent.TIMED_OUT):
-        save_char(g, ch)
+        save_char(ch)
     level, message = _RENT_MESSAGES.get(
         orig_rent_code, (LogLevel.BRIEF, "WARNING: {} entering game with undefined rent code.")
     )
@@ -402,7 +406,7 @@ def Crash_load_file(g: GameWorld, ch: Character, file: text_reader) -> int:
                 name_to_drinkcon(g, temp, temp.liquid())
         if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
             set_flag(temp, ExtraFlag.UNBREAKABLE, False)
-        auto_equip(g, ch, temp, locate)
+        auto_equip(ch, temp, locate)
         rows.place(temp, locate)
 
     try:
@@ -468,8 +472,9 @@ def _Crash_extract_norents(g: GameWorld, obj: Object | None) -> None:
             obj.extract()
 
 
-def _Crash_extract_norent_eq(g: GameWorld, ch: Character) -> None:
+def _Crash_extract_norent_eq(ch: Character) -> None:
 
+    g = ch.world
     for j in WearSlot:
         worn = ch.equipment[j]
         if worn is None:
@@ -480,13 +485,14 @@ def _Crash_extract_norent_eq(g: GameWorld, ch: Character) -> None:
             _Crash_extract_norents(g, worn)
 
 
-def Crash_rentsave(g: GameWorld, ch: Character, cost: int) -> None:
+def Crash_rentsave(ch: Character, cost: int) -> None:
     """ch's things saved as they rent (or quit), the unrentable thrown away first, and then all taken from the game."""
+    g = ch.world
     if ch.is_npc():
         return
-    _Crash_extract_norent_eq(g, ch)
+    _Crash_extract_norent_eq(ch)
     _Crash_extract_from(g, ch.carrying.ids(), True)
-    if not Crash_write_safe_file(g, ch, Rent.RENTED, cost, "rentsave"):
+    if not Crash_write_safe_file(ch, Rent.RENTED, cost, "rentsave"):
         return
     for j in WearSlot:
         if ch.equipment[j] is not None:
@@ -494,8 +500,9 @@ def Crash_rentsave(g: GameWorld, ch: Character, cost: int) -> None:
     _Crash_extract_from(g, ch.carrying.ids(), False)
 
 
-def Crash_listrent(g: GameWorld, ch: Character, name: str) -> None:
+def Crash_listrent(ch: Character, name: str) -> None:
     """What name's rent file holds (show rent): its kind, then each object and what it costs."""
+    g = ch.world
 
     file, path = open_rent_file(name, "", 0)
     if file is None:
@@ -563,6 +570,6 @@ def Crash_save_all(g: GameWorld) -> None:
         if d.connected == ConnectionState.PLAYING and not nn(d.character).is_npc():
             ch = nn(d.character)
             if has_flag(ch, PlayerFlag.CRASH):
-                Crash_crashsave(g, ch)
-                save_char(g, ch)
+                Crash_crashsave(ch)
+                save_char(ch)
                 set_flag(ch, PlayerFlag.CRASH, False)

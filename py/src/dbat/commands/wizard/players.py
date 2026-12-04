@@ -371,7 +371,7 @@ class CmdLockout(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
@@ -389,7 +389,7 @@ class CmdLockout(Command):
             _lock_write(ch, arg)
             return
         d = vict.desc
-        Crash_rentsave(g, vict, 0)
+        Crash_rentsave(vict, 0)
         vict.extract()
         _lock_write(ch, vict.display_name())
         if d is not None and d.connected != ConnectionState.PLAYING:
@@ -472,7 +472,7 @@ class CmdAdvance(Command):
             )
 
         gain_exp_regardless(victim, level_exp(victim, newlevel) - victim.exp)
-        save_char(g, victim)
+        save_char(victim)
 
 
 class CmdHandout(Command):
@@ -574,7 +574,7 @@ class WizUtil(Command):
         raise NotImplementedError
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
@@ -590,7 +590,7 @@ class WizUtil(Command):
             ch.send("Hmmm...you'd better not.\r\n")
             return
         if self.change(vict):
-            save_char(g, vict)
+            save_char(vict)
 
 
 class CmdReroll(WizUtil):
@@ -1298,7 +1298,7 @@ class CmdSet(Command):
             vict = Character(g)
             clear_char(vict)
             vict.player_specials = player_special_data()
-            player_i = load_char(g, name, vict)
+            player_i = load_char(name, vict)
             if player_i < 0:
                 vict.free()
                 ch.send("There is no such player.\r\n")
@@ -1312,10 +1312,10 @@ class CmdSet(Command):
         if _perform_set(ch, vict, _find_set_field(field), value):
             if is_file:
                 vict.pfilepos = player_i
-                save_char(g, vict)
+                save_char(vict)
                 ch.send("Saved in file.\r\n")
             elif not vict.is_npc():
-                save_char(g, vict)
+                save_char(vict)
 
         # free the memory if we allocated it earlier
         if is_file:
@@ -1328,7 +1328,7 @@ class CmdChown(Command):
     min_admin = AdminLevel.IMPLEMENTOR
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         buf2, rest = take_arg(argument)
         buf3, rest = take_arg(rest)
 
@@ -1394,8 +1394,8 @@ class CmdChown(Command):
         else:
             obj.leave()
         ch.inventory.add(obj)
-        save_char(g, ch)
-        save_char(g, victim)
+        save_char(ch)
+        save_char(victim)
 
 
 class CmdSkillset(Command):

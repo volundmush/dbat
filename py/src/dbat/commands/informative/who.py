@@ -590,7 +590,7 @@ class CmdWhois(Command):
         victim = Character(g)
         clear_char(victim)
         victim.player_specials = player_special_data()
-        if load_char(g, argument, victim) < 0:
+        if load_char(argument, victim) < 0:
             ch.send("There is no such player.\r\n")
             victim.free()
             return

@@ -230,7 +230,7 @@ def _playing_string_cleanup(d: descriptor_data, action: StringAdd, slot: text_sl
         if action == StringAdd.SAVE and d.edit_text:
             store_mail(g, d.mail_to, ch.idnum, d.edit_text)
             write_to_output(d, "Message sent!\r\n")
-            notify_if_playing(g, ch, d.mail_to)
+            notify_if_playing(ch, d.mail_to)
         else:
             write_to_output(d, "Mail aborted.\r\n")
         d.draft = ""  # store_mail() keeps its own copy

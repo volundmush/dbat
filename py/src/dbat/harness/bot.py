@@ -175,7 +175,7 @@ class _replay:
             if got is not None and len(self.connections) < MAX_CONNECTIONS:
                 label, level, kit, race, sensei = got
                 ch = th.th_player_as(g, label, AdminLevel(level), nn(Race.by_id(race)), nn(Sensei.by_id(sensei)))
-                _equip_bot(g, ch, kit)
+                _equip_bot(ch, kit)
                 self.add_connection(label, nn_desc(ch), -1)
         elif text.startswith("login "):
             words = text[6:].split()
@@ -198,9 +198,9 @@ class _replay:
                 typed = text[sp + 1 :].encode("latin-1")
                 if c is not None:
                     if c.peer < 0:
-                        th.th_type_at(g, c.d, decode(typed[: MAX_INPUT_LENGTH - 1]))
+                        th.th_type_at(c.d, decode(typed[: MAX_INPUT_LENGTH - 1]))
                     else:
-                        th.th_send(g, c.d, c.peer, typed + b"\n")
+                        th.th_send(c.d, c.peer, typed + b"\n")
         elif text.startswith("leave "):
             c = self.find_connection(text[6:])
             if c is not None:
@@ -239,8 +239,9 @@ def _player_in_game(g: GameWorld, name: str) -> bool:
     return any(not ch.is_npc() and str_eq_nocase(ch.display_name(), name) for ch in g.each_character())
 
 
-def _equip_bot(g: GameWorld, ch: Character, kit: int) -> None:
+def _equip_bot(ch: Character, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
+    g = ch.world
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
     from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room
@@ -300,8 +301,8 @@ def _save_everything(g: GameWorld) -> None:
 
     for d in g.each_connection():
         if d.character is not None and desc_is_playing(d):
-            Crash_crashsave(g, d.character)  # first, as it clears the flag saying it needs doing
-            save_char(g, d.character)
+            Crash_crashsave(d.character)  # first, as it clears the flag saying it needs doing
+            save_char(d.character)
     Crash_save_all(g)
     House_save_all(g)
     save_mud_time(g, g.time_info)
@@ -393,7 +394,7 @@ def _return_all_players(g: GameWorld) -> None:
     for i in range(g.top_of_p_table + 1):
         ch = th.th_existing_player(g, g.player_table[i].name)
         if ch is not None:
-            Crash_crashsave(g, ch)
+            Crash_crashsave(ch)
 
 
 def _object_vnums(path: str) -> list[str]:
@@ -437,10 +438,10 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
         pc = Character(g)
         clear_char(pc)
         pc.player_specials = player_special_data()
-        position = load_char(g, g.player_table[i].name, pc)
+        position = load_char(g.player_table[i].name, pc)
         if position >= 0:
             pc.pfilepos = position  # save_char() skips characters without one
-            save_char(g, pc)
+            save_char(pc)
         pc.free()
     _save_zones(g)
     _note_changes("../first", ".", out, skip="plrobjs")

@@ -60,7 +60,6 @@ def save_account(d: descriptor_data | None) -> None:
 
 def fingerUser(ch: Character, name: str) -> None:
     """What finger shows of a user account."""
-    g = ch.world
     a = account()
     path = player_path(USER_FILE, name)
 
@@ -84,7 +83,7 @@ def fingerUser(ch: Character, name: str) -> None:
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
             ch.send("@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])
         ch.send("\n")
-        customRead(g, nn(ch.desc), 1, name)
+        customRead(nn(ch.desc), 1, name)
 
 
 def reward_offline_user(g: GameWorld, name: str, amt: int) -> None:

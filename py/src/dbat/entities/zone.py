@@ -81,7 +81,7 @@ class Zone(Entity):
 
             def zone_error(message: str) -> None:
                 nonlocal last_cmd
-                log_zone_error(g, self, cmd, message)  # noqa: B023
+                log_zone_error(self, cmd, message)  # noqa: B023
                 last_cmd = False
 
             if cmd.if_flag and not last_cmd and not mob_load and not obj_load:
@@ -275,17 +275,17 @@ class Zone(Entity):
 
             elif c == "T":  # trigger command
                 if cmd.arg1 == ScriptType.MOB.id and tmob is not None:
-                    attach(g, tmob, cmd.arg2)
+                    attach(tmob, cmd.arg2)
                     last_cmd = True
                 elif cmd.arg1 == ScriptType.OBJECT.id and tobj is not None:
-                    attach(g, tobj, cmd.arg2)
+                    attach(tobj, cmd.arg2)
                     last_cmd = True
                 elif cmd.arg1 == ScriptType.ROOM.id:
                     room = room_of(g, room_vnum(cmd.arg3))
                     if room is None:
                         zone_error("Invalid room number in trigger assignment")
                         raise AssertionError("a trigger for a room that doesn't exist: the C++ dereferences null")
-                    attach(g, room, cmd.arg2)
+                    attach(room, cmd.arg2)
                     last_cmd = True
 
             elif c == "V":

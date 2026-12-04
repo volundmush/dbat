@@ -4,6 +4,7 @@ default, and the containers keep the C++'s orders."""
 from __future__ import annotations
 
 import dataclasses
+from typing import Any
 
 import pytest
 
@@ -33,7 +34,8 @@ def mutable(x: object) -> bool:
 def test_builds_with_nothing_shared(cls: type) -> None:
     world = game_world_create()
     takes_world = cls.__name__ in entities.__all__ or cls is structs.descriptor_data
-    a, b = (cls(world), cls(world)) if takes_world else (cls(), cls())
+    make: Any = cls
+    a, b = (make(world), make(world)) if takes_world else (make(), make())
     for f in (f for f in dataclasses.fields(a) if f.name != "world"):  # one world, shared on purpose
         x: object = getattr(a, f.name)
         if mutable(x):

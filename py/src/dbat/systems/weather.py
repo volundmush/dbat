@@ -109,7 +109,7 @@ def _phase_powerup(ch: Character, phase: int) -> None:
     if bonus > 0:
         ch.assign_affect(AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
     ch.starphase = phase
-    save_char(g, ch)
+    save_char(ch)
 
 
 def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:

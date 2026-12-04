@@ -354,8 +354,9 @@ def save_board(g: GameWorld, board: board_info | None) -> bool:
     return True
 
 
-def board_vnum_of(g: GameWorld, obj: Object) -> obj_vnum:
+def board_vnum_of(obj: Object) -> obj_vnum:
     """The board obj is, by its vnum (-1 for one with no prototype)."""
+    g = obj.world
     from dbat.entities.objects import obj_get_vnum
 
     v = obj_get_vnum(g, obj)
@@ -376,8 +377,9 @@ def _find_special_board(vnum: obj_vnum) -> tuple[obj_vnum, NewsBoard, bool] | No
     return next((sb for sb in _SPECIAL_BOARDS if sb[0] == vnum), None)
 
 
-def _mark_board_visited(g: GameWorld, ch: Character, vnum: obj_vnum) -> None:
+def _mark_board_visited(ch: Character, vnum: obj_vnum) -> None:
     """Records that ch has just looked at a special board."""
+    g = ch.world
     sb = _find_special_board(vnum)
     if sb is not None:
         ch.set_last_read(sb[1], game_now(g))
@@ -406,8 +408,9 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
             tch.send("\r\n@GThere is a new {} Board Post.@n\r\n", board.label)
 
 
-def board_login_notices(g: GameWorld, ch: Character) -> None:
+def board_login_notices(ch: Character) -> None:
     """The new posts ch is told of as they come into the game."""
+    g = ch.world
     admin = ch.admlevel >= AdminLevel.IMMORTAL
     if admin and ch.last_read(NewsBoard.IMMORTAL) < g.BOARDNEWIMM:
         ch.send("\r\n@GMake sure to check the immortal board, there is a new post there.@n\r\n")
@@ -428,20 +431,23 @@ def _nth_message(board: board_info, n: int, from_oldest: bool) -> board_msg | No
     return board.messages[-n if from_oldest else n - 1]
 
 
-def _new_message(g: GameWorld, ch: Character, subject: str) -> board_msg:
+def _new_message(ch: Character, subject: str) -> board_msg:
+    g = ch.world
     return board_msg(name=ch.display_name(), timestamp=game_now(g), subject=subject)
 
 
-def _has_read(g: GameWorld, board: board_info, msg: board_msg, ch: Character) -> bool:
+def _has_read(board: board_info, msg: board_msg, ch: Character) -> bool:
+    g = ch.world
     return any(
         mem.name == ch.display_name() and mem.timestamp == msg.timestamp
         for mem in board.memory.get(memory_slot(g, msg), ())
     )
 
 
-def _mark_read(g: GameWorld, board: board_info, msg: board_msg, ch: Character) -> bool:
+def _mark_read(board: board_info, msg: board_msg, ch: Character) -> bool:
     """Records that ch has read msg. Returns True if that is new."""
-    if _has_read(g, board, msg, ch):
+    g = ch.world
+    if _has_read(board, msg, ch):
         return False
     _remember(board, memory_slot(g, msg), ch.display_name(), msg.timestamp)
     return True
@@ -462,7 +468,7 @@ _USAGE = (
 )
 
 
-def _send_board_banner(g: GameWorld, ch: Character, obj: ObjectTemplate | None, board_vnum: obj_vnum) -> None:
+def _send_board_banner(ch: Character, obj: ObjectTemplate | None, board_vnum: obj_vnum) -> None:
     if obj is None:
         mud_log("SYSERR: DEFUNCT BOARD VNUM {:d}.", raw_or_none(board_vnum))
         ch.send("@W                  This is a bulletin board.\r\n")
@@ -477,8 +483,9 @@ def _send_board_banner(g: GameWorld, ch: Character, obj: ObjectTemplate | None, 
     )
 
 
-def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
+def show_board(board_vnum: obj_vnum, ch: Character) -> None:
     """The list of a board's messages, newest first (or oldest, by ch's view order)."""
+    g = ch.world
     oldest_first = has_flag(ch, PrefFlag.VIEWORDER)
 
     if ch.is_npc():
@@ -493,7 +500,7 @@ def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
         return
 
     obj = board_proto(g, board_vnum)
-    _send_board_banner(g, ch, obj, board_vnum)
+    _send_board_banner(ch, obj, board_vnum)
 
     if not board.messages:
         ch.send("                  @WThe board is empty.@n\r\n")
@@ -509,7 +516,7 @@ def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
     for count, msg in enumerate(reversed(board.messages) if oldest_first else board.messages, 1):
         ch.send(
             "@D[{}] (@C{:>2d}@D) : @W{:>6.10} @D(@G{:<10}@D) ::@w {:<45}\r\n",
-            "@GX@D" if _has_read(g, board, msg, ch) else "@RX@D",
+            "@GX@D" if _has_read(board, msg, ch) else "@RX@D",
             count,
             asctime_text(msg.timestamp),
             CAP(msg.name),
@@ -518,12 +525,13 @@ def show_board(g: GameWorld, board_vnum: obj_vnum, ch: Character) -> None:
     ch.send("@rO@b============================================================================@rO@n\n")
 
     if obj is not None:
-        _mark_board_visited(g, ch, board_vnum)
-    save_char(g, ch)
+        _mark_board_visited(ch, board_vnum)
+    save_char(ch)
 
 
-def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: int) -> None:
+def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     """A board's message, by its number."""
+    g = ch.world
     if ch.is_npc():
         ch.send("Silly mob - reading is for pcs!\r\n")
         return
@@ -548,7 +556,7 @@ def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: in
         ch.send("That message exists only in your imagination.\r\n")
         return
 
-    added = _mark_read(g, board, msg, ch)
+    added = _mark_read(board, msg, ch)
     ch.send(
         "@r_____________________________________________________________________________@n\r\n\r\n@gMessage @W[@Y{:>2d}@W] @D: @c{:>6.10} @D(@C{}@D)\r\n@GTopic        @D: @w{}\r\n@r-------------------------------------------------------------------------@n\r\n\r\n{}\n@r_____________________________________________________________________________@n\r\n",
         arg,
@@ -559,22 +567,24 @@ def board_display_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: in
     )
 
     if board_proto(g, board_vnum) is not None:
-        _mark_board_visited(g, ch, board_vnum)
+        _mark_board_visited(ch, board_vnum)
     # really it's not so important to save after each view even if something WAS updated
     if added:
         save_board(g, board)
 
 
-def _start_post(g: GameWorld, board: board_info, msg: board_msg, ch: Character) -> None:
+def _start_post(board: board_info, msg: board_msg, ch: Character) -> None:
     """Shared by write and respond: puts msg on the board and opens the editor on its text."""
+    g = ch.world
     board.messages.insert(0, msg)
     set_flag(ch, PlayerFlag.WRITING, True)
     string_write(nn(ch.desc), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
     _announce_new_post(g, board.vnum)
 
 
-def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: str) -> None:
+def write_board_message(board_vnum: obj_vnum, ch: Character, arg: str) -> None:
     """A new message begun on the board, with the subject given."""
+    g = ch.world
     if ch.is_npc():
         ch.send("Orwellian police thwart your attempt at free speech.\r\n")
         return
@@ -597,11 +607,12 @@ def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: 
     subject = delete_doubledollar(subject)
 
     ch.send("Write your message.  (/s saves /h for help)\r\n")
-    _start_post(g, board, _new_message(g, ch, until_nul(subject) if subject else "No Subject"), ch)
+    _start_post(board, _new_message(ch, until_nul(subject) if subject else "No Subject"), ch)
 
 
-def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
+def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
     """A new message begun on the board, quoting the one numbered so."""
+    g = ch.world
     if ch.desc is None:
         return
     board = locate_board(g, board_vnum)
@@ -623,7 +634,7 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) 
         return
 
     # a subject longer than a board file line can hold would not load back
-    msg = _new_message(g, ch, until_nul(str_format("Re: {}", other.subject)))
+    msg = _new_message(ch, until_nul(str_format("Re: {}", other.subject)))
 
     ch.send("Write your message.  (/s saves /h for help)\r\n\r\n")
     act("@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
@@ -632,11 +643,12 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) 
         "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
     )
     write_to_output(nn(ch.desc), msg.data)
-    _start_post(g, board, msg, ch)
+    _start_post(board, msg, ch)
 
 
-def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: int) -> None:
+def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     """A board's message, by its number, taken off: one's own, or anyone's for those allowed."""
+    g = ch.world
     if ch.is_npc():
         ch.send("Nuts.. looks like you forgot your eraser back in mobland...\r\n")
         return

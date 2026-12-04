@@ -81,7 +81,7 @@ def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) ->
     # Oldest first, each after what it contains.
     for obj in reversed(saved):
         House_save(g, obj.contains, out, min(0, location) - 1)
-        write_object_record(g, out, obj, location)
+        write_object_record(out, obj, location)
         tmp = obj.in_obj
         while tmp is not None:
             tmp.weight = tmp.weight - obj.weight
@@ -200,8 +200,9 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
     return True
 
 
-def House_can_enter(g: GameWorld, ch: Character, house: room_vnum | None) -> bool:
+def House_can_enter(ch: Character, house: room_vnum | None) -> bool:
     """Whether ch may enter the house: anyone, unless it is private and ch neither owns it nor is a guest."""
+    g = ch.world
     h = find_house(g, house)
     if has_flag(ch, AdminFlag.ALLHOUSES) or h is None:
         return True
@@ -212,7 +213,8 @@ def House_can_enter(g: GameWorld, ch: Character, house: room_vnum | None) -> boo
     return False
 
 
-def _House_list_guests(g: GameWorld, ch: Character, house: house_control_rec, quiet: bool) -> None:
+def _House_list_guests(ch: Character, house: house_control_rec, quiet: bool) -> None:
+    g = ch.world
     if not house.guests:
         if not quiet:
             ch.send("  Guests: None\r\n")
@@ -231,7 +233,8 @@ def _House_list_guests(g: GameWorld, ch: Character, house: house_control_rec, qu
     ch.send("\r\n")
 
 
-def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
+def hcontrol_list_houses(ch: Character) -> None:
+    g = ch.world
     if not g.houses:
         ch.send("No houses have been defined.\r\n")
         return
@@ -254,7 +257,7 @@ def hcontrol_list_houses(g: GameWorld, ch: Character) -> None:
             CAP(temp),
             last_pay,
         )
-        _House_list_guests(g, ch, house, True)
+        _House_list_guests(ch, house, True)
 
 
 # "House Control" functions
@@ -267,7 +270,8 @@ HCONTROL_FORMAT = (
 )
 
 
-def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
+def _hcontrol_build_house(ch: Character, arg: str) -> None:
+    g = ch.world
     if len(g.houses) >= MAX_HOUSES:
         ch.send("Max houses already defined.\r\n")
         return
@@ -327,7 +331,8 @@ def _hcontrol_build_house(g: GameWorld, ch: Character, arg: str) -> None:
     House_save_control(g)
 
 
-def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
+def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
+    g = ch.world
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
@@ -363,7 +368,8 @@ def _hcontrol_destroy_house(g: GameWorld, ch: Character, arg: str) -> None:
             set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, True)
 
 
-def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
+def _hcontrol_pay_house(ch: Character, arg: str) -> None:
+    g = ch.world
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
@@ -378,24 +384,25 @@ def _hcontrol_pay_house(g: GameWorld, ch: Character, arg: str) -> None:
     ch.send("Payment recorded.\r\n")
 
 
-def do_hcontrol(g: GameWorld, ch: Character, argument: str) -> None:
+def do_hcontrol(ch: Character, argument: str) -> None:
     """The hcontrol command itself, used by imms to create/destroy houses."""
     arg1, rest = take_word(argument)
     arg2 = skip_spaces(rest)
 
     if is_abbrev(arg1, "build"):
-        _hcontrol_build_house(g, ch, arg2)
+        _hcontrol_build_house(ch, arg2)
     elif is_abbrev(arg1, "destroy"):
-        _hcontrol_destroy_house(g, ch, arg2)
+        _hcontrol_destroy_house(ch, arg2)
     elif is_abbrev(arg1, "pay"):
-        _hcontrol_pay_house(g, ch, arg2)
+        _hcontrol_pay_house(ch, arg2)
     elif is_abbrev(arg1, "show"):
-        hcontrol_list_houses(g, ch)
+        hcontrol_list_houses(ch)
     else:
         ch.send(HCONTROL_FORMAT)
 
 
-def do_house(g: GameWorld, ch: Character, argument: str) -> None:
+def do_house(ch: Character, argument: str) -> None:
+    g = ch.world
     arg, _ = take_arg(argument)
 
     if not has_flag(room_of(g, ch.in_room), RoomFlag.HOUSE):
@@ -408,7 +415,7 @@ def do_house(g: GameWorld, ch: Character, argument: str) -> None:
     if ch.idnum != house.owner:
         ch.send("Only the primary owner can set guests.\r\n")
     elif not arg:
-        _House_list_guests(g, ch, house, False)
+        _House_list_guests(ch, house, False)
     elif (id_ := get_id_by_name(g, arg)) < 0:
         ch.send("No such player.\r\n")
     elif id_ == ch.idnum:

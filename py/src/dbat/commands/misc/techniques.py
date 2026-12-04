@@ -1728,7 +1728,7 @@ class CmdKanso(Command):
         if not vict.has_affect_setting(AffFlag.HYDROZAP):  # Drop their AGL/CON if not already lowered
             vict.send("@RYou feel less agile and your muscles ache!@n\r\n")
             vict.assign_affect(AffFlag.HYDROZAP, None, -1, 0, -4, -4, 0, 0, 0)
-            save_char(g, vict)
+            save_char(vict)
         if skill > pdice and not has_flag(vict, AffFlag.PARA):  # Paralyze them too
             act_triple(
                 act_msgs(

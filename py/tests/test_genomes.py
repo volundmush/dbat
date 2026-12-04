@@ -60,7 +60,7 @@ def test_only_the_race_that_has_them() -> None:
 )
 def test_a_players_file(race: Race, lines: str, numbers: list[int]) -> None:
     ch = _of(Race.HUMAN)
-    read_pfile_tags(ch.world, ch, text_reader("x", f"{lines}Race: {race.id}\n"))  # the race may come after
+    read_pfile_tags(ch, text_reader("x", f"{lines}Race: {race.id}\n"))  # the race may come after
     assert ch.race is race and genome_numbers(ch) == numbers
     out = io.StringIO()
     for tag in PFILE_TAGS:

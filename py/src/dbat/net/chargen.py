@@ -606,7 +606,7 @@ def _finish_creation(d: descriptor_data) -> None:
         ch.pfilepos = create_entry(g, ch.name)
     # Now GET_NAME() will work properly.
     ch.init_new_player()
-    save_char(g, ch)
+    save_char(ch)
     save_player_index(g)
     write_to_output(d, str_format("{}\r\n*** PRESS RETURN: ", g.motd))
     d.connected = ConnectionState.READ_MOTD

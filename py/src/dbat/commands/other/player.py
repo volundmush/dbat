@@ -186,7 +186,7 @@ class CmdQuit(Command):
                 stop_auction(g, AuctionState.QUIT_CANCEL, None)
             # If someone is quitting in their house, let them load back here. (The past was refused above.)
             _remember_load_room(ch)
-            Crash_rentsave(g, ch, 0)
+            Crash_rentsave(ch, 0)
             ch.extract()  # Char is saved before extracting.
         # Remove any snoopers
         if desc.snoop_by is not None:
@@ -210,15 +210,15 @@ class CmdSave(Command):
             # crashes. Note that houses are still automatically saved without this enabled. This code assumes that guest
             # immortals aren't trustworthy.
             if g.config_info.csd.auto_save and ch.admlevel < AdminLevel.IMMORTAL:
-                write_aliases(g, ch)
-                save_char(g, ch)
-                Crash_crashsave(g, ch)
+                write_aliases(ch)
+                save_char(ch)
+                Crash_crashsave(ch)
                 _remember_load_room(ch)
                 return
-        write_aliases(g, ch)
+        write_aliases(ch)
         _remember_load_room(ch)
-        save_char(g, ch)
-        Crash_crashsave(g, ch)
+        save_char(ch)
+        Crash_crashsave(ch)
 
 
 class CmdPractice(Command):
@@ -700,4 +700,4 @@ class CmdAlias(Command):
     names = (Name("alias", "ali"),)
 
     def execute(self) -> None:
-        do_alias(self.g, self.ch, self.args)
+        do_alias(self.ch, self.args)

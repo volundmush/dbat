@@ -76,9 +76,10 @@ def _set_place(g: GameWorld, x: int, points: int, name: str) -> None:
     g.topname[x] = name
 
 
-def topWrite(g: GameWorld, ch: Character) -> None:
+def topWrite(ch: Character) -> None:
     """Puts ch on the toplist where they now belong, moving those below down a place, and saves it if anything
     changed."""
+    g = ch.world
     if ch.admlevel >= AdminLevel.IMMORTAL or ch.is_npc():
         return
     if not g.TOPLOADED:

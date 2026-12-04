@@ -124,8 +124,8 @@ class pfile_reader:
     did (quirk): a flags line short of its four words keeps the words of the flags line before it, whichever kind it
     was, and "SkCl", "Tcos", "Ecls" and "Mcls" share their numbers."""
 
-    def __init__(self, g: GameWorld, ch: Character, reader: text_reader) -> None:
-        self.g = g
+    def __init__(self, ch: Character, reader: text_reader) -> None:
+        self.g = ch.world
         self.ch = ch
         self.reader = reader
         self.value = ""  # the line after its tag
@@ -769,8 +769,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
 _BY_TAG = {row.tag: row for row in PFILE_TAGS}
 
 
-def read_pfile_tags(g: GameWorld, ch: Character, reader: text_reader) -> None:
-    r = pfile_reader(g, ch, reader)
+def read_pfile_tags(ch: Character, reader: text_reader) -> None:
+    r = pfile_reader(ch, reader)
     while (line := reader.line()) is not None:
         if len(line) < 4:
             continue  # no tag; the old reader read past the line's end for one
@@ -786,15 +786,17 @@ def read_pfile_tags(g: GameWorld, ch: Character, reader: text_reader) -> None:
             ch.add_genome(genome)
 
 
-def write_pfile_tags(g: GameWorld, ch: Character, out: text_writer, affects: list[affected_type]) -> None:
+def write_pfile_tags(ch: Character, out: text_writer, affects: list[affected_type]) -> None:
+    g = ch.world
     w = pfile_writer(g, ch, out, affects)
     for row in PFILE_TAGS:
         if row.write is not None:
             row.write(w, row.tag)
 
 
-def load_char(g: GameWorld, name: str, ch: Character) -> int:
+def load_char(name: str, ch: Character) -> int:
     """Loads the player called name into ch: their place in the player index, or -1 if they couldn't be."""
+    g = ch.world
     id_ = get_ptable_by_name(g, name)
     if id_ < 0:
         return -1
@@ -929,7 +931,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     ps.color_choices.clear()
 
     try:
-        read_pfile_tags(g, ch, reader)
+        read_pfile_tags(ch, reader)
     except load_error as e:
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: {}", e.text())
         return -1
@@ -957,8 +959,9 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
     return id_
 
 
-def save_char(g: GameWorld, ch: Character) -> None:
+def save_char(ch: Character) -> None:
     """Writes the vital data of a player to the player file, and updates their entry in the player index."""
+    g = ch.world
     if ch.is_npc() or ch.pfilepos < 0:
         return
     # If ch->desc is not null, then we need to update some session data before saving.
@@ -994,7 +997,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
         else:
             tmp_aff.append(affected_type(bitvector=AffFlag.DONTUSE))  # type 0: not used
 
-    save_char_vars(g, ch)
+    save_char_vars(ch)
 
     if len(ch.affected) > MAX_AFFECT + 1:
         mud_log("SYSERR: WARNING: OUT OF STORE ROOM FOR AFFECTED TYPES!!!")
@@ -1006,7 +1009,7 @@ def save_char(g: GameWorld, ch: Character) -> None:
     ch.reset_affected_abilities()
 
     out = text_writer(fname, True)
-    write_pfile_tags(g, ch, out, tmp_aff)
+    write_pfile_tags(ch, out, tmp_aff)
     out.commit()
 
     # add spell and eq affections back in now

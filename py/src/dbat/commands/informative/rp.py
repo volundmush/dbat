@@ -179,7 +179,7 @@ class CmdKyodaika(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             return
         if ch.race is not Race.NAMEK:
@@ -224,7 +224,7 @@ class CmdKyodaika(Command):
             )
             ch.send("@cStrength@D: @C-5\r\n@cSpeed@D: @c+2@n\r\n")
             ch.remove_affects_setting(AffFlag.KYODAIKA)
-        save_char(g, ch)
+        save_char(ch)
 
 
 class CmdTable(Command):
@@ -749,7 +749,7 @@ class CmdExchange(Command):
             nn(vict.desc).acct.rpp += amt
             save_account(vict.desc)
             vict.trp = vict.trp + amt
-            save_char(g, vict)
+            save_char(vict)
             vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
         ch.rp = ch.rp - amt
         nn(ch.desc).acct.rpp -= amt
@@ -766,7 +766,7 @@ class CmdExchange(Command):
             amt,
             arg,
         )
-        save_char(g, ch)
+        save_char(ch)
 
 
 class CmdRoomdisplay(Command):

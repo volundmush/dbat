@@ -320,7 +320,7 @@ def char_set_blocked(ch: Character, v: Character | None) -> None:
     ch.blocked = v
 
 
-def char_set_last_tell(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_last_tell(ch: Character, v: int) -> None:
     ps = ch.player_data("last_tell")
     if ps is not None:
         ps.last_tell = v
@@ -357,7 +357,7 @@ def obj_from_char(g: GameWorld, object_: Object | None) -> None:
     object_.leave()
 
 
-def equip_char(g: GameWorld, ch: Character, obj: Object, pos: WearSlot) -> None:
+def equip_char(ch: Character, obj: Object, pos: WearSlot) -> None:
     ch.equipment.equip(obj, pos)
 
 
@@ -369,48 +369,48 @@ def char_from_room(g: GameWorld, ch: Character | None) -> None:
     ch.leave()
 
 
-def char_inventory(g: GameWorld, ch: Character) -> Iterator[Object]:
+def char_inventory(ch: Character) -> Iterator[Object]:
     """What a character carries (ch.inventory)."""
     return iter(ch.inventory)
 
 
-def getMaxPLTrans(g: GameWorld, ch: Character) -> int:
+def getMaxPLTrans(ch: Character) -> int:
     return ch.maximum_power_level_in_form()
 
 
-def getMaxPL(g: GameWorld, ch: Character) -> int:
+def getMaxPL(ch: Character) -> int:
     return ch.maximum_power_level()
 
 
-def getEffMaxPL(g: GameWorld, ch: Character) -> int:
+def getEffMaxPL(ch: Character) -> int:
     return ch.effective_maximum_power_level()
 
 
-def getCurPL(g: GameWorld, ch: Character) -> int:
+def getCurPL(ch: Character) -> int:
     return ch.current_power_level()
 
 
-def getMaxKI(g: GameWorld, ch: Character) -> int:
+def getMaxKI(ch: Character) -> int:
     return ch.maximum_ki()
 
 
-def getCurKI(g: GameWorld, ch: Character) -> int:
+def getCurKI(ch: Character) -> int:
     return ch.current_ki()
 
 
-def getMaxST(g: GameWorld, ch: Character) -> int:
+def getMaxST(ch: Character) -> int:
     return ch.maximum_stamina()
 
 
-def getCurST(g: GameWorld, ch: Character) -> int:
+def getCurST(ch: Character) -> int:
     return ch.current_stamina()
 
 
-def getMaxLF(g: GameWorld, ch: Character) -> int:
+def getMaxLF(ch: Character) -> int:
     return ch.maximum_life_force()
 
 
-def getCurLF(g: GameWorld, ch: Character) -> int:
+def getCurLF(ch: Character) -> int:
     return ch.current_life_force()
 
 
@@ -426,31 +426,31 @@ def restoreVitals(ch: Character, announce: bool) -> None:
     ch.restore_vitals(announce)
 
 
-def decCurHealth(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
+def decCurHealth(ch: Character, amt: int, floor: int) -> int:
     return ch.lose_health(amt, floor)
 
 
-def decCurHealthPercent(g: GameWorld, ch: Character, amt: float, floor: int) -> int:
+def decCurHealthPercent(ch: Character, amt: float, floor: int) -> int:
     return ch.lose_health_percent(amt, floor)
 
 
-def decCurKI(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
+def decCurKI(ch: Character, amt: int, floor: int) -> int:
     return ch.lose_ki(amt, floor)
 
 
-def decCurST(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
+def decCurST(ch: Character, amt: int, floor: int) -> int:
     return ch.lose_stamina(amt, floor)
 
 
-def decCurLF(g: GameWorld, ch: Character, amt: int, floor: int) -> int:
+def decCurLF(ch: Character, amt: int, floor: int) -> int:
     return ch.lose_life_force(amt, floor)
 
 
-def incCurLF(g: GameWorld, ch: Character, amt: int, limit_max: bool) -> int:
+def incCurLF(ch: Character, amt: int, limit_max: bool) -> int:
     return ch.gain_life_force(amt, limit_max)
 
 
-def getMaxCarryWeight(g: GameWorld, ch: Character) -> int:
+def getMaxCarryWeight(ch: Character) -> int:
     return ch.maximum_carry_weight()
 
 
@@ -458,11 +458,11 @@ def char_gold_carry(ch: Character) -> int:
     return ch.maximum_gold()
 
 
-def char_set_carrying(g: GameWorld, ch: Character, v: Character | None) -> None:
+def char_set_carrying(ch: Character, v: Character | None) -> None:
     ch.set_carried_character(v)
 
 
-def char_set_carried_by(g: GameWorld, ch: Character, v: Character | None) -> None:
+def char_set_carried_by(ch: Character, v: Character | None) -> None:
     ch.set_carrier(v)
 
 
@@ -474,7 +474,7 @@ def char_set_skills_perf(ch: Character, i: Skill, v: int) -> None:
     ch.set_skill_perfection(i, v)
 
 
-def sense_memory_write(g: GameWorld, ch: Character, vict: Character) -> None:
+def sense_memory_write(ch: Character, vict: Character) -> None:
     ch.write_sense_memory(vict)
 
 
@@ -486,11 +486,11 @@ def char_body_set(ch: Character, where: WearSlot, on: bool) -> None:
     ch.set_body_part(where, on)
 
 
-def char_get_speedi(g: GameWorld, ch: Character) -> float:
+def char_get_speedi(ch: Character) -> float:
     return ch.speed()
 
 
-def add_follower(g: GameWorld, ch: Character, leader: Character) -> None:
+def add_follower(ch: Character, leader: Character) -> None:
     ch.follow(leader)
 
 
@@ -502,20 +502,19 @@ def char_get_level(ch: MobTemplate) -> int:
     return ch.total_level()
 
 
-def admin_set(g: GameWorld, ch: Character, value: AdminLevel) -> None:
+def admin_set(ch: Character, value: AdminLevel) -> None:
     ch.set_admin_level(value)
 
 
-def affect_to_char(g: GameWorld, ch: Character, af: affected_type) -> None:
+def affect_to_char(ch: Character, af: affected_type) -> None:
     ch.add_affect(af)
 
 
-def affect_total(g: GameWorld, ch: Character) -> None:
+def affect_total(ch: Character) -> None:
     ch.affect_total()
 
 
 def assign_affect(
-    g: GameWorld,
     ch: Character,
     flag: AffFlag,
     skill: Ability | None,
@@ -530,7 +529,7 @@ def assign_affect(
     ch.assign_affect(flag, skill, dur, str_, con, intel, agl, wis, spd)
 
 
-def extract_obj(g: GameWorld, obj: Object) -> None:
+def extract_obj(obj: Object) -> None:
     obj.extract()
 
 
@@ -785,53 +784,53 @@ def char_set_absorbs(ch: Character, v: int) -> None:
     ch.absorbs = v
 
 
-def char_set_conditions(g: GameWorld, ch: Character, i: Condition, v: int) -> None:
+def char_set_conditions(ch: Character, i: Condition, v: int) -> None:
     ch.set_condition(i, v)
 
 
-def char_set_practice_points(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_practice_points(ch: Character, v: int) -> None:
     ps = ch.player_data("practice_points")
     if ps is not None:
         ps.practice_points = v
 
 
-def char_set_trainstr(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_trainstr(ch: Character, v: int) -> None:
     ch.set_training(Stat.STRENGTH, v)
 
 
-def char_set_trainint(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_trainint(ch: Character, v: int) -> None:
     ch.set_training(Stat.INTELLIGENCE, v)
 
 
-def char_set_traincon(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_traincon(ch: Character, v: int) -> None:
     ch.set_training(Stat.CONSTITUTION, v)
 
 
-def char_set_trainwis(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_trainwis(ch: Character, v: int) -> None:
     ch.set_training(Stat.WISDOM, v)
 
 
-def char_set_trainagl(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_trainagl(ch: Character, v: int) -> None:
     ch.set_training(Stat.AGILITY, v)
 
 
-def char_set_trainspd(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_trainspd(ch: Character, v: int) -> None:
     ch.set_training(Stat.SPEED, v)
 
 
-def char_set_invis_level(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_invis_level(ch: Character, v: int) -> None:
     ps = ch.player_data("invis_level")
     if ps is not None:
         ps.invis_level = v
 
 
-def char_set_wimp_level(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_wimp_level(ch: Character, v: int) -> None:
     ps = ch.player_data("wimp_level")
     if ps is not None:
         ps.wimp_level = v
 
 
-def char_set_freeze_level(g: GameWorld, ch: Character, v: int) -> None:
+def char_set_freeze_level(ch: Character, v: int) -> None:
     ps = ch.player_data("freeze_level")
     if ps is not None:
         ps.freeze_level = v

@@ -70,8 +70,9 @@ def read_trigger_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "trg", lambda r, vnum: _read_trigger(g, r, trig_vnum(vnum)))
 
 
-def save_triggers(g: GameWorld, in_zone: Zone) -> bool:
+def save_triggers(in_zone: Zone) -> bool:
     """Writes every trigger of the zone to <zone>.trg; False, having logged why, if it couldn't."""
+    g = in_zone.world
     zone = in_zone.number
     out = text_writer(f"{TRG_PREFIX}{zone.value:d}.trg")
     for i in range(in_zone.bot, in_zone.top + 1):

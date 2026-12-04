@@ -166,10 +166,10 @@ def _audit(g: GameWorld, out: list[str]) -> None:
         raise CaseExit(3)
 
 
-def _set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
+def _set_fighting(ch: Character, vict: Character) -> None:
     from dbat.harness.scene_bindings import function
 
-    function("set_fighting", "", "set_fighting")(g, ch, vict)
+    function("set_fighting", "", "set_fighting")(ch, vict)
 
 
 class Driver:
@@ -200,15 +200,15 @@ class Driver:
                 sword = read_object(g, obj_vnum(301))
                 assert sword is not None
                 ch.equipment.equip(sword, WearSlot.WIELD)
-            th.th_take_output(g, ch)
+            th.th_take_output(ch)
             self.att.append(ch)
-        th.th_take_output(g, self.victim)
+        th.th_take_output(self.victim)
         cast.chest = read_object(g, obj_vnum(300))  # to aim at
         obj_to_room(g, cast.chest, ARENA)
         cast.android = th.th_player_as(g, "Andy", AdminLevel.MORTAL, Race.ANDROID, Sensei.ANDSIX)
         cast.android.level = 20
         place(cast.android, room_vnum(300))
-        th.th_take_output(g, cast.android)
+        th.th_take_output(cast.android)
 
     def play(self, out: list[str], a: int, att: Character, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
@@ -248,8 +248,8 @@ class Driver:
         if sit is not None:
             run_setup(sit.setup, Frame(g, att, victim, "", {"skill": attack.skill}, "techniques.grid"))
         if (sit.fighting if sit is not None else not target) and dummy is not None:
-            _set_fighting(g, att, dummy)
-            _set_fighting(g, dummy, att)
+            _set_fighting(att, dummy)
+            _set_fighting(dummy, att)
         if attack.area:
             target = ""
         if beast is not None and target == "namek":  # a mob knows players by name
@@ -260,7 +260,7 @@ class Driver:
 
             command_function("do_" + attack.command)(att, str_format("{} {}", target, charge), 0, 0)
         else:
-            th.th_type(g, att, line)
+            th.th_type(att, line)
         th.th_pulses(g, 1)
         _audit(g, out)
         out.append(th.th_write_case_record(g, chars, False))
@@ -291,14 +291,14 @@ class Driver:
         att.charge = att.maximum_ki()
         run_setup(sc.setup, Frame(g, att, victim, part, {}, sc.where))
         if sc.fighting and dummy is not None:
-            _set_fighting(g, att, dummy)
-            _set_fighting(g, dummy, att)
+            _set_fighting(att, dummy)
+            _set_fighting(dummy, att)
         if sc.by_mob:
             from dbat.commands.offense.attack import CmdAttack
 
             CmdAttack.run(att, sc.line)
         else:
-            th.th_type(g, att, sc.line)
+            th.th_type(att, sc.line)
         th.th_pulses(g, 1)
         _audit(g, out)
         record = [c for c in chars if c is not None]  # the helper is always cast

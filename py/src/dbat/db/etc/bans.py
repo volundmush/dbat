@@ -106,7 +106,8 @@ def isbanned(g: GameWorld, hostname: str) -> Ban:
 _BAN_LIST_FORMAT = "{:<40.40}  {:<8.8}  {:<10.10}  {:<16.16}\r\n"
 
 
-def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
+def do_ban(ch: Character, argument: str) -> None:
+    g = ch.world
     if not argument:
         if not g.ban_list:
             ch.send("No sites are banned.\r\n")
@@ -147,7 +148,8 @@ def do_ban(g: GameWorld, ch: Character, argument: str) -> None:
     save_ban_list(g)
 
 
-def do_unban(g: GameWorld, ch: Character, argument: str) -> None:
+def do_unban(ch: Character, argument: str) -> None:
+    g = ch.world
     site, _ = take_arg(argument)
     if not site:
         ch.send("A site to unban might help.\r\n")

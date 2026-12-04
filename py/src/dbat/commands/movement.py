@@ -674,7 +674,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
             return False
         ch.send("Your skill in {} aids in your movement.\r\n", ex.dcskill.label)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(g, ch, to_room()):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, to_room()):
         ch.send("That's private property -- no trespassing!\r\n")
         return False
     if (
@@ -1723,7 +1723,7 @@ def _portal_move_cost(ch: Character, dest_room: room_vnum | None, need_specials_
         else:
             ch.send("You are too exhausted.\r\n")
         return -1
-    if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(g, ch, dest_room):
+    if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, dest_room):
         ch.send("That's private property -- no trespassing!\r\n")
         return -1
     if (

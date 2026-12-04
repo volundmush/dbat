@@ -352,7 +352,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
         )
         b.bestow(wch)
         if b.saves:
-            save_char(g, wch)
+            save_char(wch)
         g.SELFISHMETER += 1
         mudlog(
             g,
@@ -716,6 +716,6 @@ def shenron_hears(ch: Character, text: str) -> bool:
         g.WISH[0] = 1
     # quirk: saves the first one named once for each one named
     for _ in range(w.count()):
-        save_char(g, w.first())
+        save_char(w.first())
     save_mud_time(g, g.time_info)
     return True

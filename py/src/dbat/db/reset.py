@@ -71,7 +71,8 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
     return BLOCK_NORMAL_RESET
 
 
-def log_zone_error(g: GameWorld, zone: Zone, cmd: reset_com, message: str) -> None:
+def log_zone_error(zone: Zone, cmd: reset_com, message: str) -> None:
+    g = zone.world
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     mudlog(
         g,
@@ -88,8 +89,9 @@ def log_zone_error(g: GameWorld, zone: Zone, cmd: reset_com, message: str) -> No
 DISABLED = Char.of("*")
 
 
-def attach(g: GameWorld, owner: Character | Object | Room, vnum: int) -> None:
+def attach(owner: Character | Object | Room, vnum: int) -> None:
     """A 'T' command's trigger: a new instance of it, last in owner's scripts."""
+    g = owner.world
     proto = g.trigger_prototypes.find(trig_vnum(vnum))
     if proto is None:
         raise AssertionError("a reset's trigger that doesn't exist: the C++ adds a null trigger")

@@ -326,7 +326,7 @@ class Fight:
 
     def weapon(self, ch: Character, slot: WearSlot = WearSlot.WIELD) -> Object:
         r = self.r
-        obj = kit.wield(self.g, ch, r.choice(WEAPON_KINDS).number(), slot)
+        obj = kit.wield(ch, r.choice(WEAPON_KINDS).number(), slot)
         obj.value[VAL_ALL_MATERIAL] = r.choice(MATERIALS).id
         obj.value[VAL_ALL_HEALTH] = r.choice((1, 5, 40, 100))
         obj.weight = r.choice((1, 5, 30))
@@ -360,14 +360,14 @@ class Fight:
             if self.chance(0.1):
                 set_flag(obj, ExtraFlag.UNBREAKABLE, True)
             if self.chance(0.1):
-                kit.renumber(self.g, obj, obj_vnum(r.choice((20098, 20099))))
+                kit.renumber(obj, obj_vnum(r.choice((20098, 20099))))
             ch.equipment.equip(obj, slot)
         if self.chance(0.1):
             ruby = self.carried(ch, 6600)
             set_flag(ruby, ExtraFlag.HOT, True)
 
     def carried(self, ch: Character, vnum: int) -> Object:
-        obj = kit.carries_as(self.g, ch, obj_vnum(vnum), "thing")
+        obj = kit.carries_as(ch, obj_vnum(vnum), "thing")
         return obj
 
     def thing(self, vnum: int) -> Object:
@@ -389,7 +389,7 @@ class Fight:
         if self.chance(0.1):
             set_flag(obj, ExtraFlag.UNBREAKABLE, True)
             if self.chance(0.5):
-                kit.renumber(self.g, obj, obj_vnum(87))
+                kit.renumber(obj, obj_vnum(87))
         if self.chance(0.5) and obj.item_number == obj_vnum(79):
             wall = self.thing(79)
             obj.fellow_wall = wall
@@ -439,7 +439,7 @@ class Fight:
     def fighting(self, a: Character, b: Character) -> None:
         from dbat.harness.scene_bindings import function
 
-        function("set_fighting", "", "set_fighting")(self.g, a, b)
+        function("set_fighting", "", "set_fighting")(a, b)
 
     def both_fight(self, a: Character, b: Character) -> None:
         self.fighting(a, b)
@@ -450,7 +450,7 @@ class Fight:
 
     def type(self, ch: Character, line: str) -> None:
         if ch.desc is not None and self.alive(ch):
-            th.th_type(self.g, ch, line)
+            th.th_type(ch, line)
 
     def beats(self, n: int, every: int = BEAT) -> None:
         """n of the beats that come every so many pulses, without the pulses between."""
@@ -681,9 +681,9 @@ def combining(f: Fight) -> None:
         ready(f, ch)
         for skill in KI.values():
             ch.set_skill_base(skill, r.choice((60, 100)))
-    kit.group(f.g, f.att, f.helper)
+    kit.group(f.att, f.helper)
     if f.chance(0.5):
-        kit.group(f.g, f.att, f.watcher)
+        kit.group(f.att, f.watcher)
         f.watcher.charge = f.watcher.maximum_ki()
     m = f.mob(None, r.choice((100, 500000, 900000000)))
     if f.chance(0.5):
@@ -723,9 +723,9 @@ def crowd(f: Fight) -> None:
     f.helper.level = r.choice((5, 50))
     set_flag(f.helper, AffFlag.SPIRIT, f.chance(0.2))
     if f.chance(0.4):
-        kit.group(f.g, *r.choice(((f.att, f.helper), (f.helper, f.att), (f.watcher, f.att))))
+        kit.group(*r.choice(((f.att, f.helper), (f.helper, f.att), (f.watcher, f.att))))
         if f.chance(0.5):
-            kit.group(f.g, f.watcher, f.helper)
+            kit.group(f.watcher, f.helper)
     if f.chance(0.7):
         loose(f, r.choice((82, 83)))
     else:
@@ -761,7 +761,7 @@ def balls(f: Fight) -> None:
     for flag in (PrefFlag.AUTOGOLD, PrefFlag.AUTOLOOT):
         set_flag(f.att, flag, f.chance(0.4))
     if f.chance(0.3):
-        kit.group(f.g, f.att, f.helper)
+        kit.group(f.att, f.helper)
     ball = loose(f, r.choice((80, 81, 84, 84, 82, 83)))
     if f.chance(0.1):
         ball.user = None
@@ -799,7 +799,7 @@ def slices(f: Fight) -> None:
     for flag in (PrefFlag.AUTOGOLD, PrefFlag.AUTOLOOT):
         set_flag(f.att, flag, f.chance(0.4))
     if f.chance(0.2):
-        kit.group(f.g, f.att, f.helper)
+        kit.group(f.att, f.helper)
     for _ in range(40):
         if not f.alive(other) or not f.alive(f.att):
             break
@@ -834,7 +834,7 @@ def bladework(f: Fight) -> None:
     if f.chance(0.2):
         set_flag(f.carried(f.att, 6600), ExtraFlag.HOT, True)
     if f.chance(0.2):
-        kit.group(f.g, f.att, f.helper)
+        kit.group(f.att, f.helper)
     if f.chance(0.5):
         f.both_fight(f.att, f.vict)
     if f.chance(0.3):
@@ -868,7 +868,7 @@ def school(f: Fight) -> None:
         who.restore_vitals(False)
         who.charge = who.maximum_ki()
     if f.chance(0.3):
-        kit.group(f.g, *r.choice(((ch, f.helper), (f.helper, ch))))
+        kit.group(*r.choice(((ch, f.helper), (f.helper, ch))))
         f.helper.sensei = r.choice(SENSEIS)
     if f.chance(0.3):
         f.weapon(ch)
@@ -962,7 +962,7 @@ def afar(f: Fight) -> None:
     f.helper.gain_base_power_level(1000, False)
     set_flag(f.vict, PlayerFlag.IMMORTAL, f.chance(0.4))
     if f.chance(0.3):
-        kit.group(f.g, f.att, f.helper)
+        kit.group(f.att, f.helper)
     other = f.mob(None, 100) if f.chance(0.4) else f.vict
     f.elsewhere(r.choice((17875, 17800, 17800, 17810, 2002, 2005, 17900, 6000, 1561, 80)))
     for ch in (f.watcher, f.helper):
@@ -1023,7 +1023,7 @@ def odds(f: Fight) -> None:
     other = f.mob(None, r.choice((100, 500000))) if f.chance(0.5) else f.vict
     other.lasthit = r.choice((0, f.helper.idnum, 99))
     if f.chance(0.3):
-        kit.group(f.g, f.helper, f.att)
+        kit.group(f.helper, f.att)
         f.helper.race = r.choice((Race.ANDROID, f.helper.race))
         f.helper.starphase = r.choice((0, 1, 2))
     if f.chance(0.6):
@@ -1083,7 +1083,7 @@ def death(f: Fight) -> None:
     dies.lose_stamina(dies.maximum_stamina(), 0)
     if f.chance(0.4):
         f.player(f.helper)
-        kit.group(f.g, *((killer, f.helper) if f.chance(0.5) else (f.helper, killer)))
+        kit.group(*((killer, f.helper) if f.chance(0.5) else (f.helper, killer)))
         f.helper.level = max(1, killer.level + r.randint(-15, 15))
     if f.chance(0.3):
         f.both_fight(killer, dies)
@@ -1123,7 +1123,7 @@ def flight(f: Fight) -> None:
         f.vict.restore_vitals(False)
         set_flag(f.vict, AffFlag.ZANZOKEN, True)
     if f.chance(0.3):
-        kit.group(f.g, f.att, f.helper)
+        kit.group(f.att, f.helper)
     if f.chance(0.4):
         f.both_fight(f.att, f.vict)
     f.type(f.att, f"{line} {f.name_of(f.vict)} {r.choice(('', '50', '100'))}")
@@ -1190,7 +1190,7 @@ def band(f: Fight) -> None:
         for flag in (AffFlag.SPIRIT, AffFlag.PARALYZE):
             set_flag(ch, flag, False)
         ch.charge = ch.maximum_ki()
-    kit.group(f.g, f.att, f.helper)
+    kit.group(f.att, f.helper)
     m = f.mob(None, r.choice((100, 500000, 900000000)))
     for skill in (Skill.DODGE, Skill.BLOCK):
         m.set_skill_base(skill, r.choice((0, 50, 103)))
@@ -1278,7 +1278,7 @@ def endings(f: Fight) -> None:
         f.player(ch, r.choice((2000, 20000000)))
         for flag in (AffFlag.SPIRIT, AffFlag.PARALYZE):
             set_flag(ch, flag, False)
-    obj = kit.missile(f.g, f.att, r.choice(WEAPON_KINDS).number(), r.choice(MATERIALS).id,
+    obj = kit.missile(f.att, r.choice(WEAPON_KINDS).number(), r.choice(MATERIALS).id,
                       r.choice((None, *WEAPON_LEVELS)))  # fmt: skip
     obj.name = "sword"
     f.att.set_skill_base(Skill.THROW, r.choice(LEVELS))
@@ -1363,7 +1363,7 @@ def _changes() -> list[Callable[[Fight, Character], None]]:
         ch.equipment.equip(obj, slot)
 
     def led(f: Fight, ch: Character, sensei: Sensei, leads: bool) -> None:
-        kit.group(f.g, *((ch, f.helper) if leads else (f.helper, ch)))
+        kit.group(*((ch, f.helper) if leads else (f.helper, ch)))
         (ch if leads else f.helper).sensei = sensei
 
     def dying(f: Fight, ch: Character, share: float, lifeperc: int) -> None:
@@ -1477,7 +1477,7 @@ def plain(f: Fight) -> None:
     spars = f.chance(0.2)
     for ch in (f.att, other):
         set_flag(ch, MobFlag.SPAR if ch.is_npc() else PlayerFlag.SPAR, spars)
-    kit.wield(f.g, f.att, AttackType.SLASH.number())
+    kit.wield(f.att, AttackType.SLASH.number())
     f.both_fight(f.att, other)
     lines = r.sample(PLAIN, 4)
     for line in lines:
@@ -1530,7 +1530,7 @@ def tiers(f: Fight) -> None:
     if f.chance(0.2):
         f.vict.barrier = 1
     room_set_dmg(f.g, ARENA, f.r.choice((0, 0, 94, 95, 96, 99, 100)))
-    kit.wield(f.g, f.att, AttackType.SLASH.number())
+    kit.wield(f.att, AttackType.SLASH.number())
     set_flag(f.att, PlayerFlag.THANDW, f.chance(0.3))
     f.both_fight(f.att, f.vict)
     for _ in range(6):
@@ -1589,10 +1589,10 @@ class Driver:
             ch.level = 20
             ch.leave()
             char_to_room(g, ch, ARENA)
-            th.th_take_output(g, ch)
+            th.th_take_output(ch)
             self.players.append(ch)
         for ch in self.players:
-            th.th_take_output(g, ch)
+            th.th_take_output(ch)
 
     def play(self, out: list[str], theme: str, n: int) -> None:
         from dbat.harness.techniques import seed_for

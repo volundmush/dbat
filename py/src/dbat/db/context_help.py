@@ -52,9 +52,10 @@ def boot_context_help(g: GameWorld) -> None:
 FIND_HELP_CHAR = "*"
 
 
-def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
+def context_help(d: descriptor_data, arg: str) -> bool:
     """ "help" typed in an editor's state: the help on the topic after it, or the editor's context's help. False if
     the line isn't asking for help."""
+    g = d.world
     most = MAX_INPUT_LENGTH - 1  # of the topic, as the line it was read into held
     context: ContextHelp | None = None
     # skip if context help isn't wanted

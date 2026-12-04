@@ -220,7 +220,7 @@ class Lifecycle:
             self.scripts.extract()
             self.memory = []  # extract_script_mem()
         else:
-            save_char(g, self)
+            save_char(self)
             Crash_delete_crashfile(self)
 
         # If there's a descriptor, they're in the menu now: out of the game, and not to be found by id, until they
@@ -338,7 +338,7 @@ class Lifecycle:
         self.set_speaking(SKILL_LANG_COMMON)
         self.feat_points = 1
         # initialize plrobjs so it doesn't complain on startup.
-        Crash_crashsave(g, self)
+        Crash_crashsave(self)
 
     def roll_mob_stats(self: Character) -> None:
         """An E mob's abilities, rolled for its level and race."""

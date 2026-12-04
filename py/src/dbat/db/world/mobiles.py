@@ -76,7 +76,7 @@ def _unless_zero(n: int) -> int | None:
     return n if n != 0 else None
 
 
-def _affect(g: GameWorld, mob: Character, value: str, number: int) -> None:
+def _affect(mob: Character, value: str, number: int) -> None:
     n = [0] * 6
     scan_ints(value, n)
     if n[0] <= 0:
@@ -94,7 +94,7 @@ def _affect(g: GameWorld, mob: Character, value: str, number: int) -> None:
         mud_log("SYSERR: mob {} has an impossible affect: {}", mob.display_name(), value)
 
 
-def _str_add(g: GameWorld, mob: Character, value: str, number: int) -> None:
+def _str_add(mob: Character, value: str, number: int) -> None:
     mud_log("mob #{:d} trying to set StrAdd, rebalance its strength.", raw_or_none(mob.nr))
 
 
@@ -105,20 +105,20 @@ class _espec:
     out, and is None for a keyword never written."""
 
     keyword: str
-    read: Callable[[GameWorld, Character, str, int], None] | None
+    read: Callable[[Character, str, int], None] | None
     write: Callable[[MobTemplate], int | None] | None
 
 
-def _set_size(g: GameWorld, m: Character, v: str, n: int) -> None:
+def _set_size(m: Character, v: str, n: int) -> None:
     m.size = Size.by_id(_clamp(n, -1, len(Size) - 1))
 
 
-def _set_attack(g: GameWorld, m: Character, v: str, n: int) -> None:
+def _set_attack(m: Character, v: str, n: int) -> None:
     m.mob_specials.attack_type = _clamp(n, 0, 99)
 
 
-def _set_abil(name: str) -> Callable[[GameWorld, Character, str, int], None]:
-    def read(g: GameWorld, m: Character, v: str, n: int) -> None:
+def _set_abil(name: str) -> Callable[[Character, str, int], None]:
+    def read(m: Character, v: str, n: int) -> None:
         setattr(m.real_abils, name, _clamp(n, 0, 200))
 
     return read
@@ -129,8 +129,8 @@ def _get_abil(name: str) -> Callable[[MobTemplate], int | None]:
     return lambda m: _unless_zero(getattr(m.aff_abils, name))
 
 
-def _set_max(name: str) -> Callable[[GameWorld, Character, str, int], None]:
-    def read(g: GameWorld, m: Character, v: str, n: int) -> None:
+def _set_max(name: str) -> Callable[[Character, str, int], None]:
+    def read(m: Character, v: str, n: int) -> None:
         setattr(m, name, _clamp(n, 0, 99999))
 
     return read
@@ -162,7 +162,7 @@ _ESPECS = (
 )
 
 
-def _read_espec(g: GameWorld, mob: Character, vnum: mob_vnum, line: str) -> None:
+def _read_espec(mob: Character, vnum: mob_vnum, line: str) -> None:
     """ "<keyword>: <value>"; a line with no ":" has no value, and no keyword takes one with none."""
     colon = line.find(":")
     keyword = line if colon == -1 else line[:colon]
@@ -175,12 +175,12 @@ def _read_espec(g: GameWorld, mob: Character, vnum: mob_vnum, line: str) -> None
         for e in _ESPECS:
             if str_eq_nocase(keyword, e.keyword):
                 if e.read is not None:
-                    e.read(g, mob, value, c_atol(value))
+                    e.read(mob, value, c_atol(value))
                 return
     mud_log("SYSERR: Warning: unrecognized espec keyword {} in mob #{:d}", keyword, vnum)
 
 
-def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
+def _read_mob_numbers(reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
     """The three lines every mob has after its flags."""
     a = mob.real_abils
     a.str = a.intel = a.wis = a.dex = a.con = a.cha = 0
@@ -243,13 +243,13 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: m
     autobalance_starts_bare(mob)
 
 
-def _read_especs(reader: text_reader, g: GameWorld, mob: Character, vnum: mob_vnum) -> None:
+def _read_especs(reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
     while (line := reader.line()) is not None:
         if line == "E":
             return
         if line.startswith("#"):
             raise reader.fail(f"mob #{vnum.value:d}: its especs have no 'E' to end them")
-        _read_espec(g, mob, vnum, line)
+        _read_espec(mob, vnum, line)
     raise reader.fail(f"mob #{vnum.value:d}: the file ends before the 'E' that ends its especs")
 
 
@@ -299,10 +299,10 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
 
     match to_upper(kind[0]):
         case "S":  # a simple mob
-            _read_mob_numbers(g, reader, mob, vnum)
+            _read_mob_numbers(reader, mob, vnum)
         case "E":  # an enhanced one, with especs
-            _read_mob_numbers(g, reader, mob, vnum)
-            _read_especs(reader, g, mob, vnum)
+            _read_mob_numbers(reader, mob, vnum)
+            _read_especs(reader, mob, vnum)
             mob.roll_mob_stats()
         case _:
             raise reader.fail(f"mob #{vnum.value:d}: there is no mob type '{kind}', only S and E")
@@ -318,8 +318,9 @@ def read_mob_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "mob", lambda r, vnum: _read_mob(g, r, mob_vnum(vnum)))
 
 
-def check_mobile_strings(g: GameWorld, mob: MobTemplate) -> None:
+def check_mobile_strings(mob: MobTemplate) -> None:
     """A prototype with an empty string gets "An undefined string." in its place, logged."""
+    g = mob.world
     index = mob_proto_of(g, mob.nr)
     assert index is not None
     for field, what in (
@@ -334,7 +335,7 @@ def check_mobile_strings(g: GameWorld, mob: MobTemplate) -> None:
 
 
 def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: MobPrototype) -> None:
-    check_mobile_strings(g, mob)
+    check_mobile_strings(mob)
     # its points are worked out as a character's would be: one made from it (a prototype has none of the rest)
     made = Character(g)
     made.from_prototype(mob)

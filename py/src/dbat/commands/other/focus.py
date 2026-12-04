@@ -629,7 +629,7 @@ def _wither(ch: Character, name: str) -> None:
         return
     ch.lose_ki(_focus_cost(ch), 0)
     vict.assign_affect(AffFlag.WITHER, Skill.WITHER, -1, -3, 0, 0, 0, 0, -3)
-    save_char(g, vict)
+    save_char(vict)
     ch.reveal_hiding(0)
     act_triple(
         act_msgs(

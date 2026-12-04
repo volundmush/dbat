@@ -117,7 +117,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     ch.desc = d
     d.character = ch
     found = False
-    player_i = load_char(g, name, ch)
+    player_i = load_char(name, ch)
     if player_i >= 0 and not has_flag(ch, PlayerFlag.DELETED):
         ch.pfilepos = player_i
         set_flag(ch, PlayerFlag.WRITING, False)
@@ -217,8 +217,8 @@ def _save_players_without_connections(g: GameWorld) -> None:
     for ch in list(g.each_character()):
         connected = ch.desc is not None or any(d.original is ch for d in g.each_connection())
         if not ch.is_npc() and not connected:
-            Crash_crashsave(g, ch)
-            save_char(g, ch)
+            Crash_crashsave(ch)
+            save_char(ch)
 
 
 _FOLD = "\t\x1b[1;31m \x07\x07\x07The universe stops for a moment as space and time fold.\x1b[0;0m\r\n"
@@ -268,8 +268,8 @@ def execute_copyover(g: GameWorld) -> None:
             write_to_descriptor(sock, until_nul(d.out.text))  # whatever they haven't been sent yet (to a '\0')
         if d.connected != ConnectionState.PLAYING:
             write_to_descriptor(sock, "\n\rWhatever you were editing has been lost.\n\r")
-        Crash_rentsave(g, player, 0)
-        save_char(g, player)
+        Crash_rentsave(player, 0)
+        save_char(player)
         write_to_descriptor(sock, _FOLD)
         kept.append(sock)
 

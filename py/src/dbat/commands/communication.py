@@ -665,11 +665,11 @@ class CmdWrite(Command):
     min_level = 1
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         # before we do anything, lets see if there's a board involved.
         board = _board_at_hand(ch)
         if board is not None:
-            write_board_message(g, board_vnum_of(g, board), ch, argument)
+            write_board_message(board_vnum_of(board), ch, argument)
             return
         papername, rest = take_arg(argument)
         penname, rest = take_arg(rest)
@@ -959,7 +959,7 @@ class CmdRespond(Command):
     min_level = 1
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc():
             ch.send("As a mob, you never bothered to learn to read or write.\r\n")
             return
@@ -974,4 +974,4 @@ class CmdRespond(Command):
         if not is_digit(number[0]) or not parse_int(number):
             ch.send("You must type the number of the message you wish to reply to.\r\n")
             return
-        board_respond(g, board_vnum_of(g, board), ch, parse_int(number))
+        board_respond(board_vnum_of(board), ch, parse_int(number))

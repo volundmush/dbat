@@ -219,7 +219,8 @@ def read_object_file(g: GameWorld, reader: text_reader) -> None:
     read_records(reader, "obj", lambda r, vnum: _read_object(g, r, obj_vnum(vnum)))
 
 
-def _write_object(g: GameWorld, out: text_writer, obj: ObjectTemplate) -> None:
+def _write_object(out: text_writer, obj: ObjectTemplate) -> None:
+    g = obj.world
     action = obj.action_description.replace("\r", "")
     out.write(
         f"#{raw_or_none(obj.item_number):d}\n{obj.name or 'undefined'}~\n{obj.short_description or 'undefined'}~\n"
@@ -259,7 +260,7 @@ def save_objects(g: GameWorld, zone: Zone | None) -> bool:
     for vnum in g.object_prototypes.vnums_in(obj_vnum(genolc_zone_bottom(zone)), obj_vnum(zone.top)):
         obj = g.object_prototypes.find(vnum)
         if obj is not None:
-            _write_object(g, out, obj)
+            _write_object(out, obj)
     out.write("$~\n")
     if not out.commit():
         mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: OLC: Cannot open objects file {}!", out.path)

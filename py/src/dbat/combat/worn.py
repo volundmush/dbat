@@ -45,7 +45,7 @@ def damage_worn(vict: Character, spot: HitSpot) -> None:
         _tell(vict, worn, "completely breaks")
         perform_remove(vict, slot)
         if not vict.is_npc():
-            save_char(g, vict)
+            save_char(vict)
         return
     _tell(vict, worn, "rips a little" if worn.material() in _RIPS else "cracks a little")
     _tell_blessing(vict)

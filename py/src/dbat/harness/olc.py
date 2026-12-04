@@ -148,12 +148,13 @@ def _builder(g: GameWorld, name: str, admlevel: AdminLevel) -> Character:
     ch = th.th_player(g, name, admlevel)
     set_flag(ch, PrefFlag.LOG1, True)
     set_flag(ch, PrefFlag.LOG2, True)
-    th.th_take_output(g, ch)
+    th.th_take_output(ch)
     return ch
 
 
-def _show_output(g: GameWorld, out: list[str], who: str, ch: Character) -> None:
+def _show_output(out: list[str], who: str, ch: Character) -> None:
     """What ch has been sent since last time, and the state its connection is in"""
+    g = ch.world
     d = ch.desc
     if d is None or not any(other is d for _, other in g.descriptors.visit()):
         out.append(f"{who}(no connection)\n")
@@ -162,7 +163,7 @@ def _show_output(g: GameWorld, out: list[str], who: str, ch: Character) -> None:
     if who and not text:  # the others are shown only when they're sent something
         return
     out.append(f"{who}{_as_written(text)}\n[state {d.connected.id:d}]\n")
-    th.th_take_output(g, ch)
+    th.th_take_output(ch)
 
 
 class _stderr_into:
@@ -216,32 +217,32 @@ def _play_in(g: GameWorld, j: journey, own: str, out: list[str]) -> None:
     second: Character | None = None
     if j.setup is not None:
         run_setup(j.setup, Frame(g, ch, None, "olc", {}, "olc.grid"))
-    th.th_take_output(g, ch)
-    th.th_take_output(g, watcher)
+    th.th_take_output(ch)
+    th.th_take_output(watcher)
     for line in j.lines:
         if line.startswith("@pulse "):
             th.th_pulses(g, parse_int(line[7:]))
             out.append(f"{line}\n")
-            _show_output(g, out, "", ch)
-            _show_output(g, out, "w: ", watcher)
+            _show_output(out, "", ch)
+            _show_output(out, "w: ", watcher)
             continue
         if line.startswith("@2 "):
             if second is None:
                 second = _builder(g, "Second", AdminLevel.IMPLEMENTOR)
             out.append(f"2> {line[3:]}\n")
             assert second.desc is not None
-            th.th_type_at(g, second.desc, line[3:])
-            _show_output(g, out, "2: ", second)
-            _show_output(g, out, "", ch)
-            _show_output(g, out, "w: ", watcher)
+            th.th_type_at(second.desc, line[3:])
+            _show_output(out, "2: ", second)
+            _show_output(out, "", ch)
+            _show_output(out, "w: ", watcher)
             continue
         out.append(f"> {line}\n")
         assert ch.desc is not None
-        th.th_type_at(g, ch.desc, line)
-        _show_output(g, out, "", ch)
+        th.th_type_at(ch.desc, line)
+        _show_output(out, "", ch)
         if second is not None:
-            _show_output(g, out, "2: ", second)
-        _show_output(g, out, "w: ", watcher)
+            _show_output(out, "2: ", second)
+        _show_output(out, "w: ", watcher)
     out.append(f"rng {g.rng_seed:d}\n")
     if world_audit(g, lambda problem: out.append(f"AUDIT: {problem}\n")):
         raise CaseExit(3)

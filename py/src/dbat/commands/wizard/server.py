@@ -271,7 +271,7 @@ class CmdBan(Command):
     min_admin = AdminLevel.VICE_ADMIN
 
     def execute(self) -> None:
-        do_ban(self.g, self.ch, self.args)
+        do_ban(self.ch, self.args)
 
 
 class CmdUnban(Command):
@@ -279,7 +279,7 @@ class CmdUnban(Command):
     min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
-        do_unban(self.g, self.ch, self.args)
+        do_unban(self.ch, self.args)
 
 
 class CmdDisable(Command):
@@ -287,7 +287,7 @@ class CmdDisable(Command):
     min_admin = AdminLevel.VICE_ADMIN
 
     def execute(self) -> None:
-        do_disable(self.g, self.ch, self.args)
+        do_disable(self.ch, self.args)
 
 
 class CmdReload(Command):
@@ -295,4 +295,4 @@ class CmdReload(Command):
     min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
-        do_reboot(self.g, self.ch, self.args)
+        do_reboot(self.ch, self.args)

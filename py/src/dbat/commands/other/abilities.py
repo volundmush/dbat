@@ -488,7 +488,7 @@ class CmdFuture(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if ch.is_npc() or ch.race is not Race.KANASSAN:
@@ -556,7 +556,7 @@ class CmdFuture(Command):
         vict.real_abils.cha = vict.real_abils.cha + 5
         vict.real_abils.intel = vict.real_abils.intel + 2
         vict.position = Position.SLEEPING
-        save_char(g, vict)
+        save_char(vict)
 
 
 class CmdSuppress(Command):

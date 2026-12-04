@@ -314,7 +314,7 @@ def do_start(ch: Character) -> None:
 
     assert ch.player_specials is not None
     ch.player_specials.olc_zone = None
-    save_char(g, ch)
+    save_char(ch)
 
 
 # advance_level()'s bands of a gain: (from, below, the share kept, the floor's roll)
@@ -557,7 +557,7 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
     if level == 2:
         g.ERAPLAYERS += 1
     _snoop_check(ch)
-    save_char(g, ch)
+    save_char(ch)
 
 
 def _snoop_check(ch: Character) -> None:

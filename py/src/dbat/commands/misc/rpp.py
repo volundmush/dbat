@@ -398,6 +398,6 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     assert d is not None
     d.acct.rpp = ch.rp
     save_account(d)
-    save_char(g, ch)
+    save_char(ch)
     _receipt(ch, item)
     send_to_imm(g, str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))

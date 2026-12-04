@@ -240,7 +240,7 @@ def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -
     ch = th.th_player(g, name, admlevel)
     ch.leave()
     char_to_room(g, ch, room)
-    th.th_take_output(g, ch)
+    th.th_take_output(ch)
     return ch
 
 
@@ -467,7 +467,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         assert mob is not None
         char_to_room(g, mob, s.room)
         s.owner_id = mob.id
-        th.th_type(g, builder, str_format("detach mob {:d} all", v))
+        th.th_type(builder, str_format("detach mob {:d} all", v))
         attach = str_format("attach mob {:d} {:d}", t.vnum, v)
     elif t.attach == ScriptType.OBJECT:
         v = _in_zone_or_world(g, t.vnum, _first_obj_from)
@@ -477,14 +477,14 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         assert obj is not None
         builder.inventory.add(obj)
         s.owner_id = obj.id
-        th.th_type(g, builder, str_format("detach obj {:d} all", v))
+        th.th_type(builder, str_format("detach obj {:d} all", v))
         attach = str_format("attach obj {:d} {:d}", t.vnum, v)
     else:
-        th.th_type(g, builder, "detach room all")
+        th.th_type(builder, "detach room all")
         attach = str_format("attach room {:d} .", t.vnum)
-    th.th_type(g, builder, attach)
+    th.th_type(builder, attach)
     out.append(str_format("== setup: {}", th.th_output(builder)))
-    th.th_take_output(g, builder)
+    th.th_take_output(builder)
     builder.leave()
     char_to_room(g, builder, away)
 
@@ -556,7 +556,7 @@ def play(g: GameWorld, t: trigger) -> str:
 
     assert s.actor is not None and s.witness is not None
     out.append(th.th_write_case_record(g, [s.actor, s.witness], False))
-    save_char_vars(g, s.actor)
+    save_char_vars(s.actor)
     path = player_path(SCRIPT_VARS_FILE, "Actor")
     if path is not None:
         out.append(str_format("== Actor's variables:\n{}", th.th_file_text(path)))

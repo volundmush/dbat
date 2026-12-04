@@ -50,8 +50,7 @@ def add_mobile(mob: Character, vnum: mob_vnum) -> mob_vnum:
 def copy_mobile(to: Character | MobPrototype, frm: Character | MobPrototype) -> bool:
     """*to = *frm. Into a prototype goes the template part; from one, a character gets the template and a fresh
     character's other fields, as the prototype's were; character to character, all."""
-    g = to.world
-    check_mobile_strings(g, frm)
+    check_mobile_strings(frm)
     if isinstance(to, MobPrototype):
         to.copy_template(frm)
     elif isinstance(frm, MobPrototype):

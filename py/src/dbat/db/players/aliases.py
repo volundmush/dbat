@@ -33,7 +33,7 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.input import write_to_q
-from dbat.structs import GameWorld, alias_data, txt_q
+from dbat.structs import alias_data, txt_q
 from dbat.util.args import take_word
 from dbat.util.ctype import is_space
 from dbat.util.log import mud_log
@@ -90,7 +90,7 @@ def _read_alias(r: _alias_reader) -> alias_data | None:
     return a
 
 
-def write_aliases(g: GameWorld, ch: Character) -> None:
+def write_aliases(ch: Character) -> None:
     fn = player_path(ALIAS_FILE, ch.display_name())
     if fn is None:
         return
@@ -106,7 +106,7 @@ def write_aliases(g: GameWorld, ch: Character) -> None:
     out.commit()
 
 
-def read_aliases(g: GameWorld, ch: Character) -> None:
+def read_aliases(ch: Character) -> None:
     fn = player_path(ALIAS_FILE, ch.display_name())
     if fn is None:
         return
@@ -140,7 +140,7 @@ def find_alias(aliases: list[alias_data], s: str) -> alias_data | None:
     return next((a for a in aliases if a.alias == s), None)
 
 
-def do_alias(g: GameWorld, ch: Character, argument: str) -> None:
+def do_alias(ch: Character, argument: str) -> None:
     aliases = ch.aliases() if not ch.is_npc() else None
     if aliases is None:
         return

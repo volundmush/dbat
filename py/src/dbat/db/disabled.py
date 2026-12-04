@@ -58,7 +58,8 @@ def check_disabled(g: GameWorld, command: Entry) -> bool:
     return any(nn(p.command).command is command.command for p in g.disabled)
 
 
-def do_disable(g: GameWorld, ch: Character, argument: str) -> None:
+def do_disable(ch: Character, argument: str) -> None:
+    g = ch.world
     if ch.is_npc():
         ch.send("Monsters can't disable commands, silly.\r\n")
         return
