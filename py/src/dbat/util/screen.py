@@ -6,7 +6,6 @@ from __future__ import annotations
 from dbat.consts import C_BRI, C_NRM, KBLU, KCYN, KGRN, KMAG, KNRM, KNUL, KRED, KWHT, KYEL, PrefFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.structs import GameWorld
 
 __all__ = [
     "CCBLU",
@@ -24,47 +23,47 @@ __all__ = [
 ]
 
 
-def _clrlevel(g: GameWorld, ch: Character) -> int:
+def _clrlevel(ch: Character) -> int:
 
     return (1 if has_flag(ch, PrefFlag.COLOR) else 0) if not ch.is_npc() else 0
 
 
-def COLOR_LEV(g: GameWorld, ch: Character) -> int:
+def COLOR_LEV(ch: Character) -> int:
     """The colour level of ch's output: 1 with colour on, else 0."""
-    return _clrlevel(g, ch)
+    return _clrlevel(ch)
 
 
-def clr(g: GameWorld, ch: Character, lvl: int) -> bool:
-    return _clrlevel(g, ch) >= lvl
+def clr(ch: Character, lvl: int) -> bool:
+    return _clrlevel(ch) >= lvl
 
 
-def CCNRM(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KNRM if clr(g, ch, lvl) else KNUL
+def CCNRM(ch: Character, lvl: int) -> str:
+    return KNRM if clr(ch, lvl) else KNUL
 
 
-def CCRED(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KRED if clr(g, ch, lvl) else KNUL
+def CCRED(ch: Character, lvl: int) -> str:
+    return KRED if clr(ch, lvl) else KNUL
 
 
-def CCGRN(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KGRN if clr(g, ch, lvl) else KNUL
+def CCGRN(ch: Character, lvl: int) -> str:
+    return KGRN if clr(ch, lvl) else KNUL
 
 
-def CCYEL(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KYEL if clr(g, ch, lvl) else KNUL
+def CCYEL(ch: Character, lvl: int) -> str:
+    return KYEL if clr(ch, lvl) else KNUL
 
 
-def CCBLU(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KBLU if clr(g, ch, lvl) else KNUL
+def CCBLU(ch: Character, lvl: int) -> str:
+    return KBLU if clr(ch, lvl) else KNUL
 
 
-def CCMAG(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KMAG if clr(g, ch, lvl) else KNUL
+def CCMAG(ch: Character, lvl: int) -> str:
+    return KMAG if clr(ch, lvl) else KNUL
 
 
-def CCCYN(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KCYN if clr(g, ch, lvl) else KNUL
+def CCCYN(ch: Character, lvl: int) -> str:
+    return KCYN if clr(ch, lvl) else KNUL
 
 
-def CCWHT(g: GameWorld, ch: Character, lvl: int) -> str:
-    return KWHT if clr(g, ch, lvl) else KNUL
+def CCWHT(ch: Character, lvl: int) -> str:
+    return KWHT if clr(ch, lvl) else KNUL

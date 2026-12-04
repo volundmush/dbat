@@ -130,11 +130,11 @@ def find_target_room(g: GameWorld, ch: Character, rawroomstr: str) -> room_vnum 
 
 def _transfer(g: GameWorld, ch: Character, victim: Character) -> None:
     """victim, by ch's doing, to where ch is"""
-    act(g, "$n disappears in a mushroom cloud.", False, victim, None, None, act_target(act_to.room))
+    act("$n disappears in a mushroom cloud.", False, victim, None, None, act_target(act_to.room))
     victim.leave()
     char_to_room(g, victim, ch.in_room)
-    act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-    act(g, "$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
+    act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
+    act("$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
     look_at_room(g, victim.in_room, victim, 0)
     events.enter(nn(room_of(g, victim.in_room)), victim, None)
 
@@ -173,8 +173,8 @@ class CmdTranso(Command):
             to = self.find_char(search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
             if self.reject(to):
                 return
-            act(g, "You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
-            act(g, "$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
+            act("You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
+            act("$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
             obj.leave()
             to.inventory.add(obj)
             return
@@ -183,12 +183,12 @@ class CmdTranso(Command):
         num = obj_get_vnum(g, obj) or obj_vnum(
             -1
         )  # quirk: for something with none, everyone is told of it but gets nothing
-        act(g, "You send $p to everyone in the game.", True, ch, obj, None, act_target(act_to.actor))
+        act("You send $p to everyone in the game.", True, ch, obj, None, act_target(act_to.actor))
         for d in g.each_connection():
             who = d.character
             if not desc_is_playing(d) or who is None or who.is_npc() or who is ch:
                 continue
-            act(g, "$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
+            act("$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
             who.inventory.add(read_object(g, num))
 
 
@@ -204,7 +204,7 @@ class CmdRecall(Command):
             ch.send("You are not an immortal!\r\n")
             return
         ch.send("You disappear in a burst of light!\r\n")
-        act(g, "$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
+        act("$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
         if room_of(g, room_vnum(2)) is None:
             return
         ch.leave()
@@ -258,7 +258,6 @@ class CmdGoto(Command):
             return
 
         act(
-            g,
             str_format("$n {}", ch.poofout or "disappears in a puff of smoke."),
             True,
             ch,
@@ -269,7 +268,6 @@ class CmdGoto(Command):
         ch.leave()
         char_to_room(g, ch, location)
         act(
-            g,
             str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."),
             True,
             ch,
@@ -356,11 +354,11 @@ class CmdTeleport(Command):
             ch.send("They are inside a healing tank!\r\n")
             return
         ch.send(g.config_info.play.OK)
-        act(g, "$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
+        act("$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
         victim.leave()
         char_to_room(g, victim, target)
-        act(g, "$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-        act(g, "$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
+        act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
+        act("$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
         look_at_room(g, victim.in_room, victim, 0)
         events.enter(nn(room_of(g, victim.in_room)), victim, None)
 
@@ -505,7 +503,6 @@ class CmdLoad(Command):
                 mob = nn(read_mobile(g, mvnum))
                 char_to_room(g, mob, ch.in_room)
                 act(
-                    g,
                     "$n makes a quaint, magical gesture with one hand.",
                     True,
                     ch,
@@ -513,8 +510,8 @@ class CmdLoad(Command):
                     None,
                     act_target(act_to.room),
                 )
-                act(g, "$n has created $N!", False, ch, None, mob, act_target(act_to.room))
-                act(g, "You create $N.", False, ch, None, mob, act_target(act_to.actor))
+                act("$n has created $N!", False, ch, None, mob, act_target(act_to.room))
+                act("You create $N.", False, ch, None, mob, act_target(act_to.actor))
                 events.load(mob)
             return
         if not is_abbrev(kind, "obj"):
@@ -534,9 +531,9 @@ class CmdLoad(Command):
                 ch.inventory.add(obj)
             else:
                 obj_to_room(g, obj, ch.in_room)
-            act(g, "$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
-            act(g, "$n has created $p!", False, ch, obj, None, act_target(act_to.room))
-            act(g, "You create $p.", False, ch, obj, None, act_target(act_to.actor))
+            act("$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
+            act("$n has created $p!", False, ch, obj, None, act_target(act_to.room))
+            act("You create $p.", False, ch, obj, None, act_target(act_to.actor))
             events.load(obj)
 
 
@@ -552,7 +549,6 @@ class CmdPurge(Command):
 
         if not buf:
             act(
-                g,
                 "$n gestures... You are surrounded by scorching flames!",
                 False,
                 ch,
@@ -581,7 +577,7 @@ class CmdPurge(Command):
             if not vict.is_npc() and ch.admlevel <= vict.admlevel:
                 ch.send("Fuuuuuuuuu!\r\n")
                 return
-            act(g, "$n disintegrates $N.", False, ch, None, vict, act_target(act_to.notvict))
+            act("$n disintegrates $N.", False, ch, None, vict, act_target(act_to.notvict))
             if not vict.is_npc():
                 send_to_all(
                     g,
@@ -615,7 +611,7 @@ class CmdPurge(Command):
             if obj is None:
                 ch.send("Nothing here by that name.\r\n")
                 return
-            act(g, "$n destroys $p.", False, ch, obj, None, act_target(act_to.room))
+            act("$n destroys $p.", False, ch, obj, None, act_target(act_to.room))
             obj.extract()
         ch.send(g.config_info.play.OK)
 
@@ -644,7 +640,7 @@ class CmdForce(Command):
                 ch.send("No, no, no!\r\n")
                 return
             ch.send(g.config_info.play.OK)
-            act(g, forced, True, ch, None, vict, act_target(act_to.vict))
+            act(forced, True, ch, None, vict, act_target(act_to.vict))
             mudlog(
                 g,
                 LogLevel.NORMAL,
@@ -673,7 +669,7 @@ class CmdForce(Command):
             for tch in room_people(g, ch.in_room):
                 if not tch.is_npc() and tch.admlevel >= ch.admlevel:
                     continue
-                act(g, forced, True, ch, None, tch, act_target(act_to.vict))
+                act(forced, True, ch, None, tch, act_target(act_to.vict))
                 tch.execute_command(to_force)
             return
         mudlog(g, LogLevel.NORMAL, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
@@ -685,7 +681,7 @@ class CmdForce(Command):
                 or (not vict.is_npc() and vict.admlevel >= ch.admlevel)
             ):
                 continue
-            act(g, forced, True, ch, None, vict, act_target(act_to.vict))
+            act(forced, True, ch, None, vict, act_target(act_to.vict))
             vict.execute_command(to_force)
 
 

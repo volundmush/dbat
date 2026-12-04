@@ -51,7 +51,7 @@ def open_session(g: GameWorld, d: descriptor_data, session: olc_session, who: st
 def begin_editing(g: GameWorld, d: descriptor_data, state: ConnectionState) -> None:
     """The editor is open: d goes into its state, the room sees the builder start, and the builder is writing."""
     d.connected = state
-    act(g, "$n starts using OLC.", True, d.character, None, None, act_target(act_to.room))
+    act("$n starts using OLC.", True, d.character, None, None, act_target(act_to.room))
     set_flag(nn(d.character), PlayerFlag.WRITING, True)
 
 
@@ -63,7 +63,7 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
     assert isinstance(session, olc_session)
     if d.character is not None:
         set_flag(d.character, PlayerFlag.WRITING, False)
-        act(g, "$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
+        act("$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
         session.log_leaving(g, d)
         d.connected = ConnectionState.PLAYING
     d.olc = None

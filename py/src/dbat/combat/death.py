@@ -139,10 +139,9 @@ def _fed(ch: Character) -> None:
 def _wished_immortal(ch: Character) -> bool:
     if not has_flag(ch, PlayerFlag.IMMORTAL):
         return False
-    g = ch.world
-    act(g, "@c$n@w disappears right before dying. $n appears to be immortal.@n", True, ch, None, None,
+    act("@c$n@w disappears right before dying. $n appears to be immortal.@n", True, ch, None, None,
         act_target(act_to.actor))  # fmt: skip
-    act(g, "@c$n@w disappears right before dying. $n appears to be immortal.@n.", True, ch, None, None,
+    act("@c$n@w disappears right before dying. $n appears to be immortal.@n.", True, ch, None, None,
         act_target(act_to.room))  # fmt: skip
     ch.lose_health_percent(1, 1)
     ch.lose_ki_percent(1, 1)

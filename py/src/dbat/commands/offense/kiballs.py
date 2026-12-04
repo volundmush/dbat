@@ -155,10 +155,10 @@ class CmdKiball(KiAttack):
 
     def before_landing(self) -> None:
         if self.volley > 1:
-            g, ch, vict = self.g, self.ch, self.vict
-            act(g, "@CYour expertise has allowed you to fire multiple shots in a row!@n", True, ch, None, vict,
+            ch, vict = self.ch, self.vict
+            act("@CYour expertise has allowed you to fire multiple shots in a row!@n", True, ch, None, vict,
                 act_target(act_to.actor))  # fmt: skip
-            act(g, "@C$n's@C expertise has allowed $m to fire multiple shots in a row!@n", True, ch, None, vict,
+            act("@C$n's@C expertise has allowed $m to fire multiple shots in a row!@n", True, ch, None, vict,
                 act_target(act_to.room))  # fmt: skip
 
     def times(self) -> int:

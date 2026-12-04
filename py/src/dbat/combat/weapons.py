@@ -104,14 +104,14 @@ def wear_out(ch: Character, weapon: Object, vict: Character) -> None:
         wear = min(wear, 1) if rand_number(g, 1, 3) == 3 else 0
     if ch.skill(Skill.HANDLING) >= axion_dice(g, 10):
         to_char, to_room = texts.WEAPON_HANDLED
-        act(g, to_char, True, ch, weapon, None, act_target(act_to.actor))
-        act(g, to_room, True, ch, weapon, None, act_target(act_to.room))
+        act(to_char, True, ch, weapon, None, act_target(act_to.actor))
+        act(to_room, True, ch, weapon, None, act_target(act_to.room))
         wear = 0
     if wear <= 0:
         return
     weapon.value[VAL_ALL_HEALTH] -= wear
     if weapon.value[VAL_ALL_HEALTH] <= 0:
-        act_triple(g, texts.WEAPON_SHATTERS, ch, weapon, vict)
+        act_triple(texts.WEAPON_SHATTERS, ch, weapon, vict)
         set_flag(weapon, ExtraFlag.BROKEN, True)
         for hand in (WearSlot.WIELD, WearSlot.OFFHAND):
             if ch.equipment[hand] is weapon:
@@ -119,7 +119,7 @@ def wear_out(ch: Character, weapon: Object, vict: Character) -> None:
         return
     msgs = tier(wear, _WORN)
     if msgs is not None:
-        act_triple(g, msgs, ch, weapon, vict)
+        act_triple(msgs, ch, weapon, vict)
 
 
 def disarm(ch: Character, vict: Character) -> None:
@@ -141,7 +141,7 @@ def disarm(ch: Character, vict: Character) -> None:
     weapon = ch.equipment[slot]
     if mine >= theirs or weapon is None:
         return
-    act_triple_vict_last(g, texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict)
+    act_triple_vict_last(texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict)
     if not keeps:
         perform_remove(g, ch, slot)
         if obj_get_vnum(g, weapon) != BOUND_SWORD:
@@ -197,16 +197,15 @@ def backstab(ch: Character, vict: Character, level: int, damage: int) -> bool:
     notice = vict.skill(Skill.SPOT) + vict.skill(Skill.LISTEN) + vict.aff_abils.dex + rand_number(g, -5, 5)
     if stealth <= notice:
         return False
-    act_triple(g, texts.BACKSTAB, ch, None, vict)
+    act_triple(texts.BACKSTAB, ch, None, vict)
     Hit(ch, vict, add_share(damage, bonus)).deal()
     return True
 
 
 def _loses(ch: Character, vict: Character, limb: str) -> None:
-    g = ch.world
-    act(g, str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.actor))
-    act(g, str_format("@RYOU lose your {}!@n", limb), True, ch, None, vict, act_target(act_to.vict))
-    act(g, str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.notvict))
+    act(str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.actor))
+    act(str_format("@RYOU lose your {}!@n", limb), True, ch, None, vict, act_target(act_to.vict))
+    act(str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.notvict))
 
 
 # A player's limbs that a slash can take off, left first
@@ -226,7 +225,7 @@ def cut_limb(ch: Character, vict: Character, level: int, mark: Mark) -> None:
     if (not beheads and chance < roll) or vict.current_power_level() <= 1:
         return
     if beheads:
-        act_triple(g, texts.BEHEADED, ch, None, vict)
+        act_triple(texts.BEHEADED, ch, None, vict)
         leave_part(vict, Severed.HEAD)
         slay(ch, vict)
         return

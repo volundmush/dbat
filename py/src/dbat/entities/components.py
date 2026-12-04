@@ -163,8 +163,9 @@ class _CharacterList(EntityList["Character"]):
         return member.id
 
 
-def _check_registered(g: GameWorld, obj: Object, where: str) -> None:
+def _check_registered(obj: Object, where: str) -> None:
     """Containers list their members by id, so only a registered entity can be found in one."""
+    g = obj.world
     from dbat.entities.objects import obj_get_vnum
 
     if g.objects.find(obj.id) is not obj:
@@ -209,11 +210,10 @@ class CarriedInventory(Inventory):
         from dbat.entities.flags import has_flag, set_flag
 
         ch = self._owner
-        g = self._world
         if obj is None:
             mud_log("SYSERR: NULL obj ({}) or char ({}) passed to obj_to_char.", "obj", "ch")
             return
-        _check_registered(g, obj, "obj_to_char")
+        _check_registered(obj, "obj_to_char")
         ch.carrying.add(obj.id)
         obj.carried_by = ch
         obj.in_room = None
@@ -279,7 +279,7 @@ class ContainerInventory(Inventory):
                 raw_or_none(obj_get_vnum(g, obj_to)),
             )
             return
-        _check_registered(g, obj, "obj_to_obj")
+        _check_registered(obj, "obj_to_obj")
         obj_to.contains.add(obj.id)
         obj.in_obj = obj_to
         # Only add weight to container, or back to carrier for non-eternal containers. Eternal means max capacity < 0
@@ -394,7 +394,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
         return
     if room == room_vnum(80):
         auc_load(obj)
-    _check_registered(g, obj, "obj_to_room")
+    _check_registered(obj, "obj_to_room")
     r.contents.add(obj.id)
     obj.in_room = room
     obj.carried_by = None
@@ -441,20 +441,20 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
                 mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, obj)))
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) in (Sector.UNDERWATER, Sector.WATER):
-        act(g, "$p @Bsinks to deeper waters.@n", True, None, obj, None, act_target(act_to.room))
+        act("$p @Bsinks to deeper waters.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
         r.inventory.remove(obj)
         object_to_room(g, obj, numb)
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
-        act(g, "$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
+        act("$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
         here = room_of(g, obj.in_room)
         assert here is not None
         here.inventory.remove(obj)
         object_to_room(g, obj, numb)
         if room_sect(g, obj.in_room) != Sector.FLYING:
-            act(g, "$p @Cfalls down and smacks the ground.@n", True, None, obj, None, act_target(act_to.room))
+            act("$p @Cfalls down and smacks the ground.@n", True, None, obj, None, act_target(act_to.room))
     _special_level(obj)
     _house_crash(g, room)
 
@@ -572,8 +572,8 @@ class Equipment:
             mud_log("SYSERR: EQUIP: Obj is in_room when equip.")
             return
         if obj.forbids_alignment_of(ch) or invalid_class(ch, obj) or invalid_race(ch, obj):
-            act(g, "You stop wearing $p as something prevents you.", False, ch, obj, None, act_target(act_to.actor))
-            act(g, "$n stops wearing $p as something prevents $m.", False, ch, obj, None, act_target(act_to.room))
+            act("You stop wearing $p as something prevents you.", False, ch, obj, None, act_target(act_to.actor))
+            act("$n stops wearing $p as something prevents $m.", False, ch, obj, None, act_target(act_to.room))
             # Changed to drop in inventory instead of the ground.
             ch.inventory.add(obj)
             return

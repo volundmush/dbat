@@ -116,7 +116,6 @@ def drive_in_direction(g: GameWorld, ch: Character, vehicle: Object, dir_: Direc
 
         if ch.desc is not None:
             act(
-                g,
                 "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves.",
                 True,
                 ch,
@@ -474,7 +473,7 @@ def _drive_into_vehicle(g: GameWorld, ch: Character, vehicle: Object, arg: str) 
             obj_to_room(g, vehicle, is_going_to)
             is_in = vehicle.in_room
             if ch.desc is not None:
-                act(g, "", True, ch, None, None, act_target(act_to.room))
+                act("", True, ch, None, None, act_target(act_to.room))
             ch.send("@wThe ship flies onward:\r\n")
             look_at_room(g, vehicle.in_room, ch, 0)
             send_to_room(g, is_in, str_format("{} @wenters.\r\n", vehicle.short_description))
@@ -497,7 +496,7 @@ def _drive_outof_vehicle(g: GameWorld, ch: Character, vehicle: Object) -> None:
 
     roar = "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves."
     if ch.desc is not None:
-        act(g, roar, True, ch, None, None, act_target(act_to.room))
+        act(roar, True, ch, None, None, act_target(act_to.room))
     ch.send("@wThe ship flies onward:\r\n")
     look_at_room(g, vehicle.in_room, ch, 0)
     for door in Direction:
@@ -521,9 +520,9 @@ _WARP_SYNTAX = "Syntax: shipwarp [ earth | vegeta | namek | konack | aether | fr
 
 
 def _warp_to(g: GameWorld, ch: Character, vehicle: Object, to: room_vnum | None) -> None:
-    act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find your ship in a new location!@n",
+    act("@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find your ship in a new location!@n",
         True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-    act(g, "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n",
+    act("@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n",
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
     send_to_room(g, vehicle.in_room, str_format(
         "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", vehicle.short_description))  # fmt: skip
@@ -682,9 +681,9 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
                 if _launched(ch.buoy(n)):
                     ch.send("@wYou need to 'deactivate' that marker.\r\n")
                     return
-                act(g, "@wYou enter a unique code and launch a marker buoy.@n\r\n", False, ch, None, None,
+                act("@wYou enter a unique code and launch a marker buoy.@n\r\n", False, ch, None, None,
                     act_target(act_to.actor))  # fmt: skip
-                act(g, "@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
+                act("@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
                 ch.set_buoy(n, vehicle.in_room)
     elif str_eq_nocase(arg, "deactivate"):
         if not arg2:
@@ -698,9 +697,9 @@ def _drive_pilot(g: GameWorld, ch: Character, argument: str, controls: Object, v
                 if not _launched(ch.buoy(n)):
                     ch.send("@wYou haven't launched that buoy yet.\r\n")
                     return
-                act(g, str_format("@wYou enter buoy {}'s code and command it to deactivate.@n\r\n", _BUOY_NAMES[n - 1]),
+                act(str_format("@wYou enter buoy {}'s code and command it to deactivate.@n\r\n", _BUOY_NAMES[n - 1]),
                     False, ch, None, None, act_target(act_to.actor))  # fmt: skip
-                act(g, "@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
+                act("@C$n@w manipulates the ship controls.@n\r\n", False, ch, None, None, act_target(act_to.room))
                 ch.set_buoy(n, room_vnum(0))
     else:
         ch.send("@wThats not a valid direction.\r\n")
@@ -735,19 +734,19 @@ def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
     crashing = land_location is not None and land_location > room_vnum(50)
 
     # For Earth
-    act(g, "@wYou set the controls to descend.@n", False, ch, None, None, act_target(act_to.actor))
-    act(g, "@C$n @wmanipulates the ship controls.@n", False, ch, None, None, act_target(act_to.room))
-    act(g, "@RThe ship rocks and shakes as it descends through the atmosphere!@n", False, ch, None, None,
+    act("@wYou set the controls to descend.@n", False, ch, None, None, act_target(act_to.actor))
+    act("@C$n @wmanipulates the ship controls.@n", False, ch, None, None, act_target(act_to.room))
+    act("@RThe ship rocks and shakes as it descends through the atmosphere!@n", False, ch, None, None,
         act_target(act_to.actor))  # fmt: skip
-    act(g, "@RThe ship rocks and shakes as it descends through the atmosphere!@n", False, ch, None, None,
+    act("@RThe ship rocks and shakes as it descends through the atmosphere!@n", False, ch, None, None,
         act_target(act_to.room))  # fmt: skip
     if not crashing:
-        act(g, "@wThe ship has landed.@n", False, ch, None, None, act_target(act_to.actor))
-        act(g, "@wThe ship has landed.@n", False, ch, None, None, act_target(act_to.room))
+        act("@wThe ship has landed.@n", False, ch, None, None, act_target(act_to.actor))
+        act("@wThe ship has landed.@n", False, ch, None, None, act_target(act_to.room))
     if crashing:
-        act(g, "@wThe ship slams into the ground and forms a small crater!@n", False, ch, None, None,
+        act("@wThe ship slams into the ground and forms a small crater!@n", False, ch, None, None,
             act_target(act_to.actor))  # fmt: skip
-        act(g, "@wThe ship slams into the ground and forms a small crater!@n", False, ch, None, None,
+        act("@wThe ship slams into the ground and forms a small crater!@n", False, ch, None, None,
             act_target(act_to.room))  # fmt: skip
         vehicle.leave()
         obj_to_room(g, vehicle, land_location)
@@ -763,9 +762,9 @@ def _land(g: GameWorld, ch: Character, vehicle: Object, arg2: str) -> None:
                 vehicle.leave()
                 obj_to_room(g, vehicle, room_vnum(pad))
             elif aborts:
-                act(g, "@wLanding sequence aborted, improper coordinates.@n", False, ch, None, None,
+                act("@wLanding sequence aborted, improper coordinates.@n", False, ch, None, None,
                     act_target(act_to.actor))  # fmt: skip
-                act(g, "@wLanding sequence aborted, improper coordinates.@n", False, ch, None, None,
+                act("@wLanding sequence aborted, improper coordinates.@n", False, ch, None, None,
                     act_target(act_to.room))  # fmt: skip
     if not crashing:
         buf3 = str_format("{} @wcomes in from above and slowly settles on the launch-pad.@n\r\n",
@@ -794,12 +793,12 @@ def _launch(g: GameWorld, ch: Character, controls: Object, vehicle: Object) -> N
     if orbit is None:
         ch.send("@wYou are not on a planet.@n\r\n")
         return
-    act(g, "@wYou set the controls to launch.@n", False, ch, None, None, act_target(act_to.actor))
-    act(g, "@C$n @wmanipulates the ship controls.@n", False, ch, None, None, act_target(act_to.room))
-    act(g, "@RThe ship shudders as it launches up into the sky!@n", False, ch, None, None, act_target(act_to.actor))
-    act(g, "@RThe ship shudders as it launches up into the sky!@n", False, ch, None, None, act_target(act_to.room))
-    act(g, "@wThe ship has reached low orbit.@n", False, ch, None, None, act_target(act_to.actor))
-    act(g, "@wThe ship has reached low orbit.@n", False, ch, None, None, act_target(act_to.room))
+    act("@wYou set the controls to launch.@n", False, ch, None, None, act_target(act_to.actor))
+    act("@C$n @wmanipulates the ship controls.@n", False, ch, None, None, act_target(act_to.room))
+    act("@RThe ship shudders as it launches up into the sky!@n", False, ch, None, None, act_target(act_to.actor))
+    act("@RThe ship shudders as it launches up into the sky!@n", False, ch, None, None, act_target(act_to.room))
+    act("@wThe ship has reached low orbit.@n", False, ch, None, None, act_target(act_to.actor))
+    act("@wThe ship has reached low orbit.@n", False, ch, None, None, act_target(act_to.room))
     send_to_room(g, vehicle.in_room, str_format("@R{} @Rshudders before blasting off into the sky!@n",
                                                          vehicle.short_description))  # fmt: skip
     if controls.value[(3)] < 5:
@@ -827,7 +826,7 @@ def do_drive(g: GameWorld, ch: Character, argument: str) -> None:
         if not has_flag(ch, PlayerFlag.PILOTING):
             ch.send("You are already not flying the ship!\r\n")
             return
-        act(g, "@w$n stands up and stops piloting the ship.", True, ch, None, None, act_target(act_to.room))
+        act("@w$n stands up and stops piloting the ship.", True, ch, None, None, act_target(act_to.room))
         ch.send("@wYou stand up from the pilot's seat.\r\n")
         ch.position = Position.STANDING
         set_flag(ch, PlayerFlag.PILOTING, False)
@@ -855,7 +854,7 @@ def do_drive(g: GameWorld, ch: Character, argument: str) -> None:
                 ch.send("@w{} is already piloting the ship!\r\n", other.display_name())
                 return
         set_flag(ch, PlayerFlag.PILOTING, True)
-        act(g, "@w$n sits down and begins piloting the ship.", True, ch, None, None, act_target(act_to.room))
+        act("@w$n sits down and begins piloting the ship.", True, ch, None, None, act_target(act_to.room))
         ch.position = Position.SITTING
         ch.send("@wYou take a seat in the pilot's chair.\r\n")
         return
@@ -877,9 +876,9 @@ def do_drive(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("@wYou have nothing to control here!\r\n")
         return
     if controls.forbids_alignment_of(ch) or invalid_class(ch, controls) or invalid_race(ch, controls):
-        act(g, "@wYou are zapped by $p@w and instantly step away from it.", False, ch, controls, None,
+        act("@wYou are zapped by $p@w and instantly step away from it.", False, ch, controls, None,
             act_target(act_to.actor))  # fmt: skip
-        act(g, "@w$n@w is zapped by $p@w and instantly steps away from it.", False, ch, controls, None,
+        act("@w$n@w is zapped by $p@w and instantly steps away from it.", False, ch, controls, None,
             act_target(act_to.room))  # fmt: skip
         return
     vehicle = find_vehicle_by_vnum(g, obj_vnum(controls.value[(0)]))

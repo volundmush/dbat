@@ -101,8 +101,9 @@ _PAIRS: tuple[tuple[str, str, str, _get, _get], ...] = (
 )
 
 
-def _pair(g: GameWorld, a: _audit, ch: Character, name: str, uid: int | None, mine: str, theirs: str, get_mine: _get,
+def _pair(a: _audit, ch: Character, name: str, uid: int | None, mine: str, theirs: str, get_mine: _get,
           get_theirs: _get) -> None:  # fmt: skip
+    g = ch.world
     if uid is not None:
         partner = get_mine(g, ch)
         if partner is None or not a.has_char(partner):
@@ -111,11 +112,11 @@ def _pair(g: GameWorld, a: _audit, ch: Character, name: str, uid: int | None, mi
             a.problem("{}: {} {}, whose {} says otherwise", name, mine, partner.display_name(), theirs)
 
 
-def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
+def _audit_character_links(a: _audit, ch: Character) -> None:
     name = ch.display_name()
     ps = ch.player_specials
     for field, mine, theirs, get_mine, get_theirs in _PAIRS:
-        _pair(g, a, ch, name, getattr(ch, field), mine, theirs, get_mine, get_theirs)
+        _pair(a, ch, name, getattr(ch, field), mine, theirs, get_mine, get_theirs)
 
     def carrying(_g: GameWorld, c: Character) -> Character | None:
         return c.carried_character()
@@ -123,8 +124,8 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
     def carrier(_g: GameWorld, c: Character) -> Character | None:
         return c.carrier()
 
-    _pair(g, a, ch, name, ps.carrying_uid if ps is not None else None, "carrying", "carried_by", carrying, carrier)
-    _pair(g, a, ch, name, ps.carried_by_uid if ps is not None else None, "carried_by", "carrying", carrier, carrying)
+    _pair(a, ch, name, ps.carrying_uid if ps is not None else None, "carrying", "carried_by", carrying, carrier)
+    _pair(a, ch, name, ps.carried_by_uid if ps is not None else None, "carried_by", "carrying", carrier, carrying)
 
     # a mind link can be one-way, and a poisoner can poison many
     if ch.mindlink_uid is not None and not a.has_char(ch.mindlink):
@@ -144,8 +145,9 @@ def _audit_character_links(g: GameWorld, a: _audit, ch: Character) -> None:
             a.problem("{}: sits on object {:d}, which says otherwise", name, raw_or_none(seat.item_number))
 
 
-def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
+def _audit_character_values(a: _audit, ch: Character) -> None:
 
+    g = ch.world
     name = ch.display_name()
     if ch.gold < 0:
         a.problem("{}: has negative gold", name)
@@ -166,7 +168,8 @@ def _audit_character_values(g: GameWorld, a: _audit, ch: Character) -> None:
         a.problem("{}: carries a weight of {:d}, but counts {:d}", name, weight, ch.carry_weight)
 
 
-def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
+def _audit_character(a: _audit, ch: Character) -> None:
+    g = ch.world
     from dbat.entities.room_utils import room_of
 
     name = ch.display_name()
@@ -207,8 +210,8 @@ def _audit_character(g: GameWorld, a: _audit, ch: Character) -> None:
     other = ch.master
     if other is not None and not a.has_char(other):
         a.problem("{}: follows someone who isn't in the game", name)
-    _audit_character_links(g, a, ch)
-    _audit_character_values(g, a, ch)
+    _audit_character_links(a, ch)
+    _audit_character_values(a, ch)
     if ch.follower_ids.has_duplicates():
         a.problem("{}: lists a follower twice", name)
     for id_ in ch.follower_ids.ids():
@@ -223,8 +226,9 @@ def _list_has_object(list_: id_list, obj: Object) -> bool:
     return list_.contains(obj.id)
 
 
-def _audit_object_is_listed(g: GameWorld, a: _audit, obj: Object) -> None:
+def _audit_object_is_listed(a: _audit, obj: Object) -> None:
     """The other direction from the room and character checks: an object must be listed where it says it is."""
+    g = obj.world
     from dbat.entities.room_utils import room_of
 
     vnum = raw_or_none(obj_get_vnum(g, obj))  # for the messages
@@ -244,7 +248,8 @@ def _audit_object_is_listed(g: GameWorld, a: _audit, obj: Object) -> None:
                   raw_or_none(obj_get_vnum(g, outer)))  # fmt: skip
 
 
-def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
+def _audit_object(a: _audit, obj: Object) -> None:
+    g = obj.world
     vnum = raw_or_none(obj_get_vnum(g, obj))  # for the messages: -1 for one with no prototype
     places = ((obj.in_room is not None) + (obj.carried_by is not None) + (obj.worn_by is not None)
               + (obj.in_obj is not None))  # fmt: skip
@@ -259,7 +264,7 @@ def _audit_object(g: GameWorld, a: _audit, obj: Object) -> None:
     if obj.in_obj is not None and not a.has_obj(obj.in_obj):
         a.problem("object {:d}: inside an object that isn't in the game", vnum)
 
-    _audit_object_is_listed(g, a, obj)
+    _audit_object_is_listed(a, obj)
 
     if obj.sitting_uid is not None:
         sitter = obj.sitting
@@ -340,7 +345,8 @@ def _audit_index_counts(g: GameWorld, a: _audit) -> None:
         i += 1
 
 
-def _held_by_a_connection(g: GameWorld, ch: Character) -> bool:
+def _held_by_a_connection(ch: Character) -> bool:
+    g = ch.world
     return any(d.character is ch or d.original is ch for _, d in g.descriptors.visit())
 
 
@@ -351,11 +357,11 @@ def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
     _audit_rooms(g, a)
     # Loops over entities find each one again by the id it is registered under
     for id_, ch in g.characters.visit():
-        _audit_character(g, a, ch)
+        _audit_character(a, ch)
         if ch.id != id_:
             a.problem("{}: registered as id {:d}, but says id {:d}", ch.display_name(), id_, ch.id)
     for id_, obj in g.objects.visit():
-        _audit_object(g, a, obj)
+        _audit_object(a, obj)
         if obj.id != id_:
             a.problem("{}: registered as id {:d}, but says id {:d}", obj.short_description, id_, obj.id)
 
@@ -373,7 +379,7 @@ def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
     stray = False
     for _, ch in g.affect_list.visit():
         # someone who has just quit stays attached to their connection, affects and all, at the menu
-        if not a.has_char(ch) and not _held_by_a_connection(g, ch):
+        if not a.has_char(ch) and not _held_by_a_connection(ch):
             stray = True
     if stray:
         a.problem("the affect list holds someone who isn't in the game")

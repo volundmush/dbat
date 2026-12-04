@@ -365,19 +365,17 @@ class Vitals:
         return rand_number(g, base_num, max_num) + bonus
 
     def apply_kaioken(self: Character, times: int, announce: bool) -> None:
-        g = self.world
         from dbat.net.messages import act, act_target
 
         self.kaioken = times
         set_flag(self, PlayerFlag.POWERUP, False)
         if announce:
             self.send("@rA dark red aura bursts up around your body as you achieve Kaioken x {:d}!@n\r\n", times)
-            act(g, "@rA dark red aura bursts up around @R$n@r as they achieve a level of Kaioken!@n", True, self, None, None,
+            act("@rA dark red aura bursts up around @R$n@r as they achieve a level of Kaioken!@n", True, self, None, None,
                 act_target(act_to.room))  # fmt: skip
 
     def remove_kaioken(self: Character, announce: int) -> None:
         """ch out of kaioken, if in it: announce 1 dropping out, 2 losing focus, else nothing said."""
-        g = self.world
         from dbat.net.messages import act, act_target
 
         if not self.kaioken:
@@ -385,10 +383,10 @@ class Vitals:
         self.kaioken = 0
         if announce == 1:
             self.send("You drop out of kaioken.\r\n")
-            act(g, "$n@w drops out of kaioken.@n", True, self, None, None, act_target(act_to.room))
+            act("$n@w drops out of kaioken.@n", True, self, None, None, act_target(act_to.room))
         elif announce == 2:
             self.send("You lose focus and your kaioken disappears.\r\n")
-            act(g, "$n loses focus and $s kaioken aura disappears.", True, self, None, None, act_target(act_to.room))
+            act("$n loses focus and $s kaioken aura disappears.", True, self, None, None, act_target(act_to.room))
 
     def demon_refill_life_force(self: Character, num: int) -> None:
         """Each demon in ch's room short of life force feeds ch some (quirk: ch is refilled, the demon told it drew)."""
@@ -401,7 +399,7 @@ class Vitals:
             if tch.current_life_force() >= tch.maximum_life_force():
                 continue
             self.gain_life_force(num, True)
-            act(g, "@CYou feel the life energy from @c$N@C's cursed body flow out and you draw it into yourself!@n", True,
+            act("@CYou feel the life energy from @c$N@C's cursed body flow out and you draw it into yourself!@n", True,
                 tch, None, self, act_target(act_to.actor))  # fmt: skip
 
     def has_points_for(self: Character, ki: int, st: int) -> bool:

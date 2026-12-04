@@ -73,8 +73,8 @@ class ChargedBall(KiAttack):
 
     def failed(self) -> None:
         to_char, to_room = self.told.fail
-        act(self.g, to_char, True, self.ch, None, None, act_target(act_to.actor))
-        act(self.g, to_room, True, self.ch, None, None, act_target(act_to.room))
+        act(to_char, True, self.ch, None, None, act_target(act_to.actor))
+        act(to_room, True, self.ch, None, None, act_target(act_to.room))
         self.hit_for_nothing()
         self.ch.pay_points(self.uses, 0)
 

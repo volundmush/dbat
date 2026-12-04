@@ -107,7 +107,6 @@ class CmdMimic(Command):
                 ch.send("You are not imitating another race.\r\n")
                 return
             act(
-                g,
                 "@mYou concentrate for a moment and release the illusion that was mimicing another race.@n",
                 True,
                 ch,
@@ -116,7 +115,6 @@ class CmdMimic(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@M$n@m concentrates for a moment and SUDDENLY $s appearance changes some what!@n",
                 True,
                 ch,
@@ -146,7 +144,6 @@ class CmdMimic(Command):
         if prob < perc:
             ch.lose_ki(cost, 0)
             act(
-                g,
                 "@mYou concentrate and attempt to create an illusion to obscure your racial features. However you frown as you realize you have failed.@n",
                 True,
                 ch,
@@ -155,7 +152,6 @@ class CmdMimic(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@M$n@m concentrates and the light around them seems to shift and blur. It stops a moment later and $e frowns.@n",
                 True,
                 ch,
@@ -176,7 +172,7 @@ class CmdMimic(Command):
             AN(ch.apparent_race_name(True)),
             ch.apparent_race_name(False),
         )
-        act(g, buf, True, ch, None, None, act_target(act_to.room))
+        act(buf, True, ch, None, None, act_target(act_to.room))
 
 
 class CmdKyodaika(Command):
@@ -193,7 +189,6 @@ class CmdKyodaika(Command):
 
         if not ch.is_giant():
             act(
-                g,
                 "@GYou growl as your body grows to ten times its normal size!@n",
                 True,
                 ch,
@@ -202,7 +197,6 @@ class CmdKyodaika(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@g$n@G growls as $s body grows to ten times its normal size!@n",
                 True,
                 ch,
@@ -214,7 +208,6 @@ class CmdKyodaika(Command):
             ch.assign_affect(AffFlag.KYODAIKA, None, -1, 5, 0, 0, 0, 0, -2)
         else:
             act(
-                g,
                 "@GYou growl as your body shrinks to its normal size!@n",
                 True,
                 ch,
@@ -223,7 +216,6 @@ class CmdKyodaika(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@g$n@G growls as $s body shrinks to its normal size!@n",
                 True,
                 ch,
@@ -241,7 +233,7 @@ class CmdTable(Command):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -256,7 +248,7 @@ class CmdTable(Command):
             return
 
         buf = str_format("$n looks at {} on {}.\r\n", card.short_description, table.short_description)
-        act(g, buf, True, ch, None, None, act_target(act_to.room))
+        act(buf, True, ch, None, None, act_target(act_to.room))
         ch.send("{}", card.action_description)
 
 
@@ -298,7 +290,7 @@ class CmdDraw(Command):
             return
         card.leave()
         ch.inventory.add(card)
-        act(g, "$n draws a card from $s $p.\r\n", True, ch, box, None, act_target(act_to.room))
+        act("$n draws a card from $s $p.\r\n", True, ch, box, None, act_target(act_to.room))
         ch.send("You draw a card.\r\n{}\r\n", card.action_description)
 
 
@@ -336,7 +328,7 @@ class CmdShuffle(Command):
                 card.leave()
                 box.inventory.add(card)
         ch.send("You shuffle the cards carefully.\r\n")
-        act(g, "$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
+        act("$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
         send_to_room(g, ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
 
 
@@ -346,7 +338,7 @@ class CmdHand(Command):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
         count = 0
 
@@ -356,16 +348,15 @@ class CmdHand(Command):
                 if _is_card(card):
                     count += 1
                     ch.send("{}\r\n", card.short_description)
-            act(g, "$n looks at $s hand.", True, ch, None, None, act_target(act_to.room))
+            act("$n looks at $s hand.", True, ch, None, None, act_target(act_to.room))
             if count == 0:
                 ch.send("No cards.")
-                act(g, "There were no cards.", True, ch, None, None, act_target(act_to.room))
+                act("There were no cards.", True, ch, None, None, act_target(act_to.room))
             elif count > 7:
-                act(g, "You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
-                act(g, "$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
+                act("You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
+                act("$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
             else:
                 act(
-                    g,
                     str_format("There are {:d} cards in the hand.", count),
                     True,
                     ch,
@@ -376,7 +367,6 @@ class CmdHand(Command):
         elif str_eq_nocase("show", arg):
             ch.send("You show off your hand to the room.\r\n")
             act(
-                g,
                 "@C$n's hand contains:\r\n@D---------------------------@n",
                 True,
                 ch,
@@ -387,12 +377,12 @@ class CmdHand(Command):
             for card in ch.inventory:
                 if _is_card(card):
                     count += 1
-                    act(g, "$p", True, ch, card, None, act_target(act_to.room))
+                    act("$p", True, ch, card, None, act_target(act_to.room))
             if count == 0:
-                act(g, "No cards.", True, ch, None, None, act_target(act_to.room))
+                act("No cards.", True, ch, None, None, act_target(act_to.room))
             if count > 7:
-                act(g, "You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
-                act(g, "$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
+                act("You have more than seven cards in your hand.", True, ch, None, None, act_target(act_to.actor))
+                act("$n has more than seven cards in $s hand.", True, ch, None, None, act_target(act_to.room))
         else:
             ch.send("Syntax: hand (look | show)\r\n")
 
@@ -423,8 +413,8 @@ class CmdPost(Command):
             if room_sect(g, ch.in_room) != Sector.INSIDE and room_sect(g, ch.in_room) != Sector.CITY:
                 ch.send("You are not near any general structure you can post it on.\r\n")
                 return
-            act(g, "@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
-            act(g, "@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
+            act("@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
+            act("@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
             obj.leave()
             obj_to_room(g, obj, ch.in_room)
             obj.posttype = 1
@@ -440,7 +430,7 @@ class CmdPost(Command):
             return
         buf = str_format("@C$n@W posts {}@W on {}@W.@n", obj.short_description, obj2.short_description)
         ch.send("@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
-        act(g, buf, True, ch, None, None, act_target(act_to.room))
+        act(buf, True, ch, None, None, act_target(act_to.room))
         obj.leave()
         obj_to_room(g, obj, ch.in_room)
         obj.posttype = 2
@@ -482,8 +472,8 @@ class CmdPlay(Command):
             ch.send("Your table is missing. Inform an immortal of this problem.\r\n")
             return
 
-        act(g, "You play $p on your table.", True, ch, card, None, act_target(act_to.actor))
-        act(g, "$n plays $p on $s table.", True, ch, card, None, act_target(act_to.room))
+        act("You play $p on your table.", True, ch, card, None, act_target(act_to.actor))
+        act("$n plays $p on $s table.", True, ch, card, None, act_target(act_to.room))
         card.leave()
         table.inventory.add(card)
 
@@ -586,7 +576,7 @@ class CmdShow(Command):
             return
         from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
 
-        act_triple(g, _SHOWOFF, ch, obj, vict)
+        act_triple(_SHOWOFF, ch, obj, vict)
         show_obj_to_char(g, obj, vict, ObjectDisplay.ACTION)
 
 
@@ -674,7 +664,7 @@ class CmdDub(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc():
             return
 
@@ -715,7 +705,7 @@ class CmdDub(Command):
             )
             return
         _introWrite(ch, vict, arg2)
-        act_triple(g, _DUBBED, ch, None, vict)
+        act_triple(_DUBBED, ch, None, vict)
 
 
 class CmdExchange(Command):

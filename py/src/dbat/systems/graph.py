@@ -227,7 +227,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     ch.wait = PULSE_2SEC
-    act(g, "$n holds up a dragon radar and pushes its button.", False, ch, None, None, act_target(act_to.room))
+    act("$n holds up a dragon radar and pushes its button.", False, ch, None, None, act_target(act_to.room))
     found = False
     fcount = 0
     for num in range(20000):
@@ -373,9 +373,9 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
         if not ch.read_sense_memory(vict):
             ch.send("You will remember their ki signal from now on.\r\n")
             ch.write_sense_memory(vict)
-        act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
-        act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
-        act(g, "$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
+        act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
+        act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
+        act("$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
         if vict.race is not Race.ANDROID:
             _sense_alignment(g, ch, vict)
             _sense_power(g, ch, vict)
@@ -485,9 +485,9 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
     if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ is SearchResult.ALREADY_THERE:
-        act(g, "You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
-        act(g, "$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
-        act(g, "$n looks at $N intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
+        act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
+        act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
+        act("$n looks at $N intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
         if vict.race is not Race.ANDROID:
             _sense_alignment(g, ch, vict)
             _sense_power(g, ch, vict)

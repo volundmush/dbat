@@ -335,7 +335,6 @@ class room_editor(olc_session):
                     g, d, "@GYou close the droids interface and put it back among the rest of your things.@n\r\n"
                 )
                 act(
-                    g,
                     "@g$n@G stops typing information into the droid in $s hands and closes it back up.@n\r\n",
                     True,
                     ch,
@@ -365,7 +364,7 @@ class room_editor(olc_session):
                     d,
                     "@GThe remodeling droid quickly launches about with remodeling the room to your specifications. It seems to finish in no time at all...@n\r\n",
                 )
-                act(g, "@GThe remodeling droid quickly launches about with remodeling the room as to @g$n's@G specifications. It seems to finish in no time at all...@n", True, ch, None,
+                act("@GThe remodeling droid quickly launches about with remodeling the room as to @g$n's@G specifications. It seems to finish in no time at all...@n", True, ch, None,
                     None, act_target(act_to.room))  # fmt: skip
             else:
                 write_to_output(g, d, "Room saved to disk.\r\n")

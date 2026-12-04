@@ -402,16 +402,16 @@ def race_echo_transform(g: GameWorld, ch: Character, tier: int) -> None:
             "admin!\r\n"
         )
         return
-    act(g, echo[0], True, ch, None, None, act_target(act_to.actor))
-    act(g, echo[1], True, ch, None, None, act_target(act_to.room))
+    act(echo[0], True, ch, None, None, act_target(act_to.actor))
+    act(echo[1], True, ch, None, None, act_target(act_to.room))
 
 
 def race_echo_revert(g: GameWorld, ch: Character, tier: int) -> None:
     """Tells ch and the room about ch reverting from tier (nothing for a race whose forms say nothing)."""
     echo = ch.race.revert_echo(ch, tier)
     if echo is not None:
-        act(g, echo[0], True, ch, None, None, act_target(act_to.actor))
-        act(g, echo[1], True, ch, None, None, act_target(act_to.room))
+        act(echo[0], True, ch, None, None, act_target(act_to.actor))
+        act(echo[1], True, ch, None, None, act_target(act_to.room))
 
 
 def race_find(arg: str, sex: Sex, pc_only: bool) -> Race | None:

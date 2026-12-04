@@ -187,7 +187,7 @@ class CmdOsay(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         argument = skip_spaces(argument)
         if ch.is_npc():
             return
@@ -200,7 +200,7 @@ class CmdOsay(Command):
             "Anonymous" if has_flag(ch, PrefFlag.HIDE) else _public_name(ch),
             argument,
         )
-        act_triple(g, act_msgs(mine, "", theirs), ch, None, None)
+        act_triple(act_msgs(mine, "", theirs), ch, None, None)
 
 
 def _strip_address(text: list[str], name: str) -> bool:
@@ -260,10 +260,9 @@ class CmdSay(Command):
         verb = _say_verb(text[0])
         sch = _addressed(g, ch, text)
         if sch is None:
-            act(g, str_format("@w$n @W{}s, '@C{}@W'@n", verb, text[0]), True, ch, None, None, act_target(act_to.room))
+            act(str_format("@w$n @W{}s, '@C{}@W'@n", verb, text[0]), True, ch, None, None, act_target(act_to.room))
         else:
             act(
-                g,
                 str_format("@w$n @Wsays to @gyou@W, '@C{}@W'@n", text[0]),
                 True,
                 ch,
@@ -272,7 +271,6 @@ class CmdSay(Command):
                 act_target(act_to.vict),
             )
             act(
-                g,
                 str_format("@w$n @Wsays to @g$N@W, '@C{}@W'@n", text[0]),
                 True,
                 ch,
@@ -294,7 +292,7 @@ class CmdSay(Command):
         # trigger check
         events.speech(ch, text[0])
         if not g.SHENRON or ch.in_room != g.DRAGONR:
-            mob_talk(g, ch, text[0])
+            mob_talk(ch, text[0])
 
 
 def _tell_group_member(
@@ -304,7 +302,7 @@ def _tell_group_member(
     if not has_flag(who, AffFlag.GROUP) or who is ch or not who.is_awake():
         return
     if not g.config_info.play.enable_languages:
-        act(g, as_act, True, ch, None, who, act_target(act_to.vict, even_asleep=garbled))
+        act(as_act, True, ch, None, who, act_target(act_to.vict, even_asleep=garbled))
         return
     # quirk: the garbling of what's said piles up, from each follower to the next
     if garbled and not ch.is_npc() and not who.is_npc():
@@ -408,11 +406,11 @@ def _is_tell_ok(g: GameWorld, ch: Character, vict: Character) -> bool:
     elif vict.is_npc():
         ch.send("You can't send tells to mobs.\r\n")
     elif vict.desc is None:  # linkless
-        act(g, "$E's linkless at the moment.", False, ch, None, vict, asleep_too)
+        act("$E's linkless at the moment.", False, ch, None, vict, asleep_too)
     elif has_flag(vict, PlayerFlag.WRITING):
-        act(g, "$E's writing a message right now; try again later.", False, ch, None, vict, asleep_too)
+        act("$E's writing a message right now; try again later.", False, ch, None, vict, asleep_too)
     elif (mortal and has_flag(vict, PrefFlag.NOTELL)) or has_flag(room_of(g, vict.in_room), RoomFlag.SOUNDPROOF):
-        act(g, "$E can't hear you.", False, ch, None, vict, asleep_too)
+        act("$E can't hear you.", False, ch, None, vict, asleep_too)
     else:
         return True
     return False
@@ -584,13 +582,12 @@ class PrivateSay(Command):
             heard = str_format("$n {} you{} '{}'", self.plur, _tongue(vict, ch), garbled[0])
         else:
             heard = str_format("@c$n @W{} you '@m{}@W'@n", self.plur, what[0])
-        act(g, heard, False, ch, None, vict, act_target(act_to.vict))
+        act(heard, False, ch, None, vict, act_target(act_to.vict))
 
         if not ch.is_npc() and has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
             act(
-                g,
                 str_format("@WYou {} @C$N@W, '@m{}@W'@n\r\n", self.sing, what[0]),
                 True,
                 ch,
@@ -598,7 +595,7 @@ class PrivateSay(Command):
                 vict,
                 act_target(act_to.actor),
             )
-        act(g, self.others, False, ch, None, vict, act_target(act_to.notvict))
+        act(self.others, False, ch, None, vict, act_target(act_to.notvict))
         self.overheard(what, vict)
 
 
@@ -684,16 +681,16 @@ class CmdWrite(Command):
             return
         paper, pen = found
         if pen.type_flag != ItemType.PEN:
-            act(g, "$p is no good for writing with.", False, ch, pen, None, act_target(act_to.actor))
+            act("$p is no good for writing with.", False, ch, pen, None, act_target(act_to.actor))
             return
         if paper.type_flag != ItemType.NOTE:
-            act(g, "You can't write on $p.", False, ch, paper, None, act_target(act_to.actor))
+            act("You can't write on $p.", False, ch, paper, None, act_target(act_to.actor))
             return
         # Something on it, display it as that's in input buffer.
         if paper.action_description:
             ch.send("There's something written on it already:\r\n")
             ch.send("{}", paper.action_description)
-        act(g, "$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
+        act("$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
         set_flag(paper, ExtraFlag.UNIQUE_SAVE, True)
         send_editor_help(g, nn(ch.desc))
         string_write(nn(ch.desc), text_slot(paper, "action_description"), MAX_NOTE_LENGTH, 0)
@@ -720,17 +717,17 @@ class CmdPage(Command):
                 return
             for d in g.each_connection():
                 if d.connected == ConnectionState.PLAYING and d.character is not None:
-                    act(g, buf, False, ch, None, d.character, act_target(act_to.vict))
+                    act(buf, False, ch, None, d.character, act_target(act_to.vict))
             return
         vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("There is no such person in the game!\r\n")
             return
-        act(g, buf, False, ch, None, vict, act_target(act_to.vict))
+        act(buf, False, ch, None, vict, act_target(act_to.vict))
         if has_flag(ch, PrefFlag.NOREPEAT):
             ch.send(_ok(g))
         else:
-            act(g, buf, False, ch, None, vict, act_target(act_to.actor))
+            act(buf, False, ch, None, vict, act_target(act_to.actor))
 
 
 # ---- generalized communication func, originally by Fred C. Merkel (Torg) ----------------------------------------
@@ -908,7 +905,7 @@ class Channel(Command):
             assert i.character is not None
             heard = _heard_as(g, ch, i.character, c, held)
             # hears() leaves only those act() sends to, so there is always a message
-            sent = act(g, heard, False, ch, None, i.character, act_target(act_to.vict, even_asleep=True))
+            sent = act(heard, False, ch, None, i.character, act_target(act_to.vict, even_asleep=True))
             if sent is not None:
                 add_history(g, i.character, sent, nn(c.history))
         _count_spam(g, ch)

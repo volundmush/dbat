@@ -166,7 +166,7 @@ class Places:
                 if self.practice_points < 0:
                     self.practice_points = 0
         self.deathtime = 0
-        act(g, "$n's body forms in a pool of @Bblue light@n.", True, self, None, None, act_target(act_to.room))
+        act("$n's body forms in a pool of @Bblue light@n.", True, self, None, None, act_target(act_to.room))
 
     def restore(self: Character, announce: bool) -> None:
         """ch whole again: vitals, limbs (and tail), status, life force."""
@@ -176,12 +176,10 @@ class Places:
         self.restore_life_force(announce)
 
     def restore_by(self: Character, healer: Character) -> None:
-        g = self.world
         from dbat.net.messages import act, act_target
 
         self.restore(True)
         act(
-            g,
             "You have been fully healed by $N!",
             False,
             self,

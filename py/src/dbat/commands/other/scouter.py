@@ -105,7 +105,6 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
     linked = ch.mindlink
     if linked is not None:
         act_triple(
-            g,
             act_msgs(
                 "@CYou remove the link your mind had with @w$N.@n",
                 "@w$n@C removes the link $s mind had with yours.@n",
@@ -139,7 +138,6 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
         return
     if ch.skill(Skill.TELEPATHY) < axion_dice(g, int(vict.aff_abils.intel * 0.1)):
         act(
-            g,
             "@R$n@r tried to link $s mind with yours, but you manage to force a break in the link!@n",
             False,
             ch,
@@ -148,7 +146,6 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
             act_target(act_to.vict),
         )
         act(
-            g,
             "@R$N@r manages to sense the intrusion and with $S intelligence push you out!@n",
             False,
             ch,
@@ -158,7 +155,6 @@ def _telepathy_link(g: GameWorld, ch: Character, target: str) -> None:
         )
         return
     act_triple(
-        g,
         act_msgs(
             "@CYou link your mind with @w$N.@n",
             "@w$n@C links $s mind with yours. You can speak your thoughts to $m with 'think'.@n",
@@ -197,7 +193,6 @@ def _telepathy_read(g: GameWorld, ch: Character, target: str) -> None:
     if axion_dice(g, 0) > ch.skill(Skill.TELEPATHY):
         _telepathy_cost(g, ch)
         act(
-            g,
             "@wYou attempt to read $N's@w mind, but fail to see it clearly.@n",
             True,
             ch,
@@ -206,7 +201,7 @@ def _telepathy_read(g: GameWorld, ch: Character, target: str) -> None:
             act_target(act_to.actor),
         )
         if rand_number(g, 1, 15) >= 14 and not has_flag(ch, AffFlag.SHOCKED):
-            act(g, "@MYour mind has been shocked!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@MYour mind has been shocked!@n", True, ch, None, None, act_target(act_to.actor))
             set_flag(ch, AffFlag.SHOCKED, True)
         else:
             ch.improve_skill(Skill.TELEPATHY, 0)
@@ -214,7 +209,6 @@ def _telepathy_read(g: GameWorld, ch: Character, target: str) -> None:
     if vict.skill(Skill.TELEPATHY) >= ch.skill(Skill.TELEPATHY) and rand_number(g, 1, 2) == 2:
         _telepathy_cost(g, ch)
         act_triple(
-            g,
             act_msgs(
                 "@wYou fail to read @c$N's@w mind and they seemed to have noticed the attempt!@n",
                 "@C$n@w attempts to read your mind, but you resist and force $m out!@n",
@@ -356,8 +350,8 @@ def check_eq(g: GameWorld, ch: Character) -> None:
             to_room = "@C$n@W lets go of @c$p@W!@n"
         else:
             continue
-        act(g, to_char, False, ch, obj, None, act_target(act_to.actor))
-        act(g, to_room, False, ch, obj, None, act_target(act_to.room))
+        act(to_char, False, ch, obj, None, act_target(act_to.actor))
+        act(to_room, False, ch, obj, None, act_target(act_to.room))
         perform_remove(g, ch, i)
         return
 
@@ -443,7 +437,6 @@ class CmdSnet(Command):
         if channel > 0:
             obj.scoutfreq = min(channel, 999)
             act(
-                g,
                 "@wYou push some buttons on $p@w and change its channel.",
                 True,
                 ch,
@@ -452,7 +445,6 @@ class CmdSnet(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@w pushes some buttons on $p@w and changes its channel.",
                 True,
                 ch,
@@ -543,7 +535,6 @@ class CmdSnet(Command):
         ch.send("{}", hist)
         add_history(g, ch, hist, History.SNET)
         act(
-            g,
             str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", said()),
             True,
             ch,
@@ -681,7 +672,7 @@ class CmdScouter(Command):
             return
 
         if vict.race is Race.ANDROID:
-            act_triple(g, _POINTED, ch, None, vict)
+            act_triple(_POINTED, ch, None, vict)
             _reading_top(g, ch)
             _reading_error(g, ch, _READING_PL)
             _reading_error(g, ch, _READING_KI)
@@ -692,15 +683,15 @@ class CmdScouter(Command):
             ch.send("@D`==================================|@n\r\n")
             return
         if _beyond_scouter(g, obj, vict):
-            act_triple(g, _POINTED, ch, None, vict)
+            act_triple(_POINTED, ch, None, vict)
             perform_remove(g, ch, WearSlot.EYE)
             ch.send("Your scouter overloads and explodes!\r\n")
-            act(g, "$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
+            act("$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
             obj.extract()
             save_char(g, ch)
             return
         percent = max(vict.current_stamina(), 1) / max(vict.maximum_stamina(), 1) * 100
-        act_triple(g, _POINTED, ch, None, vict)
+        act_triple(_POINTED, ch, None, vict)
         _reading_top(g, ch)
         _reading_line(g, ch, _READING_PL, add_commas(vict.current_power_level()))
         if not vict.is_npc():

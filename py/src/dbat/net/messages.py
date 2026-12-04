@@ -259,7 +259,6 @@ def _last_act_message(g: GameWorld) -> str | None:
 
 
 def act(
-    g: GameWorld,
     str_: str,
     hide_invisible: bool,
     ch: Character | None,
@@ -268,8 +267,15 @@ def act(
     target: act_target,
 ) -> str | None:
     """Tells whom target says about something ch did, with obj and vict_obj (a character, an object or text); the
-    message the last act() made (quirk: even when it sent nothing this time), or None if there has been none."""
+    message the last act() made (quirk: even when it sent nothing this time), or None if there has been none. The world
+    is ch's, obj's or vict_obj's: with none of them there is nobody to tell."""
+    from dbat.entities.entity import Entity
     from dbat.entities.iterate import room_people
+
+    holder = ch if ch is not None else obj if obj is not None else vict_obj if isinstance(vict_obj, Entity) else None
+    if holder is None:
+        return None
+    g = holder.world
 
     dcval = resskill = 0
     to_sleeping = target.even_asleep
@@ -390,19 +396,18 @@ class act_msgs:
     hide: bool = False
 
 
-def act_triple(g: GameWorld, m: act_msgs, ch: Character | None, obj: Object | None, vict: Character | None) -> None:
+def act_triple(m: act_msgs, ch: Character | None, obj: Object | None, vict: Character | None) -> None:
     """act() of each of m in turn: to ch, to vict, then to the rest of the room."""
-    act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
-    act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
-    act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
+    act(m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
+    act(m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
+    act(m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
 
 
-def act_triple_vict_last(g: GameWorld, m: act_msgs, ch: Character | None, obj: Object | None,
-                         vict: Character | None) -> None:  # fmt: skip
+def act_triple_vict_last(m: act_msgs, ch: Character | None, obj: Object | None, vict: Character | None) -> None:
     """... or to ch, to the rest of the room, then to vict."""
-    act(g, m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
-    act(g, m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
-    act(g, m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
+    act(m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
+    act(m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
+    act(m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
 
 
 def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> None:

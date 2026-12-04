@@ -249,7 +249,7 @@ def _runs_off(ch: Character, message: str) -> bool:
     """Whether a mob that can't reach a flier runs off, and is gone."""
     if rand_number(ch.world, 1, 30) < 22 or ch.gets_past_blockers():
         return False
-    act(ch.world, message, True, ch, None, None, act_target(act_to.room))
+    act(message, True, ch, None, None, act_target(act_to.room))
     while ch.carrying:
         nn(ch.inventory.first()).extract()
     ch.extract()
@@ -263,8 +263,8 @@ def _gets_up(ch: Character) -> bool:
         CmdStand.run(ch)
         return True
     if has_flag(ch, AffFlag.PARA) and ch.aff_abils.intel + 10 < rand_number(g, 1, 60):
-        act(g, "@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.room))
+        act("@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
+        act("@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.room))
         return True
     if ch.position == Position.SLEEPING and not has_flag(ch, AffFlag.KNOCKED) and ch.second_roll_check():
         CmdWake.run(ch)
@@ -332,7 +332,7 @@ def _charges(ch: Character) -> bool:
         full = True
     else:
         return False
-    act(g, told, True, ch, None, None, act_target(act_to.room))
+    act(told, True, ch, None, None, act_target(act_to.room))
     ch.mobcharge += more
     return full
 

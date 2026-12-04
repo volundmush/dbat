@@ -292,7 +292,7 @@ class CmdNewsedit(Command):
             send_to_imm(g, "ERROR: News file entries are disorganized. Report to Iovan for analysis.\r\n")
             return
 
-        act(g, "$n begins to edit the news.", True, ch, None, None, act_target(act_to.room))
+        act("$n begins to edit the news.", True, ch, None, None, act_target(act_to.room))
         ch.send("@D----------------------=[@GNews Edit@D]=----------------------@n\n")
         ch.send(" @RRemember that using # in newsedit is not possible. That\n")
         ch.send("character will be eaten because it is required for the news\n")
@@ -332,7 +332,6 @@ class EchoBase(Command):
             ch.send(g.config_info.play.OK)
         if self.unnamed and "#" not in text:
             act(
-                g,
                 str_format(
                     "@D(@GOOC@W: @gSmote by user {}@D)@n", ch.display_name() if ch.is_npc() else ch.account_name()
                 ),
@@ -343,13 +342,13 @@ class EchoBase(Command):
                 act_target(act_to.room),
             )
         if tch is None:
-            act(g, buf, False, ch, None, None, act_target(act_to.actor))
-            act(g, buf, False, ch, None, None, act_target(act_to.room))
+            act(buf, False, ch, None, None, act_target(act_to.actor))
+            act(buf, False, ch, None, None, act_target(act_to.room))
             return
-        act(g, buf, False, ch, None, tch, act_target(act_to.actor))
-        act(g, buf, False, ch, None, tch, act_target(act_to.notvict))
+        act(buf, False, ch, None, tch, act_target(act_to.actor))
+        act(buf, False, ch, None, tch, act_target(act_to.notvict))
         buf = search_replace(buf, "$N", "you")
-        act(g, buf, False, ch, None, tch, act_target(act_to.vict))
+        act(buf, False, ch, None, tch, act_target(act_to.vict))
 
 
 class CmdEcho(EchoBase):

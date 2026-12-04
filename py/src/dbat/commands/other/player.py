@@ -95,15 +95,15 @@ class CmdSpar(Command):
     min_position = Position.FIGHTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             return
         if has_flag(ch, PlayerFlag.SPAR):
-            act(g, "@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
-            act(g, "@C$n@w ceases $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
+            act("@wYou cease your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
+            act("@C$n@w ceases $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
         else:
-            act(g, "@wYou move into your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
-            act(g, "@C$n@w moves into $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
+            act("@wYou move into your sparring stance.@n", False, ch, None, None, act_target(act_to.actor))
+            act("@C$n@w moves into $s sparring stance.@n", False, ch, None, None, act_target(act_to.room))
         toggle_flag(ch, PlayerFlag.SPAR)
 
 
@@ -169,7 +169,7 @@ class CmdQuit(Command):
             ch.send("You die before your time...\r\n")
             die(ch, None)
         else:
-            act(g, "$n has left the game.", True, ch, None, None, act_target(act_to.room))
+            act("$n has left the game.", True, ch, None, None, act_target(act_to.room))
             mudlog(
                 g,
                 LogLevel.NORMAL,
@@ -253,7 +253,7 @@ def _appear(g: GameWorld, ch: Character) -> None:
         set_flag(ch, AffFlag.INVISIBLE, False)
     if has_flag(ch, AffFlag.HIDE):
         set_flag(ch, AffFlag.HIDE, False)
-    act(g, "$n slowly fades into existence.", False, ch, None, None, act_target(act_to.room))
+    act("$n slowly fades into existence.", False, ch, None, None, act_target(act_to.room))
 
 
 class CmdVisible(Command):
@@ -297,11 +297,10 @@ def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
     if has_flag(vict, AffFlag.GROUP) or not ch.can_see(vict):
         return False
     if vict.has_bonus(BonusTrait.LONER):
-        act(g, "$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
+        act("$n is the loner type and refuses to be in your group.", True, vict, None, ch, act_target(act_to.vict))
         return False
     set_flag(vict, AffFlag.GROUP, True)
     act_triple(
-        g,
         act_msgs(
             "$N is now a member of your group." if ch is not vict else "",
             "You are now a member of $n's group.",
@@ -316,7 +315,6 @@ def _perform_group(g: GameWorld, ch: Character, vict: Character) -> bool:
 
 def _kicked_out(g: GameWorld, ch: Character, vict: Character) -> None:
     act_triple(
-        g,
         act_msgs(
             "$N is no longer a member of your group." if ch is not vict else "",
             "You have been kicked out of $n's group!",
@@ -358,13 +356,13 @@ def _print_group(g: GameWorld, ch: Character) -> None:
             buf = _group_line(g, k, "L", False)
         if k.current_power_level() <= (k.effective_maximum_power_level() - k.carried_weight()) // 10:
             buf = _group_line(g, k, "L", True)
-        act(g, buf, False, ch, None, k, act_target(act_to.actor))
+        act(buf, False, ch, None, k, act_target(act_to.actor))
     for fol in k.followers:
         if not has_flag(fol, AffFlag.GROUP):
             continue
         ch.send("@D----------------@n\r\n")
         low = fol.current_power_level() <= (fol.effective_maximum_power_level() - fol.carried_weight()) // 10
-        act(g, _group_line(g, fol, "F", low), False, ch, None, fol, act_target(act_to.actor))
+        act(_group_line(g, fol, "F", low), False, ch, None, fol, act_target(act_to.actor))
     ch.send("@D----------------@n\r\n")
 
 
@@ -386,7 +384,6 @@ class CmdGroup(Command):
             return
         if ch.master is not None:
             act(
-                g,
                 "You cannot enroll group members without being head of a group.",
                 False,
                 ch,
@@ -407,7 +404,7 @@ class CmdGroup(Command):
         if vict is None:
             ch.send(g.config_info.play.NOPERSON)
         elif vict.master is not ch and vict is not ch:
-            act(g, "$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
+            act("$N must follow you to enter your group.", False, ch, None, vict, act_target(act_to.actor))
         elif has_flag(vict, AffFlag.GROUP):
             _kicked_out(g, ch, vict)
             set_flag(vict, AffFlag.GROUP, False)
@@ -433,7 +430,7 @@ class CmdUngroup(Command):
                 if not has_flag(fol, AffFlag.GROUP):
                     continue
                 set_flag(fol, AffFlag.GROUP, False)
-                act(g, "$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
+                act("$N has disbanded the group.", True, fol, None, ch, act_target(act_to.actor))
                 fol.combatexpertise = 0
                 if not has_flag(fol, AffFlag.CHARM):
                     fol.stop_following()

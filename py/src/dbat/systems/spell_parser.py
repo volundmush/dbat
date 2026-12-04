@@ -90,7 +90,7 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
         caster.send("A flash of white light fills the room, dispelling your violent magic!\r\n")
-        act(g, "White light from no particular source suddenly fills the room, then vanishes.", False, caster, None,
+        act("White light from no particular source suddenly fills the room, then vanishes.", False, caster, None,
             None, act_target(act_to.room))  # fmt: skip
         return 0
 
@@ -150,15 +150,15 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
     kind = obj.type_flag
 
     if kind == ItemType.STAFF:
-        act(g, "You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
+        act("You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
         if obj.action_description:
-            act(g, obj.action_description, False, ch, obj, None, act_target(act_to.room))
+            act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
         else:
-            act(g, "$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
+            act("$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
 
         if obj.value[VAL_STAFF_CHARGES] <= 0:
             ch.send("It seems powerless.\r\n")
-            act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+            act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
         else:
             obj.value[VAL_STAFF_CHARGES] = obj.value[VAL_STAFF_CHARGES] - 1
             set_flag(ch, AffFlag.NEXTNOACTION, True)
@@ -181,33 +181,33 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
     elif kind == ItemType.WAND:
         if k == FindFlag.CHAR_ROOM:
             if tch is ch:
-                act(g, "You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
-                act(g, "$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
+                act("You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
+                act("$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
             else:
-                act(g, "You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
+                act("You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
                 if obj.action_description:
-                    act(g, obj.action_description, False, ch, obj, tch, act_target(act_to.room))
+                    act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
                 else:
-                    act(g, "$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
+                    act("$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
         elif tobj is not None:
-            act(g, "You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
+            act("You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
             if obj.action_description:
-                act(g, obj.action_description, False, ch, obj, tobj, act_target(act_to.room))
+                act(obj.action_description, False, ch, obj, tobj, act_target(act_to.room))
             else:
-                act(g, "$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
+                act("$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
         elif (wand_spell := Spell.by_id(obj.value[VAL_WAND_SPELL])) is not None and bool(
             wand_spell.routines & MagRoutine.AREAS | MagRoutine.MASSES
         ):
             # Wands with area spells don't need to be pointed.
-            act(g, "You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
-            act(g, "$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
+            act("You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
+            act("$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
         else:
-            act(g, "At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
+            act("At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
             return
 
         if obj.value[VAL_WAND_CHARGES] <= 0:
             ch.send("It seems powerless.\r\n")
-            act(g, "Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+            act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
             return
         obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
         set_flag(ch, AffFlag.NEXTNOACTION, True)
@@ -219,16 +219,16 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
     elif kind == ItemType.SCROLL:
         if arg:
             if k is None:
-                act(g, "There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
+                act("There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
                 return
         else:
             tch = ch
 
-        act(g, "You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
+        act("You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
         if obj.action_description:
-            act(g, obj.action_description, False, ch, obj, tch, act_target(act_to.room))
+            act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
         else:
-            act(g, "$n recites $p.", False, ch, obj, None, act_target(act_to.room))
+            act("$n recites $p.", False, ch, obj, None, act_target(act_to.room))
 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
@@ -240,11 +240,11 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
         if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
             return
 
-        act(g, "You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
+        act("You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
         if obj.action_description:
-            act(g, obj.action_description, False, ch, obj, None, act_target(act_to.room))
+            act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
         else:
-            act(g, "$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
+            act("$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):

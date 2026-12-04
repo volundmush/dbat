@@ -79,24 +79,24 @@ def deflected(ch: Character, vict: Character, title: str, kind: AttackKind, roll
             continue
         if parry_roll(other) > rand_number(g, 1, 140):
             msgs = texts.DEFLECTED_AGAIN
-            act_triple(g, act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), ch, None, other)
+            act_triple(act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), ch, None, other)
             continue
         msgs = texts.DEFLECTED_AT_SOMEONE
-        act_triple(g, act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), vict, None, other)
+        act_triple(act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), vict, None, other)
         Hit(ch, other, attack_damage(ch, kind, roll, share), DamageSort.KI).deal()
         return
     for obj in room_contents(g, ch.in_room):
         if not has_flag(obj, ExtraFlag.UNBREAKABLE) and rand_number(g, 1, 101) >= 80:
             to_char, to_room = texts.DEFLECTED_AT_SOMETHING
-            act(g, told(to_char), True, vict, obj, None, act_target(act_to.actor))
-            act(g, told(to_room), True, vict, obj, None, act_target(act_to.room))
+            act(told(to_char), True, vict, obj, None, act_target(act_to.actor))
+            act(told(to_room), True, vict, obj, None, act_target(act_to.room))
             Hit(ch, obj, 25, DamageSort.KI).deal()
             return
     if has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
         return
     to_char, to_room = texts.DEFLECTED_AT_GROUND
-    act(g, told(to_char), True, vict, None, None, act_target(act_to.actor))
-    act(g, told(to_room), True, vict, None, None, act_target(act_to.room))
+    act(told(to_char), True, vict, None, None, act_target(act_to.actor))
+    act(told(to_room), True, vict, None, None, act_target(act_to.room))
     tech_impact_scenery(g, ch, vict, vict.in_room, 1)
     _scar(g, ch.in_room)
     _shake_zone(ch, "An explosion shakes the entire area!\r\n")
@@ -118,9 +118,8 @@ def goes_on(ch: Character, vict: Character, flight: Flight, kind: AttackKind, ro
 
 def _both(ch: Character, vict: Character, text: str, room_text: str | None = None) -> None:
     """The same message to ch and the room."""
-    g = ch.world
-    act(g, text, True, ch, None, vict, act_target(act_to.actor))
-    act(g, text if room_text is None else room_text, True, ch, None, vict, act_target(act_to.room))
+    act(text, True, ch, None, vict, act_target(act_to.actor))
+    act(text if room_text is None else room_text, True, ch, None, vict, act_target(act_to.room))
 
 
 def _goes_straight(ch: Character, vict: Character) -> None:
@@ -166,9 +165,9 @@ def _launch(
 
 def _homes(ch: Character, vict: Character, kind: AttackKind, roll: int, skill: Skill) -> None:
     if rand_number(ch.world, 1, 3) == 2:
-        act_triple(ch.world, texts.FAILS_TO_FOLLOW, ch, None, vict)
+        act_triple(texts.FAILS_TO_FOLLOW, ch, None, vict)
         return
-    act_triple(ch.world, texts.PURSUES, ch, None, vict)
+    act_triple(texts.PURSUES, ch, None, vict)
     _launch(ch, vict, HOMING_BALL, kind, roll, 0.2, skill)
 
 
@@ -184,7 +183,7 @@ def _is_guided(ch: Character, vict: Character, kind: AttackKind, roll: int, skil
             chance = add_share(chance, more)
         if chance < needed:
             return
-    act_triple(ch.world, texts.TURNED_AROUND, ch, None, vict)
+    act_triple(texts.TURNED_AROUND, ch, None, vict)
     _launch(ch, vict, KIENZAN if kienzan else GUIDED_BALL, kind, roll, 0.3, skill)
 
 
@@ -208,8 +207,8 @@ class Projectile:
 
     def tell(self, msgs: tuple[str, str]) -> None:
         """The one it is after, and the rest of the room."""
-        act(self.g, msgs[0], True, self.vict, self.ball, None, act_target(act_to.actor))
-        act(self.g, msgs[1], True, self.vict, self.ball, None, act_target(act_to.room))
+        act(msgs[0], True, self.vict, self.ball, None, act_target(act_to.actor))
+        act(msgs[1], True, self.vict, self.ball, None, act_target(act_to.room))
 
     def strikes(self) -> None:
         """Once it is at them: they parry it, or it hits."""
@@ -248,10 +247,10 @@ class Homing(Projectile):
 class Guided(Projectile):
     def tick(self) -> None:
         if self.ball.in_room != self.vict.in_room:
-            act_triple(self.g, texts.LOSES_SIGHT, self.ch, self.ball, self.vict)
+            act_triple(texts.LOSES_SIGHT, self.ch, self.ball, self.vict)
             self.ball.extract()
             return
-        act_triple(self.g, texts.DIRECTS, self.ch, self.ball, self.vict)
+        act_triple(texts.DIRECTS, self.ch, self.ball, self.vict)
         self.strikes()
 
 
@@ -263,11 +262,11 @@ class GuidedKienzan(Guided):
             self.tell(texts.SLAMS)
             Hit(ch, vict, damage, DamageSort.KI).deal()
         elif (vict.race is Race.MAJIN or vict.race is Race.BIO) and self.regenerates():
-            act_triple(self.g, texts.REGENERATES, ch, None, vict)
+            act_triple(texts.REGENERATES, ch, None, vict)
             vict.lose_ki(vict.maximum_ki() // 40, 0)
             Hit(ch, vict, damage, DamageSort.KI).deal()
         else:
-            act_triple(self.g, texts.CUT_IN_HALF, ch, None, vict)
+            act_triple(texts.CUT_IN_HALF, ch, None, vict)
             slay(ch, vict)
         self.ball.extract()
 
@@ -351,8 +350,8 @@ class FallingBall:
         self.explodes(ch)
 
     def tell(self, msgs: tuple[str, str]) -> None:
-        act(self.g, msgs[0], True, self.target, None, None, act_target(act_to.actor))
-        act(self.g, msgs[1], True, self.target, None, None, act_target(act_to.room))
+        act(msgs[0], True, self.target, None, None, act_target(act_to.actor))
+        act(msgs[1], True, self.target, None, None, act_target(act_to.room))
 
     def in_reach(self, ch: Character, vict: Character, *, direct: bool) -> bool:
         """Whether the explosion reaches vict. (A direct hit's spares all the group, another's only the one they lead or
@@ -375,7 +374,7 @@ class FallingBall:
                 Hit(ch, vict, 0, DamageSort.KI).deal()
             return
         if dodge + rand_number(g, -10, 5) > roll:
-            act_triple(g, texts.ESCAPES, ch, None, vict)
+            act_triple(texts.ESCAPES, ch, None, vict)
             Hit(ch, vict, 0, DamageSort.KI).deal()
             vict.improve_skill(Skill.DODGE, 0)
             return
@@ -384,7 +383,7 @@ class FallingBall:
             if vict.is_npc() and self.sky.caught > 10 and vict.current_power_level() < damage:
                 less = tier(self.sky.caught, ((30, 0.80), (20, 0.6), (15, 0.4), (10, 0.25)))
                 vict.exp = add_share(vict.exp, -nn(less))
-        act_triple(g, texts.CAUGHT, ch, None, vict)
+        act_triple(texts.CAUGHT, ch, None, vict)
         Hit(ch, vict, damage, DamageSort.KI).deal()
 
     def explodes(self, ch: Character) -> None:
@@ -417,14 +416,14 @@ def charged_balls_tick(g: GameWorld) -> None:
         if obj.kicharge <= 0 or obj_get_vnum(g, obj) not in CHARGED_BALLS:
             continue
         if obj.distance > 0:
-            act(g, "$p@W descends slowly towards the ground!@n", True, None, obj, None, act_target(act_to.room))
+            act("$p@W descends slowly towards the ground!@n", True, None, obj, None, act_target(act_to.room))
             obj.distance -= 1
             continue
         kind = _FALLING.get(obj.kitype)
         if kind is None:
             obj.extract()
         elif obj.target is None or obj.user is None:
-            act(g, "$p@W dissipates harmlessly.@n", True, None, obj, None, act_target(act_to.room))
+            act("$p@W dissipates harmlessly.@n", True, None, obj, None, act_target(act_to.room))
             obj.extract()
         else:
             kind(Sky(g), obj, nn(obj.target), nn(obj.user)).falls()

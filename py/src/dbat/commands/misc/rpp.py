@@ -192,7 +192,7 @@ class CmdInstill(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc():
             return
 
@@ -233,7 +233,6 @@ class CmdInstill(Command):
             return
 
         act(
-            g,
             "@GYou instill the token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
             True,
             ch,
@@ -242,7 +241,6 @@ class CmdInstill(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@g$n@G instills a token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
             True,
             ch,
@@ -308,7 +306,6 @@ class CmdArena(Command):
                 if d.connected != ConnectionState.PLAYING or d.character is None or not d.character.in_arena():
                     continue
                 act(
-                    g,
                     str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
                     True,
                     ch,
@@ -336,7 +333,6 @@ class CmdArena(Command):
             ch.send("A fighter with such a number was not found in the arena.\r\n")
             return
         act(
-            g,
             "@wYou start watching the action surrounding that particular fighter in the arena.@n",
             True,
             ch,
@@ -344,7 +340,7 @@ class CmdArena(Command):
             None,
             act_target(act_to.actor),
         )
-        act(g, "@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
+        act("@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, PrefFlag.ARENAWATCH, True)
         ch.arenawatch = num
 

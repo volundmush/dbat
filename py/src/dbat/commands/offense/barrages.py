@@ -37,9 +37,9 @@ class CmdBarrage(KiAttack):
     def after_hit(self) -> None:
         g, vict = self.g, self.vict
         if not has_flag(vict, AffFlag.MBREAK) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
-            act(g, "@mYour mind's eye has been shattered, you can't charge ki until you recover!@n", True, vict, None,
+            act("@mYour mind's eye has been shattered, you can't charge ki until you recover!@n", True, vict, None,
                 None, act_target(act_to.actor))  # fmt: skip
-            act(g, "@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
+            act("@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
             set_flag(vict, AffFlag.MBREAK, True)
         else:
             shock_mind(self.vict)

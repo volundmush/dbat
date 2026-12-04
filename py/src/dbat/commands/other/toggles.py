@@ -61,9 +61,9 @@ class CmdAfk(Toggle):
     def announce(self) -> None:
         g, ch = self.g, self.ch
         if has_flag(ch, PrefFlag.AFK):
-            act(g, "$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
+            act("$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
             return
-        act(g, "$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
+        act("$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
         if has_mail(g, ch.idnum):
             ch.send("You have mail waiting.\r\n")
 

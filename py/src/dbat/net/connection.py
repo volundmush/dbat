@@ -220,7 +220,7 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
         if desc_is_playing(d) or d.connected == ConnectionState.DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character
             # We are guaranteed to have a person.
-            act(g, "$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
+            act("$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
             save_char(g, link_challenged)
             mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, link_challenged.invis_level), True, "Closing link to: {}.",
                    link_challenged.display_name())  # fmt: skip

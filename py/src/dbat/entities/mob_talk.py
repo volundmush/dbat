@@ -17,7 +17,8 @@ from dbat.util.rng import rand_number
 __all__ = ["mob_talk"]
 
 
-def mob_talk(g: GameWorld, ch: Character, speech: str) -> None:
+def mob_talk(ch: Character, speech: str) -> None:
+    g = ch.world
     vict = None
     stop = 1
     if ch.is_npc():
@@ -44,7 +45,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     _roll1 = rand_number(g, 1, 4)
                     if _roll1 == 1:
                         act(
-                            g,
                             "@w$n@W says, '@CYes, hello to you as well $N.@W'@n",
                             True,
                             vict,
@@ -53,10 +53,9 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                     elif _roll1 == 2:
-                        act(g, "@w$n@W says, '@CHello!@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CHello!@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll1 == 3:
                         act(
-                            g,
                             "@w$n@W says, '@CHi, $N, how are you doing?@W'@n",
                             True,
                             vict,
@@ -66,7 +65,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     elif _roll1 == 4:
                         act(
-                            g,
                             "@w$n@W says, '@CGreetings, $N. What are you up to?@W'@n",
                             True,
                             vict,
@@ -77,12 +75,11 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                 elif vict.race is Race.SAIYAN:
                     _roll2 = rand_number(g, 1, 4)
                     if _roll2 == 1:
-                        act(g, "@w$n@W says, '@CHmph, hi.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CHmph, hi.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll2 == 2:
-                        act(g, "@w$n@W says, '@CHello weakling.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CHello weakling.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll2 == 3:
                         act(
-                            g,
                             "@w$n@W says, '@C$N do all weaklings like you waste time in idle talk?@W'@n",
                             True,
                             vict,
@@ -92,7 +89,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     elif _roll2 == 4:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, you are not welcome around me.@W'@n",
                             True,
                             vict,
@@ -104,7 +100,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     _roll3 = rand_number(g, 1, 4)
                     if _roll3 == 1:
                         act(
-                            g,
                             "@w$n@W says, '@CHa ha... Yes, hello.@W'@n",
                             True,
                             vict,
@@ -114,7 +109,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     elif _roll3 == 2:
                         act(
-                            g,
                             "@w$n@W says, '@CAh a polite greeting. It's good to know your kind isn't totally worthless.@W'@n",
                             True,
                             vict,
@@ -124,7 +118,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     elif _roll3 == 3:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, hello. Now leave me be.@W'@n",
                             True,
                             vict,
@@ -134,7 +127,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     elif _roll3 == 4:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, you are below me. Now begone.@W'@n",
                             True,
                             vict,
@@ -146,7 +138,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     _roll4 = rand_number(g, 1, 4)
                     if _roll4 == 1:
                         act(
-                            g,
                             "@w$n@W says, '@CGreetings, $N, may your travels be well.@W'@n",
                             True,
                             vict,
@@ -155,12 +146,11 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                     elif _roll4 == 2:
-                        act(g, "@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll4 == 3:
-                        act(g, "@w$n@W says, '@C$N, hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@C$N, hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll4 == 4:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, it is nice to meet you.@W'@n",
                             True,
                             vict,
@@ -171,10 +161,9 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                 elif vict.race is Race.NAMEK:
                     _roll5 = rand_number(g, 1, 4)
                     if _roll5 == 1:
-                        act(g, "@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll5 == 2:
                         act(
-                            g,
                             "@w$n@W says, '@CA peaceful greeting to you, $N.@W'@n",
                             True,
                             vict,
@@ -184,7 +173,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     elif _roll5 == 3:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, hello. What is your business here?@W'@n",
                             True,
                             vict,
@@ -193,18 +181,15 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                     elif _roll5 == 4:
-                        act(g, "@w$n@W says, '@C$N, greetings.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@C$N, greetings.@W'@n", True, vict, None, ch, act_target(act_to.room))
                 elif vict.race is Race.ARLIAN:
                     _roll6 = rand_number(g, 1, 4)
                     if _roll6 == 1:
-                        act(g, "@w$n@W says, '@CPeace, stranger.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CPeace, stranger.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll6 == 2:
-                        act(
-                            g, "@w$n@W says, '@CStay out of my way.@W'@n", True, vict, None, ch, act_target(act_to.room)
-                        )
+                        act("@w$n@W says, '@CStay out of my way.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll6 == 3:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, what is your business here?@W'@n",
                             True,
                             vict,
@@ -213,16 +198,15 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             act_target(act_to.room),
                         )
                     elif _roll6 == 4:
-                        act(g, "@w$n@W says, '@C...Hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@C...Hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
                 elif vict.race is Race.ANDROID:
-                    act(g, "@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
+                    act("@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
                 elif vict.race is Race.MAJIN:
                     _roll7 = rand_number(g, 1, 2)
                     if _roll7 == 1:
-                        act(g, "@w$n@W says, '@CHa ha...@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CHa ha...@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll7 == 2:
                         act(
-                            g,
                             "@w$n@W says, '@CHello. What candy you want to be?@W'@n",
                             True,
                             vict,
@@ -235,7 +219,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     if _roll8 == 1:
                         if ch.race is Race.SAIYAN:
                             act(
-                                g,
                                 "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
                                 True,
                                 vict,
@@ -244,11 +227,10 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                                 act_target(act_to.room),
                             )
                         else:
-                            act(g, "@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                            act("@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif _roll8 == 2:
                         if ch.race is Race.SAIYAN:
                             act(
-                                g,
                                 "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
                                 True,
                                 vict,
@@ -258,7 +240,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                         else:
                             act(
-                                g,
                                 "@w$n@W says, '@C$N, hello. You are a curious individual.@W'@n",
                                 True,
                                 vict,
@@ -269,7 +250,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     elif _roll8 == 3:
                         if ch.race is Race.SAIYAN:
                             act(
-                                g,
                                 "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
                                 True,
                                 vict,
@@ -279,7 +259,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                         else:
                             act(
-                                g,
                                 "@w$n@W says, '@C$N, hello. What's your IQ?@W'@n",
                                 True,
                                 vict,
@@ -288,12 +267,11 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                                 act_target(act_to.room),
                             )
                 else:
-                    act(g, "Hmph, yeah hi.", True, vict, None, ch, act_target(act_to.room))
+                    act("Hmph, yeah hi.", True, vict, None, ch, act_target(act_to.room))
             if ("spar" in speech or "Spar" in speech) and not vict.fighting:
                 send_to_room(g, vict.in_room, "\r\n")
                 if vict.original == ch:
                     act(
-                        g,
                         "@w$n@W says, '@C$N, sure. I'll spar with you.@W'@n",
                         True,
                         vict,
@@ -307,7 +285,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     remember = int(vict.mob_specials.memory.contains(ch.idnum))
                     if remember == True:  # noqa: E712
                         act(
-                            g,
                             "@w$n@W says, '@C$N you will die by my hand!@W'@n",
                             True,
                             vict,
@@ -318,7 +295,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         return True
                     if has_flag(vict, MobFlag.NOKILL):
                         act(
-                            g,
                             "@w$n@W says, '@C$N, I have no need to spar with you.@W'@n",
                             True,
                             vict,
@@ -329,7 +305,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         return True
                     if has_flag(vict, MobFlag.AGGRESSIVE):
                         act(
-                            g,
                             "@w$n@W says, '@C$N, I will kill you instead.@W'@n",
                             True,
                             vict,
@@ -339,11 +314,10 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                         return True
                     if has_flag(vict, MobFlag.DUMMY):
-                        act(g, "@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         return True
                     if ch.effective_maximum_power_level() > vict.effective_maximum_power_level() * 2:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, no way will I spar. I already know I would lose badly.@W'@n",
                             True,
                             vict,
@@ -354,7 +328,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         return True
                     if vict.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, you wouldn't last very long.@W'@n",
                             True,
                             vict,
@@ -365,7 +338,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         return True
                     if vict.current_power_level() < vict.effective_maximum_power_level() * 0.8:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, I need to recover first.@W'@n",
                             True,
                             vict,
@@ -375,13 +347,10 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                         return True
                     if rand_number(g, 1, 50) >= 40 and not has_flag(vict, MobFlag.SPAR):
-                        act(
-                            g, "@w$n@W says, '@C$N, maybe in a bit.@W'@n", True, vict, None, ch, act_target(act_to.room)
-                        )
+                        act("@w$n@W says, '@C$N, maybe in a bit.@W'@n", True, vict, None, ch, act_target(act_to.room))
                         return True
                     if has_flag(vict, MobFlag.SPAR):
                         act(
-                            g,
                             "@w$n@W says, '@C$N, fine our match will wait till later then.@W'@n",
                             True,
                             vict,
@@ -392,7 +361,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         set_flag(vict, MobFlag.SPAR, False)
                     else:
                         act(
-                            g,
                             "@w$n@W says, '@C$N, sure. I'll spar with you.@W'@n",
                             True,
                             vict,
@@ -404,7 +372,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     return False
                 if vict.total_level() > 4 and vict.alignment < 0:
                     act(
-                        g,
                         "@w$n@W says, '@CSpar? I don't play games, I play for blood...@W'@n",
                         True,
                         vict,
@@ -414,7 +381,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     )
                     return True
                 act(
-                    g,
                     "@w$n@W says, '@CSpar? I prefer not to thank you...@W'@n",
                     True,
                     vict,
@@ -429,7 +395,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                     if vict.sex == Sex.MALE:
                         if ch.sex == Sex.FEMALE:
                             act(
-                                g,
                                 "@w$n@W says, '@C$N, goodbye babe.@W'@n",
                                 True,
                                 vict,
@@ -438,19 +403,18 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                                 act_target(act_to.room),
                             )
                         else:
-                            act(g, "@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                            act("@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     elif vict.sex == Sex.FEMALE:
                         if ch.sex == Sex.MALE:
-                            act(g, "@w$n@W says, '@C$N, goodbye...@W'@n", True, vict, None, ch, act_target(act_to.room))
+                            act("@w$n@W says, '@C$N, goodbye...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         else:
-                            act(g, "@w$n@W says, '@C$N, bye.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                            act("@w$n@W says, '@C$N, bye.@W'@n", True, vict, None, ch, act_target(act_to.room))
                     else:
-                        act(g, "@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
                 if vict.alignment < 0:
                     if vict.sex == Sex.MALE:
                         if ch.sex == Sex.FEMALE:
                             act(
-                                g,
                                 "@w$n@W says, '@CGoodbye. Eh heh heh.@W'@n",
                                 True,
                                 vict,
@@ -460,7 +424,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                         else:
                             act(
-                                g,
                                 "@w$n@W says, '@CSo long and good ridance.@W'@n",
                                 True,
                                 vict,
@@ -470,12 +433,9 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                             )
                     elif vict.sex == Sex.FEMALE:
                         if ch.sex == Sex.MALE:
-                            act(
-                                g, "@w$n@W says, '@CGoodbye then...@W'@n", True, vict, None, ch, act_target(act_to.room)
-                            )
+                            act("@w$n@W says, '@CGoodbye then...@W'@n", True, vict, None, ch, act_target(act_to.room))
                         else:
                             act(
-                                g,
                                 "@w$n@W says, '@C$N, no one wanted you around anyway.@W'@n",
                                 True,
                                 vict,
@@ -484,13 +444,12 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                                 act_target(act_to.room),
                             )
                     else:
-                        act(g, "@w$n@W says, '@CFine get lost.@W'@n", True, vict, None, ch, act_target(act_to.room))
+                        act("@w$n@W says, '@CFine get lost.@W'@n", True, vict, None, ch, act_target(act_to.room))
             if "train" in speech or "Train" in speech or "exercise" in speech or "Exercise" in speech:
                 send_to_room(g, vict.in_room, "\r\n")
                 if vict.alignment >= 0 and not has_flag(vict, MobFlag.NOKILL):
                     if vict.total_level() > 4 and vict.total_level() < 10:
                         act(
-                            g,
                             "@w$n@W says, '@CTraining is good for the body. I think I may need to go workout myself.@W'@n",
                             True,
                             vict,
@@ -500,7 +459,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() >= 10 and vict.total_level() < 30:
                         act(
-                            g,
                             "@w$n@W says, '@CI think I might need a little more training...@W'@n",
                             True,
                             vict,
@@ -510,7 +468,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() >= 30 and vict.total_level() < 60:
                         act(
-                            g,
                             "@w$n@W says, '@CI'm pretty tough already. Though I should probably work on my skills.@W'@n",
                             True,
                             vict,
@@ -520,7 +477,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() >= 60:
                         act(
-                            g,
                             "@w$n@W says, '@CI'm on top of my game.@W'@n",
                             True,
                             vict,
@@ -530,7 +486,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() < 5:
                         act(
-                            g,
                             "@w$n@W says, '@CI really need to bust ass and train.@W'@n",
                             True,
                             vict,
@@ -541,7 +496,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                 if vict.alignment < 0 and not has_flag(vict, MobFlag.NOKILL):
                     if vict.total_level() > 4 and vict.total_level() < 10:
                         act(
-                            g,
                             "@w$n@W says, '@CWell maybe I could use some more training.@W'@n",
                             True,
                             vict,
@@ -551,7 +505,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() >= 10 and vict.total_level() < 30:
                         act(
-                            g,
                             "@w$n@W says, '@CTrain? Yeah it has become harder to take what I want....@W'@n",
                             True,
                             vict,
@@ -561,7 +514,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() >= 30 and vict.total_level() < 60:
                         act(
-                            g,
                             "@w$n@W says, '@CTrain? I don't need to train to take you!@W'@n",
                             True,
                             vict,
@@ -571,7 +523,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() >= 60:
                         act(
-                            g,
                             "@w$n@W says, '@CTraining won't save you when I tire of your continued life.@W'@n",
                             True,
                             vict,
@@ -581,7 +532,6 @@ def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, spe
                         )
                     if vict.total_level() < 5:
                         act(
-                            g,
                             "@w$n@W says, '@CYes. I need to train so I can reach the top. Then everyone will have to listen to me!@W'@n",
                             True,
                             vict,

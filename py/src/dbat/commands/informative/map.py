@@ -73,7 +73,7 @@ def search_room(g: GameWorld, ch: Character) -> None:
     if ch.skill(Skill.SENSE):
         bonus += ch.skill(Skill.SENSE) * 0.01
     ch.reveal_hiding(0)
-    act(g, "@y$n@Y begins searching the room carefully.@n", True, ch, None, None, act_target(act_to.room))
+    act("@y$n@Y begins searching the room carefully.@n", True, ch, None, None, act_target(act_to.room))
     ch.wait = c.PULSE_1SEC
 
     for vict in room_people(g, ch.in_room):
@@ -90,16 +90,14 @@ def search_room(g: GameWorld, ch: Character) -> None:
                 prob += 10
             terrain += _terrain_bonus(g, vict)
             if perc * bonus >= prob * terrain:  # Found them.
-                act_triple(g, _FOUND_HIDING, ch, None, vict)
+                act_triple(_FOUND_HIDING, ch, None, vict)
                 vict.reveal_hiding(4)
                 found += 1
 
     for obj in room_contents(g, ch.in_room):
         if c.ExtraFlag.BURIED in obj.extra_flags and perc * bonus > rand_number(g, 50, 200):
-            act(
-                g, "@YYou uncover @y$p@Y, which had been burried here.@n", True, ch, obj, None, act_target(act_to.actor)
-            )
-            act(g, "@y$n@Y uncovers @y$p@Y, which had burried here.@n", True, ch, obj, None, act_target(act_to.room))
+            act("@YYou uncover @y$p@Y, which had been burried here.@n", True, ch, obj, None, act_target(act_to.actor))
+            act("@y$n@Y uncovers @y$p@Y, which had burried here.@n", True, ch, obj, None, act_target(act_to.room))
             set_flag(obj, c.ExtraFlag.BURIED, False)
             found += 1
     ch.lose_stamina_percent(0.001, 0)
@@ -288,7 +286,7 @@ def _scan_room(g: GameWorld, ch: Character, room: room_vnum | None, far: str, di
 
     ch.send("@w-----------------------------------------@n\r\n")
     name = room_get_name(g, room) or "You don't think you saw what you just saw."
-    ch.send("          {}{}{}: {} {}\n\r", CCCYN(g, ch, C_NRM), far, direction, name, CCNRM(g, ch, C_NRM))
+    ch.send("          {}{}{}: {} {}\n\r", CCCYN(ch, C_NRM), far, direction, name, CCNRM(ch, C_NRM))
     ch.send("@W          -----------------          @n\r\n")
     r = room_of(g, room)
     list_obj_to_char(g, r.contents if r is not None else id_list(), ch, ObjectDisplay.LONG, False)
@@ -346,7 +344,7 @@ class CmdScan(Command):
             if far is None or far.to_room == room_vnum(0) or far.to_room is None or ExitFlag.CLOSED in far.exit_info:
                 continue
             if room_is_dark(g, far.to_room):
-                ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(g, ch, C_BRI), CCCYN(g, ch, C_BRI), _DIRNAMES[way.id], CCMAG(g, ch, C_BRI), CCNRM(g, ch, C_BRI))  # fmt: skip
+                ch.send("{}<-> {}Far {}: Too dark to tell! {}<->{}\r\n", CCMAG(ch, C_BRI), CCCYN(ch, C_BRI), _DIRNAMES[way.id], CCMAG(ch, C_BRI), CCNRM(ch, C_BRI))  # fmt: skip
             else:
                 _scan_room(g, ch, far.to_room, "Far ", _DIRNAMES[way.id])
         ch.send("@w-----------------------------------------@n\r\n")
@@ -356,7 +354,7 @@ def search_in_direction(g: GameWorld, ch: Character, dir_: Direction) -> None:
     from dbat.util.stringutils import fname
 
     ch.send("You search for secret doors.\r\n")
-    act(g, "$n searches the area intently.", True, ch, None, None, act_target(act_to.room))
+    act("$n searches the area intently.", True, ch, None, None, act_target(act_to.room))
     # SEARCHING is allowed untrained
     skill_lvl = ch.skill(Skill.SEARCH)
     if ch.race is Race.TRUFFLE or ch.race is Race.HUMAN:

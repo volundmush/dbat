@@ -225,7 +225,7 @@ def multihit(ch: Character, vict: Character) -> None:
         theirs += 500
     if mine < theirs:
         return
-    act_triple(g, _AGAIN, ch, None, vict)
+    act_triple(_AGAIN, ch, None, vict)
     ch.throws += 1
     set_flag(ch, PlayerFlag.MULTIHIT, True)
     target = vict.display_name()

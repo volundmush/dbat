@@ -155,7 +155,7 @@ __all__ = [
 
 def _tell_both(g: GameWorld, ch: Character, to_char: str, to_room: str, obj: Object | None = None) -> None:
     """A message to ch and one to the rest of the room."""
-    act_triple(g, act_msgs(to_char, "", to_room, True), ch, obj, None)
+    act_triple(act_msgs(to_char, "", to_room, True), ch, obj, None)
 
 
 def _last_of(things: Iterable[Object], pick: Callable[[Object], bool]) -> Object | None:
@@ -170,8 +170,8 @@ def _last_of(things: Iterable[Object], pick: Callable[[Object], bool]) -> Object
 def _stop_dragging(g: GameWorld, ch: Character) -> None:
     """ch lets go of whomever they drag."""
     drag = ch.drag
-    act(g, "@WYou stop dragging @C$N@W!@n", True, ch, None, drag, act_target(act_to.actor))
-    act(g, "@C$n@W stops dragging @c$N@W!@n", True, ch, None, drag, act_target(act_to.room))
+    act("@WYou stop dragging @C$N@W!@n", True, ch, None, drag, act_target(act_to.actor))
+    act("@C$n@W stops dragging @c$N@W!@n", True, ch, None, drag, act_target(act_to.room))
     nn(drag).dragged = None
     ch.drag = None
 
@@ -204,13 +204,13 @@ def handle_teleport(g: GameWorld, ch: Character, tar: Character | None, location
     ch.leave()
     char_to_room(g, ch, location if location != room_vnum(0) else nn(tar).in_room)
 
-    act(g, "@w$n@w appears in an instant out of nowhere!@n", True, ch, None, None, act_target(act_to.room))
+    act("@w$n@w appears in an instant out of nowhere!@n", True, ch, None, None, act_target(act_to.room))
 
     # Players held come along; mobs are let go of
     def follows(held: Character, how: str) -> None:
         held.leave()
         char_to_room(g, held, ch.in_room)
-        act(g, how, True, held, None, ch, act_target(act_to.notvict))
+        act(how, True, held, None, ch, act_target(act_to.notvict))
 
     drag = ch.drag
     if drag is not None and not drag.is_npc():
@@ -274,7 +274,6 @@ class CmdCarry(Command):
             return
         if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
             act_triple(
-                g,
                 act_msgs(
                     "@WYou try to pick up @C$N@W but have to put them down. They are too heavy for you at the moment.@n",
                     "",
@@ -288,7 +287,6 @@ class CmdCarry(Command):
             ch.wait = PULSE_1SEC
             return
         act_triple(
-            g,
             act_msgs(
                 "@WYou pick up @C$N@W and put $M over your shoulder.@n",
                 "",
@@ -341,7 +339,7 @@ def carry_drop(g: GameWorld, ch: Character, type_: int) -> None:
     """Handles dropping someone you are carrying."""
     vict = ch.carried_character()
     if 0 <= type_ < len(_CARRY_DROPS):
-        act_triple(g, _CARRY_DROPS[type_], ch, None, vict)
+        act_triple(_CARRY_DROPS[type_], ch, None, vict)
     ch.set_carried_character(None)
     nn(vict).set_carrier(None)
 
@@ -491,7 +489,6 @@ class CmdLand(Command):
         ch.leave()
         char_to_room(g, ch, was_in)
         act(
-            g,
             str_format("@C$n@Y flies down through the atmosphere toward @G{}@Y!@n", where),
             True,
             ch,
@@ -507,7 +504,6 @@ class CmdLand(Command):
         send_to_sense(g, 1, "landing on the planet", ch)
         send_to_scouter(g, "A powerlevel signal has been detected landing on the planet", ch, 0, 1)
         act(
-            g,
             "$n comes down from high above in the sky and quickly lands on the ground.",
             True,
             ch,
@@ -574,7 +570,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
     master = ch.master
     if has_flag(ch, AffFlag.CHARM) and master is not None and ch.in_room == master.in_room:
         ch.send("The thought of leaving your master makes you weep.\r\n")
-        act(g, "$n bursts into tears.", False, ch, None, None, act_target(act_to.room))
+        act("$n bursts into tears.", False, ch, None, None, act_target(act_to.room))
         return False
 
     def to_room() -> room_vnum | None:
@@ -735,20 +731,20 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
         else:
             ch.send("@GYou learn the very basics of moving silently.@n\r\n")
             ch.set_skill_base(Skill.MOVE_SILENTLY, rand_number(g, 5, 10))
-            act(g, buf2, True, ch, None, None, act_target(act_to.room, sneak_resist=True))
+            act(buf2, True, ch, None, None, act_target(act_to.room, sneak_resist=True))
             if ch.aff_abils.dex < rand_number(g, 1, 30):
                 ch.wait = PULSE_1SEC
 
     if not has_flag(ch, AffFlag.SNEAK) and not has_flag(ch, AffFlag.FLYING):
-        act(g, str_format("$n leaves {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
+        act(str_format("$n leaves {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
     if not has_flag(ch, AffFlag.SNEAK) and has_flag(ch, AffFlag.FLYING):
-        act(g, str_format("$n flies {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
+        act(str_format("$n flies {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
 
     was_in = ch.in_room
     if ch.drag is not None:
-        act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
+        act("@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
     if ch.carried_character() is not None:
-        act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, ch.carried_character(), act_target(act_to.room))
+        act("@C$n@w carries @c$N@w with $m.@n", True, ch, None, ch.carried_character(), act_target(act_to.room))
     set_flag(ch, AffFlag.PURSUIT, True)
     ch.leave()
     char_to_room(g, ch, nn(room_get_dir_option(g, was_in, dir_)).to_room)
@@ -772,7 +768,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
         "" if dir_ in (Direction.UP, Direction.DOWN) else "the ",
         "below" if dir_ is Direction.UP else "above" if dir_ is Direction.DOWN else dir_.reverse().label,
     )
-    act(g, "$n arrives from $T.", True, ch, None, from_where, act_target(act_to.room, sneak_resist=True))
+    act("$n arrives from $T.", True, ch, None, from_where, act_target(act_to.room, sneak_resist=True))
     fighting = ch.fighting
     if fighting is not None:
         there = nn(room_get_dir_option(g, was_in, dir_)).to_room
@@ -785,8 +781,8 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
         set_flag(ch, AffFlag.PURSUIT, False)
     drag = ch.drag
     if drag is not None:
-        act(g, "@wYou drag @C$N@w with you.@n", True, ch, None, drag, act_target(act_to.actor))
-        act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, drag, act_target(act_to.room))
+        act("@wYou drag @C$N@w with you.@n", True, ch, None, drag, act_target(act_to.actor))
+        act("@C$n@w drags @c$N@w with $m.@n", True, ch, None, drag, act_target(act_to.room))
         _bring(g, ch, drag)
         if _feels_moved(g, drag):
             drag.send("You feel your sleeping body being moved.\r\n")
@@ -794,8 +790,8 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
                 set_fighting(drag, ch)
     carrying = ch.carried_character()
     if carrying is not None:
-        act(g, "@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
-        act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, carrying, act_target(act_to.room))
+        act("@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
+        act("@C$n@w carries @c$N@w with $m.@n", True, ch, None, carrying, act_target(act_to.room))
         carrying.leave()
         char_to_room(g, carrying, ch.in_room)
         if _feels_moved(g, carrying):
@@ -811,7 +807,6 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
         ):
             ch.send("@wYou make a noise as you arrive and are no longer sneaking!@n\r\n")
             act(
-                g,
                 "@c$n@w makes a noise revealing $s sneaking!@n",
                 True,
                 ch,
@@ -824,30 +819,30 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
 
     if room_get_geffect(g, ch.in_room) == 6 or room_get_geffect(g, was_in) == 6:
         if ch.race is not Race.DEMON and not has_flag(ch, AffFlag.FLYING) and leader_sensei(ch) is not Sensei.DABURA:
-            act(g, "@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
-            act(g, "@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
+            act("@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@R$n@r's legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.room))
             if ch.is_npc() and ch.is_humanoid() and rand_number(g, 1, 2) == 2:
                 CmdFly.run(ch)
             ch.lose_health(ch.effective_maximum_power_level() // 20, 0)
             if ch.current_power_level() <= 0:
-                act(g, "@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
-                act(g, "@R$n@r has burned to death!@n", True, ch, None, None, act_target(act_to.room))
+                act("@rYou have burned to death!@n", True, ch, None, None, act_target(act_to.actor))
+                act("@R$n@r has burned to death!@n", True, ch, None, None, act_target(act_to.room))
                 die(ch, None)
         drag = ch.drag
         if drag is not None and drag.race is not Race.DEMON:
-            act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.actor))
-            act(g, "@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.room))
+            act("@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.actor))
+            act("@R$N@r gets burned!@n", True, ch, None, drag, act_target(act_to.room))
             drag.lose_health(drag.effective_maximum_power_level() // 20, 0)
             if drag.current_power_level() < 0:
-                act(g, "@rYou have burned to death!@n", True, drag, None, None, act_target(act_to.actor))
-                act(g, "@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
+                act("@rYou have burned to death!@n", True, drag, None, None, act_target(act_to.actor))
+                act("@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
                 die(drag, None)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.TIMED_DT) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         timed_dt(g, None)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
-        log_death_trap(g, ch)
+        log_death_trap(ch)
         death_cry(ch)
         ch.extract()
         return False
@@ -913,7 +908,7 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
             if fol.in_room != was_in or fol.position < Position.STANDING:
                 continue
             if not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)):
-                act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
+                act("You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                 perform_move(g, fol, dir_, True)
             elif (
                 has_flag(ch, AffFlag.ZANZOKEN)
@@ -921,7 +916,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
                 and (not has_flag(ch, AffFlag.GROUP) or not has_flag(fol, AffFlag.GROUP))
             ):
                 act(
-                    g,
                     "$N tries to zanzoken and escape, but your zanzoken matches $S!\r\n",
                     False,
                     fol,
@@ -930,7 +924,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "$N tries to zanzoken and escape, but $n's zanzoken matches $S!\r\n",
                     False,
                     fol,
@@ -939,7 +932,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
                     act_target(act_to.notvict),
                 )
                 act(
-                    g,
                     "You zanzoken to try and escape, but $n's zanzoken matches yours!\r\n",
                     False,
                     fol,
@@ -952,7 +944,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
                 perform_move(g, fol, dir_, True)
             elif has_flag(ch, AffFlag.ZANZOKEN) and not has_flag(fol, AffFlag.ZANZOKEN):
                 act(
-                    g,
                     "You try to follow $N, but $E disappears in a flash of movement!\r\n",
                     False,
                     fol,
@@ -961,7 +952,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "$n tries to follow $N, but $E disappears in a flash of movement!\r\n",
                     False,
                     fol,
@@ -970,7 +960,6 @@ def perform_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_che
                     act_target(act_to.notvict),
                 )
                 act(
-                    g,
                     "$n tries to follow you, but you manage to zanzoken away!\r\n",
                     False,
                     fol,
@@ -1078,7 +1067,7 @@ class Move(Command):
             g, 14, 20
         ):
             ch.send("You wobble around and then fall on your ass.\r\n")
-            act(g, "@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
+            act("@C$n@W wobbles around before falling on $s ass@n.", True, ch, None, None, act_target(act_to.room))
             ch.position = Position.SITTING
             return
 
@@ -1140,7 +1129,6 @@ class Move(Command):
                 ch.wait = PULSE_2SEC
                 return
             act(
-                g,
                 "@c$N@W manages to break loose of @C$n's@W hold!@n",
                 True,
                 absorbby,
@@ -1148,8 +1136,8 @@ class Move(Command):
                 ch,
                 act_target(act_to.notvict),
             )
-            act(g, "@WYou manage to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.vict))
-            act(g, "@c$N@W manages to break loose of your hold!@n", True, absorbby, None, ch, act_target(act_to.actor))
+            act("@WYou manage to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.vict))
+            act("@c$N@W manages to break loose of your hold!@n", True, absorbby, None, ch, act_target(act_to.actor))
             absorbby.absorbing = None
             ch.absorbby = None
         if not ch.gets_past_blockers():
@@ -1528,7 +1516,7 @@ def _do_doorcmd(g: GameWorld, ch: Character, obj: Object | None, door: Direction
         dbuf,
     )
     if obj is None or obj.in_room is not None:
-        act(g, buf, False, ch, obj, keyword or None, act_target(act_to.room))
+        act(buf, False, ch, obj, keyword or None, act_target(act_to.room))
 
     # Notify the other room
     if back is not None and scmd in (door_act.OPEN, door_act.CLOSE):
@@ -1590,12 +1578,12 @@ def _ok_pick(
         ch.send("Odd - you can't seem to find a keyhole.\r\n")
     elif pickproof:
         ch.send("It resists your attempts to pick it.\r\n")
-        act(g, "@c$n@w puts a set of lockpick tools away.@n", True, ch, None, None, act_target(act_to.room))
+        act("@c$n@w puts a set of lockpick tools away.@n", True, ch, None, None, act_target(act_to.room))
     elif ch.current_stamina() < ch.maximum_stamina() // 30:
         ch.send("You don't have the stamina to try, it takes percision to pick locks.Not shaking tired hands.\r\n")
     elif dclock > skill_lvl - 2:
         ch.send("You failed to pick the lock...\r\n")
-        act(g, "@c$n@w puts a set of lockpick tools away.@n", True, ch, None, None, act_target(act_to.room))
+        act("@c$n@w puts a set of lockpick tools away.@n", True, ch, None, None, act_target(act_to.room))
         ch.lose_stamina(ch.current_stamina() // 30, 0)
     else:
         ch.lose_stamina(ch.current_stamina() // 30, 0)
@@ -1661,7 +1649,7 @@ class DoorCommand(Command):
         needs = _FLAGS_DOOR[self.act]
 
         if not _door_openable(g, ch, obj, door):
-            act(g, "You can't $F that!", False, ch, None, _CMD_DOOR[self.act], act_target(act_to.actor))
+            act("You can't $F that!", False, ch, None, _CMD_DOOR[self.act], act_target(act_to.actor))
         elif closed and needs.open:
             ch.send("But it's already closed!\r\n")
         elif not closed and needs.closed:
@@ -1719,7 +1707,7 @@ def _portal_move_cost(g: GameWorld, ch: Character, dest_room: room_vnum | None, 
     # charmed?
     if has_flag(ch, AffFlag.CHARM) and master is not None and ch.in_room == master.in_room:
         ch.send("The thought of leaving your master makes you weep.\r\n")
-        act(g, "$n bursts into tears.", False, ch, None, None, act_target(act_to.room))
+        act("$n bursts into tears.", False, ch, None, None, act_target(act_to.room))
         return -1
 
     # move points needed is avg. move loss for src and destination sect type
@@ -1750,8 +1738,8 @@ def _bring_held(g: GameWorld, ch: Character, drag_wakes_first: bool) -> None:
     being moved when entering, after when leaving."""
     drag = ch.drag
     if drag is not None:
-        act(g, "@wYou drag @C$N@w with you.@n", True, ch, None, drag, act_target(act_to.actor))
-        act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, drag, act_target(act_to.room))
+        act("@wYou drag @C$N@w with you.@n", True, ch, None, drag, act_target(act_to.actor))
+        act("@C$n@w drags @c$N@w with $m.@n", True, ch, None, drag, act_target(act_to.room))
 
         def wakes() -> None:
             if _feels_moved(g, drag):
@@ -1766,8 +1754,8 @@ def _bring_held(g: GameWorld, ch: Character, drag_wakes_first: bool) -> None:
             wakes()
     carrying = ch.carried_character()
     if carrying is not None:
-        act(g, "@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
-        act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, carrying, act_target(act_to.room))
+        act("@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
+        act("@C$n@w carries @c$N@w with $m.@n", True, ch, None, carrying, act_target(act_to.room))
         if drag_wakes_first and _feels_moved(g, carrying):
             carrying.send("You feel your sleeping body being moved.\r\n")
         _bring(g, ch, carrying)
@@ -1790,12 +1778,12 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
     if not (ch.is_npc() or has_flag(ch, AdminFlag.WALKANYWHERE)) and not has_flag(ch, AffFlag.FLYING):
         ch.lose_stamina(need_movement, 0)
 
-    act(g, "$n enters $p.", True, ch, obj, None, act_target(act_to.room, sneak_resist=True))
+    act("$n enters $p.", True, ch, obj, None, act_target(act_to.room, sneak_resist=True))
 
     if ch.drag is not None:
-        act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
+        act("@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
     if ch.carried_character() is not None:
-        act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, ch.carried_character(), act_target(act_to.room))
+        act("@C$n@w carries @c$N@w with $m.@n", True, ch, None, ch.carried_character(), act_target(act_to.room))
     ch.leave()
     char_to_room(g, ch, dest_room)
 
@@ -1806,16 +1794,16 @@ def _do_simple_enter(g: GameWorld, ch: Character, obj: Object, need_specials_che
         return False
 
     if obj.type_flag == ItemType.PORTAL:
-        act(g, "$n arrives from $p.", False, ch, obj, None, act_target(act_to.room, sneak_resist=True))
+        act("$n arrives from $p.", False, ch, obj, None, act_target(act_to.room, sneak_resist=True))
     else:
-        act(g, "$n arrives from outside.", False, ch, None, None, act_target(act_to.room, sneak_resist=True))
+        act("$n arrives from outside.", False, ch, None, None, act_target(act_to.room, sneak_resist=True))
     _bring_held(g, ch, True)
 
     if ch.desc is not None:
         look_at_room(g, ch.in_room, ch, 0)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
-        log_death_trap(g, ch)
+        log_death_trap(ch)
         death_cry(ch)
         ch.extract()
         return False
@@ -1845,7 +1833,7 @@ def _perform_enter_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
             if could_move:
                 for fol in ch.followers:
                     if fol.in_room == was_in and fol.position >= Position.STANDING:
-                        act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
+                        act("You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                         _perform_enter_obj(g, fol, obj, True)
         else:
             ch.send("It doesn't look like you can enter it at the moment.\r\n")
@@ -1936,12 +1924,12 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
     if not (ch.is_npc() or has_flag(ch, AdminFlag.WALKANYWHERE)) and not has_flag(ch, AffFlag.FLYING):
         ch.lose_stamina(need_movement, 0)
 
-    act(g, "$n leaves $p.", True, ch, vehicle, None, act_target(act_to.room, sneak_resist=True))
+    act("$n leaves $p.", True, ch, vehicle, None, act_target(act_to.room, sneak_resist=True))
 
     if ch.drag is not None:
-        act(g, "@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
+        act("@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
     if ch.carried_character() is not None:
-        act(g, "@C$n@w carries @c$N@w with $m.@n", True, ch, None, ch.carried_character(), act_target(act_to.room))
+        act("@C$n@w carries @c$N@w with $m.@n", True, ch, None, ch.carried_character(), act_target(act_to.room))
     ch.leave()
     char_to_room(g, ch, dest_room)
 
@@ -1952,9 +1940,9 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
         return False
 
     if vehicle is not None:
-        act(g, "$n arrives from inside $p.", True, ch, vehicle, None, act_target(act_to.room, sneak_resist=True))
+        act("$n arrives from inside $p.", True, ch, vehicle, None, act_target(act_to.room, sneak_resist=True))
     else:
-        act(g, "$n arrives from inside", True, ch, None, None, act_target(act_to.room, sneak_resist=True))
+        act("$n arrives from inside", True, ch, None, None, act_target(act_to.room, sneak_resist=True))
     _bring_held(g, ch, False)
 
     send_to_sense(g, 0, "You sense someone ", ch)
@@ -1965,11 +1953,11 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
     send_to_scouter(g, buf3, ch, 0, 0)
 
     if ch.desc is not None:
-        act(g, obj.action_description, True, ch, obj, None, act_target(act_to.actor))  # empty sends nothing
+        act(obj.action_description, True, ch, obj, None, act_target(act_to.actor))  # empty sends nothing
         look_at_room(g, ch.in_room, ch, 0)
 
     if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
-        log_death_trap(g, ch)
+        log_death_trap(ch)
         death_cry(ch)
         ch.extract()
         return False
@@ -1994,7 +1982,7 @@ def _perform_leave_obj(g: GameWorld, ch: Character, obj: Object, need_specials_c
         if could_move:
             for fol in ch.followers:
                 if fol.in_room == was_in and fol.position >= Position.STANDING:
-                    act(g, "You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
+                    act("You follow $N.\r\n", False, fol, None, ch, act_target(act_to.actor))
                     _perform_leave_obj(g, fol, obj, True)
     return could_move
 
@@ -2041,24 +2029,23 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
             carrying.leave()
             char_to_room(g, carrying, room)
         if ch.exit(Direction.DOWN) is None or room_sect(g, ch.in_room) != Sector.FLYING:
-            act(g, "@r$n slams into the ground!@n", True, ch, None, None, act_target(act_to.room))
+            act("@r$n slams into the ground!@n", True, ch, None, None, act_target(act_to.room))
             ch.lose_health(ch.effective_maximum_power_level() // 20, 1)
-            act(g, "@rYou slam into the ground!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@rYou slam into the ground!@n", True, ch, None, None, act_target(act_to.actor))
             look_at_room(g, ch.in_room, ch, 0)
         else:
-            act(g, "@r$n pummets down toward the ground below!@n", True, ch, None, None, act_target(act_to.room))
+            act("@r$n pummets down toward the ground below!@n", True, ch, None, None, act_target(act_to.room))
     if (
         room_sect(g, ch.in_room) == Sector.WATER
         and ch.carrier() is None
         and ch.race is not Race.KANASSAN
         and ch.current_stamina() >= ch.carried_weight()
     ):
-        act(g, "@bYou swim in place.@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@C$n@b swims in place.@n", True, ch, None, None, act_target(act_to.room))
+        act("@bYou swim in place.@n", True, ch, None, None, act_target(act_to.actor))
+        act("@C$n@b swims in place.@n", True, ch, None, None, act_target(act_to.room))
         ch.lose_stamina(ch.carried_weight(), 0)
-        act(g, "@RYou are drowning!@n", True, ch, None, None, act_target(act_to.actor))
+        act("@RYou are drowning!@n", True, ch, None, None, act_target(act_to.actor))
         act(
-            g,
             "@C$n@b gulps water as $e struggles to stay above the water line.@n",
             True,
             ch,
@@ -2067,8 +2054,8 @@ def _handle_fall(g: GameWorld, ch: Character) -> None:
             act_target(act_to.room),
         )
         if ch.current_power_level() - ch.effective_maximum_power_level() // 3 <= 0:
-            act(g, "@rYou drown!@n", True, ch, None, None, act_target(act_to.actor))
-            act(g, "@R$n@r drowns!@n", True, ch, None, None, act_target(act_to.room))
+            act("@rYou drown!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@R$n@r drowns!@n", True, ch, None, None, act_target(act_to.room))
             die(ch, None)
             ch.lose_health_percent(1, 1)
         else:
@@ -2115,7 +2102,6 @@ def _fly_to_space(g: GameWorld, ch: Character, space: room_vnum) -> None:
     ch.leave()
     char_to_room(g, ch, space)
     act(
-        g,
         "@C$n blasts up from the atmosphere below and then comes to a stop.@n",
         True,
         ch,
@@ -2255,7 +2241,7 @@ def _leave_seat(g: GameWorld, ch: Character, but_chairs: bool) -> None:
     ):
         seat.leave()
         ch.inventory.add(seat)
-        act_triple(g, act_msgs("You pick up $p.", "", "$n picks up $p.", True), ch, seat, None)
+        act_triple(act_msgs("You pick up $p.", "", "$n picks up $p.", True), ch, seat, None)
     seat.sitting = None
     ch.sits = None
 
@@ -2331,13 +2317,13 @@ class CmdStand(Command):
             case Position.SITTING:
                 ch.reveal_hiding(0)
                 ch.send("You stand up.\r\n")
-                act(g, "$n clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
+                act("$n clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
                 _leave_seat(g, ch, True)
                 # May be sitting for some reason and may still be fighting.
                 ch.position = Position.FIGHTING if ch.fighting is not None else Position.STANDING
             case Position.RESTING:
                 ch.send("You stop resting, and stand up.\r\n")
-                act(g, "$n stops resting, and clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
+                act("$n stops resting, and clambers to $s feet.", True, ch, None, None, act_target(act_to.room))
                 _leave_seat(g, ch, False)  # quirk: a chair rested on is picked up, one sat on isn't
                 ch.position = Position.STANDING
             case Position.SLEEPING:
@@ -2345,7 +2331,6 @@ class CmdStand(Command):
             case _:
                 ch.send("You stop floating around, and put your feet on the ground.\r\n")
                 act(
-                    g,
                     "$n stops floating around, and puts $s feet on the ground.",
                     True,
                     ch,
@@ -2383,11 +2368,11 @@ class CmdSit(Command):
             case Position.STANDING:
                 ch.reveal_hiding(0)
                 if chair is not None:
-                    act_triple(g, act_msgs("You sit down on $p.", "", "$n sits down on $p."), ch, chair, None)
+                    act_triple(act_msgs("You sit down on $p.", "", "$n sits down on $p."), ch, chair, None)
                     _sit_on(ch, chair, Position.SITTING)
                 else:
                     ch.send("You sit down.\r\n")
-                    act(g, "$n sits down.", False, ch, None, None, act_target(act_to.room))
+                    act("$n sits down.", False, ch, None, None, act_target(act_to.room))
                     ch.position = Position.SITTING
             case Position.SITTING:
                 ch.send("You should stand up first.\r\n" if chair is not None else "You're sitting already.\r\n")
@@ -2396,7 +2381,7 @@ class CmdSit(Command):
                     ch.send("You should stand up first.\r\n")
                     return
                 ch.send("You stop resting, and sit up.\r\n")
-                act(g, "$n stops resting.", True, ch, None, None, act_target(act_to.room))
+                act("$n stops resting.", True, ch, None, None, act_target(act_to.room))
                 ch.position = Position.SITTING
             case Position.SLEEPING:
                 ch.send("You have to wake up first.\r\n")
@@ -2404,7 +2389,7 @@ class CmdSit(Command):
                 ch.send("Sit down while fighting? Are you MAD?\r\n")
             case _:
                 ch.send("You stop floating around, and sit down.\r\n")
-                act(g, "$n stops floating around, and sits down.", True, ch, None, None, act_target(act_to.room))
+                act("$n stops floating around, and sits down.", True, ch, None, None, act_target(act_to.room))
                 ch.position = Position.SITTING
 
 
@@ -2459,14 +2444,14 @@ class CmdRest(Command):
                     _sit_on(ch, bed, Position.RESTING)
                 else:
                     ch.send("You lay down and rest your tired bones.\r\n")
-                    act(g, "$n lays down and rests.", True, ch, None, None, act_target(act_to.room))
+                    act("$n lays down and rests.", True, ch, None, None, act_target(act_to.room))
                     ch.position = Position.RESTING
             case Position.SITTING:
                 if bed is not None:
                     ch.send("You should get up first.\r\n")
                     return
                 ch.send("You rest your tired bones.\r\n")
-                act(g, "$n rests.", True, ch, None, None, act_target(act_to.room))
+                act("$n rests.", True, ch, None, None, act_target(act_to.room))
                 ch.position = Position.RESTING
             case Position.RESTING:
                 ch.send("You are already resting.\r\n")
@@ -2476,7 +2461,7 @@ class CmdRest(Command):
                 ch.send("Rest while fighting?  Are you MAD?\r\n")
             case _:
                 ch.send("You stop floating around, and stop to rest your tired bones.\r\n")
-                act(g, "$n stops floating around, and rests.", False, ch, None, None, act_target(act_to.room))
+                act("$n stops floating around, and rests.", False, ch, None, None, act_target(act_to.room))
                 ch.position = Position.RESTING
 
 
@@ -2543,13 +2528,13 @@ class CmdSleep(Command):
             ch.reveal_hiding(0)
             if bed is not None:
                 act_triple(
-                    g, act_msgs("You lay down on $p and sleep.", "", "$n lays down on $p and sleeps."), ch, bed, None
+                    act_msgs("You lay down on $p and sleep.", "", "$n lays down on $p and sleeps."), ch, bed, None
                 )
                 _fury_subsides(g, ch)
                 _sit_on(ch, bed, Position.SLEEPING)
             else:
                 ch.send("You go to sleep.\r\n")
-                act(g, "$n lies down and falls asleep.", True, ch, None, None, act_target(act_to.room))
+                act("$n lies down and falls asleep.", True, ch, None, None, act_target(act_to.room))
                 ch.position = Position.SLEEPING
                 _fury_subsides(g, ch)
         elif pos == Position.SLEEPING:
@@ -2558,7 +2543,7 @@ class CmdSleep(Command):
             ch.send("Sleep while fighting?  Are you MAD?\r\n")
         else:
             ch.send("You stop floating around, and lie down to sleep.\r\n")
-            act(g, "$n stops floating around, and lie down to sleep.", True, ch, None, None, act_target(act_to.room))
+            act("$n stops floating around, and lie down to sleep.", True, ch, None, None, act_target(act_to.room))
             ch.position = Position.SLEEPING
 
 
@@ -2566,8 +2551,8 @@ def _woken_and_let_go(g: GameWorld, vict: Character) -> None:
     """Someone woken is let go of by whoever drags or carries them."""
     dragger = vict.dragged
     if dragger is not None:
-        act(g, "@WYou stop dragging @C$N@W!@n", True, dragger, None, vict, act_target(act_to.actor))
-        act(g, "@C$n@W stops dragging @c$N@W!@n", True, dragger, None, vict, act_target(act_to.room))
+        act("@WYou stop dragging @C$N@W!@n", True, dragger, None, vict, act_target(act_to.actor))
+        act("@C$n@W stops dragging @c$N@W!@n", True, dragger, None, vict, act_target(act_to.room))
         dragger.drag = None
         vict.dragged = None
     carrier = vict.carrier()
@@ -2577,18 +2562,18 @@ def _woken_and_let_go(g: GameWorld, vict: Character) -> None:
 
 def _wake_someone(g: GameWorld, ch: Character, vict: Character) -> None:
     if vict.is_awake():
-        act(g, "$E is already awake.", False, ch, None, vict, act_target(act_to.actor))
+        act("$E is already awake.", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.SLEEP):
-        act(g, "You can't wake $M up!", False, ch, None, vict, act_target(act_to.actor))
+        act("You can't wake $M up!", False, ch, None, vict, act_target(act_to.actor))
     elif vict.position < Position.SLEEPING:
-        act(g, "$E's in pretty bad shape!", False, ch, None, vict, act_target(act_to.actor))
+        act("$E's in pretty bad shape!", False, ch, None, vict, act_target(act_to.actor))
     elif has_flag(vict, AffFlag.KNOCKED):
         ch.send("They are knocked out cold for right now!\r\n")
     elif ch.has_bonus(BonusTrait.LATE):  # quirk: it's the waker's lateness, not theirs
         ch.send("They say 'Yeah yeah...' and then roll back over.\r\n")
     else:
-        act(g, "You wake $M up.", False, ch, None, vict, act_target(act_to.actor))
-        act(g, "You are awakened by $n.", False, ch, None, vict, act_target(act_to.vict, even_asleep=True))
+        act("You wake $M up.", False, ch, None, vict, act_target(act_to.actor))
+        act("You are awakened by $n.", False, ch, None, vict, act_target(act_to.vict, even_asleep=True))
         vict.position = Position.SITTING
         _woken_and_let_go(g, vict)
 
@@ -2625,11 +2610,10 @@ class CmdWake(Command):
             ch.send("You are already awake...\r\n")
             return
         ch.send("You awaken, and sit up.\r\n")
-        act(g, "$n awakens.", True, ch, None, None, act_target(act_to.room))
+        act("$n awakens.", True, ch, None, None, act_target(act_to.room))
         dragger = ch.dragged
         if dragger is not None:
             act_triple(
-                g,
                 act_msgs(
                     "@WYou stop dragging @C$N@W!@n",
                     "@C$n@W stops dragging you!@n",
@@ -2668,10 +2652,10 @@ class CmdFollow(Command):
             return
         master = ch.master
         if master is leader:
-            act(g, "You are already following $M.", False, ch, None, leader, act_target(act_to.actor))
+            act("You are already following $M.", False, ch, None, leader, act_target(act_to.actor))
             return
         if has_flag(ch, AffFlag.CHARM) and master is not None:
-            act(g, "But you only feel like following $N!", False, ch, None, master, act_target(act_to.actor))
+            act("But you only feel like following $N!", False, ch, None, master, act_target(act_to.actor))
             return
         if leader is ch:
             if master is None:

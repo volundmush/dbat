@@ -192,9 +192,9 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str) -> None:
         if droid is None:
             ch.send("You do not have a R.A.D. Remodeling Assistance Droid.\r\n")
             return
-        act(g, "@GYou open up the computer panel on the droid and begin to program its remodeling routine.@n", True, ch,
+        act("@GYou open up the computer panel on the droid and begin to program its remodeling routine.@n", True, ch,
             None, None, act_target(act_to.actor))  # fmt: skip
-        act(g, "@g$n@G opens up a computer panel on some kind of small spherical droid and begins to program it.@n",
+        act("@g$n@G opens up a computer panel on some kind of small spherical droid and begins to program it.@n",
             True, ch, None, None, act_target(act_to.room))  # fmt: skip
         droid.extract()
 

@@ -649,7 +649,7 @@ def _look_in_container(g: GameWorld, ch: Character, obj: Object, bits: object | 
     ch.send("{}", obj.short_description)
     v = obj_get_vnum(g, obj)
     if obj.type_flag == ItemType.CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
-        act(g, "$n looks in $p.", True, ch, obj, None, act_target(act_to.room))
+        act("$n looks in $p.", True, ch, obj, None, act_target(act_to.room))
     if bits == FindFlag.OBJ_INV:
         ch.send(" (carried): \r\n")
     elif bits == FindFlag.OBJ_ROOM:
@@ -830,7 +830,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
     if found_char is not None:
         look_at_char(g, found_char, ch)
         if ch is not found_char and not has_flag(ch, c.AffFlag.HIDE):
-            act_triple(g, act_msgs("", "$n looks at you.", "$n looks at $N.", True), ch, None, found_char)
+            act_triple(act_msgs("", "$n looks at you.", "$n looks at $N.", True), ch, None, found_char)
         return
 
     # Strip off "number." from 2.foo and friends.
@@ -970,9 +970,9 @@ def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
         ch.send("You don't seem to be able to see outside.\r\n")
         return
     if viewport.action_description:
-        act(g, viewport.action_description, True, ch, viewport, None, act_target(c.act_to.actor))
+        act(viewport.action_description, True, ch, viewport, None, act_target(c.act_to.actor))
     else:
-        act(g, "$n looks out the window.", True, ch, None, None, act_target(c.act_to.room))
+        act("$n looks out the window.", True, ch, None, None, act_target(c.act_to.room))
     ch.send("You look outside and see:\r\n")
     look_at_room(g, target_room, ch, 0)
 

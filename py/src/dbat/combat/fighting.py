@@ -60,7 +60,6 @@ def impact_sound(ch: Character, text: str) -> None:
 
 def regrow_limbs(ch: Character) -> None:
     """A mutant's limbs mend, and grow back."""
-    g = ch.world
     for limb in Limb:
         if 0 < ch.limb(limb) < 50:
             to_char = str_format("The bones in your {} have mended them selves.", limb.label)
@@ -72,6 +71,6 @@ def regrow_limbs(ch: Character) -> None:
             to_room = str_format("$n's {} starts to regrow! Within moments it is whole again!", limb.label)
         else:
             continue
-        act(g, to_char, True, ch, None, None, act_target(act_to.actor))
-        act(g, to_room, True, ch, None, None, act_target(act_to.room))
+        act(to_char, True, ch, None, None, act_target(act_to.actor))
+        act(to_room, True, ch, None, None, act_target(act_to.room))
         ch.set_limb(limb, 100)

@@ -157,7 +157,7 @@ class CmdCombine(Command):
         if not _charged(ch):
             self.send("You do not have the minimum 5{} ki charged.\r\n", "%")
             return
-        act(self.g, "@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n", True, ch, None, None,
+        act("@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n", True, ch, None, None,
             act_target(act_to.room))  # fmt: skip
         self.tell_group(
             lambda to: to.send(
@@ -204,10 +204,9 @@ def _draw(ch: Character, share: float, total: int) -> int:
 
 def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
     """ch's group attacks vict together."""
-    g = ch.world
     joint = JOINTS[attack]
     skills = ch.skill(attack.skill)
-    act_triple(g, joint.text, ch, None, vict)
+    act_triple(joint.text, ch, None, vict)
     bonus = joint.bonus(ch)
     total = _draw(ch, joint.share, 0)
     members = 1
@@ -221,9 +220,9 @@ def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
         members += 1
         skills += fol.skill(readied.skill)
         called = readied.label
-        act(g, str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called), True, fol,
+        act(str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called), True, fol,
             None, None, act_target(act_to.room))  # fmt: skip
-        act(g, str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called), True, fol,
+        act(str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called), True, fol,
             None, None, act_target(act_to.actor))  # fmt: skip
     total += bonus * 2 if same else bonus
     if joint.avoidable and _avoided(ch, vict, joint.speed + skills // members):
@@ -239,7 +238,6 @@ def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
 
 def _avoided(ch: Character, vict: Character, speed: int) -> bool:
     """Whether vict dodges or blocks it. (quirk: by the leader's speed and strength)"""
-    g = ch.world
     if speed < vict.skill(Skill.DODGE) + ch.aff_abils.cha // 10:
         told = "@GYou manage to dodge nimbly through the combined attack of your enemies!@n"
         room = "@r$n@G manages to dodge nimbly through the combined attack!@n"
@@ -248,6 +246,6 @@ def _avoided(ch: Character, vict: Character, speed: int) -> bool:
         room = "@r$n@G manages to block the combined attack!@n"
     else:
         return False
-    act(g, told, True, vict, None, None, act_target(act_to.actor))
-    act(g, room, True, vict, None, None, act_target(act_to.room))
+    act(told, True, vict, None, None, act_target(act_to.actor))
+    act(room, True, vict, None, None, act_target(act_to.room))
     return True

@@ -152,7 +152,7 @@ def _falls_to_ash(ch: Character) -> None:
     if not has_flag(ch, AffFlag.ASHED):
         return
     g = ch.world
-    act(g, "@WSome ashes fall off the corpse.@n", True, ch, None, None, act_target(act_to.room))
+    act("@WSome ashes fall off the corpse.@n", True, ch, None, None, act_target(act_to.room))
     if rand_number(g, 1, 3) == 2:
         n = 3
     elif rand_number(g, 1, 2) == 2:

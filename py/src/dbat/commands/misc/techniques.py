@@ -195,7 +195,6 @@ _LIQUEFY_SYNTAX = "Syntax: liquefy hide\nSyntax: liquefy explode (target)\r\n"
 
 def _liquefy_fumble(g: GameWorld, ch: Character) -> None:
     act(
-        g,
         "@MYour body starts to become loose and sag, but you lose focus and it reverts to its original shape!@n",
         True,
         ch,
@@ -204,7 +203,6 @@ def _liquefy_fumble(g: GameWorld, ch: Character) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         "@m$n@M's body starts to become loose and sag, but $e seems to return normal a moment later.@n",
         True,
         ch,
@@ -235,7 +233,6 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         return
     if ch.speed() < vict.speed():
         act_triple(
-            g,
             act_msgs(
                 "@MYour body rapidly turns to liquid and flies for @R$N's@M open mouth! However $E easily dodges and avoids your attempt!@n",
                 "@m$n@M's body rapidly turns to liquid and flies for @RYOUR@M open mouth! However you are faster and managed to dodge the attempt.@n",
@@ -255,7 +252,6 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         return
     if ch.current_power_level() < vict.current_power_level() * 2:
         act_triple(
-            g,
             act_msgs(
                 "@MYour body rapidly turns to liquid and flies for @R$N's@M open mouth! However as you force yourself in through $S mouth $E successfully resists and forces your back out!@n",
                 "@m$n@M's body rapidly turns to liquid and flies for @RYOUR@M open mouth! However you think quickly and force $m out before $e has a chance to get fully into your body!@n",
@@ -272,7 +268,6 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         ch.wait = PULSE_3SEC
         return
     act_triple(
-        g,
         act_msgs(
             "@MYour body rapidly turns to liquid and flies for @R$N's@M open mouth! As you fill $S body you expand outward until $s body explodes into a gory mess!@n",
             "@m$n@M's body rapidly turns to liquid and flies for @RYOUR@M open mouth! As $e fills your body it begins to expand until it is unable to take the strain any longer and explodes!@n",
@@ -334,7 +329,6 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
     if skill < chance:
         ch.lose_ki(cost, 0)
         act(
-            g,
             "@CYou press your palms together in front of your body but you fail to produce the proper control to form the spike!@n",
             True,
             ch,
@@ -343,7 +337,6 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@C presses $s palms together and then slowly pulls them apart. Nothing important appears to have happened.",
             True,
             ch,
@@ -367,7 +360,6 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
 
     ch.lose_ki(cost, 0)
     act(
-        g,
         "@CYou press your palms together in front of your body and focusing ki you force water up along your body. That water pools between your palms and as pull your palms apart a @c$p@C forms!@n",
         True,
         ch,
@@ -377,7 +369,6 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
     )
     # quirk: act_to.vict with no victim, so the room never sees it
     act(
-        g,
         "@c$n@C presses $s palms together in front of $s body and water begins to flow up $s body and pools between $s palms. Slowly pulling them apart reveals a @c$p@C as it forms between them!@n",
         True,
         ch,
@@ -389,7 +380,7 @@ def _hydromancy_spike(g: GameWorld, ch: Character, skill: int, chance: int) -> N
         ch.inventory.add(obj)
     else:
         ch.send("You are unable to hold it and so let it go at your feet.\r\n")
-        act(g, "@C$n@w drops an ice spike.@n", True, ch, None, None, act_target(act_to.room))
+        act("@C$n@w drops an ice spike.@n", True, ch, None, None, act_target(act_to.room))
         obj_to_room(g, obj, ch.in_room)
     ch.improve_skill(Skill.FIGHTING_ARTS, 1)
     ch.con_cooldown = 10
@@ -399,14 +390,13 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
     """What the flood does to someone else in the room"""
     if not ch.can_kill(vict, None, 1):
         # quirk: act_to.vict with no victim, so vict isn't told
-        act(g, "@CYou are protected from the water!@n", True, vict, None, None, act_target(act_to.vict))
-        act(g, "@C$n@C is protected from the water!@n", True, vict, None, None, act_target(act_to.room))
+        act("@CYou are protected from the water!@n", True, vict, None, None, act_target(act_to.vict))
+        act("@C$n@C is protected from the water!@n", True, vict, None, None, act_target(act_to.room))
     elif vict.race is Race.KANASSAN:
-        act(g, "@CYou effortlessly swim against the current.@n", True, vict, None, None, act_target(act_to.actor))
-        act(g, "@C$n@C effortlessly swims against the current.@n", True, vict, None, None, act_target(act_to.room))
+        act("@CYou effortlessly swim against the current.@n", True, vict, None, None, act_target(act_to.actor))
+        act("@C$n@C effortlessly swims against the current.@n", True, vict, None, None, act_target(act_to.room))
     elif vict.skill_base(Skill.BALANCE) >= axion_dice(g, -10):
         act(
-            g,
             "@CYou manage to keep your balance and are not swept away!@n",
             True,
             vict,
@@ -415,7 +405,6 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@C manages to keep $s balance and is not swept away!@n",
             True,
             vict,
@@ -425,7 +414,6 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
         )
     elif has_flag(ch, AffFlag.FLYING):  # quirk: whether ch flies, not vict
         act(
-            g,
             "@CYou fly above the rushing waters and are untouched.@n",
             True,
             vict,
@@ -434,7 +422,6 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@C flies above the rushing waters and is untouched.@n",
             True,
             vict,
@@ -444,7 +431,6 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
         )
     else:
         act(
-            g,
             "@cYou are caught by the rushing waters and sent tumbling away!@n",
             True,
             vict,
@@ -453,7 +439,6 @@ def _flood_over(g: GameWorld, ch: Character, vict: Character, dir_: Direction, c
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@c is caught by the rushing waters and sent tumbling away!@n",
             True,
             vict,
@@ -478,7 +463,6 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
     ch.note_attack(AttackKind.FLOOD)
     if skill < chance:
         act(
-            g,
             "@BUsing your ki you attempt to create a rush of water! @RYou fail!@n",
             True,
             ch,
@@ -487,7 +471,6 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
             act_target(act_to.actor),
         )
         act(
-            g,
             "@b$n@B seems to attempt to create water with $s ki! @RHowever, $e fails!@n",
             True,
             ch,
@@ -500,7 +483,6 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         return  # quirk: lastattack stays the flood
     ch.lose_ki(cost, 0)
     act(
-        g,
         str_format("@BUsing your ki you create a rush of water flooding away toward the @C{}@B!@n", dir_.label),
         True,
         ch,
@@ -509,7 +491,6 @@ def _hydromancy_flood(g: GameWorld, ch: Character, where: str, skill: int, chanc
         act_target(act_to.actor),
     )
     act(
-        g,
         str_format("@B$n@B uses $s ki to create a rush of water flooding away toward the @C{}@B!@n", dir_.label),
         True,
         ch,
@@ -633,7 +614,6 @@ class CmdSpiritcontrol(Command):
             return
         ch.lose_stamina(cost, 0)
         act(
-            g,
             "@YYou concentrate and quantify every last bit of your spiritual and mental energies. You have full control of them and can bring them forth in an instant.@n",
             True,
             ch,
@@ -641,7 +621,7 @@ class CmdSpiritcontrol(Command):
             None,
             act_target(act_to.actor),
         )
-        act(g, "@y$n@Y seems to concentrate hard for a moment.@n", True, ch, None, None, act_target(act_to.room))
+        act("@y$n@Y seems to concentrate hard for a moment.@n", True, ch, None, None, act_target(act_to.room))
         duration = rand_number(g, 2, 4)
         ch.assign_affect(AffFlag.SPIRITCONTROL, Skill.SPIRIT_CONTROL, duration, 0, 0, 0, 0, 0, 0)
 
@@ -652,7 +632,7 @@ class CmdTailhide(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             return
         if ch.race is not Race.SAIYAN and ch.race is not Race.HALFBREED:
@@ -660,12 +640,11 @@ class CmdTailhide(Command):
             return
         if not has_flag(ch, PlayerFlag.TAILHIDE):
             set_flag(ch, PlayerFlag.TAILHIDE, True)
-            act(g, "You tuck your tail away, hiding it from view.", False, ch, None, None, act_target(act_to.actor))
-            act(g, "$n tucks $s tail away, hiding it from view.", False, ch, None, None, act_target(act_to.room))
+            act("You tuck your tail away, hiding it from view.", False, ch, None, None, act_target(act_to.actor))
+            act("$n tucks $s tail away, hiding it from view.", False, ch, None, None, act_target(act_to.room))
         else:
             set_flag(ch, PlayerFlag.TAILHIDE, False)
             act(
-                g,
                 "You have decided to display your tail for all to see!",
                 False,
                 ch,
@@ -673,7 +652,7 @@ class CmdTailhide(Command):
                 None,
                 act_target(act_to.actor),
             )
-            act(g, "$n has decided to display $s tail for all to see!", False, ch, None, None, act_target(act_to.room))
+            act("$n has decided to display $s tail for all to see!", False, ch, None, None, act_target(act_to.room))
 
 
 class CmdNogrow(Command):
@@ -733,7 +712,6 @@ class CmdMultiform(Command):
 
         if ch.skill(Skill.MULTIFORM) < roll:
             act(
-                g,
                 "@YYou focus your ki into your body while concentrating on the image of your body splitting into two. @yYou lose your concentration and fail to split though...@n",
                 True,
                 ch,
@@ -742,7 +720,6 @@ class CmdMultiform(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@y$n@Y seems to concentrate really hard for a moment, before relaxing.@n",
                 True,
                 ch,
@@ -754,7 +731,6 @@ class CmdMultiform(Command):
             ch.lose_ki(cost, 0)
             return
         act(
-            g,
             "@YYou focus your ki into your body while concentrating on the image of your body splitting into two. Another you splits out of your body!@n",
             True,
             ch,
@@ -763,7 +739,6 @@ class CmdMultiform(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@YSuddenly @y$n@Y seems to concentrates really and after a brief moment splits into two copies of $mself!@n",
             True,
             ch,
@@ -781,7 +756,7 @@ def handle_multi_merge(g: GameWorld, form: Character) -> None:
         return
 
     ch.send("@YYou merge with one of your forms!@n\r\n")
-    act(g, "@y$n@Y merges with one of his multiforms!@n\r\n", True, ch, None, None, act_target(act_to.room))
+    act("@y$n@Y merges with one of his multiforms!@n\r\n", True, ch, None, None, act_target(act_to.room))
     ch.clones = max(0, ch.clones - 1)
     form.extract()
 
@@ -812,7 +787,6 @@ class CmdMoondust(Command):
         chance = axion_dice(g, 0)
         if chance > ch.aff_abils.wis + rand_number(g, 1, 10):
             act(
-                g,
                 "@GYou spread your wings and begin to concentrate. Your wings begin to glow a soft sea green color. As you prepare to release a cloud of your charged wing dust you lose focus and the power you had begun to charge into your wings dissipates.@n",
                 True,
                 ch,
@@ -821,7 +795,6 @@ class CmdMoondust(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@g$n@G spreads $s wings and seems to concentrate for a moment. Suddenly $s wings begin to glow a soft sea green color. This soft glow grows brighter for a second before fading completely.@n",
                 True,
                 ch,
@@ -837,7 +810,6 @@ class CmdMoondust(Command):
         ch.wait = PULSE_1SEC
 
         act(
-            g,
             "@GYou spread your wings and begin to concentrate. Your wings begin to glow a soft sea green color. As your wings grow brighter you focus your charged bio energy in a shockwave the unleashes a cloud of glowing green dust. You breath in the dust and feel it rejuvinate your body's cells!@n",
             True,
             ch,
@@ -846,7 +818,6 @@ class CmdMoondust(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@g$n@G spreads $s wings and seems to concentrate for a moment. Suddenly $s wings begin to glow a soft sea green color. This soft glow grows brighter and as $e flexes $s wings to their full extent a shockwave of energy explodes outward. Carried on this shockwave is a cloud of glowing dust! You notice some of the dust being breathed in by $s!@n",
             True,
             ch,
@@ -861,7 +832,6 @@ class CmdMoondust(Command):
                 continue
             vict.gain_health(heal, True)
             act(
-                g,
                 "@CYou breathe in the dust and are healed by it somewhat!@n",
                 True,
                 vict,
@@ -870,7 +840,6 @@ class CmdMoondust(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C breathes in the dust and is healed somewhat!@n",
                 True,
                 vict,
@@ -895,7 +864,6 @@ class CmdShell(Command):
             return
         if has_flag(ch, AffFlag.SHELL):
             act(
-                g,
                 "@mYou quickly absorb the armor carapace covering your body back inside.@n",
                 True,
                 ch,
@@ -904,7 +872,6 @@ class CmdShell(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@M$n's@m armored carapce retreats back to its original size.@n",
                 True,
                 ch,
@@ -919,7 +886,6 @@ class CmdShell(Command):
             return
         if axion_dice(g, 0) > ch.aff_abils.con + rand_number(g, 1, 10):
             act(
-                g,
                 "@mYou crouch down and begin to focus on your body's carapace cells encouraging them to multiply! However your control is lacking and you ultimately fail to grow your armor very much.@n",
                 True,
                 ch,
@@ -928,7 +894,6 @@ class CmdShell(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@M$n@m crouches down and seems to strain for a moment before giving up and resuming $s normal stance.@n",
                 True,
                 ch,
@@ -938,7 +903,6 @@ class CmdShell(Command):
             )
             return
         act(
-            g,
             "@mYou crouch down and begin to focus on your body's carapace cells, encouraging them to multiply! Very quickly millions of new carapace cells have been born and your armored carapace extends over all parts of your body!@n",
             True,
             ch,
@@ -947,7 +911,6 @@ class CmdShell(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@M$n@m crouches down and after a few moments of straining $s body's carapace armor starts to grow thicker and extends to cover all parts of $s body!@n",
             True,
             ch,
@@ -971,7 +934,6 @@ class CmdLiquefy(Command):
 
         if has_flag(ch, AffFlag.LIQUEFIED):
             act(
-                g,
                 "@MSuddenly large chunks of goo start to hover up slowly. These very same chunks quickly begin to fly into each other, piling on as the ball of goo grows. Suddenly @m$n@M emerges as the ball of goo takes $s shape!@n",
                 True,
                 ch,
@@ -980,7 +942,6 @@ class CmdLiquefy(Command):
                 act_target(act_to.room),
             )
             act(
-                g,
                 "@MYou begin to pull the liquid chunks of your body together. Those chunks hover upward and merge into each other until a large ball of goo is formed. Slowly your body emerges as the pieces of your body take on their old form!@n",
                 True,
                 ch,
@@ -1012,7 +973,6 @@ class CmdLiquefy(Command):
             _liquefy_fumble(g, ch)
             return
         act(
-            g,
             "@MYour body starts to become loose and sag. It continues to droop down until it begins to run down like a river of goo flowing from where your body was.@n",
             True,
             ch,
@@ -1021,7 +981,6 @@ class CmdLiquefy(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@m$n@M's body starts to become loose and sag. Much of $s body begins to pour down and scatter around as pools of goo.@n",
             True,
             ch,
@@ -1063,7 +1022,7 @@ class CmdDefend(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
@@ -1072,7 +1031,6 @@ class CmdDefend(Command):
                 ch.send("Defend who?\r\n")
                 return
             act_triple(
-                g,
                 act_msgs(
                     "@YYou stop defending @y$N@Y.@n",
                     "@y$n@Y stops defending you.@n",
@@ -1094,7 +1052,6 @@ class CmdDefend(Command):
             ch.send("Well hopefully you are smart enough to defend yourself.\r\n")
             return
         act_triple(
-            g,
             act_msgs(
                 "@YYou start defending @y$N@Y.@n",
                 "@y$n@Y starts defending you.@n",
@@ -1109,13 +1066,12 @@ class CmdDefend(Command):
         defending = ch.defending
         if defending is not None:
             if defending is not vict:
-                act(g, "@y$n@Y stops defending you.@n", False, ch, None, defending, act_target(act_to.vict))
+                act("@y$n@Y stops defending you.@n", False, ch, None, defending, act_target(act_to.vict))
             defending.defender = None
         defender = vict.defender
         if defender is not None:
             if defender is not ch:
                 act(
-                    g,
                     "@YYou are no longer defending @y$n@Y. Someone else has taken over.@n",
                     False,
                     vict,
@@ -1133,7 +1089,7 @@ class CmdScry(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         cost = 2000
 
         if not str_eq_nocase(ch.display_name(), "Galeos"):
@@ -1157,7 +1113,7 @@ class CmdScry(Command):
             return
 
         ch.reveal_hiding(0)
-        act_triple(g, act_msgs(
+        act_triple(act_msgs(
             "@GYou focus your mind and begin to allow the flood of images and energy to roar through your mind. You then allow those thoughts to make their way into the mind of @c$N@G. You can hardly comprehend the vastness of the information flooding in, yet still glimpse bits and pieces of your own destiny.@n",
             "@GYou see @C$n@G begin to focus, and then without warning, your mind is flooded painfully with images, energy and information. The data streams in a mad torrent through your psyche, and just when you think snapping is possible, the voice of @C$n@G comes to you and eases and guides you. You see images of potential futures, information not yet known, knowledge yet undiscovered. Though you could not fully  grasp what is to come, you feel more prepared at facing the unknown.@n",
             "@C$n@W appears to be performing some sort of ritual or something with @c$N@W.@n", True), ch, None, vict)  # fmt: skip
@@ -1196,7 +1152,6 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
             ch.reveal_hiding(0)
             ch.lose_stamina(int(((ch.maximum_stamina() * 0.005) + 20) * obj.cost), 0)
             act(
-                g,
                 "@RYou choke on the the burning hot @Da@Ws@wh@Dc@Wl@wo@Du@Wd@R!@n",
                 True,
                 ch,
@@ -1205,7 +1160,6 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@r$n@R chokes on the burning hot @Da@Ws@wh@Dc@Wl@wo@Du@Wd@R!@n",
                 True,
                 ch,
@@ -1222,7 +1176,6 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
         ):
             ch.reveal_hiding(0)
             act(
-                g,
                 "@DYour eyes sting from the hot ash! You can't see!@n",
                 True,
                 ch,
@@ -1230,7 +1183,7 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
                 None,
                 act_target(act_to.actor),
             )
-            act(g, "@r$n@D eyes appear to have been hurt by the ash!@n", True, ch, None, None, act_target(act_to.room))
+            act("@r$n@D eyes appear to have been hurt by the ash!@n", True, ch, None, None, act_target(act_to.room))
             ch.assign_affect(AffFlag.BLIND, Skill.SOLAR_FLARE, 1, 0, 0, 0, 0, 0, 0)
 
 
@@ -1277,7 +1230,6 @@ class CmdAshcloud(Command):
         if ch.aff_abils.intel < axion_dice(g, -10):
             ch.reveal_hiding(0)
             act(
-                g,
                 "@RYou take a handful of ashes, and when you go to blow flames at it you lose focus. The ashes are blown from your hands by your huge gust of breath.@n",
                 True,
                 ch,
@@ -1286,7 +1238,6 @@ class CmdAshcloud(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@r$n@R takes a handful of ashes from $s belongings and blows it out of $s hands with a strong gust of air. @YStrange.@n",
                 True,
                 ch,
@@ -1300,7 +1251,6 @@ class CmdAshcloud(Command):
         ch.reveal_hiding(0)
         ch.lose_ki(cost, 0)
         act(
-            g,
             "@RYou take a handful of ashes and you create a fierce heat within your lungs. With the heat ready you breathe ki infused flames at the pile of ashes! The flames and ashes mix and fill the surrounding area with a hot burning ash!@n",
             True,
             ch,
@@ -1309,7 +1259,6 @@ class CmdAshcloud(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@r$n@R takes a handful of ashes and $e breathes ki infused flames at the pile of ashes! The flames and ashes mix and fill the surrounding area with a hot burning ash!@n",
             True,
             ch,
@@ -1369,7 +1318,6 @@ class CmdHealingglow(Command):
         duration = int(ch.skill(Skill.HEALING_GLOW) * 0.1)
         if vict is ch:
             act(
-                g,
                 "@CPlacing your hands on your body you begin to focus your energies. Slowly a strong blue glow glistens and shines across your skin!@n",
                 True,
                 ch,
@@ -1378,7 +1326,6 @@ class CmdHealingglow(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C places $s hands on $s body. Slowly a strong blue glow glistens and shines across $s skin!@n",
                 True,
                 ch,
@@ -1389,7 +1336,6 @@ class CmdHealingglow(Command):
             set_flag(vict, AffFlag.HEALGLOW, True)
         else:
             act_triple(
-                g,
                 act_msgs(
                     "@CPlacing your hands on @c$N's@C body you begin to focus your energies. Slowly a strong blue glow glistens and shines across $S skin!@n",
                     "@c$n@C places $s hands on YOUR body. Slowly a strong blue glow glistens and shines across your skin!@n",
@@ -1440,7 +1386,6 @@ class CmdMetamorph(Command):
         ch.lose_ki(cost // 2, 0)
         if perc < chance:
             act(
-                g,
                 "@WYou focus your energies and prepare your @RDark Metamorphisis@W but screw up your focus!@n",
                 True,
                 ch,
@@ -1449,7 +1394,6 @@ class CmdMetamorph(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@WA dark @Rred@W glow starts to surround @C$n@W, but it fades quickly.@n",
                 True,
                 ch,
@@ -1459,7 +1403,6 @@ class CmdMetamorph(Command):
             )
             return
         act(
-            g,
             "'@RDark@W...' An explosion of sanguine aura erupts over the surface of your body, your eyes darkening to a bleeding crimson. The flaring glow emanating from your body pronounces the shadows cast, a darkening umbrage that threatens a malicious promise. Fists clench tightly, muscles bulking as you hiss; You complete the transition, relaxing visibly, '...@RMetamorphosis@W'@n",
             True,
             ch,
@@ -1468,7 +1411,6 @@ class CmdMetamorph(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "'@RDark@W...' An explosion of sanguine aura erupts over the surface of @C$n@W's body, $s eyes darkening to a bleeding crimson. The flaring glow emanating from $s body pronounces the shadows cast, a darkening umbrage that threatens a malicious promise. Fists clench tightly, muscles bulking as $e hisses; $e completes the transition, relaxing visibly, '...@RMetamorphosis@W'@n",
             True,
             ch,
@@ -1540,7 +1482,6 @@ class CmdShimmer(Command):
         if tar is None:
             ch.lose_ki(cost, 0)
             act(
-                g,
                 "@wYour body begins to fade away almost appearing ghost like, before a ripple passes through your image and your are gone in an instant!@n",
                 True,
                 ch,
@@ -1549,7 +1490,6 @@ class CmdShimmer(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@w$n@w body begins to fade away almost appearing ghost like, before a ripple passes through $s image and $e is gone in an instant!@n",
                 True,
                 ch,
@@ -1582,7 +1522,6 @@ class CmdShimmer(Command):
 
         ch.lose_ki(cost, 0)
         act_triple(
-            g,
             act_msgs(
                 "@wYour body begins to fade away almost appearing ghost like, before a ripple passes through your image and your are gone in an instant!@n",
                 "@w$n@w appears in an instant out of nowhere right next to you!@n",
@@ -1630,7 +1569,6 @@ class CmdChannel(Command):
 
         if skill < chance:
             act(
-                g,
                 "@RAs you move your ki through the lava you begin to draw heat away from it into the ruby. You screw up the rate of heating though and cause the ruby to crumble to dust!@n",
                 True,
                 ch,
@@ -1639,7 +1577,6 @@ class CmdChannel(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@RAs $n@R moves $s ki through the lava $e begins to draw heat away from it into a blood ruby. However $e screws up the rate of heating and causes the ruby to crumble to dust!@n",
                 True,
                 ch,
@@ -1650,7 +1587,6 @@ class CmdChannel(Command):
             ruby.extract()
         else:
             act(
-                g,
                 "@RAs you move your ki through the lava you begin to draw heat away from it into the ruby. You do so at an even rate and end up with a glowing red hot blood ruby!@n",
                 True,
                 ch,
@@ -1659,7 +1595,6 @@ class CmdChannel(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@RAs $n@R moves $s ki through the lava $e begins to draw heat away from it into a blood ruby. The ruby glows red hot as $e finishes the process of channeling the heat!@n",
                 True,
                 ch,
@@ -1751,7 +1686,6 @@ class CmdKanso(Command):
             return
         if skill < dice:
             act_triple(
-                g,
                 act_msgs(
                     "You close your eyes and focus, before bounding effortlessly toward $N. Closing the distance, you place your hands on $N's chest but nothing happens!\r\n",
                     "$n closes $s eyes and bounds effortlessly towards you. Closing the distance, $e places $s hands on your chest but nothing happens!\r\n",
@@ -1767,7 +1701,6 @@ class CmdKanso(Command):
             return
 
         act_triple(
-            g,
             act_msgs(
                 "You close your eyes and focus, before effortlessly bounding towards $N. Closing the distance, you smirk at $N and place your hands on their chest. Electricity flows into their body as you draw water out of their very cells!\r\n",
                 "$n closes $s eyes and focuses, before effortlessly bounding toward you. Closing the distance, $e smirks and places both of $s hands on your chest. Electricity begins to pulse through your body and a great thirst takes hold, as if $n is drawing the water from your body!\r\n",
@@ -1792,7 +1725,6 @@ class CmdKanso(Command):
             save_char(g, vict)
         if skill > pdice and not has_flag(vict, AffFlag.PARA):  # Paralyze them too
             act_triple(
-                g,
                 act_msgs(
                     "@R$N@W is paralyzed by the attack!@n",
                     "@RYou are paralyzed by the attack!@n",
@@ -1835,7 +1767,6 @@ class CmdHayasa(Command):
         ch.lose_ki(cost, 0)
         if skill < prob:
             act(
-                g,
                 "@CYou close your eyes for a brief moment and focus your ki around your body as a soft blue glow. The glow disappears though as you fail to maintain the effect...@n",
                 True,
                 ch,
@@ -1844,7 +1775,6 @@ class CmdHayasa(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C closes $s eyes for a brief moment and a soft blue glow begins to form around $s body. The glow disappears a second later though and $e frowns.@n",
                 True,
                 ch,
@@ -1863,7 +1793,6 @@ class CmdHayasa(Command):
             ch.speedboost = int(ch.situational_speed() * 0.5)
             ch.reveal_hiding(0)
             act(
-                g,
                 "@CYou close your eyes for a brief moment and focus your ki around your body as a soft blue glow. All your movements are faster now!@n",
                 True,
                 ch,
@@ -1872,7 +1801,6 @@ class CmdHayasa(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C closes $s eyes for a brief moment and a soft blue glow begins to form around $s body. The glow pulsates gently as $e opens his eyes and smiles.@n",
                 True,
                 ch,
@@ -1925,7 +1853,7 @@ class CmdEnsnare(Command):
         else:
             outcome = _SNARE_DODGED if _outpaced(g, ch, vict) else _SNARE_HIT
 
-        act_triple(g, outcome.msgs, ch, None, vict)
+        act_triple(outcome.msgs, ch, None, vict)
         obj.extract()
         if outcome.ensnares:
             set_flag(vict, AffFlag.ENSNARED, True)
@@ -1943,7 +1871,7 @@ class CmdAdrenaline(Command):
     names = (Name("adrenaline", "adrenalin"),)
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         bio_arlian = ch.has_genome(Race.ARLIAN)
         if ch.race is not Race.ARLIAN and not bio_arlian:
             ch.send("You are not an arlian and do not possess this ability\r\n")
@@ -1968,7 +1896,6 @@ class CmdAdrenaline(Command):
         trade = int(ch.basest * percent)
         if str_eq_nocase(arg, "pl"):
             act(
-                g,
                 "@GYou focus your mind and begin to overwork your powerful adrenal glands and your wounds begin to heal!@n",
                 True,
                 ch,
@@ -1977,7 +1904,6 @@ class CmdAdrenaline(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@g$n@G seems to concentrate and $s wounds begin to heal!@n",
                 True,
                 ch,
@@ -1991,7 +1917,6 @@ class CmdAdrenaline(Command):
             ch.lose_stamina(trade, 0)
         elif str_eq_nocase(arg, "ki"):
             act(
-                g,
                 "@GYou focus your mind and begin to overwork your powerful adrenal glands and you feel your ki replenish!@n",
                 True,
                 ch,
@@ -2000,7 +1925,6 @@ class CmdAdrenaline(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@g$n@G seems to concentrate and $e appears energized!@n",
                 True,
                 ch,
@@ -2043,7 +1967,6 @@ class CmdFireshield(Command):
         skill, prob = ch.skill_for_attempt(Skill.FIRESHIELD), axion_dice(g, 0)
         if skill <= prob:
             act(
-                g,
                 "@WYou hold your hands up in front of you on either side and try to summon defensive @rf@Rl@Ya@rm@Re@Ys@W to cover your body. Yet you screw up and the technique fails!@n",
                 True,
                 ch,
@@ -2052,7 +1975,6 @@ class CmdFireshield(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@W holds $s hands up in front of $m on either side and tries to summon defensive @rf@Rl@Ya@rm@Re@Ys@W to cover $s body. Yet $e seems to screw up and the technique fails!@n",
                 True,
                 ch,
@@ -2064,7 +1986,6 @@ class CmdFireshield(Command):
             ch.lose_ki(cost, 0)
             return
         act(
-            g,
             "@WYou hold your hands up in front of you on either side and try to summon defensive @rf@Rl@Ya@rm@Re@ys@W to cover your body. The ki you have gathered pours out of your body and creates intense black @rf@Rl@Ya@rm@Re@Ys@W that cover your entire body in a protective layer!",
             True,
             ch,
@@ -2073,7 +1994,6 @@ class CmdFireshield(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@W holds $s hands up in front of $m on either side and tries to summon defensive @rf@Rl@Ya@rm@Re@ys@W to cover $s body. The ki $e has gathered pours out of $s body and creates intense black @rf@Rl@Ya@rm@Re@Ys@W that cover $s entire body in a protective layer!",
             True,
             ch,
@@ -2135,7 +2055,6 @@ class CmdWarppool(Command):
 
         if prob > perc:
             act(
-                g,
                 "@CYou reach your hand out and begin to swirl nearby water with it. At the same time you release ki into the water and focus your mind on sensing out the distant body of water you wish to travel to. You lose your concentration and the ritual fails!@n",
                 True,
                 ch,
@@ -2144,7 +2063,6 @@ class CmdWarppool(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C reaches $s hand out and begins to swirl nearby water with it. The water that is being swirled begins to glow @wbright@B blue@C and has a distinct separation from the rest of the waters. Suddenly a puzzled look comes across @c$n's @Cface and the water returns to normal.@n",
                 True,
                 ch,
@@ -2156,7 +2074,6 @@ class CmdWarppool(Command):
             ch.improve_skill(Skill.WARP_POOL, 1)
             return
         act(
-            g,
             "@CYou reach your hand out and begin to swirl nearby water with it. At the same time you release ki into the water and focus your mind on sensing out the distant body of water you wish to travel to. As you complete the ritual you connect the water you disturbed with the water you envisioned and warp between the two points!@n",
             True,
             ch,
@@ -2165,7 +2082,6 @@ class CmdWarppool(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@C reaches $s hand out and begins to swirl nearby water with it. The water that is being swirled begins to glow @wbright@B blue@C and has a distinct separation from the rest of the waters. Suddenly @c$n@C vanishes into this water! A moment later the waters return to normal.@n",
             True,
             ch,
@@ -2177,7 +2093,6 @@ class CmdWarppool(Command):
         ch.leave()
         char_to_room(g, ch, room_vnum(room))
         act(
-            g,
             "@CSuddenly a large whirlpool of flashing water begins to form nearby. After a few seconds @c$n@C pops out of the center of the pool! The water then return to normal a moment laterr...@n",
             True,
             ch,
@@ -2233,7 +2148,6 @@ class CmdHyoga(Command):
             return
         if skill < prob:
             act(
-                g,
                 "@CYou channel your ki and start to create a wall of water, but lose your concentration and the water promptly disappears.@n",
                 True,
                 ch,
@@ -2242,7 +2156,6 @@ class CmdHyoga(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C channels $s ki and starts to create a wall of water, but loses $s concentration and the water promptly disappears.@n",
                 True,
                 ch,
@@ -2265,7 +2178,6 @@ class CmdHyoga(Command):
         )
         if wall is not None:
             act(
-                g,
                 "@CYou place your hands on the glacial wall and concentrate. You unfreeze the wall and evaporate the water effortlessly.@n",
                 True,
                 ch,
@@ -2274,7 +2186,6 @@ class CmdHyoga(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C places $s hands on the glacial wall and concentrates. Suddenly the wall melts and then evaporates!@n",
                 True,
                 ch,
@@ -2304,7 +2215,6 @@ class CmdHyoga(Command):
         far_side.fellow_wall = near_side
         near_side.fellow_wall = far_side
         act(
-            g,
             "@CYou concentrate and channel your ki. A wall of water starts to form in such a way to block off the direction of your choice. As the wall becomes complete it freezes solid by your will!@n",
             True,
             ch,
@@ -2313,7 +2223,6 @@ class CmdHyoga(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@C concentrates and channels $s ki. A wall of water starts to form in such a way to block off one of the directions of this area. As the wall becomes complete it freezes solid by @c$n's@C will!@n",
             True,
             ch,
@@ -2352,7 +2261,6 @@ class CmdDimizu(Command):
 
         if room_get_geffect(g, here) < 0:
             act(
-                g,
                 "@CYou concentrate and distabilie the water, separating the hydrogen and oxygen. The gases dissipate quickly.",
                 True,
                 ch,
@@ -2361,7 +2269,6 @@ class CmdDimizu(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C concentrates and the water filling the area seems to shudder. Suddenly the water begins to evaporate as the hydrogen and oxygen are separated.",
                 True,
                 ch,
@@ -2383,7 +2290,6 @@ class CmdDimizu(Command):
             return
         if skill < prob:
             act(
-                g,
                 "@CYou gather your ki and concentrate on creating water from it. Water begins to flow upward around the entire area, but you lose your concentration and it all goes flooding away!@n",
                 True,
                 ch,
@@ -2392,7 +2298,6 @@ class CmdDimizu(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@C gathers $s ki and concentrates on creating water from it. Water begins to flow upward around the entire area, but $e loses $s concentration and all the water goes flooding away!@n",
                 True,
                 ch,
@@ -2404,7 +2309,6 @@ class CmdDimizu(Command):
             ch.improve_skill(Skill.DIMIZU_TORIDE, 0)
             return
         act(
-            g,
             "@CYou gather your ki and concentrate on creating water from it. Water begins to flow upward around the entire area. You form the water into a perfect cube with barely any ripples in its walls. It will maintain this form for a while.@n",
             True,
             ch,
@@ -2413,7 +2317,6 @@ class CmdDimizu(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@C gathers $s ki and concentrates on creating water from it. Water begins to flow upward around the entire area. @c$n@C forms the water into a perfect cube with barely any ripples in its walls. It appears the water will maintain this form for a while.@n",
             True,
             ch,

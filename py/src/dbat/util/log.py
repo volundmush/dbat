@@ -12,7 +12,6 @@ from dbat.util.formatting import Formattable, str_format
 
 if TYPE_CHECKING:
     from dbat.entities import Character
-    from dbat.structs import GameWorld
 lazy from dbat.util.stringutils import asctime_text  # lazy: stringutils needs dbat.io.reader, which logs
 
 __all__ = [
@@ -74,8 +73,9 @@ def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str, *args:
         ch.send("@g[ {} ]\r\n@n", text)
 
 
-def log_death_trap(g: GameWorld, ch: Character) -> None:
+def log_death_trap(ch: Character) -> None:
     """A death trap hit, logged."""
+    g = ch.world
     from dbat.entities.room_utils import room_get_name
     from dbat.vnum import raw_or_none
 

@@ -181,10 +181,10 @@ class Attack(Command):
 
     def tell(self, msgs: act_msgs) -> None:
         """The attacker, the victim and the rest of the room."""
-        act_triple(self.g, msgs, self.ch, None, self.vict)
+        act_triple(msgs, self.ch, None, self.vict)
 
     def tell_at_object(self) -> None:
         to_char, to_room = self.text.at_object
         hide = self.text.at_object_hidden
-        act(self.g, to_char, hide, self.ch, self.obj, None, act_target(act_to.actor))
-        act(self.g, to_room, hide, self.ch, self.obj, None, act_target(act_to.room))
+        act(to_char, hide, self.ch, self.obj, None, act_target(act_to.actor))
+        act(to_room, hide, self.ch, self.obj, None, act_target(act_to.room))

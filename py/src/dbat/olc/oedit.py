@@ -724,7 +724,7 @@ class object_editor(olc_session):
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
         d.connected = ConnectionState.PLAYING
-        act(g, "$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
+        act("$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
         d.olc = None
 
     def main_menu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
@@ -1024,5 +1024,5 @@ def start_iedit(g: GameWorld, d: descriptor_data, k: Object) -> None:
     editor.individual = True
     editor.individual_id = k.id
     editor.menu(g, d)
-    act(g, "$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
+    act("$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
     d.connected = ConnectionState.IEDIT

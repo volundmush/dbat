@@ -75,7 +75,7 @@ class Social(Command):
         hide = bool(action.hide)
         if not argument:
             ch.send("{}\r\n", _message_text(action.char_no_arg))
-            act(g, _message_text(action.others_no_arg), hide, ch, None, None, act_target(act_to.room))
+            act(_message_text(action.others_no_arg), hide, ch, None, None, act_target(act_to.room))
             return
 
         arg, rest = take_arg(argument)
@@ -98,8 +98,8 @@ class Social(Command):
                         t.number = None
                         targ = get_obj_in_list_vis(g, ch, t, room.contents)
                 if targ is not None:
-                    act(g, _message_text(action.char_obj_found), hide, ch, targ, None, act_target(act_to.actor))
-                    act(g, _message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
+                    act(_message_text(action.char_obj_found), hide, ch, targ, None, act_target(act_to.actor))
+                    act(_message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
                     return
             if action.not_found:
                 ch.send("{}\r\n", _message_text(action.not_found))
@@ -112,21 +112,21 @@ class Social(Command):
                 ch.send("{}\r\n", _message_text(action.char_auto))
             else:
                 ch.send("Erm, no.\r\n")
-            act(g, _message_text(action.others_auto), hide, ch, None, None, act_target(act_to.room))
+            act(_message_text(action.others_auto), hide, ch, None, None, act_target(act_to.room))
             return
 
         if vict.position < action.min_victim_position:
-            act(g, "$N is not in a proper position for that.", False, ch, None, vict,
+            act("$N is not in a proper position for that.", False, ch, None, vict,
                 act_target(act_to.actor, even_asleep=True))  # fmt: skip
             return
         # The body part, if one is named, which act() reads as $t text
         to_part = bool(part)
         as_t: Any = part if to_part else None
-        act(g, _message_text(action.char_body_found if to_part else action.char_found), False, ch, as_t, vict,
+        act(_message_text(action.char_body_found if to_part else action.char_found), False, ch, as_t, vict,
             act_target(act_to.actor, even_asleep=True))  # fmt: skip
-        act(g, _message_text(action.others_body_found if to_part else action.others_found), hide, ch, as_t, vict,
+        act(_message_text(action.others_body_found if to_part else action.others_found), hide, ch, as_t, vict,
             act_target(act_to.notvict))  # fmt: skip
-        act(g, _message_text(action.vict_body_found if to_part else action.vict_found), hide, ch, as_t, vict,
+        act(_message_text(action.vict_body_found if to_part else action.vict_found), hide, ch, as_t, vict,
             act_target(act_to.vict))  # fmt: skip
 
 
@@ -162,8 +162,8 @@ def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
     roll = rand_number(g, 0, 2)
     insult = (_SEXED_INSULTS[int(ch.sex == Sex.MALE)][int(victim.sex == Sex.MALE)] if roll == 0
               else "$n calls your mother a bitch!" if roll == 1 else "$n tells you to get lost!")  # fmt: skip
-    act(g, insult, False, ch, None, victim, act_target(act_to.vict))
-    act(g, "$n insults $N.", True, ch, None, victim, act_target(act_to.notvict))
+    act(insult, False, ch, None, victim, act_target(act_to.vict))
+    act("$n insults $N.", True, ch, None, victim, act_target(act_to.notvict))
 
 
 def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
@@ -182,7 +182,7 @@ def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
         out = str_format("@D[@BOOC@D: @g{} {}@n@D]",
                          ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
                          argument)  # fmt: skip
-        act(g, out, False, ch, None, vict, act_target(act_to.gmote))
+        act(out, False, ch, None, vict, act_target(act_to.gmote))
         return
     if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
         ch.send("The walls seem to absorb your actions.\r\n")
@@ -206,9 +206,9 @@ def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
                 return
             seen = _message_text(action.others_auto)
         elif vict.position < action.min_victim_position:
-            act(g, "$N is not in a proper position for that.", False, ch, None, vict,
+            act("$N is not in a proper position for that.", False, ch, None, vict,
                 act_target(act_to.actor, even_asleep=True))  # fmt: skip
             return
         else:
             seen = _message_text(action.others_found)
-    act(g, str_format("@D[@BOOC@D: @g{}@D]@n", seen), False, ch, None, vict, act_target(act_to.gmote))
+    act(str_format("@D[@BOOC@D: @g{}@D]@n", seen), False, ch, None, vict, act_target(act_to.gmote))

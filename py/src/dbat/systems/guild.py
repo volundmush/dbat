@@ -258,7 +258,6 @@ def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
         return
     name = skill.label
     act(
-        g,
         str_format("@YYou instruct @y$N@Y in the finer points of @C{}@Y.@n\r\n", name),
         True,
         ch,
@@ -267,7 +266,6 @@ def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         str_format("@y$n@Y instructs you in the finer points of @C{}@Y.@n\r\n", name),
         True,
         ch,
@@ -276,7 +274,6 @@ def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
         act_target(act_to.vict),
     )
     act(
-        g,
         str_format("@y$n@Y instructs @y$N@Y in the finer points of @C{}@Y.@n\r\n", name),
         True,
         ch,
@@ -763,10 +760,8 @@ def _handle_study(g: GameWorld, keeper: Character, guild: Guild, ch: Character, 
     ch.exp = ch.exp - expcost
     ch.gold = ch.gold - goldcost
     ch.practice_points = ch.practice_points + 25
-    act(g, "@c$N@W spends time lecturing you on various subjects.@n", True, ch, None, keeper, act_target(act_to.actor))
-    act(
-        g, "@c$N@W spends time lecturing @C$n@W on various subjects.@n", True, ch, None, keeper, act_target(act_to.room)
-    )
+    act("@c$N@W spends time lecturing you on various subjects.@n", True, ch, None, keeper, act_target(act_to.actor))
+    act("@c$N@W spends time lecturing @C$n@W on various subjects.@n", True, ch, None, keeper, act_target(act_to.room))
     ch.send(
         "@wYou have gained {:d} practice sessions in exchange for {} EXP and {} zenni.\r\n",
         reward,

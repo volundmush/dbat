@@ -205,20 +205,20 @@ def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
 
     room = act_target(act_to.room)
     if ch.position == Position.MORTALLY_WOUNDED:
-        act(g, "$n is mortally wounded, and will die soon, if not aided.", True, ch, None, None, room)
+        act("$n is mortally wounded, and will die soon, if not aided.", True, ch, None, None, room)
         ch.send("You are mortally wounded, and will die soon, if not aided.\r\n")
     elif ch.position == Position.INCAPACITATED:
-        act(g, "$n is incapacitated and will slowly die, if not aided.", True, ch, None, None, room)
+        act("$n is incapacitated and will slowly die, if not aided.", True, ch, None, None, room)
         ch.send("You are incapacitated and will slowly die, if not aided.\r\n")
     elif ch.position == Position.STUNNED:
-        act(g, "$n is stunned, but will probably regain consciousness again.", True, ch, None, None, room)
+        act("$n is stunned, but will probably regain consciousness again.", True, ch, None, None, room)
         ch.send("You're stunned, but will probably regain consciousness again.\r\n")
     elif ch.position == Position.DEAD:
-        act(g, "$n is dead!  R.I.P.", False, ch, None, None, room)
+        act("$n is dead!  R.I.P.", False, ch, None, None, room)
         ch.send("You are dead!  Sorry...\r\n")
     else:  # >= POSITION SLEEPING
         if dam > (ch.effective_maximum_power_level() >> 2):
-            act(g, "That really did HURT!", False, ch, None, None, act_target(act_to.actor))
+            act("That really did HURT!", False, ch, None, None, act_target(act_to.actor))
         if ch.current_power_level() < (ch.effective_maximum_power_level() >> 2):
             ch.send("@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
 

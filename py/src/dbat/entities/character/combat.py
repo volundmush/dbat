@@ -153,11 +153,11 @@ class Combat:
                 self.send("You are too busy being absorbed by {}!\r\n", absorbby.display_name())
                 return False
             if vict.altitude != self.altitude and self.race is Race.NAMEK:
-                act(g, "@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
+                act("@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
                     act_target(act_to.actor))  # fmt: skip
-                act(g, "@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, self, None, vict,
+                act("@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, self, None, vict,
                     act_target(act_to.vict))  # fmt: skip
-                act(g, "@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
+                act("@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
                     act_target(act_to.notvict))  # fmt: skip
                 return True
             if has_flag(self, AffFlag.FLYING) and not has_flag(vict, AffFlag.FLYING) and num == 0:
@@ -197,11 +197,9 @@ class Combat:
         return False
 
     def _escapes(self: Character, blocker: Character, how: str) -> None:
-        g = self.world
         from dbat.net.messages import act, act_target
 
         act(
-            g,
             f"$n proves $s great skill and escapes from $N{how}!",
             True,
             self,
@@ -210,7 +208,6 @@ class Combat:
             act_target(act_to.notvict),
         )
         act(
-            g,
             f"$n proves $s great skill and escapes from {'your attempted block' if how else 'you'}!",
             True,
             self,
@@ -219,7 +216,6 @@ class Combat:
             act_target(act_to.vict),
         )
         act(
-            g,
             f"Using your great skill you manage to escape from $N{how}!",
             True,
             self,
@@ -245,7 +241,6 @@ class Combat:
                 escape = self.skill(Skill.ESCAPE)
                 if not escape or (escape and escape < rand_number(g, minimum, 120)):
                     act(
-                        g,
                         "$n tries to leave, but can't outrun $N!",
                         True,
                         self,
@@ -254,7 +249,6 @@ class Combat:
                         act_target(act_to.notvict),
                     )
                     act(
-                        g,
                         "$n tries to leave, but can't outrun you!",
                         True,
                         self,
@@ -262,9 +256,7 @@ class Combat:
                         blocker,
                         act_target(act_to.vict),
                     )
-                    act(
-                        g, "You try to leave, but can't outrun $N!", True, self, None, blocker, act_target(act_to.actor)
-                    )
+                    act("You try to leave, but can't outrun $N!", True, self, None, blocker, act_target(act_to.actor))
                     if has_flag(self, AffFlag.FLYING) and not has_flag(blocker, AffFlag.FLYING) and self.altitude == 1:
                         blocker.send("You're now floating in the air.\r\n")
                         set_flag(blocker, AffFlag.FLYING, True)
@@ -360,7 +352,6 @@ class Combat:
             if obj_get_vnum(g, obj) in (obj_vnum(80), obj_vnum(81)):
                 if obj.target is self or obj.user is self:
                     act(
-                        g,
                         "$p @wloses its target and flies off into the distance.@n",
                         True,
                         None,
@@ -386,7 +377,6 @@ class Combat:
             bonus = {3: 0, 2: 10, 1: 20}.get(ash.cost)
             if bonus is not None and self.aff_abils.intel + bonus > roll:
                 act(
-                    g,
                     "@GYou clear the air with the shockwaves of your power!@n",
                     True,
                     self,
@@ -395,7 +385,6 @@ class Combat:
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "@C$n@G clears the air with the shockwaves of $s power!@n",
                     True,
                     self,
@@ -462,7 +451,6 @@ class Combat:
         if has_flag(self, AffFlag.KNOCKED):
             if announce:
                 act(
-                    g,
                     "@W$n@W is no longer senseless, and wakes up.@n",
                     False,
                     self,
@@ -478,21 +466,19 @@ class Combat:
             self.position = Position.SITTING
 
     def _cure_burn(self: Character, announce: bool) -> None:
-        g = self.world
         from dbat.net.messages import act, act_target
 
         if has_flag(self, AffFlag.BURNED):
             if announce:
                 self.send("Your burns are healed now.\r\n")
-                act(g, "$n@w's burns are now healed.@n", True, self, None, None, act_target(act_to.room))
+                act("$n@w's burns are now healed.@n", True, self, None, None, act_target(act_to.room))
             set_flag(self, AffFlag.BURNED, False)
 
     def _cure_poison(self: Character, announce: bool) -> None:
         """(quirk: said whether or not ch was poisoned)"""
-        g = self.world
         from dbat.net.messages import act, act_target
 
-        act(g, "@C$n@W suddenly looks a lot better!@b", False, self, None, None, act_target(act_to.notvict))
+        act("@C$n@W suddenly looks a lot better!@b", False, self, None, None, act_target(act_to.notvict))
         self.remove_affects_of(Spell.POISON)
 
     def restore_status(self: Character, announce: bool) -> None:

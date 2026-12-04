@@ -128,7 +128,7 @@ def echo_around(g: GameWorld, msg: str, ch: Character) -> None:
     who = ch.display_name()
     if who:  # empty for a mob with no short description
         msg = search_replace(msg, who, "$n")
-    act(g, msg, True, ch, None, None, act_target(act_to.room))
+    act(msg, True, ch, None, None, act_target(act_to.room))
 
 
 @dataclass(slots=True)
@@ -292,8 +292,8 @@ class RoomRunner(Runner["Room"]):
         assert r is not None
         if not r.people:  # no one is in the room
             return
-        act(self.g, text, False, r.occupants.first(), None, None, act_target(act_to.room))
-        act(self.g, text, False, r.occupants.first(), None, None, act_target(act_to.actor))
+        act(text, False, r.occupants.first(), None, None, act_target(act_to.room))
+        act(text, False, r.occupants.first(), None, None, act_target(act_to.actor))
 
     def echo_around(self, msg: str, ch: Character) -> None:
         """quirk: a room's echoaround is write_with_names(), so the name isn't made $n"""

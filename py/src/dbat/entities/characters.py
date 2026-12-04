@@ -320,8 +320,9 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     return mob
 
 
-def vnum_mobile(g: GameWorld, searchname: str, ch: Character) -> int:
+def vnum_mobile(searchname: str, ch: Character) -> int:
     """The mob prototypes whose aliases searchname names, listed to ch; how many there were."""
+    g = ch.world
     from dbat.systems.search import isname
 
     found = 0

@@ -131,6 +131,6 @@ class CmdKoteiru(KiAttack):
             return
         g, vict = self.g, self.vict
         if rand_number(g, 1, 4) == 1 and not has_flag(vict, AffFlag.FROZEN) and vict.race is not Race.DEMON:
-            act(g, "@CYour body completely freezes!@n", True, vict, None, None, act_target(act_to.actor))
-            act(g, "@c$n's@C body completely freezes!@n", True, vict, None, None, act_target(act_to.room))
+            act("@CYour body completely freezes!@n", True, vict, None, None, act_target(act_to.actor))
+            act("@c$n's@C body completely freezes!@n", True, vict, None, None, act_target(act_to.room))
             set_flag(vict, AffFlag.FROZEN, True)

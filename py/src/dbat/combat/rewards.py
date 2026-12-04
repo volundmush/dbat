@@ -436,7 +436,7 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
     bonus = 1
     if not vict.is_npc() and has_flag(vict, PrefFlag.INSTRUCT) and vict.practice_points > 10:
         vict.send("You instruct them in proper fighting techniques and strategies.\r\n")
-        act(g, "You take $N's instruction to heart and gain more experience.\r\n", False, ch, None, vict,
+        act("You take $N's instruction to heart and gain more experience.\r\n", False, ch, None, vict,
             act_target(act_to.actor))  # fmt: skip
         vict.practice_points -= 10
         bonus = 2

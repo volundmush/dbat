@@ -53,7 +53,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
             has_flag(ch, AffFlag.ZANZOKEN) and ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5)
         ):
             act(
-                g,
                 str_format("@C$N@c disappears, avoiding your {} before reappearing!@n", name),
                 True,
                 ch,
@@ -62,7 +61,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
                 act_target(act_to.actor),
             )
             act(
-                g,
                 str_format("@cYou disappear, avoiding @C$n's@c {} before reappearing!@n", name),
                 True,
                 ch,
@@ -71,7 +69,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
                 act_target(act_to.vict),
             )
             act(
-                g,
                 str_format("@C$N@c disappears, avoiding @C$n's@c {} before reappearing!@n", name),
                 True,
                 ch,
@@ -84,7 +81,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
             set_flag(vict, AffFlag.ZANZOKEN, False)
             return False
         act(
-            g,
             "@C$N@c disappears, trying to avoid your attack but your zanzoken is faster!@n",
             False,
             ch,
@@ -93,7 +89,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
             act_target(act_to.actor),
         )
         act(
-            g,
             "@cYou zanzoken to avoid the attack but @C$n's@c zanzoken is faster!@n",
             False,
             ch,
@@ -102,7 +97,6 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
             act_target(act_to.vict),
         )
         act(
-            g,
             "@C$N@c disappears, trying to avoid @C$n's@c attack but @C$n's@c zanzoken is faster!@n",
             False,
             ch,
@@ -200,8 +194,8 @@ def tech_impact_scenery(
     def show(sc: tuple[str, str]) -> None:
         if not sc[0]:
             return
-        act(g, sc[0], True, ch, None, vict, act_target(act_to.actor))
-        act(g, sc[1] or sc[0], True, ch, None, vict, act_target(act_to.room))
+        act(sc[0], True, ch, None, vict, act_target(act_to.actor))
+        act(sc[1] or sc[0], True, ch, None, vict, act_target(act_to.room))
 
     sect = room_sect(g, where)
 
@@ -233,7 +227,6 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
     ):
         part_name = part or "body"
         act(
-            g,
             str_format("@c$N's@W fireshield burns your {}!@n", part_name),
             True,
             ch,
@@ -242,7 +235,6 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
             act_target(act_to.actor),
         )
         act(
-            g,
             str_format("@C$n's@W {} is burned by your fireshield!@n", part_name),
             True,
             ch,
@@ -251,7 +243,6 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
             act_target(act_to.vict),
         )
         act(
-            g,
             str_format("@c$n's@W {} is burned by @C$N's@W fireshield!@n", part_name),
             True,
             ch,
@@ -282,7 +273,6 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
 def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> bool:
     if vict.race is Race.ANDROID and vict.has_arms() and vict.skill(Skill.ABSORB) > rand_number(g, 1, 140):
         act(
-            g,
             "@C$N@W absorbs your ki attack and all your charged ki with $S hand!@n",
             True,
             ch,
@@ -291,7 +281,6 @@ def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> 
             act_target(act_to.actor),
         )
         act(
-            g,
             "@WYou absorb @C$n's@W ki attack and all $s charged ki with your hand!@n",
             True,
             ch,
@@ -300,7 +289,6 @@ def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> 
             act_target(act_to.vict),
         )
         act(
-            g,
             "@C$N@W absorbs @c$n's@W ki attack and all $s charged ki with $S hand!@n",
             True,
             ch,
@@ -323,9 +311,9 @@ def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> 
 def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
 
     if has_flag(vict, AffFlag.FLYING):
-        act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
-        act(g, "@wYou are knocked out of the air!@n", True, ch, None, vict, act_target(act_to.vict))
-        act(g, "@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.notvict))
+        act("@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
+        act("@wYou are knocked out of the air!@n", True, ch, None, vict, act_target(act_to.vict))
+        act("@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.notvict))
         set_flag(vict, AffFlag.FLYING, False)
         vict.altitude = 0
         vict.position = Position.SITTING
@@ -341,12 +329,12 @@ def tech_handle_arms(g: GameWorld, ch: Character) -> bool:
         ch.send("Using your broken right arm has damaged it more!@n\r\n")
         ch.set_limb(Limb.RIGHT_ARM, ch.limb(Limb.RIGHT_ARM) - rand_number(g, 3, 5))
         if ch.limb(Limb.RIGHT_ARM) < 0:
-            act(g, "@RYour right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
-            act(g, "@r$n@R's right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
+            act("@RYour right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@r$n@R's right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
     elif 0 < ch.limb(Limb.LEFT_ARM) < 50 and ch.limb(Limb.RIGHT_ARM) < 0:
         ch.send("Using your broken left arm has damaged it more!@n\r\n")
         ch.set_limb(Limb.LEFT_ARM, ch.limb(Limb.LEFT_ARM) - rand_number(g, 3, 5))
         if ch.limb(Limb.LEFT_ARM) < 0:
-            act(g, "@RYour left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
-            act(g, "@r$n@R's left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
+            act("@RYour left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@r$n@R's left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
     return True

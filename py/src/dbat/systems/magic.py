@@ -248,7 +248,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
         af[0].bitvector = AffFlag.SLEEP
         if victim.position > Position.SLEEPING:
             victim.send("You feel very sleepy...  Zzzz......\r\n")
-            act(g, "$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
+            act("$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
             victim.position = Position.SLEEPING
     elif spellnum == Spell.BULL_STRENGTH:
         af[0].location = Apply.STRENGTH
@@ -280,9 +280,9 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
             victim.join_affect(a, accum_duration, False, accum_affect, False)
 
     if to_vict:
-        act(g, to_vict, False, victim, None, ch, act_target(act_to.actor))
+        act(to_vict, False, victim, None, ch, act_target(act_to.actor))
     if to_room:
-        act(g, to_room, True, victim, None, ch, act_target(act_to.room))
+        act(to_room, True, victim, None, ch, act_target(act_to.room))
 
 
 def _perform_mag_groups(g: GameWorld, level: int, ch: Character, tch: Character, spellnum: Spell) -> None:
@@ -335,9 +335,9 @@ def mag_areas(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -
         to_char = "You gesture and the earth begins to shake all around you!"
         to_room = "$n gracefully gestures and the earth begins to shake violently!"
     if to_char:
-        act(g, to_char, False, ch, None, None, act_target(act_to.actor))
+        act(to_char, False, ch, None, None, act_target(act_to.actor))
     if to_room:
-        act(g, to_room, False, ch, None, None, act_target(act_to.room))
+        act(to_room, False, ch, None, None, act_target(act_to.room))
 
     for tch in room_people(g, ch.in_room):
         # The skips: 1: the caster, 2: immortals, 3: if no pk on this mud, skips over all players, 4: pets (charmed
@@ -409,9 +409,9 @@ def mag_unaffects(g: GameWorld, level: int, ch: Character | None, victim: Charac
         return
 
     victim.remove_affects_of(spell)
-    act(g, to_vict, False, victim, None, ch, act_target(act_to.actor))
+    act(to_vict, False, victim, None, ch, act_target(act_to.actor))
     if to_room:
-        act(g, to_room, True, victim, None, ch, act_target(act_to.room))
+        act(to_room, True, victim, None, ch, act_target(act_to.room))
 
 
 def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object | None, spellnum: Spell) -> None:
@@ -450,8 +450,8 @@ def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object |
     if not to_char:
         nn(ch).send(g.config_info.play.NOEFFECT)
     else:
-        act(g, to_char, True, ch, obj, None, act_target(act_to.actor))
-        act(g, to_char, True, ch, obj, None, act_target(act_to.room))
+        act(to_char, True, ch, obj, None, act_target(act_to.actor))
+        act(to_char, True, ch, obj, None, act_target(act_to.room))
 
 
 def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
@@ -471,8 +471,8 @@ def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spel
         return
     tobj.add_unique_id()
     ch.inventory.add(tobj)
-    act(g, "$n creates $p.", False, ch, tobj, None, act_target(act_to.room))
-    act(g, "You create $p.", False, ch, tobj, None, act_target(act_to.actor))
+    act("$n creates $p.", False, ch, tobj, None, act_target(act_to.room))
+    act("You create $p.", False, ch, tobj, None, act_target(act_to.actor))
     events.load(tobj)
 
 
@@ -546,6 +546,6 @@ def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Charact
         return
 
     if to_vict:
-        act(g, to_vict, False, victim, None, ch, act_target(act_to.actor))
+        act(to_vict, False, victim, None, ch, act_target(act_to.actor))
     if to_room:
-        act(g, to_room, True, victim, None, ch, act_target(act_to.room))
+        act(to_room, True, victim, None, ch, act_target(act_to.room))

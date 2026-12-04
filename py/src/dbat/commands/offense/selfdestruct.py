@@ -63,8 +63,8 @@ class CmdSelfdestruct(Command):
         return not why
 
     def tell(self, texts: tuple[str, str]) -> None:
-        act(self.g, texts[0], True, self.ch, None, None, act_target(act_to.actor))
-        act(self.g, texts[1], True, self.ch, None, None, act_target(act_to.room))
+        act(texts[0], True, self.ch, None, None, act_target(act_to.actor))
+        act(texts[1], True, self.ch, None, None, act_target(act_to.room))
 
     def calm_down(self, why: str = "") -> None:
         self.tell(texts.CALMS)
@@ -86,7 +86,7 @@ class CmdSelfdestruct(Command):
     def explode_on(self, held: Character) -> None:
         ch = self.ch
         damage = self.blast(wide=False)
-        act_triple(self.g, texts.ON_ONE, ch, None, held)
+        act_triple(texts.ON_ONE, ch, None, held)
         Hit(ch, held, damage, DamageSort.KI).deal()
         self.spent()
         self.recovers_slowly()
@@ -105,7 +105,7 @@ class CmdSelfdestruct(Command):
         for vict in room_people(g, ch.in_room):
             if vict is ch or not ch.can_kill(vict, None, 3) or has_flag(vict, MobFlag.NOKILL):
                 continue
-            act_triple(g, texts.CAUGHT, ch, None, vict)
+            act_triple(texts.CAUGHT, ch, None, vict)
             Hit(ch, vict, damage, DamageSort.KI).deal()
         self.spent()
         self.recovers_slowly()

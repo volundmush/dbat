@@ -307,7 +307,7 @@ def _is_dragon_ball(g: GameWorld, obj: Object) -> bool:
 
 def _tell_both(g: GameWorld, ch: Character, obj: Object | None, to_char: str, to_room: str) -> None:
     """A message to ch and one to the rest of the room, about obj."""
-    act_triple(g, act_msgs(to_char, "", to_room, True), ch, obj, None)
+    act_triple(act_msgs(to_char, "", to_room, True), ch, obj, None)
 
 
 # refuel
@@ -518,7 +518,6 @@ def _collect_soil(g: GameWorld, ch: Character) -> None:
     soil = nn(read_object(g, _SOIL))
     ch.inventory.add(soil)
     act(
-        g,
         str_format("@yYou sink your shovel into the soft ground and manage to dig up a pile of {}!@n", kind),
         True,
         ch,
@@ -527,7 +526,6 @@ def _collect_soil(g: GameWorld, ch: Character) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         str_format("@w$n@y sinks $s shovel into the soft ground and manages to dig up a pile of {}!@n", kind),
         True,
         ch,
@@ -935,7 +933,6 @@ def _deploy_house(g: GameWorld, ch: Character, capsule: Object) -> None:
         obj_to_room(g, door, room)
         ch.inventory.add(read_object(g, obj_vnum(raw)))  # its key; quirk: the object numbered as its first room
         act_triple(
-            g,
             act_msgs(
                 "@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n",
                 "",
@@ -1000,7 +997,7 @@ class CmdTwohand(Command):
     names = ("twohand",)
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.grappling is not None or ch.grappled is not None:
             ch.send("You are busy grappling with someone!\r\n")
             return
@@ -1009,7 +1006,7 @@ class CmdTwohand(Command):
             return
         if has_flag(ch, PlayerFlag.THANDW):
             ch.send("You stop wielding your weapon with both hands.\r\n")
-            act(g, "$n stops wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
+            act("$n stops wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
             set_flag(ch, PlayerFlag.THANDW, False)
             return
         if ch.equipment[WearSlot.WIELD] is None:
@@ -1022,7 +1019,7 @@ class CmdTwohand(Command):
             ch.send("Kind of hard with only one arm...\r\n")
             return
         ch.send("You grab your weapon with both hands.\r\n")
-        act(g, "$n starts wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
+        act("$n starts wielding $s weapon with both hands.", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, PlayerFlag.THANDW, True)
 
 
@@ -1059,7 +1056,6 @@ def _auc_send_to_all(g: GameWorld, messg: str, buyer: bool) -> None:
         if has_flag(room_of(g, tch.in_room), RoomFlag.HBTC) or has_flag(room_of(g, tch.in_room), RoomFlag.PAST):
             continue
         act(
-            g,
             messg,
             True,
             auction_buyer(g) if buyer else auction_seller(g),
@@ -1136,7 +1132,6 @@ def _auc_stat(g: GameWorld, ch: Character, obj: Object | None) -> None:
         ch.send("You can't afford to find the stats on that, it costs 500 zenni!\r\n")
         return
     act(
-        g,
         _auction_message(AuctionState.STAT, g.curbid),
         True,
         auction_seller(g),
@@ -1322,7 +1317,7 @@ _WEAPON_GRADES: tuple[tuple[ExtraFlag, int], ...] = (
 
 def _appraisal(g: GameWorld, ch: Character, lot: Object) -> None:
     ch.send("You look at images of the object on your scouter.\r\n")
-    act(g, "@c$n@w looks at something on their scouter screen.@n", True, ch, None, None, act_target(act_to.room))
+    act("@c$n@w looks at something on their scouter screen.@n", True, ch, None, None, act_target(act_to.room))
     ch.send("@c------------------------------------------------------------------------\n")
     ch.send("@GOwner       @W: @w{}@n\n", _name_or_nobody(g, lot.aucter))
     ch.send("@GItem Name   @W: @w{}@n\n", lot.short_description)
@@ -1363,7 +1358,6 @@ def _appraise(g: GameWorld, ch: Character, lot: Object) -> None:
     if ch.skill(Skill.APPRAISE) < rand_number(g, 1, 101):
         ch.send("You look at the images for {} and fail to perceive its worth..\r\n", lot.short_description)
         act(
-            g,
             "@c$n@w looks stumped about something they viewed on their scouter screen.@n",
             True,
             ch,
@@ -1623,7 +1617,6 @@ class CmdBuild(Command):
                 if tool is not None and rand_number(g, 1, 3) == 3 and tool.value[VAL_ALL_HEALTH] > 0:
                     tool.value[VAL_ALL_HEALTH] = tool.value[VAL_ALL_HEALTH] - rand_number(g, 1, 5)
                     act(
-                        g,
                         "@RYour toolset is looking a bit more worn.@n",
                         True,
                         ch,
@@ -1657,8 +1650,8 @@ class CmdBuild(Command):
         else:
             obj_to_room(g, made, ch.in_room)
             made.timer = int(ch.skill(Skill.SURVIVAL) * 0.12)
-        act(g, str_format("You {} $p.", m.verb), False, ch, made, None, act_target(act_to.actor))
-        act(g, str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
+        act(str_format("You {} $p.", m.verb), False, ch, made, None, act_target(act_to.actor))
+        act(str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
         assemblyCheckComponents(g, m.vnum, ch, True)
         _quality(g, ch, made)
         if ch.race is Race.TRUFFLE and rand_number(g, 1, 5) >= 4 and made.cost >= 500:
@@ -1698,14 +1691,14 @@ def _sheath_fits(g: GameWorld, ch: Character, obj: Object, sheath: Object) -> bo
 def _can_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> bool:
     """Whether obj may go in cont, saying why not."""
     if has_flag(cont, ExtraFlag.FORGED):
-        act(g, "$P is forged and won't hold anything.", False, ch, None, cont, act_target(act_to.actor))
+        act("$P is forged and won't hold anything.", False, ch, None, cont, act_target(act_to.actor))
         return False
     if has_flag(cont, ExtraFlag.SHEATH) and not _sheath_fits(g, ch, obj, cont):
         return False
     container = cont.type_flag == ItemType.CONTAINER
     capacity = cont.value[VAL_CONTAINER_CAPACITY]
     if container and capacity == 0:
-        act(g, "$p won't fit in $P.", False, ch, obj, cont, act_target(act_to.actor))
+        act("$p won't fit in $P.", False, ch, obj, cont, act_target(act_to.actor))
         return False
     if _is_duel_table(g, cont):
         ch.send("You can't put cards on a duel table. You have to @Gplay@n them.\r\n")
@@ -1714,10 +1707,10 @@ def _can_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> bool:
         ch.send("You can only put cards in a case.\r\n")
         return False
     if container and capacity > 0 and cont.weight + obj.weight > capacity:
-        act(g, "$p won't fit in $P.", False, ch, obj, cont, act_target(act_to.actor))
+        act("$p won't fit in $P.", False, ch, obj, cont, act_target(act_to.actor))
         return False
     if has_flag(obj, ExtraFlag.NODROP) and cont.in_room is not None:
-        act(g, "You can't get $p out of your hand.", False, ch, obj, None, act_target(act_to.actor))
+        act("You can't get $p out of your hand.", False, ch, obj, None, act_target(act_to.actor))
         return False
     if _is_dragon_ball(g, obj):
         ch.send("You can not bag dragon balls.\r\n")
@@ -1738,10 +1731,9 @@ def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None
     obj.leave()
     cont.inventory.add(obj)
     if not has_flag(obj, ExtraFlag.ANTI_HIEROPHANT):
-        act(g, "$n puts $p in $P.", True, ch, obj, cont, act_target(act_to.room))
+        act("$n puts $p in $P.", True, ch, obj, cont, act_target(act_to.room))
     else:
         act(
-            g,
             "$n puts an @DA@wd@cv@Ce@Wnt @DD@wu@ce@Cl @mC@Ma@Wr@wd@n in $P.",
             True,
             ch,
@@ -1753,16 +1745,16 @@ def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None
     # Yes, I realize this is strange until we have auto-equip on rent. -gg
     if has_flag(obj, ExtraFlag.NODROP) and not has_flag(cont, ExtraFlag.NODROP):
         set_flag(cont, ExtraFlag.NODROP, True)
-        act(g, "You get a strange feeling as you put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
+        act("You get a strange feeling as you put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
     else:
-        act(g, "You put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
+        act("You put $p in $P.", False, ch, obj, cont, act_target(act_to.actor))
     # What's put in a portal or a vehicle goes where it leads
     if cont.type_flag in (ItemType.PORTAL, ItemType.VEHICLE):
         obj.leave()
         obj_to_room(g, obj, room_vnum(cont.value[VAL_CONTAINER_CAPACITY]))
         if cont.type_flag == ItemType.PORTAL:
-            act(g, "What? $U$p disappears from $P in a puff of smoke!", True, ch, obj, cont, act_target(act_to.room))
-            act(g, "What? $U$p disappears from $P in a puff of smoke!", False, ch, obj, cont, act_target(act_to.actor))
+            act("What? $U$p disappears from $P in a puff of smoke!", True, ch, obj, cont, act_target(act_to.room))
+            act("What? $U$p disappears from $P in a puff of smoke!", False, ch, obj, cont, act_target(act_to.actor))
 
 
 def _put_some(g: GameWorld, ch: Character, what: str, cont: Object, howmany: int) -> None:
@@ -1838,7 +1830,7 @@ class CmdPut(Command):
             ch.send("You don't see {} {} here.\r\n", AN(thecont), thecont)
             return
         if cont.type_flag not in (ItemType.CONTAINER, ItemType.PORTAL, ItemType.VEHICLE):
-            act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
+            act("$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
             return
         if has_flag(cont, ContainerFlag.CLOSED):
             ch.send("You'd better open it first!\r\n")
@@ -1879,17 +1871,16 @@ def item_check(g: GameWorld, obj: Object, ch: Character) -> None:
 
 def _can_take_obj(g: GameWorld, ch: Character, obj: Object) -> bool:
     if not has_flag(obj, WearFlag.TAKE):
-        act(g, "$p: you can't take that!", False, ch, obj, None, act_target(act_to.actor))
+        act("$p: you can't take that!", False, ch, obj, None, act_target(act_to.actor))
         return False
     if ch.carry_items >= ch.maximum_carried_items():
-        act(g, "$p: your arms are full!", False, ch, obj, None, act_target(act_to.actor))
+        act("$p: your arms are full!", False, ch, obj, None, act_target(act_to.actor))
         return False
     if ch.carried_weight() + obj.weight > ch.maximum_carry_weight():
-        act(g, "$p: you can't carry that much weight.", False, ch, obj, None, act_target(act_to.actor))
+        act("$p: you can't carry that much weight.", False, ch, obj, None, act_target(act_to.actor))
         return False
     if (obj.weight + room_get_gravity(g, ch.in_room)) + ch.carried_weight() > ch.maximum_carry_weight():
         act(
-            g,
             "$p: you can't carry that much weight because of the gravity.",
             False,
             ch,
@@ -1911,7 +1902,7 @@ def _get_check_money(g: GameWorld, ch: Character, obj: Object) -> None:
         ch.send(
             "You can only carry {} zenni at your current level, and leave the rest.\r\n", add_commas(ch.maximum_gold())
         )
-        act(g, "@w$n @wdrops some onto the ground.@n", False, ch, None, None, act_target(act_to.room))
+        act("@w$n @wdrops some onto the ground.@n", False, ch, None, None, act_target(act_to.room))
         obj.extract()
         obj_to_room(g, create_money(g, (ch.gold + value) - ch.maximum_gold()), ch.in_room)
         ch.gold = ch.maximum_gold()
@@ -1962,7 +1953,7 @@ def _perform_get_from_container(g: GameWorld, ch: Character, obj: Object, cont: 
     if mode not in (FindFlag.OBJ_INV, FindFlag.OBJ_EQUIP) and not _can_take_obj(g, ch, obj):
         return
     if ch.carry_items >= ch.maximum_carried_items():
-        act(g, "$p: you can't hold any more items.", False, ch, obj, None, act_target(act_to.actor))
+        act("$p: you can't hold any more items.", False, ch, obj, None, act_target(act_to.actor))
         return
     if _at_another_table(g, ch, cont):
         ch.send("You aren't playing at that table!\r\n")
@@ -1972,8 +1963,8 @@ def _perform_get_from_container(g: GameWorld, ch: Character, obj: Object, cont: 
     obj.leave()
     ch.inventory.add(obj)
     drawn = has_flag(cont, ExtraFlag.SHEATH)
-    act(g, "You draw $p from $P." if drawn else "You get $p from $P.", False, ch, obj, cont, act_target(act_to.actor))
-    act(g, "$n draws $p from $P." if drawn else "$n gets $p from $P.", True, ch, obj, cont, act_target(act_to.room))
+    act("You draw $p from $P." if drawn else "You get $p from $P.", False, ch, obj, cont, act_target(act_to.actor))
+    act("$n draws $p from $P." if drawn else "$n gets $p from $P.", True, ch, obj, cont, act_target(act_to.room))
     # quirk: a hot thing taken from a container may burn the last of one's health, as taking it up doesn't
     _scorch(g, ch, ch, obj, 0)
     _taken(g, ch, obj)
@@ -1985,7 +1976,7 @@ def _get_from_container(
     dotmode, arg = find_all_dots(arg)
 
     if has_flag(cont, ContainerFlag.CLOSED):
-        act(g, "$p is closed.", False, ch, cont, None, act_target(act_to.actor))
+        act("$p is closed.", False, ch, cont, None, act_target(act_to.actor))
         return
     if dotmode == find_dots.indiv:
         t = search_target(arg)
@@ -1993,7 +1984,6 @@ def _get_from_container(
         arg = t.name  # the finder takes off a "2."
         if obj is None:
             act(
-                g,
                 str_format("There doesn't seem to be {} {} in $p.", AN(arg), arg),
                 False,
                 ch,
@@ -2021,11 +2011,9 @@ def _get_from_container(
     if found:
         return
     if dotmode == find_dots.all:
-        act(g, "$p seems to be empty.", False, ch, cont, None, act_target(act_to.actor))
+        act("$p seems to be empty.", False, ch, cont, None, act_target(act_to.actor))
     else:
-        act(
-            g, str_format("You can't seem to find any {}s in $p.", arg), False, ch, cont, None, act_target(act_to.actor)
-        )
+        act(str_format("You can't seem to find any {}s in $p.", arg), False, ch, cont, None, act_target(act_to.actor))
 
 
 def _find_exdesc_keywords(word: str, descs: list[extra_descr_data]) -> str:
@@ -2090,7 +2078,7 @@ def _get_from_one(g: GameWorld, ch: Character, what: str, from_: str, amount: in
     elif cont.type_flag != ItemType.CONTAINER and not (
         cont.type_flag == ItemType.PORTAL and has_flag(cont, ContainerFlag.CLOSEABLE)
     ):
-        act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
+        act("$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
     else:
         _get_from_container(g, ch, cont, what, mode, amount)
 
@@ -2108,7 +2096,7 @@ def _get_from_all(g: GameWorld, ch: Character, what: str, from_: str, dotmode: f
             _get_from_container(g, ch, cont, what, mode, amount)
         elif dotmode == find_dots.alldot:
             found = True
-            act(g, "$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
+            act("$p is not a container.", False, ch, cont, None, act_target(act_to.actor))
 
     for thing in ch.inventory:
         from_each(thing, FindFlag.OBJ_INV)
@@ -2213,7 +2201,6 @@ def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: drop_mode
         return
     if mode == drop_mode.JUNK:
         act(
-            g,
             str_format("$n drops {} which disappears in a puff of smoke!", money_desc(amount)),
             False,
             ch,
@@ -2228,7 +2215,6 @@ def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: drop_mode
         if mode == drop_mode.DONATE:
             ch.send("You throw some zenni into the air where it disappears in a puff of smoke!\r\n")
             act(
-                g,
                 "$n throws some gold into the air where it disappears in a puff of smoke!",
                 False,
                 ch,
@@ -2237,12 +2223,12 @@ def _perform_drop_gold(g: GameWorld, ch: Character, amount: int, mode: drop_mode
                 act_target(act_to.room),
             )
             obj_to_room(g, obj, rdr)
-            act(g, "$p suddenly appears in a puff of orange smoke!", False, None, obj, None, act_target(act_to.room))
+            act("$p suddenly appears in a puff of orange smoke!", False, None, obj, None, act_target(act_to.room))
         else:
             if not events.drop(obj, ch, to_floor=True):  # (money has no triggers of its own)
                 obj.extract()
                 return
-            act(g, str_format("$n drops {}.", money_desc(amount)), True, ch, None, None, act_target(act_to.room))
+            act(str_format("$n drops {}.", money_desc(amount)), True, ch, None, None, act_target(act_to.room))
             ch.send("You drop some zenni.\r\n")
             obj_to_room(g, obj, ch.in_room)
             _log_imm_drop(g, ch, obj)
@@ -2254,14 +2240,13 @@ def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: drop_m
     here = ch.in_room
 
     def refuse(where: str) -> bool:
-        act(g, str_format("You can't {} $p {}!", sname, where), False, ch, obj, None, act_target(act_to.actor))
+        act(str_format("You can't {} $p {}!", sname, where), False, ch, obj, None, act_target(act_to.actor))
         return False
 
     if has_flag(room_of(g, here), RoomFlag.SPACE):
         return refuse("in space")
     if _in_garden(g, here):
         act(
-            g,
             str_format("You can't {} $p in here. Read help garden.", sname),
             False,
             ch,
@@ -2271,7 +2256,7 @@ def _can_drop_dragon_ball(g: GameWorld, ch: Character, obj: Object, mode: drop_m
         )
         return False
     if mode == drop_mode.DROP and has_flag(obj, ExtraFlag.NORENT):
-        act(g, "You drop $p but it gets lost on the ground!", False, ch, obj, None, act_target(act_to.actor))
+        act("You drop $p but it gets lost on the ground!", False, ch, obj, None, act_target(act_to.actor))
         obj.leave()
         obj.extract()
         return False
@@ -2289,7 +2274,7 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: drop_mode, sna
         return
 
     def refuse(why: str) -> None:
-        act(g, why, False, ch, obj, None, act_target(act_to.actor))
+        act(why, False, ch, obj, None, act_target(act_to.actor))
 
     if obj_get_vnum(g, obj) in (obj_vnum(17), obj_vnum(17998)):
         refuse(str_format("You can't {} $p, it is grafted into your soul :P", sname))
@@ -2303,25 +2288,25 @@ def _perform_drop(g: GameWorld, ch: Character, obj: Object, mode: drop_mode, sna
         refuse(str_format("You can't {} $p!", sname))
         return
 
-    act(g, str_format("You {} $p.", sname), False, ch, obj, None, act_target(act_to.actor))
-    act(g, str_format("$n {}s $p.", sname), True, ch, obj, None, act_target(act_to.room))
+    act(str_format("You {} $p.", sname), False, ch, obj, None, act_target(act_to.actor))
+    act(str_format("$n {}s $p.", sname), True, ch, obj, None, act_target(act_to.room))
     obj.leave()
 
     if mode == drop_mode.DONATE:
         obj_to_room(g, obj, rdr)
-        act(g, "$p suddenly appears in a puff a smoke!", False, None, obj, None, act_target(act_to.room))
+        act("$p suddenly appears in a puff a smoke!", False, None, obj, None, act_target(act_to.room))
         return
     if mode == drop_mode.JUNK:
         obj.extract()
         return
     if room_get_geffect(g, ch.in_room) == 6:
         if not has_flag(obj, ExtraFlag.UNBREAKABLE):
-            act(g, "$p melts in the lava!", False, ch, obj, None, act_target(act_to.actor))
-            act(g, "$p melts in the lava!", False, ch, obj, None, act_target(act_to.room))
+            act("$p melts in the lava!", False, ch, obj, None, act_target(act_to.actor))
+            act("$p melts in the lava!", False, ch, obj, None, act_target(act_to.room))
             obj.extract()
             return
-        act(g, "$p plops down on some cooled lava!", False, ch, obj, None, act_target(act_to.actor))
-        act(g, "$p plops down on some cooled lava!", False, ch, obj, None, act_target(act_to.room))
+        act("$p plops down on some cooled lava!", False, ch, obj, None, act_target(act_to.actor))
+        act("$p plops down on some cooled lava!", False, ch, obj, None, act_target(act_to.room))
     obj_to_room(g, obj, ch.in_room)
     _log_imm_drop(g, ch, obj)
 
@@ -2511,11 +2496,10 @@ def _log_imm_give(g: GameWorld, ch: Character, vict: Character, what: str) -> No
 
 def _cant_take(g: GameWorld, ch: Character, vict: Character, obj: Object, why: str) -> None:
     """vict can't take obj, ch is told why; a mob that tried drops it."""
-    act(g, why, False, ch, None, vict, act_target(act_to.actor))
+    act(why, False, ch, None, vict, act_target(act_to.actor))
     if not ch.is_npc():
         return
     act_triple(
-        g,
         act_msgs(
             "",
             "$n@n drops $p because you can't carry anymore.",
@@ -2535,13 +2519,13 @@ def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> 
         return
 
     if has_flag(obj, ExtraFlag.NODROP):
-        act(g, "You can't let go of $p!!  Yeech!", False, ch, obj, None, act_target(act_to.actor))
+        act("You can't let go of $p!!  Yeech!", False, ch, obj, None, act_target(act_to.actor))
         return
     if vict.carry_items >= vict.maximum_carried_items():
         _cant_take(g, ch, vict, obj, "$N seems to have $S hands full.")
         return
     if vict.is_npc() and has_flag(obj, ExtraFlag.FORGED):
-        act(g, "$n tries to hand $p to $N.", True, ch, obj, vict, act_target(act_to.notvict))
+        act("$n tries to hand $p to $N.", True, ch, obj, vict, act_target(act_to.notvict))
         CmdSay.run(vict, "I don't want that piece of junk.")
         return
     if obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
@@ -2552,7 +2536,6 @@ def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> 
         return
     if not vict.is_npc() and not ch.is_npc() and has_flag(vict, PrefFlag.NOGIVE):
         act_triple(
-            g,
             act_msgs(
                 "$N refuses to accept $p at this time.",
                 "$n tries to give you $p, but you are refusing to be handed things.",
@@ -2565,7 +2548,7 @@ def _perform_give(g: GameWorld, ch: Character, vict: Character, obj: Object) -> 
         return
     obj.leave()
     vict.inventory.add(obj)
-    act_triple(g, act_msgs("You give $p to $N.", "$n gives you $p.", "$n gives $p to $N.", True), ch, obj, vict)
+    act_triple(act_msgs("You give $p to $N.", "$n gives you $p.", "$n gives $p to $N.", True), ch, obj, vict)
     # quirk: the one burned isn't the one hurt, who is the giver
     _scorch(g, vict, ch, obj, 1)
 
@@ -2606,8 +2589,8 @@ def _perform_give_gold(g: GameWorld, ch: Character, vict: Character, amount: int
         ch.send("They can't carry that much zenni.\r\n")
         return
     ch.send(g.config_info.play.OK)
-    act(g, str_format("$n gives you {:d} zenni.", amount), False, ch, None, vict, act_target(act_to.vict))
-    act(g, str_format("$n gives {} to $N.", money_desc(amount)), True, ch, None, vict, act_target(act_to.notvict))
+    act(str_format("$n gives you {:d} zenni.", amount), False, ch, None, vict, act_target(act_to.vict))
+    act(str_format("$n gives {} to $N.", money_desc(amount)), True, ch, None, vict, act_target(act_to.notvict))
     if pays:
         ch.gold = ch.gold - amount
     vict.gold = vict.gold + amount
@@ -2739,7 +2722,7 @@ def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, sipping: bool) -
     if not water and not room_sunken(g, ch.in_room):
         ch.send("Drink from what?\r\n")
         return
-    act(g, "$n takes a refreshing drink from the surrounding water.", True, ch, None, None, act_target(act_to.room))
+    act("$n takes a refreshing drink from the surrounding water.", True, ch, None, None, act_target(act_to.room))
     ch.send("You take a refreshing drink from the surrounding water.\r\n")
     gain_condition(g, ch, Condition.THIRST, 1)
     if (
@@ -2757,7 +2740,6 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
     if temp.type_flag not in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
         if obj_get_vnum(g, temp) == obj_vnum(86) and not on_ground:  # a ki potion
             act_triple(
-                g,
                 act_msgs(
                     "@wYou uncork the $p and tip it to your lips. Drinking it down you feel a warmth flow through your body and your ki returns to full strength .@n",
                     "",
@@ -2789,7 +2771,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
     if ch.condition(Condition.DRUNK) > 10 and ch.condition(Condition.THIRST) > 0:
         # The pig is drunk
         ch.send("You can't seem to get close enough to your mouth.\r\n")
-        act(g, "$n tries to drink but misses $s mouth!", True, ch, None, None, act_target(act_to.room))
+        act("$n tries to drink but misses $s mouth!", True, ch, None, None, act_target(act_to.room))
         return False
     if temp.value[VAL_DRINKCON_HOWFULL] <= 0 and temp.value[VAL_DRINKCON_CAPACITY] >= 1:
         ch.send("It's empty.\r\n")
@@ -2843,7 +2825,6 @@ class DrinkBase(Command):
 
         if not self.sipping:
             act(
-                g,
                 str_format("$n drinks {} from $p.", Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID])),
                 True,
                 ch,
@@ -2853,10 +2834,10 @@ class DrinkBase(Command):
             )
             ch.send("You drink the {}.\r\n", Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID]))
             if temp.action_description:
-                act(g, temp.action_description, True, ch, temp, None, act_target(act_to.actor))
+                act(temp.action_description, True, ch, temp, None, act_target(act_to.actor))
             amount = 4
         else:
-            act(g, "$n sips from $p.", True, ch, temp, None, act_target(act_to.room))
+            act("$n sips from $p.", True, ch, temp, None, act_target(act_to.room))
             ch.send("It tastes like {}.\r\n", Liquid.label_of(temp.value[VAL_DRINKCON_LIQUID]))
             if temp.value[VAL_DRINKCON_POISON]:
                 ch.send("It has a sickening taste! Better not eat it...")
@@ -2892,7 +2873,7 @@ class DrinkBase(Command):
 
         if temp.value[VAL_DRINKCON_POISON] and not ch.has_mutation(Mutation.POISONOUS):
             ch.send("Oops, it tasted rather strange!\r\n")
-            act(g, "$n chokes and utters some strange sounds.", True, ch, None, None, act_target(act_to.room))
+            act("$n chokes and utters some strange sounds.", True, ch, None, None, act_target(act_to.room))
             _poison(g, ch, amount * 3)
         # What's eternal doesn't empty, nor is it unpoisoned
         if temp.value[VAL_DRINKCON_CAPACITY] > 0:
@@ -3039,10 +3020,10 @@ class EatBase(Command):
             _full(g, ch)
             return
         if not self.tasting:
-            act(g, "You eat some of $p.", False, ch, food, None, act_target(act_to.actor))
+            act("You eat some of $p.", False, ch, food, None, act_target(act_to.actor))
             if food.action_description:
-                act(g, food.action_description, False, ch, food, None, act_target(act_to.actor))
-            act(g, "$n eats some of $p.", True, ch, food, None, act_target(act_to.room))
+                act(food.action_description, False, ch, food, None, act_target(act_to.actor))
+            act("$n eats some of $p.", True, ch, food, None, act_target(act_to.room))
         else:
             _tell_both(g, ch, food, "You nibble a little bit of $p.", "$n tastes a little bit of $p.")
             if food.value[VAL_FOOD_POISON]:
@@ -3071,7 +3052,7 @@ class EatBase(Command):
 
         if food.value[VAL_FOOD_POISON] and not has_flag(ch, AdminFlag.NOPOISON):
             ch.send("Oops, that tasted rather strange!\r\n")
-            act(g, "$n coughs and utters some strange sounds.", False, ch, None, None, act_target(act_to.room))
+            act("$n coughs and utters some strange sounds.", False, ch, None, None, act_target(act_to.room))
             _poison(g, ch, amount * 2)
         food.value[VAL_FOOD_FOODVAL] = food.value[VAL_FOOD_FOODVAL] - amount
         if food.value[VAL_FOOD_FOODVAL] <= 0:
@@ -3101,8 +3082,8 @@ def _pour_out(g: GameWorld, ch: Character, from_obj: Object) -> None:
     if from_obj.value[VAL_DRINKCON_CAPACITY] <= 0:
         ch.send("You can't possibly pour that container out!\r\n")
         return
-    act(g, "$n empties $p.", True, ch, from_obj, None, act_target(act_to.room))
-    act(g, "You empty $p.", False, ch, from_obj, None, act_target(act_to.actor))
+    act("$n empties $p.", True, ch, from_obj, None, act_target(act_to.room))
+    act("You empty $p.", False, ch, from_obj, None, act_target(act_to.actor))
     weight_change_object(g, from_obj, -from_obj.value[VAL_DRINKCON_HOWFULL])  # Empty
     _emptied(g, from_obj)
 
@@ -3132,10 +3113,10 @@ def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Objec
         ch.send("You can't find it!\r\n")
         return None
     if to_obj.type_flag != ItemType.DRINK_CONTAINER:
-        act(g, "You can't fill $p!", False, ch, to_obj, None, act_target(act_to.actor))
+        act("You can't fill $p!", False, ch, to_obj, None, act_target(act_to.actor))
         return None
     if not arg2:
-        act(g, "What do you want to fill $p from?", False, ch, to_obj, None, act_target(act_to.actor))
+        act("What do you want to fill $p from?", False, ch, to_obj, None, act_target(act_to.actor))
         return None
     t = search_target(arg2)
     from_obj = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
@@ -3145,10 +3126,10 @@ def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Objec
         return None
     # quirk: a broken thing that isn't a fountain can be filled from
     if from_obj.type_flag != ItemType.FOUNTAIN and not has_flag(from_obj, ExtraFlag.BROKEN):
-        act(g, "You can't fill something from $p.", False, ch, from_obj, None, act_target(act_to.actor))
+        act("You can't fill something from $p.", False, ch, from_obj, None, act_target(act_to.actor))
         return None
     if from_obj.type_flag == ItemType.FOUNTAIN and has_flag(from_obj, ExtraFlag.BROKEN):
-        act(g, "You can't fill something from a broken fountain.", False, ch, from_obj, None, act_target(act_to.actor))
+        act("You can't fill something from a broken fountain.", False, ch, from_obj, None, act_target(act_to.actor))
         return None
     return to_obj, from_obj
 
@@ -3178,7 +3159,7 @@ class PourBase(Command):
             to_obj, from_obj = filling
         from_obj = nn(from_obj)
         if from_obj.value[VAL_DRINKCON_HOWFULL] == 0:
-            act(g, "The $p is empty.", False, ch, from_obj, None, act_target(act_to.actor))
+            act("The $p is empty.", False, ch, from_obj, None, act_target(act_to.actor))
             return
         if not self.filling:
             if not arg2:
@@ -3215,8 +3196,8 @@ class PourBase(Command):
         if not self.filling:  # quirk: with no newline
             ch.send("You pour the {} into the {}.", Liquid.label_of(from_obj.value[VAL_DRINKCON_LIQUID]), arg2)
         if self.filling:
-            act(g, "You gently fill $p from $P.", False, ch, to_obj, from_obj, act_target(act_to.actor))
-            act(g, "$n gently fills $p from $P.", True, ch, to_obj, from_obj, act_target(act_to.room))
+            act("You gently fill $p from $P.", False, ch, to_obj, from_obj, act_target(act_to.actor))
+            act("$n gently fills $p from $P.", True, ch, to_obj, from_obj, act_target(act_to.room))
 
         # New alias, and the same liquid
         if to_obj.value[VAL_DRINKCON_HOWFULL] == 0:
@@ -3332,8 +3313,8 @@ _ALREADY_WEARING = (
 
 
 def _wear_message(g: GameWorld, ch: Character, obj: Object, where: WearSlot) -> None:
-    act(g, _WEAR_MESSAGES[where.id][0], True, ch, obj, None, act_target(act_to.room))
-    act(g, _WEAR_MESSAGES[where.id][1], False, ch, obj, None, act_target(act_to.actor))
+    act(_WEAR_MESSAGES[where.id][0], True, ch, obj, None, act_target(act_to.room))
+    act(_WEAR_MESSAGES[where.id][1], False, ch, obj, None, act_target(act_to.actor))
 
 
 def _two_handed(ch: Character, obj: Object) -> bool:
@@ -3386,12 +3367,12 @@ def _wear_all(g: GameWorld, ch: Character) -> None:
         if where is None:
             continue
         if ch.total_level() < thing.level:
-            act(g, "$p: you are not experienced enough to use that.", False, ch, thing, None, act_target(act_to.actor))
+            act("$p: you are not experienced enough to use that.", False, ch, thing, None, act_target(act_to.actor))
             ch.send("You need to be at least {:d} level to use it.\r\n", thing.level)
         elif has_flag(thing, ExtraFlag.BROKEN):
-            act(g, "$p: it seems to be broken.", False, ch, thing, None, act_target(act_to.actor))
+            act("$p: it seems to be broken.", False, ch, thing, None, act_target(act_to.actor))
         elif has_flag(thing, ExtraFlag.FORGED):
-            act(g, "$p: it seems to be fake...", False, ch, thing, None, act_target(act_to.actor))
+            act("$p: it seems to be fake...", False, ch, thing, None, act_target(act_to.actor))
         else:
             items_worn += 1
             _wear_warned(g, ch, thing, where)
@@ -3417,14 +3398,14 @@ def _wear_all_of(g: GameWorld, ch: Character, what: str) -> None:
         if where is not None:
             _wear_warned(g, ch, match, where)
         else:
-            act(g, "You can't wear $p.", False, ch, match, None, act_target(act_to.actor))
+            act("You can't wear $p.", False, ch, match, None, act_target(act_to.actor))
 
 
 def perform_wear(g: GameWorld, ch: Character, obj: Object, where: WearSlot) -> None:
     """ch wears obj at where (or the second place of a pair, if the first is taken), if it fits."""
     # first, make sure that the wear position is valid.
     if not has_flag(obj, _WEAR_BITVECTORS[where.id]):
-        act(g, "You can't wear $p there.", False, ch, obj, None, act_target(act_to.actor))
+        act("You can't wear $p there.", False, ch, obj, None, act_target(act_to.actor))
         return
     # do they even have that wear slot by race?
     if not ch.has_body_part(where):
@@ -3494,7 +3475,7 @@ class CmdWear(Command):
         if where is not None:
             _wear_warned(g, ch, obj, where)
         elif not arg2:
-            act(g, "You can't wear $p.", False, ch, obj, None, act_target(act_to.actor))
+            act("You can't wear $p.", False, ch, obj, None, act_target(act_to.actor))
 
 
 class CmdWield(Command):
@@ -3601,10 +3582,10 @@ def perform_remove(g: GameWorld, ch: Character, pos: WearSlot) -> None:
         mud_log("SYSERR: perform_remove: bad pos {:d} passed.", pos.id)
         return
     if has_flag(obj, ExtraFlag.NODROP) and ch.admlevel < AdminLevel.IMMORTAL:
-        act(g, "You can't remove $p, it must be CURSED!", False, ch, obj, None, act_target(act_to.actor))
+        act("You can't remove $p, it must be CURSED!", False, ch, obj, None, act_target(act_to.actor))
         return
     if ch.carry_items >= ch.maximum_carried_items():
-        act(g, "$p: your arms are full!", False, ch, obj, None, act_target(act_to.actor))
+        act("$p: your arms are full!", False, ch, obj, None, act_target(act_to.actor))
         return
     if not events.remove(obj, ch):
         return
@@ -3614,7 +3595,6 @@ def perform_remove(g: GameWorld, ch: Character, pos: WearSlot) -> None:
     _tell_both(g, ch, obj, "You stop using $p.", "$n stops using $p.")
     if previous > ch.current_power_level():
         act(
-            g,
             str_format(
                 "@RYour powerlevel has dropped from removing $p@R! @D[@r-{}@D]\r\n",
                 add_commas(previous - ch.current_power_level()),

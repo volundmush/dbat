@@ -147,7 +147,7 @@ def spell_create_water(
                 obj.value[VAL_DRINKCON_HOWFULL] = obj.value[VAL_DRINKCON_HOWFULL] + water
                 name_to_drinkcon(g, obj, Liquid.WATER)
                 weight_change_object(g, obj, water)
-                act(g, "$p is filled.", False, ch, obj, None, act_target(act_to.actor))
+                act("$p is filled.", False, ch, obj, None, act_target(act_to.actor))
 
 
 def _arrive(g: GameWorld, victim: Character) -> None:
@@ -162,10 +162,10 @@ def spell_recall(
 ) -> None:
     if victim is None or victim.is_npc():
         return
-    act(g, "$n disappears.", True, victim, None, None, act_target(act_to.room))
+    act("$n disappears.", True, victim, None, None, act_target(act_to.room))
     victim.leave()
     char_to_room(g, victim, g.r_mortal_start_room)
-    act(g, "$n appears in the middle of the room.", True, victim, None, None, act_target(act_to.room))
+    act("$n appears in the middle of the room.", True, victim, None, None, act_target(act_to.room))
     _arrive(g, victim)
 
 
@@ -180,10 +180,10 @@ def spell_teleport(
         # numbers or-ed as bits, 9 | 1 | 10 is 11, so teleport may land in a death trap
         if not has_flag(room_of(g, to_room), RoomFlag.HOUSE):
             break
-    act(g, "$n slowly fades out of existence and is gone.", False, victim, None, None, act_target(act_to.room))
+    act("$n slowly fades out of existence and is gone.", False, victim, None, None, act_target(act_to.room))
     victim.leave()
     char_to_room(g, victim, to_room)
-    act(g, "$n slowly fades into existence.", False, victim, None, None, act_target(act_to.room))
+    act("$n slowly fades into existence.", False, victim, None, None, act_target(act_to.room))
     _arrive(g, victim)
 
 
@@ -201,7 +201,7 @@ def spell_summon(
 
     if not g.config_info.play.pk_allowed:
         if has_flag(victim, MobFlag.AGGRESSIVE):
-            act(g, "As the words escape your lips and $N travels\r\n"
+            act("As the words escape your lips and $N travels\r\n"
                 "through time and space towards you, you realize that $E is\r\n"
                 "aggressive and might harm you, so you wisely send $M back.",
                 False, ch, None, victim, act_target(act_to.actor))  # fmt: skip
@@ -238,11 +238,11 @@ def spell_summon(
         ch.send(SUMMON_FAIL)
         return
 
-    act(g, "$n disappears suddenly.", True, victim, None, None, act_target(act_to.room))
+    act("$n disappears suddenly.", True, victim, None, None, act_target(act_to.room))
     victim.leave()
     char_to_room(g, victim, ch.in_room)
-    act(g, "$n arrives suddenly.", True, victim, None, None, act_target(act_to.room))
-    act(g, "$n has summoned you!", False, ch, None, victim, act_target(act_to.vict))
+    act("$n arrives suddenly.", True, victim, None, None, act_target(act_to.room))
+    act("$n has summoned you!", False, ch, None, victim, act_target(act_to.vict))
     _arrive(g, victim)
 
 
@@ -328,7 +328,7 @@ def spell_charm(
         af.bitvector = AffFlag.CHARM
         victim.add_affect(af)
 
-        act(g, "Isn't $n just such a nice fellow?", False, ch, None, victim, act_target(act_to.vict))
+        act("Isn't $n just such a nice fellow?", False, ch, None, victim, act_target(act_to.vict))
         if victim.is_npc():
             set_flag(victim, MobFlag.SPEC, False)
 
@@ -408,12 +408,12 @@ def spell_enchant_weapon(
 
     if ch.is_good():
         set_flag(obj, ExtraFlag.ANTI_EVIL, True)
-        act(g, "$p glows blue.", False, ch, obj, None, act_target(act_to.actor))
+        act("$p glows blue.", False, ch, obj, None, act_target(act_to.actor))
     elif ch.is_evil():
         set_flag(obj, ExtraFlag.ANTI_GOOD, True)
-        act(g, "$p glows red.", False, ch, obj, None, act_target(act_to.actor))
+        act("$p glows red.", False, ch, obj, None, act_target(act_to.actor))
     else:
-        act(g, "$p glows yellow.", False, ch, obj, None, act_target(act_to.actor))
+        act("$p glows yellow.", False, ch, obj, None, act_target(act_to.actor))
 
 
 def spell_detect_poison(
@@ -426,16 +426,16 @@ def spell_detect_poison(
             else:
                 ch.send("You feel healthy.\r\n")
         elif has_flag(victim, AffFlag.POISON):
-            act(g, "You sense that $E is poisoned.", False, ch, None, victim, act_target(act_to.actor))
+            act("You sense that $E is poisoned.", False, ch, None, victim, act_target(act_to.actor))
         else:
-            act(g, "You sense that $E is healthy.", False, ch, None, victim, act_target(act_to.actor))
+            act("You sense that $E is healthy.", False, ch, None, victim, act_target(act_to.actor))
 
     if obj is not None:
         if obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN, ItemType.FOOD):
             if obj.value[VAL_FOOD_POISON]:
-                act(g, "You sense that $p has been contaminated.", False, ch, obj, None, act_target(act_to.actor))
+                act("You sense that $p has been contaminated.", False, ch, obj, None, act_target(act_to.actor))
             else:
-                act(g, "You sense that $p is safe for consumption.", False, ch, obj, None,
+                act("You sense that $p is safe for consumption.", False, ch, obj, None,
                     act_target(act_to.actor))  # fmt: skip
         else:
             ch.send("You sense that it should not be consumed.\r\n")
@@ -467,8 +467,8 @@ def spell_portal(
     portal.timer = level // 10
     portal.add_unique_id()
     obj_to_room(g, portal, ch.in_room)
-    act(g, "$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
-    act(g, "You open a portal out of thin air.", True, ch, None, None, act_target(act_to.actor))
+    act("$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
+    act("You open a portal out of thin air.", True, ch, None, None, act_target(act_to.actor))
     # create the portal at the other end
     tportal = nn(read_object(g, portal_object))
     tportal.value[VAL_PORTAL_DEST] = raw_or_none(ch.in_room)
@@ -477,5 +477,5 @@ def spell_portal(
     tportal.timer = level // 10
     portal.add_unique_id()  # quirk: the first portal again, so the second has no unique id
     obj_to_room(g, tportal, victim.in_room)
-    act(g, "A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
-    act(g, "A shimmering portal opens here for you.", True, victim, None, None, act_target(act_to.actor))
+    act("A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
+    act("A shimmering portal opens here for you.", True, victim, None, None, act_target(act_to.actor))

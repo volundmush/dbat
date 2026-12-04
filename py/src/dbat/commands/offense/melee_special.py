@@ -176,8 +176,8 @@ class CmdSlam(Strike):
 
     def show(self, scenery: tuple[str, str]) -> None:
         to_char, to_room = scenery
-        act(self.g, to_char, True, self.ch, None, self.vict, act_target(act_to.actor))
-        act(self.g, to_room or to_char, True, self.ch, None, self.vict, act_target(act_to.room))
+        act(to_char, True, self.ch, None, self.vict, act_target(act_to.actor))
+        act(to_room or to_char, True, self.ch, None, self.vict, act_target(act_to.room))
 
 
 class CmdTailwhip(Strike):

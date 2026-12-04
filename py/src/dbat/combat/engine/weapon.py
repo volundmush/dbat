@@ -541,6 +541,6 @@ def _strain_broken_arm(ch: Character) -> None:
             ch.send(strained)
             ch.set_limb(arm, ch.limb(arm) - rand_number(g, 3, 5))
             if ch.limb(arm) < 0:
-                act(g, to_char, True, ch, None, None, act_target(act_to.actor))
-                act(g, to_room, True, ch, None, None, act_target(act_to.room))
+                act(to_char, True, ch, None, None, act_target(act_to.actor))
+                act(to_room, True, ch, None, None, act_target(act_to.room))
             return

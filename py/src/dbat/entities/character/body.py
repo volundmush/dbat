@@ -165,7 +165,6 @@ class Body:
                 return False
             if has_flag(self, AffFlag.ENSNARED):
                 act(
-                    g,
                     "You manage to break the silk ensnaring your arms!",
                     True,
                     self,
@@ -174,7 +173,6 @@ class Body:
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "$n manages to break the silk ensnaring $s arms!",
                     True,
                     self,

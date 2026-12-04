@@ -42,9 +42,9 @@ def ruby_flares(ch: Character) -> bool:
     ruby = next((o for o in ch.inventory if obj_get_vnum(g, o) == RUBY and has_flag(o, ExtraFlag.HOT)), None)
     if ruby is None:
         return False
-    act(g, "@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", True, ch, ruby, None,
+    act("@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", True, ch, ruby, None,
         act_target(act_to.actor))  # fmt: skip
-    act(g, "@R$n's@R $p@R flares up and disappears!@n", True, ch, ruby, None, act_target(act_to.room))
+    act("@R$n's@R $p@R flares up and disappears!@n", True, ch, ruby, None, act_target(act_to.room))
     ruby.extract()
     return True
 
@@ -65,8 +65,8 @@ def shock_mind(vict: Character) -> None:
     """The victim's mind may be shocked."""
     g = vict.world
     if not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
-        act(g, "@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
-        act(g, "@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
+        act("@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
+        act("@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
         set_flag(vict, AffFlag.SHOCKED, True)
 
 

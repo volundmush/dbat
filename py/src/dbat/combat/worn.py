@@ -64,9 +64,8 @@ def _loss(vict: Character, worn: Object) -> int:
 
 
 def _tell(vict: Character, worn: Object, does: str) -> None:
-    g = vict.world
-    act(g, f"@WYour $p@W {does}!@n", False, None, worn, vict, act_target(act_to.vict))
-    act(g, f"@C$N's@W $p@W {does}!@n", False, None, worn, vict, act_target(act_to.notvict))
+    act(f"@WYour $p@W {does}!@n", False, None, worn, vict, act_target(act_to.vict))
+    act(f"@C$N's@W $p@W {does}!@n", False, None, worn, vict, act_target(act_to.notvict))
 
 
 def _tell_blessing(vict: Character) -> None:
@@ -78,4 +77,4 @@ def _tell_blessing(vict: Character) -> None:
         told = "@c...but @C$N's@c body glows red for a moment and the damage grow three times worse!@n"
     else:
         return
-    act(vict.world, told, True, None, None, vict, act_target(act_to.notvict))
+    act(told, True, None, None, vict, act_target(act_to.notvict))

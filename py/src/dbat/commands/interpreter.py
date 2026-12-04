@@ -72,8 +72,8 @@ def _command_pass(g: GameWorld, cmd: str, ch: Character) -> bool:
         and ch.aff_abils.intel < rand_number(g, 1, 60)
         and not _allowed_while_restrained(cmd, False)
     ):
-        act(g, "@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.notvict))
+        act("@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
+        act("@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.notvict))
         return False
     return True
 

@@ -477,9 +477,9 @@ class Cutter(KiAttack):
         else:
             return
         others = act_to.vict if text.told_to_vict else act_to.notvict
-        act(self.g, msgs.to_char, True, self.ch, None, vict, act_target(act_to.actor))
-        act(self.g, msgs.to_vict, True, self.ch, None, vict, act_target(act_to.vict))
-        act(self.g, msgs.to_room, True, self.ch, None, vict, act_target(others))
+        act(msgs.to_char, True, self.ch, None, vict, act_target(act_to.actor))
+        act(msgs.to_vict, True, self.ch, None, vict, act_target(act_to.vict))
+        act(msgs.to_room, True, self.ch, None, vict, act_target(others))
         vict.set_limb(limb, 0)
         leave_part(vict, Severed.of(limb))
 

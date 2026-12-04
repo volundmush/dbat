@@ -25,8 +25,8 @@ _HARDNESS: Final = {
 
 
 def _tell(ch: Character, obj: Object, text: str) -> None:
-    act(ch.world, text, True, ch, obj, None, act_target(act_to.actor))
-    act(ch.world, text, True, ch, obj, None, act_target(act_to.room))
+    act(text, True, ch, obj, None, act_target(act_to.actor))
+    act(text, True, ch, obj, None, act_target(act_to.room))
 
 
 def hardness(hit: Hit) -> None:
@@ -72,7 +72,7 @@ def glacier_wall(hit: Hit) -> None:
             if hit.sort.bodily
             else "$p@w melts some.@n"
         )
-        act(hit.world, told, True, None, other, None, act_target(act_to.room))
+        act(told, True, None, other, None, act_target(act_to.room))
 
 
 def cracks(hit: Hit) -> None:

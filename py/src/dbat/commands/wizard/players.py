@@ -196,11 +196,9 @@ def _perform_immort_invis(g: GameWorld, ch: Character, level: int) -> None:
         if tch is ch:
             continue
         if ch.invis_level <= tch.admlevel < level:
-            act(g, "You blink and suddenly realize that $n is gone.", False, ch, None, tch, act_target(act_to.vict))
+            act("You blink and suddenly realize that $n is gone.", False, ch, None, tch, act_target(act_to.vict))
         if tch.admlevel < ch.invis_level and tch.admlevel >= level:
-            act(
-                g, "You suddenly realize that $n is standing beside you.", False, ch, None, tch, act_target(act_to.vict)
-            )
+            act("You suddenly realize that $n is standing beside you.", False, ch, None, tch, act_target(act_to.vict))
     ch.invis_level = level
     ch.send("Your invisibility level is {:d}.\r\n", level)
 
@@ -443,7 +441,7 @@ class CmdAdvance(Command):
         if newlevel < victim.total_level():
             ch.send("You cannot demote a player.\r\n")
         else:
-            act(g, "$n makes some strange gestures.\r\n"
+            act("$n makes some strange gestures.\r\n"
                 "A strange feeling comes upon you, like a giant hand, light comes down\r\n"
                 "from above, grabbing your body, which begins to pulse with colored\r\n"
                 "lights from inside.\r\n\r\n"
@@ -676,7 +674,7 @@ class CmdFreeze(WizUtil):
         vict.freeze_level = ch.admlevel
         vict.send("A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n")
         ch.send("Frozen.\r\n")
-        act(g, "A sudden cold wind conjured from nowhere freezes $n!", False, vict, None, None, act_target(act_to.room))
+        act("A sudden cold wind conjured from nowhere freezes $n!", False, vict, None, None, act_target(act_to.room))
         mudlog(
             g,
             LogLevel.BRIEF,
@@ -718,7 +716,7 @@ class CmdThaw(WizUtil):
         set_flag(vict, PlayerFlag.FROZEN, False)
         vict.send("A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
         ch.send("Thawed.\r\n")
-        act(g, "A sudden fireball conjured from nowhere thaws $n!", False, vict, None, None, act_target(act_to.room))
+        act("A sudden fireball conjured from nowhere thaws $n!", False, vict, None, None, act_target(act_to.room))
         return True
 
 
@@ -1365,7 +1363,6 @@ class CmdChown(Command):
         # quirk: if something came off but can't be found, the gestures are made with nothing
 
         act(
-            g,
             "@n$n makes a magical gesture and $p@n flies from $N to $m.",
             False,
             ch,
@@ -1374,7 +1371,6 @@ class CmdChown(Command):
             act_target(act_to.notvict),
         )
         act(
-            g,
             "@n$n makes a magical gesture and $p@n flies away from you to $m.",
             False,
             ch,
@@ -1383,7 +1379,6 @@ class CmdChown(Command):
             act_target(act_to.vict),
         )
         act(
-            g,
             "@nYou make a magical gesture and $p@n flies away from $N to you.",
             False,
             ch,

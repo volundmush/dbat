@@ -384,7 +384,7 @@ def _reconnected(g: GameWorld, d: descriptor_data) -> None:
     write_to_output(g, d, "Reconnecting.\r\n")
     _pay_player_count_rewards(g, _update_player_count(g))
     ch.time.logon = game_now(g)
-    act(g, "$n has reconnected.", True, ch, None, None, act_target(act_to.room))
+    act("$n has reconnected.", True, ch, None, None, act_target(act_to.room))
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.MORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
            ch.display_name(), d.host)  # fmt: skip
     ch.rp = d.acct.rpp
@@ -394,7 +394,7 @@ def _reconnected(g: GameWorld, d: descriptor_data) -> None:
 def _usurped(g: GameWorld, d: descriptor_data) -> None:
     ch = nn(d.character)
     write_to_output(g, d, "You take over your own body, already in use!\r\n")
-    act(g, "$n suddenly keels over in pain, surrounded by a white aura...\r\n$n's body has been taken over by a new spirit!",
+    act("$n suddenly keels over in pain, surrounded by a white aura...\r\n$n's body has been taken over by a new spirit!",
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
     ch.rp = d.acct.rpp
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True,
@@ -936,7 +936,7 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
         return
     load_result = enter_player_game(g, d)
     ch.send(g.config_info.operation.WELC_MESSG)
-    act(g, "$n has entered the game.", True, ch, None, None, act_target(act_to.room))
+    act("$n has entered the game.", True, ch, None, None, act_target(act_to.room))
 
     oldcount = _update_player_count(g)
     ch.time.logon = game_now(g)

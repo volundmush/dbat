@@ -100,7 +100,7 @@ def game_process_commands(g: GameWorld) -> None:
                     ch.leave()
                 char_to_room(g, ch, ch.was_in_room)
                 ch.was_in_room = None
-                act(g, "$n has returned.", True, ch, None, None, act_target(act_to.room))
+                act("$n has returned.", True, ch, None, None, act_target(act_to.room))
             ch.wait = 1
         d.has_prompt = False
 

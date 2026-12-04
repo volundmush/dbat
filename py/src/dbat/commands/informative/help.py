@@ -325,7 +325,7 @@ class CmdToggle(Command):
             _onoff(not on(PrefFlag.NOGRATZ)),
             _onoff(on(PrefFlag.AUTOLOOT)),
             _onoff(on(PrefFlag.AUTOGOLD)),
-            _CTYPES[COLOR_LEV(g, ch)],
+            _CTYPES[COLOR_LEV(ch)],
             _onoff(on(PrefFlag.AUTOSPLIT)),
             _onoff(on(PrefFlag.AUTOSAC)),
             _onoff(on(PrefFlag.AUTOMEM)),

@@ -523,13 +523,13 @@ class Senses:
         bonus = 10 if has_flag(self, AffFlag.LIQUEFIED) else 0
         revealed = "@MYou feel as though what you just did may have revealed your hiding spot...@n"
         if type_ == 0:
-            act(g, revealed, True, self, None, None, act_target(act_to.actor))
-            act(g, "@M$n moves a little and you notice them!@n", True, self, None, None, act_target(act_to.room))
+            act(revealed, True, self, None, None, act_target(act_to.actor))
+            act("@M$n moves a little and you notice them!@n", True, self, None, None, act_target(act_to.room))
             set_flag(self, AffFlag.HIDE, False)
         elif type_ == 1:
             if self.skill(Skill.HIDE) + bonus < axion_dice(g, 0):
-                act(g, revealed, True, self, None, None, act_target(act_to.actor))
-                act(g, "@M$n moves a little and you notice them!@n", True, self, None, None, act_target(act_to.room))
+                act(revealed, True, self, None, None, act_target(act_to.actor))
+                act("@M$n moves a little and you notice them!@n", True, self, None, None, act_target(act_to.room))
                 set_flag(self, AffFlag.HIDE, False)
         elif type_ == 2:
             for d in g.each_connection():
@@ -541,9 +541,8 @@ class Senses:
                     continue
                 if tch.skill(Skill.SPOT) + rand1 >= self.skill(Skill.HIDE) + rand2:
                     set_flag(self, AffFlag.HIDE, False)
-                    act(g, "@M$N seems to notice you!@n", True, self, None, tch, act_target(act_to.actor))
+                    act("@M$N seems to notice you!@n", True, self, None, tch, act_target(act_to.actor))
                     act(
-                        g,
                         "@MYou notice $n's movements reveal $s hiding spot!@n",
                         True,
                         self,
@@ -551,11 +550,11 @@ class Senses:
                         tch,
                         act_target(act_to.vict),
                     )
-                    act(g, "@MYou notice $N look keenly somewhere nearby. At that spot you see $n hiding!@n", True, self, None,
+                    act("@MYou notice $N look keenly somewhere nearby. At that spot you see $n hiding!@n", True, self, None,
                         tch, act_target(act_to.notvict))  # fmt: skip
                     return
         elif type_ == 3:
-            act(g, "@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", True, self, None, None,
+            act("@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", True, self, None, None,
                 act_target(act_to.actor))  # fmt: skip
             for d in g.each_connection():
                 if d.connected != ConnectionState.PLAYING:
@@ -565,7 +564,7 @@ class Senses:
                 if tch is self or tch.in_room != self.in_room:
                     continue
                 if tch.skill(Skill.LISTEN) > axion_dice(g, 0):
-                    act(g, "@MYou notice some beeping sounds that sound really close by.@n", True, self, None, tch,
+                    act("@MYou notice some beeping sounds that sound really close by.@n", True, self, None, tch,
                         act_target(act_to.vict))  # fmt: skip
                     break
         elif type_ == 4:

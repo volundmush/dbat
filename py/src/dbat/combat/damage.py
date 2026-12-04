@@ -65,8 +65,8 @@ def attack_damage(ch: Character, kind: AttackKind, skill: int, share: float = 0)
 def _enraged(ch: Character, kind: AttackKind, damage: int) -> int:
     """A halfbreed's fury: half more from a strike, and perhaps kept; double from anything else, and spent."""
     damage = int(damage * 1.5) if kind.raged else damage * 2
-    act(ch.world, "Your rage magnifies your attack power!", True, ch, None, None, act_target(act_to.actor))
-    act(ch.world, "Swirling energy flows around $n as $e releases $s rage in the attack!", True, ch, None, None,
+    act("Your rage magnifies your attack power!", True, ch, None, None, act_target(act_to.actor))
+    act("Swirling energy flows around $n as $e releases $s rage in the attack!", True, ch, None, None,
         act_target(act_to.room))  # fmt: skip
     if kind.raged:
         if rand_number(ch.world, 1, 10) < 7:

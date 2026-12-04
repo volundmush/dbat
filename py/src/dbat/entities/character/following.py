@@ -29,7 +29,6 @@ class Following:
 
     def follow(self: Character, leader: Character) -> None:
         """ch follows leader. Do NOT call this before having checked if a circle of followers will arise."""
-        g = self.world
         from dbat.net.messages import act, act_target
 
         if self.master is not None:
@@ -39,14 +38,13 @@ class Following:
         self.master = leader
         leader.follower_ids.add(self.id)
 
-        act(g, "You now follow $N.", False, self, None, leader, act_target(act_to.actor))
+        act("You now follow $N.", False, self, None, leader, act_target(act_to.actor))
         if self.in_room is not None and leader.in_room is not None and leader.can_see(self):
-            act(g, "$n starts following you.", True, self, None, leader, act_target(act_to.vict))
-            act(g, "\r\n$n starts to follow $N.", True, self, None, leader, act_target(act_to.notvict))
+            act("$n starts following you.", True, self, None, leader, act_target(act_to.vict))
+            act("\r\n$n starts to follow $N.", True, self, None, leader, act_target(act_to.notvict))
 
     def stop_following(self: Character) -> None:
         """Called when stop following persons, or stopping charm. This will NOT do if a character quits/dies!!"""
-        g = self.world
         from dbat.net.messages import act, act_target
 
         master = self.master
@@ -54,10 +52,10 @@ class Following:
             mud_log("SYSERR: Assertion failed at stop_follower()!")  # the C++'s core_dump()
             return
 
-        act(g, "You stop following $N.", False, self, None, master, act_target(act_to.actor))
-        act(g, "$n stops following $N.", True, self, None, master, act_target(act_to.notvict))
+        act("You stop following $N.", False, self, None, master, act_target(act_to.actor))
+        act("$n stops following $N.", True, self, None, master, act_target(act_to.notvict))
         if not (master.is_dead() or (master.desc is not None and master.desc.connected == ConnectionState.MENU)):
-            act(g, "$n stops following you.", True, self, None, master, act_target(act_to.vict))
+            act("$n stops following you.", True, self, None, master, act_target(act_to.vict))
 
         if self.has_group():
             self.combatexpertise = 0
@@ -95,7 +93,6 @@ class Following:
 
     def party_health_report(self: Character) -> str:
         """The group's health, four members across, for the prompt."""
-        g = self.world
         if not has_flag(self, AffFlag.GROUP):
             return ""
         if not self.follower_ids and self.master is None:
@@ -106,7 +103,7 @@ class Following:
 
         def add(member: Character) -> None:
             party.append(member)
-            health.append(party_member(g, member))
+            health.append(party_member(member))
 
         if self.follower_ids:
             heading = str_format("@D[@BG@D]-------@mF@D------- -------@mF@D------- -------@mF@D------- -------@mF@D-------[@BG@D] <@RV@Y{}@R>@n\n",

@@ -44,8 +44,8 @@ __all__ = ["CmdFocus"]
 
 def _act_self(g: GameWorld, m: act_msgs, ch: Character) -> None:
     """to the user, then to the room, of something they do to themselves"""
-    act(g, m.to_char, True, ch, None, None, act_target(act_to.actor))
-    act(g, m.to_room, True, ch, None, None, act_target(act_to.room))
+    act(m.to_char, True, ch, None, None, act_target(act_to.actor))
+    act(m.to_room, True, ch, None, None, act_target(act_to.room))
 
 
 def _focus_cost(g: GameWorld, ch: Character) -> int:
@@ -162,10 +162,10 @@ def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> No
         if self:
             _act_self(g, b.self_fail, ch)
         elif b.vict_fail_unnamed:
-            act(g, b.vict_fail.to_char, True, ch, None, None, act_target(act_to.actor))
-            act_triple(g, act_msgs("", b.vict_fail.to_vict, b.vict_fail.to_room, True), ch, None, vict)
+            act(b.vict_fail.to_char, True, ch, None, None, act_target(act_to.actor))
+            act_triple(act_msgs("", b.vict_fail.to_vict, b.vict_fail.to_room, True), ch, None, vict)
         else:
-            act_triple(g, b.vict_fail, ch, None, vict)
+            act_triple(b.vict_fail, ch, None, vict)
         return
 
     target = ch if self else nn(vict)
@@ -190,7 +190,7 @@ def _focus_buff_on(g: GameWorld, ch: Character, name: str, b: _focus_buff) -> No
     if self:
         _act_self(g, b.self_done, ch)
     else:
-        act_triple(g, b.vict_done, ch, None, vict)
+        act_triple(b.vict_done, ch, None, vict)
     if b.after is not None:
         b.after(g, ch, target, self)
 
@@ -613,7 +613,6 @@ def _wither(g: GameWorld, ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(g, ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "You focus ki into $N's body, but fail in withering it!",
                 "$n focuses ki into your body, but fails in withering it!",
@@ -630,7 +629,6 @@ def _wither(g: GameWorld, ch: Character, name: str) -> None:
     save_char(g, vict)
     ch.reveal_hiding(0)
     act_triple(
-        g,
         act_msgs(
             "You focus ki into $N's body, and succeed in withering it!",
             "$n focuses ki into your body, and succeeds in withering it!",
@@ -664,7 +662,6 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(g, ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "You focus ki while moving your hands in lulling patterns, but $N doesn't look the least bit sleepy!",
                 "$n focuses ki while moving $s hands in a lulling pattern, but you just don't feel tired.",
@@ -682,7 +679,6 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(g, ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "You focus ki while moving your hands in lulling patterns, but fail to put $N to sleep!",
                 "$n focuses ki while moving $s hands in a lulling pattern, but you resist the technique!",
@@ -699,7 +695,6 @@ def _yoikominminken(g: GameWorld, ch: Character, name: str) -> None:
     ch.lose_ki(_focus_cost(g, ch), 0)
     ch.reveal_hiding(0)
     act_triple(
-        g,
         act_msgs(
             "You focus ki while moving your hands in lulling patterns, putting $N to sleep!",
             "$n focuses ki while moving $s hands in a lulling pattern, before you realise it you are asleep!",
@@ -747,7 +742,6 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
             )
         else:
             act_triple(
-                g,
                 act_msgs(
                     "You focus ki into $N's very cells, and fail at re-energizing them!",
                     "$n focuses ki into your very cells, but nothing happens!",
@@ -783,7 +777,6 @@ def _vigor(g: GameWorld, ch: Character, name: str) -> None:
         )
     else:
         act_triple(
-            g,
             act_msgs(
                 "You focus ki into $N's very cells, and manage to re-energize them!",
                 "$n focuses ki into your very cells, and manages to re-energize them!",
@@ -827,7 +820,6 @@ def _cure(g: GameWorld, ch: Character, name: str) -> None:
             )
         else:
             act_triple(
-                g,
                 act_msgs(
                     "You focus ki and aim a pulsing light at $N's body. Nothing happens.",
                     "$n focuses ki and aims a pulsing light at your body. You are STILL poisoned!",
@@ -854,7 +846,6 @@ def _cure(g: GameWorld, ch: Character, name: str) -> None:
         )
     else:
         act_triple(
-            g,
             act_msgs(
                 "You focus ki and aim a pulsing light at $N's body. $e is cured.",
                 "$n focuses ki and aims a pulsing light at your body. You have been cured of your poison!",
@@ -886,7 +877,6 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(g, ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "You focus ki and fling poison at $N. You missed!",
                 "$n focuses ki and flings poison at you, but misses!",
@@ -901,7 +891,6 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
     ch.lose_ki(_focus_cost(g, ch), 0)
     ch.reveal_hiding(0)
     act_triple(
-        g,
         act_msgs(
             "You focus ki and fling poison at $N! The poison burns into $s skin!",
             "$n focuses ki and flings poison at you! The poison burns into your skin!",
@@ -916,7 +905,6 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
         set_fighting(vict, ch)
     if vict.has_mutation(Mutation.POISONOUS):
         act_triple(
-            g,
             act_msgs(
                 "However $N seems unaffected by the poison.",
                 "Your natural immunity to poison prevents it from affecting you.",

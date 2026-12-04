@@ -41,10 +41,10 @@ __all__ = ["oozaru_revert", "oozaru_transform", "star_phase", "weather_and_time"
 def oozaru_transform(g: GameWorld, ch: Character) -> None:
     if has_flag(ch, PlayerFlag.OOZARU):
         return
-    act(g, "@rLooking up at the moon your heart begins to beat loudly. Sudden rage begins to fill your mind while your "
+    act("@rLooking up at the moon your heart begins to beat loudly. Sudden rage begins to fill your mind while your "
         "body begins to grow. Hair sprouts  all over your body and your teeth become sharp as your body takes on the "
         "Oozaru form!@n", True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-    act(g, "@R$n@r looks up at the moon as $s eyes turn red and $s heart starts to beat loudly. Hair starts to grow "
+    act("@R$n@r looks up at the moon as $s eyes turn red and $s heart starts to beat loudly. Hair starts to grow "
         "all over $s body as $e starts screaming. The scream turns into a roar as $s body begins to grow into a giant "
         "ape!@n", True, ch, None, None, act_target(act_to.room))  # fmt: skip
     set_flag(ch, PlayerFlag.OOZARU, True)
@@ -53,9 +53,9 @@ def oozaru_transform(g: GameWorld, ch: Character) -> None:
 def oozaru_revert(g: GameWorld, ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.OOZARU):
         return
-    act(g, "@CYour body begins to shrink back to its normal form as the power of the Oozaru leaves you. You fall "
+    act("@CYour body begins to shrink back to its normal form as the power of the Oozaru leaves you. You fall "
         "asleep shortly after returning to normal!@n", True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-    act(g, "@c$n@C's body begins to shrink and return to normal. Their giant ape features fading back into humanoid "
+    act("@c$n@C's body begins to shrink and return to normal. Their giant ape features fading back into humanoid "
         "features until $e is left normal and asleep.@n", True, ch, None, None, act_target(act_to.room))  # fmt: skip
     ch.position = Position.SLEEPING
     set_flag(ch, PlayerFlag.OOZARU, False)
@@ -66,23 +66,23 @@ def _check_hoshi_phase(g: GameWorld, ch: Character, type_: int) -> None:
         return
     if type_ == 0:
         if ch.starphase > 0:
-            act(g, "@WYour eyes and the glyphs on your skin slowly start to lose their glow. You feel the power received from the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W drain away from your body. It has apparently entered the @rDeath Phase@W of its cycle...@n",
+            act("@WYour eyes and the glyphs on your skin slowly start to lose their glow. You feel the power received from the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W drain away from your body. It has apparently entered the @rDeath Phase@W of its cycle...@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-            act(g, "@c$n@W's eyes and the glyphs on $s skin slowly start to lose their glow. You notice that $e seems weaker now for some reason.@n",
+            act("@c$n@W's eyes and the glyphs on $s skin slowly start to lose their glow. You notice that $e seems weaker now for some reason.@n",
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
             _phase_powerup(g, ch, 0)
     elif type_ == 1:
         if ch.starphase != 1:
-            act(g, "@WYou suddenly feel a @RSURGE@W of power through your body. You feel the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W come into its @CBirth Phase@W and its power is flowing into your body! Finally your eyes and the glyphs on your skin begin to glow an electric @bb@Bl@Cue@W!@n",
+            act("@WYou suddenly feel a @RSURGE@W of power through your body. You feel the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W come into its @CBirth Phase@W and its power is flowing into your body! Finally your eyes and the glyphs on your skin begin to glow an electric @bb@Bl@Cue@W!@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-            act(g, "@c$n@W suddenly seems to grow stronger for some reason. You notice $s eyes begin to glow an electric @bb@Bl@Cue@W. Suddenly glyphs start to appear all over $s skin and glow with the same light!@n",
+            act("@c$n@W suddenly seems to grow stronger for some reason. You notice $s eyes begin to glow an electric @bb@Bl@Cue@W. Suddenly glyphs start to appear all over $s skin and glow with the same light!@n",
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
             _phase_powerup(g, ch, 1)
     elif type_ == 2:
         if ch.starphase != 2:
-            act(g, "@WYou suddenly feel a @RSURGE@W of power through your body. You feel the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W come into its @GLife Phase@W and its power is flowing into your body! Finally your eyes and the glyphs on your skin begin to glow an fiery @Rr@re@Rd@W!@n",
+            act("@WYou suddenly feel a @RSURGE@W of power through your body. You feel the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W come into its @GLife Phase@W and its power is flowing into your body! Finally your eyes and the glyphs on your skin begin to glow an fiery @Rr@re@Rd@W!@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-            act(g, "@c$n@W suddenly seems to grow stronger for some reason. You notice $s eyes begin to glow a fiery @rR@Re@rd@W. Suddenly glyphs start to appear all over $s skin and glow with the same light!@n",
+            act("@c$n@W suddenly seems to grow stronger for some reason. You notice $s eyes begin to glow a fiery @rR@Re@rd@W. Suddenly glyphs start to appear all over $s skin and glow with the same light!@n",
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
             _phase_powerup(g, ch, 2)
     else:

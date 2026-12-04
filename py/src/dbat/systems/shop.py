@@ -461,7 +461,6 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         return
 
     act(
-        g,
         "@C$N@W hands you @G$p@W for a moment and let's you examine it before taking it back.@n",
         True,
         ch,
@@ -470,7 +469,6 @@ def _shopping_app(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         act_target(act_to.actor),
     )
     act(
-        g,
         "@c$N@W hands @C$n@W @G$p@W for a moment and let's $m examine it before taking it back.@n",
         True,
         ch,
@@ -626,7 +624,7 @@ def _shopping_buy(g: GameWorld, arg: str, ch: Character, keeper: Character, shop
         keeper.gold = keeper.gold + goldamt
 
     tempstr = _times_message(ch.inventory.first(), "", bought)
-    act(g, str_format("$n buys {}.", tempstr), False, ch, obj, None, act_target(act_to.room))
+    act(str_format("$n buys {}.", tempstr), False, ch, obj, None, act_target(act_to.room))
     _tell(g, keeper, npc_message(shop.message_buy, ch.display_name(), goldamt))
     ch.send("You now have {}.\r\n", tempstr)
 
@@ -742,7 +740,6 @@ def _shopping_sell(g: GameWorld, arg: str, ch: Character, keeper: Character, sho
             buf = str_format("{} Something really screwy made me buy {:d}.", ch.display_name(), sold)
         _tell(g, keeper, buf)
     act(
-        g,
         str_format("$n sells something to {}.\r\n", keeper.display_name()),
         False,
         ch,
@@ -862,8 +859,8 @@ def shop_command(g: GameWorld, ch: Character, keeper: Character, shop: Shop, cmd
     if command == "steal":
         if ShopFlag.ALLOW_STEAL not in shop.bitvector:
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)
-            act(g, argm, False, ch, None, keeper, act_target(act_to.actor))
-            act(g, argm, False, ch, None, keeper, act_target(act_to.room))
+            act(argm, False, ch, None, keeper, act_target(act_to.actor))
+            act(argm, False, ch, None, keeper, act_target(act_to.room))
             Social.run(keeper, ch.display_name(), g.commands.match("slap"))
             return True
         return False

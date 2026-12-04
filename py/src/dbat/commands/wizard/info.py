@@ -229,7 +229,7 @@ class CmdFinddoor(Command):
 
 
 # What vnum lists, by the word for it: every kind the word abbreviates is listed
-_VNUM_KINDS: tuple[tuple[str, Callable[[GameWorld, str, Character], int], str], ...] = (
+_VNUM_KINDS: tuple[tuple[str, Callable[[str, Character], int], str], ...] = (
     ("mob", vnum_mobile, "No mobiles by that name.\r\n"),
     ("obj", vnum_object, "No objects by that name.\r\n"),
     ("mat", vnum_material, "No materials by that name.\r\n"),
@@ -243,7 +243,7 @@ class CmdVnum(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         kind, rest = take_word(argument)
         name = skip_spaces(rest)
 
@@ -252,7 +252,7 @@ class CmdVnum(Command):
             ch.send("Usage: vnum { atype | material | mob | obj | wtype } <name>\r\n")
             return
         for _, list_, none in named:
-            if not list_(g, name, ch):
+            if not list_(name, ch):
                 ch.send(none)
 
 
@@ -1009,7 +1009,7 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
                     k,
                     r.value,
                     printf_width(name, count_color_chars(name) + 40, True),
-                    CCNRM(g, ch, C_BRI),
+                    CCNRM(ch, C_BRI),
                     dir_.label,
                 )
             if ex.to_room is None and not ex.general_description:
@@ -1019,7 +1019,7 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
                     k,
                     r.value,
                     printf_width(name, count_color_chars(name) + 40, True),
-                    CCNRM(g, ch, C_BRI),
+                    CCNRM(ch, C_BRI),
                     dir_.label,
                 )
     ch.send(buf)
@@ -1226,7 +1226,7 @@ class CmdPlayers(Command):
                 return
 
         buf = str_format("@W[ Id] (Lv) Name         Last@n\r\n{}-----------------------------------------------{}\r\n",
-                         CCCYN(g, ch, C_NRM), CCNRM(g, ch, C_NRM))  # fmt: skip
+                         CCCYN(ch, C_NRM), CCNRM(ch, C_NRM))  # fmt: skip
 
         for i in range(g.top_of_p_table + 1):
             p = g.player_table[i]
@@ -1252,7 +1252,7 @@ class CmdPlayers(Command):
             buf += str_format("[{:>3d}] ({:>2d}) {:<12} {}\r\n", p.id, p.level, CAP(p.name), time_str)
             count += 1
         buf += str_format("{}-----------------------------------------------{}\r\n{:d} players listed.\r\n",
-                          CCCYN(g, ch, C_NRM), CCNRM(g, ch, C_NRM), count)  # fmt: skip
+                          CCCYN(ch, C_NRM), CCNRM(ch, C_NRM), count)  # fmt: skip
         ch.send(buf)
 
 
@@ -1383,9 +1383,7 @@ class CmdZcheck(Command):
 
                 if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
                     found = True
-                    buf += str_format(
-                        "- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(g, ch, C_NRM), CCNRM(g, ch, C_NRM)
-                    )
+                    buf += str_format("- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(ch, C_NRM), CCNRM(ch, C_NRM))
 
                 # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
                 if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
@@ -1414,7 +1412,7 @@ class CmdZcheck(Command):
 
                 # ADDITIONAL MOB CHECKS HERE
                 if found:
-                    ch.send("{}[{:>5d}]{} {:<30}: {}\r\n{}", CCCYN(g, ch, C_NRM), raw_or_none(mob.mob_vnum()), CCYEL(g, ch, C_NRM), mob.display_name(), CCNRM(g, ch, C_NRM), buf)  # fmt: skip
+                    ch.send("{}[{:>5d}]{} {:<30}: {}\r\n{}", CCCYN(ch, C_NRM), raw_or_none(mob.mob_vnum()), CCYEL(ch, C_NRM), mob.display_name(), CCNRM(ch, C_NRM), buf)  # fmt: skip
                 buf = ""
                 found = False
 

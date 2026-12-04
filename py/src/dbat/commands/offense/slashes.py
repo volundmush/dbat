@@ -133,8 +133,8 @@ class CmdDarkness(SwordAttack):
     def after_hit(self) -> None:
         g, vict = self.g, self.vict
         if rand_number(g, 1, 3) == 3 and not has_flag(vict, AffFlag.BLIND):
-            act(g, "@mYou are struck blind temporarily!@n", True, vict, None, None, act_target(act_to.actor))
-            act(g, "@c$n@m is struck blind by the attack!@n", True, vict, None, None, act_target(act_to.room))
+            act("@mYou are struck blind temporarily!@n", True, vict, None, None, act_target(act_to.actor))
+            act("@c$n@m is struck blind by the attack!@n", True, vict, None, None, act_target(act_to.room))
             vict.assign_affect(AffFlag.BLIND, Skill.SOLAR_FLARE, 1, 0, 0, 0, 0, 0, 0)
 
 

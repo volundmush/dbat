@@ -243,7 +243,7 @@ class CmdThrow(Command):
 
     def tell(self, msgs: act_msgs) -> None:
         """(the victim last)"""
-        act_triple_vict_last(self.g, msgs, self.ch, self.obj, self.vict)
+        act_triple_vict_last(msgs, self.ch, self.obj, self.vict)
 
     def falls(self) -> None:
         self.obj.leave()
@@ -283,7 +283,7 @@ class CmdThrow(Command):
         elif ch.aff_abils.dex >= axion_dice(g, 0):
             self.strikes_home()
         if has_flag(obj, ExtraFlag.HOT) and vict.race is not Race.DEMON and not vict.has_bonus(BonusTrait.FIREPROOF):
-            act_triple(g, texts.BURNS, ch, None, vict)
+            act_triple(texts.BURNS, ch, None, vict)
             set_flag(vict, AffFlag.BURNED, True)
             self.damage = add_share(self.damage, 0.4)
         if ch.preference == FightPreference.KI:
@@ -307,17 +307,17 @@ class CmdThrow(Command):
 
     def strikes_home(self) -> None:
         """A critical hit."""
-        g, ch, obj, vict = self.g, self.ch, self.obj, self.vict
+        ch, obj, vict = self.ch, self.obj, self.vict
         if vict.race is Race.ANDROID or vict.race is Race.MECHANICAL:
             msgs = texts.METAL
         else:
             msgs = texts.GOO if vict.race is Race.MAJIN else texts.BLOOD
-        act_triple(g, msgs, ch, None, vict)
+        act_triple(msgs, ch, None, vict)
         if has_flag(obj, ExtraFlag.ICE) and vict.race is not Race.ANDROID and vict.race is not Race.ICER:
             vict.lose_stamina(int((vict.maximum_stamina() * 0.005) + obj.weight), 0)
-            act(g, "@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
-            act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
-            act(g, "@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
+            act("@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
+            act("@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
+            act("@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
         self.damage = int(self.damage * critical(ch, HitSpot.HEAD))
 
     def follow_up(self, weight: int, *, unarmed: int) -> None:
@@ -360,7 +360,7 @@ class CmdThrow(Command):
             self.send("The gravity has made them too heavy for you to throw!\r\n")
             return
         if not grabs:
-            act_triple(g, texts.SLIPS, ch, None, who)
+            act_triple(texts.SLIPS, ch, None, who)
             Hit(ch, who, 0).deal()
             cool_down(ch, 5)
             ch.lose_stamina(ch.effective_maximum_power_level() // 200 + who.pc_weight(), 0)
@@ -373,9 +373,9 @@ class CmdThrow(Command):
         roll = ch.skill_for_attempt(Skill.THROW)
         dodge = vict.skill_for_attempt(Skill.DODGE)
         hits = roll - dodge // 10 >= rand_number(g, 1, 106)
-        act_triple(g, texts.GRABS, ch, None, who)
+        act_triple(texts.GRABS, ch, None, who)
         missed = texts.FLUNG_DODGED if dodge > 0 else texts.FLUNG_MISSES
-        act_triple(g, texts.FLUNG_HITS if hits else missed, who, None, vict)
+        act_triple(texts.FLUNG_HITS if hits else missed, who, None, vict)
         if not hits:
             ch.lose_stamina(ch.effective_maximum_power_level() // 100 + who.pc_weight(), 0)
             damage = 0
@@ -389,7 +389,7 @@ class CmdThrow(Command):
 
     def banner(self, hurt: Character, *, to: Character) -> None:
         """Names who is hurt next, to the thrower and the other, and to them."""
-        g, ch = self.g, self.ch
-        act(g, "@W--@R$N@W--@n", True, ch, None, hurt, act_target(act_to.actor))
-        act(g, "@W--@R$N@W--@n", True, to, None, hurt, act_target(act_to.actor))
-        act(g, "@W--@RYOU@W--@n", True, hurt, None, None, act_target(act_to.actor))
+        ch = self.ch
+        act("@W--@R$N@W--@n", True, ch, None, hurt, act_target(act_to.actor))
+        act("@W--@R$N@W--@n", True, to, None, hurt, act_target(act_to.actor))
+        act("@W--@RYOU@W--@n", True, hurt, None, None, act_target(act_to.actor))

@@ -175,7 +175,6 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
         send_to_imm(g, "Error: Fish success with no fish! Report to Iovan!\r\n")
         return
     act(
-        g,
         "@CYou manage to pull a $p@C from the water and onto the ground in front of you!@n",
         True,
         ch,
@@ -184,7 +183,6 @@ def _catch_fish(g: GameWorld, ch: Character, quality: int) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         "@c$n@C manages to pull a $p@C from the water and onto the ground in front of $m!@n",
         True,
         ch,
@@ -247,12 +245,11 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 5, 8)
         else:
             ch.accuracy_mod = ch.accuracy_mod - rand_number(g, 1, 4)
-        act(g, "@CYou reel the line on your pole some.@n", True, ch, None, None, act_target(act_to.actor))
-        act(g, "@c$n@C reels the line on $s pole slowly.@n", True, ch, None, None, act_target(act_to.room))
+        act("@CYou reel the line on your pole some.@n", True, ch, None, None, act_target(act_to.actor))
+        act("@c$n@C reels the line on $s pole slowly.@n", True, ch, None, None, act_target(act_to.room))
         ch.send("@D[@wDistance@D: @Y{:d}@D]@n\r\n", ch.accuracy_mod if ch.accuracy_mod > 0 else 0)
     elif state == FishState.REELING and rand_number(g, 1, 58) <= 55:
         act(
-            g,
             "@CYou struggle as the fish fights against your attempts to reel it in!@n",
             True,
             ch,
@@ -260,10 +257,9 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             None,
             act_target(act_to.actor),
         )
-        act(g, "@c$n@C struggles with the fish on the end of $s pole!@n", True, ch, None, None, act_target(act_to.room))
+        act("@c$n@C struggles with the fish on the end of $s pole!@n", True, ch, None, None, act_target(act_to.room))
     elif state == FishState.REELING or (state == FishState.HOOKED and rand_number(g, 1, 20) >= 12):  # Lose the fish
         act(
-            g,
             "@CYou feel the line go slack and realize you've lost the fish! You reel your line back in...@n",
             True,
             ch,
@@ -271,21 +267,20 @@ def _fish_tick(g: GameWorld, ch: Character) -> None:
             None,
             act_target(act_to.actor),
         )
-        act(g, "@c$n@C frowns and then begins to reel in $s line.@n", True, ch, None, None, act_target(act_to.room))
+        act("@c$n@C frowns and then begins to reel in $s line.@n", True, ch, None, None, act_target(act_to.room))
         ch.accuracy_mod = 0
         ch.fishstate = FishState.NONE
         set_flag(ch, PlayerFlag.FISHING, False)
         if state == FishState.REELING and _has_pole(ch):  # the bait goes with a fish that was being reeled
             nn(ch.equipment[WearSlot.OFFHAND]).value[(0)] = 0
     elif state == FishState.BITE and rand_number(g, 1, 20) >= 12:
-        act(g, "@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
+        act("@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
         ch.fishstate = FishState.NONE
     elif state not in (FishState.HOOKED, FishState.BITE) and (
         (has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
         or (not has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
     ):
         act(
-            g,
             "@CYou feel a fish biting on your line! Better @Ghook@C it!@n",
             True,
             ch,
@@ -321,7 +316,6 @@ def _fish_cast(g: GameWorld, ch: Character) -> None:
         return
     ch.reveal_hiding(0)
     act(
-        g,
         "@CYou pull your arm back and then spring it forward, casting the baited line. A moment later there is a splash as the hook enters the water.@n",
         True,
         ch,
@@ -330,7 +324,6 @@ def _fish_cast(g: GameWorld, ch: Character) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         "@c$n@C pulls $s arm back and then springs it foward, casting the line of $s fishing pole into the water.@n",
         True,
         ch,
@@ -360,7 +353,6 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
     if axion_dice(g, -18) > ch.accuracy:
         ch.reveal_hiding(0)
         act(
-            g,
             "@CYou pull hard but the fish spits the hook out a second before you pull! You return to waiting for a bite...@n",
             True,
             ch,
@@ -369,7 +361,6 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@C pulls hard on $s fishing line, but a moment later $e frowns and returns to fishing.@n",
             True,
             ch,
@@ -381,7 +372,6 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
         return
     ch.reveal_hiding(0)
     act(
-        g,
         "@CYou pull hard on your line and feel that you have managed to hook the fish and start reeling it in!@n",
         True,
         ch,
@@ -390,7 +380,6 @@ def _fish_hook(g: GameWorld, ch: Character) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         "@c$n@C pulls hard on $s fishing line and starts to struggle with the fish on the other end!@n",
         True,
         ch,
@@ -422,8 +411,8 @@ def _fish_apply(g: GameWorld, ch: Character, what: str) -> None:
         ch.send("That isn't fishing bait!\r\n")
         return
     ch.reveal_hiding(0)
-    act(g, "@CYou carefully apply the $p@C to your hook.@n", True, ch, bait, None, act_target(act_to.actor))
-    act(g, "@c$n@C carefully applies $p@C to $s fishing pole's hook.@n", True, ch, bait, None, act_target(act_to.room))
+    act("@CYou carefully apply the $p@C to your hook.@n", True, ch, bait, None, act_target(act_to.actor))
+    act("@c$n@C carefully applies $p@C to $s fishing pole's hook.@n", True, ch, bait, None, act_target(act_to.room))
     pole.value[(0)] = bait.cost
     bait.extract()
 
@@ -433,8 +422,8 @@ def _fish_stop(g: GameWorld, ch: Character) -> None:
         ch.send(_NOT_EVEN)
         return
     ch.reveal_hiding(0)
-    act(g, "@CYou reel in your line and stop fishing.@n", True, ch, None, None, act_target(act_to.actor))
-    act(g, "@c$n@C reels in $s fishing line and stops fishing.@n", True, ch, None, None, act_target(act_to.room))
+    act("@CYou reel in your line and stop fishing.@n", True, ch, None, None, act_target(act_to.actor))
+    act("@c$n@C reels in $s fishing line and stops fishing.@n", True, ch, None, None, act_target(act_to.room))
     _stop_fishing(ch)
 
 
@@ -491,7 +480,6 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
     ch.lose_ki(cost, 0)
     if skill < chance:
         act(
-            g,
             "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, but unfortunately the ink explodes into a mess instead!@n",
             True,
             ch,
@@ -500,7 +488,6 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles up the leaves in $s hands and begins to squeeze. A nasty explosion of a mess is all that follows!@n",
             True,
             ch,
@@ -513,7 +500,6 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         ch.wait = PULSE_3SEC
         return
     act(
-        g,
         "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, and manage to get every last drop of ink into it.@n",
         True,
         ch,
@@ -522,7 +508,6 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         act_target(act_to.actor),
     )
     act(
-        g,
         "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles up the leaves in $s hands and begins to squeeze ink carefully from the leaves into a bottle.@n",
         True,
         ch,
@@ -539,7 +524,6 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
         ch.inventory.add(filled)
         ch.lose_ki(0, 0)
         act(
-            g,
             "@GAs the last of the ink fills the bottle you infuse a final burst of ki into the bottle.@n",
             True,
             ch,
@@ -548,7 +532,6 @@ def _extract_ink(g: GameWorld, ch: Character, obj: Object, skill: int, chance: i
             act_target(act_to.actor),
         )
         act(
-            g,
             "@GAs the last of the ink fills the bottle @g$n@G infuses a final burst of ki into the bottle.@n ",
             True,
             ch,
@@ -631,7 +614,6 @@ def _write_rune(
     ch.lose_ki(cost, 0)
     if vict is ch:
         act(
-            g,
             str_format(
                 "@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{}@D'@B rune on your skin!{}@n",
                 effect.name,
@@ -644,7 +626,6 @@ def _write_rune(
             act_target(act_to.actor),
         )
         act(
-            g,
             str_format(
                 "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{}@D'@B rune on $s skin.{}@n",
                 effect.name,
@@ -672,7 +653,7 @@ def _write_rune(
             r.room_name or effect.name,
             flash,
         )
-        act_triple(g, act_msgs(to_char, to_vict, to_room, True), ch, None, vict)
+        act_triple(act_msgs(to_char, to_vict, to_room, True), ch, None, vict)
     ch.send("@D[@B{:d}@b ink used.@D]@n\r\n", inkcost)
 
     if effect.affect == AffFlag.DONTUSE:
@@ -748,7 +729,6 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
         return
     if prob <= perc:
         act(
-            g,
             "@WYou attempt to weave $p@W into the desired piece but end up ruining the entire bundle instead.@n",
             True,
             ch,
@@ -757,7 +737,6 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@W attempts to weave $p@W into some type of clothing but ends up ruining the entire bundle instead.@n",
             True,
             ch,
@@ -783,7 +762,6 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
     if grade.intel > 0:
         weaved.set_affect(2, Apply.INTELLIGENCE, grade.intel)
     act(
-        g,
         "@WYou attempt to weave the bundle and manage to create $p@W!@n",
         True,
         ch,
@@ -792,7 +770,6 @@ def _weave_silk(g: GameWorld, ch: Character, what: str, prob: int, perc: int) ->
         act_target(act_to.actor),
     )
     act(
-        g,
         "@C$n@W attempts to weave a bundle into something and manages to create $p@W!@n",
         True,
         ch,
@@ -821,7 +798,6 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
         obj = nn(read_object(g, obj_vnum(16708)))
         obj_to_room(g, obj, ch.in_room)
         act(
-            g,
             "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n",
             True,
             ch,
@@ -831,7 +807,6 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
         )
         ch.send("@YIt's SUPER grand!@n\r\n")
         act(
-            g,
             "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
             True,
             ch,
@@ -843,7 +818,6 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
         return
     if prob <= perc:
         act(
-            g,
             "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You end up making a poorly formed puddle of goo...@n",
             True,
             ch,
@@ -852,7 +826,6 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@W seems to concentrate for a moment before spitting out a poorly formed puddle of goo...@n",
             True,
             ch,
@@ -867,7 +840,6 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
     obj = nn(read_object(g, obj_vnum(vnum)))
     obj_to_room(g, obj, ch.in_room)
     act(
-        g,
         "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@W piled at your feet!@n",
         True,
         ch,
@@ -876,7 +848,6 @@ def _spin_silk(g: GameWorld, ch: Character, prob: int, perc: int) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
         True,
         ch,
@@ -1145,7 +1116,6 @@ class CmdRunic(Command):
             return
         if skill + bonus < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
             act(
-                g,
                 "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
                 True,
                 ch,
@@ -1154,7 +1124,6 @@ class CmdRunic(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
                 True,
                 ch,
@@ -1170,7 +1139,6 @@ class CmdRunic(Command):
         if skill + bonus < axion_dice(g, 0):
             ch.lose_ki(cost, 0)
             act(
-                g,
                 "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
                 True,
                 ch,
@@ -1179,7 +1147,6 @@ class CmdRunic(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
                 True,
                 ch,
@@ -1224,7 +1191,7 @@ class CmdResize(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -1261,8 +1228,8 @@ class CmdResize(Command):
                 else "The equipment is already medium sized.\r\n"
             )
             return
-        act(g, "@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
-        act(g, "@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
+        act("@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
+        act("@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
         obj.size = size
         ch.lose_stamina(obj.weight + ch.maximum_stamina() // 40, 0)
 
@@ -1313,7 +1280,6 @@ class CmdDig(Command):
                 return
             if not sand:
                 act(
-                    g,
                     "@yYou start digging in a spot of soft dirt. Once you have an appropriately sized hole you drop @G$p@y in and then cover it.@n",
                     True,
                     ch,
@@ -1322,7 +1288,6 @@ class CmdDig(Command):
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "@C$n@y starts digging in a spot of soft dirt. Once $e has an appropriately sized hole $e drops @G$p@y in and then covers it.@n",
                     True,
                     ch,
@@ -1332,7 +1297,6 @@ class CmdDig(Command):
                 )
             else:
                 act(
-                    g,
                     "@YYou start digging in a spot of soft sand. Once you have an appropriately sized hole you drop @G$p@Y in and then cover it.@n",
                     True,
                     ch,
@@ -1341,7 +1305,6 @@ class CmdDig(Command):
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "@C$n@Y starts digging in a spot of soft sand. Once $e has an appropriately sized hole $e drops @G$p@Y in and then covers it.@n",
                     True,
                     ch,
@@ -1361,7 +1324,6 @@ class CmdDig(Command):
             return
         if not sand:
             act(
-                g,
                 "@yYou slowly dig and reveal @G$p@y buried in the dirt! You pull it out and set it on the ground before covering the hole back up.@n",
                 True,
                 ch,
@@ -1370,7 +1332,6 @@ class CmdDig(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@y starts digging and shortly reveals @G$p@y buried in the dirt! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
                 True,
                 ch,
@@ -1380,7 +1341,6 @@ class CmdDig(Command):
             )
         else:
             act(
-                g,
                 "@YYou slowly dig and reveal @G$p@Y buried in the sand! You pull it out and set it on the ground before covering the hole back up.@n",
                 True,
                 ch,
@@ -1389,7 +1349,6 @@ class CmdDig(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@Y starts digging and shortly reveals @G$p@Y buried in the sand! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
                 True,
                 ch,
@@ -1476,7 +1435,6 @@ class CmdCook(Command):
         _gather_ingredients(g, ch, d, True)
         if skill < prob:
             act(
-                g,
                 "@wYou screw up the preparation of the recipe and end up wasting the ingredients!@n",
                 True,
                 ch,
@@ -1485,7 +1443,6 @@ class CmdCook(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@w starts to prepare some food, but ends up ruining the ingredients instead!@n",
                 True,
                 ch,
@@ -1504,7 +1461,6 @@ class CmdCook(Command):
             psbonus += 1
             expbonus += 3
         act(
-            g,
             "@wYou carefully prepare the ingredients and then start cooking them. After a while of patience  and skillful care you successfully make @D'@C$p@D'@w!@n",
             True,
             ch,
@@ -1513,7 +1469,6 @@ class CmdCook(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@w carefully prepares some ingredients and starts cooking them. After a while of patience and skillful care $e succeeds in making @D'@C$p@D'@w!@n",
             True,
             ch,
@@ -1574,7 +1529,6 @@ class CmdFeed(Command):
             ch.send("You need to be grouped with them first.\r\n")
             return
         act_triple(
-            g,
             act_msgs(
                 "@WYou take $p@W and pop it into @C$N@W's mouth!@n",
                 "@C$n@W takes $p@W and pops it into YOUR mouth!@n",
@@ -1619,7 +1573,6 @@ class CmdDecapitate(Command):
             AttackType.STAB,
         ):
             act(
-                g,
                 "@C$n@W reaches down and @rcuts@W the head off of @R$p@W!@n",
                 True,
                 ch,
@@ -1628,7 +1581,6 @@ class CmdDecapitate(Command):
                 act_target(act_to.room),
             )
             act(
-                g,
                 "@WYou reach down and @rcut@W the head off of @R$p@W!@n",
                 True,
                 ch,
@@ -1638,7 +1590,6 @@ class CmdDecapitate(Command):
             )
         else:
             act(
-                g,
                 "@C$n@W reaches down and @rtears@W the head off of @R$p@W!@n",
                 True,
                 ch,
@@ -1647,7 +1598,6 @@ class CmdDecapitate(Command):
                 act_target(act_to.room),
             )
             act(
-                g,
                 "@WYou reach down and @rtear@W the head off of @R$p@W!@n",
                 True,
                 ch,

@@ -136,8 +136,8 @@ def _created(g: GameWorld, ch: Character, obj: Object, cost: int, cooldown: bool
     ch.reveal_hiding(0)
     if cooldown:
         ch.con_cooldown = 10
-    act(g, "You hold out your hand and create $p out of your ki!", True, ch, obj, None, act_target(act_to.actor))
-    act(g, "$n holds out $s hand and creates $p out of thin air!", True, ch, obj, None, act_target(act_to.room))
+    act("You hold out your hand and create $p out of your ki!", True, ch, obj, None, act_target(act_to.actor))
+    act("$n holds out $s hand and creates $p out of thin air!", True, ch, obj, None, act_target(act_to.room))
     ch.lose_ki(cost, 0)
 
 
@@ -399,7 +399,7 @@ class CmdRecharge(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc() or ch.race is not Race.ANDROID:
             ch.send("Only androids can use recharge\r\n")
             return
@@ -419,7 +419,6 @@ class CmdRecharge(Command):
         ch.reveal_hiding(0)
         ch.con_cooldown = 10
         act(
-            g,
             "You focus your ki into your energy reserves, recharging them some.",
             True,
             ch,
@@ -427,7 +426,7 @@ class CmdRecharge(Command):
             None,
             act_target(act_to.actor),
         )
-        act(g, "$n stops and glows green briefly.", True, ch, None, None, act_target(act_to.room))
+        act("$n stops and glows green briefly.", True, ch, None, None, act_target(act_to.room))
         ch.lose_ki(cost, 0)
         if ch.current_stamina() + cost * 2 < ch.maximum_stamina():
             ch.gain_stamina(cost * 2, True)
@@ -462,7 +461,6 @@ class CmdRepair(Command):
         ch.reveal_hiding(0)
         ch.con_cooldown = 10
         act(
-            g,
             "You repair some of your outer casings and internal systems, with the small nano-robots contained in your body.",
             True,
             ch,
@@ -471,7 +469,6 @@ class CmdRepair(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "$n stops a moment as small glowing particles move across $s body.",
             True,
             ch,
@@ -550,7 +547,6 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
     kit.leave()
     kit.extract()
     act(
-        g,
         str_format("@WYou install the circuits and upgrade your maximum {}.@n", u.name),
         True,
         ch,
@@ -558,7 +554,7 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
         None,
         act_target(act_to.actor),
     )
-    act(g, "@C$n@W installs some circuits and upgrades $s systems.@n", True, ch, None, None, act_target(act_to.room))
+    act("@C$n@W installs some circuits and upgrades $s systems.@n", True, ch, None, None, act_target(act_to.room))
     u.gain(ch, gain, True)
     ch.send("@gGain @D[@G+{}@D]\r\n", add_commas(gain))
 
@@ -696,7 +692,6 @@ class CmdIngest(Command):
         ch.reveal_hiding(0)
         if has_flag(vict, AffFlag.ZANZOKEN) and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING:
             act_triple(
-                g,
                 act_msgs(
                     "@C$N@c disappears, avoiding your attempted ingestion!@n",
                     "@cYou disappear, avoiding @C$n's@c attempted @ringestion@c before reappearing!@n",
@@ -712,7 +707,6 @@ class CmdIngest(Command):
         # quirk: ch's speed is matched against ch's own
         if ch.speed() + rand_number(g, 1, 5) < ch.speed() + rand_number(g, 1, 5):
             act_triple(
-                g,
                 act_msgs(
                     "@WYou fling a piece of goo at @c$N@W, and try to ingest $M! $E manages to avoid your blob of goo though!@n",
                     "@C$n@W flings a piece of goo at you, you manage to avoid it though!@n",
@@ -726,7 +720,6 @@ class CmdIngest(Command):
             ch.wait = PULSE_3SEC
             return
         act_triple(
-            g,
             act_msgs(
                 "@WYou flings a piece of goo at @c$N@W! The goo engulfs $M and then returns to your body!@n",
                 "@C$n@W flings a piece of goo at you! The goo engulfs your body and then returns to @C$n@W!@n",
@@ -801,10 +794,9 @@ class CmdPlant(Command):
         tries_on_you, tries_on_them = "@C$n@w tries to plant $p@w on you!@n", "@C$n@w tries to plant $p@w on @c$N@w!@n"
         if roll <= detect and roll <= fail:
             ch.reveal_hiding(0)
-            act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
-            act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
+            act(tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
+            act(tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
             act(
-                g,
                 "@wYou try and fail to plant $p@w on @c$N@w, and $E notices!@n",
                 True,
                 ch,
@@ -814,7 +806,6 @@ class CmdPlant(Command):
             )
         elif roll <= fail:
             act(
-                g,
                 "@wYou try and fail to plant $p@w on @c$N@w! However no one seemed to notice.@n",
                 True,
                 ch,
@@ -824,10 +815,9 @@ class CmdPlant(Command):
             )
         elif obj.weight + vict.carried_weight() > vict.maximum_carry_weight():
             ch.reveal_hiding(0)
-            act(g, tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
-            act(g, tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
+            act(tries_on_you, True, ch, obj, vict, act_target(act_to.vict))
+            act(tries_on_them, True, ch, obj, vict, act_target(act_to.notvict))
             act(
-                g,
                 "@wYou try and fail to plant $p@w on @c$N@w because $E can't carry the weight. It seems $E noticed the attempt!@n",
                 True,
                 ch,
@@ -838,7 +828,6 @@ class CmdPlant(Command):
         else:
             if roll <= detect:
                 act(
-                    g,
                     "@cYou feel like the weight of your inventory has changed.@n",
                     True,
                     ch,
@@ -847,7 +836,6 @@ class CmdPlant(Command):
                     act_target(act_to.vict),
                 )
                 act(
-                    g,
                     "@c$N@w looks around after feeling $S pockets.@n",
                     True,
                     ch,
@@ -856,7 +844,6 @@ class CmdPlant(Command):
                     act_target(act_to.notvict),
                 )
                 act(
-                    g,
                     "@wYou plant $p@w on @c$N@w! @c$N @wseems to notice the change in weight in their inventory.@n",
                     True,
                     ch,
@@ -866,7 +853,6 @@ class CmdPlant(Command):
                 )
             else:
                 act(
-                    g,
                     "@wYou plant $p@w on @c$N@w! No one noticed, whew....@n",
                     True,
                     ch,
@@ -951,7 +937,6 @@ class CmdForgery(Command):
 
         ch.reveal_hiding(0)
         act(
-            g,
             "@c$n@w looks at $p, begins to work on forging a fake copy of it.@n",
             True,
             ch,
@@ -974,7 +959,6 @@ class CmdForgery(Command):
                 original.short_description,
             )
             act(
-                g,
                 "@c$n@w tried to duplicate $p but screws up somehow.@n",
                 True,
                 ch,
@@ -996,7 +980,7 @@ class CmdForgery(Command):
         kit.leave()
         kit.extract()
         ch.send("You make an excellent forgery of {}@n!\r\n", original.short_description)
-        act(g, "@c$n@w makes a perfect forgery of $p.@n", True, ch, original, None, act_target(act_to.room))
+        act("@c$n@w makes a perfect forgery of $p.@n", True, ch, original, None, act_target(act_to.room))
         ch.wait = PULSE_2SEC
 
 
@@ -1061,7 +1045,7 @@ class CmdAppraise(Command):
             return
 
         ch.reveal_hiding(0)
-        act(g, "@c$n@w looks at $p, turning it over in $s hands.@n", True, ch, obj, None, act_target(act_to.room))
+        act("@c$n@w looks at $p, turning it over in $s hands.@n", True, ch, obj, None, act_target(act_to.room))
         ch.improve_skill(Skill.APPRAISE, 1)
         # what's said of it instead, either side of its name, and how ch looks
         before, after, look = "", "", ""  # after: none, if it is looked at as usual
@@ -1077,7 +1061,7 @@ class CmdAppraise(Command):
             look = "@c$n@w looks at $p with an angry face.@n"
         if after:
             ch.send("{}{}{}\r\n", before, obj.short_description, after)
-            act(g, look, True, ch, obj, None, act_target(act_to.room))
+            act(look, True, ch, obj, None, act_target(act_to.room))
             ch.wait = PULSE_2SEC
             return
 
@@ -1094,7 +1078,6 @@ class CmdAppraise(Command):
             ch.send(slots)
         ch.send("Bonuses:")
         act(
-            g,
             "@c$n@w looks at $p and nods, a satisfied look on $s face.@n",
             True,
             ch,
@@ -1117,7 +1100,7 @@ class CmdDisguise(Command):
         if has_flag(ch, PlayerFlag.DISGUISED):
             ch.send("You stop disguising yourself.\r\n")
             set_flag(ch, PlayerFlag.DISGUISED, False)
-            act(g, "@C$n @wpulls off $s disguise and reveals $mself!", True, ch, None, None, act_target(act_to.room))
+            act("@C$n @wpulls off $s disguise and reveals $mself!", True, ch, None, None, act_target(act_to.room))
             return
         if not ch.knows_skill(Skill.DISGUISE):
             return
@@ -1130,7 +1113,6 @@ class CmdDisguise(Command):
         if ch.skill(Skill.DISGUISE) > axion_dice(g, -10):
             ch.send("You managed to disguise yourself with some skilled manipulation of your headwear.\r\n")
             act(
-                g,
                 "@C$n @wmanages to disguise $mself with some skilled manipulation of $s headwear.",
                 True,
                 ch,
@@ -1142,7 +1124,6 @@ class CmdDisguise(Command):
             return
         ch.send("You finish attempting to disguise yourself, but realize you failed and need to try again.\r\n")
         act(
-            g,
             "@C$n @wattempts and fails to disguise $mself properly and must try again.",
             True,
             ch,
@@ -1161,7 +1142,6 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
                 ch.send("Your stamina is full.\r\n")
                 return
             act(
-                g,
                 "@WYou place the $p@W against your chest and feel a rush of stamina as it automatically administers the dose.@n",
                 True,
                 ch,
@@ -1170,7 +1150,6 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@W places an $p@W against $s chest and a loud click is heard.@n",
                 True,
                 ch,
@@ -1190,8 +1169,8 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
             if not has_flag(ch, AffFlag.BURNED):
                 ch.send("You are not burned.\r\n")
                 return
-            act(g, "@WYou gently apply the salve to your burns.@n", True, ch, item, None, act_target(act_to.actor))
-            act(g, "@C$n@W gently applies a burn salve to $s burns.@n", True, ch, item, None, act_target(act_to.room))
+            act("@WYou gently apply the salve to your burns.@n", True, ch, item, None, act_target(act_to.actor))
+            act("@C$n@W gently applies a burn salve to $s burns.@n", True, ch, item, None, act_target(act_to.room))
             set_flag(ch, AffFlag.BURNED, False)
             item.extract()
         case 383:  # antitoxin
@@ -1199,7 +1178,6 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
                 ch.send("You are not poisoned.\r\n")
                 return
             act(
-                g,
                 "@WYou place the $p@W against your neck and feel a rush of relief as the antitoxiin enters your bloodstream.@n",
                 True,
                 ch,
@@ -1208,7 +1186,6 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@W places an $p@W against $s neck and a loud click is heard.@n",
                 True,
                 ch,
@@ -1220,7 +1197,6 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
             item.extract()
         case 385:  # restorative vial
             act(
-                g,
                 "@WYou drink the contents of the vial before disposing of it.@n",
                 True,
                 ch,
@@ -1228,10 +1204,10 @@ def _use_supply(g: GameWorld, ch: Character, item: Object) -> None:
                 None,
                 act_target(act_to.actor),
             )
-            act(g, "@C$n@W dinks a $p and then disposes of it.@n", True, ch, item, None, act_target(act_to.room))
+            act("@C$n@W dinks a $p and then disposes of it.@n", True, ch, item, None, act_target(act_to.room))
             if has_flag(ch, AffFlag.BLIND):
-                act(g, "@WYour eyesight has returned!@n", True, ch, item, None, act_target(act_to.actor))
-                act(g, "@C$n@W eyesight seems to have returned.@n", True, ch, item, None, act_target(act_to.room))
+                act("@WYour eyesight has returned!@n", True, ch, item, None, act_target(act_to.actor))
+                act("@C$n@W eyesight seems to have returned.@n", True, ch, item, None, act_target(act_to.room))
                 ch.remove_empty_affects_setting(AffFlag.BLIND)
             refreshed = True
             if float(ch.current_power_level()) <= ch.effective_maximum_power_level() * 0.99:
@@ -1386,7 +1362,7 @@ class CmdCompare(Command):
                 msg = "$p and $P look about the same."
             else:
                 msg = "$p looks better than $P." if value1 > value2 else "$p looks worse than $P."
-        act(g, msg, False, ch, obj1, obj2, act_target(act_to.actor))
+        act(msg, False, ch, obj1, obj2, act_target(act_to.actor))
 
 
 class CmdBreak(Command):
@@ -1410,7 +1386,7 @@ class CmdBreak(Command):
             ch.send("Seems like it's already broken!\r\n")
             return
         ch.send("You ruin {}.\r\n", obj.short_description)
-        act(g, "$n ruins $p.", False, ch, obj, None, act_target(act_to.room))
+        act("$n ruins $p.", False, ch, obj, None, act_target(act_to.room))
         obj.value[VAL_ALL_HEALTH] = 0
         toggle_flag(obj, ExtraFlag.BROKEN)
 
@@ -1429,19 +1405,19 @@ def _unfixable(obj: Object) -> str:
 def _fix_thing(g: GameWorld, ch: Character, obj: Object, kit: Object) -> None:
     """fix (obj), with a repair kit"""
     if ch.skill(Skill.FIX) < axion_dice(g, 0):
-        act(g, "You try to repair $p but screw up..", True, ch, obj, None, act_target(act_to.actor))
-        act(g, "$n tries to repair $p but screws up..", True, ch, obj, None, act_target(act_to.room))
+        act("You try to repair $p but screw up..", True, ch, obj, None, act_target(act_to.actor))
+        act("$n tries to repair $p but screws up..", True, ch, obj, None, act_target(act_to.room))
         kit.extract()
         ch.improve_skill(Skill.FIX, 1)
         ch.wait = PULSE_2SEC
         return
     if obj.value[VAL_ALL_HEALTH] + ch.skill(Skill.FIX) < 100:
         ch.send("You repair {} a bit.\r\n", obj.short_description)
-        act(g, "$n repairs $p a bit.", False, ch, obj, None, act_target(act_to.room))
+        act("$n repairs $p a bit.", False, ch, obj, None, act_target(act_to.room))
         obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] + ch.skill(Skill.FIX)
     else:
         ch.send("You repair {} completely.\r\n", obj.short_description)
-        act(g, "$n repairs $p completely.", False, ch, obj, None, act_target(act_to.room))
+        act("$n repairs $p completely.", False, ch, obj, None, act_target(act_to.room))
         obj.value[VAL_ALL_HEALTH] = 100
     set_flag(obj, ExtraFlag.BROKEN, False)
     # Something not carried teaches a little, once, until a lucky fix makes it teach again
@@ -1468,14 +1444,14 @@ def _fix_self(g: GameWorld, ch: Character, kit: Object) -> None:
         ch.send("Your body is already in peak condition.\r\n")
         return
     if ch.skill(Skill.FIX) < axion_dice(g, 0):
-        act(g, "You try to repair your body but screw up..", True, ch, None, None, act_target(act_to.actor))
-        act(g, "$n tries to repair $s body but screws up..", True, ch, None, None, act_target(act_to.room))
+        act("You try to repair your body but screw up..", True, ch, None, None, act_target(act_to.actor))
+        act("$n tries to repair $s body but screws up..", True, ch, None, None, act_target(act_to.room))
         kit.extract()
         ch.improve_skill(Skill.FIX, 1)
         ch.wait = PULSE_5SEC
         return
-    act(g, "You use the repair kit to fix part of your body...", True, ch, None, None, act_target(act_to.actor))
-    act(g, "$n works on their body with a repair kit.", True, ch, None, None, act_target(act_to.room))
+    act("You use the repair kit to fix part of your body...", True, ch, None, None, act_target(act_to.actor))
+    act("$n works on their body with a repair kit.", True, ch, None, None, act_target(act_to.room))
     add = int((ch.effective_maximum_power_level() * 0.005 + 10) * ch.skill(Skill.FIX))
     kit.extract()
     if ch.gain_health(add, True) == ch.effective_maximum_power_level():

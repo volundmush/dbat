@@ -515,7 +515,6 @@ class Forms:
                 if self.armor > 50000:
                     self.armor = 50000
                 act(
-                    g,
                     "@gYour @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. You quickly shed it and reveal a stronger version that was growing beneath it! At the same time you feel your adrenal sacs to be more efficient@n",
                     True,
                     self,
@@ -524,7 +523,6 @@ class Forms:
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "@G$n's@g @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. Suddenly $e sheds the damaged @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn and reveals a stronger version that had been growing underneath!@n",
                     True,
                     self,

@@ -67,12 +67,7 @@
 1 py/src/dbat/dg/triggers.py
 8 py/src/dbat/dg/uids.py
 15 py/src/dbat/dg/wizard.py
-1 py/src/dbat/entities/character_utils.py
-1 py/src/dbat/entities/characters.py
-1 py/src/dbat/entities/components.py
-1 py/src/dbat/entities/mob_talk.py
-6 py/src/dbat/entities/objects.py
-8 py/src/dbat/entities/world_audit.py
+1 py/src/dbat/entities/world_audit.py
 1 py/src/dbat/harness/bot.py
 41 py/src/dbat/harness/legacy_api.py
 1 py/src/dbat/harness/olc.py
@@ -134,5 +129,3 @@
 9 py/src/dbat/systems/techniques.py
 12 py/src/dbat/systems/vehicles.py
 4 py/src/dbat/systems/weather.py
-1 py/src/dbat/util/log.py
-11 py/src/dbat/util/screen.py

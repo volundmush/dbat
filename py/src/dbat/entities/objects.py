@@ -110,7 +110,8 @@ def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
         elem = tmp
 
 
-def _log_dupe_objects(g: GameWorld, obj1: Object, obj2: Object) -> None:
+def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
+    g = obj1.world
     mudlog(
         g,
         LogLevel.BRIEF,
@@ -147,7 +148,7 @@ def check_unique_id(g: GameWorld, obj: Object | None) -> None:
             mud_log("SYSERR: check_unique_id checking for existing object?!")
         if elem.generation == obj.generation and elem.unique_id == obj.unique_id:
             assert elem.obj is not None
-            _log_dupe_objects(g, elem.obj, obj)
+            _log_dupe_objects(elem.obj, obj)
             set_flag(obj, ExtraFlag.PURGE, True)
         elem = elem.next_e
 
@@ -207,8 +208,9 @@ def clear_object(obj: Object | ObjectPrototype) -> None:
     obj.item_number = None
 
 
-def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[ObjectPrototype], bool]) -> int:
+def _vnum_listing(ch: Character, matches: Callable[[ObjectPrototype], bool]) -> int:
     """The object prototypes that match, listed to ch; how many there were."""
+    g = ch.world
 
     found = 0
     for nr in g.object_prototypes.vnums():
@@ -225,33 +227,32 @@ def _vnum_listing(g: GameWorld, ch: Character, matches: Callable[[ObjectPrototyp
     return found
 
 
-def vnum_object(g: GameWorld, searchname: str, ch: Character) -> int:
+def vnum_object(searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
-    return _vnum_listing(g, ch, lambda o: isname(searchname, o.name))
+    return _vnum_listing(ch, lambda o: isname(searchname, o.name))
 
 
-def vnum_material(g: GameWorld, searchname: str, ch: Character) -> int:
+def vnum_material(searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
-    return _vnum_listing(g, ch, lambda o: isname(searchname, Material.label_of(o.value[VAL_ALL_MATERIAL])))
+    return _vnum_listing(ch, lambda o: isname(searchname, Material.label_of(o.value[VAL_ALL_MATERIAL])))
 
 
-def vnum_weapontype(g: GameWorld, searchname: str, ch: Character) -> int:
+def vnum_weapontype(searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(
-        g,
         ch,
         lambda o: o.type_flag == ItemType.WEAPON and isname(searchname, WeaponType.label_of(o.value[VAL_WEAPON_SKILL])),
     )
 
 
-def vnum_armortype(g: GameWorld, searchname: str, ch: Character) -> int:
+def vnum_armortype(searchname: str, ch: Character) -> int:
     from dbat.systems.search import isname
 
     return _vnum_listing(
-        g, ch, lambda o: o.type_flag == ItemType.ARMOR and isname(searchname, armor_type[o.value[VAL_ARMOR_SKILL]])
+        ch, lambda o: o.type_flag == ItemType.ARMOR and isname(searchname, armor_type[o.value[VAL_ARMOR_SKILL]])
     )
 
 

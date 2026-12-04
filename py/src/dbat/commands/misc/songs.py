@@ -95,7 +95,7 @@ def _out_of_ki(g: GameWorld, ch: Character) -> bool:
     if ch.current_ki() > 0:
         return False
     ch.send(_OUT_OF_KI)
-    act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
+    act(_STOPS, True, ch, None, None, act_target(act_to.room))
     ch.song = None
     return True
 
@@ -116,7 +116,6 @@ _LIMBS = (
 def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
-            g,
             "@CYour skillfully playing of the Song of Safety has an effect on @c$N@C.@n",
             True,
             ch,
@@ -126,7 +125,6 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
         )
     else:
         act(
-            g,
             "@CYour skillfully playing of the Song of Safety has an effect on your own body@C.@n",
             True,
             ch,
@@ -146,7 +144,6 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
             vict.set_limb(mended, 100)
     if vict is not ch:
         act(
-            g,
             "@c$n's@C soothing Song of Safety has recovered some of your powerlevel, stamina, and limb condition.",
             True,
             ch,
@@ -154,14 +151,13 @@ def _play_safety(g: GameWorld, ch: Character, vict: Character, skill: int) -> No
             vict,
             act_target(act_to.vict),
         )
-    act(g, "@c$n@C continues playing $s ocarina!@n", True, ch, None, vict, act_target(act_to.notvict))
+    act("@c$n@C continues playing $s ocarina!@n", True, ch, None, vict, act_target(act_to.notvict))
     ch.improve_skill(Skill.MYSTIC_MUSIC, 2)
     ch.lose_ki(int((ch.maximum_ki() * 0.0003) + skill), 0)
 
 
 def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
     act_triple(
-        g,
         act_msgs(
             "@CYour forboding music has caused @c$N's@C shadows to stitch into $S body, slowing $S actions!@n",
             "@c$n's@C forboding music has caused YOUR shadows to stitch into YOUR body, slow YOUR actions down!@n",
@@ -182,7 +178,6 @@ def _play_shadow_stitch(g: GameWorld, ch: Character, vict: Character, skill: int
 def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
-            g,
             "@CYour triumphant and soaring music has powered a barrier around @c$N@C!@n",
             True,
             ch,
@@ -191,7 +186,6 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n's@C triumphant and soaring music has powered a barrier around you!@n",
             True,
             ch,
@@ -201,7 +195,6 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
         )
     else:
         act(
-            g,
             "@CYour triumphant and soaring music has powered a barrier around yourself@C!@n",
             True,
             ch,
@@ -210,7 +203,6 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
             act_target(act_to.actor),
         )
     act(
-        g,
         "@c$n's@C triumphant and soaring music has powered a barrier around @c$N@C!@n",
         True,
         ch,
@@ -228,7 +220,6 @@ def _play_shielding(g: GameWorld, ch: Character, vict: Character, skill: int) ->
 
 def _teleport_listener(g: GameWorld, ch: Character, vict: Character, to: _destination) -> None:
     act_triple(
-        g,
         act_msgs(
             str_format("@CYour Teleportation Melody has transported @c$N@C to {} in a flash!@n", to.planet),
             str_format("@c$n's@C Teleportation Melody has transported you to {} in a flash!@n", to.planet),
@@ -251,13 +242,12 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
 
     if _held_instrument(g, ch) is None:
         ch.send("You do not have an instrument.\r\n")
-        act(g, _STOPS, True, ch, None, None, act_target(act_to.room))
+        act(_STOPS, True, ch, None, None, act_target(act_to.room))
         ch.song = None
         return
 
     if skill <= diceroll:
         act(
-            g,
             "@CYou mess up a portion of the song, but continue playing.@n",
             True,
             ch,
@@ -266,7 +256,6 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(
-            g,
             "@c$n@C messes up a portion of $s song, but continues to play.@n",
             True,
             ch,
@@ -275,9 +264,8 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
             act_target(act_to.room),
         )
         return
-    act(g, "@CYou continue playing your song.@n", True, ch, None, None, act_target(act_to.actor))
+    act("@CYou continue playing your song.@n", True, ch, None, None, act_target(act_to.actor))
     act(
-        g,
         str_format("@c$n@C continues playing @y'@Y{}@y'@C.@n", _song_name(song)),
         True,
         ch,
@@ -316,7 +304,6 @@ def _resolve_song(g: GameWorld, ch: Character) -> None:
     char_to_room(g, ch, room_vnum(teleport.room))
     ch.song = None
     act(
-        g,
         str_format(
             "@CFinally as the last of your comrades has been teleported you teleport yourself to {} and stop your song.@n",
             teleport.planet,
@@ -380,8 +367,8 @@ class CmdSong(Command):
             return
 
         if ch.song is not None:
-            act(g, "@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
-            act(g, "@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
+            act("@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
+            act("@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
             ch.song = None
             return
 
@@ -430,8 +417,8 @@ class CmdSong(Command):
                 )
                 return
             ch.song = to.song
-        act(g, t.to_char, True, ch, None, None, act_target(act_to.actor))
-        act(g, t.to_room, True, ch, None, None, act_target(act_to.room))
+        act(t.to_char, True, ch, None, None, act_target(act_to.actor))
+        act(t.to_room, True, ch, None, None, act_target(act_to.room))
         if t.song is not None:
             ch.song = t.song
         ch.lose_ki(cost, 0)

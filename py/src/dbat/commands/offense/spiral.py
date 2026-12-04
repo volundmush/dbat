@@ -66,9 +66,8 @@ class SpiralBlast(KiAttack):
 
     @staticmethod
     def end(ch: Character, why: str) -> None:
-        g = ch.world
-        act(g, why, True, ch, None, None, act_target(act_to.actor))
-        act(g, "@C$n@W slows down until $s vortex disappears.@n", True, ch, None, None, act_target(act_to.room))
+        act(why, True, ch, None, None, act_target(act_to.actor))
+        act("@C$n@W slows down until $s vortex disappears.@n", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, PlayerFlag.SPIRAL, False)
 
     def at_victim(self) -> None:
@@ -143,7 +142,7 @@ class CmdSpiral(Command):
         set_flag(ch, PlayerFlag.SPIRAL, True)
         ch.improve_skill(Skill.SPIRAL_COMET, 0)
         to_char, to_room = texts.VORTEX
-        act(g, to_char, True, ch, None, None, act_target(act_to.actor))
-        act(g, to_room, True, ch, None, None, act_target(act_to.room))
+        act(to_char, True, ch, None, None, act_target(act_to.actor))
+        act(to_room, True, ch, None, None, act_target(act_to.room))
         FirstBlast.fire(ch, vict, roll)
         cool_down(ch, 8)

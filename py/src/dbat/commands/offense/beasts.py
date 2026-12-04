@@ -109,7 +109,7 @@ class CmdBite(BeastAttack):
         g, ch, vict = self.g, self.ch, self.vict
         if ch.is_npc() or axion_dice(g, 0) <= vict.aff_abils.con or rand_number(g, 1, 5) != 5:
             return
-        act(g, "@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
-        act(g, "@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
+        act("@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
+        act("@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
         vict.poisonby = ch
         vict.assign_affect(AffFlag.POISON, Skill.POISON, ch.aff_abils.intel // 50 + 1, 0, 0, 0, 0, 0, 0)

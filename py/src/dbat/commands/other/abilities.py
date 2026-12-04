@@ -137,7 +137,6 @@ class CmdWill(Command):
         if failed:
             ch.reveal_hiding(0)  # which rolls dice of its own, so after the roll
             act(
-                g,
                 "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and the M on your forehead burns brightly. After a few moments you give up, having failed to overcome the majinization!@n",
                 True,
                 ch,
@@ -146,7 +145,6 @@ class CmdWill(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@W$n focuses hard with $s eyes closed. Dark purple energy swirls around $s body and the M on $s head burns brightly. After a few moments $n seems to give up and the commotion dies down.@n",
                 True,
                 ch,
@@ -158,7 +156,6 @@ class CmdWill(Command):
         pay()  # quirk: success costs it all again
         ch.reveal_hiding(0)
         act(
-            g,
             "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and the M on your forehead burns brightly. After a few moments the ground splits beneath you and while letting out a piercing scream the M disappears from your forehead! You are free while still keeping the boost you had recieved from the majinization!@n",
             True,
             ch,
@@ -167,7 +164,6 @@ class CmdWill(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@W$n focuses hard with $s eyes closed. Dark purple energy swirls around $s body and the M on $s head burns brightly. After a few moments the ground beneath $n splits and $e lets out a piercing scream. The M on $s forehead disappears!@n",
             True,
             ch,
@@ -183,20 +179,20 @@ class CmdInfuse(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if not ch.knows_skill(Skill.INFUSE):
             return
         if has_flag(ch, AffFlag.INFUSE):
-            act(g, "You stop infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
-            act(g, "$n stops infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
+            act("You stop infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
+            act("$n stops infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
             set_flag(ch, AffFlag.INFUSE, False)
             return
         if ch.current_ki() < ch.maximum_ki() // 100:
             ch.send("You don't have enough ki to infuse into your attacks!\r\n")
             return
         ch.reveal_hiding(0)
-        act(g, "You start infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
-        act(g, "$n starts infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
+        act("You start infusing ki into your attacks.", True, ch, None, None, act_target(act_to.actor))
+        act("$n starts infusing ki into $s attacks.", True, ch, None, None, act_target(act_to.room))
         set_flag(ch, AffFlag.INFUSE, True)
         ch.lose_ki(ch.maximum_ki() // 100, 0)
 
@@ -238,7 +234,6 @@ class CmdParalyze(Command):
         if vict.has_bonus(BonusTrait.INSOMNIAC):
             ch.lose_ki(cost, 0)
             act_triple(
-                g,
                 act_msgs(
                     "@RYou focus ki and point both your arms at @r$N@R. However $N seems to shake off your paralysis attack!@n",
                     "@r$n @Rfocuses ki and points both $s arms at YOU! Your insomnia makes you immune to $s feeble paralysis attempt.@n",
@@ -253,7 +248,6 @@ class CmdParalyze(Command):
         ch.reveal_hiding(0)
         if prob < perc:
             act_triple(
-                g,
                 act_msgs(
                     "@RYou focus ki and point both your arms at @r$N@R. However $E manages to avoid your attempt to paralyze $M!@n",
                     "@r$n @Rfocuses ki and points both $s arms at YOU! You manage to avoid $s technique though...@n",
@@ -266,7 +260,6 @@ class CmdParalyze(Command):
             )
         else:
             act_triple(
-                g,
                 act_msgs(
                     "@RYou focus ki and point both your arms at @r$N@R. Your ki flows into $S body and partially paralyzes $M!@n",
                     "@r$n @Rfocuses ki and points both $s arms at YOU! You are caught in $s paralysis technique and now can barely move!@n",
@@ -305,7 +298,6 @@ class CmdTaisha(Command):
         ch.reveal_hiding(0)
         if prob < perc:
             act(
-                g,
                 "@WYou hold up your hands while channeling ki. Your technique fails to produce an aura though....@n",
                 True,
                 ch,
@@ -314,7 +306,6 @@ class CmdTaisha(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@g$n@W holds up $s hands while channeling ki. $s technique fails to produce an aura though....",
                 True,
                 ch,
@@ -325,7 +316,6 @@ class CmdTaisha(Command):
             ch.improve_skill(Skill.TAISHA_REIKI, 1)
             return
         act(
-            g,
             "@WYou hold up your hands while channeling ki. Suddenly a @wburst@W of calming @Cblue@W light covers the surrounding area!@n",
             True,
             ch,
@@ -334,7 +324,6 @@ class CmdTaisha(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@g$n holds up $s hands while channeling ki. Suddenly a @wburst@W of calming @Cblue@W light covers the surrounding area!@n",
             True,
             ch,
@@ -379,7 +368,6 @@ class CmdKuraiiro(Command):
         ch.reveal_hiding(0)
         if failed:
             act(
-                g,
                 "You crouch down and scream as your eyes turn red. You attempt to tap into your dark energies but you fail!",
                 True,
                 ch,
@@ -388,7 +376,6 @@ class CmdKuraiiro(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@w crouches down and screams as $s eyes turn red and $e attempts to tap into dark energies but fails!",
                 True,
                 ch,
@@ -398,7 +385,6 @@ class CmdKuraiiro(Command):
             )
         else:
             act(
-                g,
                 "You crouch down and scream as your eyes turn red. You attempt to tap into your dark energies and succeed as a rush of energy explodes around you!",
                 True,
                 ch,
@@ -407,7 +393,6 @@ class CmdKuraiiro(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@c$n@w crouches down and screams as $s eyes turn red. Suddenly $e manages to tap into dark energies and a rush of energy explodes around $m!",
                 True,
                 ch,
@@ -455,7 +440,6 @@ class CmdCandy(Command):
         ch.reveal_hiding(0)
         if dodged:
             act_triple(
-                g,
                 act_msgs(
                     "@cYou aim your forelock at @R$N@c and fire a beam of energy but it is dodged!@n",
                     "",
@@ -473,7 +457,6 @@ class CmdCandy(Command):
             ch.wait = PULSE_3SEC
             return
         act_triple(
-            g,
             act_msgs(
                 "@cYou aim your forelock at @R$N@c and fire a beam of energy that envelopes $S entire body and changes $M into candy!@n",
                 "",
@@ -547,7 +530,6 @@ class CmdFuture(Command):
         ch.reveal_hiding(0)
         if self:
             act_triple(
-                g,
                 act_msgs(
                     "@CYou focus your energy into your mind and awaken your latent Future Sight powers!@n",
                     "@C$n focuses $s energy while closing $s eyes for a moment.@n",
@@ -560,7 +542,6 @@ class CmdFuture(Command):
             )
         else:
             act_triple(
-                g,
                 act_msgs(
                     "@CYou focus your energy into your fingers before stabbing your claws into $N and bestowing the power of Future Sight upon $M. Shortly after $E passes out.@n",
                     "@C$n focuses $s energy into $s fingers before stabbing $s claws into YOUR neck and bestowing the power of Future Sight upon you! Soon after you pass out!@n",
@@ -583,7 +564,7 @@ class CmdSuppress(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if ch.is_npc():
@@ -607,9 +588,8 @@ class CmdSuppress(Command):
                 ch.send("You are not suppressing!\r\n")
                 return
             ch.reveal_hiding(0)
-            act(g, "@GYou stop suppressing your current powerlevel!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@GYou stop suppressing your current powerlevel!@n", True, ch, None, None, act_target(act_to.actor))
             act(
-                g,
                 "@G$n smiles as a rush of power erupts around $s body briefly.@n",
                 True,
                 ch,
@@ -625,7 +605,6 @@ class CmdSuppress(Command):
             return
         ch.reveal_hiding(0)
         act(
-            g,
             "@GYou alter your suppression level!@n"
             if ch.suppression != 0
             else "@GYou suppress your current powerlevel!@n",
@@ -635,7 +614,7 @@ class CmdSuppress(Command):
             None,
             act_target(act_to.actor),
         )
-        act(g, "@G$n seems to concentrate for a moment.@n", True, ch, None, None, act_target(act_to.room))
+        act("@G$n seems to concentrate for a moment.@n", True, ch, None, None, act_target(act_to.room))
         ch.suppression = num
 
 
@@ -654,7 +633,6 @@ class CmdHasshuken(Command):
         ch.reveal_hiding(0)
         if perc < prob:
             act(
-                g,
                 "@WYou try to move your arms at incredible speeds but screw up and waste some of your stamina.@n",
                 True,
                 ch,
@@ -663,7 +641,6 @@ class CmdHasshuken(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@W tries to move $s arms at incredible speeds but screws up and wastes some of $s stamina.@n",
                 True,
                 ch,
@@ -673,7 +650,6 @@ class CmdHasshuken(Command):
             )
         else:
             act(
-                g,
                 "@WYou concentrate and start to move your arms at incredible speeds.@n",
                 True,
                 ch,
@@ -682,7 +658,6 @@ class CmdHasshuken(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@W concentrates and starts to move $s arms at incredible speeds.@n",
                 True,
                 ch,
@@ -753,7 +728,6 @@ class CmdImplant(Command):
         ch.reveal_hiding(0)
         if vict is not ch:
             act_triple(
-                g,
                 act_msgs(
                     str_format(
                         "@WYou place the $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {}!@n",
@@ -775,7 +749,6 @@ class CmdImplant(Command):
             )
         else:
             act(
-                g,
                 str_format(
                     "@WYou place the $p@W up to your body. It automaticly adjusts itself, becoming a new {}!@n", name
                 ),
@@ -786,7 +759,6 @@ class CmdImplant(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 str_format(
                     "@C$n@W places the $p@W up to $s body. It automaticly adjusts itself, becoming a new {}!@n", name
                 ),
@@ -808,7 +780,7 @@ class CmdFury(Command):
     min_position = Position.FIGHTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         refusal = ""
@@ -836,7 +808,6 @@ class CmdFury(Command):
             ch.fury = 50
         ch.reveal_hiding(0)
         act(
-            g,
             "You release your fury! Your very next attack is guaranteed to rip your foes a new one!",
             True,
             ch,
@@ -845,7 +816,6 @@ class CmdFury(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "$n screams furiously as a look of anger appears on $s face!",
             True,
             ch,
@@ -862,7 +832,7 @@ class CmdMajinize(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if ch.race is not Race.MAJIN:
@@ -897,7 +867,6 @@ class CmdMajinize(Command):
         if ours:  # undone, taking back what it gave
             ch.reveal_hiding(0)
             act_triple(
-                g,
                 act_msgs(
                     "You remove $N's majinization, freeing them from your influence, but also weakening them.",
                     "$n removes your majinization, freeing you from their influence, and weakening you!",
@@ -921,7 +890,6 @@ class CmdMajinize(Command):
             return
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "You focus your power into $N, influencing their mind and increasing their strength! After the struggle ends in $S mind a glowing purple M forms on $S forehead.",
                 "$n focuses power into you, influencing your mind and increasing your strength! After the struggle in your mind ends a glowing purple M forms on your forehead.",
@@ -960,7 +928,7 @@ class CmdSpit(Command):
         if not ch.can_kill(vict, None, 0):
             return
         if has_flag(vict, AffFlag.PARALYZE):
-            act(g, "$N has already been turned to stone.", True, ch, None, vict, act_target(act_to.actor))
+            act("$N has already been turned to stone.", True, ch, None, vict, act_target(act_to.actor))
             return
         if vict.fighting:
             vict.send("You can't manage to spit on them, they are moving around too much!\r\n")  # quirk: told to vict
@@ -973,7 +941,6 @@ class CmdSpit(Command):
             ch.lose_ki(cost, 0)
             ch.reveal_hiding(0)
             act_triple(
-                g,
                 act_msgs(
                     "@WGathering spit you concentrate ki into a wicked loogie and let it loose, but it falls short of hitting @c$N@W!@n",
                     "@C$n@W seems to focus ki before hawking a loogie at you! Fortunatly the loogie falls short.@n",
@@ -991,7 +958,6 @@ class CmdSpit(Command):
             ch.lose_ki(cost, 0)
             ch.reveal_hiding(0)
             act_triple(
-                g,
                 act_msgs(
                     "@C$N@c disappears, avoiding your spit before reappearing!@n",
                     "@cYou disappear, avoiding @C$n's@c @rstone spit@c before reappearing!@n",
@@ -1014,7 +980,6 @@ class CmdSpit(Command):
         ch.lose_ki(cost, 0)
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "@WGathering spit you concentrate ki into a wicked loogie and let it loose, and it smacks into @c$N@W turning $M into stone!@n",
                 "@C$n@W seems to focus ki before hawking a loogie at you! It manages to hit and you instantly turn to stone!@n",
@@ -1067,13 +1032,12 @@ def _android_absorb(g: GameWorld, ch: Character, vict: Character) -> None:
         return
     ch.reveal_hiding(0)
     if ch.skill_for_attempt(Skill.ABSORB) < axion_dice(g, 0):
-        act_triple(g, _ABSORB_AVOIDED, ch, None, vict)
+        act_triple(_ABSORB_AVOIDED, ch, None, vict)
         ch.improve_skill(Skill.ABSORB, 1)
         if vict.is_npc() and vict.is_humanoid() and rand_number(g, 1, 3) == 3:
             _fight_each_other(g, ch, vict)
     else:
         act_triple(
-            g,
             act_msgs(
                 "@WYou rush at @c$N@W and try to absorb from them, and manage to grab on!@n",
                 "@C$n@W rushes at you and tries to grab you, and manages to grab on!@n",
@@ -1106,13 +1070,12 @@ def _bio_swallow(g: GameWorld, ch: Character, vict: Character) -> None:
         return
     ch.reveal_hiding(0)
     if ch.skill(Skill.ABSORB) < axion_dice(g, 0):
-        act_triple(g, _ABSORB_AVOIDED, ch, None, vict)
+        act_triple(_ABSORB_AVOIDED, ch, None, vict)
         ch.improve_skill(Skill.ABSORB, 1)
         _fight_each_other(g, ch, vict)
         ch.wait = PULSE_3SEC
         return
     act_triple(
-        g,
         act_msgs(
             "@WYou rush at @c$N@W and your tail engulfs $M! You quickly suck $S squirming body into your tail, absorbing $m!@n",
             "@C$n@W rushes at you and $s tail engulfs you! $e quickly sucks your squirming body into $s tail, absorbing you!@n",
@@ -1173,13 +1136,12 @@ def _bio_extract(g: GameWorld, ch: Character, vict: Character) -> None:
         ch.send(refusal)
         return
     if ch.skill(Skill.ABSORB) < failthresh:
-        act_triple(g, _ABSORB_AVOIDED, ch, None, vict)
+        act_triple(_ABSORB_AVOIDED, ch, None, vict)
         ch.improve_skill(Skill.ABSORB, 0)
         _fight_each_other(g, ch, vict)
         ch.wait = PULSE_4SEC
         return
     act_triple(
-        g,
         act_msgs(
             "@WYou rush at @c$N@W and stab them with your tail! You quickly suck out all the bio extract you need and leave the empty husk behind!",
             "",
@@ -1247,7 +1209,6 @@ class CmdAbsorb(Command):
         drained = ch.absorbing
         if drained is not None:
             act_triple(
-                g,
                 act_msgs(
                     "@WYou stop absorbing from @c$N@W!@n",
                     "$n stops absorbing from you!",
@@ -1323,11 +1284,11 @@ def _regrow_limbs(g: GameWorld, ch: Character) -> None:
         if set_first:
             ch.set_limb(limb, 100)
         if regrown:
-            act(g, str_format("You regrow your {}!", name), True, ch, None, None, act_target(act_to.actor))
-            act(g, str_format("$n regrows $s {}!", name), True, ch, None, None, act_target(act_to.room))
+            act(str_format("You regrow your {}!", name), True, ch, None, None, act_target(act_to.actor))
+            act(str_format("$n regrows $s {}!", name), True, ch, None, None, act_target(act_to.room))
         else:
-            act(g, str_format("Your broken {} mends itself!", name), True, ch, None, None, act_target(act_to.actor))
-            act(g, str_format("$n regenerates $s broken {}!", name), True, ch, None, None, act_target(act_to.room))
+            act(str_format("Your broken {} mends itself!", name), True, ch, None, None, act_target(act_to.actor))
+            act(str_format("$n regenerates $s broken {}!", name), True, ch, None, None, act_target(act_to.room))
         if not set_first:
             ch.set_limb(limb, 100)
 
@@ -1389,7 +1350,6 @@ class CmdRegenerate(Command):
         ch.reveal_hiding(0)
         if ch.current_power_level() >= ch.effective_maximum_power_level():
             act(
-                g,
                 "You concentrate your ki and regenerate your body completely.",
                 True,
                 ch,
@@ -1397,15 +1357,14 @@ class CmdRegenerate(Command):
                 None,
                 act_target(act_to.actor),
             )
-            act(g, "$n concentrates and regenerates $s body completely.", True, ch, None, None, act_target(act_to.room))
+            act("$n concentrates and regenerates $s body completely.", True, ch, None, None, act_target(act_to.room))
         else:
             r = next((each for each in _REGENERATIONS if amt < ch.effective_maximum_power_level() // each[0]), None)
             if r is not None:
-                act(g, r[1], True, ch, None, None, act_target(act_to.actor))
-                act(g, r[2], True, ch, None, None, act_target(act_to.room))
+                act(r[1], True, ch, None, None, act_target(act_to.actor))
+                act(r[2], True, ch, None, None, act_target(act_to.room))
             else:
                 act(
-                    g,
                     "You concentrate your ki and regenerate you nearly completely.",
                     True,
                     ch,
@@ -1414,7 +1373,6 @@ class CmdRegenerate(Command):
                     act_target(act_to.actor),
                 )
                 act(
-                    g,
                     "$n concentrates and regenerates $s body nearly completely.",
                     True,
                     ch,
@@ -1425,15 +1383,15 @@ class CmdRegenerate(Command):
         ch.improve_skill(Skill.REGENERATE, 0)
         if has_flag(ch, AffFlag.BURNED):
             ch.send("Your burns are healed now.\r\n")
-            act(g, "$n@w's burns are now healed.@n", True, ch, None, None, act_target(act_to.room))
+            act("$n@w's burns are now healed.@n", True, ch, None, None, act_target(act_to.room))
             ch.remove_empty_affects_setting(AffFlag.BURNED)
         if ch.is_npc():
             return
         _regrow_limbs(g, ch)
         if not has_flag(ch, PlayerFlag.TAIL) and ch.race is Race.BIO:
             set_flag(ch, PlayerFlag.TAIL, True)
-            act(g, "You regrow your tail!", True, ch, None, None, act_target(act_to.actor))
-            act(g, "$n regrows $s tail!", True, ch, None, None, act_target(act_to.room))
+            act("You regrow your tail!", True, ch, None, None, act_target(act_to.actor))
+            act("$n regrows $s tail!", True, ch, None, None, act_target(act_to.room))
         ch.improve_skill(Skill.REGENERATE, 0)  # quirk: a second time, for players
 
 
@@ -1513,12 +1471,11 @@ class CmdKaioken(Command):
         ch.improve_skill(Skill.KAIOKEN, 1)
         if ch.skill_for_attempt(Skill.KAIOKEN) < roll:
             ch.send("You try to focus your ki into your body but mess up somehow.\r\n")
-            act(g, "$n tries to use kaioken but messes up somehow.", True, ch, None, None, act_target(act_to.room))
+            act("$n tries to use kaioken but messes up somehow.", True, ch, None, None, act_target(act_to.room))
             ch.wait = PULSE_1SEC
             return
         if ch.maximum_health() < _KAIOKEN_LEVELS[x]:
             act(
-                g,
                 "@rA blazing red aura bursts up around your body, flashing intensely before your body gives out and you release the kaioken because of the pressure!@n",
                 True,
                 ch,
@@ -1527,7 +1484,6 @@ class CmdKaioken(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@rA blazing red aura bursts up around @R$n's @rbody, flashing intensely before $s body gives out and $e releases the kaioken because of the pressure!@n",
                 True,
                 ch,
@@ -1569,7 +1525,6 @@ class CmdZanzoken(Command):
             ch.lose_ki(cost, 0)
         else:
             act(
-                g,
                 "@wYou focus your ki, preparing to move at super speeds if necessary.@n",
                 True,
                 ch,
@@ -1588,13 +1543,12 @@ class CmdCloseeyes(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if ch.is_npc():
             return
         closed = has_flag(ch, PlayerFlag.EYEC)
         set_flag(ch, PlayerFlag.EYEC, not closed)
         act(
-            g,
             "@wYou open your eyes.@n" if closed else "@wYou close your eyes.@n",
             True,
             ch,
@@ -1603,7 +1557,6 @@ class CmdCloseeyes(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@w opens $s eyes.@n" if closed else "@C$n@w closes $s eyes.@n",
             True,
             ch,
@@ -1630,7 +1583,6 @@ class CmdSolarflare(Command):
         prob += ch.aff_abils.intel // 3
         if prob < perc:
             act(
-                g,
                 "@WYou raise both your hands to either side of your face, while closing your eyes, and shout '@YSolar Flare@W' but nothing happens!@n",
                 True,
                 ch,
@@ -1639,7 +1591,6 @@ class CmdSolarflare(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@C$n@W raises both $s hands to either side of $s face, while closing $s eyes, and shouts '@YSolar Flare@W' but nothing happens!@n",
                 True,
                 ch,
@@ -1652,7 +1603,6 @@ class CmdSolarflare(Command):
             ch.improve_skill(Skill.SOLAR_FLARE, 0)
             return
         act(
-            g,
             "@WYou raise both your hands to either side of your face, while closing your eyes, and shout '@YSolar Flare@W' as a blinding light fills the area!@n",
             True,
             ch,
@@ -1661,7 +1611,6 @@ class CmdSolarflare(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@C$n@W raises both $s hands to either side of $s face, while closing $s eyes, and shouts '@YSolar Flare@W' as a blinding light fills the area!@n",
             True,
             ch,
@@ -1680,7 +1629,6 @@ class CmdSolarflare(Command):
                 continue
             vict.assign_affect(AffFlag.BLIND, Skill.SOLAR_FLARE, 1, 0, 0, 0, 0, 0, 0)
             act_triple(
-                g,
                 act_msgs("@W$N@W is @YBLINDED@W!@n", "@RYou are @YBLINDED@R!@n", "@W$N@W is @YBLINDED@W!@n", True),
                 ch,
                 None,
@@ -1710,12 +1658,11 @@ def _mend(g: GameWorld, ch: Character, vict: Character, heal: int) -> None:
     if not self:  # quirk: healing yourself leaves these
         if has_flag(vict, AffFlag.BURNED):
             vict.send("Your burns are healed now.\r\n")
-            act(g, "$n@w's burns are now healed.@n", True, vict, None, None, act_target(act_to.room))
+            act("$n@w's burns are now healed.@n", True, vict, None, None, act_target(act_to.room))
             set_flag(vict, AffFlag.BURNED, False)
         if vict.has_affect_setting(AffFlag.HYDROZAP):
             vict.send("You no longer feel a great thirst.\r\n")
             act(
-                g,
                 "$n@w no longer looks as if they could drink an ocean.@n",
                 True,
                 vict,
@@ -1781,7 +1728,6 @@ class CmdHeal(Command):
         if prob < perc:
             if self:
                 act_triple(
-                    g,
                     act_msgs(
                         "@WYou place your hands on your body, but fail to concentrate to heal yourself!@n",
                         "",
@@ -1794,7 +1740,6 @@ class CmdHeal(Command):
                 )
             else:
                 act_triple(
-                    g,
                     act_msgs(
                         "@WYou place your hands near @c$N@W, but fail to concentrate enough to heal them!@n",
                         "@C$n@W places $s hands near you, but nothing happens!@n",
@@ -1814,7 +1759,6 @@ class CmdHeal(Command):
             heal = int(heal + heal * 0.25)
         if self:
             act_triple(
-                g,
                 act_msgs(
                     "@WYou place your hands on your body and an orange glow surrounds you!@n",
                     "",
@@ -1827,7 +1771,6 @@ class CmdHeal(Command):
             )
         else:
             act_triple(
-                g,
                 act_msgs(
                     "@WYou place your hands near @c$N@W and an orange glow surrounds $M!@n",
                     "@C$n@W places $s hands near you and an orange glow surrounds you!@n",
@@ -1868,8 +1811,8 @@ class CmdBarrier(Command):
             if not shielded:
                 ch.send("You don't have a barrier.\r\n")
                 return
-            act(g, "@BYou dispel your barrier, releasing its energy.@n", True, ch, None, None, act_target(act_to.actor))
-            act(g, "@B$n@B dispels $s barrier, releasing its energy.@n", True, ch, None, None, act_target(act_to.room))
+            act("@BYou dispel your barrier, releasing its energy.@n", True, ch, None, None, act_target(act_to.actor))
+            act("@B$n@B dispels $s barrier, releasing its energy.@n", True, ch, None, None, act_target(act_to.room))
             ch.barrier = 0
             set_flag(ch, AffFlag.SANCTUARY, False)
             return
@@ -1901,7 +1844,6 @@ class CmdBarrier(Command):
             return
         if prob < perc:
             act(
-                g,
                 "@BYou shout as you form a barrier of ki around your body, but you imbalance it and it explodes outward!@n",
                 True,
                 ch,
@@ -1910,7 +1852,6 @@ class CmdBarrier(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@B$n@B shouts as $e forms a barrier of ki around $s body, but it becomes imbalanced and explodes outward!@n",
                 True,
                 ch,
@@ -1924,7 +1865,6 @@ class CmdBarrier(Command):
             return
         if ki_barrier:
             act(
-                g,
                 "@BYou shout as you form a barrier of ki around your body!@n",
                 True,
                 ch,
@@ -1933,7 +1873,6 @@ class CmdBarrier(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@B$n@B shouts as $e forms a barrier of ki around $s body!@n",
                 True,
                 ch,
@@ -1943,7 +1882,6 @@ class CmdBarrier(Command):
             )
         else:
             act(
-                g,
                 "@BYou shout as you form a barrier of ki and raging waters around your body!@n",
                 True,
                 ch,
@@ -1952,7 +1890,6 @@ class CmdBarrier(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@B$n@B shouts as $e forms a barrier of ki and raging waters around $s body!@n",
                 True,
                 ch,
@@ -2091,7 +2028,6 @@ class CmdInstant(Command):
         if tar is None:
             ch.lose_ki(cost, 0)
             act(
-                g,
                 "@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a speed that you move faster than light and arrive almost instantly at your destination. Having located the planet by its collective population's ki.@n",
                 True,
                 ch,
@@ -2100,7 +2036,6 @@ class CmdInstant(Command):
                 act_target(act_to.actor),
             )
             act(
-                g,
                 "@w$n@w places two fingers on $s forehead and disappears in an instant!@n",
                 True,
                 ch,
@@ -2117,7 +2052,6 @@ class CmdInstant(Command):
             return
         ch.lose_ki(cost, 0)
         act_triple(
-            g,
             act_msgs(
                 "@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a speed that you move through the molecules of the universe faster than the speed of light. You stop as you arrive at $N@w!@n",
                 "@w$n@w appears in an instant out of nowhere right next to you!@n",
@@ -2256,9 +2190,8 @@ def _construct_aid(g: GameWorld, ch: Character, p: _medical_product, kit: Object
         ch.send("You need at least a skill level of {:d} in First Aid.\r\n", p.skill)
         return
     if ch.skill(Skill.FIRST_AID) < axion_dice(g, p.difficulty):
-        act(g, p.failed, True, ch, None, None, act_target(act_to.actor))
+        act(p.failed, True, ch, None, None, act_target(act_to.actor))
         act(
-            g,
             "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A frown forms on $s face as it appears that $e has failed.@n",
             True,
             ch,
@@ -2268,8 +2201,8 @@ def _construct_aid(g: GameWorld, ch: Character, p: _medical_product, kit: Object
         )
         kit.extract()
     else:
-        act(g, p.made, True, ch, None, None, act_target(act_to.actor))
-        act(g, p.made_seen, True, ch, None, None, act_target(act_to.room))
+        act(p.made, True, ch, None, None, act_target(act_to.actor))
+        act(p.made_seen, True, ch, None, None, act_target(act_to.room))
         product = nn(read_object(g, obj_vnum(p.vnum)))
         product.add_unique_id()
         ch.inventory.add(product)
@@ -2299,7 +2232,7 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
         return
     if vict is not ch:
         ch.send("You attempt to lend first aid to {}.\r\n", vict.display_name())
-    act(g, "$n attempts to bandage $N's wounds.", True, ch, None, vict, act_target(act_to.room))
+    act("$n attempts to bandage $N's wounds.", True, ch, None, vict, act_target(act_to.room))
     if ch.skill(Skill.FIRST_AID) + 1 > axion_dice(g, 0):
         ch.send("You bandage {}'s wounds.\r\n", vict.display_name())
         roll = int(
@@ -2310,12 +2243,11 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
             roll = int(roll + roll * 0.1)
         vict.gain_health(roll, True)
         vict.send("Your wounds are bandaged by {}!\r\n", ch.display_name())
-        act(g, "$n's wounds are stablized by $N!", True, vict, None, ch, act_target(act_to.notvict))
+        act("$n's wounds are stablized by $N!", True, vict, None, ch, act_target(act_to.notvict))
         set_flag(vict, PlayerFlag.BANDAGED, True)
     elif vict is not ch:
         ch.send("You fail to bandage their wounds properly, wasting the set of bandages...\r\n")
         act(
-            g,
             "$N fails to bandage $n's wounds properly, wasting an entire set of bandages...",
             True,
             vict,
@@ -2324,7 +2256,6 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
             act_target(act_to.notvict),
         )
         act(
-            g,
             "$N fails to bandage your wounds properly, wasting an entire set of bandages...",
             True,
             vict,
@@ -2334,7 +2265,6 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
         )
     else:
         act(
-            g,
             "$N fails to bandage $s wounds properly, wasting an entire set of bandages...",
             True,
             vict,
@@ -2343,7 +2273,6 @@ def _bandage(g: GameWorld, ch: Character, target: str, bandages: Object) -> None
             act_target(act_to.notvict),
         )
         act(
-            g,
             "You fail to bandage your wounds properly, wasting an entire set of bandages...",
             True,
             vict,
@@ -2414,7 +2343,6 @@ class CmdAura(Command):
         if has_flag(ch, PlayerFlag.AURALIGHT):
             ch.send("Your aura fades as you stop shining light.\r\n")
             act(
-                g,
                 "$n's aura fades as they stop shining light on the area.",
                 True,
                 ch,
@@ -2437,7 +2365,6 @@ class CmdAura(Command):
             ch.aura.label,
         )
         act(
-            g,
             str_format(
                 "@wA {} aura flashes up brightly around $n@w as they provide light to the area.@n",
                 ch.aura.label,

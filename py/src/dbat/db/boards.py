@@ -593,7 +593,7 @@ def write_board_message(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: 
     if len(subject) > 45:
         ch.send("Your subject can only be 45 characters long(including colorcode).\r\n")
         return
-    act(g, "@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
+    act("@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
     subject = delete_doubledollar(subject)
 
     ch.send("Write your message.  (/s saves /h for help)\r\n")
@@ -626,7 +626,7 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) 
     msg = _new_message(g, ch, until_nul(str_format("Re: {}", other.subject)))
 
     ch.send("Write your message.  (/s saves /h for help)\r\n\r\n")
-    act(g, "@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
+    act("@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
 
     msg.data = str_format(
         "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
@@ -667,7 +667,7 @@ def remove_board_msg(g: GameWorld, board_vnum: obj_vnum, ch: Character, arg: int
 
     board.messages.remove(msg)
     ch.send("Message removed.\r\n")
-    act(g, str_format("$n just removed message {:d}.", arg), False, ch, None, None, act_target(act_to.room))
+    act(str_format("$n just removed message {:d}.", arg), False, ch, None, None, act_target(act_to.room))
     save_board(g, board)
 
 

@@ -76,7 +76,7 @@ def news_string_cleanup(g: GameWorld, d: descriptor_data, terminator: StringAdd)
                 CmdReload.run(ch, "news")
     elif terminator == StringAdd.ABORT:
         write_to_output(g, d, "Edit aborted.\r\n")
-        act(g, "$n stops editing the news.", True, ch, None, None, act_target(act_to.room))
+        act("$n stops editing the news.", True, ch, None, None, act_target(act_to.room))
     else:
         mud_log("SYSERR: news_string_cleanup: Unknown terminator status.")
 
@@ -147,7 +147,7 @@ class text_file_editor(olc_session):
             self.save(g, d, nn(slot))  # type: ignore[arg-type]
         elif action == StringAdd.ABORT:
             write_to_output(g, d, "Edit aborted.\r\n")
-            act(g, "$n stops editing some scrolls.", True, d.character, None, None, act_target(act_to.room))
+            act("$n stops editing some scrolls.", True, d.character, None, None, act_target(act_to.room))
         else:
             mud_log("SYSERR: tedit_string_cleanup: Unknown terminator status.")
         leave_olc(g, d)
@@ -174,6 +174,6 @@ def start_text_file_editor(g: GameWorld, ch: Character, which: str) -> None:
     if buffer:
         ch.send("{}", until_nul(buffer))
     string_write(d, text_slot(g, attr), size, 0)
-    act(g, "$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
+    act("$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
     set_flag(ch, PlayerFlag.WRITING, True)
     d.connected = ConnectionState.TEDIT

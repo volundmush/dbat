@@ -40,7 +40,7 @@ class Terrain(Enum):
 def tell_death(ch: Character, vict: Character, *, ki: bool) -> None:
     """Tells of vict's death by ch's blow, or ki; and so what will be left of the body."""
     roll = rand_number(ch.world, 1, 5) - 1
-    act_triple(ch.world, (BY_KI if ki else BY_BLOW)[Terrain.around(vict)][roll], ch, None, vict)
+    act_triple((BY_KI if ki else BY_BLOW)[Terrain.around(vict)][roll], ch, None, vict)
     left = (LEFT_BY_KI if ki else LEFT_BY_BLOW)[roll]
     if left is not None and vict.death_type != DeathType.HEAD:  # a severed head stays off
         vict.death_type = left

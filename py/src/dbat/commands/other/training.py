@@ -254,8 +254,8 @@ class CmdTrain(Command):
 
         ch.reveal_hiding(0)
         to_char, to_room = stat.drills[rand_number(g, 1, 3) - 1]
-        act(g, to_char, True, ch, None, None, act_target(act_to.actor))
-        act(g, to_room, True, ch, None, None, act_target(act_to.room))
+        act(to_char, True, ch, None, None, act_target(act_to.actor))
+        act(to_room, True, ch, None, None, act_target(act_to.room))
 
         plus = (plus + 75) * 2
         if _in_rooms(ch, 19800, 19899):
@@ -305,7 +305,7 @@ class CmdPotential(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not ch.knows_skill(Skill.POTENTIAL_RELEASE):
@@ -342,7 +342,6 @@ class CmdPotential(Command):
             vict.gain_base_stamina(vict.basest // 100 * boost, False)
         ch.reveal_hiding(0)
         act_triple(
-            g,
             act_msgs(
                 "You place your hand on top of $N's head. After a moment of concentrating you release their hidden potential.",
                 "$n places $s hand on top of your head. After a moment you feel a rush of power as your hidden potential is released!",
@@ -450,8 +449,8 @@ def _body_workout(g: GameWorld, ch: Character, gravity: int, what: str) -> int:
     if tier is None:
         return 0
     bonus = _roll(g, tier.body_lo, tier.body_hi)
-    act(g, str_format("@gYou do a {}{}@n", what, tier.to_char), True, ch, None, None, act_target(act_to.actor))
-    act(g, str_format("@g$n does a {}{}@n", what, tier.to_room), True, ch, None, None, act_target(act_to.room))
+    act(str_format("@gYou do a {}{}@n", what, tier.to_char), True, ch, None, None, act_target(act_to.actor))
+    act(str_format("@g$n does a {}{}@n", what, tier.to_room), True, ch, None, None, act_target(act_to.room))
     return bonus
 
 
@@ -668,7 +667,6 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
         return
     if ch.aff_abils.intel + rand_number(g, -5, 10) >= linked.aff_abils.intel + (linked.skill(Skill.TELEPATHY) * 0.1):
         act(
-            g,
             "@rYou manage to break the mind link between you and @R$N@r!@n",
             False,
             ch,
@@ -676,7 +674,7 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
             linked,
             act_target(act_to.actor),
         )
-        act(g, "$n closes their eyes for a few seconds.", False, ch, None, linked, act_target(act_to.room))
+        act("$n closes their eyes for a few seconds.", False, ch, None, linked, act_target(act_to.room))
         linked.send("@rYour mind linked target manages to push you out!@n\r\n")
         if linked.aff_abils.intel < axion_dice(g, -10) and not has_flag(linked, AffFlag.SHOCKED):
             linked.send("Your mind is shocked by the flood of mental energy that pushed it out!@n\r\n")
@@ -686,7 +684,6 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
         ch.mindlink = None
         return
     act(
-        g,
         "@rYou struggle to free your mind of @R$N's@r link, but fail!@n",
         False,
         ch,
@@ -695,7 +692,6 @@ def _break_mind_link(g: GameWorld, ch: Character) -> None:
         act_target(act_to.actor),
     )
     act(
-        g,
         "$n closes their eyes for a few seconds, and appears to struggle quite a bit.",
         False,
         ch,
@@ -775,7 +771,6 @@ class CmdMeditate(Command):
             return
 
         act(
-            g,
             "@cYou close your eyes and concentrate, lifting $p@c with your ki.@n",
             True,
             ch,
@@ -783,7 +778,7 @@ class CmdMeditate(Command):
             None,
             act_target(act_to.actor),
         )
-        act(g, "@c$n closes $s eyes and lifts $p@c with $s ki.@n", True, ch, obj, None, act_target(act_to.room))
+        act("@c$n closes $s eyes and lifts $p@c with $s ki.@n", True, ch, obj, None, act_target(act_to.room))
 
         tier = _GRAVITIES.get(gravity)
         bonus = _roll(g, tier.mind_lo, tier.mind_hi) if tier is not None else 0
@@ -818,7 +813,6 @@ def _absorbing_moved_off(g: GameWorld, ch: Character) -> None:
 def _stop_absorbing(g: GameWorld, ch: Character, target: Character, why: str) -> None:
     """An android stops absorbing target, and the two fight."""
     act(
-        g,
         f"@WYou stop absorbing stamina and ki from @c$N as {why}@W!@n",
         True,
         ch,
@@ -826,8 +820,8 @@ def _stop_absorbing(g: GameWorld, ch: Character, target: Character, why: str) ->
         target,
         act_target(act_to.actor),
     )
-    act(g, "@C$n@W stops absorbing stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
-    act(g, "@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
+    act("@C$n@W stops absorbing stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
+    act("@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
     absorber = nn(target.absorbby)  # quirk: ch, so neither fights the other (set_fighting ignores it)
     if ch.fighting is None or ch.fighting is not target:
         set_fighting(ch, absorber)
@@ -878,10 +872,10 @@ def _absorb(g: GameWorld, ch: Character) -> None:
     ch.gain_stamina(int(ch.maximum_stamina() * 0.08), True)
     target.lose_ki(ch.maximum_ki() // 20, 1)
     target.lose_stamina(ch.maximum_stamina() // 20, 1)
-    act(g, "@WYou absorb stamina and ki from @c$N@W!@n", True, ch, None, target, act_target(act_to.actor))
-    act(g, "@C$n@W absorbs stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
+    act("@WYou absorb stamina and ki from @c$N@W!@n", True, ch, None, target, act_target(act_to.actor))
+    act("@C$n@W absorbs stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
     target.send("@wTry 'escape'!@n\r\n")
-    act(g, "@C$n@W absorbs stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
+    act("@C$n@W absorbs stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
     if ch.current_power_level() < ch.effective_maximum_power_level():
         ch.gain_health(int(ch.maximum_ki() * 0.04), True)
         ch.send("@CYou convert a portion of the absorbed energy into refilling your powerlevel.@n\r\n")
@@ -945,7 +939,6 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
     if ch.race is Race.BIO:
         ch.restore_health(True)
         act(
-            g,
             "@GYour body has fully regenerated! You flex your arms and legs outward with a rush of renewed strength!@n",
             True,
             ch,
@@ -954,7 +947,6 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(
-            g,
             "@g$n@G's body has fully regenerated! Suddenly $e flexes $s arms and legs and a rush of power erupts from off of $s body!@n",
             True,
             ch,
@@ -983,7 +975,6 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
                 add_commas(zenkai_st),
             )
         act(
-            g,
             "@RYou collapse to the ground, body pushed beyond the typical limits of exhaustion. The passage of time distorts and an indescribable amount of time passes as raw emotions pass through your very being. Your eyes open and focus with a newfound clarity as your unadulterated emotions and feelings revive you for a second wind!@n",
             True,
             ch,
@@ -992,7 +983,6 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(
-            g,
             "@r$n@R collapses to the ground, seemingly dead. After a brief moment, their eyes flash open with a determined look on their face!",
             True,
             ch,
@@ -1003,7 +993,6 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
     else:
         ch.restore_health(True)
         act(
-            g,
             "@MYour body has fully regenerated! You scream out in triumph and a short gust of steam erupts from your pores!@n",
             True,
             ch,
@@ -1012,7 +1001,6 @@ def _goop_regenerated(g: GameWorld, ch: Character) -> None:
             act_target(act_to.actor),
         )
         act(
-            g,
             "@m$n@M's body has fully regenerated! Suddenly $e screams out in gleeful triumph and short gust of steam erupts from $s skin pores!",
             True,
             ch,
@@ -1030,9 +1018,9 @@ def _goop(g: GameWorld, ch: Character) -> None:
     if stage is not None:
         bio_ch, bio_room, other_ch, other_room = stage
         to_ch, to_room = (bio_ch, bio_room) if ch.race is Race.BIO else (other_ch, other_room)
-        act(g, to_ch, True, ch, None, None, act_target(act_to.actor))
+        act(to_ch, True, ch, None, None, act_target(act_to.actor))
         if to_room is not None:
-            act(g, to_room, True, ch, None, None, act_target(act_to.room))
+            act(to_room, True, ch, None, None, act_target(act_to.room))
         ch.gooptime = ch.gooptime - 1
     elif goop and ch.gooptime == 0:
         _goop_regenerated(g, ch)
@@ -1055,8 +1043,8 @@ def _lava(g: GameWorld, ch: Character) -> None:
         text = "@RLava covers the entire area now!@n"
     else:
         return
-    act(g, text, False, ch, None, None, act_target(act_to.room))
-    act(g, text, False, ch, None, None, act_target(act_to.actor))
+    act(text, False, ch, None, None, act_target(act_to.room))
+    act(text, False, ch, None, None, act_target(act_to.actor))
     room_set_geffect(g, where, room_get_geffect(g, where) + 1)
 
 

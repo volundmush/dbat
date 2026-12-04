@@ -62,7 +62,7 @@ def vanishes(ch: Character, vict: Character, msgs: act_msgs) -> bool:
         or vict.position == Position.SLEEPING
     ):
         return False
-    act_triple(g, msgs, ch, None, vict)
+    act_triple(msgs, ch, None, vict)
     set_flag(vict, AffFlag.ZANZOKEN, False)
     vict.pay_points(0, vict.effective_maximum_power_level() // 200)
     return True
@@ -181,5 +181,5 @@ class AreaAttack(KiAttack):
 
     def tell_all(self, msgs: act_msgs) -> None:
         """The attacker, and then the room."""
-        act(self.g, msgs.to_char, True, self.ch, None, None, act_target(act_to.actor))
-        act(self.g, msgs.to_room, True, self.ch, None, None, act_target(act_to.room))
+        act(msgs.to_char, True, self.ch, None, None, act_target(act_to.actor))
+        act(msgs.to_room, True, self.ch, None, None, act_target(act_to.room))

@@ -296,12 +296,12 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
 
     if skill > perc:
         inroom = ch.in_room
-        act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
+        act("@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
         ch.leave()
         char_to_room(g, ch, vict.in_room)
-        act(g, "@GYou pursue right after @c$N@G!@n", True, ch, None, vict, act_target(act_to.actor))
-        act(g, "@C$n@R pursues after you!@n", True, ch, None, vict, act_target(act_to.vict))
-        act(g, "@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
+        act("@GYou pursue right after @c$N@G!@n", True, ch, None, vict, act_target(act_to.actor))
+        act("@C$n@R pursues after you!@n", True, ch, None, vict, act_target(act_to.vict))
+        act("@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
 
         if ch.follower_ids:
             for fol in ch.followers:
@@ -309,9 +309,9 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
                     fol.in_room == inroom and fol.position >= Position.STANDING
                     and (not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)))
                 ):  # fmt: skip
-                    act(g, "You follow $N.", True, fol, None, ch, act_target(act_to.actor))
-                    act(g, "$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
-                    act(g, "$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
+                    act("You follow $N.", True, fol, None, ch, act_target(act_to.actor))
+                    act("$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
+                    act("$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
                     fol.leave()
                     char_to_room(g, fol, ch.in_room)
         set_flag(vict, AffFlag.PURSUIT, False)
@@ -355,7 +355,7 @@ PARTY_EXHAUST = ("Exhausted", "Strained", "Very Tired", "Tired", "Kinda Tired", 
 PARTY_EXCOL = ("@r", "@R", "@R", "@M", "@M", "@M", "@G", "@g", "@w")
 
 
-def party_member(g: GameWorld, member: Character) -> tuple[int, int, int, int]:
+def party_member(member: Character) -> tuple[int, int, int, int]:
     """A party member's health for report_party_health(): (PL percent, its colour, charge percent, stamina's place)."""
     plperc = member.current_power_level() * 100 // member.effective_maximum_power_level()
     kiperc = member.charge * 100 // member.maximum_ki()

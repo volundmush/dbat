@@ -144,12 +144,12 @@ class Lifecycle:
         from dbat.net.messages import act, act_target
 
         if (grappling := self.grappling) is not None:
-            act(g, "@WYou stop grappling with @C$N@W!@n", True, self, None, grappling, act_target(act_to.actor))
-            act(g, "@C$n@W stops grappling with @c$N@W!@n", True, self, None, grappling, act_target(act_to.room))
+            act("@WYou stop grappling with @C$N@W!@n", True, self, None, grappling, act_target(act_to.actor))
+            act("@C$n@W stops grappling with @c$N@W!@n", True, self, None, grappling, act_target(act_to.room))
             self.release_held()
         if (grappled := self.grappled) is not None:
-            act(g, "@WYou stop being grappled with by @C$N@W!@n", True, self, None, grappled, act_target(act_to.actor))
-            act(g, "@C$n@W stops being grappled with by @c$N@W!@n", True, self, None, grappled, act_target(act_to.room))
+            act("@WYou stop being grappled with by @C$N@W!@n", True, self, None, grappled, act_target(act_to.actor))
+            act("@C$n@W stops being grappled with by @c$N@W!@n", True, self, None, grappled, act_target(act_to.room))
             self.break_hold()
 
         if self.carried_character() is not None:
@@ -161,13 +161,13 @@ class Lifecycle:
             self.poisonby = None
 
         if (drag := self.drag) is not None:
-            act(g, "@WYou stop dragging @C$N@W!@n", True, self, None, drag, act_target(act_to.actor))
-            act(g, "@C$n@W stops dragging @c$N@W!@n", True, self, None, drag, act_target(act_to.room))
+            act("@WYou stop dragging @C$N@W!@n", True, self, None, drag, act_target(act_to.actor))
+            act("@C$n@W stops dragging @c$N@W!@n", True, self, None, drag, act_target(act_to.room))
             drag.dragged = None
             self.drag = None
         if (dragger := self.dragged) is not None:
-            act(g, "@WYou stop being dragged by @C$N@W!@n", True, self, None, dragger, act_target(act_to.actor))
-            act(g, "@C$n@W stops being dragged by @c$N@W!@n", True, self, None, dragger, act_target(act_to.room))
+            act("@WYou stop being dragged by @C$N@W!@n", True, self, None, dragger, act_target(act_to.actor))
+            act("@C$n@W stops being dragged by @c$N@W!@n", True, self, None, dragger, act_target(act_to.room))
             dragger.drag = None
             self.dragged = None
 
@@ -254,7 +254,7 @@ class Lifecycle:
             if obj is None or obj_get_vnum(g, obj) not in (obj_vnum(80), obj_vnum(81)):
                 continue
             if obj.target is self or obj.user is self:
-                act(g, "$p @wloses its target and flies off into the distance.@n", True, None, obj, None,
+                act("$p @wloses its target and flies off into the distance.@n", True, None, obj, None,
                     act_target(act_to.room))  # fmt: skip
                 obj.extract()
 

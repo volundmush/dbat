@@ -112,7 +112,7 @@ def mobile_activity(g: GameWorld) -> None:
                 and not best_obj.posted_to
                 and not has_flag(best_obj, ExtraFlag.NOPICKUP)
             ):
-                act(g, _SCAVENGE_LINES[rand_number(g, 1, 5) - 1], True, ch, None, None, act_target(act_to.room))
+                act(_SCAVENGE_LINES[rand_number(g, 1, 5) - 1], True, ch, None, None, act_target(act_to.room))
                 perform_get_from_room(g, ch, best_obj)
 
         # Mob Movement
@@ -148,8 +148,8 @@ def mobile_activity(g: GameWorld) -> None:
             if obj_get_vnum(g, hugeatk) in (obj_vnum(82), obj_vnum(83)):
                 user = hugeatk.user
                 if user is not None:
-                    act(g, "@W$n@R leaps at @C$N@R desperately!@n", True, ch, None, user, act_target(act_to.room))
-                    act(g, "@W$n@R leaps at YOU desperately!@n", True, ch, None, user, act_target(act_to.vict))
+                    act("@W$n@R leaps at @C$N@R desperately!@n", True, ch, None, user, act_target(act_to.room))
+                    act("@W$n@R leaps at YOU desperately!@n", True, ch, None, user, act_target(act_to.vict))
                     (CmdPunch if ch.is_humanoid() else CmdBite).run(ch, user.display_name())
 
         # Aggressive Mobs
@@ -178,14 +178,14 @@ def mobile_activity(g: GameWorld) -> None:
                 unseen = has_flag(vict, AffFlag.HIDE) or has_flag(vict, AffFlag.SNEAK)
                 if ch.is_humanoid():
                     if not unseen:
-                        act(g, "@w'I am going to get you!' @C$n@w shouts at you!@n", True, ch, None, vict,
+                        act("@w'I am going to get you!' @C$n@w shouts at you!@n", True, ch, None, vict,
                             act_target(act_to.vict))  # fmt: skip
-                        act(g, "@w'I am going to get you!' @C$n@w shouts at @c$N@w!@n", True, ch, None, vict,
+                        act("@w'I am going to get you!' @C$n@w shouts at @c$N@w!@n", True, ch, None, vict,
                             act_target(act_to.notvict))  # fmt: skip
                     else:
-                        act(g, "@C$n@w notices YOU.\n@w'I am going to get you!' @C$n@w shouts at you!@n", True, ch,
+                        act("@C$n@w notices YOU.\n@w'I am going to get you!' @C$n@w shouts at you!@n", True, ch,
                             None, vict, act_target(act_to.vict))  # fmt: skip
-                        act(g, "@C$n@w notices @c$N@w.\n@w'I am going to get you!' @C$n@w shouts at @c$N@w!@n", True,
+                        act("@C$n@w notices @c$N@w.\n@w'I am going to get you!' @C$n@w shouts at @c$N@w!@n", True,
                             ch, None, vict, act_target(act_to.notvict))  # fmt: skip
                     if (
                         has_flag(vict, AffFlag.FLYING)
@@ -213,13 +213,13 @@ def mobile_activity(g: GameWorld) -> None:
                         CmdFly.run(ch)
                         continue
                     if not unseen:
-                        act(g, "@C$n @wgrowls viciously at you!@n", True, ch, None, vict, act_target(act_to.vict))
-                        act(g, "@C$n @wgrowls viciously at @c$N@w!@n", True, ch, None, vict,
+                        act("@C$n @wgrowls viciously at you!@n", True, ch, None, vict, act_target(act_to.vict))
+                        act("@C$n @wgrowls viciously at @c$N@w!@n", True, ch, None, vict,
                             act_target(act_to.notvict))  # fmt: skip
                     else:
-                        act(g, "@C$n@w notices YOU.\n@C$n @wgrowls viciously at you!@n", True, ch, None, vict,
+                        act("@C$n@w notices YOU.\n@C$n @wgrowls viciously at you!@n", True, ch, None, vict,
                             act_target(act_to.vict))  # fmt: skip
-                        act(g, "@C$n@w notices @c$N@w.\n@C$n @wgrowls viciously at @c$N@w!@n", True, ch, None, vict,
+                        act("@C$n@w notices @c$N@w.\n@C$n @wgrowls viciously at @c$N@w!@n", True, ch, None, vict,
                             act_target(act_to.notvict))  # fmt: skip
                     CmdBite.run(ch, tar)
                 break  # found
@@ -276,7 +276,7 @@ def mobile_activity(g: GameWorld) -> None:
                 if ch.current_power_level() <= ch.effective_maximum_power_level() // 100:
                     continue
                 if ch.mob_specials.memory.contains(vict.idnum):
-                    act(g, "'Hey!  You're the fiend that attacked me!!!', exclaims $n.", False, ch, None, None,
+                    act("'Hey!  You're the fiend that attacked me!!!', exclaims $n.", False, ch, None, None,
                         act_target(act_to.room))  # fmt: skip
                     CmdPunch.run(ch, vict.display_name())
                     break  # found
@@ -293,7 +293,7 @@ def mobile_activity(g: GameWorld) -> None:
                 if foe.is_npc() or ch is foe:
                     continue
                 if vict.is_humanoid():
-                    act(g, "$n jumps to the aid of $N!", False, ch, None, vict, act_target(act_to.room))
+                    act("$n jumps to the aid of $N!", False, ch, None, vict, act_target(act_to.room))
                     CmdPunch.run(ch, foe.display_name())
                     break  # found
 
@@ -408,8 +408,8 @@ _STANDING_TAUNTS = (
 
 
 def _taunt(g: GameWorld, ch: Character, vict: Character, lines: tuple[str, str]) -> None:
-    act(g, lines[0], True, ch, None, vict, act_target(act_to.notvict))
-    act(g, lines[1], True, ch, None, vict, act_target(act_to.vict))
+    act(lines[0], True, ch, None, vict, act_target(act_to.notvict))
+    act(lines[1], True, ch, None, vict, act_target(act_to.vict))
 
 
 def _mob_taunt(g: GameWorld, ch: Character) -> None:

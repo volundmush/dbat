@@ -89,7 +89,7 @@ type SPECIAL = Callable[[GameWorld, Character, object, Match | None, str], bool]
 
 def dump(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
-        act(g, "$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
+        act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         k.extract()
 
     if not cmd_is(cmd, "drop"):
@@ -99,13 +99,13 @@ def dump(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
 
     value = 0
     while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
-        act(g, "$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
+        act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         value += max(1, min(50, k.cost // 10))
         k.extract()
 
     if value:
         ch.send("You are awarded for outstanding performance.\r\n")
-        act(g, "$n has been awarded for being a good citizen.", True, ch, None, None, act_target(act_to.room))
+        act("$n has been awarded for being a good citizen.", True, ch, None, None, act_target(act_to.room))
         if ch.total_level() < 3:
             gain_exp(g, ch, value)
         else:
@@ -192,7 +192,7 @@ def pet_shops(g: GameWorld, ch: Character, me: object, cmd: Match | None, argume
         pet.carry_items = 100
 
         ch.send("May you enjoy your pet.\r\n")
-        act(g, "$n buys $N as a pet.", False, ch, None, pet, act_target(act_to.room))
+        act("$n buys $N as a pet.", False, ch, None, pet, act_target(act_to.room))
         return True
 
     # All commands except list and buy
@@ -330,10 +330,10 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
             ch.send("Do not auction anything for less than 1,000 zenni.\r\n")
             return True
         if has_flag(obj2, ExtraFlag.BROKEN):
-            act(g, "$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
+            act("$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
             return True
         if has_flag(obj2, ExtraFlag.NODONATE):
-            act(g, "$P is junk and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
+            act("$P is junk and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
             return True
 
         obj2.bid = value
@@ -418,9 +418,9 @@ def healtank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argumen
         set_flag(ch, PlayerFlag.CHARGE, False)
         ch.chargeto = 0
         ch.barrier = 0
-        act(g, "@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your body until the tank is full.@n",
+        act("@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your body until the tank is full.@n",
             True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-        act(g, "@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s body until the tank is full.@n",
+        act("@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s body until the tank is full.@n",
             True, ch, None, None, act_target(act_to.room))  # fmt: skip
         set_flag(ch, PlayerFlag.HEALT, True)
         ch.sits = htank
@@ -431,7 +431,6 @@ def healtank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argumen
             ch.send("You are not inside a healing tank.\r\n")
             return True
         act(
-            g,
             "@wThe healing tank drains and you exit it shortly after.",
             True,
             ch,
@@ -439,7 +438,7 @@ def healtank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argumen
             None,
             act_target(act_to.actor),
         )
-        act(g, "@C$n@w exits the healing tank after letting it drain.@n", True, ch, None, None,
+        act("@C$n@w exits the healing tank after letting it drain.@n", True, ch, None, None,
             act_target(act_to.room))  # fmt: skip
         set_flag(ch, PlayerFlag.HEALT, False)
         htank.sitting = None
@@ -497,9 +496,9 @@ def augmenter(g: GameWorld, ch: Character, me: object, cmd: Match | None, argume
         elif ch.gold < cost:
             ch.send("You can not afford the price!\r\n")
         else:  # They can augment it!
-            act(g, "@WThe machine's arm moves out and quickly augments your body with microscopic attachments.@n",
+            act("@WThe machine's arm moves out and quickly augments your body with microscopic attachments.@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-            act(g, "@WThe Augmenter 9001 moves its arm over to @C$n@W and quickly operates on $s body.@n", True, ch,
+            act("@WThe Augmenter 9001 moves its arm over to @C$n@W and quickly operates on $s body.@n", True, ch,
                 None, None, act_target(act_to.room))  # fmt: skip
             setattr(r, field, getattr(r, field) + 1)
             ch.gold = ch.gold - cost
@@ -523,7 +522,7 @@ _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you fe
 
 def _gravity_set(g: GameWorld, ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
     ch.send("You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
-    act(g, _GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
+    act(_GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
     room = ch.in_room
     if aura and has_flag(room_of(g, room), RoomFlag.AURA):
         set_flag(room_of(g, room), RoomFlag.AURA, False)
@@ -644,7 +643,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
             ch.bank_gold = ch.bank_gold - fee
             vict.send("@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n", add_commas(amount))  # fmt: skip
         ch.send("You transfer {} zenni to them.\r\n", add_commas(amount))
-        act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+        act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
         return True
 
     if cmd_is(cmd, "deposit"):
@@ -661,7 +660,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
         ch.gold = ch.gold - amount
         ch.bank_gold = ch.bank_gold + amount
         ch.send("You deposit {:d} zenni.\r\n", amount)
-        act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+        act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
         return True
 
     if cmd_is(cmd, "withdraw"):
@@ -690,7 +689,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
             else:
                 ch.bank_gold = ch.bank_gold - (amount + 1)
             ch.send("You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
-            act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+            act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
             return True
         ch.gold = ch.gold + amount
         if amount >= 100:
@@ -699,7 +698,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
         else:
             ch.bank_gold = ch.bank_gold - (amount + 1)
         ch.send("You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
-        act(g, "$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+        act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
         return True
     return False
 
@@ -766,8 +765,8 @@ def npc_steal(g: GameWorld, ch: Character, victim: Character) -> None:
         return
 
     if victim.is_awake() and rand_number(g, 0, ch.total_level()) == 0:
-        act(g, "You discover that $n has $s hands in your wallet.", False, ch, None, victim, act_target(act_to.vict))
-        act(g, "$n tries to steal zenni from $N.", True, ch, None, victim, act_target(act_to.notvict))
+        act("You discover that $n has $s hands in your wallet.", False, ch, None, victim, act_target(act_to.vict))
+        act("$n tries to steal zenni from $N.", True, ch, None, victim, act_target(act_to.notvict))
     else:
         # Steal some gold coins
         gold = victim.gold * rand_number(g, 1, 10) // 100

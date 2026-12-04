@@ -250,7 +250,7 @@ def _legs_ready(ch: Character) -> bool:
             ch.send(worse)
             ch.set_limb(limb, ch.limb(limb) - rand_number(g, 3, 5))
             if ch.limb(limb) < 0:
-                act(g, gone_char, True, ch, None, None, act_target(act_to.actor))
-                act(g, gone_room, True, ch, None, None, act_target(act_to.room))
+                act(gone_char, True, ch, None, None, act_target(act_to.actor))
+                act(gone_room, True, ch, None, None, act_target(act_to.room))
             break
     return True

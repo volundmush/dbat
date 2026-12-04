@@ -215,7 +215,6 @@ class CmdSummon(Command):
 
         ch.reveal_hiding(0)
         act(
-            g,
             "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise Eternal Dragon Shenron!@W'@n",
             True,
             ch,
@@ -224,7 +223,6 @@ class CmdSummon(Command):
             act_target(act_to.actor),
         )
         act(
-            g,
             "@W$n places the dragon balls on the ground and with both hands outstretched towards them $e says '@CArise Eternal Dragon Shenron!@W'@n",
             True,
             ch,
