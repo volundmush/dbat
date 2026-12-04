@@ -10,7 +10,6 @@ from dbat.combat.damage import attack_damage
 from dbat.combat.defence import defender_intercepts
 from dbat.combat.engine.ki import KiAttack
 from dbat.consts import FindFlag, act_to
-from dbat.entities.objects import read_object
 from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.util.args import take_arg
@@ -81,7 +80,7 @@ class ChargedBall(KiAttack):
     def form(self) -> None:
         g, ch = self.g, self.ch
         self.gather()
-        ball = nn(read_object(g, self.ball))
+        ball = nn(g.read_object(self.ball))
         obj_to_room(g, ball, self.vict.in_room)
         self.swell()
         ball.target = self.vict

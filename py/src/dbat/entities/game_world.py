@@ -3,13 +3,11 @@
 
 from __future__ import annotations
 
-import time
-
 from dbat.consts import MOB_ID_BASE, OBJ_ID_BASE
 from dbat.structs import GameWorld
 from dbat.util.rng import circle_srandom
 
-__all__ = ["game_now", "game_world_create"]
+__all__ = ["game_world_create"]
 
 DEFAULT_RNG_SEED = 12345  # game_world.cpp's own
 
@@ -30,8 +28,3 @@ def game_world_create() -> GameWorld:
     g.SHADOW_DRAGON7 = None
     circle_srandom(g, DEFAULT_RNG_SEED)
     return g
-
-
-def game_now(g: GameWorld) -> int:
-    """The time, as the game sees it: pinned_time if it's set (for the tests), else the clock."""
-    return g.pinned_time if g.pinned_time else int(time.time())

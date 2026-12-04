@@ -45,12 +45,9 @@ from dbat.db.players.pfile import save_char
 from dbat.db.text.textfiles import reboot_wizlists
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.iterate import first_char, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     char_to_room,
-    find_vehicle_by_vnum,
     obj_to_room,
 )
 from dbat.entities.room_utils import (
@@ -59,14 +56,13 @@ from dbat.entities.room_utils import (
     room_get_geffect,
     room_get_light,
     room_get_timed,
-    room_of,
     room_sect,
     room_set_geffect,
     room_set_light,
     room_set_timed,
     room_sunken,
 )
-from dbat.net.messages import act, act_target, send_to_room
+from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -122,7 +118,7 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
         for rrnum in g.rooms.vnums():
             room_set_timed(g, rrnum, room_get_timed(g, rrnum) - (room_get_timed(g, rrnum) != -1))
         for vict in g.each_character():
-            if vict.is_npc() or vict.in_room is None or not has_flag(room_of(g, vict.in_room), RoomFlag.TIMED_DT):
+            if vict.is_npc() or vict.in_room is None or not has_flag(g.room(vict.in_room), RoomFlag.TIMED_DT):
                 continue
             timed_dt(g, vict)
         return
@@ -132,7 +128,7 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
         return
 
     if room_get_timed(g, ch.in_room) == 0:
-        for vict in room_people(g, ch.in_room):
+        for vict in g.room_people(ch.in_room):
             if vict.is_npc() or vict.admlevel >= AdminLevel.IMMORTAL:
                 continue
             if has_flag(vict, PlayerFlag.NOTDEADYET):  # the dead already: extract_char() just sets it
@@ -429,7 +425,7 @@ def _in_regen_room(ch: Character) -> bool:
     """A regen room, or a badly damaged one for a Destroyer."""
     g = ch.world
     where = ch.in_room
-    return has_flag(room_of(g, where), RoomFlag.REGEN) or (
+    return has_flag(g.room(where), RoomFlag.REGEN) or (
         ch.has_bonus(BonusTrait.DESTROYER) and room_get_dmg(g, where) >= 75
     )
 
@@ -482,14 +478,14 @@ def _mana_gain(ch: Character) -> int:
                 gain = ch.maximum_ki() // 30
             if ch.race is not Race.KONATSU and ch.race is not Race.MUTANT:
                 gain = ch.maximum_ki() // 10
-        elif not has_flag(room_of(g, ch.in_room), RoomFlag.REGEN):
+        elif not has_flag(g.room(ch.in_room), RoomFlag.REGEN):
             if ch.race is Race.KONATSU:
                 gain = ch.maximum_ki() // 15
             if ch.race is Race.MUTANT:
                 gain = ch.maximum_ki() // 13
             if ch.race is not Race.KONATSU and ch.race is not Race.MUTANT:
                 gain = ch.maximum_ki() // 12
-            if has_flag(room_of(g, ch.in_room), RoomFlag.BEDROOM):
+            if has_flag(g.room(ch.in_room), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
             if ch.race is Race.ARLIAN:
                 gain = ch.maximum_ki() // 40
@@ -589,7 +585,7 @@ def _hit_gain(ch: Character) -> int:
                 gain = ch.effective_maximum_power_level() // 11
             if ch.race is not Race.HUMAN and ch.race is not Race.NAMEK and ch.race is not Race.MUTANT:
                 gain = ch.effective_maximum_power_level() // 10
-        elif not has_flag(room_of(g, ch.in_room), RoomFlag.REGEN):
+        elif not has_flag(g.room(ch.in_room), RoomFlag.REGEN):
             if ch.race is Race.HUMAN:
                 gain = ch.effective_maximum_power_level() // 30
             if ch.race is Race.NAMEK:
@@ -600,7 +596,7 @@ def _hit_gain(ch: Character) -> int:
                 gain = ch.effective_maximum_power_level() // 40
             if ch.race is not Race.HUMAN and ch.race is not Race.NAMEK and ch.race is not Race.MUTANT:
                 gain = ch.effective_maximum_power_level() // 15
-            if has_flag(room_of(g, ch.in_room), RoomFlag.BEDROOM):
+            if has_flag(g.room(ch.in_room), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
         pos = ch.position
@@ -680,12 +676,12 @@ def _move_gain(ch: Character) -> int:
                 gain = ch.maximum_stamina() // 4
             if ch.race is not Race.MUTANT:
                 gain = ch.maximum_stamina() // 6
-        elif not has_flag(room_of(g, ch.in_room), RoomFlag.REGEN):
+        elif not has_flag(g.room(ch.in_room), RoomFlag.REGEN):
             if ch.race is Race.MUTANT:
                 gain = ch.maximum_stamina() // 9
             if ch.race is not Race.MUTANT:
                 gain = ch.maximum_stamina() // 8
-            if has_flag(room_of(g, ch.in_room), RoomFlag.BEDROOM):
+            if has_flag(g.room(ch.in_room), RoomFlag.BEDROOM):
                 gain = _plus(gain, gain * 0.25)
         # Position calculations
         pos = ch.position
@@ -738,7 +734,7 @@ def _move_gain(ch: Character) -> int:
     if not ch.gravity_cost(0):
         ch.send("This gravity is wearing you out!\r\n")
         gain = gain // 4
-    if has_flag(room_of(g, ch.in_room), RoomFlag.AURA):
+    if has_flag(g.room(ch.in_room), RoomFlag.AURA):
         gain = ch.maximum_stamina() - ch.current_stamina()
     if cook_element(g, ch.in_room) == 1:
         gain *= 2
@@ -862,9 +858,9 @@ def _void_load_room(ch: Character) -> None:
     here = nn(ch.in_room)
     if here in (room_vnum(0), room_vnum(1)):
         ch.load_room = ch.load_room
-    if not has_flag(room_of(g, here), RoomFlag.PAST) and (here < room_vnum(19800) or here > room_vnum(19899)):
+    if not has_flag(g.room(here), RoomFlag.PAST) and (here < room_vnum(19800) or here > room_vnum(19899)):
         ch.load_room = here
-    if has_flag(room_of(g, here), RoomFlag.PAST):
+    if has_flag(g.room(here), RoomFlag.PAST):
         ch.load_room = room_vnum(1561)
     if room_vnum(2002) <= here <= room_vnum(2011):
         ch.load_room = room_vnum(1960)
@@ -1039,7 +1035,7 @@ def _update_char_objects(ch: Character) -> None:
 def _relax(i: Character) -> None:
     """A player relaxes in a house, and unrelaxes elsewhere."""
     g = i.world
-    if has_flag(room_of(g, i.in_room), RoomFlag.HOUSE):
+    if has_flag(g.room(i.in_room), RoomFlag.HOUSE):
         i.relax_count = i.relax_count + 1
     elif i.relax_count >= 464:
         i.relax_count = i.relax_count - 4
@@ -1228,9 +1224,9 @@ def _awake_update(i: Character) -> None:
 
     if room_sect(g, i.in_room) == Sector.WATER and i.carrier() is None and i.race is not Race.KANASSAN:
         _swim(i)
-    if not has_o2(i) and room_sunken(g, i.in_room) and not has_flag(room_of(g, i.in_room), RoomFlag.SPACE):
+    if not has_o2(i) and room_sunken(g, i.in_room) and not has_flag(g.room(i.in_room), RoomFlag.SPACE):
         _breathe(i, False)
-    if not has_o2(i) and has_flag(room_of(g, i.in_room), RoomFlag.SPACE):
+    if not has_o2(i) and has_flag(g.room(i.in_room), RoomFlag.SPACE):
         _breathe(i, True)
     if (not has_flag(i, AffFlag.FLYING) and room_get_geffect(g, i.in_room) == 6
             and not has_flag(i, MobFlag.NOKILL) and i.race is not Race.DEMON):  # fmt: skip
@@ -1273,7 +1269,7 @@ def _point_update_characters(g: GameWorld) -> None:
 
 
 def _people(g: GameWorld, where: room_vnum) -> id_list:
-    return nn(room_of(g, where)).people
+    return nn(g.room(where)).people
 
 
 def _flies(j: Object, text: str) -> None:
@@ -1282,7 +1278,7 @@ def _flies(j: Object, text: str) -> None:
     where = j.in_room
     if where is None or not _people(g, where):
         return
-    first = first_char(g, _people(g, where))
+    first = g.first_char(_people(g, where))
     act(text, True, first, j, None, act_target(act_to.actor))
     act(text, True, first, j, None, act_target(act_to.room))
 
@@ -1308,7 +1304,7 @@ def _corpse(j: Object) -> bool:
         act("$p decays in your hands.", False, carrier, j, None, act_target(act_to.actor))
         where = j.in_room
         if where is not None and _people(g, where):
-            first = first_char(g, _people(g, where))
+            first = g.first_char(_people(g, where))
             text = (
                 "A quivering horde of maggots consumes $p."
                 if "android" not in name
@@ -1340,8 +1336,7 @@ def _glacial_wall(j: Object) -> bool:
     g = j.world
     where = j.in_room
     if 1 <= room_get_geffect(g, where) <= 5:
-        send_to_room(
-            g,
+        g.send_to_room(
             where,
             "The heat from the lava melts a great deal of the glacial wall and the lava cools a bit in turn.\r\n",
         )
@@ -1351,16 +1346,14 @@ def _glacial_wall(j: Object) -> bool:
             return False
     elif _melt(j.weight, 0.025) > 0:
         j.weight = int(_melt(j.weight, 0.025))
-        send_to_room(
-            g,
+        g.send_to_room(
             where,
             str_format(
                 "The glacial wall blocking off the {} direction melts some what.\r\n", Direction.label_of(j.cost)
             ),
         )
         return False
-    send_to_room(
-        g,
+    g.send_to_room(
         where,
         str_format(
             "The glacial wall blocking off the {} direction melts completely away.\r\n", Direction.label_of(j.cost)
@@ -1391,9 +1384,9 @@ def _ice(j: Object) -> bool:
     if j.in_room is not None:
         if _melt(j.weight, 0.02) > 0:
             j.weight = int(_melt(j.weight, 0.02))
-            send_to_room(g, j.in_room, str_format("{} @wmelts a little.\r\n", j.short_description))
+            g.send_to_room(j.in_room, str_format("{} @wmelts a little.\r\n", j.short_description))
             return False
-        send_to_room(g, j.in_room, str_format("{} @wmelts completely away.\r\n", j.short_description))
+        g.send_to_room(j.in_room, str_format("{} @wmelts completely away.\r\n", j.short_description))
         j.extract()
         return True
     return False
@@ -1408,7 +1401,7 @@ def _burns_out(j: Object, to_room: str, to_first: str) -> bool:
         return False
     where = j.in_room
     if where is not None:
-        first = first_char(g, _people(g, where))
+        first = g.first_char(_people(g, where))
         act(to_room, True, first, j, None, act_target(act_to.room))
         act(to_first, True, first, j, None, act_target(act_to.actor))
     j.extract()
@@ -1420,7 +1413,7 @@ def _point_update_objects(g: GameWorld) -> None:
         # Let's get rid of dropped norent items.
         if (has_flag(j, ExtraFlag.NORENT) and j.worn_by is None and j.carried_by is None
                 and auction_obj(g) is not j and obj_get_vnum(g, j) != obj_vnum(7200)):  # fmt: skip
-            diff = game_now(g) - j.lload
+            diff = g.now() - j.lload
             if diff > 240 and j.lload > 0:
                 mud_log(
                     "No rent object ({}) extracted from room ({:d})",
@@ -1431,7 +1424,7 @@ def _point_update_objects(g: GameWorld) -> None:
                 continue
 
         if j.type_flag == ItemType.HATCH:
-            vehicle = find_vehicle_by_vnum(g, obj_vnum(j.value[VAL_HATCH_DEST]))
+            vehicle = g.vehicle(obj_vnum(j.value[VAL_HATCH_DEST]))
             if vehicle is not None:
                 j.value[(3)] = raw_or_none(vehicle.in_room)
 

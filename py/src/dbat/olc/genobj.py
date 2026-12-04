@@ -8,10 +8,9 @@ from __future__ import annotations
 from dbat.consts import NO_ARG, SaveKind
 from dbat.entities import Object, ObjectPrototype
 from dbat.entities.extract import free_extracted_objects
-from dbat.entities.objects import obj_assign, obj_get_vnum, obj_proto_of
+from dbat.entities.objects import obj_assign, obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.olc.genolc import add_to_save_list
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import Char, GameWorld, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
@@ -34,12 +33,12 @@ def copy_object(to: Object | ObjectPrototype, frm: Object | ObjectPrototype) -> 
 
 def add_object(newobj: Object, ovnum: obj_vnum) -> obj_vnum | None:
     g = newobj.world
-    rznum = nn(find_zone_by_thing(g, ovnum.value))
+    rznum = nn(g.zone_holding(ovnum.value))
     # Write object to internal tables.
-    newobj.item_number = ovnum if obj_proto_of(g, ovnum) is not None else None
+    newobj.item_number = ovnum if g.obj_proto(ovnum) is not None else None
     if newobj.item_number is not None:
         free_extracted_objects(g, ovnum)  # they share the trigger list copy_object() replaces
-        proto = nn(obj_proto_of(g, newobj.item_number))
+        proto = nn(g.obj_proto(newobj.item_number))
         copy_object(proto, newobj)
         _update_objects(g, proto)
         add_to_save_list(g, rznum.number, SaveKind.OBJ)
@@ -85,7 +84,7 @@ def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
 
 def _index_object(obj: Object, ovnum: obj_vnum, ornum: obj_vnum) -> obj_vnum | None:
     g = obj.world
-    proto = obj_proto_of(g, ornum)
+    proto = g.obj_proto(ornum)
     if ovnum.value < 0 or proto is None:
         return None
     obj.item_number = ornum  # its vnum (ovnum is ornum: add_object() passes the one number twice)
@@ -100,11 +99,11 @@ def _first_object_of_proto(g: GameWorld, proto: ObjectPrototype) -> Object | Non
 
 
 def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
-    obj = obj_proto_of(g, vnum) if vnum is not None else None
+    obj = g.obj_proto(vnum) if vnum is not None else None
     if vnum is None or obj is None:
         return None
     rnum = vnum
-    zrnum = nn(find_zone_by_thing(g, raw_or_none(obj_get_vnum(g, obj))))
+    zrnum = nn(g.zone_holding(raw_or_none(obj_get_vnum(g, obj))))
     add_to_save_list(g, zrnum.number, SaveKind.OBJ)
     # This is something you might want to read about in the logs.
     mud_log(
@@ -140,7 +139,7 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
         before = len(products)
         products[:] = [p for p in products if p != rnum]
         if len(products) != before:
-            zone = find_zone_by_thing(g, shop.vnum.value)
+            zone = g.zone_holding(shop.vnum.value)
             if zone is not None:
                 add_to_save_list(g, zone.number, SaveKind.SHP)
 

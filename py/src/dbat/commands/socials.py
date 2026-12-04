@@ -10,7 +10,6 @@ from dbat.commands.table import CommandTable
 from dbat.consts import AdminLevel, Sex
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, social_messg
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
@@ -63,7 +62,6 @@ class Social(Command):
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         from dbat.consts import FindFlag, act_to
-        from dbat.entities.room_utils import room_of
         from dbat.net.messages import act, act_target
         from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 
@@ -93,7 +91,7 @@ class Social(Command):
                 t.number = None
                 targ = get_obj_in_list_vis(ch, t, ch.carrying)
                 if targ is None:
-                    room = room_of(g, ch.in_room)
+                    room = g.room(ch.in_room)
                     if room is not None:
                         t.number = None
                         targ = get_obj_in_list_vis(ch, t, room.contents)
@@ -186,7 +184,7 @@ def do_gmote(ch: Character, argument: str) -> None:
                          argument)  # fmt: skip
         act(out, False, ch, None, vict, act_target(act_to.gmote))
         return
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
+    if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
         ch.send("The walls seem to absorb your actions.\r\n")
         return
     action = g.soc_mess_list[act_nr]

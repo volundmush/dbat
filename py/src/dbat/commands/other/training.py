@@ -39,13 +39,10 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
-    room_contents_slot,
     room_get_geffect,
     room_get_gravity,
-    room_of,
     room_set_geffect,
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple
@@ -260,7 +257,7 @@ class CmdTrain(Command):
         plus = (plus + 75) * 2
         if _in_rooms(ch, 19800, 19899):
             plus = plus * 4
-        if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
+        if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
             plus = plus * 3
         if ch.has_bonus(BonusTrait.HARD_WORKER):
             plus = int(plus + plus * 0.25)
@@ -487,17 +484,17 @@ def _place_bonus(ch: Character, bonus: int, workout_least: int) -> int:
     workout_least."""
     g = ch.world
     room = ch.in_room
-    if has_flag(room_of(g, room), RoomFlag.HBTC):
+    if has_flag(g.room(room), RoomFlag.HBTC):
         ch.send("@rThis place feels like it operates on a different time frame, it feels great...@n\r\n")
         bonus = bonus * 10
-    elif has_flag(room_of(g, room), RoomFlag.WORKOUT):
+    elif has_flag(g.room(room), RoomFlag.WORKOUT):
         bonus = bonus * (10 if _in_rooms(ch, 19100, 19199) else 5)
     elif _in_rooms(ch, 19800, 19899):
         ch.send("@rThis place feels like... Magic.@n\r\n")
         bonus = bonus * 20
     if bonus <= 0:
-        bonus = 15 if has_flag(room_of(g, room), RoomFlag.HBTC) else 1
-    if bonus <= workout_least and has_flag(room_of(g, room), RoomFlag.WORKOUT):
+        bonus = 15 if has_flag(g.room(room), RoomFlag.HBTC) else 1
+    if bonus <= workout_least and has_flag(g.room(room), RoomFlag.WORKOUT):
         bonus = 12 if _in_rooms(ch, 19100, 19199) else 6
     return bonus
 
@@ -555,7 +552,7 @@ class CmdSitup(Command):
         if ch.is_npc():
             ch.send("You are a mob fool!\r\n")
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
+        if has_flag(g.room(ch.in_room), RoomFlag.HELL):
             ch.send("The fire makes it too hot!\r\n")
             return
         if ch.drag:
@@ -718,7 +715,7 @@ class CmdMeditate(Command):
         if ch.is_npc():
             ch.send("You are a mob fool!\r\n")
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.HELL):
+        if has_flag(g.room(ch.in_room), RoomFlag.HELL):
             ch.send("The fire makes it too hot!\r\n")
             return
         if has_flag(ch, PlayerFlag.FISHING):
@@ -754,7 +751,7 @@ class CmdMeditate(Command):
             _break_mind_link(ch)
             return
 
-        obj = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        obj = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
         if obj is None:
             ch.send(syntax)
             return
@@ -1144,9 +1141,9 @@ def base_update(g: GameWorld) -> None:
     """The heartbeat's every two seconds: the daily interest and player count, and each player's timers and effects."""
     cash = countch = False
     pcoun = 0
-    if g.INTERESTTIME != 0 and game_now(g) >= g.INTERESTTIME and game_now(g) != 0:
-        g.INTERESTTIME = game_now(g) + 86400
-        g.LASTINTEREST = game_now(g)
+    if g.INTERESTTIME != 0 and g.now() >= g.INTERESTTIME and g.now() != 0:
+        g.INTERESTTIME = g.now() + 86400
+        g.LASTINTEREST = g.now()
         save_mud_time(g, g.time_info)
         cash = countch = True
     if g.TOPCOUNTDOWN > 0:
@@ -1165,7 +1162,7 @@ def base_update(g: GameWorld) -> None:
 
     if countch:
         g.PCOUNT = pcoun
-        g.PCOUNTDAY = game_now(g)
+        g.PCOUNTDAY = g.now()
     if g.TOPCOUNTDOWN <= 0:
         g.TOPCOUNTDOWN = 60
 

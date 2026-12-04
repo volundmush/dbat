@@ -36,12 +36,7 @@ from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.aliases import do_alias, write_aliases
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.paths import file_size
 from dbat.io.reader import line_cursor, text_reader
@@ -111,7 +106,7 @@ def _cannot_quit(ch: Character) -> str:
     """Why ch can't quit here, if they can't."""
     g = ch.world
     room = ch.in_room
-    if has_flag(room_of(g, room), RoomFlag.PAST):
+    if has_flag(g.room(room), RoomFlag.PAST):
         return "This is the past, you can't quit here!\r\n"
     if opt_ge(room, room_vnum(2002)) and opt_le(room, room_vnum(2011)):
         return "You can't quit in the arena!\r\n"
@@ -565,7 +560,7 @@ class Report(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        tmp = asctime_text(game_now(g))
+        tmp = asctime_text(g.now())
         if ch.is_npc():
             ch.send("Monsters can't have ideas - Go away.\r\n")
             return
@@ -573,7 +568,7 @@ class Report(Command):
         if not text:
             ch.send("That must be a mistake...\r\n")
             return
-        send_to_imm(g, str_format("[A new {} has been filed by: {}]\r\n", self.name, ch.display_name()))
+        g.send_to_imm(str_format("[A new {} has been filed by: {}]\r\n", self.name, ch.display_name()))
 
         try:
             size = file_size(self.filename)

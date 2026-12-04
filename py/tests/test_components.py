@@ -6,7 +6,6 @@ from dbat.consts import VAL_CONTAINER_CAPACITY, ItemType, WearSlot
 from dbat.dg.registry import register_character
 from dbat.entities import Character, Object
 from dbat.entities.game_world import game_world_create
-from dbat.entities.objects import create_obj
 from dbat.structs import GameWorld, player_special_data
 from dbat.vnum import room_vnum
 
@@ -28,7 +27,7 @@ def _char(g: GameWorld, id_: int) -> Character:
 
 
 def _thing(g: GameWorld, weight: int) -> Object:
-    obj = create_obj(g)
+    obj = g.create_object()
     obj.weight = weight
     return obj
 

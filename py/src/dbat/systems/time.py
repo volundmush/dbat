@@ -10,7 +10,6 @@ from dbat.consts import (
     SECS_PER_REAL_DAY,
     SECS_PER_REAL_HOUR,
 )
-from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld, time_info_data
 
 __all__ = [
@@ -41,7 +40,7 @@ def mud_time_to_secs(g: GameWorld, now: time_info_data) -> int:
     when += now.month * SECS_PER_MUD_MONTH
     when += now.day * SECS_PER_MUD_DAY
     when += now.hours * SECS_PER_MUD_HOUR
-    return game_now(g) - when
+    return g.now() - when
 
 
 def real_time_passed(t2: int, t1: int) -> time_info_data:

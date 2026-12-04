@@ -21,14 +21,9 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object, Shop
-from dbat.entities.character_utils import (
-    mob_proto_of,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of, room_sunken
+from dbat.entities.room_utils import room_get_zone, room_sunken
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -55,7 +50,7 @@ def _player_present(ch: Character) -> bool:
     if not ch.in_room:
         return False
     found = False
-    for vict in room_people(g, ch.in_room):
+    for vict in g.room_people(ch.in_room):
         if not vict.is_npc():
             found = True
     return found
@@ -77,7 +72,7 @@ def mobile_activity(g: GameWorld) -> None:
 
         # Examine call for special procedure
         if has_flag(ch, MobFlag.SPEC) and not g.no_specials:
-            index = nn(mob_proto_of(g, ch.nr))
+            index = nn(g.mob_proto(ch.nr))
             if index.func is None:
                 mud_log(str_format("SYSERR: {} (#{:d}): Attempting to call non-existing mob function.",
                                    ch.display_name(), raw_or_none(ch.mob_vnum())))  # fmt: skip
@@ -97,12 +92,12 @@ def mobile_activity(g: GameWorld) -> None:
             and not has_flag(ch, MobFlag.NOSCAVENGER)
             and not has_flag(ch, MobFlag.NOKILL)
             and (not _player_present(ch) or axion_dice(g, 0) > 118)
-            and room_contents_slot(g, ch.in_room)
+            and g.room_contents_slot(ch.in_room)
             and rand_number(g, 1, 100) >= 95
         ):
             max_ = 1
             best_obj: Object | None = None
-            for obj in room_contents(g, ch.in_room):
+            for obj in g.room_contents(ch.in_room):
                 if ch.can_get_object(obj) and obj.cost > max_:
                     best_obj = obj
                     max_ = obj.cost
@@ -128,8 +123,8 @@ def mobile_activity(g: GameWorld) -> None:
             if (
                 door is not None
                 and ch.can_go(door)
-                and not has_flag(room_of(g, nn(ch.exit(door)).to_room), RoomFlag.NOMOB)
-                and not has_flag(room_of(g, nn(ch.exit(door)).to_room), RoomFlag.DEATH)
+                and not has_flag(g.room(nn(ch.exit(door)).to_room), RoomFlag.NOMOB)
+                and not has_flag(g.room(nn(ch.exit(door)).to_room), RoomFlag.DEATH)
                 and (
                     not has_flag(ch, MobFlag.STAY_ZONE)
                     or room_get_zone(g, nn(ch.exit(door)).to_room) == room_get_zone(g, ch.in_room)
@@ -141,7 +136,7 @@ def mobile_activity(g: GameWorld) -> None:
                 perform_move(ch, door, True)
 
         # RESPOND TO A HUGE ATTACK
-        for hugeatk in room_contents(g, ch.in_room):
+        for hugeatk in g.room_contents(ch.in_room):
             if ch.fighting:
                 continue
             if has_flag(ch, MobFlag.NOKILL):
@@ -156,7 +151,7 @@ def mobile_activity(g: GameWorld) -> None:
         # Aggressive Mobs
         if has_flag(ch, MobFlag.AGGRESSIVE) and not has_flag(ch, AffFlag.PARALYZE):
             spot_roll = rand_number(g, 1, ch.total_level() + 10)
-            for vict in room_people(g, ch.in_room):
+            for vict in g.room_people(ch.in_room):
                 if (
                     vict is ch
                     or ch.fighting
@@ -248,10 +243,10 @@ def mobile_activity(g: GameWorld) -> None:
 
         # Shopkeep 24-hour Purge
         if ch.special_procedure() is shop_keeper:
-            diff = game_now(g) - ch.lastpl
+            diff = g.now() - ch.lastpl
             if diff > 86400:
                 shopnr: Shop | None = None
-                ch.lastpl = game_now(g)
+                ch.lastpl = g.now()
                 for shop in g.shops.all():
                     if shop.keeper == ch.nr:
                         shopnr = shop
@@ -269,7 +264,7 @@ def mobile_activity(g: GameWorld) -> None:
             and not has_flag(ch, MobFlag.DUMMY)
             and not has_flag(ch, AffFlag.PARALYZE)
         ):
-            for vict in room_people(g, ch.in_room):
+            for vict in g.room_people(ch.in_room):
                 if vict.is_npc() or not ch.can_see(vict) or has_flag(vict, PrefFlag.NOHASSLE):
                     continue
                 if ch.fighting:
@@ -287,7 +282,7 @@ def mobile_activity(g: GameWorld) -> None:
 
         # Helper Mobs
         if has_flag(ch, MobFlag.HELPER) and not has_flag(ch, AffFlag.BLIND) and not has_flag(ch, AffFlag.CHARM):
-            for vict in room_people(g, ch.in_room):
+            for vict in g.room_people(ch.in_room):
                 foe = vict.fighting
                 if ch is vict or not vict.is_npc() or foe is None:
                     continue
@@ -303,7 +298,7 @@ def mobile_activity(g: GameWorld) -> None:
         if ch.sensei is Sensei.KABITO:
             found = False
             # Is there a shopkeeper around?
-            for vict in room_people(g, ch.in_room):
+            for vict in g.room_people(ch.in_room):
                 if found:
                     break
                 if vict.special_procedure() is shop_keeper:
@@ -318,7 +313,7 @@ def mobile_activity(g: GameWorld) -> None:
                         found = True
                 # Note: found will be true if there the character is in a shop where the shopkeeper present who
                 # doesn't allow stealing. Don't bother running the next loop, since we can't steal from anyone anyway.
-            for vict in room_people(g, ch.in_room):
+            for vict in g.room_people(ch.in_room):
                 if found:
                     break
                 if vict is ch:
@@ -416,7 +411,7 @@ def _taunt(ch: Character, vict: Character, lines: tuple[str, str]) -> None:
 def _mob_taunt(ch: Character) -> None:
     """This handles NPCs taunting opponents or reacting to combat."""
     g = ch.world
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):  # In space.... nobody cares.
+    if has_flag(g.room(ch.in_room), RoomFlag.SPACE):  # In space.... nobody cares.
         return
     vict = ch.fighting
     if vict is None:  # The NPC is not fighting. Error. ABORT!

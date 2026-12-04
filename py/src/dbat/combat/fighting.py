@@ -6,7 +6,7 @@ from dbat.consts import AffFlag, Direction, Limb, Position, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option
-from dbat.net.messages import act, act_target, send_to_room
+from dbat.net.messages import act, act_target
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 
@@ -55,7 +55,7 @@ def impact_sound(ch: Character, text: str) -> None:
     g = ch.world
     for door in Direction:
         if ch.can_go(door):
-            send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, text)
+            g.send_to_room(nn(room_get_dir_option(g, ch.in_room, door)).to_room, text)
 
 
 def regrow_limbs(ch: Character) -> None:

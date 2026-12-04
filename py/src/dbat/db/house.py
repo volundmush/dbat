@@ -22,13 +22,11 @@ from dbat.consts import (
     RoomFlag,
 )
 from dbat.db.etc.hcontrol import House_save_control, read_house_control
-from dbat.db.players.index import get_id_by_name, get_name_by_id
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import room_get_dir_option, room_of
+from dbat.entities.room_utils import room_get_dir_option
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import line_cursor, text_reader
@@ -48,7 +46,6 @@ __all__ = [
     "House_save_all",
     "do_hcontrol",
     "do_house",
-    "find_house",
     "hcontrol_list_houses",
 ]
 
@@ -101,7 +98,7 @@ def House_restore_weight(g: GameWorld, list_: id_list) -> None:
 
 def House_crashsave(g: GameWorld, vnum: room_vnum | None) -> None:
     """Saves all objects in a house."""
-    room = room_of(g, vnum)
+    room = g.room(vnum)
     if room is None:
         return
     path = House_get_filename(vnum)
@@ -112,7 +109,7 @@ def House_crashsave(g: GameWorld, vnum: room_vnum | None) -> None:
     saved = out.commit()
     House_restore_weight(g, room.contents)
     if saved:  # otherwise leave it flagged so the next pass tries again
-        set_flag(room_of(g, vnum), RoomFlag.HOUSE_CRASH, False)
+        set_flag(g.room(vnum), RoomFlag.HOUSE_CRASH, False)
 
 
 def House_delete_file(vnum: room_vnum | None) -> None:
@@ -128,10 +125,6 @@ def House_delete_file(vnum: room_vnum | None) -> None:
         mud_log("SYSERR: Error deleting house file #{:d}. (2): {}", raw_or_none(vnum), e.strerror or str(e))
 
 
-def find_house(g: GameWorld, vnum: room_vnum | None) -> house_control_rec | None:
-    return next((h for h in g.houses if h.vnum == vnum), None)
-
-
 def House_boot(g: GameWorld) -> None:
     """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
     owner or room is gone, or whose room is a house already, is dropped. load_error if the control file is broken."""
@@ -144,15 +137,15 @@ def House_boot(g: GameWorld) -> None:
     for temp_house in file.houses:
         if len(g.houses) >= MAX_HOUSES:
             break
-        if get_name_by_id(g, temp_house.owner) is None:
+        if g.player_name(temp_house.owner) is None:
             continue  # owner no longer exists -- skip
-        if room_of(g, temp_house.vnum) is None:
+        if g.room(temp_house.vnum) is None:
             continue  # this vnum doesn't exist -- skip
-        if find_house(g, temp_house.vnum) is not None:
+        if g.house(temp_house.vnum) is not None:
             continue  # this vnum is already a house -- skip
 
         g.houses.append(temp_house)
-        set_flag(room_of(g, temp_house.vnum), RoomFlag.HOUSE, True)
+        set_flag(g.room(temp_house.vnum), RoomFlag.HOUSE, True)
         House_load(g, temp_house.vnum)
 
     House_save_control(g)  # keeps what it held as etc/hcontrol.bak
@@ -167,12 +160,12 @@ def House_boot(g: GameWorld) -> None:
 
 def House_save_all(g: GameWorld) -> None:
     for h in g.houses:
-        if room_of(g, h.vnum) is not None:
+        if g.room(h.vnum) is not None:
             House_crashsave(g, h.vnum)
 
 
 def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
-    if room_of(g, rvnum) is None:
+    if g.room(rvnum) is None:
         return False
     path = House_get_filename(rvnum)
     if path is None:
@@ -203,7 +196,7 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
 def House_can_enter(ch: Character, house: room_vnum | None) -> bool:
     """Whether ch may enter the house: anyone, unless it is private and ch neither owns it nor is a guest."""
     g = ch.world
-    h = find_house(g, house)
+    h = g.house(house)
     if has_flag(ch, AdminFlag.ALLHOUSES) or h is None:
         return True
     if h.mode in (HouseMode.CLAN, HouseMode.UNOWNED):
@@ -223,7 +216,7 @@ def _House_list_guests(ch: Character, house: house_control_rec, quiet: bool) -> 
     ch.send("  Guests: ")
     num_printed = 0
     for guest in house.guests:
-        temp = get_name_by_id(g, guest)  # Avoid <UNDEF>. -gg 6/21/98
+        temp = g.player_name(guest)  # Avoid <UNDEF>. -gg 6/21/98
         if temp is None:
             continue
         num_printed += 1
@@ -244,7 +237,7 @@ def hcontrol_list_houses(ch: Character) -> None:
         "-------  ------  ----------  ------  ------------ ----------\r\n"
     )
     for house in g.houses:
-        temp = get_name_by_id(g, house.owner)
+        temp = g.player_name(house.owner)
         if temp is None:
             continue
         built_on = asctime_text(house.built_on)[:10] if house.built_on else "Unknown"
@@ -283,10 +276,10 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
         return
     virt_house = room_vnum(parse_int(arg1))
     real_house = virt_house
-    if room_of(g, real_house) is None:
+    if g.room(real_house) is None:
         ch.send("No such room exists.\r\n")
         return
-    if find_house(g, virt_house) is not None:
+    if g.house(virt_house) is not None:
         ch.send("House already exists.\r\n")
         return
 
@@ -309,7 +302,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
     if not arg1:
         ch.send(HCONTROL_FORMAT)
         return
-    owner = get_id_by_name(g, arg1)
+    owner = g.player_id(arg1)
     if owner < 0:
         ch.send("Unknown player '{}'.\r\n", arg1)
         return
@@ -318,13 +311,13 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
     temp_house.mode = HouseMode.PRIVATE
     temp_house.vnum = virt_house
     temp_house.exit_num = way.id
-    temp_house.built_on = game_now(g)
+    temp_house.built_on = g.now()
     temp_house.last_payment = 0
     temp_house.owner = owner
 
     g.houses.append(temp_house)
 
-    set_flag(room_of(g, real_house), RoomFlag.HOUSE, True)
+    set_flag(g.room(real_house), RoomFlag.HOUSE, True)
     House_crashsave(g, virt_house)
 
     ch.send("House built.  Mazel tov!\r\n")
@@ -336,22 +329,22 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
-    house = find_house(g, room_vnum(parse_int(arg)))
+    house = g.house(room_vnum(parse_int(arg)))
     if house is None:
         ch.send("Unknown house.\r\n")
         return
     real_atrium = house.atrium
-    if room_of(g, real_atrium) is None:
+    if g.room(real_atrium) is None:
         mud_log("SYSERR: House {:d} had invalid atrium {:d}!", parse_int(arg), raw_or_none(real_atrium))
     else:
-        set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, False)
+        set_flag(g.room(real_atrium), RoomFlag.ATRIUM, False)
 
     real_house = house.vnum
-    if room_of(g, real_house) is None:
+    if g.room(real_house) is None:
         mud_log("SYSERR: House {:d} had invalid vnum {:d}!", parse_int(arg), raw_or_none(real_house))
     else:
-        set_flag(room_of(g, real_house), RoomFlag.HOUSE, False)
-        set_flag(room_of(g, real_house), RoomFlag.HOUSE_CRASH, False)
+        set_flag(g.room(real_house), RoomFlag.HOUSE, False)
+        set_flag(g.room(real_house), RoomFlag.HOUSE_CRASH, False)
 
     House_delete_file(house.vnum)
 
@@ -364,8 +357,8 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
     # shared an atrium with another house. --JE 9/19/94
     for other in g.houses:
         real_atrium = other.atrium
-        if room_of(g, real_atrium) is not None:
-            set_flag(room_of(g, real_atrium), RoomFlag.ATRIUM, True)
+        if g.room(real_atrium) is not None:
+            set_flag(g.room(real_atrium), RoomFlag.ATRIUM, True)
 
 
 def _hcontrol_pay_house(ch: Character, arg: str) -> None:
@@ -373,13 +366,13 @@ def _hcontrol_pay_house(ch: Character, arg: str) -> None:
     if not arg:
         ch.send(HCONTROL_FORMAT)
         return
-    house = find_house(g, room_vnum(parse_int(arg)))
+    house = g.house(room_vnum(parse_int(arg)))
     if house is None:
         ch.send("Unknown house.\r\n")
         return
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
            arg, ch.display_name())  # fmt: skip
-    house.last_payment = game_now(g)
+    house.last_payment = g.now()
     House_save_control(g)
     ch.send("Payment recorded.\r\n")
 
@@ -405,10 +398,10 @@ def do_house(ch: Character, argument: str) -> None:
     g = ch.world
     arg, _ = take_arg(argument)
 
-    if not has_flag(room_of(g, ch.in_room), RoomFlag.HOUSE):
+    if not has_flag(g.room(ch.in_room), RoomFlag.HOUSE):
         ch.send("You must be in your house to set guests.\r\n")
         return
-    house = find_house(g, ch.in_room)
+    house = g.house(ch.in_room)
     if house is None:
         ch.send("Um.. this house seems to be screwed up.\r\n")
         return
@@ -416,7 +409,7 @@ def do_house(ch: Character, argument: str) -> None:
         ch.send("Only the primary owner can set guests.\r\n")
     elif not arg:
         _House_list_guests(ch, house, False)
-    elif (id_ := get_id_by_name(g, arg)) < 0:
+    elif (id_ := g.player_id(arg)) < 0:
         ch.send("No such player.\r\n")
     elif id_ == ch.idnum:
         ch.send("It's your house!\r\n")

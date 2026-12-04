@@ -16,11 +16,8 @@ from dbat.consts import (
     LogLevel,
 )
 from dbat.entities import Character, Object, Room, Zone
-from dbat.entities.character_utils import find_zone
-from dbat.entities.characters import read_mobile
 from dbat.entities.flags import has_flag
 from dbat.entities.relocate import char_to_room
-from dbat.entities.room_utils import room_of
 from dbat.structs import GameWorld, reset_com
 from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
@@ -46,11 +43,10 @@ _GAUNTLET_MOBS = tuple((room_vnum(2403 + 2 * i), mob_vnum(2400 + i)) for i in ra
 
 def prereset_gauntlet_zone(g: GameWorld) -> int:
     """The Gauntlet: a normal reset if no player is in it; otherwise only its empty rooms' mobs come back."""
-    from dbat.systems.spec_procs import check_mob_in_room, num_players_in_room
 
     mud_log("Special Reset: zone {:d}: Resetting Gauntlet", RESET_GAUNTLET)
     # Count the number of players currently in the gauntlet
-    gauntlet_players = sum(num_players_in_room(g, vroom) for vroom, _ in _GAUNTLET_MOBS)
+    gauntlet_players = sum(g.players_in_room(vroom) for vroom, _ in _GAUNTLET_MOBS)
     # No players in the gauntlet - normal reset will do
     if gauntlet_players == 0:
         mud_log("Special Reset: zone {:d}: No players in Gauntlet - executing normal reset", RESET_GAUNTLET)
@@ -59,10 +55,10 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
     mud_log("Special Reset: zone {:d}: {:d} players in Gauntlet - special reset only", RESET_GAUNTLET, gauntlet_players)
     for vroom, vmob in _GAUNTLET_MOBS:
         # Mob isn't in the room, can we reset it? Yep - if no players, reset this room only
-        if not check_mob_in_room(g, vmob, vroom) and num_players_in_room(g, vroom) == 0:
+        if not g.mob_in_room(vmob, vroom) and g.players_in_room(vroom) == 0:
             if vmob != mob_vnum(0) and vroom != room_vnum(0):
                 # Load the correct mob
-                mob = read_mobile(g, vmob)
+                mob = g.read_mobile(vmob)
                 if mob is not None:
                     # And put it in the room
                     char_to_room(g, mob, vroom)
@@ -110,7 +106,7 @@ def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
         assert ch is not None
         if ch.in_room is None:
             continue
-        r = room_of(g, ch.in_room)
+        r = g.room(ch.in_room)
         if (r.zone if r is not None else None) is not zone_nr:
             continue
         if ch.is_npc():
@@ -141,7 +137,7 @@ def zone_update(g: GameWorld) -> None:
 
     # dequeue zones (if possible) and reset: this code is executed every 10 seconds (i.e. PULSE_ZONE)
     for n, number in enumerate(g.reset_q):
-        zone = find_zone(g, number)
+        zone = g.zone(number)
         if zone is None:  # gone since it was queued
             del g.reset_q[n]
             break

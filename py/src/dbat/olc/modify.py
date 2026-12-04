@@ -17,7 +17,7 @@ from dbat.consts import (
     SkillKind,
     StringAdd,
 )
-from dbat.db.boards import board_discard_message, locate_board, save_board
+from dbat.db.boards import board_discard_message, save_board
 from dbat.db.mail import notify_if_playing, store_mail
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
@@ -236,7 +236,7 @@ def _playing_string_cleanup(d: descriptor_data, action: StringAdd, slot: text_sl
         d.draft = ""  # store_mail() keeps its own copy
 
     if has_flag(ch, PlayerFlag.WRITING) and d.mail_to >= BOARD_MAGIC:
-        board = locate_board(g, obj_vnum(d.mail_to - BOARD_MAGIC))
+        board = g.board(obj_vnum(d.mail_to - BOARD_MAGIC))
         if action == StringAdd.ABORT:
             if board_discard_message(board, slot):
                 write_to_output(d, "Post aborted.\r\n")

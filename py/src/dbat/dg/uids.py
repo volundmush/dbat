@@ -25,7 +25,6 @@ from dbat.consts import (
 from dbat.dg.diagnostics import context_text, obj_room
 from dbat.dg.dispatch import Gods, is_valid_target
 from dbat.entities import Character, Object, Room
-from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
 from dbat.structs import GameWorld
 from dbat.systems.search import get_number, isname, search_target
@@ -39,14 +38,11 @@ __all__ = [
     "Uid",
     "UidKind",
     "can_wear_on_pos",
-    "character_by_uid",
+    "character_named",
     "character_uid",
     "count_items",
-    "find_by_uid",
-    "find_character_anywhere",
+    "everyone",
     "find_in_list",
-    "find_object_anywhere",
-    "find_room",
     "get_char_by_obj",
     "get_char_by_room",
     "get_char_in_room",
@@ -56,12 +52,11 @@ __all__ = [
     "get_obj_in_room",
     "get_obj_near_obj",
     "get_object_in_equip",
-    "object_by_id",
-    "object_by_uid",
+    "log_lookup_miss",
     "object_uid",
     "players_in_room",
-    "room_by_uid",
     "room_uid",
+    "targetable_character",
     "uid_text",
     "wear_position",
 ]
@@ -163,51 +158,12 @@ class OwnerRef:
             return g.characters.find(self.id)
         if self.kind == OwnerKind.obj:
             return g.objects.find(self.id)
-        return room_of(g, room_vnum(self.id - ROOM_ID_BASE))
+        return g.room(room_vnum(self.id - ROOM_ID_BASE))
 
 
-def _log_lookup_miss(g: GameWorld, what: str, kind: str, uid: Uid) -> None:
+def log_lookup_miss(g: GameWorld, what: str, kind: str, uid: Uid) -> None:
     mud_log("{}: no {} with uid {} (next mob uid {:d}, next obj uid {:d}){}", what, kind, str(uid), g.max_mob_id,
             g.max_obj_id, context_text(g))  # fmt: skip
-
-
-def character_by_uid(g: GameWorld, uid: Uid) -> Character | None:
-    """The character uid names (none, quietly, if it names something else)."""
-    if uid.kind is not UidKind.CHARACTER:
-        return None
-    ch = g.characters.find(uid.id)
-    if ch is None:
-        _log_lookup_miss(g, "find_char", "character", uid)
-    return ch
-
-
-def object_by_uid(g: GameWorld, uid: Uid) -> Object | None:
-    """The object uid names (none, quietly, if it names something else)."""
-    if uid.kind is not UidKind.OBJECT:
-        return None
-    obj = g.objects.find(uid.id)
-    if obj is None:
-        _log_lookup_miss(g, "find_obj", "object", uid)
-    return obj
-
-
-def object_by_id(g: GameWorld, id_: int) -> Object | None:
-    """The object of that id (a miss logged, as by UID)."""
-    return object_by_uid(g, Uid(UidKind.OBJECT, id_))
-
-
-def room_by_uid(g: GameWorld, uid: Uid) -> Room | None:
-    """The room uid names."""
-    return room_of(g, room_vnum(uid.id)) if uid.kind is UidKind.ROOM and uid.id >= 0 else None
-
-
-def find_by_uid(g: GameWorld, uid: Uid) -> Character | Object | Room | None:
-    """Whatever uid names."""
-    if uid.kind is UidKind.CHARACTER:
-        return character_by_uid(g, uid)
-    if uid.kind is UidKind.OBJECT:
-        return object_by_uid(g, uid)
-    return room_by_uid(g, uid)
 
 
 def _is_object(uid: Uid, obj: Object) -> bool:
@@ -218,7 +174,7 @@ def players_in_room(g: GameWorld, vnum: room_vnum) -> int:
     """How many are in the room."""
     from dbat.dg.diagnostics import script_log
 
-    room = room_of(g, vnum)
+    room = g.room(vnum)
     if room is None:
         script_log(g, "people.vnum: world[rnum] does not exist")
         return -1
@@ -359,38 +315,31 @@ def can_wear_on_pos(obj: Object, pos: WearSlot) -> bool:
     return flag is not None and flag in obj.wear_flags
 
 
-def _targetable(g: GameWorld, ch: Character | None) -> Character | None:
+def targetable_character(g: GameWorld, ch: Character | None) -> Character | None:
     return ch if ch is not None and is_valid_target(ch, Gods.allow) else None
 
 
-def _named(g: GameWorld, name: str, chars: list[Character]) -> Character | None:
+def character_named(g: GameWorld, name: str, chars: list[Character]) -> Character | None:
     return next((c for c in chars if isname(name, c.name) and is_valid_target(c, Gods.allow)), None)
 
 
-def _everyone(g: GameWorld) -> list[Character]:
+def everyone(g: GameWorld) -> list[Character]:
     return [c for _, c in list(g.characters.visit())]
-
-
-def find_character_anywhere(g: GameWorld, name: str) -> Character | None:
-    """The first character in the world by name, or by UID."""
-    if (uid := Uid.parse(name)) is not None:
-        return _targetable(g, character_by_uid(g, uid))
-    return _named(g, name, _everyone(g))
 
 
 def get_char_near_obj(obj: Object, name: str) -> Character | None:
     """A character in the same room as the object."""
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
-        return _targetable(g, character_by_uid(g, uid))
+        return targetable_character(g, g.character_by_uid(uid))
     num = obj_room(obj)
-    return _named(g, name, _people(g, room_of(g, num))) if num is not None else None
+    return character_named(g, name, _people(g, g.room(num))) if num is not None else None
 
 
 def get_char_in_room(g: GameWorld, room: Room | None, name: str) -> Character | None:
     if (uid := Uid.parse(name)) is not None:
-        return _targetable(g, character_by_uid(g, uid))
-    return _named(g, name, _people(g, room))
+        return targetable_character(g, g.character_by_uid(uid))
+    return character_named(g, name, _people(g, room))
 
 
 def get_obj_near_obj(obj: Object, name: str) -> Object | None:
@@ -413,7 +362,7 @@ def get_obj_near_obj(obj: Object, name: str) -> Object | None:
     elif obj.carried_by is not None and (i := find_in_list(g, name, obj.carried_by.carrying)) is not None:
         return i  # or carried ?
     elif (rm := obj_room(obj)) is not None:
-        room = room_of(g, rm)
+        room = g.room(rm)
         if room is not None:
             i = find_in_list(g, name, room.contents)  # check the floor
             if i is not None:
@@ -425,45 +374,31 @@ def get_obj_near_obj(obj: Object, name: str) -> Object | None:
     return None
 
 
-def find_object_anywhere(g: GameWorld, name: str) -> Object | None:
-    """The object in the world with that name, or UID."""
-    if (uid := Uid.parse(name)) is not None:
-        return object_by_uid(g, uid)
-    return next((o for _, o in list(g.objects.visit()) if isname(name, o.name)), None)
-
-
-def find_room(g: GameWorld, name: str) -> Room | None:
-    """A room by UID or vnum."""
-    if (uid := Uid.parse(name)) is not None:
-        return room_by_uid(g, uid)
-    return room_of(g, room_vnum(parse_int(name)))
-
-
 def get_char_by_obj(obj: Object, name: str) -> Character | None:
     """The first character in the world by name, starting with whoever has the object."""
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
-        return _targetable(g, character_by_uid(g, uid))
+        return targetable_character(g, g.character_by_uid(uid))
     for who in (obj.carried_by, obj.worn_by):
         if who is not None and isname(name, who.name) and is_valid_target(who, Gods.allow):
             return who
-    return _named(g, name, _everyone(g))
+    return character_named(g, name, everyone(g))
 
 
 def get_char_by_room(room: Room, name: str) -> Character | None:
     """The first character by name, in the room and then the world."""
     g = room.world
     if (uid := Uid.parse(name)) is not None:
-        return _targetable(g, character_by_uid(g, uid))
-    found = _named(g, name, _people(g, room))
-    return found if found is not None else _named(g, name, _everyone(g))
+        return targetable_character(g, g.character_by_uid(uid))
+    found = character_named(g, name, _people(g, room))
+    return found if found is not None else character_named(g, name, everyone(g))
 
 
 def get_obj_by_obj(obj: Object, name: str) -> Object | None:
     """An object by name, searched from obj outward, and then the world."""
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
-        return object_by_uid(g, uid)
+        return g.object_by_uid(uid)
     if str_eq_nocase(name, "self") or str_eq_nocase(name, "me"):
         return obj
     if obj.contains and (i := find_in_list(g, name, obj.contains)) is not None:
@@ -475,10 +410,10 @@ def get_obj_by_obj(obj: Object, name: str) -> Object | None:
     if obj.carried_by is not None and (i := find_in_list(g, name, obj.carried_by.carrying)) is not None:
         return i
     rm = obj_room(obj)
-    room = room_of(g, rm) if rm is not None else None
+    room = g.room(rm) if rm is not None else None
     if room is not None and (i := find_in_list(g, name, room.contents)) is not None:
         return i
-    return find_object_anywhere(g, name)
+    return g.find_object(name)
 
 
 def get_obj_in_room(room: Room, name: str) -> Object | None:
@@ -493,7 +428,7 @@ def get_obj_by_room(room: Room, name: str) -> Object | None:
     """An object by name, in the room and then the world."""
     g = room.world
     if (uid := Uid.parse(name)) is not None:
-        return object_by_uid(g, uid)
+        return g.object_by_uid(uid)
     found = next((o for o in _objs(g, room.contents) if isname(name, o.name)), None)
     if found is not None:
         return found

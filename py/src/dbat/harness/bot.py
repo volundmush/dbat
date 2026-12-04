@@ -243,7 +243,6 @@ def _equip_bot(ch: Character, kit: int) -> None:
     """A low-level character fails most commands at the first check, so give them the means to get further."""
     g = ch.world
     from dbat.consts import SKILL_TABLE_SIZE, AffFlag, PrefFlag
-    from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room
 
     state = [kit]
@@ -267,7 +266,7 @@ def _equip_bot(ch: Character, kit: int) -> None:
     for _ in range(_roll(state, 8) + 2):
         vnums = g.object_prototypes.vnums()
         n = _roll(state, g.object_prototypes.size())
-        ch.inventory.add(read_object(g, vnums[n]) if n < len(vnums) else None)
+        ch.inventory.add(g.read_object(vnums[n]) if n < len(vnums) else None)
     ch.leave()
     char_to_room(g, ch, g.rooms.nth(_roll(state, g.rooms.size())))
 

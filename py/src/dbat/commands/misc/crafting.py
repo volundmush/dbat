@@ -89,14 +89,10 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_contents
-from dbat.entities.objects import create_obj, obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import cook_element, room_of, room_sect
+from dbat.entities.room_utils import cook_element, room_sect
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -157,23 +153,19 @@ _FISHING_WATERS = (
 def _catch_fish(ch: Character, quality: int) -> None:
     g = ch.world
     here = ch.in_room
-    fresh = has_flag(room_of(g, here), RoomFlag.FISHFRESH)
+    fresh = has_flag(g.room(here), RoomFlag.FISHFRESH)
     num = 1000
     first = next(
-        (
-            first
-            for w_fresh, planet, first in _FISHING_WATERS
-            if w_fresh == fresh and has_flag(room_of(g, here), planet)
-        ),
+        (first for w_fresh, planet, first in _FISHING_WATERS if w_fresh == fresh and has_flag(g.room(here), planet)),
         None,
     )
     if first is not None:
         roll = rand_number(g, 1, 10)
         num = first + (0 if roll <= 4 else 1 if roll <= 7 else 2 if roll <= 9 else 3)
 
-    fish = read_object(g, obj_vnum(num))
+    fish = g.read_object(obj_vnum(num))
     if fish is None:
-        send_to_imm(g, "Error: Fish success with no fish! Report to Iovan!\r\n")
+        g.send_to_imm("Error: Fish success with no fish! Report to Iovan!\r\n")
         return
     act(
         "@CYou manage to pull a $p@C from the water and onto the ground in front of you!@n",
@@ -279,8 +271,8 @@ def _fish_tick(ch: Character) -> None:
         act("@CYou feel as if the fish has stopped biting...@n", True, ch, None, None, act_target(act_to.actor))
         ch.fishstate = FishState.NONE
     elif state not in (FishState.HOOKED, FishState.BITE) and (
-        (has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
-        or (not has_flag(room_of(g, ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
+        (has_flag(g.room(ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 10) >= 8)
+        or (not has_flag(g.room(ch.in_room), RoomFlag.FISHFRESH) and rand_number(g, 1, 20) >= 18)
     ):
         act(
             "@CYou feel a fish biting on your line! Better @Ghook@C it!@n",
@@ -298,7 +290,7 @@ def _fish_cast(ch: Character) -> None:
     if has_flag(ch, PlayerFlag.FISHING):
         ch.send("You are already fishing! Syntax: fish stop\r\n")
         return
-    if not has_flag(room_of(g, ch.in_room), RoomFlag.FISHING):
+    if not has_flag(g.room(ch.in_room), RoomFlag.FISHING):
         ch.send("This is not an area you can fish at.\r\n")
         return
     if has_flag(ch, AffFlag.FLYING):
@@ -524,7 +516,7 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
     obj.extract()
     bottle.value[(6)] = bottle.value[(6)] + rand_number(g, 4, 6)
     if bottle.value[(6)] >= 24:  # A full bottle is sealed with ki
-        filled = nn(read_object(g, obj_vnum(3424)))
+        filled = nn(g.read_object(obj_vnum(3424)))
         bottle.extract()
         filled.value[(6)] = 24
         ch.inventory.add(filled)
@@ -679,7 +671,7 @@ def _write_rune(
     bottle.value[(6)] = bottle.value[(6)] - inkcost
     if bottle.value[(6)] <= 0:  # The bottle is left empty
         bottle.extract()
-        ch.inventory.add(nn(read_object(g, obj_vnum(3423))))
+        ch.inventory.add(nn(g.read_object(obj_vnum(3423))))
 
 
 # ---- silk ----
@@ -757,7 +749,7 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
         return
 
     _, vnum, keyword = piece
-    weaved = nn(read_object(g, obj_vnum(vnum)))
+    weaved = nn(g.read_object(obj_vnum(vnum)))
     obj_to_room(g, weaved, ch.in_room)
     bundle = obj_get_vnum(g, obj)
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
@@ -804,7 +796,7 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         0 if ch.sensei is not Sensei.KURZAK else 8 if skill >= 100 else 6 if skill >= 60 else 3 if skill >= 40 else 0
     )
     if super_chance > superoll:
-        obj = nn(read_object(g, obj_vnum(16708)))
+        obj = nn(g.read_object(obj_vnum(16708)))
         obj_to_room(g, obj, ch.in_room)
         act(
             "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n",
@@ -846,7 +838,7 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         ch.improve_skill(Skill.SILK, 1)
         return
     vnum = next(v for least, v in _SILK_BUNDLES if prob >= least)
-    obj = nn(read_object(g, obj_vnum(vnum)))
+    obj = nn(g.read_object(obj_vnum(vnum)))
     obj_to_room(g, obj, ch.in_room)
     act(
         "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@W piled at your feet!@n",
@@ -1029,7 +1021,7 @@ def fish_update(g: GameWorld) -> None:
     for ch in g.each_character():
         if not has_flag(ch, PlayerFlag.FISHING):
             continue
-        if not has_flag(room_of(g, ch.in_room), RoomFlag.FISHING) or not _has_pole(ch):
+        if not has_flag(g.room(ch.in_room), RoomFlag.FISHING) or not _has_pole(ch):
             _stop_fishing(ch)
         else:
             _fish_tick(ch)
@@ -1274,7 +1266,7 @@ class CmdDig(Command):
         sand = sect == Sector.DESERT
 
         fobj: Object | None = None  # the last buried here
-        for buried in room_contents(g, ch.in_room):
+        for buried in g.room_contents(ch.in_room):
             if has_flag(buried, ExtraFlag.BURIED):
                 fobj = buried
 
@@ -1464,7 +1456,7 @@ class CmdCook(Command):
             ch.wait = PULSE_2SEC
             return
 
-        meal = nn(read_object(g, d.meal))
+        meal = nn(g.read_object(d.meal))
         ch.inventory.add(meal)
         psbonus, expbonus = d.psbonus, d.expbonus
         if ch.has_bonus(BonusTrait.RECIPE):
@@ -1617,7 +1609,7 @@ class CmdDecapitate(Command):
             )
         obj.value[VAL_CORPSE_HEAD] = 0
 
-        head = create_obj(g)
+        head = g.create_object()
         head.item_number = None
         head.in_room = None
         part = obj.name

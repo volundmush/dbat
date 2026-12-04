@@ -23,7 +23,6 @@ from dbat.db.etc.bans import do_ban, do_unban
 from dbat.db.text.textfiles import do_reboot
 from dbat.io.paths import touch
 from dbat.net.copyover import execute_copyover, game_info
-from dbat.net.messages import send_to_all
 from dbat.olc.genolc import save_all
 from dbat.systems.local_limits import run_autowiz
 from dbat.util.args import take_arg
@@ -98,7 +97,7 @@ class CmdShutdown(Command):
             return
         _, logged, announced, touched, reboot = mode
         mud_log("(GC) {} by {}.", logged, ch.display_name())
-        send_to_all(g, announced)
+        g.send_to_all(announced)
         if touched:
             touch(touched)
         g.circle_shutdown = 1
@@ -223,20 +222,19 @@ class CmdWizlock(Command):
         name = ch.display_name()
         if value == 0:
             ch.send("The game is now completely open.\r\n")
-            send_to_all(g, str_format("@RWIZLOCK@D: @WThe game has been completely opened by @C{}@W.@n", name))
+            g.send_to_all(str_format("@RWIZLOCK@D: @WThe game has been completely opened by @C{}@W.@n", name))
             mud_log("WIZLOCK: The game has been completely opened by {}.", name)
         elif value == 1:
             ch.send("The game is now closed to new players.\r\n")
-            send_to_all(g, str_format("@RWIZLOCK@D: @WThe game is now closed to new players by @C{}@W.@n", name))
+            g.send_to_all(str_format("@RWIZLOCK@D: @WThe game is now closed to new players by @C{}@W.@n", name))
             mud_log("WIZLOCK: The game is now closed to new players by {}.", name)
         elif value == 101:
             ch.send("The game is now closed to non-imms.\r\n")
-            send_to_all(g, str_format("@RWIZLOCK@D: @WThe game is now closed to non-imms by @C{}@W.@n", name))
+            g.send_to_all(str_format("@RWIZLOCK@D: @WThe game is now closed to non-imms by @C{}@W.@n", name))
             mud_log("WIZLOCK: The game is now closed to non-imms by {}.", name)
         else:
             ch.send("Only level {:d}+ may enter the game now.\r\n", value)
-            send_to_all(
-                g,
+            g.send_to_all(
                 str_format("@RWIZLOCK@D: @WLevel {:d}+ only can enter the game now, thanks to @C{}@W.@n", value, name),
             )
             mud_log("WIZLOCK: Level {:d}+ only can enter the game now, thanks to {}.", value, name)

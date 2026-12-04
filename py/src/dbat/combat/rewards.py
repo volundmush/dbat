@@ -10,9 +10,8 @@ from dbat.combat.groups import leader_sensei
 from dbat.combat.kinds import DamageSort
 from dbat.consts import AffFlag, BonusTrait, MobFlag, PlayerFlag, PrefFlag, RoomFlag, WearSlot, act_to
 from dbat.entities import Character
-from dbat.entities.character_utils import send_to_imm
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_gravity, room_of
+from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -254,8 +253,7 @@ def kill_points(ch: Character, killer: Character) -> None:
     """A player's practice and upgrade points for killing ch."""
     g = killer.world
     if not ch.is_npc():
-        send_to_imm(
-            g,
+        g.send_to_imm(
             str_format(
                 "[PK] {} killed {} at room [{:d}]\r\n",
                 killer.display_name(),
@@ -370,7 +368,7 @@ def _in_hbtc(ch: Character) -> bool:
 
 
 def _working_out(ch: Character) -> bool:
-    room = room_of(ch.world, ch.in_room)
+    room = ch.world.room(ch.in_room)
     return has_flag(room, RoomFlag.WORKOUT) or has_flag(room, RoomFlag.HBTC)
 
 
@@ -473,7 +471,7 @@ def _defender_gain(ch: Character, vict: Character, dmg: int, cost: int, differen
     chance = _relaxed(vict, rand_number(g, 1, 100) if hard else rand_number(g, 1, 70))
     mult = _gravity(vict, ch)
     low, high = 0.4, 0.8
-    if has_flag(room_of(g, vict.in_room), RoomFlag.WORKOUT) or has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
+    if has_flag(g.room(vict.in_room), RoomFlag.WORKOUT) or has_flag(g.room(ch.in_room), RoomFlag.HBTC):
         mult = int(mult * (1.75 if _in_hbtc(vict) else 1.25))
         low, high = 0.8, 1.2
     stamina = large_rand(g, int(mult * low), int(mult * high))

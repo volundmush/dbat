@@ -37,20 +37,14 @@ from dbat.consts import (
 from dbat.db.players.pfile import save_char
 from dbat.dg.messages import send_to_zone
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_people
-from dbat.entities.objects import obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
     room_get_gravity,
     room_get_light,
-    room_of,
     room_set_light,
 )
 from dbat.net.messages import act, act_msgs, act_target, act_triple
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -284,7 +278,7 @@ class CmdTaisha(Command):
         if ch.is_npc() or not ch.knows_skill(Skill.TAISHA_REIKI):
             return
         refusal = ""
-        if has_flag(room_of(g, ch.in_room), RoomFlag.AURA):
+        if has_flag(g.room(ch.in_room), RoomFlag.AURA):
             refusal = "This area already has an aura of regeneration around it.\r\n"
         elif room_get_gravity(g, ch.in_room) > 0:
             refusal = "This area's gravity is too hostile to an aura.\r\n"
@@ -332,7 +326,7 @@ class CmdTaisha(Command):
             act_target(act_to.room),
         )
         ch.improve_skill(Skill.TAISHA_REIKI, 1)
-        set_flag(room_of(g, ch.in_room), RoomFlag.AURA, True)
+        set_flag(g.room(ch.in_room), RoomFlag.AURA, True)
 
 
 class CmdKuraiiro(Command):
@@ -478,7 +472,7 @@ class CmdCandy(Command):
             else 53
         )
         ch.send("You grab the candy as it falls.\r\n")
-        ch.inventory.add(nn(read_object(g, candy)))
+        ch.inventory.add(nn(g.read_object(candy)))
         set_flag(vict, MobFlag.HUSK, True)
         die(vict, ch)
 
@@ -1095,8 +1089,7 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
     ch.gain_base_stamina(stam, True)
     ch.gain_base_ki(ki, True)
     if not vict.is_npc() and not ch.is_npc():
-        send_to_imm(
-            g,
+        g.send_to_imm(
             str_format(
                 "[PK] {} killed {} at room [{:d}]\r\n",
                 ch.display_name(),
@@ -1196,8 +1189,8 @@ class CmdAbsorb(Command):
             return
         if ch.race is not Race.ANDROID and ch.race is not Race.BIO:
             ch.send("You shouldn't have this skill, you are incapable of absorbing.\r\n")
-            send_to_imm(
-                g, str_format("ERROR: Absorb skill on {} when they are not a bio or android.", ch.display_name())
+            g.send_to_imm(
+                str_format("ERROR: Absorb skill on {} when they are not a bio or android.", ch.display_name())
             )
             return
         refusal = ""
@@ -1623,7 +1616,7 @@ class CmdSolarflare(Command):
             act_target(act_to.room),
         )
         # everyone else who can see it is blinded
-        for vict in room_people(g, ch.in_room):
+        for vict in g.room_people(ch.in_room):
             if (
                 vict is ch
                 or has_flag(vict, PlayerFlag.EYEC)
@@ -1936,11 +1929,11 @@ def _unreachable(ch: Character, tar: Character) -> str:
         return "That immortal prevents you from reaching them.\r\n"
     if tar.race is Race.ANDROID or tar.current_power_level() < ch.current_power_level() * 0.001 + 1:
         return "You can't sense them well enough.\r\n"
-    if (not has_flag(room_of(g, ch.in_room), RoomFlag.AL) and has_flag(room_of(g, tar.in_room), RoomFlag.AL)) or (
-        not has_flag(room_of(g, ch.in_room), RoomFlag.RHELL) and has_flag(room_of(g, tar.in_room), RoomFlag.RHELL)
+    if (not has_flag(g.room(ch.in_room), RoomFlag.AL) and has_flag(g.room(tar.in_room), RoomFlag.AL)) or (
+        not has_flag(g.room(ch.in_room), RoomFlag.RHELL) and has_flag(g.room(tar.in_room), RoomFlag.RHELL)
     ):
         return "They are dead and can't be reached.\r\n"
-    if has_flag(room_of(g, tar.in_room), RoomFlag.NOINSTANT):
+    if has_flag(g.room(tar.in_room), RoomFlag.NOINSTANT):
         return "You can not go there as it is a protected area!\r\n"
     return ""
 
@@ -1958,9 +1951,9 @@ def _cannot_transmit(ch: Character) -> str:
     if opt_ge(room, room_vnum(19800)) and opt_le(room, room_vnum(19899)):
         return "@rYou are in a pocket dimension!@n\r\n"
     if (
-        has_flag(room_of(g, room), RoomFlag.RHELL)
-        or has_flag(room_of(g, room), RoomFlag.AL)
-        or has_flag(room_of(g, room), RoomFlag.HELL)
+        has_flag(g.room(room), RoomFlag.RHELL)
+        or has_flag(g.room(room), RoomFlag.AL)
+        or has_flag(g.room(room), RoomFlag.HELL)
     ):
         return "You can not leave where you are at!\r\n"
     return ""
@@ -2144,7 +2137,7 @@ class CmdTransform(Command):
         race_echo_transform(ch, to_tier)
         ch.reveal_hiding(0)  # No way is this a stealthy process...
         if ch.race.noisy_transformations:
-            zone = find_zone_by_thing(g, ch.in_room)
+            zone = g.zone_holding(ch.in_room)
             if zone is not None:
                 send_to_zone("An explosion of power ripples through the surrounding area!\r\n", zone)
         send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)
@@ -2209,7 +2202,7 @@ def _construct_aid(ch: Character, p: _medical_product, kit: Object) -> None:
     else:
         act(p.made, True, ch, None, None, act_target(act_to.actor))
         act(p.made_seen, True, ch, None, None, act_target(act_to.room))
-        product = nn(read_object(g, obj_vnum(p.vnum)))
+        product = nn(g.read_object(obj_vnum(p.vnum)))
         product.add_unique_id()
         ch.inventory.add(product)
         kit.extract()

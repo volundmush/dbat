@@ -6,16 +6,14 @@ from __future__ import annotations
 from dbat.consts import (
     VAL_CONTAINER_FLAGS,
     ContainerFlag,
-    ItemType,
 )
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.components import character_to_room, object_to_room
-from dbat.entities.objects import obj_get_vnum
 from dbat.structs import GameWorld, id_list
 from dbat.util.log import mud_log
-from dbat.vnum import obj_vnum, room_vnum
+from dbat.vnum import room_vnum
 
-__all__ = ["char_to_room", "find_vehicle_by_vnum", "obj_to_char", "obj_to_room", "object_list_new_owner"]
+__all__ = ["char_to_room", "obj_to_char", "obj_to_room", "object_list_new_owner"]
 
 
 def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
@@ -23,14 +21,6 @@ def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
     flags = ContainerFlag(0)
     flags = flags.with_word(0, obj.value[VAL_CONTAINER_FLAGS])
     return flags
-
-
-def find_vehicle_by_vnum(g: GameWorld, vnum: obj_vnum) -> Object | None:
-    """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
-    for _, i in g.objects.visit():
-        if i.type_flag == ItemType.VEHICLE and i.in_room is not None and obj_get_vnum(g, i) == vnum:
-            return i
-    return None
 
 
 def obj_to_room(g: GameWorld, object_: Object | None, room: room_vnum | None) -> None:

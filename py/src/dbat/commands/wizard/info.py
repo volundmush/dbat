@@ -79,27 +79,15 @@ from dbat.consts import (
 )
 from dbat.db.house import hcontrol_list_houses
 from dbat.db.objsave import Crash_listrent
-from dbat.db.players.index import player_name_or
 from dbat.db.players.pfile import load_char
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
 from dbat.entities.assemblies import assemblyListToChar
-from dbat.entities.character_utils import (
-    find_zone,
-    mob_proto_of,
-)
-from dbat.entities.characters import clear_char, read_mobile, vnum_mobile
+from dbat.entities.characters import clear_char, vnum_mobile
 from dbat.entities.flags import has_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.iterate import (
-    room_contents,
-    room_people,
-)
 from dbat.entities.objects import (
     obj_get_vnum,
-    obj_proto_of,
-    read_object,
     sprintuniques,
     vnum_armortype,
     vnum_material,
@@ -108,16 +96,13 @@ from dbat.entities.objects import (
 )
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import (
-    room_contents_slot,
     room_get_dir_option,
     room_get_name,
     room_get_zone,
-    room_of,
 )
 from dbat.entities.world_audit import world_audit
 from dbat.io.reader import scan_ints, scan_range
 from dbat.name_table import type_name
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.oasis_list import print_zone
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.structs import (
@@ -132,7 +117,7 @@ from dbat.structs import (
     zone_vnum,
 )
 from dbat.systems.class_ import ability_mod_value, class_desc_str
-from dbat.systems.guild import count_guilds, show_guild
+from dbat.systems.guild import show_guild
 from dbat.systems.search import (
     generic_find,
     get_char_vis,
@@ -144,7 +129,7 @@ from dbat.systems.search import (
     get_player_vis,
     search_target,
 )
-from dbat.systems.shop import count_shops, show_shops
+from dbat.systems.shop import show_shops
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.time import real_time_passed
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -203,10 +188,10 @@ class CmdFinddoor(Command):
             ch.send("Format: finddoor <obj/vnum>\r\n")
         elif is_number(arg):
             vnum = obj_vnum(parse_int(arg))
-            if obj_proto_of(g, vnum) is None:
+            if g.obj_proto(vnum) is None:
                 ch.send("There is no object with that vnum.\r\n")
                 return
-            obj = obj_proto_of(g, vnum)
+            obj = g.obj_proto(vnum)
         else:
             _, _, obj = generic_find(
                 arg, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_WORLD | FindFlag.OBJ_EQUIP, ch
@@ -268,12 +253,12 @@ def _trigger_target(arg1: int) -> str:
 
 def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
     g = ch.world
-    zrnum = find_zone_by_thing(g, rvnum)
+    zrnum = g.zone_holding(rvnum)
     rrnum: room_vnum | None = rvnum
     cmd_room: room_vnum | None = None
     count = 0
 
-    if zrnum is None or room_of(g, rrnum) is None:
+    if zrnum is None or g.room(rrnum) is None:
         ch.send("No zone information available.\r\n")
         return
 
@@ -290,17 +275,17 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
             then = " then " if z.if_flag else ""
             # start listing
             if c == "M":
-                ch.send("{}Load {}@y [@c{:d}@y], MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n", then, nn(mob_proto_of(g, mob_vnum(z.arg1))).short_descr, nn(mob_proto_of(g, mob_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
+                ch.send("{}Load {}@y [@c{:d}@y], MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n", then, nn(g.mob_proto(mob_vnum(z.arg1))).short_descr, nn(g.mob_proto(mob_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
             elif c == "G":
-                ch.send("{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n", then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg5)  # fmt: skip
+                ch.send("{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg5)  # fmt: skip
             elif c == "O":
-                ch.send("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n", then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
+                ch.send("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
             elif c == "E":
-                ch.send("{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n", then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
+                ch.send("{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
             elif c == "P":
-                ch.send("{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n", then, nn(obj_proto_of(g, obj_vnum(z.arg1))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg1))).vnum.value, nn(obj_proto_of(g, obj_vnum(z.arg3))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg3))).vnum.value, z.arg2, z.arg5)  # fmt: skip
+                ch.send("{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, nn(g.obj_proto(obj_vnum(z.arg3))).short_description, nn(g.obj_proto(obj_vnum(z.arg3))).vnum.value, z.arg2, z.arg5)  # fmt: skip
             elif c == "R":
-                ch.send("{}Remove {}@y [@c{:d}@y] from room.\r\n", then, nn(obj_proto_of(g, obj_vnum(z.arg2))).short_description, nn(obj_proto_of(g, obj_vnum(z.arg2))).vnum.value)  # fmt: skip
+                ch.send("{}Remove {}@y [@c{:d}@y] from room.\r\n", then, nn(g.obj_proto(obj_vnum(z.arg2))).short_description, nn(g.obj_proto(obj_vnum(z.arg2))).vnum.value)  # fmt: skip
             elif c == "D":
                 ch.send("{}Set door {} as {}.\r\n", then, Direction.label_of(z.arg2), ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open")  # fmt: skip
             elif c == "T":
@@ -317,7 +302,7 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
 
 def _do_stat_room(ch: Character) -> None:
     g = ch.world
-    rm = nn(room_of(g, ch.in_room))
+    rm = nn(g.room(ch.in_room))
 
     ch.send("Room name: @c{}@n\r\n", rm.name)
 
@@ -339,7 +324,7 @@ def _do_stat_room(ch: Character) -> None:
     ch.send("Chars present:")
     column = 14  # ^^^ strlen ^^^
     found = 0
-    for k in room_people(g, rm):
+    for k in g.room_people(rm):
         if not ch.can_see(k):
             continue
 
@@ -355,7 +340,7 @@ def _do_stat_room(ch: Character) -> None:
         column = 9  # ^^^ strlen ^^^
 
         found = 0
-        for j in room_contents(g, rm):
+        for j in g.room_contents(rm):
             if not ch.can_see_object(j):
                 continue
 
@@ -526,7 +511,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
     ch.send("DROOM: [{:>5d}]\r\n", raw_or_none(k.droom))
     if k.is_mob():
         # none: "(null)", once
-        buf = str_format(", Master: {}", player_name_or(g, k.master_id, "")) if k.master_id > -1 else ""
+        buf = str_format(", Master: {}", g.player_name_or(k.master_id, "")) if k.master_id > -1 else ""
         ch.send("Keyword: {}, VNum: [{:>5d}], RNum: [{:>5d}]{}\r\n", k.name, raw_or_none(k.mob_vnum()), raw_or_none(k.nr), buf)  # fmt: skip
     else:
         ch.send("Title: {}\r\n", k.title or "<None>")
@@ -603,7 +588,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
     if k.is_mob():
         damsize = k.mob_specials.damsizedice
         damno = k.mob_specials.damnodice
-        ch.send("Mob Spec-Proc: {}, NPC Bare Hand Dam: {:d}d{:d}\r\n", "Exists" if nn(mob_proto_of(g, k.nr)).func else "None", damno, damsize)  # fmt: skip
+        ch.send("Mob Spec-Proc: {}, NPC Bare Hand Dam: {:d}d{:d}\r\n", "Exists" if nn(g.mob_proto(k.nr)).func else "None", damno, damsize)  # fmt: skip
         ch.send("Average damage per round {:.1f} ({:.1f} [BHD] + {:d} [STR MOD])\r\n", ((damsize + 1) / 2.0) * damno + ability_mod_value(k.aff_abils.str), ((damsize + 1) / 2.0) * damno, ability_mod_value(k.aff_abils.str))  # fmt: skip
 
     counts = 0
@@ -670,7 +655,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         if k.memory:
             ch.send("Script memory:\r\n  Remember             Command\r\n")
             for mem in k.memory:
-                mc = dg_find.character_by_uid(g, dg_find.Uid(dg_find.UidKind.CHARACTER, mem.id))
+                mc = g.character_by_uid(dg_find.Uid(dg_find.UidKind.CHARACTER, mem.id))
                 if mc is None:
                     ch.send("  ** Corrupted!\r\n")
                 elif mem.cmd:
@@ -805,7 +790,7 @@ def _stat_anything(ch: Character, name: str) -> None:
         _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_ROOM)) is not None:
         _do_stat_character(ch, victim)
-    elif (obj := get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())) is not None:
+    elif (obj := get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or id_list())) is not None:
         _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_WORLD)) is not None:
         _do_stat_character(ch, victim)
@@ -858,19 +843,19 @@ class CmdVstat(Command):
 
         if is_abbrev(buf, "mob"):
             mr_num = mob_vnum(parse_int(buf2))
-            if mob_proto_of(g, mr_num) is None:
+            if g.mob_proto(mr_num) is None:
                 ch.send("There is no monster with that number.\r\n")
                 return
-            mob = nn(read_mobile(g, mr_num))
+            mob = nn(g.read_mobile(mr_num))
             char_to_room(g, mob, room_vnum(0))
             _do_stat_character(ch, mob)
             mob.extract()
         elif is_abbrev(buf, "obj"):
             or_num = obj_vnum(parse_int(buf2))
-            if obj_proto_of(g, or_num) is None:
+            if g.obj_proto(or_num) is None:
                 ch.send("There is no object with that number.\r\n")
                 return
-            obj = nn(read_object(g, or_num))
+            obj = nn(g.read_object(or_num))
             _do_stat_object(ch, obj)
             obj.extract()
         else:
@@ -883,7 +868,7 @@ class CmdDate(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        self.ch.send("Current machine time: {}\r\n", asctime_text(game_now(self.g)))
+        self.ch.send("Current machine time: {}\r\n", asctime_text(self.g.now()))
 
 
 class CmdUptime(Command):
@@ -893,7 +878,7 @@ class CmdUptime(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        up = game_now(g) - g.boot_time
+        up = g.now() - g.boot_time
         d, h, m = up // 86400, up // 3600 % 24, up // 60 % 60
         ch.send("Up since {}: {:d} day{}, {:d}:{:02d}\r\n", asctime_text(g.boot_time), d, "" if d == 1 else "s", h, m)
 
@@ -933,11 +918,11 @@ def _zone_summary(zone: Zone, listall: bool) -> str:
         k = len(g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top)))
         l = len(g.mob_prototypes.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top)))  # noqa: E741 - the C++'s name
 
-        m = count_shops(g, vnum_range(zone.bot, zone.top))
+        m = g.shop_count(vnum_range(zone.bot, zone.top))
 
         n = len(g.trigger_prototypes.vnums_in(trig_vnum(zone.bot), trig_vnum(zone.top)))
 
-        o = count_guilds(g, vnum_range(zone.bot, zone.top))
+        o = g.guild_count(vnum_range(zone.bot, zone.top))
 
         text += str_format("       Zone stats:\r\n       ---------------\r\n         Rooms:    {:>2d}\r\n         Objects:  {:>2d}\r\n         Mobiles:  {:>2d}\r\n         Shops:    {:>2d}\r\n         Triggers: {:>2d}\r\n         Guilds:   {:>2d}\r\n",
                            j, k, l, m, n, o)  # fmt: skip
@@ -953,7 +938,7 @@ def _show_zones(ch: Character, value: str) -> None:
     if value == ".":
         buf = _zone_summary(nn(room_get_zone(g, ch.in_room)), True)
     elif value and is_number(value):
-        zone = find_zone(g, zone_vnum(parse_int(value)))
+        zone = g.zone(zone_vnum(parse_int(value)))
         if zone is None:
             ch.send("That is not a valid zone.\r\n")
             return
@@ -1044,7 +1029,7 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[Character, str]
         buf = title
         count = 0
         for r in g.rooms.vnums():
-            if has_flag(room_of(g, r), flag):
+            if has_flag(g.room(r), flag):
                 count += 1
                 buf += str_format("{:>2d}: [{:>5d}] {}\r\n", count, r.value, room_get_name(g, r))
         ch.send(buf)
@@ -1255,7 +1240,7 @@ class CmdPlayers(Command):
             if p.level < low or p.level > high:
                 continue
 
-            time_away = real_time_passed(game_now(g), p.last)
+            time_away = real_time_passed(g.now(), p.last)
 
             if name_search and not str_eq_nocase(name_search, p.name):
                 continue
@@ -1354,7 +1339,7 @@ class CmdZcheck(Command):
 
         zarg, _ = take_arg(argument)
 
-        zrnum = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else find_zone(g, zone_vnum(parse_int(zarg)))
+        zrnum = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else g.zone(zone_vnum(parse_int(zarg)))
 
         if zrnum is None:
             ch.send("Check what zone ?\r\n")
@@ -1365,8 +1350,8 @@ class CmdZcheck(Command):
         ch.send("Checking Mobs for limits...\r\n")
         # check mobs first
         for mvnum in g.mob_prototypes.vnums():
-            if find_zone_by_thing(g, nn(mob_proto_of(g, mvnum)).vnum) is zrnum:  # is mob in this zone?
-                mob = nn(mob_proto_of(g, mvnum))
+            if g.zone_holding(nn(g.mob_proto(mvnum)).vnum) is zrnum:  # is mob in this zone?
+                mob = nn(g.mob_proto(mvnum))
                 if mob.name == "mob unfinished":
                     found = True
                     buf += "- Alias hasn't been set.\r\n"
@@ -1437,8 +1422,8 @@ class CmdZcheck(Command):
         # Check objects
         ch.send("\r\nChecking Objects for limits...\r\n")
         for ovnum in g.object_prototypes.vnums():
-            if find_zone_by_thing(g, nn(obj_proto_of(g, ovnum)).vnum) is zrnum:  # is object in this zone?
-                obj = nn(obj_proto_of(g, ovnum))
+            if g.zone_holding(nn(g.obj_proto(ovnum)).vnum) is zrnum:  # is object in this zone?
+                obj = nn(g.obj_proto(ovnum))
                 t = obj.type_flag
                 if t == ItemType.MONEY:
                     value = obj.value[(1)]
@@ -1563,7 +1548,7 @@ class CmdZcheck(Command):
 
                     k = 0
                     while _OFFLIMIT_ZONES[k] != -1:
-                        if room_get_zone(g, exroom) is find_zone(g, zone_vnum(_OFFLIMIT_ZONES[k])):
+                        if room_get_zone(g, exroom) is g.zone(zone_vnum(_OFFLIMIT_ZONES[k])):
                             found = True
                             buf += str_format(
                                 "- Exit {} cannot connect to {:d} (zone off limits).\r\n", j.label, raw_or_none(exroom)
@@ -1572,15 +1557,15 @@ class CmdZcheck(Command):
 
                 # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they
                 # were bits, and 11 | 12 | 13 | 14 | 15 is 15
-                if has_flag(room_of(g, i), RoomFlag.BFS_MARK):
+                if has_flag(g.room(i), RoomFlag.BFS_MARK):
                     buf += str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
-                                      "ATRIUM" if has_flag(room_of(g, i), RoomFlag.ATRIUM) else "",
-                                      "HOUSE" if has_flag(room_of(g, i), RoomFlag.HOUSE) else "",
-                                      "HCRSH" if has_flag(room_of(g, i), RoomFlag.HOUSE_CRASH) else "",
-                                      "OLC" if has_flag(room_of(g, i), RoomFlag.OLC) else "",
-                                      "*" if has_flag(room_of(g, i), RoomFlag.BFS_MARK) else "")  # fmt: skip
+                                      "ATRIUM" if has_flag(g.room(i), RoomFlag.ATRIUM) else "",
+                                      "HOUSE" if has_flag(g.room(i), RoomFlag.HOUSE) else "",
+                                      "HCRSH" if has_flag(g.room(i), RoomFlag.HOUSE_CRASH) else "",
+                                      "OLC" if has_flag(g.room(i), RoomFlag.OLC) else "",
+                                      "*" if has_flag(g.room(i), RoomFlag.BFS_MARK) else "")  # fmt: skip
 
-                rm = nn(room_of(g, i))
+                rm = nn(g.room(i))
                 description = rm.description
                 if len(description) < _MIN_ROOM_DESC_LENGTH:
                     found = True
@@ -1628,11 +1613,11 @@ def _mob_checkload(ch: Character, mvnum: mob_vnum) -> None:
     count = 0
     mrnum = mvnum
 
-    if mob_proto_of(g, mrnum) is None:
+    if g.mob_proto(mrnum) is None:
         ch.send("That mob does not exist.\r\n")
         return
 
-    ch.send("Checking load info for the mob [{:d}] {}...\r\n", mvnum.value, nn(mob_proto_of(g, mrnum)).short_descr)
+    ch.send("Checking load info for the mob [{:d}] {}...\r\n", mvnum.value, nn(g.mob_proto(mrnum)).short_descr)
 
     for zone in g.zones.all():
         cmd_no = 0
@@ -1657,13 +1642,11 @@ def _obj_checkload(ch: Character, ovnum: obj_vnum) -> None:
     lastroom_r = room_vnum(0)
     lastmob_r = mob_vnum(0)
 
-    if obj_proto_of(g, ornum) is None:
+    if g.obj_proto(ornum) is None:
         ch.send("That object does not exist.\r\n")
         return
 
-    ch.send(
-        "Checking load info for the obj [{:d}] {}...\r\n", ovnum.value, nn(obj_proto_of(g, ornum)).short_description
-    )
+    ch.send("Checking load info for the obj [{:d}] {}...\r\n", ovnum.value, nn(g.obj_proto(ornum)).short_description)
 
     for zone in g.zones.all():
         cmd_no = 0
@@ -1691,11 +1674,11 @@ def _obj_checkload(ch: Character, ovnum: obj_vnum) -> None:
                     count += 1
             elif c == "G":  # obj_to_char
                 if obj_vnum(z.arg1) == ornum:
-                    ch.send("  [{:>5d}] {} (Given to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r), nn(mob_proto_of(g, lastmob_r)).short_descr, nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
+                    ch.send("  [{:>5d}] {} (Given to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r), nn(g.mob_proto(lastmob_r)).short_descr, nn(g.mob_proto(lastmob_r)).vnum.value, z.arg2)  # fmt: skip
                     count += 1
             elif c == "E":  # object to equipment list
                 if obj_vnum(z.arg1) == ornum:
-                    ch.send("  [{:>5d}] {} (Equipped to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r), nn(mob_proto_of(g, lastmob_r)).short_descr, nn(mob_proto_of(g, lastmob_r)).vnum.value, z.arg2)  # fmt: skip
+                    ch.send("  [{:>5d}] {} (Equipped to {} [{:d}][{:d} Max])\r\n", lastroom_v.value, room_get_name(g, lastroom_r), nn(g.mob_proto(lastmob_r)).short_descr, nn(g.mob_proto(lastmob_r)).vnum.value, z.arg2)  # fmt: skip
                     count += 1
             elif c == "R":  # rem obj from room
                 lastroom_v = room_vnum(z.arg1)
@@ -1748,31 +1731,29 @@ def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
                 if trig_vnum(z.arg2) != tvnum:
                     continue
                 if z.arg1 == ScriptType.MOB.id:
-                    ch.send("mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n", nn(mob_proto_of(g, lastmob_r)).vnum.value, nn(mob_proto_of(g, lastmob_r)).short_descr, lastroom_v.value)  # fmt: skip
+                    ch.send("mob [{:>5d}] {:<60} (zedit room {:>5d})\r\n", nn(g.mob_proto(lastmob_r)).vnum.value, nn(g.mob_proto(lastmob_r)).short_descr, lastroom_v.value)  # fmt: skip
                     found = True
                 elif z.arg1 == ScriptType.OBJECT.id:
-                    ch.send("obj [{:>5d}] {:<60}  (zedit room {:d})\r\n", nn(obj_proto_of(g, lastobj_r)).vnum.value, nn(obj_proto_of(g, lastobj_r)).short_description, lastroom_v.value)  # fmt: skip
+                    ch.send("obj [{:>5d}] {:<60}  (zedit room {:d})\r\n", nn(g.obj_proto(lastobj_r)).vnum.value, nn(g.obj_proto(lastobj_r)).short_description, lastroom_v.value)  # fmt: skip
                     found = True
                 elif z.arg1 == ScriptType.ROOM.id:
                     ch.send("room [{:>5d}] {:<60} (zedit)\r\n", lastroom_v.value, room_get_name(g, lastroom_r))
                     found = True
 
     for i in g.mob_prototypes.vnums():
-        for vnum in nn(mob_proto_of(g, i)).proto_script:
+        for vnum in nn(g.mob_proto(i)).proto_script:
             if vnum == tvnum:
-                ch.send("mob [{:>5d}] {}\r\n", nn(mob_proto_of(g, i)).vnum.value, nn(mob_proto_of(g, i)).short_descr)
+                ch.send("mob [{:>5d}] {}\r\n", nn(g.mob_proto(i)).vnum.value, nn(g.mob_proto(i)).short_descr)
                 found = True
 
     for j in g.object_prototypes.vnums():
-        for vnum in nn(obj_proto_of(g, j)).proto_script:
+        for vnum in nn(g.obj_proto(j)).proto_script:
             if vnum == tvnum:
-                ch.send(
-                    "obj [{:>5d}] {}\r\n", nn(obj_proto_of(g, j)).vnum.value, nn(obj_proto_of(g, j)).short_description
-                )
+                ch.send("obj [{:>5d}] {}\r\n", nn(g.obj_proto(j)).vnum.value, nn(g.obj_proto(j)).short_description)
                 found = True
 
     for k in g.rooms.vnums():
-        for vnum in nn(room_of(g, k)).proto_script:
+        for vnum in nn(g.room(k)).proto_script:
             if vnum == tvnum:
                 ch.send("room[{:>5d}] {}\r\n", k.value, room_get_name(g, k))
                 found = True

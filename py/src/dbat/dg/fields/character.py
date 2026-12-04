@@ -31,7 +31,6 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
-from dbat.net.messages import send_to_room
 from dbat.skills import Skill
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size
@@ -135,7 +134,7 @@ def _pos(q: FieldQuery, c: Character) -> str:
 
 def _prac(q: FieldQuery, c: Character) -> str:
     if c.is_npc() and c.in_room is not None:
-        send_to_room(q.g, c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
+        q.g.send_to_room(c.in_room, "Error!: Report this trigger error to the coding authorities!\r\n")
     if q.has_arg():
         points = c.practice_points + parse_int(q.subfield)
         if points >= 0:  # quirk: read again, as the MAX macro did, which an NPC logs a second time

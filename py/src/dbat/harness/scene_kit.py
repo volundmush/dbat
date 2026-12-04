@@ -36,7 +36,6 @@ from dbat.consts import (
 from dbat.entities import Character, Object, Zone
 from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
-from dbat.entities.room_utils import room_of
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -66,15 +65,13 @@ cast = scene_cast()
 
 
 def _people(g: GameWorld, room: room_vnum | None) -> Iterator[Character]:
-    from dbat.entities.iterate import room_people
 
-    return room_people(g, room)
+    return g.room_people(room)
 
 
 def _obj(g: GameWorld, vnum: int) -> Object:
-    from dbat.entities.objects import read_object
 
-    obj = read_object(g, obj_vnum(vnum))
+    obj = g.read_object(obj_vnum(vnum))
     assert obj is not None
     return obj
 
@@ -293,13 +290,12 @@ def renumber(obj: Object, vnum: obj_vnum) -> None:
     """Gives obj the vnum of something the fixture world doesn't have, with an index and a bare prototype made for
     it."""
     g = obj.world
-    from dbat.entities.objects import obj_proto_of
 
     index = g.object_prototypes.find(vnum)
     if index is None:
         index = g.object_prototypes.emplace(vnum)
         index.item_number = vnum
-    old = obj_proto_of(g, obj.item_number)
+    old = g.obj_proto(obj.item_number)
     assert old is not None
     old.number -= 1
     index.number += 1
@@ -433,7 +429,7 @@ _AROUND = (51, 52, 53, 54, 55, 56, 81, 82, 83, 84, 85, 86)
 def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag | None = None,
                keyword: str = "door") -> None:  # fmt: skip
     """... with a room in every direction from the arena, of this sector and ground effect, through exits like so."""
-    from dbat.entities.room_utils import room_get_dir_option, room_of, room_set_dir_option, room_set_geffect
+    from dbat.entities.room_utils import room_get_dir_option, room_set_dir_option, room_set_geffect
 
     info = exit_info if exit_info is not None else ExitFlag(0)
     for dir_ in Direction:
@@ -443,7 +439,7 @@ def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag
         assert exit_ is not None
         exit_.exit_info = info
         exit_.keyword = keyword
-        r = room_of(g, around)
+        r = g.room(around)
         if r is not None:
             r.sector_type = sect
         room_set_geffect(g, around, geffect)
@@ -599,12 +595,11 @@ def stock(g: GameWorld, vnums: list[obj_vnum]) -> None:
 
 def mob_stock(g: GameWorld, vnum: mob_vnum) -> None:
     """... with a mob prototype of this vnum, copied from the critter's."""
-    from dbat.entities.character_utils import mob_proto_of
 
-    if mob_proto_of(g, vnum) is not None:
+    if g.mob_proto(vnum) is not None:
         return
     proto = g.mob_prototypes.emplace(vnum)
-    critter = mob_proto_of(g, mob_vnum(310))
+    critter = g.mob_proto(mob_vnum(310))
     assert critter is not None
     proto.copy_template(critter)
     proto.nr = vnum
@@ -612,13 +607,12 @@ def mob_stock(g: GameWorld, vnum: mob_vnum) -> None:
 
 def room_stock(g: GameWorld, vnum: room_vnum) -> None:
     """... with a bare room of this vnum, in the arena's zone."""
-    from dbat.entities.room_utils import room_of
 
     if g.rooms.find(vnum) is not None:
         return
     room = g.rooms.emplace(vnum)
     room.number = vnum
-    arena = room_of(g, ARENA)
+    arena = g.room(ARENA)
     room.zone = arena.zone if arena is not None else None
     room.name = "A built room"
 
@@ -714,9 +708,8 @@ def fresh_affect() -> affected_type:
 
 
 def first_obj_in(g: GameWorld, room: room_vnum) -> Object | None:
-    from dbat.entities.room_utils import room_of
 
-    r = room_of(g, room)
+    r = g.room(room)
     return r.inventory.first() if r is not None else None
 
 
@@ -809,7 +802,7 @@ def zone_set_flag(zone: Zone, flag: ZoneFlag, on: bool) -> None:
 
 
 def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool) -> None:
-    set_flag(room_of(g, room), flag, on)
+    set_flag(g.room(room), flag, on)
 
 
 def set_fighting(ch: Character, vict: Character) -> None:

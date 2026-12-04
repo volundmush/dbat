@@ -25,17 +25,12 @@ from dbat.consts import (
 )
 from dbat.db.world.mobiles import save_mobiles
 from dbat.entities import Character, MobPrototype, Zone
-from dbat.entities.character_utils import (
-    find_zone,
-    mob_proto_of,
-)
 from dbat.entities.characters import clear_char
 from dbat.entities.field_paths import set_path
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.net.output import write_to_output
 from dbat.olc.genmob import add_mobile, copy_mobile, delete_mobile, free_mobile
 from dbat.olc.genolc import olc_list_columns, text_or_undefined
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_MOB_DESC, MAX_MOB_EXP, MAX_MOB_GOLD
 from dbat.olc.modify import smash_tilde, string_write, text_slot
@@ -373,7 +368,7 @@ class mob_editor(olc_session):
             m.size = Size.by_id(_limit(n, -1, len(Size) - 1))
             self.done(d)
         elif a == _COPY:
-            proto = mob_proto_of(g, mob_vnum(n))
+            proto = g.mob_proto(mob_vnum(n))
             if proto is not None:
                 self.edit_copy_of(g, proto)
             else:
@@ -406,7 +401,7 @@ class mob_editor(olc_session):
             if add_mobile(self.mob, self.vnum) == mob_vnum(-1):  # add_mobile gives back the vnum: only ever for -1
                 mud_log("medit_save_internally: add_mobile failed.")
             else:
-                proto = nn(mob_proto_of(g, self.vnum))
+                proto = nn(g.mob_proto(self.vnum))
                 proto.proto_script = list(self.script.triggers)  # for new copies
                 for live in list(g.each_character()):  # and those in the game
                     if live.nr != self.vnum:
@@ -423,7 +418,7 @@ class mob_editor(olc_session):
                 self.vnum,
             )
             if g.config_info.operation.auto_save_olc:
-                save_mobiles(g, find_zone(g, nn(find_zone_by_thing(g, self.vnum.value)).number))
+                save_mobiles(g, g.zone(nn(g.zone_holding(self.vnum.value)).number))
                 write_to_output(d, "Mobile saved to disk.\r\n")
             else:
                 write_to_output(d, "Mobile saved to memory.\r\n")
@@ -494,7 +489,7 @@ def start_mob_editor(d: descriptor_data, editor: mob_editor, number: int) -> Non
     g = d.world
     ch = nn(d.character)
     editor.vnum = mob_vnum(number)
-    proto = mob_proto_of(g, editor.vnum)
+    proto = g.mob_proto(editor.vnum)
     if proto is not None:
         editor.edit_copy_of(g, proto)
     else:

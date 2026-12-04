@@ -170,11 +170,10 @@ class Senses:
     def sense_location(self: Character) -> str:
         """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
         g = self.world
-        from dbat.olc.genzon import find_zone_by_thing
 
         message: str = ""  # a place none of the cases name
         roomnum = self.in_room
-        zone = find_zone_by_thing(g, roomnum)
+        zone = g.zone_holding(roomnum)
         num = zone.place() if zone is not None else -1  # no zone: zone_place()'s -1
         if num == 2:
             message = "East of Nexus City"

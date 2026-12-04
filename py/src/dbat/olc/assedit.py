@@ -12,10 +12,8 @@ from dbat.entities.assemblies import (
     assemblyAddComponent,
     assemblyCreate,
     assemblyDestroy,
-    assemblyGetAssemblyPtr,
     assemblySaveAssemblies,
 )
-from dbat.entities.objects import obj_proto_of
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session
 from dbat.structs import component_data, descriptor_data, obj_vnum
 from dbat.util.asserts import nn
@@ -45,11 +43,11 @@ class assembly_editor(olc_session):
     def menu(self, d: descriptor_data) -> None:
         g = d.world
         ch = nn(d.character)
-        ch.send("Assembly Number: @c{:d}@n\r\nAssembly Name  : @y{}@n\r\nAssembly Type  : @y{}@n\r\nComponents:\r\n", self.vnum, nn(obj_proto_of(g, self.vnum)).short_description, self.type.label)  # fmt: skip
+        ch.send("Assembly Number: @c{:d}@n\r\nAssembly Name  : @y{}@n\r\nAssembly Type  : @y{}@n\r\nComponents:\r\n", self.vnum, nn(g.obj_proto(self.vnum)).short_description, self.type.label)  # fmt: skip
         if not self.components:
             ch.send("   < NONE > \r\n")
         for i, part in enumerate(self.components):
-            proto = obj_proto_of(g, part.lVnum)
+            proto = g.obj_proto(part.lVnum)
             if proto is not None:
                 ch.send("@g{:>2d}@n) [@c{:>5d}@n] {:<20.20}  In room: @c{:<3.3}@n    Extract: @y{:<3.3}@n\r\n", i + 1, part.lVnum, proto.short_description, "Yes" if part.bInRoom else "No", "Yes" if part.bExtract else "No")  # fmt: skip
             else:
@@ -139,7 +137,7 @@ def start_assembly_editor(d: descriptor_data, vnum: obj_vnum) -> None:
     ch = nn(d.character)
     editor = assembly_editor()
     open_session(d, editor, "")
-    existing = assemblyGetAssemblyPtr(g, vnum)
+    existing = g.assembly(vnum)
     if existing is None:
         ch.send("That assembly does not exist\r\n")
         leave_olc(d)
@@ -147,7 +145,7 @@ def start_assembly_editor(d: descriptor_data, vnum: obj_vnum) -> None:
     editor.vnum = existing.lVnum
     editor.type = existing.uchAssemblyType
     editor.components = [dataclasses.replace(p) for p in existing.components]
-    if obj_proto_of(g, editor.vnum) is None:
+    if g.obj_proto(editor.vnum) is None:
         ch.send("Assembled item may not exist, check the vnum and assembles (show assemblies). \r\n")
         leave_olc(d)  # for right now we just get out!
         return

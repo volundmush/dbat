@@ -38,7 +38,6 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import c_atol, fields, scan_float, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
@@ -233,7 +232,7 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
         assert line is not None
         keeper = (keeper & 0xFFFF0000) | uint16(c_atol(line))
     shop.keeper = mob_vnum(int32(keeper))
-    if mob_proto_of(g, shop.keeper) is None:
+    if g.mob_proto(shop.keeper) is None:
         shop.keeper = None
 
     for i, w in enumerate(_with_whom(reader.line() or "", 0, context, "TRADE_WITH")):
@@ -300,7 +299,7 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
         out.write("-1\n")
         keeper = -1
         if shop.keeper is not None:
-            index = mob_proto_of(g, shop.keeper)
+            index = g.mob_proto(shop.keeper)
             assert index is not None
             keeper = index.vnum.value
         for i, default in enumerate(("%s Ke?!",) * 5 + ("%s Ke?! %d?",) * 2):

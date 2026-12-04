@@ -28,12 +28,9 @@ from dbat.entities.character_utils import (
     room_planet_zenith,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import find_vehicle_by_vnum
 from dbat.entities.room_utils import (
     room_get_dir_option,
-    room_of,
     room_sect,
 )
 from dbat.net.messages import act, act_target
@@ -66,9 +63,7 @@ def _valid_edge(g: GameWorld, x: room_vnum | None, y: Direction) -> bool:
         return False
     if not g.config_info.play.track_through_doors and has_flag(ex, ExitFlag.CLOSED):
         return False
-    return not (
-        has_flag(room_of(g, ex.to_room), RoomFlag.NOTRACK) or has_flag(room_of(g, ex.to_room), RoomFlag.BFS_MARK)
-    )
+    return not (has_flag(g.room(ex.to_room), RoomFlag.NOTRACK) or has_flag(g.room(ex.to_room), RoomFlag.BFS_MARK))
 
 
 def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | None) -> Direction | SearchResult:
@@ -76,7 +71,7 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
 
     Intended usage: in mobile_activity, give a mob a dir to go if they're tracking another mob or a PC.  Or, a 'track'
     skill for PCs. (The rooms it passes through keep their bfs_mark, as the C++'s do.)"""
-    if room_of(g, src) is None or room_of(g, target) is None:
+    if g.room(src) is None or g.room(target) is None:
         mud_log(
             "SYSERR: Illegal value {:d} or {:d} passed to find_first_step. ({})",
             raw_or_none(src),
@@ -90,12 +85,12 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
     # clear marks first, some OLC systems will save the mark.
     for _, room in g.rooms.visit():
         set_flag(room, RoomFlag.BFS_MARK, False)
-    set_flag(room_of(g, src), RoomFlag.BFS_MARK, True)
+    set_flag(g.room(src), RoomFlag.BFS_MARK, True)
     # first, enqueue the first steps, saving which direction we're going.
     queue: deque[tuple[room_vnum | None, Direction]] = deque()
     for curr_dir in Direction:
         if _valid_edge(g, src, curr_dir):
-            set_flag(room_of(g, _exit_to_room(g, src, curr_dir)), RoomFlag.BFS_MARK, True)
+            set_flag(g.room(_exit_to_room(g, src, curr_dir)), RoomFlag.BFS_MARK, True)
             queue.append((_exit_to_room(g, src, curr_dir), curr_dir))
     # now, do the classic BFS.
     while queue:
@@ -104,7 +99,7 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
             return first
         for curr_dir in Direction:
             if _valid_edge(g, room, curr_dir):
-                set_flag(room_of(g, _exit_to_room(g, room, curr_dir)), RoomFlag.BFS_MARK, True)
+                set_flag(g.room(_exit_to_room(g, room, curr_dir)), RoomFlag.BFS_MARK, True)
                 queue.append((_exit_to_room(g, room, curr_dir), first))
         queue.popleft()
     return SearchResult.NO_PATH
@@ -145,7 +140,7 @@ def do_sradar(ch: Character, argument: str) -> None:
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= AdminLevel.IMMORTAL:
         noship = True
     else:
-        vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
+        vehicle = g.vehicle(obj_vnum(nn(controls).value[(0)]))
         if vehicle is None:
             ch.send("@wYou can't find anything to pilot.\r\n")
             return
@@ -234,9 +229,9 @@ def do_radar(ch: Character, argument: str) -> None:
     fcount = 0
     for num in range(20000):
         room = room_vnum(num)
-        if room_of(g, room) is None:
+        if g.room(room) is None:
             continue
-        for obj in room_contents(g, room):
+        for obj in g.room_contents(room):
             if has_flag(obj, ExtraFlag.FORGED):
                 continue
             if obj_get_vnum(g, obj) in _DRAGONBALLS:
@@ -244,7 +239,7 @@ def do_radar(ch: Character, argument: str) -> None:
                 fcount += 1
                 _radar_report(ch, dir_, fcount)
                 found = True
-        for tch in room_people(g, room):
+        for tch in g.room_people(room):
             if tch is ch:
                 continue
             for obj in tch.inventory:
@@ -454,7 +449,7 @@ def do_track(ch: Character, argument: str) -> None:
     elsewhere: str | None = None
     if master:
         for flag, said in _SENSE_PLANETS:
-            if not has_flag(room_of(g, here), flag) and has_flag(room_of(g, there), flag):
+            if not has_flag(g.room(here), flag) and has_flag(g.room(there), flag):
                 elsewhere = said
                 break
         else:

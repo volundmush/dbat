@@ -39,7 +39,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.structs import affected_type
@@ -52,7 +51,6 @@ from dbat.vnum import raw_or_none
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon, weight_change_object
 lazy from dbat.dg import events
-lazy from dbat.entities.objects import read_object
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_name
 lazy from dbat.net.messages import act, act_target
@@ -176,7 +174,7 @@ def spell_teleport(level: int, ch: Character, victim: Character | None, obj: Obj
         to_room = g.rooms.nth(rand_number(g, 0, len(g.rooms) - 1))
         # quirk: reads room_flag.house alone, meant room_flag.private_, room_flag.death or room_flag.godroom: their
         # numbers or-ed as bits, 9 | 1 | 10 is 11, so teleport may land in a death trap
-        if not has_flag(room_of(g, to_room), RoomFlag.HOUSE):
+        if not has_flag(g.room(to_room), RoomFlag.HOUSE):
             break
     act("$n slowly fades out of existence and is gone.", False, victim, None, None, act_target(act_to.room))
     victim.leave()
@@ -433,7 +431,7 @@ def spell_detect_poison(level: int, ch: Character, victim: Character | None, obj
 
 def spell_portal(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
     g = ch.world
-    rm = nn(room_of(g, nn(victim).in_room))  # read before the check, as the C++ does
+    rm = nn(g.room(nn(victim).in_room))  # read before the check, as the C++ does
     if victim is None:
         return
 
@@ -449,7 +447,7 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
         return
 
     # create the portal
-    portal = nn(read_object(g, portal_object))
+    portal = nn(g.read_object(portal_object))
     portal.value[VAL_PORTAL_DEST] = raw_or_none(victim.in_room)
     portal.value[VAL_PORTAL_HEALTH] = 100
     portal.value[VAL_PORTAL_MAXHEALTH] = 100
@@ -459,7 +457,7 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
     act("$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
     act("You open a portal out of thin air.", True, ch, None, None, act_target(act_to.actor))
     # create the portal at the other end
-    tportal = nn(read_object(g, portal_object))
+    tportal = nn(g.read_object(portal_object))
     tportal.value[VAL_PORTAL_DEST] = raw_or_none(ch.in_room)
     tportal.value[VAL_PORTAL_HEALTH] = 100
     tportal.value[VAL_PORTAL_MAXHEALTH] = 100

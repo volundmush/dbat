@@ -29,7 +29,6 @@ from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
@@ -155,7 +154,7 @@ def _marked_restriction(rest: str) -> int | None:
 def copyover_recover(g: GameWorld) -> None:
     """Reload players after a copyover"""
     mud_log("Copyover recovery initiated")
-    g.PCOUNTDAY = game_now(g) + 60
+    g.PCOUNTDAY = g.now() + 60
     try:
         file = text_reader.open(COPYOVER_FILE)
     except load_error as e:

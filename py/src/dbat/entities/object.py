@@ -56,7 +56,6 @@ lazy from dbat.entities.objects import (
     NUM_OBJ_UNIQUE_POOLS,
     init_obj_unique_hash,
     obj_get_vnum,
-    obj_proto_of,
     obj_unique_hash_elem,
     remove_unique_id,
     unique_hash_pools,
@@ -350,11 +349,10 @@ class Object(ObjectTemplate):
     def special_procedure(self) -> object | None:
         """The special procedure of obj's prototype, if it has one."""
         g = self.world
-        from dbat.entities.objects import obj_proto_of
 
-        if obj_proto_of(g, self.item_number) is None:
+        if g.obj_proto(self.item_number) is None:
             return None
-        ix = obj_proto_of(g, self.item_number)
+        ix = g.obj_proto(self.item_number)
         return ix.func if ix is not None else None
 
     def retire(self) -> None:
@@ -412,7 +410,7 @@ class Object(ObjectTemplate):
         unregister_object(self)
 
         if self.item_number is not None:
-            index = obj_proto_of(g, self.item_number)
+            index = g.obj_proto(self.item_number)
             assert index is not None
             index.number -= 1
 

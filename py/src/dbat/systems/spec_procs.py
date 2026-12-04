@@ -22,14 +22,12 @@ from dbat.consts import (
     FindFlag,
     LogLevel,
     PlayerFlag,
-    PrefFlag,
     RoomFlag,
     WearSlot,
     act_to,
 )
 from dbat.entities import Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
 from dbat.races import Race
 from dbat.structs import id_list, mob_vnum, obj_vnum, player_special_data, room_vnum
 from dbat.util.args import take_arg
@@ -42,17 +40,14 @@ lazy from dbat.commands.objects import CmdDrop
 lazy from dbat.db.etc.auction import auc_save
 lazy from dbat.db.players.accounts import rIntro
 lazy from dbat.db.players.pfile import load_char, save_char
-lazy from dbat.entities.characters import clear_char, read_mobile
-lazy from dbat.entities.game_world import game_now
-lazy from dbat.entities.iterate import first_obj, room_contents, room_people
+lazy from dbat.entities.characters import clear_char
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import (
-    room_contents_slot,
     room_get_gravity,
     room_set_gravity,
 )
-lazy from dbat.net.messages import act, act_target, send_to_room
+lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.local_limits import gain_exp
 lazy from dbat.systems.search import get_char_room, get_obj_in_list_vis, get_player_vis, search_target
 
@@ -65,14 +60,12 @@ __all__ = [
     "auction",
     "augmenter",
     "bank",
-    "check_mob_in_room",
     "dump",
     "expire_auction_lots",
     "gravity",
     "guild",
     "healtank",
     "npc_steal",
-    "num_players_in_room",
     "pet_shops",
     "postmaster",
     "shop_keeper",
@@ -89,7 +82,7 @@ type SPECIAL = Callable[[Character, object, Match | None, str], bool]
 
 def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     g = ch.world
-    while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
+    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or id_list())) is not None:
         act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         k.extract()
 
@@ -99,7 +92,7 @@ def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     CmdDrop.run(ch, argument, cmd)
 
     value = 0
-    while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
+    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or id_list())) is not None:
         act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         value += max(1, min(50, k.cost // 10))
         k.extract()
@@ -119,31 +112,6 @@ def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
 # ********************************************************************
 
 
-def num_players_in_room(g: GameWorld, room: room_vnum | None) -> int:
-    num_players = 0
-    for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
-            continue
-        if i.character is None:
-            continue
-        if room_of(g, i.character.in_room) is None:
-            continue
-        if i.character.in_room != room:
-            continue
-        if i.character.admlevel >= AdminLevel.IMMORTAL and has_flag(i.character, PrefFlag.NOHASSLE):
-            continue  # Ignore Imms
-        num_players += 1
-    return num_players
-
-
-def check_mob_in_room(g: GameWorld, mob: mob_vnum, room: room_vnum | None) -> bool:
-    found = False
-    for i in g.each_character():
-        if i.mob_vnum() == mob and i.in_room == room:
-            found = True
-    return found
-
-
 def _pet_price(pet: Character) -> int:
     return pet.total_level() * 300
 
@@ -157,7 +125,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
 
     if cmd_is(cmd, "list"):
         ch.send("Available pets are:\r\n")
-        for tch in room_people(g, pet_room):
+        for tch in g.room_people(pet_room):
             # No, you can't have the Implementor as a pet if he's in there.
             if not tch.is_npc():
                 continue
@@ -177,7 +145,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         ch.gold = ch.gold - _pet_price(pet)
 
         nr = pet.nr
-        pet = nn(read_mobile(g, nr if nr is not None else mob_vnum(-1)))  # none reads no mob, as -1 did
+        pet = nn(g.read_mobile(nr if nr is not None else mob_vnum(-1)))  # none reads no mob, as -1 did
         pet.exp = 0
         set_flag(pet, AffFlag.CHARM, True)
 
@@ -223,9 +191,9 @@ AUCTION_TIME: Final = 604800  # how long a lot stays up
 
 def expire_auction_lots(g: GameWorld) -> None:
     """The lots whose time is up are gone."""
-    for obj in list(room_contents(g, AUCTION_ROOM)):
-        if obj.aucter > 0 and obj.aucTime + AUCTION_TIME <= game_now(g):
-            set_flag(room_of(g, AUCTION_ROOM), RoomFlag.HOUSE_CRASH, False)
+    for obj in list(g.room_contents(AUCTION_ROOM)):
+        if obj.aucter > 0 and obj.aucTime + AUCTION_TIME <= g.now():
+            set_flag(g.room(AUCTION_ROOM), RoomFlag.HOUSE_CRASH, False)
             obj.extract()
 
 
@@ -235,14 +203,14 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
     auct_room = AUCTION_ROOM
 
     if cmd_is(cmd, "cancel"):
-        for obj in room_contents(g, auct_room):
+        for obj in g.room_contents(auct_room):
             if obj.aucter != ch.id:
                 continue
             found = True
 
-            if obj.curBidder != -1 and obj.aucTime + 518400 > game_now(g):
+            if obj.curBidder != -1 and obj.aucTime + 518400 > g.now():
                 ch.send("Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
-                remain = (obj.aucTime + 518400) - game_now(g)
+                remain = (obj.aucTime + 518400) - g.now()
                 day = remain % 604800 // 86400
                 hour = remain % 86400 // 3600
                 minu = remain % 3600 // 60
@@ -262,7 +230,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
 
     if cmd_is(cmd, "pickup"):
         founded = False
-        for obj in room_contents(g, auct_room):
+        for obj in g.room_contents(auct_room):
             if obj.curBidder != ch.id:
                 continue
             found = True
@@ -272,8 +240,8 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
             if obj.bid > ch.gold:
                 ch.send("Unable to purchase {}, you don't have enough money on hand.\r\n", obj.short_description)  # fmt: skip
                 continue
-            if obj.aucTime + 86400 > game_now(g):
-                remain = (obj.aucTime + 86400) - game_now(g)
+            if obj.aucTime + 86400 > g.now():
+                remain = (obj.aucTime + 86400) - g.now()
                 hour = remain % 86400 // 3600
                 minu = remain % 3600 // 60
                 ch.send("Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n", obj.short_description, hour, _plural(hour), minu, _plural(minu))  # fmt: skip
@@ -349,7 +317,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         obj2.startbid = obj2.bid
         obj2.aucter = ch.id
         obj2.auctname = ch.display_name()
-        obj2.aucTime = game_now(g)
+        obj2.aucTime = g.now()
         obj2.curBidder = -1
         obj2.leave()
         obj_to_room(g, obj2, auct_room)
@@ -375,7 +343,7 @@ def _last_in_room(ch: Character, vnum: int) -> Object | None:
     """The last object of that vnum lying in ch's room."""
     g = ch.world
     found: Object | None = None
-    for i in room_contents(g, ch.in_room):
+    for i in g.room_contents(ch.in_room):
         if obj_get_vnum(g, i) == obj_vnum(vnum):
             found = i
     return found
@@ -530,9 +498,9 @@ def _gravity_set(ch: Character, obj: Object, how: str, gravity: int, weight: int
     ch.send("You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
     act(_GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
     room = ch.in_room
-    if aura and has_flag(room_of(g, room), RoomFlag.AURA):
-        set_flag(room_of(g, room), RoomFlag.AURA, False)
-        send_to_room(g, room, "The increased gravity forces the aura to disappear.\r\n")
+    if aura and has_flag(g.room(room), RoomFlag.AURA):
+        set_flag(g.room(room), RoomFlag.AURA, False)
+        g.send_to_room(room, "The increased gravity forces the aura to disappear.\r\n")
     room_set_gravity(g, room, gravity)
     obj.weight = weight
 
@@ -554,7 +522,7 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         return True
 
     room = ch.in_room
-    heavy_world = has_flag(room_of(g, room), RoomFlag.VEGETA) or has_flag(room_of(g, room), RoomFlag.GRAVITYX10)
+    heavy_world = has_flag(g.room(room), RoomFlag.VEGETA) or has_flag(g.room(room), RoomFlag.GRAVITYX10)
     if str_eq_nocase("N", arg) or str_eq_nocase("n", arg) or str_eq_nocase("0", arg):
         if obj.weight == 0:
             ch.send("The gravity generator is already set to that.\r\n")

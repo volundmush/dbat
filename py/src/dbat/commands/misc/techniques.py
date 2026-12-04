@@ -46,24 +46,17 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    mob_proto_of,
-    send_to_imm,
-)
-from dbat.entities.characters import read_mobile
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_contents, room_people
-from dbat.entities.objects import obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_geffect,
-    room_of,
     room_sect,
     room_set_geffect,
     room_sunken,
 )
-from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -116,15 +109,15 @@ def _is_clone_of(tch: Character, ch: Character) -> bool:
 def _generate_multiform(ch: Character) -> None:
     g = ch.world
     clone_vnum = mob_vnum(25)
-    if mob_proto_of(g, clone_vnum) is None:
-        send_to_imm(g, "Multiform Clone doesn't exist!")
+    if g.mob_proto(clone_vnum) is None:
+        g.send_to_imm("Multiform Clone doesn't exist!")
         return
 
     clone_name = str_format("{}'s Clone", ch.name)
     clone_sdesc = str_format("{}'s @CClone@n", ch.name)
     clone_ldesc = str_format("{}'s @CClone@w is standing here.@n\n", ch.name)
 
-    clone = nn(read_mobile(g, clone_vnum))
+    clone = nn(g.read_mobile(clone_vnum))
     clone.name = clone_name
     clone.short_descr = clone_sdesc
     clone.long_descr = clone_ldesc
@@ -352,11 +345,11 @@ def _hydromancy_spike(ch: Character, skill: int, chance: int) -> None:
 
     obj = None
     if skill >= 100:
-        obj = read_object(g, obj_vnum(19058))
+        obj = g.read_object(obj_vnum(19058))
     elif skill >= 50:
-        obj = read_object(g, obj_vnum(19057))
+        obj = g.read_object(obj_vnum(19057))
     elif skill >= 1:
-        obj = read_object(g, obj_vnum(19056))
+        obj = g.read_object(obj_vnum(19056))
     if obj is None:
         ch.send("You fail to form an ice spike.\r\n")
         return
@@ -503,7 +496,7 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
         None,
         act_target(act_to.room),
     )
-    for vict in room_people(g, ch.in_room):
+    for vict in g.room_people(ch.in_room):
         if vict is not ch:
             _flood_over(ch, vict, dir_, cost)
     room_set_geffect(g, nn(ch.exit(dir_)).to_room, -3)
@@ -582,7 +575,7 @@ def _in_range(r: room_vnum | None, lo: int, hi: int) -> bool:
 
 def _at_sea(g: GameWorld, r: room_vnum | None) -> bool:
     return (_in_range(r, 4600, 4700) or _in_range(r, 795, 1099) or _in_range(r, 15100, 15299) or _in_range(r, 13155, 13199)
-            or (has_flag(room_of(g, r), RoomFlag.NAMEK) and room_sect(g, r) == Sector.WATER) or _in_range(r, 12103, 12289))  # fmt: skip
+            or (has_flag(g.room(r), RoomFlag.NAMEK) and room_sect(g, r) == Sector.WATER) or _in_range(r, 12103, 12289))  # fmt: skip
 
 
 # The directions a glacial wall can block, and the side of the wall seen from the other room
@@ -692,10 +685,10 @@ class CmdMultiform(Command):
         arg, _ = take_arg(argument)
 
         if str_eq_nocase(arg, "merge"):
-            if not any(_is_clone_of(tch, ch) for tch in room_people(g, ch.in_room)):
+            if not any(_is_clone_of(tch, ch) for tch in g.room_people(ch.in_room)):
                 ch.send("You have no multiforms present to merge with!\r\n")
                 return
-            for tch in room_people(g, ch.in_room):
+            for tch in g.room_people(ch.in_room):
                 if _is_clone_of(tch, ch):
                     tch.extract()
             return
@@ -833,7 +826,7 @@ class CmdMoondust(Command):
         )
         ch.send("@RHeal@Y: @C{}@n\r\n", add_commas(heal))
 
-        for vict in room_people(g, ch.in_room):
+        for vict in g.room_people(ch.in_room):
             if vict is ch or not grouped_with(ch, vict):
                 continue
             vict.gain_health(heal, True)
@@ -1151,7 +1144,7 @@ def ash_burn(g: GameWorld, ch: Character | None) -> None:
     """The burning ash clouds in ch's room choke and blind them (the heartbeat's)."""
     if ch is None or ch.in_room is None:
         return
-    for obj in room_contents(g, ch.in_room):
+    for obj in g.room_contents(ch.in_room):
         if obj_get_vnum(g, obj) != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
             continue
         if ch.race is not Race.ANDROID and ch.race is not Race.DEMON and ch.race is not Race.ICER:
@@ -1211,7 +1204,7 @@ class CmdAshcloud(Command):
         for obj in ch.inventory:
             if obj_get_vnum(g, obj) == obj_vnum(1305):
                 ash = obj
-        if any(obj_get_vnum(g, obj) == obj_vnum(1306) for obj in room_contents(g, ch.in_room)):
+        if any(obj_get_vnum(g, obj) == obj_vnum(1306) for obj in g.room_contents(ch.in_room)):
             ch.send("You can not pile more ash into the air without causing it to clump together and settle.\r\n")
             return
         if ash is None:
@@ -1273,8 +1266,8 @@ class CmdAshcloud(Command):
             act_target(act_to.room),
         )
         if aftershock:
-            send_to_room(g, ch.in_room, aftershock)
-        cloud = nn(read_object(g, obj_vnum(1306)))
+            g.send_to_room(ch.in_room, aftershock)
+        cloud = nn(g.read_object(obj_vnum(1306)))
         obj_to_room(g, cloud, ch.in_room)
         ash.extract()
         cloud.timer = timer
@@ -1514,7 +1507,7 @@ class CmdShimmer(Command):
         if tar.admlevel >= AdminLevel.IMMORTAL and ch.admlevel < AdminLevel.IMMORTAL:
             ch.send("That immortal prevents you from reaching them.\r\n")
             return
-        if has_flag(room_of(g, tar.in_room), RoomFlag.NOINSTANT):
+        if has_flag(g.room(tar.in_room), RoomFlag.NOINSTANT):
             ch.send("You can not go there as it is a protected area!\r\n")
             return
         grappling, drag, grappled = ch.grappling, ch.drag, ch.grappled
@@ -2055,7 +2048,7 @@ class CmdWarppool(Command):
             )
             return
         _, flag, already, room = sea
-        if has_flag(room_of(g, ch.in_room), flag):
+        if has_flag(g.room(ch.in_room), flag):
             ch.send(already)
             return
 
@@ -2121,10 +2114,10 @@ class CmdHyoga(Command):
             return
         if not ch.knows_skill(Skill.HYOGA_KABE):
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
+        if has_flag(g.room(ch.in_room), RoomFlag.PEACEFUL):
             ch.send("You can not use this in such a peaceful area.\r\n")
             return
-        if room_sect(g, ch.in_room) == Sector.SPACE or has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
+        if room_sect(g, ch.in_room) == Sector.SPACE or has_flag(g.room(ch.in_room), RoomFlag.SPACE):
             ch.send("You can not wall off the vastness of space.\r\n")
             return
         if room_sect(g, ch.in_room) == Sector.FLYING:
@@ -2173,13 +2166,13 @@ class CmdHyoga(Command):
             ch.improve_skill(Skill.HYOGA_KABE, 0)
             return
         newroom = nn(room_get_dir_option(g, ch.in_room, dir_)).to_room
-        if has_flag(room_of(g, newroom), RoomFlag.PEACEFUL):
+        if has_flag(g.room(newroom), RoomFlag.PEACEFUL):
             ch.send("You can not block off a peaceful area.\r\n")
             return
 
         # A wall already there, facing this way, is melted instead
         wall = next(
-            (obj for obj in room_contents(g, newroom) if obj_get_vnum(g, obj) == obj_vnum(79) and obj.cost == dir2.id),
+            (obj for obj in g.room_contents(newroom) if obj_get_vnum(g, obj) == obj_vnum(79) and obj.cost == dir2.id),
             None,
         )
         if wall is not None:
@@ -2203,9 +2196,9 @@ class CmdHyoga(Command):
             wall.extract()
             return
 
-        far_side = nn(read_object(g, obj_vnum(79)))
+        far_side = nn(g.read_object(obj_vnum(79)))
         obj_to_room(g, far_side, newroom)
-        near_side = nn(read_object(g, obj_vnum(79)))
+        near_side = nn(g.read_object(obj_vnum(79)))
         obj_to_room(g, near_side, ch.in_room)
 
         strength = int((((ch.aff_abils.intel * skill) * ch.aff_abils.wis) * 20) + (ch.maximum_ki() * 0.001))
@@ -2236,8 +2229,7 @@ class CmdHyoga(Command):
             None,
             act_target(act_to.room),
         )
-        send_to_room(
-            g,
+        g.send_to_room(
             newroom,
             str_format(
                 "@cA wall of water forms slowly upward blocking off the {} direction. This wall of water then freezes instantly once it stops growing.@n\r\n",
@@ -2288,7 +2280,7 @@ class CmdDimizu(Command):
         if room_sect(g, here) == Sector.UNDERWATER:
             ch.send("The area is already underwater!\r\n")
             return
-        if room_sect(g, here) == Sector.SPACE or has_flag(room_of(g, here), RoomFlag.SPACE):
+        if room_sect(g, here) == Sector.SPACE or has_flag(g.room(here), RoomFlag.SPACE):
             ch.send("You can't flood space!\r\n")
             return
         if ch.current_ki() < ch.maximum_ki() // 12:

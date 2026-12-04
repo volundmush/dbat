@@ -13,7 +13,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeIs
 
-from dbat.entities.room_utils import room_contents_slot
 from dbat.registry import id_list
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis
 
@@ -53,7 +52,7 @@ def find_carried(ch: Character, word: search_target, why: str) -> Object | Rejec
 def find_in_room(ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch sees in the room."""
     g = ch.world
-    return _found(get_obj_in_list_vis(ch, word, room_contents_slot(g, ch.in_room) or id_list()), why)
+    return _found(get_obj_in_list_vis(ch, word, g.room_contents_slot(ch.in_room) or id_list()), why)
 
 
 def find_inside(ch: Character, word: search_target, container: Object, why: str) -> Object | Rejected:

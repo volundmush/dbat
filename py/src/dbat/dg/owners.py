@@ -112,9 +112,9 @@ class CharacterOwner(_HasScripts):
             lambda: F.find_in_list(g, name, self.carrying),
             lambda: F.get_char_in_room(g, room, name) if self.in_room is not None else None,
             lambda: F.find_in_list(g, name, room.contents) if room is not None else None,
-            lambda: F.find_character_anywhere(g, name),
-            lambda: F.find_object_anywhere(g, name),
-            lambda: F.find_room(g, name),
+            lambda: g.find_character(name),
+            lambda: g.find_object(name),
+            lambda: g.find_room(name),
         ):
             what = found()
             if what is not None:
@@ -220,7 +220,7 @@ class ObjectOwner(_HasScripts):
         from dbat.dg import uids as F
 
         g = self.world
-        return F.get_char_by_obj(self, name) or F.get_obj_by_obj(self, name) or F.find_room(g, name)
+        return F.get_char_by_obj(self, name) or F.get_obj_by_obj(self, name) or g.find_room(name)
 
     def makeuid_character(self: Object, name: str) -> Character | None:
         from dbat.dg import uids as F
@@ -298,7 +298,7 @@ class RoomOwner(_HasScripts):
         from dbat.dg import uids as F
 
         g = self.world
-        return F.get_char_by_room(self, name) or F.get_obj_by_room(self, name) or F.find_room(g, name)
+        return F.get_char_by_room(self, name) or F.get_obj_by_room(self, name) or g.find_room(name)
 
     def makeuid_character(self: Room, name: str) -> Character | None:
         from dbat.dg import uids as F

@@ -60,29 +60,24 @@ from dbat.entities.character_utils import (
     room_planet_zenith,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     char_to_room,
-    find_vehicle_by_vnum,
     obj_to_room,
 )
 from dbat.entities.room_utils import (
     num_pc_in_room,
-    room_contents_slot,
     room_get_dir_option,
     room_get_geffect,
     room_get_gravity,
     room_get_zone,
-    room_of,
     room_sect,
     room_sunken,
 )
 from dbat.flags import GameFlag
 from dbat.name_table import name_table
-from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.olc.genolc import can_edit_zone
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.oasis_copy import buildwalk
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -501,7 +496,7 @@ class CmdLand(Command):
         )
         ch.leave()
         char_to_room(g, ch, landing)
-        zone = find_zone_by_thing(g, ch.in_room)
+        zone = g.zone_holding(ch.in_room)
         if zone is not None:
             fly_zone(zone, "can be seen landing from space nearby!@n\r\n", ch)
         send_to_sense(1, "landing on the planet", ch)
@@ -603,13 +598,13 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
             _tell_both(ch, "@CYou swim through the cold water.@n", "@c$n@C swim through the cold water.@n")
             ch.wait = PULSE_1SEC
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.race is not Race.ANDROID and not _check_swim(ch):
+    if has_flag(g.room(ch.in_room), RoomFlag.SPACE) and ch.race is not Race.ANDROID and not _check_swim(ch):
         return False
 
     if room_get_geffect(g, to_room()) == 6 and not ch.is_humanoid() and ch.is_npc():
         return False
 
-    if ch.is_npc() and has_flag(room_of(g, to_room()), RoomFlag.NOMOB) and ch.master is None:
+    if ch.is_npc() and has_flag(g.room(to_room()), RoomFlag.NOMOB) and ch.master is None:
         return False
 
     if room_sunken(g, ch.in_room) or room_sunken(g, to_room()):
@@ -674,12 +669,12 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
             return False
         ch.send("Your skill in {} aids in your movement.\r\n", ex.dcskill.label)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, to_room()):
+    if has_flag(g.room(ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, to_room()):
         ch.send("That's private property -- no trespassing!\r\n")
         return False
     if (
-        has_flag(room_of(g, to_room()), RoomFlag.TUNNEL)
-        and num_pc_in_room(g, room_of(g, to_room())) >= g.config_info.play.tunnel_size
+        has_flag(g.room(to_room()), RoomFlag.TUNNEL)
+        and num_pc_in_room(g, g.room(to_room())) >= g.config_info.play.tunnel_size
     ):
         if g.config_info.play.tunnel_size > 1:
             ch.send("There isn't enough room for you to go there!\r\n")
@@ -687,12 +682,12 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
             ch.send("There isn't enough room there for more than one person!\r\n")
         return False
     # Mortals and low level gods cannot enter greater god rooms.
-    if has_flag(room_of(g, to_room()), RoomFlag.GODROOM) and ch.admlevel < AdminLevel.GREATER_GOD:
+    if has_flag(g.room(to_room()), RoomFlag.GODROOM) and ch.admlevel < AdminLevel.GREATER_GOD:
         ch.send("You aren't godly enough to use that room!\r\n")
         return False
 
     # Zone flag checks
-    zone = nn(nn(room_of(g, to_room())).zone)
+    zone = nn(nn(g.room(to_room())).zone)
 
     if (
         not ch.is_npc()
@@ -760,7 +755,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
         send_to_scouter(buf3, ch, 0, 0)
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
-    if not events.entry(ch) or not events.enter(nn(room_of(g, ch.in_room)), ch, dir_):
+    if not events.entry(ch) or not events.enter(nn(g.room(ch.in_room)), ch, dir_):
         ch.leave()
         char_to_room(g, ch, was_in)
         set_flag(ch, AffFlag.PURSUIT, False)
@@ -841,10 +836,10 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
                 act("@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
                 die(drag, None)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.TIMED_DT) and not has_flag(ch, AdminFlag.WALKANYWHERE):
+    if has_flag(g.room(ch.in_room), RoomFlag.TIMED_DT) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         timed_dt(g, None)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
+    if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(ch)
         death_cry(ch)
         ch.extract()
@@ -896,7 +891,7 @@ def perform_move(ch: Character, dir_: Direction, need_specials_check: bool) -> b
     elif ex.to_room in (room_vnum(0), room_vnum(1)):
         ch.send("Report this direction, it is illegal.\r\n")
     else:
-        for wall in room_contents(g, ch.in_room):
+        for wall in g.room_contents(ch.in_room):
             if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == dir_.id:
                 ch.send("That direction has a glacial wall blocking it.\r\n")
                 return False
@@ -1088,7 +1083,7 @@ class Move(Command):
             if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
                 noship = True
             else:
-                vehicle = find_vehicle_by_vnum(g, obj_vnum(nn(controls).value[(0)]))
+                vehicle = g.vehicle(obj_vnum(nn(controls).value[(0)]))
                 if vehicle is None:
                     noship = True
             if noship:
@@ -1109,7 +1104,7 @@ class Move(Command):
             return
         if not ch.is_npc():
             busy = False
-            for obj in room_contents(g, ch.in_room):
+            for obj in g.room_contents(ch.in_room):
                 if obj.kicharge > 0 and obj.user is ch:
                     busy = True
             if busy:
@@ -1159,7 +1154,7 @@ class Move(Command):
                 ch.load_room = ch.in_room
             _slowed_by_gravity(ch)
             flying = has_flag(ch, AffFlag.FLYING)
-            if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE) and ch.admlevel < AdminLevel.IMMORTAL:
+            if has_flag(g.room(ch.in_room), RoomFlag.SPACE) and ch.admlevel < AdminLevel.IMMORTAL:
                 ch.send("You struggle to cross the vast distance.\r\n")
                 ch.wait = PULSE_6SEC
             elif (
@@ -1424,7 +1419,7 @@ _DOOR_CHANGES = (
 
 def _send_to_room_of(room: room_vnum | None, fmt: str, about: Object) -> None:
     g = about.world
-    send_to_room(g, room, str_format(fmt, about.short_description))
+    g.send_to_room(room, str_format(fmt, about.short_description))
 
 
 def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd: door_act) -> None:
@@ -1437,13 +1432,13 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
 
     # A hatch's ship, or a ship's hatch, which ch goes in to find
     if obj is not None and obj.type_flag == ItemType.HATCH:
-        vehicle = find_vehicle_by_vnum(g, obj_vnum(obj.value[VAL_HATCH_DEST]))
+        vehicle = g.vehicle(obj_vnum(obj.value[VAL_HATCH_DEST]))
     elif obj is not None and obj.type_flag == ItemType.VEHICLE:
-        if room_of(g, room_vnum(obj.value[VAL_PORTAL_DEST])) is not None:
+        if g.room(room_vnum(obj.value[VAL_PORTAL_DEST])) is not None:
             num = ch.in_room
             ch.leave()
             char_to_room(g, ch, room_vnum(obj.value[VAL_PORTAL_DEST]))
-        hatch = _last_of(room_contents(g, ch.in_room), lambda item: item.type_flag == ItemType.HATCH)
+        hatch = _last_of(g.room_contents(ch.in_room), lambda item: item.type_flag == ItemType.HATCH)
 
     if not events.door(ch, scmd, door):
         return
@@ -1473,10 +1468,10 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             if not d.you:
                 pass  # locks are silent
             elif opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
-                send_to_room(g, ch.in_room, d.inside_ship[0])
-                send_to_room(g, vehicle.in_room, d.inside_ship[1])
-                if has_flag(room_of(g, vehicle.in_room), RoomFlag.SPACE):
-                    send_to_room(g, ch.in_room, d.inside_ship[2])
+                g.send_to_room(ch.in_room, d.inside_ship[0])
+                g.send_to_room(vehicle.in_room, d.inside_ship[1])
+                if has_flag(g.room(vehicle.in_room), RoomFlag.SPACE):
+                    g.send_to_room(ch.in_room, d.inside_ship[2])
             else:
                 _tell_both(ch, d.you, d.they, obj)
                 _send_to_room_of(vehicle.in_room, d.inside_heard, vehicle)
@@ -1488,10 +1483,10 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             if not d.you:
                 pass  # locks are silent
             elif opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
-                send_to_room(g, num, d.outside_ship[0])
-                send_to_room(g, hatch.in_room, d.outside_ship[1])
-                if obj.in_room is not None and has_flag(room_of(g, obj.in_room), RoomFlag.SPACE):
-                    send_to_room(g, num, d.outside_ship[2])
+                g.send_to_room(num, d.outside_ship[0])
+                g.send_to_room(hatch.in_room, d.outside_ship[1])
+                if obj.in_room is not None and has_flag(g.room(obj.in_room), RoomFlag.SPACE):
+                    g.send_to_room(num, d.outside_ship[2])
             else:
                 _tell_both(ch, d.you, d.they, obj)
                 _send_to_room_of(hatch.in_room, d.outside_heard, hatch)
@@ -1524,8 +1519,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
 
     # Notify the other room
     if back is not None and scmd in (door_act.OPEN, door_act.CLOSE):
-        send_to_room(
-            g,
+        g.send_to_room(
             nn(ch.exit(nn(door))).to_room,
             str_format(
                 "The {} that leads {} is {}{} from the other side.\r\n",
@@ -1536,8 +1530,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             ),
         )
     elif back is not None and scmd in (door_act.LOCK, door_act.UNLOCK):
-        send_to_room(
-            g,
+        g.send_to_room(
             nn(ch.exit(nn(door))).to_room,
             str_format(
                 "The {} that leads {} is {}ed from the other side.\r\n",
@@ -1723,12 +1716,12 @@ def _portal_move_cost(ch: Character, dest_room: room_vnum | None, need_specials_
         else:
             ch.send("You are too exhausted.\r\n")
         return -1
-    if has_flag(room_of(g, ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, dest_room):
+    if has_flag(g.room(ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, dest_room):
         ch.send("That's private property -- no trespassing!\r\n")
         return -1
     if (
-        has_flag(room_of(g, dest_room), RoomFlag.TUNNEL)
-        and num_pc_in_room(g, room_of(g, dest_room)) >= g.config_info.play.tunnel_size
+        has_flag(g.room(dest_room), RoomFlag.TUNNEL)
+        and num_pc_in_room(g, g.room(dest_room)) >= g.config_info.play.tunnel_size
     ):
         if g.config_info.play.tunnel_size > 1:
             ch.send("There isn't enough room for you to go there!\r\n")
@@ -1777,7 +1770,7 @@ def _do_simple_enter(ch: Character, obj: Object, need_specials_check: bool) -> b
     if need_movement < 0:
         return False
     # Mortals and low level gods cannot enter greater god rooms.
-    if has_flag(room_of(g, dest_room), RoomFlag.GODROOM) and ch.admlevel < AdminLevel.GREATER_GOD:
+    if has_flag(g.room(dest_room), RoomFlag.GODROOM) and ch.admlevel < AdminLevel.GREATER_GOD:
         ch.send("You aren't godly enough to use that room!\r\n")
         return False
     # Now we know we're allowed to go into the room.
@@ -1808,7 +1801,7 @@ def _do_simple_enter(ch: Character, obj: Object, need_specials_check: bool) -> b
     if ch.desc is not None:
         look_at_room(ch.in_room, ch, 0)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
+    if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(ch)
         death_cry(ch)
         ch.extract()
@@ -1832,8 +1825,8 @@ def _perform_enter_obj(ch: Character, obj: Object, need_specials_check: bool) ->
         dest = obj.value[VAL_PORTAL_DEST]
         if has_flag(obj, ContainerFlag.CLOSED):
             ch.send("But it's closed!\r\n")
-        elif vnum_or_none(room_vnum, dest) is not None and room_of(g, room_vnum(dest)) is not None:
-            if 45000 <= dest <= 45099 and any(True for _ in room_people(g, room_vnum(dest))):
+        elif vnum_or_none(room_vnum, dest) is not None and g.room(room_vnum(dest)) is not None:
+            if 45000 <= dest <= 45099 and any(True for _ in g.room_people(room_vnum(dest))):
                 ch.send("Only one person can fit in there at a time.\r\n")
                 return False
             could_move = _do_simple_enter(ch, obj, need_specials_check)
@@ -1861,7 +1854,7 @@ class CmdEnter(Command):
         if buf:  # an argument was supplied, search for door keyword
             t = search_target(buf)
             # Is the object in the room? In the character's inventory? Is the character carrying (wearing) it?
-            obj = get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or id_list())
             if obj is None:
                 t.number = None
                 obj = get_obj_in_list_vis(ch, t, ch.carrying)
@@ -1880,7 +1873,7 @@ class CmdEnter(Command):
                     perform_move(ch, move_dir, True)
                 else:
                     ch.send("There is no {} here.\r\n", buf)
-        elif has_flag(room_of(g, ch.in_room), RoomFlag.INDOORS):
+        elif has_flag(g.room(ch.in_room), RoomFlag.INDOORS):
             ch.send("You are already indoors.\r\n")
         else:
             # try to locate an entrance
@@ -1890,7 +1883,7 @@ class CmdEnter(Command):
                     ex is not None
                     and ex.to_room is not None
                     and not has_flag(ex, ExitFlag.CLOSED)
-                    and has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
+                    and has_flag(g.room(ex.to_room), RoomFlag.INDOORS)
                 ):
                     move_dir = door
             if move_dir is not None:
@@ -1906,7 +1899,7 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
     vehicle: Object | None = None
 
     if obj.type_flag != ItemType.PORTAL:
-        vehicle = find_vehicle_by_vnum(g, obj_vnum(obj.value[VAL_HATCH_DEST]))
+        vehicle = g.vehicle(obj_vnum(obj.value[VAL_HATCH_DEST]))
 
     if vehicle is None and obj.type_flag != ItemType.PORTAL:
         ch.send("That doesn't appear to lead anywhere.\r\n")
@@ -1921,7 +1914,7 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
             return False
     else:
         dest_room = room_vnum(obj.value[VAL_PORTAL_DEST])
-        if room_of(g, dest_room) is None:
+        if g.room(dest_room) is None:
             ch.send("That doesn't appear to lead anywhere.\r\n")
             return False
 
@@ -1964,7 +1957,7 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
         act(obj.action_description, True, ch, obj, None, act_target(act_to.actor))  # empty sends nothing
         look_at_room(ch.in_room, ch, 0)
 
-    if has_flag(room_of(g, ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
+    if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
         log_death_trap(ch)
         death_cry(ch)
         ch.extract()
@@ -2005,7 +1998,7 @@ class CmdLeave(Command):
             ch.send("You are inside a healing tank!\r\n")
             return
 
-        for obj in room_contents(g, ch.in_room):
+        for obj in g.room_contents(ch.in_room):
             if ch.can_see_object(obj) and obj.type_flag in (ItemType.HATCH, ItemType.PORTAL):
                 _perform_leave_obj(ch, obj, False)
                 return
@@ -2019,7 +2012,7 @@ class CmdLeave(Command):
                 ex is not None
                 and ex.to_room is not None
                 and not has_flag(ex, ExitFlag.CLOSED)
-                and not has_flag(room_of(g, ex.to_room), RoomFlag.INDOORS)
+                and not has_flag(g.room(ex.to_room), RoomFlag.INDOORS)
             ):
                 perform_move(ch, door, True)
                 return
@@ -2074,7 +2067,7 @@ def _handle_fall(ch: Character) -> None:
 def _check_swim(ch: Character) -> bool:
     """Whether ch can swim on (or fly through space), paying for it either way."""
     g = ch.world
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
+    if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
         space_cost = ch.maximum_ki() // 1000 + ch.carried_weight() // 2
         can = ch.current_ki() >= space_cost
         ch.lose_ki(space_cost, 0)
@@ -2099,7 +2092,7 @@ def _fly_to_space(ch: Character, space: room_vnum) -> None:
         return
     ch.altitude = 0
     set_flag(ch, AffFlag.FLYING, False)
-    zone = find_zone_by_thing(g, ch.in_room)
+    zone = g.zone_holding(ch.in_room)
     if zone is not None:
         fly_zone(zone, "can be seen blasting off into space!@n\r\n", ch)
     send_to_sense(1, "leaving the planet", ch)
@@ -2152,7 +2145,7 @@ def _fly_space(ch: Character) -> None:
         ch.send("You are too busy fighting!")
         return
     here = ch.in_room
-    launch = next((row for row in _LAUNCHES if has_flag(room_of(g, here), row[0])), None)
+    launch = next((row for row in _LAUNCHES if has_flag(g.room(here), row[0])), None)
     if launch is not None:
         _, space, only_from = launch
         if only_from is not None and here != only_from:
@@ -2263,7 +2256,7 @@ def _seat_named(ch: Character, arg: str, chairs_too: bool, not_that: str) -> Obj
     if ch.sits is not None:
         ch.send("You are already on something!\r\n")
         return None
-    seat = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+    seat = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
     if seat is None:
         ch.send("That isn't here.\r\n")
         return None

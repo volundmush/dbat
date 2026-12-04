@@ -31,7 +31,6 @@ from dbat.db.text.textfiles import load_text_pages
 from dbat.db.world.boot import boot_index
 from dbat.entities import Zone
 from dbat.entities.assemblies import assemblyBootAssemblies
-from dbat.entities.game_world import game_now
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory
@@ -147,7 +146,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
 
     g.reset_q.clear()
 
-    g.boot_time = game_now(g)
+    g.boot_time = g.now()
 
     mud_log("Boot db -- DONE.")
 
@@ -159,7 +158,7 @@ def reset_time(g: GameWorld) -> None:
         g.dballtime = 604800
     if beginning_of_time == 0:
         beginning_of_time = 650336715
-    g.time_info = mud_time_passed(game_now(g), beginning_of_time)
+    g.time_info = mud_time_passed(g.now(), beginning_of_time)
 
     hours = g.time_info.hours
     w = g.weather_info

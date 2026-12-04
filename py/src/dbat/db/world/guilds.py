@@ -30,7 +30,6 @@ from dbat.consts import (
     guild_default_no_skill,
 )
 from dbat.entities import Guild, Zone
-from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import fields, scan_float, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
@@ -114,7 +113,7 @@ def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
 
     guild.minlvl = _read_number(reader, vnum, guild.minlvl, "its minimum level")
     guild.gm = mob_vnum(_read_number(reader, vnum, 0, "its guildmaster's vnum"))
-    if mob_proto_of(g, guild.gm) is None:
+    if g.mob_proto(guild.gm) is None:
         guild.gm = None
     first = _read_number(reader, vnum, int32(guild.with_who.word(0)), "with whom it won't trade")
     guild.with_who = guild.with_who.with_word(0, uint32(first))
@@ -189,7 +188,7 @@ def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
         out.write(f"{guild.no_such_skill or '%s ERROR'}~\n{guild.not_enough_gold or '%s ERROR'}~\n")
         gm = -1
         if guild.gm is not None:
-            index = mob_proto_of(g, guild.gm)
+            index = g.mob_proto(guild.gm)
             assert index is not None
             gm = index.vnum.value
         out.write(

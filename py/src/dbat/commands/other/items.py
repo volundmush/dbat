@@ -39,13 +39,9 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.objects import obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, label_of
@@ -127,7 +123,7 @@ def _has_ki_for(ch: Character, req: _form_request, cost: int) -> bool:
 
 
 def _conjure(g: GameWorld, vnum: obj_vnum) -> Object:
-    obj = nn(read_object(g, vnum))
+    obj = nn(g.read_object(vnum))
     obj.add_unique_id()
     return obj
 
@@ -741,8 +737,7 @@ class CmdIngest(Command):
         ch.gain_base_stamina(stam, True)
         ch.gain_base_ki(ki, True)
         if not vict.is_npc() and not ch.is_npc():
-            send_to_imm(
-                g,
+            g.send_to_imm(
                 str_format(
                     "[PK] {} killed {} at room [{:d}]\r\n",
                     ch.display_name(),
@@ -768,7 +763,7 @@ class CmdPlant(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
+        if has_flag(g.room(ch.in_room), RoomFlag.PEACEFUL):
             ch.send("This room just has such a peaceful, easy feeling...\r\n")
             return
         obj_name, rest = take_arg(argument)
@@ -978,7 +973,7 @@ class CmdForgery(Command):
             ch.wait = PULSE_2SEC
             return
 
-        fake = nn(read_object(g, nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
+        fake = nn(g.read_object(nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
         fake.add_unique_id()
         set_flag(fake, ExtraFlag.FORGED, True)
         # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs

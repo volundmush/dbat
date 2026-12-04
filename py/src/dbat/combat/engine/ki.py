@@ -20,7 +20,7 @@ from dbat.consts import AffFlag, AttackType, BonusTrait, DeathType, Limb, WearSl
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
-from dbat.net.messages import act, act_msgs, act_target, send_to_room
+from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.args import take_arg
@@ -282,7 +282,7 @@ class KiAttack(Attack):
         self.tell(self.text.dodge)
         if self.scatter is not None:
             if self.scatter.explosion:
-                send_to_room(self.g, self.vict.in_room, self.scatter.explosion)
+                self.g.send_to_room(self.vict.in_room, self.scatter.explosion)
             self.goes_on(self.dodge_flight)
             self.scatters(self.scatter)
             if self.dodge_improves:

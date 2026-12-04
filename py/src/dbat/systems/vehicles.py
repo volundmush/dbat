@@ -24,18 +24,15 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import obj_list, room_contents
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.relocate import find_vehicle_by_vnum, obj_to_room
+from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import (
-    room_contents_slot,
     room_get_dir_option,
     room_get_dmg,
     room_is_dark,
-    room_of,
     room_set_dmg,
 )
-from dbat.net.messages import act, act_target, send_to_room
+from dbat.net.messages import act, act_target
 from dbat.registry import id_list
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.class_ import invalid_class
@@ -53,13 +50,13 @@ __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control"]
 
 
 def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: id_list) -> Object | None:
-    return next((i for i in obj_list(g, list_) if i.type_flag == type_), None)
+    return next((i for i in g.objects_in(list_) if i.type_flag == type_), None)
 
 
 def find_control(ch: Character) -> Object | None:
     """The controls ch can reach: in the room, carried, or worn."""
     g = ch.world
-    room = room_of(g, ch.in_room)
+    room = g.room(ch.in_room)
     controls = _get_obj_in_list_type(g, ItemType.CONTROL, room.contents if room is not None else id_list())
     if controls is None:
         for item in ch.inventory:
@@ -84,15 +81,12 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
             ch.send("@wThe {} seems to be closed.\r\n", fname(ex.keyword))
         else:
             ch.send("@wIt seems to be closed.\r\n")
-    elif not has_flag(room_of(g, ex.to_room), RoomFlag.VEHICLE) and not has_flag(
-        room_of(g, ex.to_room), RoomFlag.SPACE
-    ):
+    elif not has_flag(g.room(ex.to_room), RoomFlag.VEHICLE) and not has_flag(g.room(ex.to_room), RoomFlag.SPACE):
         # But the vehicle can't go that way
         ch.send("@wThe ship can't fit there!\r\n")
     else:
         # But nothing!  Let's go that way!
-        send_to_room(
-            g,
+        g.send_to_room(
             vehicle.in_room,
             str_format("{} @wflies {}.\n\r", vehicle.short_description, dir_.label),
         )
@@ -110,7 +104,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
                 if controls.value[(2)] < 0:
                     controls.value[(2)] = 0
 
-        for hatch in room_contents(g, room_vnum(vehicle.value[(0)])):
+        for hatch in g.room_contents(room_vnum(vehicle.value[(0)])):
             if hatch.type_flag == ItemType.HATCH:
                 hatch.value[(3)] = raw_or_none(vehicle.in_room)
 
@@ -132,13 +126,11 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
             ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))
         for door in Direction:
             if ch.can_go(door):
-                send_to_room(
-                    g,
+                g.send_to_room(
                     nn(room_get_dir_option(g, ch.in_room, door)).to_room,
                     "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves.\r\n",
                 )
-        send_to_room(
-            g,
+        g.send_to_room(
             is_in,
             str_format("{} @wflies in from the {}.\r\n", vehicle.short_description, dir_.reverse().label),
         )
@@ -459,7 +451,7 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
         ch.send("@wDrive into what?\r\n")
         return
     vehicle_in_out = get_obj_in_list_vis(ch, search_target(arg),
-                                         room_contents_slot(g, vehicle.in_room) or id_list())  # fmt: skip
+                                         g.room_contents_slot(vehicle.in_room) or id_list())  # fmt: skip
     if vehicle_in_out is None:
         ch.send("@wNothing here by that name!\r\n")
     elif vehicle_in_out.type_flag != ItemType.VEHICLE:
@@ -468,10 +460,10 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
         ch.send("@wMy, we are in a clever mood today, aren't we.\r\n")
     else:
         is_going_to = room_vnum(vehicle_in_out.value[(0)])
-        if not has_flag(room_of(g, is_going_to), RoomFlag.VEHICLE):
+        if not has_flag(g.room(is_going_to), RoomFlag.VEHICLE):
             ch.send("@wThat ship can't carry other ships.")
         else:
-            send_to_room(g, vehicle.in_room, str_format("{} @wenters {}.\n\r", vehicle.short_description,
+            g.send_to_room(vehicle.in_room, str_format("{} @wenters {}.\n\r", vehicle.short_description,
                                                                  vehicle_in_out.short_description))  # fmt: skip
             vehicle.leave()
             obj_to_room(g, vehicle, is_going_to)
@@ -480,21 +472,21 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
                 act("", True, ch, None, None, act_target(act_to.room))
             ch.send("@wThe ship flies onward:\r\n")
             look_at_room(vehicle.in_room, ch, 0)
-            send_to_room(g, is_in, str_format("{} @wenters.\r\n", vehicle.short_description))
+            g.send_to_room(is_in, str_format("{} @wenters.\r\n", vehicle.short_description))
 
 
 def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     """Drive our vehicle out of another vehicle."""
     g = ch.world
-    hatch = _get_obj_in_list_type(g, ItemType.HATCH, room_contents_slot(g, vehicle.in_room) or id_list())
+    hatch = _get_obj_in_list_type(g, ItemType.HATCH, g.room_contents_slot(vehicle.in_room) or id_list())
     if hatch is None:
         ch.send("@wNowhere to pilot out of.\r\n")
         return
-    vehicle_in_out = find_vehicle_by_vnum(g, obj_vnum(hatch.value[(0)]))
+    vehicle_in_out = g.vehicle(obj_vnum(hatch.value[(0)]))
     if vehicle_in_out is None:
         ch.send("@wYou can't pilot out anywhere!\r\n")
         return
-    send_to_room(g, vehicle.in_room, str_format("{} @wexits {}.\r\n", vehicle.short_description,
+    g.send_to_room(vehicle.in_room, str_format("{} @wexits {}.\r\n", vehicle.short_description,
                                                          vehicle_in_out.short_description))  # fmt: skip
     vehicle.leave()
     obj_to_room(g, vehicle, vehicle_in_out.in_room)
@@ -506,8 +498,8 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     look_at_room(vehicle.in_room, ch, 0)
     for door in Direction:
         if ch.can_go(door):
-            send_to_room(g, nn(room_get_dir_option(g, ch.in_room, door)).to_room, roar + "\r\n")
-    send_to_room(g, vehicle.in_room, str_format("{} @wflies out of {}.\r\n", vehicle.short_description,
+            g.send_to_room(nn(room_get_dir_option(g, ch.in_room, door)).to_room, roar + "\r\n")
+    g.send_to_room(vehicle.in_room, str_format("{} @wflies out of {}.\r\n", vehicle.short_description,
                                                          vehicle_in_out.short_description))  # fmt: skip
 
 
@@ -530,11 +522,11 @@ def _warp_to(ch: Character, vehicle: Object, to: room_vnum | None) -> None:
         True, ch, None, None, act_target(act_to.actor))  # fmt: skip
     act("@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n",
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
-    send_to_room(g, vehicle.in_room, str_format(
+    g.send_to_room(vehicle.in_room, str_format(
         "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", vehicle.short_description))  # fmt: skip
     vehicle.leave()
     obj_to_room(g, vehicle, to)
-    send_to_room(g, vehicle.in_room, str_format(
+    g.send_to_room(vehicle.in_room, str_format(
         "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", vehicle.short_description))  # fmt: skip
 
 
@@ -554,7 +546,7 @@ def do_warp(ch: Character, argument: str) -> None:
     if controls is None:
         ch.send("@wYou have nothing to control here!\r\n")
         return
-    vehicle = find_vehicle_by_vnum(g, obj_vnum(controls.value[(0)]))
+    vehicle = g.vehicle(obj_vnum(controls.value[(0)]))
     if vehicle is None:
         ch.send("@wYou can't find anything to pilot.\r\n")
         return
@@ -566,7 +558,7 @@ def do_warp(ch: Character, argument: str) -> None:
         ch.send(_WARP_SYNTAX)
         return
     # quirk: asks of room 1 or room 0, the negation of where the ship is
-    if has_flag(room_of(g, room_vnum(1 if vehicle.in_room == room_vnum(0) else 0)), RoomFlag.SPACE):
+    if has_flag(g.room(room_vnum(1 if vehicle.in_room == room_vnum(0) else 0)), RoomFlag.SPACE):
         ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
     if obj_get_vnum(g, vehicle) != obj_vnum(18400):
@@ -681,7 +673,7 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
         if not arg2 or not any(str_eq_nocase(arg2, n) for n in ("1", "2", "3")):
             ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
             return
-        if not has_flag(room_of(g, vehicle.in_room), RoomFlag.SPACE):
+        if not has_flag(g.room(vehicle.in_room), RoomFlag.SPACE):
             ch.send("@wYou need to be in space to launch a marker buoy.\r\n")
             return
         for n in (1, 2, 3):
@@ -779,25 +771,21 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
         buf3 = str_format("{} @wcomes in from above and slowly settles on the launch-pad.@n\r\n",
                           vehicle.short_description)  # fmt: skip
         look_at_room(vehicle.in_room, ch, 0)
-        send_to_room(g, vehicle.in_room, buf3)
+        g.send_to_room(vehicle.in_room, buf3)
     else:
         buf3 = str_format("{} @wcomes in from above and slams into the ground!@n\r\n", vehicle.short_description)
         room_set_dmg(g, vehicle.in_room, room_get_dmg(g, vehicle.in_room) + 1)
         if room_get_dmg(g, vehicle.in_room) >= 10:
             room_set_dmg(g, vehicle.in_room, 10)
         look_at_room(vehicle.in_room, ch, 0)
-        send_to_room(g, vehicle.in_room, buf3)
+        g.send_to_room(vehicle.in_room, buf3)
 
 
 def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     g = ch.world
     here = vehicle.in_room
     orbit = next(
-        (
-            o
-            for flag, o in _LAUNCHES
-            if (room_planet_zenith(g, here) if flag is None else has_flag(room_of(g, here), flag))
-        ),
+        (o for flag, o in _LAUNCHES if (room_planet_zenith(g, here) if flag is None else has_flag(g.room(here), flag))),
         None,
     )
     if orbit is None:
@@ -809,7 +797,7 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     act("@RThe ship shudders as it launches up into the sky!@n", False, ch, None, None, act_target(act_to.room))
     act("@wThe ship has reached low orbit.@n", False, ch, None, None, act_target(act_to.actor))
     act("@wThe ship has reached low orbit.@n", False, ch, None, None, act_target(act_to.room))
-    send_to_room(g, vehicle.in_room, str_format("@R{} @Rshudders before blasting off into the sky!@n",
+    g.send_to_room(vehicle.in_room, str_format("@R{} @Rshudders before blasting off into the sky!@n",
                                                          vehicle.short_description))  # fmt: skip
     if controls.value[(3)] < 5:
         controls.value[(3)] = controls.value[(3)] + 1
@@ -892,7 +880,7 @@ def do_drive(ch: Character, argument: str) -> None:
         act("@w$n@w is zapped by $p@w and instantly steps away from it.", False, ch, controls, None,
             act_target(act_to.room))  # fmt: skip
         return
-    vehicle = find_vehicle_by_vnum(g, obj_vnum(controls.value[(0)]))
+    vehicle = g.vehicle(obj_vnum(controls.value[(0)]))
     if vehicle is None:
         ch.send("@wYou can't find anything to pilot.\r\n")
         return

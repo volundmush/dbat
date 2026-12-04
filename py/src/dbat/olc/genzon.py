@@ -20,7 +20,6 @@ from dbat.consts import (
     ZoneFlag,
 )
 from dbat.entities import Zone
-from dbat.entities.room_utils import room_of
 from dbat.io.load_error import load_error
 from dbat.io.reader import scan_ints, text_reader
 from dbat.io.writer import replace_file, text_writer
@@ -28,10 +27,10 @@ from dbat.olc.genolc import add_to_save_list
 from dbat.structs import Char, GameWorld, reset_com, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.vnum import raw_or_none, vnum, zone_vnum
+from dbat.vnum import zone_vnum
 
 __all__ = ["add_cmd_to_list", "count_commands", "create_new_zone", "create_world_index", "delete_zone_command", "empty_cmd_list",
-           "find_zone_by_thing", "new_command", "remove_room_zone_commands"]  # fmt: skip
+           "new_command", "remove_room_zone_commands"]  # fmt: skip
 
 _PREFIXES = {
     "z": ZON_PREFIX,
@@ -74,15 +73,6 @@ def create_world_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
                 newfile.write(f"{entry}\n")
         newfile.write(f"{line}\n")
     newfile.commit()  # out with the old, in with the new
-
-
-def find_zone_by_thing(g: GameWorld, vnum: int | vnum | None) -> Zone | None:
-    """The first zone, in vnum order, whose range holds vnum (a room's, an object's or a mob's); None for none."""
-    n = raw_or_none(vnum) if not isinstance(vnum, int) else vnum
-    for _, zone in g.zones.visit():  # no snapshot: nothing changes the zones meanwhile
-        if zone.bot <= n <= zone.top:
-            return zone
-    return None
 
 
 def count_commands(cmds: list[reset_com]) -> int:
@@ -189,7 +179,7 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
     zone.cmd = empty_cmd_list()  # No zone commands, just terminate it with an 'S'
 
     for v in range(bottom.value, top.value + 1):  # rooms already in its range now belong to it
-        r = room_of(g, room_vnum(v))
+        r = g.room(room_vnum(v))
         if r is not None:
             r.zone = zone
 

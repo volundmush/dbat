@@ -26,7 +26,6 @@ from dbat.consts import (
 from dbat.db.disabled import check_disabled
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.name_table import name_table
 from dbat.structs import GameWorld
 from dbat.systems.search import search_target
@@ -442,7 +441,7 @@ def add_history(ch: Character, text: str, type_: History) -> None:
     if ch.is_npc() or ch.player_specials is None:
         return
     history = ch.player_specials.comm_hist.setdefault(type_, [])
-    now = time.localtime(game_now(g))
+    now = time.localtime(g.now())
     history.append(str_format("{:02d}:{:02d} {}", now.tm_hour, now.tm_min, text))
     while len(history) > HIST_LENGTH:
         history.pop(0)

@@ -14,12 +14,9 @@ from dbat.consts import (
 )
 from dbat.dg.wizard import type_names
 from dbat.entities import Character, Zone, room_utils
-from dbat.entities.character_utils import find_zone, mob_proto_of
-from dbat.entities.objects import obj_proto_of
-from dbat.entities.room_utils import room_get_dir_option, room_of
+from dbat.entities.room_utils import room_get_dir_option
 from dbat.structs import room_vnum
-from dbat.systems.guild import count_guilds, list_guilds
-from dbat.systems.shop import count_shops
+from dbat.systems.guild import list_guilds
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import printf_width
@@ -43,7 +40,7 @@ __all__ = [
 def print_zone(ch: Character, vnum: zone_vnum) -> None:
     """Prints all of the zone information for the selected zone"""
     g = ch.world
-    zone = find_zone(g, vnum)
+    zone = g.zone(vnum)
     if zone is None:
         ch.send("Zone #{:d} does not exist in the database.\r\n", raw_or_none(vnum))
         return
@@ -55,7 +52,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
     objects = sum(1 for v in g.object_prototypes.vnums() if in_zone.holds(v))
     triggers = sum(1 for trig in g.trigger_prototypes.all() if in_zone.holds(trig.vnum))
 
-    ch.send("@gVirtual Number = @c{:d}\r\n@gName of zone   = @c{}\r\n@gBuilders       = @c{}\r\n@gLifespan       = @c{:d}\r\n@gAge            = @c{:d}\r\n@gBottom of Zone = @c{:d}\r\n@gTop of Zone    = @c{:d}\r\n@gReset Mode     = @c{}\r\n@gMin Level      = @c{:d}\r\n@gMax Level      = @c{:d}\r\n@gZone Flags     = @c{}\r\n@gSize\r\n@g   Rooms       = @c{:d}\r\n@g   Objects     = @c{:d}\r\n@g   Mobiles     = @c{:d}\r\n@g   Shops       = @c{:d}\r\n@g   Triggers    = @c{:d}\r\n@g   Guilds      = @c{:d}@n\r\n", raw_or_none(zone.number), zone.name, zone.builders, zone.lifespan, zone.age, zone.bot, zone.top, ("Reset when no players are in zone." if zone.reset_mode == 1 else "Normal reset.") if zone.reset_mode else "Never reset", zone.min_level, zone.max_level, zone.zone_flags.label_list() or "None ", rooms, objects, mobiles, count_shops(g, vnum_range(bottom, top)), triggers, count_guilds(g, vnum_range(bottom, top)))  # fmt: skip
+    ch.send("@gVirtual Number = @c{:d}\r\n@gName of zone   = @c{}\r\n@gBuilders       = @c{}\r\n@gLifespan       = @c{:d}\r\n@gAge            = @c{:d}\r\n@gBottom of Zone = @c{:d}\r\n@gTop of Zone    = @c{:d}\r\n@gReset Mode     = @c{}\r\n@gMin Level      = @c{:d}\r\n@gMax Level      = @c{:d}\r\n@gZone Flags     = @c{}\r\n@gSize\r\n@g   Rooms       = @c{:d}\r\n@g   Objects     = @c{:d}\r\n@g   Mobiles     = @c{:d}\r\n@g   Shops       = @c{:d}\r\n@g   Triggers    = @c{:d}\r\n@g   Guilds      = @c{:d}@n\r\n", raw_or_none(zone.number), zone.name, zone.builders, zone.lifespan, zone.age, zone.bot, zone.top, ("Reset when no players are in zone." if zone.reset_mode == 1 else "Normal reset.") if zone.reset_mode else "Never reset", zone.min_level, zone.max_level, zone.zone_flags.label_list() or "None ", rooms, objects, mobiles, g.shop_count(vnum_range(bottom, top)), triggers, g.guild_count(vnum_range(bottom, top)))  # fmt: skip
 
 
 @dataclass
@@ -95,7 +92,7 @@ def do_oasis_list(ch: Character, argument: str, list_: Callable[[Character, _lis
     if not smin or smin[0] == ".":
         range_.zone = room_utils.room_get_zone(g, ch.in_room)
     elif not smax:
-        range_.zone = find_zone(g, zone_vnum(parse_int(smin)))
+        range_.zone = g.zone(zone_vnum(parse_int(smin)))
         if range_.zone is None:
             ch.send("Sorry, there's no zone with that number\r\n")
             return
@@ -121,7 +118,7 @@ def do_oasis_links(ch: Character, argument: str) -> None:
         zvnum = nn(zrnum).number
     else:
         zvnum = zone_vnum(parse_int(arg))
-        zrnum = find_zone(g, zvnum)
+        zrnum = g.zone(zvnum)
 
     if zrnum is None or zvnum == zone_vnum(-1):  # quirk: a zone numbered -1 is found, then refused
         ch.send("No zone was found with that number.\n\r")
@@ -149,7 +146,7 @@ def list_rooms(ch: Character, range_: _listing) -> None:
     counter = 0
     for i in g.rooms.vnums_in(room_vnum(range_.bottom()), room_vnum(range_.top())):
         counter += 1
-        room = nn(room_of(g, i))
+        room = nn(g.room(i))
         ch.send("{:>4d}) [@g{:<5d}@n] @[1]{}@n {}", counter, i, printf_width(room.name, count_color_chars(room.name) + 44, True), "[TRIG] " if room.proto_script else "")  # fmt: skip
         for j in Direction:  # the exits out of the zone
             exit_ = room_get_dir_option(g, i, j)
@@ -175,7 +172,7 @@ def list_mobiles(ch: Character, range_: _listing) -> None:
     for i in g.mob_prototypes.vnums():
         if not range_.holds(i):
             continue
-        mob = nn(mob_proto_of(g, i))
+        mob = nn(g.mob_proto(i))
         counter += 1
         ch.send("@g{:>4d}@n) [@g{:<5d}@n] @[3]{} @C{:<9} @c{:<9} @y[{:>4d}]@n {}\r\n", counter, i, printf_width(mob.short_descr, count_color_chars(mob.short_descr) + 30, True), mob.true_race_name(), mob.sensei_name(), mob.level + mob.level_adj + mob.race_level, " [TRIG]" if mob.proto_script else "")  # fmt: skip
     if counter == 0:
@@ -193,7 +190,7 @@ def list_objects(ch: Character, range_: _listing) -> None:
     for i in g.object_prototypes.vnums():
         if not range_.holds(i):
             continue
-        obj = nn(obj_proto_of(g, i))
+        obj = nn(g.obj_proto(i))
         counter += 1
         ch.send("@g{:>4d}@n) [@g{:<5d}@n] @[2]{} @y[{}]@n{}\r\n", counter, i, printf_width(obj.short_description, count_color_chars(obj.short_description) + 44, True), obj.type_flag.label, " [TRIG]" if obj.proto_script else "")  # fmt: skip
     if counter == 0:

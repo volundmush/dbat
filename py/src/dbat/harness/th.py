@@ -31,8 +31,7 @@ from dbat.db.players.index import create_entry, save_player_index
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
-from dbat.entities.game_world import game_now, game_world_create
-from dbat.entities.room_utils import room_of
+from dbat.entities.game_world import game_world_create
 from dbat.io.files import read_text
 from dbat.net.connection import add_descriptor, desc_discard_output, desc_output, desc_rewrite_output
 from dbat.net.game_loop import game_process_commands
@@ -112,7 +111,7 @@ def _read_surface_map(g: GameWorld) -> None:
             if at < len(words):
                 n = int(words[at])
                 at += 1
-                if room_of(g, room_vnum(n)) is not None:
+                if g.room(room_vnum(n)) is not None:
                     v = room_vnum(n)
             g.mapnums[row][col] = v
 
@@ -211,7 +210,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     ch.sensei = sensei
     ch.pfilepos = create_entry(g, ch.name)
     ch.init_new_player()
-    ch.time.birth = game_now(g) - birth_age(ch)  # what the first load would do anyway
+    ch.time.birth = g.now() - birth_age(ch)  # what the first load would do anyway
     save_char(ch)
     save_player_index(g)
 
@@ -361,7 +360,7 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
             out.append(str_format("== {} carries: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
     for n in range(300, 400):
         v = room_vnum(n)
-        r = room_of(g, v)
+        r = g.room(v)
         if r is None:
             continue
         line = ""

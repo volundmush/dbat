@@ -16,16 +16,12 @@ lazy from dbat.consts import (
 )
 lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.dg import events
-lazy from dbat.dg.uids import object_by_id
 lazy from dbat.entities import Character, Object
-lazy from dbat.entities.characters import read_mobile
 lazy from dbat.entities.extract import finish_extractions
 lazy from dbat.entities.flags import set_flag
-lazy from dbat.entities.iterate import room_contents
-lazy from dbat.entities.objects import obj_get_vnum, obj_proto_of, read_object
+lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
-lazy from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect
-lazy from dbat.net.messages import send_to_room
+lazy from dbat.entities.room_utils import room_get_dir_option, room_sect
 lazy from dbat.systems.search import get_obj_in_list_num, get_obj_num
 lazy from dbat.systems.spec_procs import shop_keeper
 lazy from dbat.util.rng import rand_number
@@ -98,7 +94,7 @@ class Zone(Entity):
                 assert index is not None
                 if index.number < cmd.arg2 and rand_number(g, 1, 100) >= cmd.arg5:
                     room_max = 0
-                    mob = read_mobile(g, mob_vnum(cmd.arg1))
+                    mob = g.read_mobile(mob_vnum(cmd.arg1))
                     assert mob is not None
                     # First find out how many mobs of VNUM are in the mud with this rooms VNUM as a load point for max
                     # from room checks. Let's only count if room_max is in use. If left at zero, max_in_mud will handle
@@ -126,12 +122,12 @@ class Zone(Entity):
                 tobj = None
 
             elif c == "O":  # read an object
-                oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
+                oindex = g.obj_proto(obj_vnum(cmd.arg1))
                 assert oindex is not None
                 if oindex.number < cmd.arg2 and rand_number(g, 1, 100) >= cmd.arg5:
                     if cmd.arg3 != NO_ARG:
                         room_max = 0
-                        obj = read_object(g, obj_vnum(cmd.arg1))
+                        obj = g.read_object(obj_vnum(cmd.arg1))
                         assert obj is not None
                         # First find out how many obj of VNUM are in the mud with this rooms VNUM as a load point
                         # for max from room checks. Let's only count if room_max is in use. If left at zero,
@@ -144,7 +140,7 @@ class Zone(Entity):
                             # same number, far faster).
                             vnum = obj_get_vnum(g, obj)
                             room_max = sum(
-                                1 for k in room_contents(g, room_vnum(cmd.arg3)) if obj_get_vnum(g, k) == vnum
+                                1 for k in g.room_contents(room_vnum(cmd.arg3)) if obj_get_vnum(g, k) == vnum
                             )
 
                         obj.add_unique_id()
@@ -162,7 +158,7 @@ class Zone(Entity):
                         tobj = obj if events.load(obj) else None
                         obj_load = True
                     else:
-                        obj = read_object(g, obj_vnum(cmd.arg1))
+                        obj = g.read_object(obj_vnum(cmd.arg1))
                         assert obj is not None
                         obj.add_unique_id()
                         obj.in_room = None
@@ -174,10 +170,10 @@ class Zone(Entity):
                 tmob = None
 
             elif c == "P":  # object to object
-                oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
+                oindex = g.obj_proto(obj_vnum(cmd.arg1))
                 assert oindex is not None
                 if oindex.number < cmd.arg2 and obj_load and rand_number(g, 1, 100) >= cmd.arg5:
-                    obj = read_object(g, obj_vnum(cmd.arg1))
+                    obj = g.read_object(obj_vnum(cmd.arg1))
                     assert obj is not None
                     obj_to = get_obj_num(g, obj_vnum(cmd.arg3))
                     if obj_to is None:  # (the C++'s break skips the tmob = nullptr below)
@@ -197,10 +193,10 @@ class Zone(Entity):
                     zone_error("attempt to give obj to non-existant mob, command disabled")
                     cmd.command = DISABLED
                     continue
-                oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
+                oindex = g.obj_proto(obj_vnum(cmd.arg1))
                 assert oindex is not None
                 if oindex.number < cmd.arg2 and mob_load and rand_number(g, 1, 100) >= cmd.arg5:
-                    obj = read_object(g, obj_vnum(cmd.arg1))
+                    obj = g.read_object(obj_vnum(cmd.arg1))
                     assert obj is not None
                     obj.add_unique_id()
                     mob.inventory.add(obj)
@@ -217,14 +213,14 @@ class Zone(Entity):
                     zone_error("trying to equip non-existant mob, command disabled")
                     cmd.command = DISABLED
                     continue
-                oindex = obj_proto_of(g, obj_vnum(cmd.arg1))
+                oindex = g.obj_proto(obj_vnum(cmd.arg1))
                 assert oindex is not None
                 if oindex.number < cmd.arg2 and mob_load and rand_number(g, 1, 100) >= cmd.arg5:
                     slot = WearSlot.by_id(cmd.arg3)
                     if slot is None:
                         zone_error("invalid equipment pos number")
                     else:
-                        obj = read_object(g, obj_vnum(cmd.arg1))
+                        obj = g.read_object(obj_vnum(cmd.arg1))
                         assert obj is not None
                         obj.add_unique_id()
                         obj.in_room = mob.in_room
@@ -236,7 +232,7 @@ class Zone(Entity):
                                 mob.equipment.equip(obj, slot)
                                 tobj = obj
                             elif (
-                                kept := object_by_id(g, obj_id)
+                                kept := g.object_by_id(obj_id)
                             ) is not None:  # object_wear also says no if it was purged
                                 mob.inventory.add(kept)
                                 tobj = kept
@@ -246,7 +242,7 @@ class Zone(Entity):
                 tmob = None
 
             elif c == "R":  # rem obj from room
-                r = room_of(g, room_vnum(cmd.arg1))
+                r = g.room(room_vnum(cmd.arg1))
                 gone = get_obj_in_list_num(g, obj_vnum(cmd.arg2), r.contents) if r is not None else None
                 if gone is not None:
                     gone.extract()
@@ -281,7 +277,7 @@ class Zone(Entity):
                     attach(tobj, cmd.arg2)
                     last_cmd = True
                 elif cmd.arg1 == ScriptType.ROOM.id:
-                    room = room_of(g, room_vnum(cmd.arg3))
+                    room = g.room(room_vnum(cmd.arg3))
                     if room is None:
                         zone_error("Invalid room number in trigger assignment")
                         raise AssertionError("a trigger for a room that doesn't exist: the C++ dereferences null")
@@ -302,7 +298,7 @@ class Zone(Entity):
                         tobj.script.global_vars.set(cmd.sarg1, cmd.sarg2, cmd.arg3)
                     last_cmd = True
                 elif cmd.arg1 == ScriptType.ROOM.id:
-                    room = room_of(g, room_vnum(cmd.arg3))
+                    room = g.room(room_vnum(cmd.arg3))
                     if room is None:
                         zone_error("Invalid room number in variable assignment")
                     else:
@@ -321,39 +317,39 @@ class Zone(Entity):
         # handle room_reset's
         for v in range(self.bot, self.top + 1):
             rrnum = room_vnum(v)
-            r = room_of(g, rrnum)
+            r = g.room(rrnum)
             if r is None:
                 continue
             events.reset(r)
             if RoomFlag.AURA in r.room_flags and rand_number(g, 1, 5) >= 4:
-                send_to_room(g, rrnum, "The aura of regeneration covering the surrounding area disappears.\r\n")
+                g.send_to_room(rrnum, "The aura of regeneration covering the surrounding area disappears.\r\n")
                 set_flag(r, RoomFlag.AURA, False)
             if room_sect(g, rrnum) == Sector.LAVA:
                 r.geffect = 5
             if r.geffect < -1:
-                send_to_room(g, rrnum, "The area loses some of the water flooding it.\r\n")
+                g.send_to_room(rrnum, "The area loses some of the water flooding it.\r\n")
                 r.geffect = r.geffect + 1
             elif r.geffect == -1:
-                send_to_room(g, rrnum, "The area loses the last of the water flooding it in one large rush.\r\n")
+                g.send_to_room(rrnum, "The area loses the last of the water flooding it in one large rush.\r\n")
                 r.geffect = 0
             if r.dmg >= 100:
-                send_to_room(g, rrnum, "The area gets rebuilt a little.\r\n")
+                g.send_to_room(rrnum, "The area gets rebuilt a little.\r\n")
                 r.dmg = r.dmg - rand_number(g, 5, 10)
             elif r.dmg >= 50 or r.dmg >= 10:
-                send_to_room(g, rrnum, "The area gets rebuilt a little.\r\n")
+                g.send_to_room(rrnum, "The area gets rebuilt a little.\r\n")
                 r.dmg = r.dmg - rand_number(g, 1, 10)
             elif r.dmg > 1:
-                send_to_room(g, rrnum, "The area gets rebuilt a little.\r\n")
+                g.send_to_room(rrnum, "The area gets rebuilt a little.\r\n")
                 r.dmg = r.dmg - rand_number(g, 1, r.dmg)
             elif r.dmg > 0:
-                send_to_room(g, rrnum, "The area gets rebuilt a little.\r\n")
+                g.send_to_room(rrnum, "The area gets rebuilt a little.\r\n")
                 r.dmg = r.dmg - 1
             sunken = r.geffect < 0 or room_sect(g, rrnum) == Sector.UNDERWATER
             if r.geffect >= 1 and rand_number(g, 1, 4) == 4 and not sunken and room_sect(g, rrnum) != Sector.LAVA:
-                send_to_room(g, rrnum, "The lava has cooled and become solid rock.\r\n")
+                g.send_to_room(rrnum, "The lava has cooled and become solid rock.\r\n")
                 r.geffect = 0
             elif r.geffect >= 1 and rand_number(g, 1, 2) == 2 and sunken and room_sect(g, rrnum) != Sector.LAVA:
-                send_to_room(g, rrnum, "The water has cooled the lava and it has become solid rock.\r\n")
+                g.send_to_room(rrnum, "The water has cooled the lava and it has become solid rock.\r\n")
                 r.geffect = 0
 
         post_reset(self.number)

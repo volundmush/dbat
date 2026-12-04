@@ -8,7 +8,6 @@ from __future__ import annotations
 from dbat.consts import Direction, act_to
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
-from dbat.entities.room_utils import room_of
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import str_format
@@ -54,7 +53,7 @@ def asound(r: ObjectRunner | RoomRunner, argument: str) -> None:
     if room is None:
         r.log("oecho called by object in NOWHERE")  # quirk: an object's oasound logs as oecho
         return
-    here = room_of(r.g, room)
+    here = r.g.room(room)
     for door in Direction:
         exit_ = here.exit(door) if here is not None else None
         if exit_ is not None and exit_.to_room is not None and exit_.to_room != room:
@@ -83,14 +82,13 @@ def send(r: ObjectRunner | RoomRunner, argument: str, around: bool = False) -> N
 
 def zoneecho(r: AnyRunner, argument: str) -> None:
     """The message to everyone in the zone of the room numbered."""
-    from dbat.olc.genzon import find_zone_by_thing
 
     room_number, msg = take_word(argument)
     msg = skip_spaces(msg)
     if not room_number or not msg:
         r.log(str_format("{}zoneecho called with too few args", r.letter))
         return
-    zone = find_zone_by_thing(r.g, parse_int(room_number))
+    zone = r.g.zone_holding(parse_int(room_number))
     if zone is None:
         r.log(str_format("{}zoneecho called for nonexistant zone", r.letter))
     else:
@@ -99,7 +97,6 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
 
 def recho(r: AnyRunner, argument: str) -> None:
     """The message to everyone in the range of room numbers (Thx to Jamie Nelson of 4D for this contribution)."""
-    from dbat.net.messages import send_to_range
 
     start, msg = take_arg(argument)
     finish, msg = take_arg(msg)
@@ -107,7 +104,7 @@ def recho(r: AnyRunner, argument: str) -> None:
     if not msg or not start or not finish or not is_number(start) or not is_number(finish):
         r.log(r.choose("mrecho called with too few args", "orecho: too few args", "wrecho: too few args"))
     else:
-        send_to_range(r.g, room_vnum(parse_int(start)), room_vnum(parse_int(finish)), str_format("{}\r\n", msg))
+        r.g.send_to_range(room_vnum(parse_int(start)), room_vnum(parse_int(finish)), str_format("{}\r\n", msg))
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------
@@ -133,7 +130,7 @@ def do_masound(ch: Character, argument: str) -> None:
         return
     text = skip_spaces(argument)
     was_in_room = ch.in_room
-    r = room_of(g, was_in_room)
+    r = g.room(was_in_room)
     for door in Direction:
         newexit = r.exit(door) if r is not None else None
         if newexit is not None and newexit.to_room is not None and newexit.to_room != was_in_room:

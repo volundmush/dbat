@@ -50,9 +50,9 @@ from dbat.entities.character_utils import (
     clampHealth,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import char_list, char_list_from, obj_list, obj_list_from
+from dbat.entities.iterate import char_list_from, obj_list_from
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.room_utils import room_is_dark, room_of, room_sect
+from dbat.entities.room_utils import room_is_dark, room_sect
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.registry import id_list
@@ -175,7 +175,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
         if obj.sitting and ch.admlevel >= AdminLevel.IMMORTAL:
             ch.send("@D(@YBeing Used@D)@w")
         if obj.type_flag == ItemType.PLANT and (
-            has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, obj.in_room), RoomFlag.GARDEN2)
+            has_flag(g.room(obj.in_room), RoomFlag.GARDEN1) or has_flag(g.room(obj.in_room), RoomFlag.GARDEN2)
         ):
             _see_plant(obj, ch)
             return
@@ -520,7 +520,7 @@ def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: b
     g = ch.world
     found = False
     # Loop through all objects in the list
-    for i in obj_list(g, list_):
+    for i in g.objects_in(list_):
         if not i.description:
             continue
         if str_eq_nocase(i.description, "undefined"):
@@ -552,7 +552,7 @@ def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: b
                 )  # fmt: skip
 
             # an earlier copy has already been shown, with the count
-            if next((j for j in obj_list(g, list_) if j is i or stacks(j)), None) is not i:
+            if next((j for j in g.objects_in(list_) if j is i or stacks(j)), None) is not i:
                 continue
             for j in obj_list_from(g, list_, i):
                 if stacks(j) and ch.can_see_object(j):
@@ -1419,7 +1419,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
 def list_char_to_char(list_: id_list, ch: Character) -> None:
     g = ch.world
     hidden: list[Character] = []
-    for i in char_list(g, list_):
+    for i in g.characters_in(list_):
         if has_flag(i, AffFlag.HIDE) and roll_resisted(i, Skill.HIDE, ch, Skill.SPOT):
             if i.skill(Skill.HIDE) and not ch.is_npc() and i is not ch:
                 i.improve_skill(Skill.HIDE, 1)
@@ -1428,7 +1428,7 @@ def list_char_to_char(list_: id_list, ch: Character) -> None:
     def is_hidden(x: Character) -> bool:
         return any(h is x for h in hidden)
 
-    for i in char_list(g, list_):
+    for i in g.characters_in(list_):
         # hide npcs whose description starts with a '.' from non-holylighted people - Idea from Elaseth of TBA
         if ch is i or (not ch.is_npc() and not has_flag(ch, PrefFlag.HOLYLIGHT) and i.is_npc()
                        and i.long_descr.startswith(".")):  # fmt: skip
@@ -1454,7 +1454,7 @@ def list_char_to_char(list_: id_list, ch: Character) -> None:
                     )
 
                 # an earlier occurrence has already been shown, with the count
-                if next((j for j in char_list(g, list_) if j is i or stacks(j)), None) is not i:
+                if next((j for j in g.characters_in(list_) if j is i or stacks(j)), None) is not i:
                     continue
                 for j in char_list_from(g, list_, i):
                     if stacks(j):

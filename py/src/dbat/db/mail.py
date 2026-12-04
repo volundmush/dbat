@@ -23,12 +23,9 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.etc.mail_file import has_mail, save_mail_file
-from dbat.db.players.index import get_id_by_name, get_ptable_by_name, player_name_or
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.objects import create_obj
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
@@ -42,7 +39,7 @@ __all__ = ["notify_if_playing", "postmaster", "store_mail"]
 
 
 def _mail_recip_ok(g: GameWorld, name: str) -> bool:
-    player_i = get_ptable_by_name(g, name)
+    player_i = g.player_index(name)
     return player_i >= 0 and PindexFlag.DELETED not in g.player_table[player_i].flags
 
 
@@ -58,7 +55,7 @@ def store_mail(g: GameWorld, to: int, from_: int, message: str) -> None:
     if (from_ < 0 and from_ != -1337) or to < 0 or not message:
         mud_log(str_format("SYSERR: Mail system -- non-fatal error #5. (from == {:d}, to == {:d})", from_, to))
         return
-    g.mail.append(mail_letter(to=to, from_=from_, time=game_now(g), text=message))
+    g.mail.append(mail_letter(to=to, from_=from_, time=g.now(), text=message))
     _commit_mail(g)
 
 
@@ -77,7 +74,7 @@ def _read_delete(g: GameWorld, recipient: int) -> str:
 
     def name_of(id_: int, otherwise: str) -> str:
         """a player's name capitalised, or what to call them if they're gone"""
-        return CAP(player_name_or(g, id_, otherwise))
+        return CAP(g.player_name_or(id_, otherwise))
 
     from_ = name_of(m.from_, "Unknown") if m.from_ != -1337 else "Auctioneer"
     to = name_of(recipient, "Unknown")
@@ -132,7 +129,7 @@ def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, 
         )
         act(buf, False, mailman, None, ch, act_target(act_to.vict))
         return
-    recipient = get_id_by_name(g, name)
+    recipient = g.player_id(name)
     if recipient < 0 or not _mail_recip_ok(g, name):
         act("$n tells you, 'No one by that name is registered here!'", False, mailman, None, ch,
             act_target(act_to.vict))  # fmt: skip
@@ -169,7 +166,7 @@ def _postmaster_receive_mail(ch: Character, mailman: Character | None, cmd: Matc
             act_target(act_to.vict))  # fmt: skip
         return
     while has_mail(g, ch.idnum):
-        obj = create_obj(g)
+        obj = g.create_object()
         obj.item_number = None
 
         obj.type_flag = ItemType.NOTE

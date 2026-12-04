@@ -10,7 +10,7 @@ from typing import Final
 from dbat.consts import DeathType, RoomFlag, Sector
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_of, room_sect, room_sunken
+from dbat.entities.room_utils import room_sect, room_sunken
 from dbat.net.messages import act_msgs, act_triple
 from dbat.util.rng import rand_number
 
@@ -30,7 +30,7 @@ class Terrain(Enum):
         sector = room_sect(g, ch.in_room)
         if sector in (Sector.SHALLOWS, Sector.WATER):
             return cls.WATER
-        if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
+        if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
             return cls.SPACE
         if sector == Sector.FLYING:
             return cls.AIR

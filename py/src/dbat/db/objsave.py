@@ -31,8 +31,7 @@ from dbat.db.players.object_records import bag_rows, read_object_records, record
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.objects import check_unique_id, obj_get_vnum, obj_proto_of, read_object
+from dbat.entities.objects import check_unique_id, obj_get_vnum
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, line_cursor, text_reader
@@ -115,7 +114,7 @@ def Crash_write_safe_file(ch: Character, rentcode: Rent, cost: int, save_type: s
     out.print(
         "{:d} {:d} {:d} {:d} {:d} {:d}\r\n",
         rentcode.id,
-        game_now(g),
+        g.now(),
         cost,
         ch.gold,
         ch.bank_gold,
@@ -244,7 +243,7 @@ def Crash_clean_file(g: GameWorld, name: str) -> bool:
 
     csd = g.config_info.csd
     if h.rentcode in (Rent.CRASH, Rent.FORCED, Rent.TIMED_OUT):
-        if h.timed < game_now(g) - (csd.crash_file_timeout * SECS_PER_REAL_DAY):
+        if h.timed < g.now() - (csd.crash_file_timeout * SECS_PER_REAL_DAY):
             Crash_delete_file(name)
             filetype = (
                 "crash" if h.rentcode == Rent.CRASH else "forced rent" if h.rentcode == Rent.FORCED else "idlesave"
@@ -252,7 +251,7 @@ def Crash_clean_file(g: GameWorld, name: str) -> bool:
             mud_log("    Deleting {}'s {} file.", name, filetype)
             return True
         # Must retrieve rented items w/in 30 days
-    elif h.rentcode == Rent.RENTED and h.timed < game_now(g) - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
+    elif h.rentcode == Rent.RENTED and h.timed < g.now() - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
         Crash_delete_file(name)
         mud_log("    Deleting {}'s rent file.", name)
         return True
@@ -534,8 +533,8 @@ def Crash_listrent(ch: Character, name: str) -> None:
             continue
         nr = fields(lines.line[1:]).number(nr)
         if nr != -1:
-            if obj_proto_of(g, obj_vnum(nr)) is not None:
-                obj = nn(read_object(g, obj_vnum(nr)))
+            if g.obj_proto(obj_vnum(nr)) is not None:
+                obj = nn(g.read_object(obj_vnum(nr)))
                 buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj.cost_per_day, obj.short_description)
                 obj.extract()
             else:

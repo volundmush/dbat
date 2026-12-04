@@ -80,7 +80,6 @@ def seed_for(command: str, player: int, state: int, argument: int) -> int:
 
 def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tally:
     """Shard `shard` of `shards`, as the C++ ran it, compared with that part's transcript."""
-    from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room
     from dbat.entities.world_audit import world_audit
     from dbat.util.formatting import str_format
@@ -105,7 +104,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
             ch = th.th_player(g, f"Tester{chr(ord('A') + i)}", AdminLevel(level))
             place(ch, room_vnum(301))
             for vnum in (301, 302, 300):
-                obj = read_object(g, obj_vnum(vnum))
+                obj = g.read_object(obj_vnum(vnum))
                 ch.inventory.add(obj)
             players.append(ch)
         chars = [victim, *players]

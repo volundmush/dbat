@@ -42,18 +42,17 @@ from dbat.consts import (
     armor_type,
     crit_type,
 )
-from dbat.db.boards import create_new_board, locate_board, save_board
+from dbat.db.boards import create_new_board, save_board
 from dbat.db.world.objects import save_objects
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
-from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum, obj_proto_of
+from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.extra_desc import extra_desc_editor, extra_desc_style
 from dbat.olc.genobj import add_object, copy_object, delete_object
 from dbat.olc.genolc import olc_list_columns, text_or_undefined
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import (
     MAX_CONTAINER_SIZE,
@@ -517,7 +516,7 @@ class object_editor(olc_session):
         elif a == _MAIN_MENU:
             self.main_menu_choice(d, line)
         elif a == _COPY:
-            proto = obj_proto_of(g, obj_vnum(n))
+            proto = g.obj_proto(obj_vnum(n))
             if proto is not None:
                 self.edit_copy_of(g, proto)  # quirk: which counts as a change
             else:
@@ -646,7 +645,7 @@ class object_editor(olc_session):
             if add_object(self.obj, self.vnum) is None:
                 mud_log("oedit_save_internally: add_object failed.")
             else:
-                proto = nn(obj_proto_of(g, self.vnum))
+                proto = nn(g.obj_proto(self.vnum))
                 proto.proto_script = list(self.script.triggers)  # for new copies
                 for live in list(g.each_object()):  # and those in the game
                     if live.item_number != self.vnum:
@@ -663,12 +662,12 @@ class object_editor(olc_session):
                 self.vnum,
             )
             if g.config_info.operation.auto_save_olc:
-                save_objects(g, find_zone_by_thing(g, self.vnum.value))
+                save_objects(g, g.zone_holding(self.vnum.value))
                 write_to_output(d, "Object saved to disk.\r\n")
             else:
                 write_to_output(d, "Object saved to memory.\r\n")
             if self.obj.type_flag == ItemType.BOARD:
-                board = locate_board(g, self.vnum)  # add_object gave the object this vnum
+                board = g.board(self.vnum)  # add_object gave the object this vnum
                 if board is not None:
                     save_board(g, board)
                 else:
@@ -711,7 +710,7 @@ class object_editor(olc_session):
 
         proto_vnum = obj_get_vnum(g, live)
         if proto_vnum is not None:
-            live.scripts.assign_from_prototype(nn(obj_proto_of(g, proto_vnum)))
+            live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
                raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
@@ -994,7 +993,7 @@ def start_object_editor(d: descriptor_data, editor: object_editor, number: int) 
     g = d.world
     ch = nn(d.character)
     editor.vnum = obj_vnum(number)
-    proto = obj_proto_of(g, editor.vnum)
+    proto = g.obj_proto(editor.vnum)
     if proto is not None:
         editor.edit_copy_of(g, proto)
     else:

@@ -12,7 +12,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.commands.base import Command, Name
-from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     AEDIT_PERMISSION,
     HEDIT_PERMISSION,
@@ -42,22 +41,16 @@ from dbat.db.objsave import Crash_rentsave
 from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.iterate import room_people
 from dbat.entities.relocate import char_to_room
-from dbat.entities.room_utils import room_of
 from dbat.game_enum import GameEnum
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
-from dbat.net.messages import act, act_target, send_to_all
+from dbat.net.messages import act, act_target
 from dbat.olc.modify import do_skillset
 from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
@@ -169,8 +162,7 @@ def _lock_write(ch: Character, name: str) -> None:
             found = True
     if not found:
         out.print("{}\n", capped)
-        send_to_all(
-            g,
+        g.send_to_all(
             str_format(
                 "@rLOCKOUT@D: @WThe character, @C{}@W, was locked out of the MUD by @c{}@W.@n\r\n",
                 capped,
@@ -178,8 +170,7 @@ def _lock_write(ch: Character, name: str) -> None:
             ),
         )
     else:
-        send_to_all(
-            g,
+        g.send_to_all(
             str_format(
                 "@rLOCKOUT@D: @WThe character, @C{}@W, has had lockout removed by @c{}@W.@n\r\n",
                 capped,
@@ -187,14 +178,14 @@ def _lock_write(ch: Character, name: str) -> None:
             ),
         )
     mud_log("LOCKOUT: {} sentenced by {}.", capped, ch.display_name())
-    log_imm_action(g, str_format("LOCKOUT: {} sentenced by {}.", capped, ch.display_name()))
+    g.log_imm_action(str_format("LOCKOUT: {} sentenced by {}.", capped, ch.display_name()))
     if not out.commit():
         mud_log("ERROR: could not save Lockout File, {}.", nn(path))
 
 
 def _perform_immort_invis(ch: Character, level: int) -> None:
     g = ch.world
-    for tch in room_people(g, ch.in_room):
+    for tch in g.room_people(ch.in_room):
         if tch is ch:
             continue
         if ch.invis_level <= tch.admlevel < level:
@@ -265,18 +256,16 @@ class CmdReward(Command):
         if vict is None:  # offline: the user file takes it
             if amt > 0:
                 ch.send("@WYou award user @C{} @D(@G{:d}@D)@W RP points.@n\r\n", arg, amt)
-                send_to_imm(
-                    g,
+                g.send_to_imm(
                     str_format("ROLEPLAY: User {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name()),
                 )
             else:
                 ch.send("@WYou deduct @D(@G{:d}@D)@W RP points from user @C{}@W.@n\r\n", amt, arg)
-                send_to_imm(
-                    g,
+                g.send_to_imm(
                     str_format("ROLEPLAY: User {} has had {:d} RP points deducted by {}.", arg, amt, ch.display_name()),
                 )
-            log_imm_action(
-                g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
+            g.log_imm_action(
+                str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
             )  # quirk: says awarded for a deduction too
             reward_offline_user(g, arg, amt)
             return
@@ -288,25 +277,23 @@ class CmdReward(Command):
                 amt,
                 ch.display_name(),
             )
-            send_to_imm(
-                g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
+            g.send_to_imm(
+                str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
             )
-            log_imm_action(
-                g, str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
+            g.log_imm_action(
+                str_format("ROLEPLAY: {} has been awarded {:d} RP points by {}.", arg, amt, ch.display_name())
             )
         else:
             ch.send("@WYou deduct @D(@G{:d}@D)@W RP points from @C{}@W.@n\r\n", amt, vict.display_name())
             vict.send(
                 "@D[@YROLEPLAY@D] @C{}@W deducts @D(@G{:d}@D)@W RP points from you.@n\r\n", ch.display_name(), amt
             )
-            send_to_imm(
-                g,
+            g.send_to_imm(
                 str_format(
                     "ROLEPLAY: {} has had {:d} RP points deducted by {}.", vict.display_name(), amt, ch.display_name()
                 ),
             )
-            log_imm_action(
-                g,
+            g.log_imm_action(
                 str_format(
                     "ROLEPLAY: {} has had {:d} RP points deducted by {}.", vict.display_name(), amt, ch.display_name()
                 ),
@@ -330,7 +317,7 @@ class CmdPermission(Command):
 
         if str_eq_nocase("restrict", arg):
             ch.send("You have restricted character creation to standard race slection.\r\n")
-            send_to_imm(g, str_format("PERMISSION: {} restricted races again.", ch.display_name()))
+            g.send_to_imm(str_format("PERMISSION: {} restricted races again.", ch.display_name()))
             g.MAJIN_ALLOWED = False  # quirk: saiyans stay allowed
             return
         if not str_eq_nocase("unrestrict", arg):
@@ -338,11 +325,11 @@ class CmdPermission(Command):
             return
         if str_eq_nocase("saiyan", arg2):
             ch.send("You have unrestricted saiyans for the very next character creation.\r\n")
-            send_to_imm(g, str_format("PERMISSION: {} unrestricted saiyans.", ch.display_name()))
+            g.send_to_imm(str_format("PERMISSION: {} unrestricted saiyans.", ch.display_name()))
             g.SAIYAN_ALLOWED = True
         elif str_eq_nocase("majin", arg2):
             ch.send("You have unrestricted majins for the very next character creation.\r\n")
-            send_to_imm(g, str_format("PERMISSION: {} unrestricted majins.", ch.display_name()))
+            g.send_to_imm(str_format("PERMISSION: {} unrestricted majins.", ch.display_name()))
             g.MAJIN_ALLOWED = True
         else:
             ch.send("You want to unrestrict which race? @Gsaiyan @nor @Gmajin@n?\r\n")
@@ -361,8 +348,8 @@ class CmdInterest(Command):
             ch.send("INTEREST TIME: [{}]\r\n", asctime_text(g.INTERESTTIME))
             return
         ch.send("Interest time has been initiated!\r\n")
-        g.INTERESTTIME = game_now(g) + 86400
-        g.LASTINTEREST = game_now(g) + 86400
+        g.INTERESTTIME = g.now() + 86400
+        g.LASTINTEREST = g.now() + 86400
 
 
 class CmdLockout(Command):
@@ -496,9 +483,9 @@ class CmdHandout(Command):
             ):
                 who.practice_points = who.practice_points + 10
 
-        send_to_all(g, str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", ch.display_name()))
+        g.send_to_all(str_format("@g{}@G hands out 10 practice sessions to everyone!@n\r\n", ch.display_name()))
         mud_log("{} gave a handout of 10 PS to everyone.", ch.display_name())
-        log_imm_action(g, str_format("HANDOUT: {} has handed out 10 PS to everyone.", ch.display_name()))
+        g.log_imm_action(str_format("HANDOUT: {} has handed out 10 PS to everyone.", ch.display_name()))
 
 
 class CmdRestore(Command):
@@ -513,8 +500,8 @@ class CmdRestore(Command):
             ch.send("Whom do you wish to restore?\r\n")
             return
         if is_abbrev(buf, "all"):
-            send_to_imm(g, str_format("[Log: {} restored all.]", ch.display_name()))
-            log_imm_action(g, str_format("RESTORE: {} has restored all players.", ch.display_name()))
+            g.send_to_imm(str_format("[Log: {} restored all.]", ch.display_name()))
+            g.log_imm_action(str_format("RESTORE: {} has restored all players.", ch.display_name()))
             for j in g.each_connection():
                 if desc_is_playing(j) and j.character is not None:
                     j.character.restore_by(ch)
@@ -528,8 +515,8 @@ class CmdRestore(Command):
             return
         vict.restore_by(ch)
         ch.send(g.config_info.play.OK)
-        send_to_imm(g, str_format("[Log: {} restored {}.]", ch.display_name(), vict.display_name()))
-        log_imm_action(g, str_format("RESTORE: {} has restored {}.", ch.display_name(), vict.display_name()))
+        g.send_to_imm(str_format("[Log: {} restored {}.]", ch.display_name(), vict.display_name()))
+        g.log_imm_action(str_format("RESTORE: {} has restored {}.", ch.display_name(), vict.display_name()))
 
 
 def perform_immort_vis(ch: Character) -> None:
@@ -644,8 +631,7 @@ class CmdMute(WizUtil):
             ch.display_name(),
         )
         ch.send("(GC) Mute turned {} for {} by {}.\r\n", _onoff(result), vict.display_name(), ch.display_name())
-        send_to_all(
-            g,
+        g.send_to_all(
             str_format(
                 "@D[@RMUTE@D] @C{}@W has had mute turned @r{}@W by @C{}@W.\r\n",
                 vict.display_name(),
@@ -776,7 +762,7 @@ class _setting:
             what,
             vict.display_name(),
         )
-        log_imm_action(g, str_format("SET: {} has set {} for {}.", ch.display_name(), what, vict.display_name()))
+        g.log_imm_action(str_format("SET: {} has set {} for {}.", ch.display_name(), what, vict.display_name()))
         if totals:
             vict.affect_total()
         return True
@@ -894,7 +880,7 @@ def _set_level(s: _setting) -> bool:
 
 def _set_room(s: _setting) -> bool:
     rnum = room_vnum(s.value)
-    if room_of(s.g, rnum) is None:
+    if s.g.room(rnum) is None:
         return s.says("No room exists with that number.\r\n", False)
     if s.vict.in_room is not None:  # Another Eric Green special.
         s.vict.leave()
@@ -918,7 +904,7 @@ def _set_loadroom(s: _setting) -> bool:
     if not is_number(s.val):
         return s.says("Must be 'off' or a room's virtual number.\r\n", False)
     room = room_vnum(parse_int(s.val))
-    if room_of(s.g, room) is None:
+    if s.g.room(room) is None:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
     s.vict.load_room = room
@@ -953,7 +939,7 @@ def _set_age(s: _setting) -> bool:
     if s.value < 2 or s.value > 20000:  # Arbitrary limits.
         return s.says("Ages 2 to 20000 accepted.\r\n", False)
     # May not display the exact age specified, due to the integer division used elsewhere. -gg 5/27/98
-    s.vict.time.birth = game_now(s.g) - (s.value * SECS_PER_MUD_YEAR)
+    s.vict.time.birth = s.g.now() - (s.value * SECS_PER_MUD_YEAR)
     return True
 
 

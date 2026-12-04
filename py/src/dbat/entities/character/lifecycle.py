@@ -25,13 +25,10 @@ lazy from dbat.db.objsave import Crash_delete_crashfile
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg.registry import unregister_character
 lazy from dbat.entities import Character
-lazy from dbat.entities.character_utils import mob_proto_of
 lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.game_world import game_now
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
-lazy from dbat.entities.room_utils import room_of
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.net.output import write_to_output
 lazy from dbat.races import Race
@@ -213,7 +210,7 @@ class Lifecycle:
         self.leave()
 
         if self.is_npc():
-            index = mob_proto_of(g, self.nr) if self.nr is not None else None
+            index = g.mob_proto(self.nr) if self.nr is not None else None
             if index is not None:  # prototyped, and still is
                 index.number -= 1
             self.mob_specials.memory.clear()  # clearMemory()
@@ -246,7 +243,7 @@ class Lifecycle:
     def _purge_homing_on_extract(self: Character) -> None:
         """(character_utils.cpp) The homing attacks in ch's room that were after ch, or ch's, fly off."""
         g = self.world
-        r = room_of(g, self.in_room)
+        r = g.room(self.in_room)
         if r is None:
             return
         for id_ in r.contents.ids():
@@ -271,14 +268,13 @@ class Lifecycle:
         self.mob_specials.default_pos = Position.STANDING
         self.carry_weight = 0
         self.carry_items = 0
-        self.time.logon = game_now(g)
+        self.time.logon = g.now()
         self.last_tell = NO_LAST_TELL
 
     def init_new_player(self: Character) -> None:
         """A new player's starting state, as character creation leaves it."""
         g = self.world
         from dbat.db.objsave import Crash_crashsave
-        from dbat.db.players.index import get_ptable_by_name
         from dbat.systems.local_limits import set_title
 
         # create a player_special structure
@@ -306,7 +302,7 @@ class Lifecycle:
         self.long_descr = ""
         self.description = ""
 
-        self.time.created = game_now(g)
+        self.time.created = g.now()
         self.time.logon = self.time.created
         self.time.maxage = self.time.birth + max_age(self)
         self.time.played = 0
@@ -316,7 +312,7 @@ class Lifecycle:
 
         set_height_and_weight_by_race(self)
 
-        i = get_ptable_by_name(g, self.display_name())
+        i = g.player_index(self.display_name())
         if i != -1:
             g.top_idnum += 1
             self.idnum = g.top_idnum

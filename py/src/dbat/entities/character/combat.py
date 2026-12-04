@@ -20,7 +20,6 @@ lazy from dbat.consts import (
 lazy from dbat.entities import Character, MobTemplate, Object
 lazy from dbat.entities.character_utils import BREAKABLE_UNBREAKABLES, GRAV_NEEDS, GRAV_THRESHOLDS
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.room_utils import room_of
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.races import Race
 lazy from dbat.senseis import Sensei
@@ -85,7 +84,7 @@ class Combat:
         if vict is not None:
             if vict.current_power_level() <= 0 and vict.fighting:
                 return False
-            if has_flag(room_of(g, self.in_room), RoomFlag.PEACEFUL):
+            if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
                 self.send("This room just has such a peaceful, easy feeling...\r\n")
                 return False
             if vict is self:
@@ -180,7 +179,7 @@ class Combat:
                 return False
             return True
         if obj is not None:
-            if has_flag(room_of(g, self.in_room), RoomFlag.PEACEFUL):
+            if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
                 self.send("This room just has such a peaceful, easy feeling...\r\n")
                 return False
             if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(g, obj) not in BREAKABLE_UNBREAKABLES:
@@ -345,10 +344,9 @@ class Combat:
 
     def purge_homing(self: Character) -> None:
         g = self.world
-        from dbat.entities.iterate import room_contents
         from dbat.entities.objects import obj_get_vnum
 
-        for obj in room_contents(g, self.in_room):
+        for obj in g.room_contents(self.in_room):
             if obj_get_vnum(g, obj) in (obj_vnum(80), obj_vnum(81)):
                 if obj.target is self or obj.user is self:
                     act(
@@ -364,11 +362,10 @@ class Combat:
 
     def dispel_ash(self: Character) -> None:
         g = self.world
-        from dbat.entities.iterate import room_contents
         from dbat.entities.objects import obj_get_vnum
 
         ash = None
-        for obj in room_contents(g, self.in_room):
+        for obj in g.room_contents(self.in_room):
             if obj_get_vnum(g, obj) == obj_vnum(1306):
                 ash = obj
 

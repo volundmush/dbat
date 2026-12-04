@@ -29,9 +29,6 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Guild, Zone
-from dbat.entities.character_utils import (
-    mob_proto_of,
-)
 from dbat.entities.flags import has_flag
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
@@ -55,7 +52,6 @@ lazy from dbat.commands.communication import CmdSay, CmdTell
 
 __all__ = [
     "assign_the_guilds",
-    "count_guilds",
     "do_teach",
     "guild_command",
     "handle_ingest_learn",
@@ -73,7 +69,7 @@ def assign_the_guilds(g: GameWorld) -> None:
     for gd in g.guilds.all():
         if gd.gm is None:
             continue
-        index = mob_proto_of(g, gd.gm)
+        index = g.mob_proto(gd.gm)
         assert index is not None  # the loader drops a guildmaster with no prototype
         if index.func is not None and index.func is not guild:
             gd.func = index.func
@@ -812,7 +808,7 @@ def _list_all_guilds(ch: Character) -> None:
     g = ch.world
     buf = "Virtual   G.Master\tCharge   Members\r\n----------------------------------------------------------------------\r\n"
     for gm_nr in g.guilds.all():
-        buf1 = "<NONE>" if gm_nr.gm is None else str_format("{:>6d}", raw_or_none(nn(mob_proto_of(g, gm_nr.gm)).vnum))
+        buf1 = "<NONE>" if gm_nr.gm is None else str_format("{:>6d}", raw_or_none(nn(g.mob_proto(gm_nr.gm)).vnum))
         buf += str_format(
             "{:>6d}\t{}\t\t{:>5.2f}\t{}\r\n",
             raw_or_none(gm_nr.vnum),
@@ -825,7 +821,7 @@ def _list_all_guilds(ch: Character) -> None:
 
 def _list_detailed_guild(ch: Character, gm_nr: Guild) -> None:
     g = ch.world
-    master = mob_proto_of(g, gm_nr.gm)
+    master = g.mob_proto(gm_nr.gm)
     buf1 = (
         str_format("{:>6d}   ", raw_or_none(master.vnum)) if master is not None else "<NONE>"
     )  # a guild with no master, which this once dereferenced
@@ -868,13 +864,9 @@ def list_guilds(ch: Character, rnum: Zone | None, asked: vnum_range) -> None:
             ch.send("@g{:>4d}@n) [@c{:<5d}@n]", counter, raw_or_none(i.vnum))
             ch.send(
                 " @c[@y{:d}@c]@y {}@n",
-                -1 if i.gm is None else raw_or_none(nn(mob_proto_of(g, i.gm)).vnum),
-                "" if i.gm is None else nn(mob_proto_of(g, i.gm)).short_descr,
+                -1 if i.gm is None else raw_or_none(nn(g.mob_proto(i.gm)).vnum),
+                "" if i.gm is None else nn(g.mob_proto(i.gm)).short_descr,
             )
             ch.send("\r\n")
     if counter == 0:
         ch.send("None found.\r\n")
-
-
-def count_guilds(g: GameWorld, range_: vnum_range) -> int:
-    return sum(1 for guild in g.guilds.all() if range_.holds(guild.vnum))

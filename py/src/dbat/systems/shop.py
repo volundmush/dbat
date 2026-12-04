@@ -6,7 +6,6 @@
 from __future__ import annotations
 
 from dbat.commands.base import Match
-from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     MAX_OUTSIDE_BANK,
     MIN_OUTSIDE_BANK,
@@ -39,14 +38,9 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
-from dbat.entities.character_utils import (
-    mob_proto_of,
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import obj_list
-from dbat.entities.objects import obj_get_vnum, obj_proto_of, read_object
-from dbat.entities.room_utils import room_get_name, room_of
+from dbat.entities.objects import obj_get_vnum
+from dbat.entities.room_utils import room_get_name
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_target
 from dbat.races import Race
@@ -72,7 +66,7 @@ from dbat.util.stringutils import (
     str_eq_nocase,
     until_nul,
 )
-from dbat.vnum import raw_or_none, vnum_range
+from dbat.vnum import raw_or_none
 lazy from dbat.commands.communication import CmdSay, CmdTell
 lazy from dbat.commands.other.items import CmdAppraise
 lazy from dbat.commands.socials import Social
@@ -80,7 +74,6 @@ lazy from dbat.commands.wizard.comm import CmdEmote
 
 __all__ = [
     "assign_the_shopkeepers",
-    "count_shops",
     "npc_message",
     "ok_shop_room",
     "shop_command",
@@ -332,7 +325,7 @@ def shop_producing(item: Object, shop: Shop) -> bool:
     g = item.world
     if item.item_number is None:
         return False
-    return any(_same_obj(item, obj_proto_of(g, product)) for product in shop.producing)
+    return any(_same_obj(item, g.obj_proto(product)) for product in shop.producing)
 
 
 def _transaction_amt(arg: str) -> tuple[int, str]:
@@ -364,7 +357,7 @@ def _get_slide_obj_vis(ch: Character, name: str, list_: id_list) -> Object | Non
     if not number:
         return None
     j = 1
-    for i in obj_list(g, list_):
+    for i in g.objects_in(list_):
         if j > number:
             break
         if isname(t.name, i.name) and ch.can_see_object(i) and not _same_obj(last_match, i):
@@ -384,7 +377,7 @@ def _get_hash_obj_vis(ch: Character, name: str, list_: id_list) -> Object | None
     else:
         return None
     last_obj: Object | None = None
-    for loop in obj_list(g, list_):
+    for loop in g.objects_in(list_):
         if ch.can_see_object(loop) and loop.cost > 0 and not _same_obj(last_obj, loop):
             qindex -= 1
             if qindex == 0:
@@ -592,7 +585,7 @@ def _shopping_buy(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
         bought += 1
         # Test if producing shop !
         if shop_producing(obj, shop):
-            obj = nn(read_object(g, nn(obj.item_number)))  # a product has a prototype
+            obj = nn(g.read_object(nn(obj.item_number)))  # a product has a prototype
             obj.add_unique_id()
         else:
             obj.leave()
@@ -607,8 +600,8 @@ def _shopping_buy(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
             ch.gold = ch.gold - charged
         else:
             text = str_format("IMM PURCHASE: {} has purchased {} for free.", ch.display_name(), obj.short_description)
-            send_to_imm(g, text)
-            log_imm_action(g, text)
+            g.send_to_imm(text)
+            g.log_imm_action(text)
 
         last_obj = obj
         obj = _get_purchase_obj(ch, arg, keeper, shop, False)
@@ -673,7 +666,7 @@ def _slide_obj(obj: Object, keeper: Character, shop: Shop) -> Object | ObjectPro
     if shop_producing(obj, shop):
         produced = nn(obj.item_number)  # a product has a prototype
         obj.extract()
-        return obj_proto_of(g, produced)
+        return g.obj_proto(produced)
     shop.lastsort += 1
     # it goes just after the first copy of it, to keep them together, or first if there is none
     copy = next((o for o in keeper.inventory if _same_obj(obj, o)), None)
@@ -890,7 +883,7 @@ def assign_the_shopkeepers(g: GameWorld) -> None:
     for shop in g.shops.all():
         if shop.keeper is None:
             continue
-        index = mob_proto_of(g, shop.keeper)
+        index = g.mob_proto(shop.keeper)
         assert index is not None  # the loader drops a keeper with no prototype
         # Having the shop's func be shop_keeper would cause infinite recursion.
         if index.func is not None and index.func is not shop_keeper:
@@ -914,11 +907,7 @@ def _list_all_shops(ch: Character) -> None:
     g = ch.world
     buf = " ##   Virtual   Where    Keeper    Buy   Sell   Customers\r\n---------------------------------------------------------\r\n"
     for number, shop in enumerate(g.shops.all(), 1):
-        buf1 = (
-            "<NONE>"
-            if shop.keeper is None
-            else str_format("{:>6d}", raw_or_none(nn(mob_proto_of(g, shop.keeper)).vnum))
-        )
+        buf1 = "<NONE>" if shop.keeper is None else str_format("{:>6d}", raw_or_none(nn(g.mob_proto(shop.keeper)).vnum))
         buf += str_format(
             "{:>3d}   {:>6d}   {:>6d}    {}   {:>3.2f}   {:>3.2f}    {}\r\n",
             number,
@@ -961,7 +950,7 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
     ch.send("Rooms:      ")
     rooms = [
         str_format("{} (#{:d})", room_get_name(g, temp), raw_or_none(temp))
-        if room_of(g, temp) is not None
+        if g.room(temp) is not None
         else str_format("<UNKNOWN> (#{:d})", raw_or_none(temp))
         for temp in shop.in_room
     ]
@@ -974,8 +963,8 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
     if shop.keeper is not None:
         ch.send(
             "{} (#{:d}), Special Function: {}\r\n",
-            nn(mob_proto_of(g, shop.keeper)).display_name(),
-            raw_or_none(nn(mob_proto_of(g, shop.keeper)).vnum),
+            nn(g.mob_proto(shop.keeper)).display_name(),
+            raw_or_none(nn(g.mob_proto(shop.keeper)).vnum),
             "YES" if shop.func is not None else "NO",
         )
         k = next((i for i in g.each_character() if i.nr == shop.keeper), None)  # get_char_num()
@@ -994,7 +983,7 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
 
     ch.send("Produces:   ")
     products = [
-        str_format("{} (#{:d})", nn(obj_proto_of(g, p)).short_description, raw_or_none(nn(obj_proto_of(g, p)).vnum))
+        str_format("{} (#{:d})", nn(g.obj_proto(p)).short_description, raw_or_none(nn(g.obj_proto(p)).vnum))
         for p in shop.producing
     ]
     if not _wrapped(ch, products, 12):
@@ -1041,7 +1030,3 @@ def show_shops(ch: Character, arg: str) -> None:
         ch.send("Illegal shop number.\r\n")
         return
     _list_detailed_shop(ch, shop)
-
-
-def count_shops(g: GameWorld, range_: vnum_range) -> int:
-    return sum(1 for shop in g.shops.all() if range_.holds(shop.vnum))

@@ -21,7 +21,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
 from dbat.skills import Skill
 from dbat.structs import GameWorld, descriptor_data
@@ -38,38 +37,8 @@ __all__ = [
     "act_triple",
     "act_triple_vict_last",
     "arena_watch",
-    "send_to_all",
-    "send_to_planet",
-    "send_to_range",
-    "send_to_room",
     "sendok",
 ]
-
-
-def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
-    """text to everyone in room with a descriptor, and to the players watching it (the arena) or listening in."""
-    if room is None:
-        return
-    r = room_of(g, room)
-    if r is not None:
-        for id_ in r.people.ids():
-            i = g.characters.find(id_)
-            if i is not None and i.desc is not None:
-                write_to_output(i.desc, text)
-    for _, d in g.descriptors.visit():
-        if d.connected != ConnectionState.PLAYING or d.character is None:
-            continue
-        ch = d.character
-        if (
-            ch.player_specials is not None
-            and PrefFlag.ARENAWATCH in ch.player_specials.pref
-            and arena_watch(ch) == room
-        ):
-            write_to_output(d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
-        if ch.listenroom is not None and ch.listenroom.value > 0:
-            roll = rand_number(g, 1, 101)
-            if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
-                write_to_output(d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
 
 
 def arena_watch(ch: Character) -> room_vnum | None:
@@ -90,21 +59,6 @@ def arena_watch(ch: Character) -> room_vnum | None:
         ch.arenawatch = -1
         return None
     return room
-
-
-def send_to_range(g: GameWorld, start: room_vnum, finish: room_vnum, text: str) -> None:
-    """text to everyone with a descriptor in the rooms from start to finish (Thx to Jamie Nelson of 4D)."""
-    from dbat.entities.iterate import room_people
-    from dbat.util.log import mud_log
-
-    if start > finish:
-        mud_log("send_to_range passed start room value greater then finish.")
-        return
-    for j in g.rooms.vnums():
-        if start <= j <= finish:
-            for i in room_people(g, j):
-                if i.desc is not None:
-                    write_to_output(i.desc, text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,7 +226,6 @@ def act(
     message the last act() made (quirk: even when it sent nothing this time), or None if there has been none. The world
     is ch's, obj's or vict_obj's: with none of them there is nobody to tell."""
     from dbat.entities.entity import Entity
-    from dbat.entities.iterate import room_people
 
     holder = ch if ch is not None else obj if obj is not None else vict_obj if isinstance(vict_obj, Entity) else None
     if holder is None:
@@ -325,7 +278,7 @@ def act(
                 and c is not None
                 and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
                 and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
-                and not has_flag(room_of(g, c.in_room), RoomFlag.SOUNDPROOF)
+                and not has_flag(g.room(c.in_room), RoomFlag.SOUNDPROOF)
             ):
                 from dbat.commands.informative.help import add_history
 
@@ -361,7 +314,7 @@ def act(
                     ):
                         _perform_act(eavesdrop, ch, obj, vict_obj, dc)
 
-    for to in room_people(g, room):
+    for to in g.room_people(room):
         if not sendok(to, to_sleeping) or to is ch:
             continue
         if hide_invisible and ch is not None and not to.can_see(ch):
@@ -372,15 +325,6 @@ def act(
             continue
         _perform_act(str_, ch, obj, vict_obj, to)
     return _last_act_message(g)
-
-
-def send_to_all(g: GameWorld, text: str) -> None:
-    """text to everyone playing."""
-
-    for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
-            continue
-        write_to_output(i, text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -407,23 +351,6 @@ def act_triple_vict_last(m: act_msgs, ch: Character | None, obj: Object | None, 
     act(m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
 
 
-def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> None:
-    """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
-    from dbat.net.output import write_to_output
-    from dbat.util.rng import axion_dice
-
-    if not text:
-        return
-    for i in g.each_connection():
-        tch = i.character
-        if i.connected != ConnectionState.PLAYING or tch is None:
-            continue
-        if not tch.is_awake() or not has_flag(room_of(g, tch.in_room), planet):
-            continue
-        if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(g, -5)):
-            write_to_output(i, text)
-
-
 def show_help(t: descriptor_data, entry: str) -> None:
     """Shows the first help entry with a keyword that starts with entry."""
     g = t.world
@@ -439,29 +366,3 @@ def show_help(t: descriptor_data, entry: str) -> None:
     if lo == len(table) or compare_nocase_n(table[lo].keywords, entry, n):
         return
     write_to_output(t, str_format("\r\n{}\r\n", table[lo].entry))
-
-
-def send_to_outdoor(g: GameWorld, text: str) -> None:
-    """text to everyone playing who's awake and outdoors."""
-
-    if not text:
-        return
-    for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING or i.character is None:
-            continue
-        if not i.character.is_awake() or not i.character.is_outside():
-            continue
-        write_to_output(i, text)
-
-
-def send_to_moon(g: GameWorld, text: str) -> None:
-    """text to everyone playing who's awake and can see a moon."""
-
-    if not text:
-        return
-    for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING or i.character is None:
-            continue
-        if not i.character.is_awake() or not i.character.has_moon():
-            continue
-        write_to_output(i, text)

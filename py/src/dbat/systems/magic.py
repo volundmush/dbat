@@ -22,8 +22,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_people
-from dbat.entities.objects import read_object
 from dbat.net.messages import act, act_target
 from dbat.skills import Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum
@@ -320,7 +318,7 @@ def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) 
 def mag_masses(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
     """Mass spells affect every creature in the room except the caster. No spells of this class currently
     implemented."""
-    for tch in room_people(g, nn(ch).in_room):
+    for tch in g.room_people(nn(ch).in_room):
         if tch is ch:
             continue
 
@@ -339,7 +337,7 @@ def mag_areas(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -
     if to_room:
         act(to_room, False, ch, None, None, act_target(act_to.room))
 
-    for tch in room_people(g, ch.in_room):
+    for tch in g.room_people(ch.in_room):
         # The skips: 1: the caster, 2: immortals, 3: if no pk on this mud, skips over all players, 4: pets (charmed
         # NPCs)
         if tch is ch:
@@ -464,7 +462,7 @@ def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spel
         ch.send("Spell unimplemented, it would seem.\r\n")
         return
 
-    tobj = read_object(g, z)
+    tobj = g.read_object(z)
     if tobj is None:
         ch.send("I seem to have goofed.\r\n")
         mud_log(str_format("SYSERR: spell_creations, spell {:d}, obj {:d}: obj not found", spellnum.id, z))

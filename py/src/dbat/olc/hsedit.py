@@ -20,12 +20,10 @@ from dbat.consts import (
     RoomFlag,
 )
 from dbat.db.etc.hcontrol import House_save_control
-from dbat.db.house import House_delete_file, find_house
-from dbat.db.players.index import get_id_by_name, get_name_by_id, player_name_or
+from dbat.db.house import House_delete_file
 from dbat.entities import Zone
 from dbat.entities.flags import set_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.room_utils import room_get_dir_option, room_get_name, room_of
+from dbat.entities.room_utils import room_get_dir_option, room_get_name
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
@@ -59,7 +57,7 @@ def _list_guests(g: GameWorld, house: house_control_rec) -> str:
     names = ""
     printed = 0
     for guest in house.guests:
-        name = get_name_by_id(g, guest)
+        name = g.player_name(guest)
         if name is None:  # Avoid <UNDEF>. -gg 6/21/98
             continue
         printed += 1
@@ -91,7 +89,7 @@ class house_editor(olc_session):
         clear_screen(d)
         nn(d.character).send(str_format(
             "@D-- @RJamdog's House OLC Editor @D--\r\n@D--@g House number : @D[@c{:d}@D]     @gHouse zone: @D[@c{:d}@D]\r\n@g1@D)@g Owner       : @c{:d} -- {}\r\n@g2@D)@g Atrium      : @c{:d}\r\n@g3@D)@g Direction   : @c{}\r\n@g4@D)@g House Type  : @c{}\r\n@g5@D)@g Built on    : @c{}\r\n@g6@D)@g Payment     : @c{}\r\n@g7@D)@g Guests      : @c{}\r\n@g8@D)@g Flags       : @c{}\r\n@gX@D)@g Delete this house\r\n@gQ@D)@g Quit\r\n@gEnter choice : @n",
-            self.number, nn(self.zone).number, house.owner, player_name_or(g, house.owner, "(NOBODY)"), raw_or_none(house.atrium),
+            self.number, nn(self.zone).number, house.owner, g.player_name_or(house.owner, "(NOBODY)"), raw_or_none(house.atrium),
             Direction.label_of(house.exit_num) if 0 <= house.exit_num <= 11 else "NONE", _HOUSE_TYPES[house.mode.id],
             _menu_date(house.built_on, "Unknown"), _menu_date(house.last_payment, "None"), _list_guests(g, house),
             (house.bitvector.mask_label_list() or "None ")))  # fmt: skip
@@ -101,7 +99,7 @@ class house_editor(olc_session):
         g = d.world
         nn(d.character).send(str_format(
             "@g1@D)@g Owner Name : @c{}@n\r\n@g2@D)@g Owner ID   : @c{:d}\r\n@gQ@D)@g Back to main menu\r\n@gEnter choice : @n",
-            player_name_or(g, self.house.owner, ""), self.house.owner))  # fmt: skip  # no owner: "(null)", once
+            g.player_name_or(self.house.owner, ""), self.house.owner))  # fmt: skip  # no owner: "(null)", once
         self.asking = _OWNER_MENU
 
     def dir_menu(self, d: descriptor_data) -> None:
@@ -116,7 +114,7 @@ class house_editor(olc_session):
             "(LOG) hsedit_dir_menu: house vnum = {:d}",
             raw_or_none(house.vnum),
         )
-        if house.vnum is None or house.vnum < room_vnum(0) or room_of(g, house.vnum) is None:
+        if house.vnum is None or house.vnum < room_vnum(0) or g.room(house.vnum) is None:
             ch.send(
                 "WARNING: You cannot set an atium direction before selecting a valid room vnum\r\n(Press Enter)\r\n"
             )
@@ -151,7 +149,7 @@ class house_editor(olc_session):
         text = ""
         for i in range(MAX_GUESTS):
             guest = self.house.guests[i] if i < len(self.house.guests) else 0
-            text += str_format("{}@g{:d}@D)@c {} @D(@gID: @c{:d}@D)@n\r\n", " " if i < 9 else "", i + 1, player_name_or(g, guest, "@D(@yNOT SET@D)@n"),
+            text += str_format("{}@g{:d}@D)@c {} @D(@gID: @c{:d}@D)@n\r\n", " " if i < 9 else "", i + 1, g.player_name_or(guest, "@D(@yNOT SET@D)@n"),
                                0 if guest < 1 else guest)  # fmt: skip
         text += "\r\n@gA@D)@g Add a guest\r\n@gD@D)@g Delete a guest\r\n@gC@D)@g Clear guest list\r\n@gQ@D)@g Back to main menu\r\n@gEnter selection @D(@gA@D/@gD@D/@gC@D/@gQ@D)@n: "
         nn(d.character).send(text)
@@ -174,7 +172,7 @@ class house_editor(olc_session):
         """Puts the house into the house control list, and flags its rooms"""
         g = d.world
         house = self.house
-        existing = find_house(g, self.number)
+        existing = g.house(self.number)
         if existing is not None:
             assign(existing, house)
         else:
@@ -190,14 +188,14 @@ class house_editor(olc_session):
                     True,
                     "HSEDIT: Max houses limit reached - Unable to save OLC data",
                 )
-        if room_of(g, house.vnum) is not None:
-            set_flag(room_of(g, house.vnum), RoomFlag.HOUSE, True)
-        if room_of(g, house.atrium) is not None:
-            set_flag(room_of(g, house.atrium), RoomFlag.ATRIUM, True)
+        if g.room(house.vnum) is not None:
+            set_flag(g.room(house.vnum), RoomFlag.HOUSE, True)
+        if g.room(house.atrium) is not None:
+            set_flag(g.room(house.atrium), RoomFlag.ATRIUM, True)
 
     def delete_house(self, d: descriptor_data) -> None:
         g = d.world
-        found = find_house(g, self.house.vnum)
+        found = g.house(self.house.vnum)
         if found is None:
             mudlog(
                 g,
@@ -209,12 +207,12 @@ class house_editor(olc_session):
             leave_olc(d)
             return
         room = found.vnum
-        if room_of(g, room) is None:
+        if g.room(room) is None:
             mud_log("SYSERR: House {:d} had invalid vnum {:d}!", raw_or_none(self.house.vnum), raw_or_none(room))
         else:
             # quirk: clears room_flag.bfs_mark, meant room_flag.house and room_flag.house_crash: their numbers or-ed as
             # bits, 11 | 12 is 15
-            set_flag(room_of(g, room), RoomFlag.BFS_MARK, False)
+            set_flag(g.room(room), RoomFlag.BFS_MARK, False)
         House_delete_file(found.vnum)
         g.houses.remove(found)
         nn(d.character).send("House deleted.\r\n")
@@ -253,7 +251,7 @@ class house_editor(olc_session):
                 self.guest_menu(d)
             return True
         if a in (_GUEST_ADD, _GUEST_DELETE):
-            guest_id = get_id_by_name(g, line)
+            guest_id = g.player_id(line)
             listed = guest_id in house.guests
             if guest_id < 0:
                 ch.send("No such player.\r\n")
@@ -328,7 +326,7 @@ class house_editor(olc_session):
             elif answer == "1":
                 self.owner_menu(d)
             elif answer in ("2", "3"):
-                if not house.vnum or room_of(g, house.vnum) is None:
+                if not house.vnum or g.room(house.vnum) is None:
                     ch.send("ERROR: Invalid house VNUM\r\n(Press Enter)\r\n")
                     mudlog(
                         g,
@@ -372,8 +370,8 @@ class house_editor(olc_session):
                 self.menu(d)
             return
         if a in (_OWNER_NAME, _OWNER_ID):
-            owner = get_id_by_name(g, line) if a == _OWNER_NAME else number_given
-            if (owner < 0) if a == _OWNER_NAME else get_name_by_id(g, owner) is None:
+            owner = g.player_id(line) if a == _OWNER_NAME else number_given
+            if (owner < 0) if a == _OWNER_NAME else g.player_name(owner) is None:
                 ch.send("There is no such player.\r\n")
                 self.owner_menu(d)
                 return
@@ -382,7 +380,7 @@ class house_editor(olc_session):
             if number_given == 0:
                 self.menu(d)
                 return
-            if room_of(g, room_vnum(number_given)) is None:
+            if g.room(room_vnum(number_given)) is None:
                 ch.send("Room VNUM does not exist.\r\nEnter a valid room VNUM for this atrium (0 to exit) : ")
                 return
             exit_to: Direction | None = None  # the last direction leading there
@@ -419,9 +417,9 @@ class house_editor(olc_session):
         elif a in (_BUILD_DATE, _PAYMENT):  # quirk: any answer but 'n' counts as a change, though only 'y' makes one
             if answer in ("y", "Y"):
                 if a == _BUILD_DATE:
-                    house.built_on = game_now(g)
+                    house.built_on = g.now()
                 else:
-                    house.last_payment = game_now(g)
+                    house.last_payment = g.now()
             elif answer in ("n", "N"):
                 ch.send("Build Date not changed\r\n" if a == _BUILD_DATE else "Last Payment Date not changed\r\n")
                 self.menu(d)
@@ -463,7 +461,7 @@ def start_house_editor(d: descriptor_data, editor: house_editor, number: int) ->
     g = d.world
     ch = nn(d.character)
     editor.number = room_vnum(number)
-    existing = find_house(g, editor.number)
+    existing = g.house(editor.number)
     if existing is not None:
         editor.house = copy.deepcopy(existing)
     elif len(g.houses) >= MAX_HOUSES:
@@ -472,7 +470,7 @@ def start_house_editor(d: descriptor_data, editor: house_editor, number: int) ->
         mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
         return
     else:
-        editor.house = house_control_rec(vnum=editor.number, exit_num=-1, built_on=game_now(g), mode=HouseMode.PRIVATE)
+        editor.house = house_control_rec(vnum=editor.number, exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
     editor.menu(d)
     begin_editing(d, ConnectionState.HSEDIT)
     mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True, "OLC: (hsedit) {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,

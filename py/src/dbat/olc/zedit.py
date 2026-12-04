@@ -21,14 +21,9 @@ from dbat.consts import (
 )
 from dbat.db.world.zones import save_zone
 from dbat.entities import Character, Zone
-from dbat.entities.character_utils import mob_proto_of
 from dbat.entities.flags import toggle_flag
-from dbat.entities.objects import obj_proto_of
-from dbat.entities.room_utils import room_of
 from dbat.net.output import write_to_output
-from dbat.olc.gengld import find_guild
 from dbat.olc.genolc import add_to_save_list, olc_list_columns
-from dbat.olc.genshp import find_shop
 from dbat.olc.genzon import (
     add_cmd_to_list,
     count_commands,
@@ -114,12 +109,12 @@ def _ask_wear(d: descriptor_data) -> None:
 
 
 def _obj_exists(g: GameWorld, n: int) -> str:
-    return "" if obj_proto_of(g, obj_vnum(n)) is not None else "That object does not exist, try again : "
+    return "" if g.obj_proto(obj_vnum(n)) is not None else "That object does not exist, try again : "
 
 
 _MOB_VNUM = _arg_kind(
     _say("Input mob's vnum : "),
-    lambda g, n: "" if mob_proto_of(g, mob_vnum(n)) is not None else "That mobile does not exist, try again : ",
+    lambda g, n: "" if g.mob_proto(mob_vnum(n)) is not None else "That mobile does not exist, try again : ",
 )
 _OBJ_VNUM = _arg_kind(_say("Input object vnum : "), _obj_exists)
 _TRIGGER_TYPE = _arg_kind(
@@ -208,14 +203,14 @@ def _describe(d: descriptor_data, c: reset_com) -> None:
     k = _letter(c)
 
     def obj_name(n: int) -> str:
-        return nn(obj_proto_of(g, obj_vnum(n))).short_description
+        return nn(g.obj_proto(obj_vnum(n))).short_description
 
     def obj_num(n: int) -> obj_vnum:
-        return nn(obj_proto_of(g, obj_vnum(n))).vnum
+        return nn(g.obj_proto(obj_vnum(n))).vnum
 
     if k == "M":
-        text = str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, nn(mob_proto_of(g, mob_vnum(c.arg1))).short_descr,
-                          nn(mob_proto_of(g, mob_vnum(c.arg1))).vnum, c.arg2, c.arg4, c.arg5)  # fmt: skip
+        text = str_format("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR {:d}, Chance {:d}", then, nn(g.mob_proto(mob_vnum(c.arg1))).short_descr,
+                          nn(g.mob_proto(mob_vnum(c.arg1))).vnum, c.arg2, c.arg4, c.arg5)  # fmt: skip
     elif k == "G":
         text = str_format(
             "{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance {:d}",
@@ -444,7 +439,7 @@ class zone_editor(olc_session):
         onto whatever was loaded before it in the zone. C.Raehl 4/27/99"""
         g = d.world
         zone, edit = nn(self.zone), self.edit
-        if room_of(g, self.room) is None:
+        if g.room(self.room) is None:
             mud_log("SYSERR: zedit_save_internally: OLC_NUM(d) room {:d} not found.", self.room)
             return
         remove_room_zone_commands(zone, self.room)
@@ -489,12 +484,12 @@ class zone_editor(olc_session):
         for vnum in range(zone.bot, zone.top + 1):
             if bot <= vnum <= top:
                 continue
-            what = ("room" if room_of(g, room_vnum(vnum)) is not None
-                    else "mob" if mob_proto_of(g, mob_vnum(vnum)) is not None
-                    else "object" if obj_proto_of(g, obj_vnum(vnum)) is not None
+            what = ("room" if g.room(room_vnum(vnum)) is not None
+                    else "mob" if g.mob_proto(mob_vnum(vnum)) is not None
+                    else "object" if g.obj_proto(obj_vnum(vnum)) is not None
                     else "trigger" if g.trigger_prototypes.find(trig_vnum(vnum)) is not None
-                    else "shop" if find_shop(g, shop_vnum(vnum)) is not None
-                    else "guild" if find_guild(g, guild_vnum(vnum)) is not None
+                    else "shop" if g.shop(shop_vnum(vnum)) is not None
+                    else "guild" if g.guild(guild_vnum(vnum)) is not None
                     else "")  # fmt: skip
             if what:
                 write_to_output(
@@ -735,7 +730,7 @@ def start_zone_editor(d: descriptor_data, editor: zone_editor, number: int) -> N
     g = d.world
     ch = nn(d.character)
     editor.room = room_vnum(number)
-    if room_of(g, room_vnum(number)) is None:
+    if g.room(room_vnum(number)) is None:
         write_to_output(d, "That room does not exist.\r\n")
         d.olc = None
         return

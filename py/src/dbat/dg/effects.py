@@ -24,14 +24,13 @@ __all__ = ["affect", "cast", "change_door", "damage", "dg_room_of_obj"]
 def dg_room_of_obj(obj: Object) -> Room | None:
     """The room obj is in, or that its carrier, wearer or container is in."""
     g = obj.world
-    from dbat.entities.room_utils import room_of
 
     if obj.in_room is not None:
-        return room_of(g, obj.in_room)
+        return g.room(obj.in_room)
     if obj.carried_by is not None:
-        return room_of(g, obj.carried_by.in_room)
+        return g.room(obj.carried_by.in_room)
     if obj.worn_by is not None:
-        return room_of(g, obj.worn_by.in_room)
+        return g.room(obj.worn_by.in_room)
     if obj.in_obj is not None:
         return dg_room_of_obj(obj.in_obj)
     return None
@@ -60,8 +59,6 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         SpellTarget,
     )
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.uids import find_character_anywhere, find_object_anywhere
-    from dbat.entities.characters import read_mobile
     from dbat.systems.spell_parser import call_magic
     from dbat.util.args import take_arg
 
@@ -101,7 +98,7 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         target = True
     elif victim:
         if not target and (SpellTarget.CHAR_ROOM in sinfo.targets or SpellTarget.CHAR_WORLD in sinfo.targets):
-            tch = find_character_anywhere(g, victim)
+            tch = g.find_character(victim)
             if tch is not None:
                 target = True
         if not target and (
@@ -110,7 +107,7 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
             or SpellTarget.OBJ_ROOM in sinfo.targets
             or SpellTarget.OBJ_WORLD in sinfo.targets
         ):
-            tobj = find_object_anywhere(g, victim)
+            tobj = g.find_object(victim)
             if tobj is not None:
                 target = True
         if not target:
@@ -125,7 +122,7 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
 
     arg = victim if victim is not None else ""
     if caster is None:
-        caster = read_mobile(g, DG_CASTER_PROXY)
+        caster = g.read_mobile(DG_CASTER_PROXY)
         if caster is None:
             script_log(g, "dg_cast: Cannot load the caster mob!")
             return
@@ -146,7 +143,6 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.uids import find_character_anywhere
     from dbat.structs import affected_type
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int, str_eq_nocase
@@ -181,7 +177,7 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
         return
 
     # locate the target
-    ch = find_character_anywhere(g, charname)
+    ch = g.find_character(charname)
     if ch is None:
         script_log(g, "Trigger: {}, VNum {:d}. dg_affect: cannot locate target!", trig.name, trig.vnum())
         return
@@ -253,7 +249,6 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     g = rm.world
-    from dbat.entities.room_utils import room_of
     from dbat.io.reader import ascii_flags
     from dbat.structs import room_direction_data
     from dbat.util.cint import int16, uint32
@@ -282,7 +277,7 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
         newexit.keyword = value
     elif field == 5:  # room
         to_room = room_vnum(parse_int(value))
-        if room_of(g, to_room) is not None:
+        if g.room(to_room) is not None:
             newexit.to_room = to_room
         else:
             return False

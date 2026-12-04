@@ -34,7 +34,7 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_sunken
-from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all, send_to_room
+from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -166,8 +166,7 @@ def ki_bonus(hit: Hit) -> None:
         hit.change(-0.1)
     if has_flag(ch, AffFlag.POTENT):
         hit.change(0.3)
-        send_to_room(
-            hit.world,
+        hit.world.send_to_room(
             ch.in_room,
             "@wThere is a bright flash of @Yyellow@w light in the wake of the attack!@n\r\n",
         )
@@ -183,7 +182,7 @@ def infused(hit: Hit) -> None:
         return
     if ch.current_ki() >= cost:
         ch.lose_ki(cost, 0)
-        send_to_room(hit.world, ch.in_room, "@CA swirl of ki explodes from the attack!@n\r\n")
+        hit.world.send_to_room(ch.in_room, "@CA swirl of ki explodes from the attack!@n\r\n")
         return
     _tell_self(
         ch,
@@ -729,8 +728,7 @@ def immortal(hit: Hit) -> None:
         return
     hit.end()
     if vict.in_arena():
-        send_to_all(
-            g,
+        g.send_to_all(
             str_format("@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", ch.display_name(), vict.display_name()),
         )
         ch.leave()

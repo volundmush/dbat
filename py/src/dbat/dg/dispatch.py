@@ -29,7 +29,6 @@ from dbat.dg.interpreter import RunResult, run, trigger_ready
 from dbat.dg.triggers import Trigger, owner_ptr
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
 from dbat.structs import GameWorld, script_data, script_memory
 from dbat.util.args import skip_spaces
@@ -38,7 +37,6 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
-lazy from dbat.dg.uids import object_by_id as _object_by_id
 lazy from dbat.dg.uids import uid_text
 
 __all__ = [
@@ -64,7 +62,6 @@ __all__ = [
     "mob_random",
     "mob_receive",
     "mob_speech",
-    "object_by_id",
     "object_cast",
     "object_command",
     "object_consume",
@@ -199,11 +196,6 @@ def is_valid_target(ch: Character, gods: Gods) -> bool:
     if gods == Gods.refuse and ch.admlevel >= AdminLevel.BUILDER and not has_flag(ch, PrefFlag.TEST):
         return False  # LVL_GOD has the advance command. Can't allow them to be forced.
     return not has_flag(ch, PrefFlag.NOHASSLE) or has_flag(ch, PrefFlag.TEST)
-
-
-def object_by_id(g: GameWorld, id_: int) -> Object | None:
-    """The object of that id: dbat.dg.uids.object_by_id()."""
-    return _object_by_id(g, id_)
 
 
 def _set_direction(t: Trigger, dir_: Direction | None, coming_from: bool) -> None:
@@ -360,7 +352,7 @@ def mob_greet_remembered(actor: Character) -> None:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return
-    for id_ in _each(g, room_of(g, actor.in_room)):
+    for id_ in _each(g, g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not ch.memory or _inattentive(ch, actor):
             continue
@@ -393,7 +385,7 @@ def mob_greet(actor: Character, dir_: Direction | None) -> bool:
     if not is_valid_target(actor, Gods.allow):
         return True
     greet, greet_all = _bits(MobTrig.GREET), _bits(MobTrig.GREET_ALL)
-    for id_ in _each(g, room_of(g, actor.in_room)):
+    for id_ in _each(g, g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(ch, actor):
             continue
@@ -426,7 +418,7 @@ def mob_entry_remembered(ch: Character) -> None:
     g = ch.world
     if not ch.memory or has_flag(ch, AffFlag.CHARM):
         return
-    for id_ in _each(g, room_of(g, ch.in_room)):
+    for id_ in _each(g, g.room(ch.in_room)):
         actor = _person(g, id_)
         if actor is None:
             continue
@@ -474,7 +466,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.refuse):
         return False
-    for id_ in _each(g, room_of(g, actor.in_room)):
+    for id_ in _each(g, g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -494,7 +486,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
 
 def mob_speech(actor: Character, str_: str) -> None:
     g = actor.world
-    for id_ in _each(g, room_of(g, actor.in_room)):
+    for id_ in _each(g, g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -606,7 +598,7 @@ def mob_receive(ch: Character, actor: Character, obj: Object) -> bool:
     # by id, because plenty of scripts purge what they're given
     if actor.is_dead() or ch.is_dead():
         return False
-    found = object_by_id(g, id_)
+    found = g.object_by_id(id_)
     if found is None or found.carried_by is not actor:
         return False
     return r.value != 0
@@ -652,7 +644,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return True
-    for id_ in _each(g, room_of(g, actor.in_room)):
+    for id_ in _each(g, g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -669,7 +661,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
 
 def mob_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     g = actor.world
-    for id_ in _each(g, room_of(g, actor.in_room)):
+    for id_ in _each(g, g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -792,7 +784,7 @@ def object_command(actor: Character, cmd: str, argument: str) -> bool:
                 return True
     if _cmd_otrig_list(actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
         return True
-    room = room_of(g, actor.in_room)
+    room = g.room(actor.in_room)
     return room is not None and _cmd_otrig_list(room.contents, actor, cmd, argument, OcmdWhere.ROOM)
 
 
@@ -972,7 +964,7 @@ def _actor_room_with(g: GameWorld, actor: Character | None, type_: WldTrig) -> R
     """The room the actor is in, if it has triggers of type and there is an actor."""
     if actor is None:
         return None
-    room = room_of(g, actor.in_room)
+    room = g.room(actor.in_room)
     if room is None or not _has_type(room, _bits(type_)):
         return None
     return room

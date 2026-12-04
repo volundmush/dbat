@@ -17,7 +17,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
+from dbat.entities.room_utils import room_get_geffect, room_sect, room_set_geffect
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import id_list, room_vnum
@@ -136,7 +136,7 @@ def tech_handle_targeting(ch: Character, arg: str) -> tuple[bool, Character | No
         foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             return True, foe, None
-        obj = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        obj = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
         if obj is None:
             ch.send("Nothing around here by that name.\r\n")
             return False, None, None

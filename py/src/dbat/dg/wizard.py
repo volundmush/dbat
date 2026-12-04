@@ -21,9 +21,6 @@ lazy from dbat.dg.program import keyword_name
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
 lazy from dbat.dg.uids import (
     Uid,
-    find_by_uid,
-    find_character_anywhere,
-    find_object_anywhere,
 )
 
 __all__ = [
@@ -186,7 +183,6 @@ def do_detach(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.consts import FindFlag
     from dbat.olc.genolc import can_edit_zone
-    from dbat.olc.genzon import find_zone_by_thing
     from dbat.systems.search import (
         get_char_room_vis,
         get_char_vis,
@@ -270,14 +266,14 @@ def do_detach(ch: Character, argument: str) -> None:
             ch.send("Players don't have triggers.\r\n")
         elif victim.script is None:
             ch.send("That mob doesn't have any triggers.\r\n")
-        elif not can_edit_zone(ch, find_zone_by_thing(g, raw_or_none(victim.mob_vnum()))):
+        elif not can_edit_zone(ch, g.zone_holding(raw_or_none(victim.mob_vnum()))):
             ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(ch, victim, trigger, victim.short_descr)
     elif obj is not None:
         if obj.script is None:
             ch.send("That object doesn't have any triggers.\r\n")
-        elif not can_edit_zone(ch, find_zone_by_thing(g, raw_or_none(obj.item_number))):
+        elif not can_edit_zone(ch, g.zone_holding(raw_or_none(obj.item_number))):
             ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(ch, obj, trigger, obj.short_description or obj.name)
@@ -294,10 +290,10 @@ def type_names(attach_type: ScriptType, word: int) -> str:
 
 def name_of_uid(g: GameWorld, uid: str) -> str:
     """find the name of what the uid points to"""
-    ch = find_character_anywhere(g, uid)
+    ch = g.find_character(uid)
     if ch is not None:
         return str_format("{}", ch.name)
-    obj = find_object_anywhere(g, uid)
+    obj = g.find_object(uid)
     if obj is not None:
         return str_format("{}", obj.name)
     return str_format("uid = {}, (not found)", uid)
@@ -483,7 +479,7 @@ def do_vdelete(ch: Character, argument: str) -> None:
         ch.send("vdelete: illegal id specified.\r\n")
         return
 
-    thing = find_by_uid(g, uid)
+    thing = g.by_uid(uid)
     if thing is None:
         ch.send("vdelete: cannot resolve specified id.\r\n")
         return

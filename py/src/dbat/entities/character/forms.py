@@ -13,7 +13,6 @@ lazy from dbat.consts import AffFlag, PlayerFlag, RoomFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import MOON_TIMECHECK, room_planet_zenith
 lazy from dbat.entities.flags import has_flag
-lazy from dbat.entities.room_utils import room_of
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.races import Race
 lazy from dbat.util.rng import rand_number
@@ -53,10 +52,10 @@ class Forms:
         g = self.world
         r = self.in_room
         return (
-            has_flag(room_of(g, r), RoomFlag.VEGETA)
-            or has_flag(room_of(g, r), RoomFlag.EARTH)
-            or has_flag(room_of(g, r), RoomFlag.FRIGID)
-            or has_flag(room_of(g, r), RoomFlag.AETHER)
+            has_flag(g.room(r), RoomFlag.VEGETA)
+            or has_flag(g.room(r), RoomFlag.EARTH)
+            or has_flag(g.room(r), RoomFlag.FRIGID)
+            or has_flag(g.room(r), RoomFlag.AETHER)
         )
 
     def moon_ok(self: Character) -> bool:
@@ -544,8 +543,8 @@ class Forms:
             return False
         r = self.in_room
         return (
-            has_flag(room_of(g, r), RoomFlag.EARTH)
-            or has_flag(room_of(g, r), RoomFlag.AETHER)
-            or has_flag(room_of(g, r), RoomFlag.NAMEK)
+            has_flag(g.room(r), RoomFlag.EARTH)
+            or has_flag(g.room(r), RoomFlag.AETHER)
+            or has_flag(g.room(r), RoomFlag.NAMEK)
             or room_planet_zenith(g, r)
         )

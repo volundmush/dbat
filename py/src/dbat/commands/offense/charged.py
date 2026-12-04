@@ -8,7 +8,6 @@ from dbat.commands.base import Name
 from dbat.commands.offense.texts import charged as texts
 from dbat.consts import AffFlag, Position
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_people
 from dbat.skills import Skill
 from dbat.vnum import obj_vnum
 
@@ -40,7 +39,7 @@ class CmdGenkidama(ChargedBall):
     def gather(self) -> None:
         """Everyone in the group who is there gives some of their ki."""
         ch = self.ch
-        for friend in room_people(self.g, ch.in_room):
+        for friend in self.g.room_people(ch.in_room):
             if (
                 friend != ch
                 and has_flag(friend, AffFlag.GROUP)

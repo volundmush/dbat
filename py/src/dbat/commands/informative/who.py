@@ -33,7 +33,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_name, room_get_zone, room_of
+from dbat.entities.room_utils import room_get_name, room_get_zone
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, scan_range, text_reader
 from dbat.net.accounts import fingerUser
@@ -411,7 +411,7 @@ def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) ->
 
 
 def _flagged(flag: RoomFlag) -> Callable[[GameWorld, room_vnum | None], bool]:
-    return lambda g, room: has_flag(room_of(g, room), flag)
+    return lambda g, room: has_flag(g.room(room), flag)
 
 
 # The first planet a room is on; failing them all, it's unknown.

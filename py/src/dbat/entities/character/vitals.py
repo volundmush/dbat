@@ -22,7 +22,6 @@ lazy from dbat.entities.character_utils import (
     min1,
 )
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.iterate import room_people
 lazy from dbat.races import Race
 lazy from dbat.senseis import Sensei
 lazy from dbat.skills import Skill
@@ -390,7 +389,7 @@ class Vitals:
         g = self.world
         from dbat.net.messages import act, act_target
 
-        for tch in room_people(g, self.in_room):
+        for tch in g.room_people(self.in_room):
             if tch.race is not Race.DEMON:
                 continue
             if tch.current_life_force() >= tch.maximum_life_force():

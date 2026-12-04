@@ -7,7 +7,6 @@ from functools import cache
 from dbat.consts import AffFlag, MobFlag, Position, WearSlot, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_contents
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -366,7 +365,7 @@ def _throws(ch: Character, target: str) -> bool:
     if rand_number(ch.world, 1, 20) < 18:
         return False
     most = ch.maximum_carry_weight() + ch.carry_weight
-    thing = next((obj for obj in room_contents(ch.world, ch.in_room) if obj.weight <= most), None)
+    thing = next((obj for obj in ch.world.room_contents(ch.in_room) if obj.weight <= most), None)
     if thing is None:
         return False
     name = thing.name

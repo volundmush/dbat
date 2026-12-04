@@ -30,17 +30,16 @@ from dbat.db.players.accounts import readUserIndex
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_contents
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_to_room,
 )
-from dbat.entities.room_utils import room_of, room_sect
+from dbat.entities.room_utils import room_sect
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
-from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.search import search_target
@@ -317,7 +316,7 @@ class CmdShuffle(Command):
             obj_to_room(g, obj, room_vnum(48))
         # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
         while count > 0:
-            for card in room_contents(g, room_vnum(48)):
+            for card in g.room_contents(room_vnum(48)):
                 if not _is_card(card):
                     continue
                 if count > 1 and rand_number(g, 1, 4) != 3:
@@ -329,7 +328,7 @@ class CmdShuffle(Command):
                 box.inventory.add(card)
         ch.send("You shuffle the cards carefully.\r\n")
         act("$n shuffles their deck.", True, ch, None, None, act_target(act_to.room))
-        send_to_room(g, ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
+        g.send_to_room(ch.in_room, str_format("There were {:d} cards in the deck.\r\n", total))
 
 
 class CmdHand(Command):
@@ -405,7 +404,7 @@ class CmdPost(Command):
         if obj.type_flag != ItemType.NOTE:
             ch.send("You can only post notepaper.\r\n")
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN1) or has_flag(room_of(g, ch.in_room), RoomFlag.GARDEN2):
+        if has_flag(g.room(ch.in_room), RoomFlag.GARDEN1) or has_flag(g.room(ch.in_room), RoomFlag.GARDEN2):
             ch.send("You can not post on things in a garden.\r\n")
             return
 
@@ -465,7 +464,7 @@ class CmdPlay(Command):
         # the seat's own table, 4 vnums below it: the last one in the room
         table_vnum = obj_vnum(raw_or_none(obj_get_vnum(g, sits)) - 4)
         table: Object | None = None
-        for obj in room_contents(g, ch.in_room):
+        for obj in g.room_contents(ch.in_room):
             if obj_get_vnum(g, obj) == table_vnum:
                 table = obj
         if table is None:
@@ -483,7 +482,7 @@ def _nickname_ship(ch: Character, nick: str) -> None:
     ship = next(
         (
             o
-            for o in room_contents(g, ch.in_room)
+            for o in g.room_contents(ch.in_room)
             if opt_ge(obj_get_vnum(g, o), obj_vnum(45000)) and opt_le(obj_get_vnum(g, o), obj_vnum(45999))
         ),
         None,

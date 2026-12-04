@@ -18,7 +18,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_dir_option, room_of, room_sect, room_sunken
+from dbat.entities.room_utils import room_get_dir_option, room_sect, room_sunken
 from dbat.net.messages import act, act_msgs, act_target
 from dbat.races import Race
 from dbat.skills import Skill
@@ -46,7 +46,7 @@ def _terrain_bonus(ch: Character) -> float:
         bonus += 0.1
     else:
         bonus += 0.0
-    if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):
+    if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
         bonus += -0.5
     return bonus
 
@@ -60,7 +60,6 @@ def search_room(ch: Character) -> None:
     decimal in it is truncated, as C++ stores it.)"""
     g = ch.world
     from dbat import consts as c
-    from dbat.entities.iterate import room_contents, room_people
     from dbat.net.messages import act_triple
     from dbat.util.rng import rand_number
 
@@ -78,7 +77,7 @@ def search_room(ch: Character) -> None:
     act("@y$n@Y begins searching the room carefully.@n", True, ch, None, None, act_target(act_to.room))
     ch.wait = c.PULSE_1SEC
 
-    for vict in room_people(g, ch.in_room):
+    for vict in g.room_people(ch.in_room):
         if has_flag(vict, c.AffFlag.HIDE) and vict is not ch:
             if vict.suppression >= 1:
                 perc = int(perc * (vict.suppression * 0.01))
@@ -96,7 +95,7 @@ def search_room(ch: Character) -> None:
                 vict.reveal_hiding(4)
                 found += 1
 
-    for obj in room_contents(g, ch.in_room):
+    for obj in g.room_contents(ch.in_room):
         if c.ExtraFlag.BURIED in obj.extra_flags and perc * bonus > rand_number(g, 50, 200):
             act("@YYou uncover @y$p@Y, which had been burried here.@n", True, ch, obj, None, act_target(act_to.actor))
             act("@y$n@Y uncovers @y$p@Y, which had burried here.@n", True, ch, obj, None, act_target(act_to.room))
@@ -137,7 +136,7 @@ def _room_glyph(g: GameWorld, room: room_vnum | None) -> str:
     found = next(((glyph, lava) for s, glyph, lava in _SECTOR_GLYPHS if s == sect), None)
     if found is None:
         return "-"
-    r = room_of(g, room)
+    r = g.room(room)
     return found[1] if (r.geffect if r is not None else 0) >= 1 else found[0]
 
 
@@ -290,7 +289,7 @@ def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) 
     name = room_get_name(g, room) or "You don't think you saw what you just saw."
     ch.send("          {}{}{}: {} {}\n\r", CCCYN(ch, C_NRM), far, direction, name, CCNRM(ch, C_NRM))
     ch.send("@W          -----------------          @n\r\n")
-    r = room_of(g, room)
+    r = g.room(room)
     list_obj_to_char(r.contents if r is not None else id_list(), ch, ObjectDisplay.LONG, False)
     list_char_to_char(r.people if r is not None else id_list(), ch)
     geffect = r.geffect if r is not None else 0

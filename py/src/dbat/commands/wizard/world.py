@@ -7,7 +7,6 @@ from __future__ import annotations
 from dbat.combat.fighting import stop_fighting
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
-from dbat.commands.other.rp import log_imm_action
 from dbat.consts import (
     AdminFlag,
     AdminLevel,
@@ -24,18 +23,12 @@ from dbat.consts import (
 )
 from dbat.db.objsave import delete_inv_backup
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    find_zone,
-    mob_proto_of,
-    send_to_imm,
-)
-from dbat.entities.characters import desc_is_playing, read_mobile
+from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import first_obj, room_contents, room_people
-from dbat.entities.objects import obj_get_vnum, obj_proto_of, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
-from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of
-from dbat.net.messages import act, act_target, send_to_all, send_to_room
+from dbat.entities.room_utils import room_get_zone
+from dbat.net.messages import act, act_target
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
 from dbat.structs import id_list, mob_vnum, obj_vnum, zone_vnum
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
@@ -82,7 +75,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     location: room_vnum | None = None
     if is_digit(roomstr[0]) and "." not in roomstr:
         location = room_vnum(parse_int(roomstr))
-        if room_of(g, location) is None:
+        if g.room(location) is None:
             ch.send("No room exists with that number.\r\n")
             return None
     else:
@@ -113,7 +106,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     # a location has been found -- if you're >= GRGOD, no restrictions.
     if ch.admlevel >= AdminLevel.VICE_ADMIN:
         return location
-    rm = room_of(g, location)
+    rm = g.room(location)
     assert rm is not None
     zone = rm.zone
     assert zone is not None
@@ -123,7 +116,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
         ch.send("This target is in a zone closed to all.\r\n")
         return None
-    if has_flag(room_of(g, location), RoomFlag.GODROOM):
+    if has_flag(g.room(location), RoomFlag.GODROOM):
         ch.send("You are not godly enough to use that room!\r\n")
         return None
     return location
@@ -138,7 +131,7 @@ def _transfer(ch: Character, victim: Character) -> None:
     act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act("$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
     look_at_room(victim.in_room, victim, 0)
-    events.enter(nn(room_of(g, victim.in_room)), victim, None)
+    events.enter(nn(g.room(victim.in_room)), victim, None)
 
 
 def _stop_snooping(ch: Character) -> None:
@@ -191,7 +184,7 @@ class CmdTranso(Command):
             if not desc_is_playing(d) or who is None or who.is_npc() or who is ch:
                 continue
             act("$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
-            who.inventory.add(read_object(g, num))
+            who.inventory.add(g.read_object(num))
 
 
 class CmdRecall(Command):
@@ -207,7 +200,7 @@ class CmdRecall(Command):
             return
         ch.send("You disappear in a burst of light!\r\n")
         act("$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
-        if room_of(g, room_vnum(2)) is None:
+        if g.room(room_vnum(2)) is None:
             return
         ch.leave()
         char_to_room(g, ch, room_vnum(2))
@@ -278,7 +271,7 @@ class CmdGoto(Command):
             act_target(act_to.room),
         )
         look_at_room(ch.in_room, ch, 0)
-        events.enter(nn(room_of(g, ch.in_room)), ch, None)
+        events.enter(nn(g.room(ch.in_room)), ch, None)
 
 
 class CmdTransfer(Command):
@@ -362,7 +355,7 @@ class CmdTeleport(Command):
         act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
         act("$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
         look_at_room(victim.in_room, victim, 0)
-        events.enter(nn(room_of(g, victim.in_room)), victim, None)
+        events.enter(nn(g.room(victim.in_room)), victim, None)
 
 
 def snoop_check(ch: Character | None) -> None:
@@ -444,7 +437,7 @@ class CmdSwitch(Command):
             refusal = "You can't do that, the body is already in use!\r\n"
         elif not victim.is_npc() and not has_flag(ch, AdminFlag.SWITCHMORTAL):
             refusal = "You aren't holy enough to use a mortal's body.\r\n"
-        elif ch.admlevel < AdminLevel.VICE_ADMIN and has_flag(room_of(g, victim.in_room), RoomFlag.GODROOM):
+        elif ch.admlevel < AdminLevel.VICE_ADMIN and has_flag(g.room(victim.in_room), RoomFlag.GODROOM):
             refusal = "You are not godly enough to use that room!\r\n"
         if refusal:
             ch.send(refusal)
@@ -498,11 +491,11 @@ class CmdLoad(Command):
 
         if is_abbrev(kind, "mob"):
             mvnum = mob_vnum(parse_int(number))
-            if mob_proto_of(g, mvnum) is None:
+            if g.mob_proto(mvnum) is None:
                 ch.send("There is no monster with that number.\r\n")
                 return
             for _ in range(n):
-                mob = nn(read_mobile(g, mvnum))
+                mob = nn(g.read_mobile(mvnum))
                 char_to_room(g, mob, ch.in_room)
                 act(
                     "$n makes a quaint, magical gesture with one hand.",
@@ -520,15 +513,15 @@ class CmdLoad(Command):
             ch.send("That'll have to be either 'obj' or 'mob'.\r\n")
             return
         ovnum = obj_vnum(parse_int(number))
-        if obj_proto_of(g, ovnum) is None:
+        if g.obj_proto(ovnum) is None:
             ch.send("There is no object with that number.\r\n")
             return
         for _ in range(n):
-            obj = nn(read_object(g, ovnum))
+            obj = nn(g.read_object(ovnum))
             obj.add_unique_id()
             if ch.admlevel >= AdminLevel.IMMORTAL:
-                send_to_imm(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
-                log_imm_action(g, str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
+                g.send_to_imm(str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
+                g.log_imm_action(str_format("LOAD: {} has loaded a {}", ch.display_name(), obj.short_description))
             if g.config_info.play.load_into_inventory:
                 ch.inventory.add(obj)
             else:
@@ -558,20 +551,20 @@ class CmdPurge(Command):
                 None,
                 act_target(act_to.room),
             )
-            send_to_room(g, ch.in_room, "The world seems a little cleaner.\r\n")
-            for tch in room_people(g, ch.in_room):
+            g.send_to_room(ch.in_room, "The world seems a little cleaner.\r\n")
+            for tch in g.room_people(ch.in_room):
                 if not tch.is_npc():
                     continue
                 delete_inv_backup(tch)
                 while inventory := tch.carrying:
-                    nn(first_obj(g, inventory)).extract()
+                    nn(g.first_obj(inventory)).extract()
                 for i in WearSlot:
                     worn = tch.equipment[i]
                     if worn is not None:
                         worn.extract()
                 tch.extract()
-            while contents := room_contents_slot(g, ch.in_room):
-                nn(first_obj(g, contents)).extract()
+            while contents := g.room_contents_slot(ch.in_room):
+                nn(g.first_obj(contents)).extract()
             return
 
         vict = get_char_vis(ch, search_target(buf), FindFlag.CHAR_WORLD)
@@ -581,8 +574,7 @@ class CmdPurge(Command):
                 return
             act("$n disintegrates $N.", False, ch, None, vict, act_target(act_to.notvict))
             if not vict.is_npc():
-                send_to_all(
-                    g,
+                g.send_to_all(
                     str_format(
                         "@R{}@r purges @R{}'s@r sorry ass right off the MUD!@n\r\n",
                         ch.display_name(),
@@ -598,8 +590,7 @@ class CmdPurge(Command):
                     ch.display_name(),
                     vict.display_name(),
                 )
-                log_imm_action(
-                    g,
+                g.log_imm_action(
                     str_format("PURGED: {} burned {}'s sorry ass off the MUD!", ch.display_name(), vict.display_name()),
                 )
                 d = vict.desc
@@ -609,7 +600,7 @@ class CmdPurge(Command):
                     vict.desc = None
             vict.extract()
         else:
-            obj = get_obj_in_list_vis(ch, search_target(buf), room_contents_slot(g, ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, search_target(buf), g.room_contents_slot(ch.in_room) or id_list())
             if obj is None:
                 ch.send("Nothing here by that name.\r\n")
                 return
@@ -668,7 +659,7 @@ class CmdForce(Command):
                 raw_or_none(ch.in_room),
                 to_force,
             )
-            for tch in room_people(g, ch.in_room):
+            for tch in g.room_people(ch.in_room):
                 if not tch.is_npc() and tch.admlevel >= ch.admlevel:
                     continue
                 act(forced, True, ch, None, tch, act_target(act_to.vict))
@@ -713,10 +704,10 @@ class CmdZreset(Command):
                 "(GC) {} reset all MUD zones.",
                 ch.display_name(),
             )
-            log_imm_action(g, str_format("RESET: {} has reset all MUD zones.", ch.display_name()))
+            g.log_imm_action(str_format("RESET: {} has reset all MUD zones.", ch.display_name()))
             return
 
-        zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else find_zone(g, zone_vnum(parse_int(arg)))
+        zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else g.zone(zone_vnum(parse_int(arg)))
         if zone is None or (not can_edit_zone(ch, zone) and ch.admlevel <= AdminLevel.IMMORTAL):
             ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
@@ -732,7 +723,7 @@ class CmdZreset(Command):
             zone.number,
             zone.name,
         )
-        log_imm_action(g, str_format("RESET: {} has reset zone #{:d}: {}.", ch.display_name(), zone.number, zone.name))
+        g.log_imm_action(str_format("RESET: {} has reset zone #{:d}: {}.", ch.display_name(), zone.number, zone.name))
 
 
 class CmdPeace(Command):
@@ -741,8 +732,8 @@ class CmdPeace(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        send_to_room(g, ch.in_room, "Everything is quite peaceful now.\r\n")
-        for vict in room_people(g, ch.in_room):
+        g.send_to_room(ch.in_room, "Everything is quite peaceful now.\r\n")
+        for vict in g.room_people(ch.in_room):
             if vict.admlevel > ch.admlevel:
                 continue
             stop_fighting(vict)
@@ -773,8 +764,8 @@ class CmdRaise(Command):
         vict.resurrect(1 if ch.admlevel >= AdminLevel.IMMORTAL else 0)
         ch.send("@wYou return {} from the @Bspirit@w world, to the world of the living!@n\r\n", vict.display_name())
         vict.send("@wYour @Bspirit@w has been returned to the world of the living by {}!@n\r\n", ch.display_name())
-        send_to_imm(g, str_format("Log: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
-        log_imm_action(g, str_format("RAISE: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
+        g.send_to_imm(str_format("Log: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
+        g.log_imm_action(str_format("RAISE: {} has raised {} from the dead.", ch.display_name(), vict.display_name()))
 
 
 class CmdZpurge(Command):
@@ -785,18 +776,18 @@ class CmdZpurge(Command):
         g, ch, argument = self.g, self.ch, self.args
         arg, _ = take_arg(argument)
         zone = nn(room_get_zone(g, ch.in_room)).number if not arg else zone_vnum(parse_int(arg))
-        stored = find_zone(g, zone)
+        stored = g.zone(zone)
 
         if stored is None or not can_edit_zone(ch, stored):
             ch.send("You cannot purge that zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
         room = genolc_zone_bottom(stored)
         while room <= stored.top:
-            if room_of(g, room_vnum(room)) is not None:
-                for mob in room_people(g, room_vnum(room)):
+            if g.room(room_vnum(room)) is not None:
+                for mob in g.room_people(room_vnum(room)):
                     if mob.is_npc():
                         mob.extract()
-                for obj in room_contents(g, room_vnum(room)):
+                for obj in g.room_contents(room_vnum(room)):
                     obj.extract()
             room += 1
         ch.send("All mobiles and objects in zone {:d} purged.\r\n", raw_or_none(zone))

@@ -16,7 +16,6 @@ from __future__ import annotations
 
 from dbat.consts import CUR_ZONE_VERSION, NO_ARG, ZON_PREFIX, AdminLevel, LogLevel, SaveKind
 from dbat.entities import Zone
-from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import ascii_flags, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -222,8 +221,8 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
         comment = ""
         match letter:
             case "M":
-                index = mob_proto_of(g, mob_vnum(cmd.arg1))
-                proto = mob_proto_of(g, mob_vnum(cmd.arg1))
+                index = g.mob_proto(mob_vnum(cmd.arg1))
+                proto = g.mob_proto(mob_vnum(cmd.arg1))
                 assert index is not None and proto is not None
                 arg1, arg2, arg3, arg4, arg5 = index.vnum.value, cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
                 comment = proto.short_descr

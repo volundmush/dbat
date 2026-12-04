@@ -37,17 +37,12 @@ from dbat.db.world.shops import save_shops
 from dbat.db.world.zones import save_zone
 from dbat.entities import Character, Zone
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblySaveAssemblies
-from dbat.entities.character_utils import (
-    find_zone,
-)
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_get_vnum, obj_proto_of
-from dbat.entities.room_utils import room_contents_slot, room_of
+from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom, remove_from_save_list
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.structs import (
     GameWorld,
     descriptor_data,
@@ -137,7 +132,7 @@ def zone_to_save(ch: Character, named: str, lowest_own: zone_vnum | None = None)
     else:
         own = ch.olc_zone
         if own is not None and own >= lowest:
-            zone = find_zone(g, own)
+            zone = g.zone(own)
             if zone is not None:
                 number = genolc_zone_bottom(zone)  # quirk: a room vnum, which the save then reads as a zone number
     if number == -1:  # quirk: a number that wraps to -1, as 4294967295 does, names none
@@ -149,7 +144,7 @@ def zone_to_save(ch: Character, named: str, lowest_own: zone_vnum | None = None)
 
 def zone_to_edit(ch: Character, number: int, by_zone_number: bool) -> Zone | None:
     g = ch.world
-    zone = find_zone(g, zone_vnum(number)) if by_zone_number else find_zone_by_thing(g, number)
+    zone = g.zone(zone_vnum(number)) if by_zone_number else g.zone_holding(number)
     if zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         return None
@@ -187,7 +182,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         buf1, rest = take_arg(argument)
         buf2, rest = take_arg(rest)
 
-    if not builder and not has_flag(room_of(g, ch.in_room), RoomFlag.CANREMODEL):
+    if not builder and not has_flag(g.room(ch.in_room), RoomFlag.CANREMODEL):
         ch.send("You can not remodel this room.\r\n")
         return
 
@@ -233,7 +228,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
     editor = room_editor(g)
     open_session(d, editor, "do_oasis_redit")
 
-    editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
+    editor.zone = g.zone(zone_vnum(number)) if save else g.zone_holding(number)
     if editor.zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
@@ -298,7 +293,7 @@ def do_iedit(ch: Character, argument: str) -> None:
     if k is None:
         k = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
     if k is None:
-        k = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        k = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
     if k is None:
         k = get_obj_vis(ch, search_target(arg))
     if k is None:
@@ -558,7 +553,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
     editor = house_editor()
     open_session(d, editor, "do_oasis_hsedit")
 
-    zone = editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
+    zone = editor.zone = g.zone(zone_vnum(number)) if save else g.zone_holding(number)
     if zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
@@ -721,7 +716,7 @@ def do_assedit(ch: Character, argument: str) -> None:
         if compare_nocase_n("new", buf, 3) == 0 and buf:
             if not buf2[:1].isdigit():
                 _assedit_usage(d)
-            elif obj_proto_of(g, obj_vnum(parse_int(buf2))) is None:
+            elif g.obj_proto(obj_vnum(parse_int(buf2))) is None:
                 actor.send("You need to create the assembly object before you can create the new assembly.\r\n")  # fmt: skip
             else:
                 assemblyCreate(g, obj_vnum(parse_int(buf2)), AssemblyType.MAKE)

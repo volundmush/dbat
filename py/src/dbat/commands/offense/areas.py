@@ -14,9 +14,7 @@ from dbat.commands.offense.texts import areas as texts
 from dbat.consts import AffFlag, FindFlag, MobFlag, Position, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_people
-from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
-from dbat.net.messages import send_to_room
+from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.skills import Skill
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_impact_scenery
@@ -111,10 +109,10 @@ class CmdKakusanha(AreaAttack):
         """The beams nobody was there for."""
         g, here = self.g, self.ch.in_room
         missed = 5 - self.count
-        if missed <= 0 or has_flag(room_of(g, here), RoomFlag.SPACE):
+        if missed <= 0 or has_flag(g.room(here), RoomFlag.SPACE):
             return
-        send_to_room(g, here, "The rest of the beams slam into the ground!@n\r\n")
-        send_to_room(g, here, "@wBright explosions erupt from the impacts!\r\n")
+        g.send_to_room(here, "The rest of the beams slam into the ground!@n\r\n")
+        g.send_to_room(here, "@wBright explosions erupt from the impacts!\r\n")
         tech_impact_scenery(self.ch, None, here, 5, True)
         if room_get_dmg(g, here) <= 100 - missed * 5:
             room_set_dmg(g, here, room_get_dmg(g, here) + missed * 5)
@@ -186,7 +184,7 @@ class CmdLight(AreaAttack):
             return
         self.tell(self.told.launch)
         self.dmg = attack_damage(ch, self.kind, self.roll, self.uses)
-        for vict in room_people(g, ch.in_room):
+        for vict in g.room_people(ch.in_room):
             if vict != ch and self.catches(vict):
                 self.vict = vict
                 if not self.explodes_at():

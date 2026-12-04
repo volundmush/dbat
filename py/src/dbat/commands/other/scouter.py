@@ -33,11 +33,9 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     planet_check,
-    send_to_imm,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -260,8 +258,7 @@ def _telepathy_send(ch: Character, target: str, message: str, argument: str) -> 
         return
     ch.send("@WYou tell @c{}@W telepathically, @w'@C{}@w'@n\r\n", vict.display_name(), message)
     vict.send("@c{}@W talks to you telepathically, @w'@C{}@w'@n\r\n", ch.display_name(), message)
-    send_to_imm(
-        g,
+    g.send_to_imm(
         str_format(
             "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
             ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
@@ -372,13 +369,13 @@ def _snet_blocked(ch: Character) -> str:
     """Where a scouter's message can't come from"""
     g = ch.world
     room = ch.in_room
-    if has_flag(room_of(g, room), RoomFlag.HBTC):
+    if has_flag(g.room(room), RoomFlag.HBTC):
         return "This is a different dimension!\r\n"
     if ch.in_arena():
         return "Lol, no.\r\n"
-    if has_flag(room_of(g, room), RoomFlag.PAST):
+    if has_flag(g.room(room), RoomFlag.PAST):
         return "This is the past, you can't talk on scouter net!\r\n"
-    if has_flag(room_of(g, room), RoomFlag.HELL):
+    if has_flag(g.room(room), RoomFlag.HELL):
         return "The fire eats your transmission!\r\n"
     if _in_pocket_dimension(room):
         return "Your signal will not be able to escape the walls of the pocket dimension.\r\n"
@@ -392,12 +389,12 @@ def _snet_reaches(ch: Character, d: descriptor_data) -> bool:
     from_, there = ch.in_room, d.character.in_room
     if d.connected != ConnectionState.PLAYING or there == from_:
         return False
-    if has_flag(room_of(g, there), RoomFlag.HBTC) or has_flag(room_of(g, there), RoomFlag.PAST):
+    if has_flag(g.room(there), RoomFlag.HBTC) or has_flag(g.room(there), RoomFlag.PAST):
         return False
     # the afterlife only hears the afterlife, and the living only the living
-    if has_flag(room_of(g, there), RoomFlag.RHELL) != has_flag(room_of(g, from_), RoomFlag.RHELL) or has_flag(
-        room_of(g, there), RoomFlag.AL
-    ) != has_flag(room_of(g, from_), RoomFlag.AL):
+    if has_flag(g.room(there), RoomFlag.RHELL) != has_flag(g.room(from_), RoomFlag.RHELL) or has_flag(
+        g.room(there), RoomFlag.AL
+    ) != has_flag(g.room(from_), RoomFlag.AL):
         return False
     if d.character.position == Position.SLEEPING:
         return False
@@ -551,7 +548,7 @@ class CmdSnet(Command):
         if kind == _CALL:
             if not reached:
                 ch.send("@mThe transmission didn't reach them.@n\r\n")
-        elif has_flag(room_of(g, ch.in_room), RoomFlag.RHELL) or has_flag(room_of(g, ch.in_room), RoomFlag.AL):
+        elif has_flag(g.room(ch.in_room), RoomFlag.RHELL) or has_flag(g.room(ch.in_room), RoomFlag.AL):
             ch.send("@mThe transmission only reaches those who are in the afterlife.@n\r\n")
 
 

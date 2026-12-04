@@ -36,20 +36,15 @@ from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_delete_file, Crash_load, delete_inv_backup
 from dbat.db.players.accounts import customRead, lockRead, readUserIndex
 from dbat.db.players.aliases import delete_aliases, read_aliases
-from dbat.db.players.index import get_ptable_by_name, remove_player
+from dbat.db.players.index import remove_player
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars
 from dbat.dg.registry import register_character
 from dbat.dg.scripts import delete_saved
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.entities.relocate import char_to_room
-from dbat.entities.room_utils import room_of
 from dbat.io.reader import c_atol
 from dbat.io.writer import text_writer
 from dbat.net.accounts import empty_account_slots_named, save_account, userCreate, userDelete, userLoad, userRead
@@ -100,11 +95,11 @@ def start_room(ch: Character) -> room_vnum:
     load_room = ch.load_room
     rooms = g.config_info.room_nums
     # If char was saved with NOWHERE, or the room is gone...
-    if room_of(g, load_room) is None:
+    if g.room(load_room) is None:
         load_room = rooms.immort_start_room if ch.admlevel else rooms.mortal_start_room
     if has_flag(ch, PlayerFlag.FROZEN):
         load_room = rooms.frozen_start_room
-    if room_of(g, load_room) is None:  # a builder deleted the start room
+    if g.room(load_room) is None:  # a builder deleted the start room
         load_room = room_vnum(0)  # The Void
     assert load_room is not None
     return load_room
@@ -257,7 +252,7 @@ def _update_player_count(g: GameWorld) -> int:
         if g.PCOUNT >= g.HIGHPCOUNT:
             oldcount = g.HIGHPCOUNT
             g.HIGHPCOUNT = g.PCOUNT
-            g.PCOUNTDATE = game_now(g)
+            g.PCOUNTDATE = g.now()
     return oldcount
 
 
@@ -390,7 +385,7 @@ def _reconnected(d: descriptor_data) -> None:
     ch = nn(d.character)
     write_to_output(d, "Reconnecting.\r\n")
     _pay_player_count_rewards(g, _update_player_count(g))
-    ch.time.logon = game_now(g)
+    ch.time.logon = g.now()
     act("$n has reconnected.", True, ch, None, None, act_target(act_to.room))
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.MORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
            ch.display_name(), d.host)  # fmt: skip
@@ -444,7 +439,7 @@ def _perform_dupe_check(d: descriptor_data) -> bool:
 
 
 def _room_or_void(g: GameWorld, vnum: room_vnum | None) -> room_vnum:
-    return nn(vnum) if room_of(g, vnum) is not None else room_vnum(0)
+    return nn(vnum) if g.room(vnum) is not None else room_vnum(0)
 
 
 _PAYOUT_WHY = (
@@ -457,8 +452,8 @@ _PAYOUT_WHY = (
 def _payout(g: GameWorld, num: int) -> None:
     """RPP for everyone playing (not staff) not yet paid for this payout: 1 for a player count within 4 of the record,
     2 for tying it, 3 for a new one. A payout lasts a day, unless a better one comes."""
-    if g.LASTPAYOUT == 0 or num > g.LASTPAYTYPE or game_now(g) >= g.LASTPAYOUT:
-        g.LASTPAYOUT = game_now(g) + 86400
+    if g.LASTPAYOUT == 0 or num > g.LASTPAYTYPE or g.now() >= g.LASTPAYOUT:
+        g.LASTPAYOUT = g.now() + 86400
         g.LASTPAYTYPE = num
     rpp = min(num, 2) + 1
     for k in g.each_connection():
@@ -525,7 +520,7 @@ def _remake_deleted_character(d: descriptor_data, name: str) -> None:
     """A deleted character's name: its old files go, so the new character doesn't get its equipment, and creation
     starts over."""
     g = d.world
-    player_i = get_ptable_by_name(g, name)
+    player_i = g.player_index(name)
     if player_i >= 0:
         remove_player(g, player_i)
     # We get a false positive from the original deleted character.
@@ -693,7 +688,7 @@ def _state_get_user(d: descriptor_data, typed: str) -> None:
         if g.circle_restrict == 101:
             write_to_output(d, "The mud is locked for mortals at this time.\r\n")
             write_to_output(d, "Please check: www.advent-truth.com/forum for further details.\r\n")
-            send_to_imm(g, str_format("{} rejected by wizlock", arg))
+            g.send_to_imm(str_format("{} rejected by wizlock", arg))
             d.connected = ConnectionState.CLOSE
         else:
             d.acct.user = arg
@@ -705,16 +700,16 @@ def _state_get_user(d: descriptor_data, typed: str) -> None:
         userLoad(d, d.acct.user)
         if d.acct.level == 0:
             write_to_output(d, "The mud is locked for mortals at this time.\r\n")
-            send_to_imm(g, str_format("{} rejected by wizlock", d.acct.user))
+            g.send_to_imm(str_format("{} rejected by wizlock", d.acct.user))
             d.connected = ConnectionState.CLOSE
         else:
             write_to_output(d, "Password: \r\n")
-            send_to_imm(g, str_format("Username, {}, logging in.", arg))
+            g.send_to_imm(str_format("Username, {}, logging in.", arg))
             d.connected = ConnectionState.PASSWORD
     else:
         userLoad(d, arg)
         write_to_output(d, "Password: \r\n")
-        send_to_imm(g, str_format("Username, {}, logging in.", arg))
+        g.send_to_imm(str_format("Username, {}, logging in.", arg))
         d.connected = ConnectionState.PASSWORD
 
 
@@ -729,7 +724,7 @@ def _state_user_conf(d: descriptor_data, arg: str) -> None:
         write_to_output(d, str_format("User Account, {}, created.\r\nEnter Email:\n", d.acct.user))
         write_to_output(d, "Remember your email must be valid and matching the example given.\n")
         write_to_output(d, "[Example: iovan@@advent-truth.com]\n")
-        send_to_imm(g, str_format("Username, {}, creating.", CAP(d.acct.user)))
+        g.send_to_imm(str_format("Username, {}, creating.", CAP(d.acct.user)))
         d.connected = ConnectionState.GET_EMAIL
     elif str_eq_nocase(arg, "no") or str_eq_nocase(arg, "n"):
         d.acct.user = "Empty"
@@ -824,7 +819,7 @@ def _state_password(d: descriptor_data, arg: str) -> None:
                 write_to_output(k, "Your account has been usurped by someone who knows its password!@n")
         enter_state(d, ConnectionState.UMENU)
         return
-    send_to_imm(g, str_format("Username, {}, password failure!", CAP(d.acct.user)))
+    g.send_to_imm(str_format("Username, {}, password failure!", CAP(d.acct.user)))
     mud_log("{} BAD PASSWORD from [{}]", CAP(d.acct.user), d.host)
     d.bad_pws += 1
     if d.bad_pws >= g.config_info.operation.max_bad_pws:
@@ -961,7 +956,7 @@ def _enter_game(d: descriptor_data) -> None:
     act("$n has entered the game.", True, ch, None, None, act_target(act_to.room))
 
     oldcount = _update_player_count(g)
-    ch.time.logon = game_now(g)
+    ch.time.logon = g.now()
     events.greet(ch, None)
     events.greet_remembered(ch)
     d.connected = ConnectionState.PLAYING
@@ -1068,7 +1063,7 @@ def _state_delcnf2(d: descriptor_data, arg: str) -> None:
         Crash_delete_file(ch.display_name())
         # If the selfdelete_fastwipe flag is set (in config.c), remove all the player's immediately
         if selfdelete_fastwipe:
-            player_i = get_ptable_by_name(g, ch.display_name())
+            player_i = g.player_index(ch.display_name())
             if player_i >= 0:
                 g.player_table[player_i].flags = g.player_table[player_i].flags.with_flag(PindexFlag.SELFDELETE, True)
                 remove_player(g, player_i)

@@ -22,7 +22,7 @@ lazy from dbat.consts import (
     PrefFlag,
 )
 lazy from dbat.entities import Character, MobTemplate
-lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS, mob_proto_of
+lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.senseis import Sensei
 lazy from dbat.structs import alias_data, player_special_data
@@ -99,7 +99,7 @@ class Status:
         g = self.world
         if not self.is_mob():
             return None
-        ix = mob_proto_of(g, self.nr)
+        ix = g.mob_proto(self.nr)
         assert ix is not None
         return ix.func
 

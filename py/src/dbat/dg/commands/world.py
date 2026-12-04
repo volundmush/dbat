@@ -5,10 +5,8 @@ from __future__ import annotations
 
 from dbat.consts import NUM_OBJ_VAL_POSITIONS, RoomFlag, dg_door_fields
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, mob_cmd_allowed
-from dbat.dg.uids import find_room
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
@@ -29,7 +27,7 @@ def door(r: AnyRunner, argument: str) -> None:
     if not target or not direction or not field:
         r.log(str_format("{}door called with too few args", r.letter))
         return
-    rm = find_room(r.g, target)
+    rm = r.g.find_room(target)
     if rm is None:
         r.log(str_format("{}door: invalid target", r.letter))
         return
@@ -68,16 +66,16 @@ def weffect(r: RoomRunner, argument: str) -> None:
         if num < 0 or num > 10000:
             r.log("weffect setting out of bounds, 0 - 10000 only.")
             return
-        here = room_of(g, room.number)
+        here = g.room(room.number)
         if here is not None:
             here.gravity = num
     elif str_eq_nocase(arg, "light"):
-        if room_of(g, target) is None:
+        if g.room(target) is None:
             r.log("weffect target is NOWHERE.")
             return
-        set_flag(room_of(g, target), RoomFlag.INDOORS, not has_flag(room_of(g, target), RoomFlag.INDOORS))
+        set_flag(g.room(target), RoomFlag.INDOORS, not has_flag(g.room(target), RoomFlag.INDOORS))
     elif str_eq_nocase(arg, "lava"):
-        there = room_of(g, target)
+        there = g.room(target)
         if there is None:
             r.log("weffect target is NOWHERE.")
             return

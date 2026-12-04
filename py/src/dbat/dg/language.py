@@ -65,11 +65,10 @@ def _word_has(sc: script_data | None, bits: int) -> bool:
 
 def _run_object_triggers(g: GameWorld, bits: int, run: Callable[[Object], None]) -> None:
     """By id, because a trigger can purge any object at all, including the next one in the list."""
-    from dbat.dg.uids import object_by_id
 
     ids = [id_ for id_, thing in g.objects.visit() if _word_has(thing.script, bits)]
     for id_ in ids:
-        obj = object_by_id(g, id_)
+        obj = g.object_by_id(id_)
         if obj is not None and _word_has(obj.script, bits):
             run(obj)
 
@@ -85,7 +84,6 @@ def _check(
     mob's script is asked for them by the room types' names, which are the same bits."""
     from dbat.consts import MobTrig, ObjTrig, WldTrig
     from dbat.db.reset import is_empty
-    from dbat.entities.room_utils import room_of
 
     mob_bits = MobTrig[kind.upper()].word(0)
     global_bits = MobTrig.GLOBAL.word(0)
@@ -98,14 +96,14 @@ def _check(
             continue
         sc = ch.script
         if sc.types & mob_bits:
-            room = room_of(g, ch.in_room)
+            room = g.room(ch.in_room)
             if not is_empty(g, room.zone if room is not None else None) or sc.types & global_bits:
                 run_mob(ch)
 
     _run_object_triggers(g, obj_bits, run_obj)
 
     for nr in g.rooms.vnums():
-        room = room_of(g, nr)
+        room = g.room(nr)
         if room is not None and room.script is not None:
             sc = room.script
             if sc.types & wld_bits and (not is_empty(g, room.zone) or sc.types & global_bits):
@@ -276,12 +274,12 @@ def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
     """The thing an attach or detach id names (a UID, or the bare number %x.id% gives), worked out as an
     expression."""
     from dbat.dg.expressions import evaluate_text
-    from dbat.dg.uids import Uid, find_by_uid
+    from dbat.dg.uids import Uid
 
     if Uid.parse(id_text, bare=True) is None:
         return None
     uid = Uid.parse(evaluate_text(g, id_text, go, sc, trig), bare=True)
-    return find_by_uid(g, uid) if uid is not None else None
+    return g.by_uid(uid) if uid is not None else None
 
 
 def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -418,10 +416,9 @@ def _find_remote_script(g: GameWorld, trig: Trigger, uid: Uid, uid_p: str) -> tu
     """The script of the thing uid (given as uid_p) names, as remote and rdelete find it: (found, the script, whether
     it is a player's). Not found is logged."""
     from dbat.dg.diagnostics import script_log
-    from dbat.dg.uids import find_by_uid
     from dbat.entities import Character
 
-    thing = find_by_uid(g, uid)
+    thing = g.by_uid(uid)
     if thing is None:
         script_log(g, "Trigger: {}, VNum {:d}. remote: uid '{}' invalid", trig.name, trig.vnum(), uid_p)
         return False, None, False

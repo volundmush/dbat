@@ -31,7 +31,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.objects import create_obj, obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_to_room,
 )
@@ -74,11 +74,11 @@ def read_object_records(
             continue
         temp: Object | None
         if nr == -1:  # then it is unique
-            temp = create_obj(g)
+            temp = g.create_object()
             temp.item_number = None
             if kind == record_kind.rent:
                 temp.size = Size.MEDIUM
-        elif nr < 0 or nr >= 999999 or (temp := read_object(g, obj_vnum(nr))) is None:
+        elif nr < 0 or nr >= 999999 or (temp := g.read_object(obj_vnum(nr))) is None:
             in_.next()
             continue
 

@@ -24,9 +24,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.objects import obj_get_vnum
-from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
@@ -329,7 +327,7 @@ class CmdAssist(Command):
             # Hit the same enemy the person you're helping is.
             opponent = helpee.fighting
             if opponent is None:
-                opponent = next((c for c in room_people(g, ch.in_room) if c.fighting is helpee), None)
+                opponent = next((c for c in g.room_people(ch.in_room) if c.fighting is helpee), None)
 
             if opponent is None:
                 act("But nobody is fighting $M!", True, ch, None, helpee, act_target(act_to.actor))
@@ -404,7 +402,7 @@ class CmdFlee(Command):
 
         if not ch.is_npc():
             fail = False
-            for obj in room_contents(g, ch.in_room):
+            for obj in g.room_contents(ch.in_room):
                 if obj.kicharge > 0 and obj.user is ch:
                     fail = True
             if fail:
@@ -415,12 +413,12 @@ class CmdFlee(Command):
             # a direction named, or a random one
             named = Direction.find(arg) if arg else None
             attempt = named if named is not None else Direction.random(g)
-            if ch.can_go(attempt) and not has_flag(room_of(g, nn(ch.exit(attempt)).to_room), RoomFlag.DEATH):
+            if ch.can_go(attempt) and not has_flag(g.room(nn(ch.exit(attempt)).to_room), RoomFlag.DEATH):
                 act("$n panics, and attempts to flee!", True, ch, None, None, act_target(act_to.room))
-                if ch.is_npc() and has_flag(room_of(g, nn(ch.exit(attempt)).to_room), RoomFlag.NOMOB):
+                if ch.is_npc() and has_flag(g.room(nn(ch.exit(attempt)).to_room), RoomFlag.NOMOB):
                     return
 
-                for wall in room_contents(g, ch.in_room):
+                for wall in g.room_contents(ch.in_room):
                     if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == attempt.id:
                         ch.send("That direction has a glacial wall blocking it.\r\n")
                         return

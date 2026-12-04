@@ -35,14 +35,10 @@ from dbat.consts import (
 )
 from dbat.db.boards import board_respond, board_vnum_of, write_board_message
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_contents, room_people
-from dbat.entities.room_utils import room_get_zone, room_of
+from dbat.entities.room_utils import room_get_zone
 from dbat.name_table import name_table
-from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_all
+from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.olc.improved_edit import send_editor_help
 from dbat.skills import Skill
 from dbat.structs import GameWorld, descriptor_data
@@ -218,7 +214,7 @@ def _addressed(ch: Character, text: list[str]) -> Character | None:
     from dbat.commands.informative.rp import readIntro
 
     to = None
-    for tch in room_people(g, ch.in_room):
+    for tch in g.room_people(ch.in_room):
         if tch is ch or tch.desc is None:
             continue
         if _strip_address(text, tch.display_name()):
@@ -374,8 +370,8 @@ def _perform_tell(ch: Character, vict: Character, arg: str) -> None:
     else:
         told = str_format("@YYou tell {}, '{}'@n\r\n", _public_name(vict), arg)
         if ch.admlevel < AdminLevel.GREATER_GOD and vict.admlevel < AdminLevel.GREATER_GOD and not vict.is_npc():
-            send_to_imm(
-                g, str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
+            g.send_to_imm(
+                str_format("@GTELL: @C{}@G tells @c{}, @W'@w{}@W'@n", _public_name(ch), _public_name(vict), arg)
             )
         ch.send(told)
         add_history(ch, told, History.TELL)
@@ -403,7 +399,7 @@ def _is_tell_ok(ch: Character, vict: Character) -> bool:
         ch.send("They need to be level 3 or higher to send or receive tells")
     elif player and has_flag(ch, PrefFlag.NOTELL) and to_mortal:
         ch.send("You can't tell other people while you have notell on.\r\n")
-    elif has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF) and to_mortal:
+    elif has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF) and to_mortal:
         ch.send("The walls seem to absorb your words.\r\n")
     elif vict.is_npc():
         ch.send("You can't send tells to mobs.\r\n")
@@ -411,7 +407,7 @@ def _is_tell_ok(ch: Character, vict: Character) -> bool:
         act("$E's linkless at the moment.", False, ch, None, vict, asleep_too)
     elif has_flag(vict, PlayerFlag.WRITING):
         act("$E's writing a message right now; try again later.", False, ch, None, vict, asleep_too)
-    elif (mortal and has_flag(vict, PrefFlag.NOTELL)) or has_flag(room_of(g, vict.in_room), RoomFlag.SOUNDPROOF):
+    elif (mortal and has_flag(vict, PrefFlag.NOTELL)) or has_flag(g.room(vict.in_room), RoomFlag.SOUNDPROOF):
         act("$E can't hear you.", False, ch, None, vict, asleep_too)
     else:
         return True
@@ -480,10 +476,10 @@ class CmdReply(Command):
         g, ch, argument = self.g, self.ch, self.args
         if ch.is_npc():
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.HBTC):
+        if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
             ch.send("This is a different dimension!\r\n")
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.PAST):
+        if has_flag(g.room(ch.in_room), RoomFlag.PAST):
             ch.send("This is the past, you can't send tells!\r\n")
             return
         text = skip_spaces(argument)
@@ -531,7 +527,7 @@ _HEARINGS = ((0, "everything"), (10, "a lot of"), (20, "some of"), (30, "little 
 
 def _handle_whisper(buf: list[str], ch: Character, vict: Character) -> None:
     g = ch.world
-    for tch in room_people(g, ch.in_room):
+    for tch in g.room_people(ch.in_room):
         if tch.is_npc() or tch is ch or tch is vict or not tch.skill(Skill.LISTEN):
             continue
         skill = tch.skill(Skill.LISTEN)
@@ -624,7 +620,7 @@ def _board_at_hand(ch: Character) -> Object | None:
     board = next((o for o in ch.inventory if o.type_flag == ItemType.BOARD), None)
     if board is not None:
         return board
-    return next((o for o in room_contents(g, ch.in_room) if o.type_flag == ItemType.BOARD), None)
+    return next((o for o in g.room_contents(ch.in_room) if o.type_flag == ItemType.BOARD), None)
 
 
 def _writing_things(ch: Character, papername: search_target, penname: search_target) -> tuple[Object, Object] | None:
@@ -797,7 +793,7 @@ def _hears(ch: Character, i: descriptor_data, c: _channel) -> bool:
         return False
     if not who.is_npc() and (has_flag(who, c.off_flag) or has_flag(who, PlayerFlag.WRITING)):
         return False
-    if has_flag(room_of(g, who.in_room), RoomFlag.SOUNDPROOF):
+    if has_flag(g.room(who.in_room), RoomFlag.SOUNDPROOF):
         return False
     # a shout carries through the zone, to those awake
     return c is not _SHOUT or (room_get_zone(g, ch.in_room) is room_get_zone(g, who.in_room) and who.is_awake())
@@ -839,9 +835,8 @@ def _count_spam(ch: Character) -> None:
     """Three channel lines in a row freeze a mortal, who is told so with everyone else."""
     g = ch.world
     if ch.spam >= 3 and ch.admlevel < AdminLevel.IMMORTAL:
-        send_to_imm(g, str_format("SPAMMING: {} has been frozen for spamming!\r\n", ch.display_name()))
-        send_to_all(
-            g,
+        g.send_to_imm(str_format("SPAMMING: {} has been frozen for spamming!\r\n", ch.display_name()))
+        g.send_to_all(
             str_format(
                 "@rSPAMMING@D: @C{}@w has been frozen for spamming, let that be a lesson to 'em.@n\r\n",
                 ch.display_name(),
@@ -870,7 +865,7 @@ class Channel(Command):
         if has_flag(ch, PlayerFlag.NOSHOUT):
             ch.send("{}", c.cant)
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.SOUNDPROOF):
+        if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
             ch.send("The walls seem to absorb your words.\r\n")
             return
         if c is _SHOUT and ch.has_bonus(BonusTrait.MUTE):

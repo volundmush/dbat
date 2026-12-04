@@ -25,7 +25,6 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.net import platform
 from dbat.net.input import flush_input_queue
 from dbat.net.messages import act, act_target
@@ -58,7 +57,7 @@ __all__ = [
 def init_descriptor(newd: descriptor_data, sock: object | None) -> None:
     g = newd.world
     newd.sock = sock
-    newd.login_time = game_now(g)
+    newd.login_time = g.now()
     newd.has_prompt = True  # prompt is part of greetings
     newd.connected = ConnectionState.GET_USER
     # Numbers run from 1 to 999 and wrap, skipping any still in use.

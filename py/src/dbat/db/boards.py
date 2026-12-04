@@ -39,15 +39,10 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
-from dbat.db.players.index import get_id_by_name
 from dbat.db.players.pfile import save_char
-from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
+from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.io.files import encode
 from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory, list_directory
@@ -72,7 +67,6 @@ __all__ = [
     "board_vnum_of",
     "create_new_board",
     "init_boards",
-    "locate_board",
     "remove_board_msg",
     "save_board",
     "show_board",
@@ -82,18 +76,13 @@ __all__ = [
 _SPACES = " \t\n\r\v\f"
 
 
-def board_proto(g: GameWorld, vnum: obj_vnum) -> ObjectPrototype | None:
-    """The prototype of a board's object, or None if it has none."""
-    return g.object_prototypes.find(vnum)
-
-
 def board_path(vnum: obj_vnum) -> str:
     return f"{BOARD_DIRECTORY}{vnum.value}"
 
 
 def memory_slot(g: GameWorld, msg: board_msg) -> int:
     """The memory[] bucket for a message. A deleted poster has id -1, which can make the sum negative."""
-    slot = (msg.timestamp % BOARD_MEMORY_SLOTS + get_id_by_name(g, msg.name) % BOARD_MEMORY_SLOTS) % BOARD_MEMORY_SLOTS
+    slot = (msg.timestamp % BOARD_MEMORY_SLOTS + g.player_id(msg.name) % BOARD_MEMORY_SLOTS) % BOARD_MEMORY_SLOTS
     return slot + BOARD_MEMORY_SLOTS if slot < 0 else slot
 
 
@@ -203,7 +192,7 @@ def load_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
     board = board_info(vnum=board_vnum)
 
     # if the object exists, the object trumps the board file settings
-    obj = board_proto(g, board_vnum)
+    obj = g.board_proto(board_vnum)
     if obj is None:
         mud_log("No associated object exists when attempting to create a board [vnum {:d}].", board_vnum)
         # auto delete only if the file hasn't been modified in the last 7 days
@@ -300,7 +289,7 @@ def create_new_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
             os.remove(path)
 
     board = board_info()
-    obj = board_proto(g, board_vnum)
+    obj = g.board_proto(board_vnum)
     if obj is None:
         mud_log(
             "Creating board [vnum: {:d}] though no associated object with that vnum can be found. Using defaults.",
@@ -320,10 +309,6 @@ def create_new_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
         return None
     g.bboards.insert(0, board)
     return board
-
-
-def locate_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
-    return next((board for board in g.bboards if board.vnum == board_vnum), None)
 
 
 def save_board(g: GameWorld, board: board_info | None) -> bool:
@@ -382,7 +367,7 @@ def _mark_board_visited(ch: Character, vnum: obj_vnum) -> None:
     g = ch.world
     sb = _find_special_board(vnum)
     if sb is not None:
-        ch.set_last_read(sb[1], game_now(g))
+        ch.set_last_read(sb[1], g.now())
 
 
 def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
@@ -391,7 +376,7 @@ def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
 
     sb = _find_special_board(vnum)
     if sb is not None:
-        setattr(g, sb[1].newest, game_now(g))
+        setattr(g, sb[1].newest, g.now())
     save_mud_time(g, g.time_info)
     if sb is None:
         return
@@ -433,7 +418,7 @@ def _nth_message(board: board_info, n: int, from_oldest: bool) -> board_msg | No
 
 def _new_message(ch: Character, subject: str) -> board_msg:
     g = ch.world
-    return board_msg(name=ch.display_name(), timestamp=game_now(g), subject=subject)
+    return board_msg(name=ch.display_name(), timestamp=g.now(), subject=subject)
 
 
 def _has_read(board: board_info, msg: board_msg, ch: Character) -> bool:
@@ -454,7 +439,7 @@ def _mark_read(board: board_info, msg: board_msg, ch: Character) -> bool:
 
 
 def _locate_or_create_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
-    board = locate_board(g, board_vnum)
+    board = g.board(board_vnum)
     if board is None:
         mud_log("Creating new board - board #{:d}", raw_or_none(board_vnum))
         board = create_new_board(g, board_vnum)
@@ -499,7 +484,7 @@ def show_board(board_vnum: obj_vnum, ch: Character) -> None:
         ch.send("You try but fail to understand the holy words.\r\n")
         return
 
-    obj = board_proto(g, board_vnum)
+    obj = g.board_proto(board_vnum)
     _send_board_banner(ch, obj, board_vnum)
 
     if not board.messages:
@@ -545,8 +530,8 @@ def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     if not board.messages:
         ch.send("The board is empty!\r\n")
         return
-    if board_proto(g, board_vnum) is None:
-        send_to_imm(g, str_format("Error with {:d} board, object doesn't exist.", raw_or_none(board_vnum)))
+    if g.board_proto(board_vnum) is None:
+        g.send_to_imm(str_format("Error with {:d} board, object doesn't exist.", raw_or_none(board_vnum)))
 
     if arg < 1:
         ch.send("You must specify the (positive) number of the message to be read!\r\n")
@@ -566,7 +551,7 @@ def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
         until_nul(msg.data) if msg.data else "Looks like this message is empty.",
     )
 
-    if board_proto(g, board_vnum) is not None:
+    if g.board_proto(board_vnum) is not None:
         _mark_board_visited(ch, board_vnum)
     # really it's not so important to save after each view even if something WAS updated
     if added:
@@ -590,7 +575,7 @@ def write_board_message(board_vnum: obj_vnum, ch: Character, arg: str) -> None:
         return
     if ch.desc is None:
         return
-    board = locate_board(g, board_vnum)
+    board = g.board(board_vnum)
     if board is None:
         ch.send("Error: Your board could not be found. Please report.\n")
         mud_log("Error in write_board_msg - board #{:d}", raw_or_none(board_vnum))
@@ -615,7 +600,7 @@ def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
     g = ch.world
     if ch.desc is None:
         return
-    board = locate_board(g, board_vnum)
+    board = g.board(board_vnum)
     if board is None:
         ch.send("Error: Your board could not be found. Please report.\n")
         mud_log("Error in board_respond - board #{:d}", raw_or_none(board_vnum))
@@ -652,7 +637,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     if ch.is_npc():
         ch.send("Nuts.. looks like you forgot your eraser back in mobland...\r\n")
         return
-    board = locate_board(g, board_vnum)
+    board = g.board(board_vnum)
     if board is None:
         ch.send("Error: Your board could not be found. Please report.\n")
         mud_log("Error in Board_remove_msg - board #{:d}", raw_or_none(board_vnum))
@@ -666,7 +651,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     if msg is None:
         ch.send("That message exists only in your imagination.\r\n")
         return
-    obj = board_proto(g, board_vnum)
+    obj = g.board_proto(board_vnum)
     if obj is None:
         mud_log("Board doesn't exists! Weird.")
         return

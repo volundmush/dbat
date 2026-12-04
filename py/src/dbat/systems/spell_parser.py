@@ -27,13 +27,11 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
 from dbat.skills import UNUSED_LABEL, Ability, Skill, Spell, ability_by_id
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 lazy from dbat.dg import events
-lazy from dbat.entities.iterate import room_people
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.systems.search import generic_find
 
@@ -85,7 +83,7 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
     if sinfo is None:  # no spell (an unfilled number, or a skill's): it has no routines
         return 1
     if (
-        has_flag(room_of(g, caster.in_room), RoomFlag.PEACEFUL)
+        has_flag(g.room(caster.in_room), RoomFlag.PEACEFUL)
         and caster.admlevel < AdminLevel.IMPLEMENTOR
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
@@ -169,12 +167,12 @@ def mag_objectmagic(ch: Character, obj: Object, argument: str) -> None:
             # Solution: We special case the area/mass spells here.
             staff_spell = Spell.by_id(obj.value[VAL_STAFF_SPELL])
             if staff_spell is not None and spell_has_routine(staff_spell, MagRoutine.MASSES | MagRoutine.AREAS):
-                i = sum(1 for _ in room_people(g, ch.in_room))
+                i = sum(1 for _ in g.room_people(ch.in_room))
                 while i > 0:
                     i -= 1
                     call_magic(ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
             else:
-                for vict in room_people(g, ch.in_room):
+                for vict in g.room_people(ch.in_room):
                     if ch is not vict:
                         call_magic(ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
     elif kind == ItemType.WAND:

@@ -10,6 +10,8 @@ semantics")."""
 
 from __future__ import annotations
 
+import sys
+import time
 from dataclasses import dataclass, field
 lazy from collections.abc import Iterator
 
@@ -44,13 +46,38 @@ from dbat.dg.variables import Variables
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
-from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, vnum, zone_vnum
 lazy from dbat.commands.base import Entry
 lazy from dbat.commands.table import CommandTable
+lazy from dbat.consts import (
+    REQUEST_FILE,
+    VAL_ALL_HEALTH,
+    VAL_ALL_MAXHEALTH,
+    VAL_MONEY_SIZE,
+    Material,
+    RoomFlag,
+    WearFlag,
+)
+lazy from dbat.dg.registry import new_object_id, register_object
 lazy from dbat.dg.scheduler import Scheduler
 lazy from dbat.dg.triggers import Trigger, TriggerPrototype
+lazy from dbat.dg.uids import Uid, UidKind, character_named, everyone, log_lookup_miss, targetable_character
 lazy from dbat.entities import Character, Guild, MobPrototype, Object, ObjectPrototype, Room, Shop, Zone
-lazy from dbat.entities.iterate import each_member_of, walk
+lazy from dbat.entities.assemblies import assembly_place
+lazy from dbat.entities.flags import has_flag, set_flag
+lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_in_content_list, walk
+lazy from dbat.entities.object_utils import money_desc
+lazy from dbat.entities.objects import clear_object, obj_get_vnum
+lazy from dbat.io.paths import file_size
+lazy from dbat.io.writer import append_file
+lazy from dbat.net.messages import arena_watch
+lazy from dbat.net.output import write_to_output
+lazy from dbat.systems.search import isname
+lazy from dbat.util.formatting import str_format
+lazy from dbat.util.log import mud_log
+lazy from dbat.util.rng import rand_number
+lazy from dbat.util.stringutils import CAP, asctime_text, parse_int, str_eq_nocase
+lazy from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
     "SIZEOF",
@@ -1070,6 +1097,395 @@ class GameWorld:
 
     def each_affected(self) -> Iterator[Character]:
         return each_member_of(self.affect_list)
+
+    def room(self, vnum: room_vnum | None) -> Room | None:
+        return self.rooms.find(vnum) if vnum is not None else None
+
+    def obj_proto(self, vnum: obj_vnum | None) -> ObjectPrototype | None:
+        return self.object_prototypes.find(vnum) if vnum is not None else None
+
+    def mob_proto(self, vnum: mob_vnum | None) -> MobPrototype | None:
+        return self.mob_prototypes.find(vnum) if vnum is not None else None
+
+    def zone(self, vnum: zone_vnum) -> Zone | None:
+        """(zones.cpp)"""
+        return self.zones.find(vnum)
+
+    def zone_holding(self, vnum: int | vnum | None) -> Zone | None:
+        """The first zone, in vnum order, whose range holds vnum (a room's, an object's or a mob's); None for none."""
+        n = raw_or_none(vnum) if not isinstance(vnum, int) else vnum
+        for _, zone in self.zones.visit():  # no snapshot: nothing changes the zones meanwhile
+            if zone.bot <= n <= zone.top:
+                return zone
+        return None
+
+    def house(self, vnum: room_vnum | None) -> house_control_rec | None:
+        return next((h for h in self.houses if h.vnum == vnum), None)
+
+    def guild(self, vnum: guild_vnum) -> Guild | None:
+        """The guild numbered vnum, or None."""
+        return self.guilds.find(vnum)
+
+    def shop(self, vnum: shop_vnum) -> Shop | None:
+        """The shop numbered vnum, or None."""
+        return self.shops.find(vnum)
+
+    def vehicle(self, vnum: obj_vnum) -> Object | None:
+        """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
+        for _, i in self.objects.visit():
+            if i.type_flag == ItemType.VEHICLE and i.in_room is not None and obj_get_vnum(self, i) == vnum:
+                return i
+        return None
+
+    def character_by_uid(self, uid: Uid) -> Character | None:
+        """The character uid names (none, quietly, if it names something else)."""
+        if uid.kind is not UidKind.CHARACTER:
+            return None
+        ch = self.characters.find(uid.id)
+        if ch is None:
+            log_lookup_miss(self, "find_char", "character", uid)
+        return ch
+
+    def object_by_uid(self, uid: Uid) -> Object | None:
+        """The object uid names (none, quietly, if it names something else)."""
+        if uid.kind is not UidKind.OBJECT:
+            return None
+        obj = self.objects.find(uid.id)
+        if obj is None:
+            log_lookup_miss(self, "find_obj", "object", uid)
+        return obj
+
+    def room_by_uid(self, uid: Uid) -> Room | None:
+        """The room uid names."""
+        return self.room(room_vnum(uid.id)) if uid.kind is UidKind.ROOM and uid.id >= 0 else None
+
+    def by_uid(self, uid: Uid) -> Character | Object | Room | None:
+        """Whatever uid names."""
+        if uid.kind is UidKind.CHARACTER:
+            return self.character_by_uid(uid)
+        if uid.kind is UidKind.OBJECT:
+            return self.object_by_uid(uid)
+        return self.room_by_uid(uid)
+
+    def object_by_id(self, id_: int) -> Object | None:
+        """The object of that id (a miss logged, as by UID)."""
+        return self.object_by_uid(Uid(UidKind.OBJECT, id_))
+
+    def find_character(self, name: str) -> Character | None:
+        """The first character in the world by name, or by UID."""
+        if (uid := Uid.parse(name)) is not None:
+            return targetable_character(self, self.character_by_uid(uid))
+        return character_named(self, name, everyone(self))
+
+    def find_object(self, name: str) -> Object | None:
+        """The object in the world with that name, or UID."""
+        if (uid := Uid.parse(name)) is not None:
+            return self.object_by_uid(uid)
+        return next((o for _, o in list(self.objects.visit()) if isname(name, o.name)), None)
+
+    def find_room(self, name: str) -> Room | None:
+        """A room by UID or vnum."""
+        if (uid := Uid.parse(name)) is not None:
+            return self.room_by_uid(uid)
+        return self.room(room_vnum(parse_int(name)))
+
+    def player_index(self, name: str) -> int:
+        for i in range(self.top_of_p_table + 1):
+            if str_eq_nocase(self.player_table[i].name, name):
+                return i
+        return -1
+
+    def player_name(self, id_: int) -> str | None:
+        for i in range(self.top_of_p_table + 1):
+            if self.player_table[i].id == id_:
+                return self.player_table[i].name
+        return None
+
+    def player_id(self, name: str) -> int:
+        i = self.player_index(name)
+        return self.player_table[i].id if i >= 0 else -1
+
+    def player_name_or(self, id_: int, otherwise: str) -> str:
+        """(players.cpp) The name of the player of that idnum, or otherwise."""
+        name = self.player_name(id_)
+        return name if name is not None else otherwise
+
+    def board(self, board_vnum: obj_vnum) -> board_info | None:
+        return next((board for board in self.bboards if board.vnum == board_vnum), None)
+
+    def board_proto(self, vnum: obj_vnum) -> ObjectPrototype | None:
+        """The prototype of a board's object, or None if it has none."""
+        return self.object_prototypes.find(vnum)
+
+    def assembly(self, v: obj_vnum) -> assembly_data | None:
+        i = assembly_place(self, v)
+        return self.assemblies[i] if i < len(self.assemblies) and self.assemblies[i].lVnum == v else None
+
+    def find_assembly(self, pszAssemblyName: str) -> obj_vnum | None:
+        """The first assembly whose object is named so."""
+        from dbat.systems.search import isname
+
+        if not pszAssemblyName:
+            return None
+        for a in self.assemblies:
+            proto = self.obj_proto(a.lVnum)
+            if proto is None:
+                mud_log("SYSERR: assemblyFindAssembly(): Invalid vnum #{:d} in assembly table.", raw_or_none(a.lVnum))
+            elif isname(pszAssemblyName, proto.name):
+                return a.lVnum
+        return None
+
+    def shop_count(self, range_: vnum_range) -> int:
+        return sum(1 for shop in self.shops.all() if range_.holds(shop.vnum))
+
+    def guild_count(self, range_: vnum_range) -> int:
+        return sum(1 for guild in self.guilds.all() if range_.holds(guild.vnum))
+
+    def room_people(self, room: room_vnum | Room | None) -> Iterator[Character]:
+        """The characters in a room (by its vnum, or the room itself)."""
+        from dbat.entities import Room
+
+        r = room if isinstance(room, Room) else self.room(room)
+        return iter(r.occupants) if r is not None else iter(())
+
+    def room_contents(self, room: room_vnum | Room | None) -> Iterator[Object]:
+        """The objects lying in a room."""
+        from dbat.entities import Room
+
+        r = room if isinstance(room, Room) else self.room(room)
+        return iter(r.inventory) if r is not None else iter(())
+
+    def room_contents_slot(self, room: room_vnum | None) -> id_list | None:
+        r = self.room(room)
+        return r.contents if r is not None else None
+
+    def first_char(self, list_: id_list) -> Character | None:
+        return self.characters.find(list_.newest()) if list_ else None
+
+    def first_obj(self, list_: id_list) -> Object | None:
+        """The newest member of a list, as the head of the old linked lists was, or None if it is empty."""
+        return self.objects.find(list_.newest()) if list_ else None
+
+    def characters_in(self, list_: id_list) -> Iterator[Character]:
+        """The characters in list, which must be a room's people, for code that is handed one."""
+        return chars_in_room_list(self, list_)
+
+    def objects_in(self, list_: id_list) -> Iterator[Object]:
+        """The objects in list: any of the three lists above, for code that is handed one."""
+        return objs_in_content_list(self, list_)
+
+    def players_in_room(self, room: room_vnum | None) -> int:
+        num_players = 0
+        for i in self.each_connection():
+            if i.connected != ConnectionState.PLAYING:
+                continue
+            if i.character is None:
+                continue
+            if self.room(i.character.in_room) is None:
+                continue
+            if i.character.in_room != room:
+                continue
+            if i.character.admlevel >= AdminLevel.IMMORTAL and has_flag(i.character, PrefFlag.NOHASSLE):
+                continue  # Ignore Imms
+            num_players += 1
+        return num_players
+
+    def mob_in_room(self, mob: mob_vnum, room: room_vnum | None) -> bool:
+        found = False
+        for i in self.each_character():
+            if i.mob_vnum() == mob and i.in_room == room:
+                found = True
+        return found
+
+    def read_object(self, nr: obj_vnum) -> Object | None:
+        """A new object from the prototype nr, or None (logged) if there's no such prototype."""
+        proto = self.obj_proto(nr)
+        if proto is None:
+            mud_log("Object (V) {:d} does not exist in database.", nr)
+            return None
+        return proto.spawn()
+
+    def read_mobile(self, nr: mob_vnum) -> Character | None:
+        """A new mob from the prototype nr, or None (logged) if there's no such prototype."""
+        proto = self.mob_proto(nr)
+        if proto is None:
+            mud_log("WARNING: Mobile vnum {:d} does not exist in database.", nr)
+            return None
+        return proto.spawn()
+
+    def create_object(self) -> Object:
+        """A new object of no prototype, added to the object list."""
+        obj = Object(self)
+        clear_object(obj)
+        obj.id = new_object_id(self)
+        register_object(obj)
+        obj.generation = self.now()
+        obj.unique_id = -1
+        obj.scripts.assign_from_prototype()
+        return obj
+
+    def create_money(self, amount: int) -> Object | None:
+        """A pile of so much money, made from nothing (no prototype)."""
+
+        if amount <= 0:
+            mud_log("SYSERR: Try to create negative or 0 money. ({:d})", amount)
+            return None
+        obj = self.create_object()
+        descr = extra_descr_data()
+
+        obj.name = "zenni money"
+        descr.keyword = "zenni money"
+        if amount == 1:
+            obj.short_description = "a single zenni"
+            obj.description = "One miserable zenni is lying here"
+            descr.description = "It's just one miserable little zenni."
+        else:
+            obj.short_description = money_desc(amount)
+            obj.description = CAP(str_format("{} is lying here", money_desc(amount)))
+            if amount < 10:
+                descr.description = str_format("There is {:d} zenni.", amount)
+            elif amount < 100:
+                descr.description = str_format("There is about {:d} zenni.", 10 * (amount // 10))
+            elif amount < 1000:
+                descr.description = str_format("It looks to be about {:d} zenni.", 100 * (amount // 100))
+            elif amount < 100000:
+                descr.description = str_format(
+                    "You guess there is, maybe, {:d} zenni.",
+                    1000 * (amount // 1000 + rand_number(self, 0, amount // 1000)),
+                )
+            else:
+                descr.description = "There are is LOT of zenni."
+
+        obj.ex_description = [descr]
+        obj.type_flag = ItemType.MONEY
+        obj.value[(7)] = Material.GOLD.id
+        obj.value[VAL_ALL_MAXHEALTH] = 100
+        obj.value[VAL_ALL_HEALTH] = 100
+        obj.wear_flags = WearFlag(0)
+        set_flag(obj, WearFlag.TAKE, True)
+        obj.value[VAL_MONEY_SIZE] = amount
+        obj.cost = amount
+        obj.item_number = None
+        return obj
+
+    def send_to_room(self, room: room_vnum | None, text: str) -> None:
+        """text to everyone in room with a descriptor, and to the players watching it (the arena) or listening in."""
+        if room is None:
+            return
+        r = self.room(room)
+        if r is not None:
+            for id_ in r.people.ids():
+                i = self.characters.find(id_)
+                if i is not None and i.desc is not None:
+                    write_to_output(i.desc, text)
+        for _, d in self.descriptors.visit():
+            if d.connected != ConnectionState.PLAYING or d.character is None:
+                continue
+            ch = d.character
+            if (
+                ch.player_specials is not None
+                and PrefFlag.ARENAWATCH in ch.player_specials.pref
+                and arena_watch(ch) == room
+            ):
+                write_to_output(d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
+            if ch.listenroom is not None and ch.listenroom.value > 0:
+                roll = rand_number(self, 1, 101)
+                if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
+                    write_to_output(d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
+
+    def send_to_all(self, text: str) -> None:
+        """text to everyone playing."""
+
+        for i in self.each_connection():
+            if i.connected != ConnectionState.PLAYING:
+                continue
+            write_to_output(i, text)
+
+    def send_to_outdoor(self, text: str) -> None:
+        """text to everyone playing who's awake and outdoors."""
+
+        if not text:
+            return
+        for i in self.each_connection():
+            if i.connected != ConnectionState.PLAYING or i.character is None:
+                continue
+            if not i.character.is_awake() or not i.character.is_outside():
+                continue
+            write_to_output(i, text)
+
+    def send_to_moon(self, text: str) -> None:
+        """text to everyone playing who's awake and can see a moon."""
+
+        if not text:
+            return
+        for i in self.each_connection():
+            if i.connected != ConnectionState.PLAYING or i.character is None:
+                continue
+            if not i.character.is_awake() or not i.character.has_moon():
+                continue
+            write_to_output(i, text)
+
+    def send_to_planet(self, type_: int, planet: RoomFlag, text: str) -> None:
+        """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
+        from dbat.net.output import write_to_output
+        from dbat.util.rng import axion_dice
+
+        if not text:
+            return
+        for i in self.each_connection():
+            tch = i.character
+            if i.connected != ConnectionState.PLAYING or tch is None:
+                continue
+            if not tch.is_awake() or not has_flag(self.room(tch.in_room), planet):
+                continue
+            if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(self, -5)):
+                write_to_output(i, text)
+
+    def send_to_range(self, start: room_vnum, finish: room_vnum, text: str) -> None:
+        """text to everyone with a descriptor in the rooms from start to finish (Thx to Jamie Nelson of 4D)."""
+        from dbat.util.log import mud_log
+
+        if start > finish:
+            mud_log("send_to_range passed start room value greater then finish.")
+            return
+        for j in self.rooms.vnums():
+            if start <= j <= finish:
+                for i in self.room_people(j):
+                    if i.desc is not None:
+                        write_to_output(i.desc, text)
+
+    def send_to_imm(self, text: str) -> None:
+        """(broadcast.cpp) text to the immortals playing who log, and to the log."""
+        if not text:
+            return
+        from dbat.net.output import write_to_output
+
+        for _, i in self.descriptors.visit():
+            c = i.character
+            if i.connected != ConnectionState.PLAYING or c is None:
+                continue
+            if c.admlevel == AdminLevel.MORTAL or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
+                continue
+            write_to_output(i, "@g[ Log: ")
+            write_to_output(i, text)
+            write_to_output(i, " ]@n\n")
+        mud_log("{}", text)
+
+    def log_imm_action(self, text: str) -> None:
+        """An immortal's deed, written to the request file (unless it has grown too big)."""
+        try:
+            size = file_size(REQUEST_FILE)
+        except OSError as e:
+            print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
+            return
+        if size >= self.config_info.operation.max_filesize * 4:
+            return
+        if not append_file(REQUEST_FILE, str_format("{:<15.15} :: {}\n", asctime_text(self.now())[4:], text)):
+            print("SYSERR: log_imm_action", file=sys.stderr)
+
+    def now(self) -> int:
+        """The time, as the game sees it: pinned_time if it's set (for the tests), else the clock."""
+        return self.pinned_time if self.pinned_time else int(time.time())
 
 
 @dataclass(slots=True, eq=False)

@@ -19,7 +19,6 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
 from dbat.net.messages import act, act_msgs, act_target, act_triple
@@ -278,7 +277,7 @@ def _resolve_song(ch: Character) -> None:
     )
 
     teleport = _destination_of(song)
-    for vict in room_people(g, ch.in_room):
+    for vict in g.room_people(ch.in_room):
         if song == Song.SAFETY:
             if vict is ch or grouped_with(ch, vict):
                 _play_safety(ch, vict, skill)

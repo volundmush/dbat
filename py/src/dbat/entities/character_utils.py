@@ -12,18 +12,14 @@ from dbat.consts import (
     AdminFlag,
     AdminLevel,
     AffFlag,
-    ConnectionState,
     MobFlag,
-    PlayerFlag,
     Position,
-    PrefFlag,
     RoomFlag,
     act_to,
     alignments,
 )
-from dbat.entities import Character, MobPrototype, Zone
+from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import (
@@ -31,7 +27,7 @@ from dbat.structs import (
 )
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice
-from dbat.vnum import mob_vnum, obj_vnum, room_vnum, zone_vnum
+from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.net.messages import act, act_target
 
 __all__ = [
@@ -55,15 +51,12 @@ __all__ = [
     "c_ratio",
     "clampHealth",
     "dec_share",
-    "find_zone",
     "inc_share",
     "min1",
-    "mob_proto_of",
     "party_member",
     "planet_check",
     "roll_pursue",
     "room_planet_zenith",
-    "send_to_imm",
 ]
 
 
@@ -76,10 +69,6 @@ def clampHealth(val: float) -> float:
     if val != val:
         return 0.0
     return val
-
-
-def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> MobPrototype | None:
-    return g.mob_prototypes.find(vnum) if vnum is not None else None
 
 
 # ---- power level, ki and stamina ----
@@ -122,24 +111,6 @@ DEFAULT_ADMIN_FLAGS: tuple[tuple[AdminFlag, ...], ...] = (
     (AdminFlag.TRANSALL, AdminFlag.FORCEMASS, AdminFlag.ALLHOUSES),  # greater god
     (AdminFlag.SWITCHMORTAL, AdminFlag.INSTANTKILL, AdminFlag.CEDIT),  # implementor
 )  # fmt: skip
-
-
-def send_to_imm(g: GameWorld, text: str) -> None:
-    """(broadcast.cpp) text to the immortals playing who log, and to the log."""
-    if not text:
-        return
-    from dbat.net.output import write_to_output
-
-    for _, i in g.descriptors.visit():
-        c = i.character
-        if i.connected != ConnectionState.PLAYING or c is None:
-            continue
-        if c.admlevel == AdminLevel.MORTAL or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
-            continue
-        write_to_output(i, "@g[ Log: ")
-        write_to_output(i, text)
-        write_to_output(i, " ]@n\n")
-    mud_log("{}", text)
 
 
 def min1(x: float) -> float:
@@ -223,12 +194,12 @@ def planet_check(g: GameWorld, ch: Character | None, vict: Character | None) -> 
         RoomFlag.AETHER,
         RoomFlag.KONACK,
     ):
-        if has_flag(room_of(g, here), flag) and has_flag(room_of(g, there), flag):
+        if has_flag(g.room(here), flag) and has_flag(g.room(there), flag):
             return True
     if room_planet_zenith(g, here) and room_planet_zenith(g, there):
         return True
     return any(
-        has_flag(room_of(g, here), flag) and has_flag(room_of(g, there), flag)
+        has_flag(g.room(here), flag) and has_flag(g.room(there), flag)
         for flag in (
             RoomFlag.KANASSA,
             RoomFlag.YARDRAT,
@@ -267,11 +238,6 @@ SENSEI_START_ROOMS: dict[Sensei, int] = {Sensei.ROSHI: 1130, Sensei.KABITO: 1209
                        Sensei.TSUNA: 15009}  # fmt: skip
 
 
-def find_zone(g: GameWorld, vnum: zone_vnum) -> Zone | None:
-    """(zones.cpp)"""
-    return g.zones.find(vnum)
-
-
 def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.relocate import char_to_room
@@ -285,7 +251,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         skill = ch.skill(Skill.PURSUIT)
     elif ch.is_npc() and not has_flag(ch, MobFlag.SENTINEL):
         skill = ch.total_level()
-        if has_flag(room_of(g, vict.in_room), RoomFlag.NOMOB):
+        if has_flag(g.room(vict.in_room), RoomFlag.NOMOB):
             skill = -1
     else:
         skill = -1

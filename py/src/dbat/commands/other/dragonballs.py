@@ -33,18 +33,12 @@ from dbat.consts import (
 from dbat.db.etc.time_file import save_mud_time
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    mob_proto_of,
-    send_to_imm,
-)
-from dbat.entities.characters import read_mobile
 from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
-from dbat.entities.room_utils import room_of, room_sect
-from dbat.net.messages import act, act_target, send_to_planet, send_to_room
-from dbat.olc.genzon import find_zone_by_thing
+from dbat.entities.room_utils import room_sect
+from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -77,11 +71,11 @@ def _load_shadow_dragon(g: GameWorld, field: str, vnum: mob_vnum) -> None:
     room = getattr(g, field)
     if room is None or room.value <= 0:
         return
-    if mob_proto_of(g, vnum) is None or room_of(g, room) is None:
+    if g.mob_proto(vnum) is None or g.room(room) is None:
         mud_log("SYSERR: Can't put shadow dragon (mob {:d}) back in room {:d}: one of them doesn't exist.", vnum, room)
         setattr(g, field, None)
         return
-    char_to_room(g, read_mobile(g, vnum), room)
+    char_to_room(g, g.read_mobile(vnum), room)
 
 
 def load_shadow_dragons(g: GameWorld) -> None:
@@ -128,9 +122,9 @@ def wishSYS(g: GameWorld) -> None:
     if g.SELFISHMETER < 10:
         count = g.DRAGONC
         if count in _SHENRON_ROOM:
-            send_to_room(g, g.DRAGONR, _SHENRON_ROOM[count])
+            g.send_to_room(g.DRAGONR, _SHENRON_ROOM[count])
         if count in _SHENRON_SKY:
-            send_to_planet(g, 0, RoomFlag.EARTH, _SHENRON_SKY[count])
+            g.send_to_planet(0, RoomFlag.EARTH, _SHENRON_SKY[count])
         if count == 290:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
@@ -150,8 +144,7 @@ def wishSYS(g: GameWorld) -> None:
             g.WISH[1] = 0
         return
 
-    send_to_room(
-        g,
+    g.send_to_room(
         g.DRAGONR,
         "@RThe dragon balls suddenly begin to crack and darkness begins to pour out through the cracks! Shenron begins to turn pitch black slowly as the darkness escapes. Suddenly Shenron explodes out into the distance in seven parts. Each part taking a dragon ball with it!@n\r\n",
     )
@@ -161,13 +154,13 @@ def wishSYS(g: GameWorld) -> None:
     g.WISH[1] = 0
     place = 0
     while place < len(_DRAGONS):
-        if room_of(g, num) is not None and any(has_flag(room_of(g, num), flag) for flag in _SCATTER_PLANETS):
+        if g.room(num) is not None and any(has_flag(g.room(num), flag) for flag in _SCATTER_PLANETS):
             setattr(g, _DRAGONS[place][0], num)
             place += 1
         num = room_vnum(rand_number(g, 200, 20000))
         save_mud_time(g, g.time_info)
     for field_, vnum in _DRAGONS:
-        char_to_room(g, read_mobile(g, vnum), getattr(g, field_))
+        char_to_room(g, g.read_mobile(vnum), getattr(g, field_))
     dragon = g.characters.find(g.EDRAGON_uid)
     if dragon is not None:
         dragon.extract()
@@ -195,10 +188,10 @@ class CmdSummon(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        if not has_flag(room_of(g, ch.in_room), RoomFlag.EARTH):
+        if not has_flag(g.room(ch.in_room), RoomFlag.EARTH):
             ch.send("@wYou can not summon Shenron when you are not on earth.@n\r\n")
             return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.NOINSTANT) or has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
+        if has_flag(g.room(ch.in_room), RoomFlag.NOINSTANT) or has_flag(g.room(ch.in_room), RoomFlag.PEACEFUL):
             ch.send("You can not summon shenron in this protected area!\r\n")
             return
         if room_sect(g, ch.in_room) == Sector.INSIDE:
@@ -234,8 +227,8 @@ class CmdSummon(Command):
         g.SHENRON = True
         g.DRAGONC = 300
         g.DRAGONR = ch.in_room
-        send_to_imm(g, str_format("Shenron summoned to room: {:d}\r\n", raw_or_none(g.DRAGONR)))
-        zone = find_zone_by_thing(g, g.DRAGONR)
+        g.send_to_imm(str_format("Shenron summoned to room: {:d}\r\n", raw_or_none(g.DRAGONR)))
+        zone = g.zone_holding(g.DRAGONR)
         if zone is not None:
             g.DRAGONZ = zone.number
 
@@ -248,10 +241,10 @@ class CmdSummon(Command):
             used[ball] = True
             obj.leave()
             obj.extract()
-        if mob_proto_of(g, mob_vnum(21)) is None:
-            send_to_imm(g, "Shenron doesn't exist!")
+        if g.mob_proto(mob_vnum(21)) is None:
+            g.send_to_imm("Shenron doesn't exist!")
             return
-        mob = nn(read_mobile(g, mob_vnum(21)))
+        mob = nn(g.read_mobile(mob_vnum(21)))
         char_to_room(g, mob, room_vnum(0))
         g.EDRAGON_uid = mob.id
 
@@ -284,8 +277,7 @@ def _second_wish(g: GameWorld) -> str:
 
 
 def _shenron_says_no(g: GameWorld) -> None:
-    send_to_room(
-        g,
+    g.send_to_room(
         g.DRAGONR,
         "@wShenron says, '@CYour wish cannot be granted, You might want to try something else instead, mortal!@w'@n\r\n",
     )
@@ -340,8 +332,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
     def grant(w: _wisher) -> bool:
         g = w.g
         wch = w.first()
-        send_to_room(
-            g,
+        g.send_to_room(
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {} {}!{}@w'@n\r\n",
@@ -379,8 +370,7 @@ def _refuse(w: _wisher) -> bool:
 
 def _not_dead(wch: Character) -> None:
     g = wch.world
-    send_to_room(
-        g,
+    g.send_to_room(
         g.DRAGONR,
         str_format("@wShenron says, '@C{} is not dead, and can not be revived.@w'@n\r\n", wch.display_name()),
     )
@@ -389,9 +379,9 @@ def _not_dead(wch: Character) -> None:
 def _return_to_life(wch: Character, zero_is_300: bool) -> None:
     """quirk: reviving one sends a death room of 0 to room 300, reviving more sends them to room 0"""
     g = wch.world
-    if room_of(g, wch.droom) is None:
+    if g.room(wch.droom) is None:
         wch.droom = room_vnum(300)
-    if room_of(g, wch.droom) is None:
+    if g.room(wch.droom) is None:
         return
     wch.leave()
     char_to_room(g, wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
@@ -415,8 +405,7 @@ def _revive(w: _wisher) -> bool:
         if not dead(named[0]):
             _not_dead(named[0])
             return False
-        send_to_room(
-            g,
+        g.send_to_room(
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {} has returned to life!{}@w'@n\r\n",
@@ -448,8 +437,7 @@ def _revive(w: _wisher) -> bool:
         return False
 
     if count == 2:
-        send_to_room(
-            g,
+        g.send_to_room(
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {} and {} have returned to life!{}@w'@n\r\n",
@@ -459,8 +447,7 @@ def _revive(w: _wisher) -> bool:
             ),
         )
     else:
-        send_to_room(
-            g,
+        g.send_to_room(
             g.DRAGONR,
             str_format(
                 "@wShenron says, '@CYour wish has been granted, {}, {}, and {} have returned to life!!{}@w'@n\r\n",
@@ -504,8 +491,7 @@ def _immortality(w: _wisher) -> bool:
     g = w.g
     if g.WISH[0] != 0:
         return False
-    send_to_room(
-        g,
+    g.send_to_room(
         g.DRAGONR,
         str_format(
             "@wShenron says, '@CYour wish has been granted, {} is now immortal!@w'@n\r\n", w.first().display_name()
@@ -530,8 +516,7 @@ def _immortality(w: _wisher) -> bool:
 
 def _immortality_spent(w: _wisher) -> bool:
     if w.g.WISH[0] == 1:
-        send_to_room(
-            w.g,
+        w.g.send_to_room(
             w.g.DRAGONR,
             "@wShenron says, '@CI can not grant that wish, there is not enough remaining power in this summoning!@w'@n\r\n",
         )
@@ -540,8 +525,7 @@ def _immortality_spent(w: _wisher) -> bool:
 
 def _mortality(w: _wisher) -> bool:
     g = w.g
-    send_to_room(
-        g,
+    g.send_to_room(
         g.DRAGONR,
         str_format(
             "@wShenron says, '@CYour wish has been granted, {} is now mortal!{}@w'@n\r\n",
@@ -568,9 +552,8 @@ def _senzus(w: _wisher) -> bool:
     """quirk: the one wishing gets the senzus, and has no wait"""
     g = w.g
     for _ in range(10):
-        w.ch.inventory.add(read_object(g, obj_vnum(1)))
-    send_to_room(
-        g,
+        w.ch.inventory.add(g.read_object(obj_vnum(1)))
+    g.send_to_room(
         g.DRAGONR,
         str_format(
             "@wShenron says, '@CYour wish has been granted, {} now possesses 10 senzus!{}@w'@n\r\n",
@@ -585,8 +568,7 @@ def _senzus(w: _wisher) -> bool:
 
 def _roleplay(w: _wisher) -> bool:
     g = w.g
-    send_to_room(
-        g,
+    g.send_to_room(
         g.DRAGONR,
         str_format(
             "@wShenron says, '@CYour wish has been granted, {}!{}@w'@n\r\n", w.first().display_name(), _second_wish(g)
@@ -708,7 +690,7 @@ def shenron_hears(ch: Character, text: str) -> bool:
 
     granted = any(word in text and grant(w) for word, grant in _WISHES)
     if not granted:
-        send_to_room(g, g.DRAGONR, "@wShenron says, '@CDo not waste my time with wishes I can not grant...@w'@n\r\n")
+        g.send_to_room(g.DRAGONR, "@wShenron says, '@CDo not waste my time with wishes I can not grant...@w'@n\r\n")
         return True
     if g.WISH[0] == 1:
         g.WISH[1] = 1

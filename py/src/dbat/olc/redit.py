@@ -25,14 +25,11 @@ from dbat.consts import (
 from dbat.db.world.rooms import save_rooms
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
-from dbat.entities.objects import read_object
-from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.extra_desc import extra_desc_editor, extra_desc_style
 from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.genwld import add_room, copy_room_value, delete_room
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
 from dbat.olc.modify import smash_tilde, string_write, text_slot
@@ -285,7 +282,7 @@ class room_editor(olc_session):
         elif a == _EXIT_MENU:
             self.exit_menu_choice(d, line)
         elif a == _EXIT_NUMBER:
-            if number != -1 and room_of(g, room_vnum(number)) is None:
+            if number != -1 and g.room(room_vnum(number)) is None:
                 write_to_output(d, "That room does not exist, try again : ")
                 return
             self.exit().to_room = vnum_or_none(room_vnum, number)
@@ -342,7 +339,7 @@ class room_editor(olc_session):
                     None,
                     act_target(act_to.room),
                 )
-                ch.inventory.add(read_object(g, REMODEL_DROID))
+                ch.inventory.add(g.read_object(REMODEL_DROID))
             return
 
         redit_save_internally(self.room, self.vnum, nn(self.zone), self.script.triggers)
@@ -356,7 +353,7 @@ class room_editor(olc_session):
             self.vnum,
         )
         if g.config_info.operation.auto_save_olc:
-            save_rooms(g, find_zone_by_thing(g, self.vnum.value))
+            save_rooms(g, g.zone_holding(self.vnum.value))
             update_space(g)
             if _is_mortal(d):
                 write_to_output(
@@ -493,7 +490,7 @@ def redit_save_internally(room: Room, vnum: room_vnum, zone: Zone, triggers: lis
     room.number = vnum
     room.zone = zone
     add_room(room)
-    there = nn(room_of(g, vnum))
+    there = nn(g.room(vnum))
     there.proto_script = list(triggers)
     there.scripts.assign_from_prototype()
 
@@ -503,7 +500,7 @@ def start_room_editor(d: descriptor_data, editor: room_editor, number: int) -> N
     g = d.world
     ch = nn(d.character)
     editor.vnum = room_vnum(number)
-    existing = room_of(g, room_vnum(number))
+    existing = g.room(room_vnum(number))
     if existing is not None:
         editor.room = copy_room_value(existing)
         # quirk: a room without a name or description gets "undefined"

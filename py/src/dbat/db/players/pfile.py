@@ -90,7 +90,7 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.db.fileop import player_path
-from dbat.db.players.index import get_ptable_by_name, save_player_index
+from dbat.db.players.index import save_player_index
 from dbat.db.players.script_vars import save_char_vars
 from dbat.entities import Character
 from dbat.entities.affect import (
@@ -99,7 +99,6 @@ from dbat.entities.affect import (
 )
 from dbat.entities.field_paths import get_path, set_path
 from dbat.entities.flags import has_flag
-from dbat.entities.game_world import game_now
 from dbat.flags import GameFlag
 from dbat.game_enum import Family, member_or
 from dbat.io.load_error import load_error
@@ -797,7 +796,7 @@ def write_pfile_tags(ch: Character, out: text_writer, affects: list[affected_typ
 def load_char(name: str, ch: Character) -> int:
     """Loads the player called name into ch: their place in the player index, or -1 if they couldn't be."""
     g = ch.world
-    id_ = get_ptable_by_name(g, name)
+    id_ = g.player_index(name)
     if id_ < 0:
         return -1
     fname = player_path(PLR_FILE, g.player_table[id_].name)
@@ -938,10 +937,10 @@ def load_char(name: str, ch: Character) -> int:
 
     if not ch.time.created:
         mud_log("No creation timestamp for user {}, using current time", ch.display_name())
-        ch.time.created = game_now(g)
+        ch.time.created = g.now()
     if not ch.time.birth:
         mud_log("No birthday for user {}, using standard starting age determination", ch.display_name())
-        ch.time.birth = game_now(g) - birth_age(ch)
+        ch.time.birth = g.now() - birth_age(ch)
     if not ch.time.maxage:
         mud_log("No max age for user {}, using standard max age determination", ch.display_name())
         ch.time.maxage = ch.time.birth + max_age(ch)
@@ -973,8 +972,8 @@ def save_char(ch: Character) -> None:
                 ch.host = d.host
         # We only update the time.played and time.logon if the character is playing.
         if d.connected == ConnectionState.PLAYING:
-            ch.time.played = ch.time.played + (game_now(g) - ch.time.logon)
-            ch.time.logon = game_now(g)
+            ch.time.played = ch.time.played + (g.now() - ch.time.logon)
+            ch.time.logon = g.now()
 
     fname = player_path(PLR_FILE, ch.display_name())
     if fname is None:
@@ -1019,7 +1018,7 @@ def save_char(ch: Character) -> None:
     for slot, obj in char_eq:
         ch.equipment.equip(obj, slot)
 
-    id_ = get_ptable_by_name(g, ch.display_name())
+    id_ = g.player_index(ch.display_name())
     if id_ < 0:
         return
     p = g.player_table[id_]

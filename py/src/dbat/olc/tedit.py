@@ -29,7 +29,6 @@ from dbat.db.etc.time_file import save_mud_time
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.io.writer import append_file, text_writer
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
@@ -55,7 +54,7 @@ def news_string_cleanup(d: descriptor_data, terminator: StringAdd) -> None:
         if not d.draft:
             mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
         else:
-            tmstr = asctime_text(game_now(g))
+            tmstr = asctime_text(g.now())
             draft = d.draft.replace("\r", "")
             entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.newsbuf,
                                ch.display_name(), tmstr, draft)  # fmt: skip
@@ -64,7 +63,7 @@ def news_string_cleanup(d: descriptor_data, terminator: StringAdd) -> None:
                 write_to_output(d, "The news file couldn't be opened; your entry was not saved.\r\n")
             else:
                 d.newsbuf = ""
-                g.NEWSUPDATE = game_now(g)
+                g.NEWSUPDATE = g.now()
                 save_mud_time(g, g.time_info)
                 for i in g.each_connection():
                     if not desc_is_playing(i):
@@ -117,7 +116,7 @@ class text_file_editor(olc_session):
             text = text.replace("\r", "")  # strip_cr(), in the game's copy too
             slot.set(text)
             if news:
-                stamp = time.asctime(time.localtime(game_now(g)))
+                stamp = time.asctime(time.localtime(g.now()))
                 fl.print("\n-----------------------------------------------\n@Y{} @cUpdated By@D: @C{}@n\r\n-----------------------------------------------\n{}\n",
                          stamp, ch.display_name(), text)  # fmt: skip
             else:
@@ -128,7 +127,7 @@ class text_file_editor(olc_session):
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "OLC: {} saves '{}'.", ch.display_name(), self.file)
         write_to_output(d, "Saved.\r\n")
         if news:
-            g.NEWSUPDATE = game_now(g)
+            g.NEWSUPDATE = g.now()
             save_mud_time(g, g.time_info)
             for i in g.each_connection():
                 ich = i.character

@@ -9,9 +9,8 @@ import os
 from dbat.consts import MAX_ACCOUNT_SLOTS, USER_FILE, AdminLevel
 from dbat.db.fileop import player_path
 from dbat.db.players.accounts import customRead, read_account_file, write_account
-from dbat.db.players.index import get_ptable_by_name, remove_player
+from dbat.db.players.index import remove_player
 from dbat.entities import Character
-from dbat.entities.character_utils import send_to_imm
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, account, descriptor_data
 from dbat.util.asserts import nn
@@ -95,7 +94,7 @@ def reward_offline_user(g: GameWorld, name: str, amt: int) -> None:
     if not canceled:
         a.rpp += amt
     if write_account(name, a) and canceled:
-        send_to_imm(g, "RPP would be below 0, reward canceled.")
+        g.send_to_imm("RPP would be below 0, reward canceled.")
 
 
 def empty_account_slots_named(d: descriptor_data, name: str) -> None:
@@ -130,7 +129,7 @@ def userDelete(d: descriptor_data) -> None:
         return
     for slot in d.acct.slots:
         if not str_eq_nocase(slot, "Empty"):
-            player_i = get_ptable_by_name(g, slot)
+            player_i = g.player_index(slot)
             if player_i >= 0:
                 remove_player(g, player_i)
     with contextlib.suppress(OSError):

@@ -34,7 +34,6 @@ from dbat.entities.character_utils import (
     align_name,
 )
 from dbat.entities.flags import set_flag
-from dbat.entities.game_world import game_now
 from dbat.game_enum import GameEnum
 from dbat.io.reader import c_atol
 from dbat.net.messages import show_help
@@ -1273,7 +1272,7 @@ def _apply_draft(d: descriptor_data) -> None:
     _roll_starting_stats(ch)
     for i, a in enumerate(dr.answers):
         _apply_answer(ch, _QUESTIONS[i].answers[a])
-    ch.time.birth = game_now(g) - _age_chosen(ch, dr.age) * SECS_PER_MUD_YEAR
+    ch.time.birth = g.now() - _age_chosen(ch, dr.age) * SECS_PER_MUD_YEAR
     if dr.alignment > 0:  # at a cost
         ch.alignment = _ALIGNMENTS[dr.alignment - 1]
         ch.lose_base_power_level_percent(0.2, False)

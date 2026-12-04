@@ -18,9 +18,6 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -177,7 +174,6 @@ def do_start(ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
     g = ch.world
     from dbat.db.players.pfile import save_char
-    from dbat.entities.objects import read_object
     from dbat.net.output import write_to_output
     from dbat.systems.local_limits import set_title
 
@@ -269,22 +265,22 @@ def do_start(ch: Character) -> None:
     ch.lifeperc = 75
 
     # assign starting items etc...
-    ch.inventory.add(read_object(g, obj_vnum(17)))
+    ch.inventory.add(g.read_object(obj_vnum(17)))
     if ch.race is Race.HOSHIJIN:
-        ch.inventory.add(read_object(g, obj_vnum(3428)))
-    ch.inventory.add(read_object(g, obj_vnum(17998)))
+        ch.inventory.add(g.read_object(obj_vnum(3428)))
+    ch.inventory.add(g.read_object(obj_vnum(17998)))
 
     if ch.sensei is Sensei.TAPION or ch.sensei is Sensei.GINYU:
-        ch.inventory.add(read_object(g, obj_vnum(19050)))
+        ch.inventory.add(g.read_object(obj_vnum(19050)))
         if rand_number(g, 1, 2) == 2:
-            ch.inventory.add(read_object(g, obj_vnum(19050)))
+            ch.inventory.add(g.read_object(obj_vnum(19050)))
         if rand_number(g, 1, 2) == 2:
-            ch.inventory.add(read_object(g, obj_vnum(19050)))
+            ch.inventory.add(g.read_object(obj_vnum(19050)))
     elif ch.sensei is Sensei.DABURA:
-        ch.inventory.add(read_object(g, obj_vnum(19055)))
-        ch.inventory.add(read_object(g, obj_vnum(19055)))
+        ch.inventory.add(g.read_object(obj_vnum(19055)))
+        ch.inventory.add(g.read_object(obj_vnum(19055)))
 
-    send_to_imm(g, str_format("New character created, {}, by user, {}.", ch.display_name(), ch.account_name()))
+    g.send_to_imm(str_format("New character created, {}, by user, {}.", ch.display_name(), ch.account_name()))
     advance_level(ch, ch.sensei)
 
     ch.basepl = max(ch.basepl, 100)

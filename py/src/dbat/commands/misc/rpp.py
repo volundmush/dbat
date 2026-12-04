@@ -22,11 +22,7 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import read_object
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
 from dbat.skills import Skill
@@ -115,7 +111,7 @@ def _receipt(ch: Character, item: _rpp_item) -> None:
 
 def _hand_over(ch: Character, vnum: obj_vnum, heavy: int) -> None:
     g = ch.world
-    obj = nn(read_object(g, vnum))
+    obj = nn(g.read_object(vnum))
     if heavy:
         obj.weight = heavy
     ch.inventory.add(obj)
@@ -178,8 +174,7 @@ def rpp_feature(ch: Character, arg: str) -> None:
     ch.send("You now have the following line underneath you when someone sees you in a room as:\n@C{}@n\r\n", line)
     ch.feature = line
     if change:
-        send_to_imm(
-            g,
+        g.send_to_imm(
             str_format(
                 "{} has altered their extra description. Make sure the reason is legit! If it is then reimb them 2 RPP.\r\n",
                 ch.account_name(),
@@ -400,4 +395,4 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     save_account(d)
     save_char(ch)
     _receipt(ch, item)
-    send_to_imm(g, str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))
+    g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))

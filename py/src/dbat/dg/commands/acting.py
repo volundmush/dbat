@@ -8,7 +8,6 @@ from dbat.consts import UID_CHAR, ConnectionState, FindFlag, PrefFlag
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_people
 from dbat.structs import script_memory
 from dbat.systems.search import search_target
 from dbat.util.args import take_arg
@@ -55,7 +54,7 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
         if room is None:
             r.log("oforce called by object in NOWHERE")
             return
-        for tch in room_people(g, room):
+        for tch in g.room_people(room):
             if is_valid_target(tch, Gods.refuse):
                 tch.execute_command(line)
         return

@@ -19,16 +19,14 @@ from dbat.commands.offense.texts import flight as texts
 from dbat.consts import AffFlag, ExtraFlag, MobFlag, RoomFlag, Sector, act_to
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import (
     room_get_dmg,
     room_get_geffect,
-    room_of,
     room_sect,
     room_set_dmg,
     room_set_geffect,
 )
-from dbat.net.messages import act, act_msgs, act_target, act_triple, send_to_room
+from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -38,9 +36,8 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.combat.fighting import impact_sound
 lazy from dbat.dg.messages import send_to_zone
-lazy from dbat.entities.objects import obj_get_vnum, read_object
+lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
-lazy from dbat.olc.genzon import find_zone_by_thing
 lazy from dbat.systems.techniques import tech_impact_scenery
 
 __all__ = ["charged_balls_tick", "deflected", "goes_on", "homing_balls_tick"]
@@ -59,7 +56,7 @@ def _scar(g: GameWorld, room: room_vnum | None) -> None:
 
 def _shake_zone(ch: Character, text: str) -> None:
     g = ch.world
-    zone = find_zone_by_thing(g, ch.in_room)
+    zone = g.zone_holding(ch.in_room)
     if zone is not None:
         send_to_zone(text, zone)
 
@@ -74,7 +71,7 @@ def deflected(ch: Character, vict: Character, title: str, kind: AttackKind, roll
     def told(text: str) -> str:
         return text.replace("{}", title)
 
-    for other in room_people(g, ch.in_room):
+    for other in g.room_people(ch.in_room):
         if other is ch or other is vict or not ch.can_kill(other, None, 1) or rand_number(g, 1, 101) < 90:
             continue
         if parry_roll(other) > rand_number(g, 1, 140):
@@ -85,14 +82,14 @@ def deflected(ch: Character, vict: Character, title: str, kind: AttackKind, roll
         act_triple(act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), vict, None, other)
         Hit(ch, other, attack_damage(ch, kind, roll, share), DamageSort.KI).deal()
         return
-    for obj in room_contents(g, ch.in_room):
+    for obj in g.room_contents(ch.in_room):
         if not has_flag(obj, ExtraFlag.UNBREAKABLE) and rand_number(g, 1, 101) >= 80:
             to_char, to_room = texts.DEFLECTED_AT_SOMETHING
             act(told(to_char), True, vict, obj, None, act_target(act_to.actor))
             act(told(to_room), True, vict, obj, None, act_target(act_to.room))
             Hit(ch, obj, 25, DamageSort.KI).deal()
             return
-    if has_flag(room_of(g, vict.in_room), RoomFlag.SPACE):
+    if has_flag(g.room(vict.in_room), RoomFlag.SPACE):
         return
     to_char, to_room = texts.DEFLECTED_AT_GROUND
     act(told(to_char), True, vict, None, None, act_target(act_to.actor))
@@ -124,7 +121,7 @@ def _both(ch: Character, vict: Character, text: str, room_text: str | None = Non
 
 def _goes_straight(ch: Character, vict: Character) -> None:
     g, here = ch.world, vict.in_room
-    if has_flag(room_of(g, here), RoomFlag.SPACE):
+    if has_flag(g.room(here), RoomFlag.SPACE):
         return
     if room_sect(g, ch.in_room) != Sector.INSIDE:
         impact_sound(ch, "@wA loud roar is heard nearby!@n\r\n")
@@ -153,7 +150,7 @@ def _launch(
     ch: Character, vict: Character, vnum: obj_vnum, kind: AttackKind, roll: int, share: float, skill: Skill
 ) -> None:
     """A ball after vict."""
-    ball = read_object(ch.world, vnum)
+    ball = ch.world.read_object(vnum)
     if ball is None:  # a builder deleted it
         return
     obj_to_room(ch.world, ball, ch.in_room)
@@ -323,9 +320,9 @@ class FallingBall:
         g, ball = self.g, self.ball
         ch = self.ch
         if self.target.in_room != ball.in_room:
-            send_to_room(g, ball.in_room, self.told.on_area)
+            g.send_to_room(ball.in_room, self.told.on_area)
             roll = ch.skill_for_attempt(self.skill)
-            for vict in room_people(g, ball.in_room):
+            for vict in g.room_people(ball.in_room):
                 if self.in_reach(ch, vict, direct=False):
                     self.engulfs(ch, vict, roll, ball.kicharge // 2, counted=False)
             self.explodes(ch)
@@ -333,7 +330,7 @@ class FallingBall:
         if ch.in_room == ball.in_room:
             self.sky.times = 2
         self.tell(self.told.on_target)
-        send_to_room(g, ball.in_room, "\r\n")
+        g.send_to_room(ball.in_room, "\r\n")
         if self.target.current_power_level() * self.sky.times >= ball.kicharge * self.worth:
             self.tell(texts.OVERPOWERED)
             Hit(ch, self.target, 0, DamageSort.KI).deal()
@@ -344,7 +341,7 @@ class FallingBall:
         roll = ch.skill_for_attempt(self.skill)
         damage = ball.kicharge if self.strength is None else int(ball.kicharge * self.strength)
         Hit(ch, self.target, damage, DamageSort.KI).deal()
-        for vict in room_people(g, ball.in_room):
+        for vict in g.room_people(ball.in_room):
             if self.in_reach(ch, vict, direct=True):
                 self.engulfs(ch, vict, roll, damage // 2, counted=True)
         self.explodes(ch)

@@ -47,9 +47,6 @@ from dbat.db.world.load_rules import (
 from dbat.dg.triggers import read_trigger_line
 from dbat.entities import Character, MobPrototype, MobTemplate, Zone
 from dbat.entities.affect import affect_checked_specific, affect_is_loadable
-from dbat.entities.character_utils import (
-    mob_proto_of,
-)
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
 from dbat.game_enum import member_or
@@ -321,7 +318,7 @@ def read_mob_file(g: GameWorld, reader: text_reader) -> None:
 def check_mobile_strings(mob: MobTemplate) -> None:
     """A prototype with an empty string gets "An undefined string." in its place, logged."""
     g = mob.world
-    index = mob_proto_of(g, mob.nr)
+    index = g.mob_proto(mob.nr)
     assert index is not None
     for field, what in (
         ("long_descr", "long description"),

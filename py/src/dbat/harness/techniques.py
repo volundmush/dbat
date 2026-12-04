@@ -176,7 +176,6 @@ class Driver:
     """One booted game, the cast in the arena, and the grid."""
 
     def __init__(self, gr: grid) -> None:
-        from dbat.entities.objects import read_object
         from dbat.entities.relocate import char_to_room, obj_to_room
         from dbat.harness.scene_kit import ARENA, cast
         from dbat.vnum import obj_vnum, room_vnum
@@ -197,13 +196,13 @@ class Driver:
             ch.level = 20
             place(ch, ARENA)
             if a.armed:
-                sword = read_object(g, obj_vnum(301))
+                sword = g.read_object(obj_vnum(301))
                 assert sword is not None
                 ch.equipment.equip(sword, WearSlot.WIELD)
             th.th_take_output(ch)
             self.att.append(ch)
         th.th_take_output(self.victim)
-        cast.chest = read_object(g, obj_vnum(300))  # to aim at
+        cast.chest = g.read_object(obj_vnum(300))  # to aim at
         obj_to_room(g, cast.chest, ARENA)
         cast.android = th.th_player_as(g, "Andy", AdminLevel.MORTAL, Race.ANDROID, Sensei.ANDSIX)
         cast.android.level = 20
@@ -213,7 +212,6 @@ class Driver:
     def play(self, out: list[str], a: int, att: Character, level: int, perf: int, defence: int, target: str,
              charge: str, sit: situation | None, seed: int) -> None:  # fmt: skip
         """sit is a situation, or None for the grid's plain setup."""
-        from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA
         from dbat.systems.search import get_char_room_vis, search_target
@@ -225,7 +223,7 @@ class Driver:
         dummy = get_char_room_vis(att, search_target("dummy"))
         beast = None
         if attack.beast:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
-            beast = att = read_mobile(g, mob_vnum(310))  # type: ignore[assignment]
+            beast = att = g.read_mobile(mob_vnum(310))  # type: ignore[assignment]
             assert att is not None
             char_to_room(g, att, ARENA)
         chars = [victim] if beast is not None else [att, victim]
@@ -266,7 +264,6 @@ class Driver:
         out.append(th.th_write_case_record(g, chars, False))
 
     def play_scene(self, out: list[str], part: str, att: Character, sc: Scene, seed: int) -> None:
-        from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA, cast
         from dbat.systems.search import get_char_room_vis, search_target
@@ -277,7 +274,7 @@ class Driver:
         dummy = get_char_room_vis(att, search_target("dummy"))
         chars: list[Character | None] = [att, victim, cast.helper]
         if sc.by_mob:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
-            mob = read_mobile(g, mob_vnum(310))
+            mob = g.read_mobile(mob_vnum(310))
             assert mob is not None
             att = mob
             char_to_room(g, att, ARENA)

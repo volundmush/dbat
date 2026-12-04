@@ -14,21 +14,17 @@ from dbat.registry import id_list
 from dbat.structs import id_table
 
 if TYPE_CHECKING:
-    from dbat.entities import Character, Object, Room
+    from dbat.entities import Character, Object
     from dbat.structs import GameWorld
     from dbat.vnum import room_vnum
 
 __all__ = [
-    "char_list",
     "char_list_from",
+    "chars_in_room_list",
     "each_member_of",
-    "first_char",
-    "first_obj",
-    "obj_list",
     "obj_list_from",
+    "objs_in_content_list",
     "place_of",
-    "room_contents",
-    "room_people",
     "walk",
 ]
 
@@ -54,7 +50,7 @@ def walk[T, K](
             yield x
 
 
-def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
+def chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
     """The characters in list, which must be one room's people."""
     entries: list[tuple[int, room_vnum | None]] = []
     for id_ in list_.ids():
@@ -64,7 +60,7 @@ def _chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
     return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
 
 
-def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
+def objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
     """The objects in list: a room's contents, an inventory or a container's."""
     entries: list[tuple[int, obj_place]] = []
     for id_ in list_.ids():
@@ -72,43 +68,6 @@ def _objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
         if o is not None:
             entries.append((id_, place_of(o)))
     return walk(entries, lambda id_: g.objects.find(id_), place_of)
-
-
-def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
-    """The characters in a room (by its vnum, or the room itself)."""
-    from dbat.entities import Room
-    from dbat.entities.room_utils import room_of
-
-    r = room if isinstance(room, Room) else room_of(g, room)
-    return iter(r.occupants) if r is not None else iter(())
-
-
-def room_contents(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Object]:
-    """The objects lying in a room."""
-    from dbat.entities import Room
-    from dbat.entities.room_utils import room_of
-
-    r = room if isinstance(room, Room) else room_of(g, room)
-    return iter(r.inventory) if r is not None else iter(())
-
-
-def obj_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
-    """The objects in list: any of the three lists above, for code that is handed one."""
-    return _objs_in_content_list(g, list_)
-
-
-def char_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
-    """The characters in list, which must be a room's people, for code that is handed one."""
-    return _chars_in_room_list(g, list_)
-
-
-def first_obj(g: GameWorld, list_: id_list) -> Object | None:
-    """The newest member of a list, as the head of the old linked lists was, or None if it is empty."""
-    return g.objects.find(list_.newest()) if list_ else None
-
-
-def first_char(g: GameWorld, list_: id_list) -> Character | None:
-    return g.characters.find(list_.newest()) if list_ else None
 
 
 def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterator[Object]:

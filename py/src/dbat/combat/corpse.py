@@ -29,8 +29,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.object_utils import create_money
-from dbat.entities.objects import create_obj, obj_get_vnum, read_object
+from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room, object_list_new_owner
 from dbat.net.messages import act, act_target
 from dbat.skills import Skill
@@ -70,7 +69,7 @@ class Severed(Enum):
 def leave_part(vict: Character, part: Severed) -> None:
     """That part of vict's body is left lying in their room."""
     g = vict.world
-    obj = create_obj(g)
+    obj = g.create_object()
     obj.item_number = None
     obj.in_room = None
     match part:
@@ -129,7 +128,7 @@ _LEFT: Final = {
 
 def _body(ch: Character) -> Object:
     """A corpse that looks as ch died, without what they had."""
-    corpse = create_obj(ch.world)
+    corpse = ch.world.create_object()
     corpse.item_number = None
     corpse.in_room = None
     name, description, short = _LOOKS[ch.death_type]
@@ -160,7 +159,7 @@ def _falls_to_ash(ch: Character) -> None:
     else:
         n = 1
     for _ in range(n):
-        obj_to_room(g, nn(read_object(g, ASHES)), ch.in_room)
+        obj_to_room(g, nn(g.read_object(ASHES)), ch.in_room)
 
 
 def _as_container(corpse: Object, ch: Character) -> None:
@@ -182,7 +181,7 @@ def _take_gold(corpse: Object, ch: Character) -> None:
     if ch.gold <= 0:
         return
     if ch.is_npc() or ch.desc is not None:  # (or someone linkdead could have it twice)
-        corpse.inventory.add(nn(create_money(ch.world, ch.gold)))
+        corpse.inventory.add(nn(ch.world.create_money(ch.gold)))
     ch.gold = 0
 
 
@@ -226,7 +225,7 @@ def _carve(ch: Character, killer: Character | None) -> None:
     ):
         return
     killer.send("The choice edible meat is preserved because of your skill.\r\n")
-    meat = nn(read_object(g, STEAK))
+    meat = nn(g.read_object(STEAK))
     ch.inventory.add(meat)
     meat.short_description = str_format("@RRaw {}@R Steak@n", ch.display_name())
     meat.name = str_format("Raw {} Steak", ch.name)

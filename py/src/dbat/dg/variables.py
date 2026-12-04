@@ -338,7 +338,6 @@ def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     """The value of a variable named var that has no field, as the script sc, of trigger type type_, sees it."""
     from dbat.consts import ROOM_ID_BASE
     from dbat.dg.uids import uid_text
-    from dbat.entities.game_world import game_now
     from dbat.util.stringutils import str_eq_nocase
 
     vd = _find_variable(sc, trig, var)
@@ -349,7 +348,7 @@ def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     if str_eq_nocase(var, "global"):  # so "remote varname %global%" will work
         return str(ROOM_ID_BASE)
     if str_eq_nocase(var, "ctime"):
-        return str(game_now(g))
+        return str(g.now())
     for name, per_kind in _COMMAND_NAMES:
         if str_eq_nocase(var, name):
             return per_kind[type_.id]

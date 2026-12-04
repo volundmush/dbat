@@ -27,13 +27,8 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities import Character
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.iterate import room_people
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.net.messages import act, act_target
@@ -179,7 +174,7 @@ def _named_in(ch: Character, text: str) -> tuple[Character | None, str]:
     (capitalised: CAP() changes it in place)"""
     g = ch.world
     name = ""
-    for vict in room_people(g, ch.in_room):
+    for vict in g.room_people(ch.in_room):
         if vict is ch:
             continue
         name = CAP(str_format("*{}", vict.display_name()))
@@ -247,7 +242,7 @@ class CmdNews(Command):
                 ch.send("That news entry does not exist.\r\n")
                 return
             ch.send("{}\r\n", buf)
-            ch.lastpl = game_now(g)
+            ch.lastpl = g.now()
             ch.wait = PULSE_1SEC
             return
         if not str_eq_nocase(arg, "list"):
@@ -257,7 +252,7 @@ class CmdNews(Command):
         if entries <= 0:
             ch.send("The news file is empty right now.\r\n")
             return
-        ch.lastpl = game_now(g)
+        ch.lastpl = g.now()
         ch.wait = PULSE_1SEC
         ch.send(buf)
 
@@ -291,7 +286,7 @@ class CmdNewsedit(Command):
             return
         lookup = _next_news_number(fl)
         if not lookup:
-            send_to_imm(g, "ERROR: News file entries are disorganized. Report to Iovan for analysis.\r\n")
+            g.send_to_imm("ERROR: News file entries are disorganized. Report to Iovan for analysis.\r\n")
             return
 
         act("$n begins to edit the news.", True, ch, None, None, act_target(act_to.room))

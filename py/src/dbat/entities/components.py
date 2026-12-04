@@ -249,10 +249,9 @@ class CarriedInventory(Inventory):
 def _house_crash(g: GameWorld, room: room_vnum | None) -> None:
     """A house's room is saved again when what's in it changes."""
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.room_utils import room_of
 
-    if has_flag(room_of(g, room), RoomFlag.HOUSE):
-        set_flag(room_of(g, room), RoomFlag.HOUSE_CRASH, True)
+    if has_flag(g.room(room), RoomFlag.HOUSE):
+        set_flag(g.room(room), RoomFlag.HOUSE_CRASH, True)
 
 
 class ContainerInventory(Inventory):
@@ -332,7 +331,6 @@ class RoomInventory(Inventory):
 
     def remove(self, obj: Object) -> None:
         """obj_from_room()"""
-        from dbat.net.messages import send_to_room
 
         g = self._world
         posted = obj.posted_to
@@ -341,7 +339,7 @@ class RoomInventory(Inventory):
                 text = str_format("{}@W shakes loose from {}@W.@n\r\n", posted.short_description, obj.short_description)
             else:
                 text = str_format("{}@W comes loose from {}@W.@n\r\n", obj.short_description, posted.short_description)
-            send_to_room(g, posted.in_room, text)
+            g.send_to_room(posted.in_room, text)
             posted.posted_to = None
             posted.posttype = 0
             obj.posted_to = None
@@ -365,13 +363,11 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     sinks it, the sky drops it, a hatch brings its vehicle)."""
     from dbat.db.etc.auction import auc_load
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.game_world import game_now
-    from dbat.entities.objects import obj_get_vnum, read_object
-    from dbat.entities.relocate import find_vehicle_by_vnum
-    from dbat.entities.room_utils import room_of, room_sect
-    from dbat.net.messages import act, act_target, send_to_room
+    from dbat.entities.objects import obj_get_vnum
+    from dbat.entities.room_utils import room_sect
+    from dbat.net.messages import act, act_target
 
-    r = room_of(g, room)
+    r = g.room(room)
     if obj is None or r is None:
         mud_log(
             "SYSERR: Illegal value(s) passed to obj_to_room. (Room #{:d}, obj {})",
@@ -381,8 +377,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
         return
     assert room is not None
     if (has_flag(r, RoomFlag.GARDEN1) or has_flag(r, RoomFlag.GARDEN2)) and obj.type_flag != ItemType.PLANT:
-        send_to_room(
-            g,
+        g.send_to_room(
             room,
             str_format(
                 "{} @wDisappears in a puff of smoke! It seems the room was designed to vaporize anything not plant "
@@ -398,7 +393,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     r.contents.add(obj.id)
     obj.in_room = room
     obj.carried_by = None
-    obj.lload = game_now(g)
+    obj.lload = g.now()
     vnum = obj_get_vnum(g, obj)
     if obj.type_flag == ItemType.VEHICLE and ExtraFlag.UNBREAKABLE not in obj.extra_flags and _vnum_above(vnum, 19199):
         set_flag(obj, ExtraFlag.UNBREAKABLE, True)
@@ -407,14 +402,14 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
         and not _vnum_above(vnum, 19199)
         and (_vnum_between(vnum, 18800, 18999) or _vnum_between(vnum, 19100, 19199))
     ):
-        house = read_object(g, obj_vnum(obj.value[0]))
+        house = g.read_object(obj_vnum(obj.value[0]))
         object_to_room(g, house, room_vnum(obj.value[6]))
         obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
     if obj.type_flag == ItemType.HATCH and obj.value[0] > 1 and _vnum_above(vnum, 19199):
-        vehicle = find_vehicle_by_vnum(g, obj_vnum(obj.value[VAL_HATCH_DEST]))
+        vehicle = g.vehicle(obj_vnum(obj.value[VAL_HATCH_DEST]))
         if vehicle is None:
-            if room_of(g, room_vnum(obj.value[3])) is not None:
-                vehicle = read_object(g, obj_vnum(obj.value[0]))
+            if g.room(room_vnum(obj.value[3])) is not None:
+                vehicle = g.read_object(obj_vnum(obj.value[0]))
                 object_to_room(g, vehicle, room_vnum(obj.value[3]))
                 if obj.action_description:
                     if vehicle is None:
@@ -449,7 +444,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     if down is not None and room_sect(g, obj.in_room) == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act("$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
-        here = room_of(g, obj.in_room)
+        here = g.room(obj.in_room)
         assert here is not None
         here.inventory.remove(obj)
         object_to_room(g, obj, numb)
@@ -480,9 +475,9 @@ def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None
     """char_to_room()"""
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.room_utils import room_get_light, room_of, room_set_light
+    from dbat.entities.room_utils import room_get_light, room_set_light
 
-    r = room_of(g, room)
+    r = g.room(room)
     if ch is None or r is None:
         mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", raw_or_none(room), "ch")
         return
@@ -660,7 +655,7 @@ def character_leave(ch: Character) -> None:
     """char_from_room()"""
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.room_utils import room_get_light, room_of, room_set_light
+    from dbat.entities.room_utils import room_get_light, room_set_light
 
     g = ch.world
     if ch.in_room is None:
@@ -675,7 +670,7 @@ def character_leave(ch: Character) -> None:
             room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
     if has_flag(ch, PlayerFlag.AURALIGHT):
         room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
-    r = room_of(g, ch.in_room)
+    r = g.room(ch.in_room)
     assert r is not None
     r.people.remove(ch.id)
     ch.in_room = None
@@ -689,9 +684,7 @@ def object_leave(obj: Object) -> None:
     elif obj.in_obj is not None:
         obj.in_obj.inventory.remove(obj)
     elif obj.in_room is not None:
-        from dbat.entities.room_utils import room_of
-
-        r = room_of(obj.world, obj.in_room)
+        r = obj.world.room(obj.in_room)
         assert r is not None
         r.inventory.remove(obj)
     else:

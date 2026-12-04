@@ -22,7 +22,6 @@ from dbat.consts import (
 from dbat.dg.registry import new_object_id, register_object
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
 from dbat.entities.flags import set_flag
-from dbat.entities.game_world import game_now
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -33,12 +32,9 @@ from dbat.vnum import obj_vnum, raw_or_none
 __all__ = [
     "check_unique_id",
     "clear_object",
-    "create_obj",
     "init_obj_unique_hash",
     "obj_assign",
     "obj_get_vnum",
-    "obj_proto_of",
-    "read_object",
     "remove_unique_id",
     "spawn_object",
     "sprintuniques",
@@ -75,10 +71,6 @@ def obj_get_vnum(g: GameWorld, obj: ObjectTemplate | None) -> obj_vnum | None:
     if obj is None:
         return None
     return obj.item_number
-
-
-def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> ObjectPrototype | None:
-    return g.object_prototypes.find(vnum) if vnum is not None else None
 
 
 # Object's fields that point at other entities: `*obj = *proto` copies the pointer, not what it points at
@@ -153,27 +145,6 @@ def check_unique_id(g: GameWorld, obj: Object | None) -> None:
         elem = elem.next_e
 
 
-def create_obj(g: GameWorld) -> Object:
-    """A new object of no prototype, added to the object list."""
-    obj = Object(g)
-    clear_object(obj)
-    obj.id = new_object_id(g)
-    register_object(obj)
-    obj.generation = game_now(g)
-    obj.unique_id = -1
-    obj.scripts.assign_from_prototype()
-    return obj
-
-
-def read_object(g: GameWorld, nr: obj_vnum) -> Object | None:
-    """A new object from the prototype nr, or None (logged) if there's no such prototype."""
-    proto = obj_proto_of(g, nr)
-    if proto is None:
-        mud_log("Object (V) {:d} does not exist in database.", nr)
-        return None
-    return proto.spawn()
-
-
 def spawn_object(proto: ObjectPrototype) -> Object:
     """ObjectPrototype.spawn(): a new object made from proto, registered."""
     g = proto.world
@@ -186,7 +157,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     obj.id = new_object_id(g)
     register_object(obj)
 
-    obj.generation = game_now(g)
+    obj.generation = g.now()
     obj.unique_id = -1
 
     obj.scripts.assign_from_prototype(proto)
@@ -214,13 +185,13 @@ def _vnum_listing(ch: Character, matches: Callable[[ObjectPrototype], bool]) -> 
 
     found = 0
     for nr in g.object_prototypes.vnums():
-        proto = nn(obj_proto_of(g, nr))
+        proto = nn(g.obj_proto(nr))
         if matches(proto):
             found += 1
             ch.send(
                 "{:>3d}. [{:>5d}] {:<40} {}\r\n",
                 found,
-                raw_or_none(nn(obj_proto_of(g, nr)).vnum),
+                raw_or_none(nn(g.obj_proto(nr)).vnum),
                 proto.short_description,
                 "[TRIG]" if proto.proto_script else "",
             )

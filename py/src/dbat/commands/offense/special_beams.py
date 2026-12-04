@@ -22,7 +22,7 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
-from dbat.net.messages import act, act_target, send_to_room
+from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.techniques import tech_handle_burn
@@ -107,10 +107,10 @@ class CmdHonoo(KiAttack):
         g, here = self.g, self.ch.in_room
         depth = room_get_geffect(g, here)
         if depth < -1:
-            send_to_room(g, here, "The water surrounding the area evaporates some!\r\n")
+            g.send_to_room(here, "The water surrounding the area evaporates some!\r\n")
             room_set_geffect(g, here, depth + 1)
         elif depth == -1:
-            send_to_room(g, here, "The water surrounding the area evaporates completely away!\r\n")
+            g.send_to_room(here, "The water surrounding the area evaporates completely away!\r\n")
             room_set_geffect(g, here, 0)
 
     def object_damage(self) -> int:

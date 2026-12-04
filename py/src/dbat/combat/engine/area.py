@@ -16,8 +16,6 @@ from dbat.combat.kinds import DamageSort, Outcome
 from dbat.consts import AffFlag, MobFlag, Position, RoomFlag, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_people
-from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -96,7 +94,7 @@ class AreaAttack(KiAttack):
         self.roll = ch.skill_for_attempt(self.skill)
         if self.perfection() == 2:
             self.roll += 5
-        self.count = sum(1 for vict in room_people(g, ch.in_room) if vict is not ch and self.worth(vict))
+        self.count = sum(1 for vict in g.room_people(ch.in_room) if vict is not ch and self.worth(vict))
         if self.count <= 0:
             self.send("There is no one worth targeting around.\r\n")
             return
@@ -122,7 +120,7 @@ class AreaAttack(KiAttack):
             cool_down(ch, self.cooldown_last)
 
     def at_war(self) -> bool:
-        if has_flag(room_of(self.g, self.ch.in_room), RoomFlag.PEACEFUL):
+        if has_flag(self.g.room(self.ch.in_room), RoomFlag.PEACEFUL):
             self.send("This room just has such a peaceful, easy feeling...\r\n")
             return False
         return True
@@ -142,7 +140,7 @@ class AreaAttack(KiAttack):
         """Each it catches vanishes, escapes or is hit."""
         g, ch = self.g, self.ch
         caught = 0
-        for vict in room_people(g, ch.in_room):
+        for vict in g.room_people(ch.in_room):
             if vict is ch or not self.catches(vict) or (self.most and caught >= self.most):
                 continue
             caught += 1

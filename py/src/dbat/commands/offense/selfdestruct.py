@@ -10,7 +10,6 @@ from dbat.commands.offense.texts import selfdestruct as texts
 from dbat.consts import AffFlag, MobFlag, PlayerFlag, Position, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.iterate import room_people
 from dbat.net.messages import act, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -102,7 +101,7 @@ class CmdSelfdestruct(Command):
         g, ch = self.g, self.ch
         damage = self.blast(wide=True)
         self.tell(texts.EXPLODES)
-        for vict in room_people(g, ch.in_room):
+        for vict in g.room_people(ch.in_room):
             if vict is ch or not ch.can_kill(vict, None, 3) or has_flag(vict, MobFlag.NOKILL):
                 continue
             act_triple(texts.CAUGHT, ch, None, vict)

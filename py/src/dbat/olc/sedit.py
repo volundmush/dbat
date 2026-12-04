@@ -22,13 +22,9 @@ from dbat.consts import (
 )
 from dbat.db.world.shops import save_shops
 from dbat.entities import Shop, Zone
-from dbat.entities.character_utils import mob_proto_of
-from dbat.entities.objects import obj_proto_of
-from dbat.entities.room_utils import room_of
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
-from dbat.olc.genshp import add_shop, copy_shop, find_shop, set_npc_message
-from dbat.olc.genzon import find_zone_by_thing
+from dbat.olc.genshp import add_shop, copy_shop, set_npc_message
 from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
@@ -148,8 +144,8 @@ class shop_editor(olc_session):
                 str_format(
                     "{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n",
                     i,
-                    nn(obj_proto_of(g, p)).vnum,
-                    nn(obj_proto_of(g, p)).short_description,
+                    nn(g.obj_proto(p)).vnum,
+                    nn(g.obj_proto(p)).short_description,
                 ),
             )
         write_to_output(
@@ -172,7 +168,7 @@ class shop_editor(olc_session):
         clear_screen(d)
         write_to_output(d, "##     VNUM     Room\r\n\r\n")
         for i, r in enumerate(self.shop.in_room):
-            room = room_of(g, r)
+            room = g.room(r)
             if room is not None:
                 write_to_output(d, str_format("{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n", i, r, room.name))
             else:
@@ -238,8 +234,8 @@ class shop_editor(olc_session):
         keeper = shop.keeper is not None
         write_to_output(d, str_format(
             "-- Shop Number : [@c{:d}@n]\r\n@g0@n) Keeper      : [@c{:d}@n] @y{}\r\n@g1@n) Open 1      : @c{:>4d}@n          @g2@n) Close 1     : @c{:>4d}\r\n@g3@n) Open 2      : @c{:>4d}@n          @g4@n) Close 2     : @c{:>4d}\r\n@g5@n) Sell rate   : @c{:>1.2f}@n          @g6@n) Buy rate    : @c{:>1.2f}\r\n@g7@n) Keeper no item : @y{}\r\n@g8@n) Player no item : @y{}\r\n@g9@n) Keeper no cash : @y{}\r\n@gA@n) Player no cash : @y{}\r\n@gB@n) Keeper no buy  : @y{}\r\n@gC@n) Buy success    : @y{}\r\n@gD@n) Sell success   : @y{}\r\n@gE@n) No Trade With  : @c{}\r\n@gF@n) Shop flags     : @c{}\r\n@gR@n) Rooms Menu\r\n@gP@n) Products Menu\r\n@gT@n) Accept Types Menu\r\n@gW@n) Copy Shop\r\n@gQ@n) Quit\r\nEnter Choice : ",
-            self.number, nn(mob_proto_of(g, shop.keeper)).vnum.value if keeper else -1,
-            nn(mob_proto_of(g, shop.keeper)).short_descr if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
+            self.number, nn(g.mob_proto(shop.keeper)).vnum.value if keeper else -1,
+            nn(g.mob_proto(shop.keeper)).short_descr if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
             shop.profit_buy, shop.profit_sell, shop.no_such_item1, shop.no_such_item2, shop.missing_cash1, shop.missing_cash2,
             shop.do_not_buy, shop.message_buy, shop.message_sell, (shop.with_who.label_list() or "None "), (shop.bitvector.mask_label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
@@ -296,7 +292,7 @@ class shop_editor(olc_session):
                 self.number,
             )
             if g.config_info.operation.auto_save_olc:
-                save_shops(g, find_zone_by_thing(g, self.number.value))
+                save_shops(g, g.zone_holding(self.number.value))
                 write_to_output(d, "Shop saved to disk.\r\n")
             else:
                 write_to_output(d, "Shop saved to memory.\r\n")
@@ -366,12 +362,12 @@ class shop_editor(olc_session):
             return
         elif a == _KEEPER:
             keeper = vnum_or_none(mob_vnum, n)  # -1 for none
-            if keeper is not None and mob_proto_of(g, keeper) is None:
+            if keeper is not None and g.mob_proto(keeper) is None:
                 write_to_output(d, "That mobile does not exist, try again : ")
                 return
             shop.keeper = keeper
             if keeper is not None:  # the keeper's own special goes behind the shop's
-                index = nn(mob_proto_of(g, keeper))
+                index = nn(g.mob_proto(keeper))
                 shop.func = index.func if index.func is not shop_keeper else None
                 index.func = shop_keeper
         elif a == _TYPE_MENU:
@@ -384,7 +380,7 @@ class shop_editor(olc_session):
             self.namelist_menu(d)
             return
         elif a == _NEW_PRODUCT:
-            if n != -1 and obj_proto_of(g, obj_vnum(n)) is None:  # -1 adds nothing
+            if n != -1 and g.obj_proto(obj_vnum(n)) is None:  # -1 adds nothing
                 write_to_output(d, "That object does not exist, try again : ")
                 return
             if n > 0:
@@ -396,7 +392,7 @@ class shop_editor(olc_session):
             self.products_menu(d)
             return
         elif a == _NEW_ROOM:
-            if n != -1 and room_of(g, room_vnum(n)) is None:  # -1 adds no room
+            if n != -1 and g.room(room_vnum(n)) is None:  # -1 adds no room
                 write_to_output(d, "That room does not exist, try again : ")
                 return
             if n >= 0:
@@ -420,7 +416,7 @@ class shop_editor(olc_session):
                 self.no_trade_menu(d)
                 return
         elif a == _COPY:
-            source = find_shop(g, shop_vnum(n))
+            source = g.shop(shop_vnum(n))
             if source is not None:
                 copy_shop(shop, source)
             else:
@@ -443,7 +439,7 @@ def start_shop_editor(d: descriptor_data, editor: shop_editor, number: int) -> N
     g = d.world
     ch = nn(d.character)
     editor.number = shop_vnum(number)
-    existing = find_shop(g, editor.number)
+    existing = g.shop(editor.number)
     if existing is not None:
         copy_shop(editor.shop, existing)
     else:

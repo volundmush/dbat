@@ -28,7 +28,7 @@ from dbat.game_enum import member_or
 from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
 from dbat.io.writer import text_writer
 from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
-from dbat.olc.genzon import create_world_index, find_zone_by_thing
+from dbat.olc.genzon import create_world_index
 from dbat.skills import Skill
 from dbat.structs import GameWorld, extra_descr_data, room_direction_data
 from dbat.util.log import mud_log
@@ -92,7 +92,7 @@ def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: Direction
 
 def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
     what = f"room #{vnum.value:d}"
-    zone = find_zone_by_thing(g, vnum)
+    zone = g.zone_holding(vnum)
     if zone is None:
         raise reader.fail(f"room #{vnum.value:d} is outside of any zone")
     if g.rooms.find(vnum) is not None:

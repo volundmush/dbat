@@ -21,7 +21,6 @@ from dbat.consts import (
 )
 from dbat.db.text.help import save_help
 from dbat.db.world.boot import index_boot
-from dbat.entities.character_utils import send_to_imm
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.improved_edit import send_editor_help
@@ -119,8 +118,7 @@ class help_editor(olc_session):
         """Puts the entry into the help table and writes the table out"""
         g = d.world
         write_to_output(d, "Help saved to disk.\r\n")
-        send_to_imm(
-            g,
+        g.send_to_imm(
             str_format(
                 "@gHedit@D: @w{}@G has just edited and saved, @Y{}@G.@n",
                 nn(d.character).name,

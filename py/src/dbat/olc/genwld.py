@@ -7,9 +7,7 @@ import dataclasses
 
 from dbat.consts import AdminLevel, Direction, LogLevel, SaveKind
 from dbat.entities import Room
-from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.relocate import char_to_room, obj_to_room
-from dbat.entities.room_utils import room_of
 from dbat.olc.genolc import add_to_save_list, text_or_undefined
 from dbat.structs import Char, GameWorld, room_direction_data, room_vnum
 from dbat.util.asserts import nn
@@ -61,7 +59,7 @@ def add_room(room: Room) -> room_vnum | None:
     one."""
     g = room.world
     vnum = room.number
-    slot = room_of(g, vnum)
+    slot = g.room(vnum)
     if slot is not None:
         slot.scripts.extract()
         people, contents = slot.people, slot.contents
@@ -86,7 +84,7 @@ def add_room(room: Room) -> room_vnum | None:
 
 
 def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
-    room = room_of(g, vnum)
+    room = g.room(vnum)
     if vnum <= room_vnum(0) or room is None:  # Can't delete void yet.
         return False
 
@@ -107,10 +105,10 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
         g.r_frozen_start_room = room_vnum(0)  # The Void
 
     # Dump the contents of this room into the Void. We could also just extract the people, mobs, and objects here.
-    for obj in list(room_contents(g, vnum)):
+    for obj in list(g.room_contents(vnum)):
         obj.leave()
         obj_to_room(g, obj, room_vnum(0))
-    for ppl in list(room_people(g, vnum)):
+    for ppl in list(g.room_people(vnum)):
         ppl.leave()
         char_to_room(g, ppl, room_vnum(0))
 

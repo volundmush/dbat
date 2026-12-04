@@ -8,8 +8,6 @@ from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, mob_cmd_
 from dbat.dg.uids import can_wear_on_pos, wear_position
 from dbat.entities import Character, Object
 from dbat.entities.flags import set_flag
-from dbat.entities.iterate import room_contents, room_people
-from dbat.entities.room_utils import room_of
 from dbat.systems.search import get_obj_in_list_vis, get_obj_pos_in_equip_vis, isname, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -25,8 +23,6 @@ __all__ = ["do_mjunk", "do_mload", "do_mpurge", "do_mtransform", "dupe", "load",
 def load(r: AnyRunner, argument: str) -> None:
     """mload, oload, wload <mob|obj> <vnum> [<room> | <who or container> [<wear position>]]: a mob loaded into the
     owner's room (or the room numbered), an object into it (or onto, or into, who or what is named)."""
-    from dbat.entities.characters import read_mobile
-    from dbat.entities.objects import read_object
     from dbat.entities.relocate import char_to_room, obj_to_room
 
     g, room_runs = r.g, r.letter == "w"
@@ -46,11 +42,11 @@ def load(r: AnyRunner, argument: str) -> None:
         rnum = room
         if target:
             rnum = room_vnum(parse_int(target)) if is_digit(target[0]) else None
-            if rnum is None or room_of(g, rnum) is None:
+            if rnum is None or g.room(rnum) is None:
                 r.log(str_format("{}load: room target vnum doesn't exist (loading mob vnum {:d} to room {})", r.letter,
                                  number, target))  # fmt: skip
                 return
-        loaded = read_mobile(g, mob_vnum(number))
+        loaded = g.read_mobile(mob_vnum(number))
         if loaded is None:
             r.log(r.choose("mload: bad mob vnum", "oload: bad mob vnum", "mload: bad mob vnum"))  # quirk: wload's
             return
@@ -62,7 +58,7 @@ def load(r: AnyRunner, argument: str) -> None:
         r.log(str_format("{}load: bad type", r.letter))
         return
 
-    object_ = read_object(g, obj_vnum(number))
+    object_ = g.read_object(obj_vnum(number))
     if object_ is None:
         r.log(str_format("{}load: bad object vnum", r.letter))
         return
@@ -112,10 +108,10 @@ def purge(r: AnyRunner, argument: str) -> None:
     if not arg:  # purge all
         rm = r.room()
         if rm is not None:
-            for tch in room_people(g, rm):
+            for tch in g.room_people(rm):
                 if tch.is_npc() and tch is not r.owner:
                     tch.extract()
-            for item in room_contents(g, rm):
+            for item in g.room_contents(rm):
                 if item is not r.owner:
                     item.extract()
         return
@@ -182,7 +178,7 @@ def do_mjunk(ch: Character, argument: str) -> None:
 def do_mtransform(ch: Character, argument: str) -> None:
     """Transforms into a different mobile."""
     g = ch.world
-    from dbat.entities.characters import char_assign, read_mobile
+    from dbat.entities.characters import char_assign
     from dbat.entities.relocate import char_to_room
 
     this_rnum = ch.nr
@@ -199,7 +195,7 @@ def do_mtransform(ch: Character, argument: str) -> None:
     if not is_digit(arg[0]) and arg[0] != "-":
         r.log("mtransform: bad argument")
         return
-    m = read_mobile(g, mob_vnum(parse_int(arg)) if is_digit(arg[0]) else mob_vnum(parse_int(arg[1:])))
+    m = g.read_mobile(mob_vnum(parse_int(arg)) if is_digit(arg[0]) else mob_vnum(parse_int(arg[1:])))
     if m is None:
         r.log("mtransform: bad mobile vnum")
         return
@@ -241,7 +237,7 @@ def do_mtransform(ch: Character, argument: str) -> None:
 def otransform(r: ObjectRunner, argument: str) -> None:
     """Transforms into a different object. (Note: this shouldn't be used with containers unless both objects are
     containers!)"""
-    from dbat.entities.objects import obj_assign, read_object
+    from dbat.entities.objects import obj_assign
 
     g, obj = r.g, r.owner
     arg, _ = take_arg(argument)
@@ -251,7 +247,7 @@ def otransform(r: ObjectRunner, argument: str) -> None:
     if not is_digit(arg[0]):
         r.log("otransform: bad argument")
         return
-    o = read_object(g, obj_vnum(parse_int(arg)))
+    o = g.read_object(obj_vnum(parse_int(arg)))
     if o is None:
         r.log("otransform: bad object vnum")
         return

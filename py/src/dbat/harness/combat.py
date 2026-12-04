@@ -49,7 +49,7 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
-from dbat.entities.room_utils import room_of, room_set_dmg, room_set_gravity
+from dbat.entities.room_utils import room_set_dmg, room_set_gravity
 from dbat.harness import scene_kit as kit
 from dbat.harness import th
 from dbat.harness.cases import Tally, fork_case, read_transcripts
@@ -270,11 +270,10 @@ class Fight:
         ch.charge = int(ch.maximum_ki() * r.choice((0, 0.02, 0.2, 0.5, 1, 1)))
 
     def mob(self, vnum: int | None = None, power: int | None = None) -> Character:
-        from dbat.entities.characters import read_mobile
         from dbat.entities.relocate import char_to_room
 
         r = self.r
-        ch = read_mobile(self.g, mob_vnum(vnum if vnum is not None else r.choice((310, 311, 312, 320))))
+        ch = self.g.read_mobile(mob_vnum(vnum if vnum is not None else r.choice((310, 311, 312, 320))))
         assert ch is not None
         if vnum is None and self.chance(0.15):
             self.renumber(ch, r.choice((25, 81, 83, 87, 17917)))
@@ -371,10 +370,9 @@ class Fight:
         return obj
 
     def thing(self, vnum: int) -> Object:
-        from dbat.entities.objects import read_object
         from dbat.entities.relocate import obj_to_room
 
-        obj = read_object(self.g, obj_vnum(vnum))
+        obj = self.g.read_object(obj_vnum(vnum))
         assert obj is not None
         obj_to_room(self.g, obj, ARENA)
         return obj
@@ -398,7 +396,7 @@ class Fight:
 
     def place(self) -> None:
         r = self.r
-        room = room_of(self.g, ARENA)
+        room = self.g.room(ARENA)
         assert room is not None
         if self.chance(0.5):
             room.sector_type = r.choice(list(Sector))
@@ -420,9 +418,9 @@ class Fight:
         """Everyone moved to this room, made if it isn't there."""
         from dbat.entities.relocate import char_to_room
 
-        here = room_of(self.g, ARENA)
+        here = self.g.room(ARENA)
         assert here is not None
-        room = room_of(self.g, room_vnum(vnum))
+        room = self.g.room(room_vnum(vnum))
         if room is None:
             room = self.g.rooms.emplace(room_vnum(vnum))
             room.number = room_vnum(vnum)
@@ -512,7 +510,7 @@ class Fight:
                     f"++ {obj.short_description} in {obj.in_room} ki {obj.kicharge} distance {obj.distance} weight "
                     f"{obj.weight} values {[obj.value[i] for i in range(8)]} flags {obj.extra_flags.value:x}\n"
                 )
-        room = room_of(g, ARENA)
+        room = g.room(ARENA)
         assert room is not None
         out.append(f"++ arena dmg {room.dmg} effect {room.geffect}\n")
         return "".join(out)
@@ -562,7 +560,7 @@ def spar(f: Fight) -> None:
         set_flag(f.att, PrefFlag.INSTRUCT, True)
     if f.chance(0.2):
         for flag in (RoomFlag.WORKOUT, RoomFlag.HBTC):
-            set_flag(room_of(f.g, ARENA), flag, True)
+            set_flag(f.g.room(ARENA), flag, True)
     if f.chance(0.1) and f.att.equipment[WearSlot.ABOUT] is None:
         shell = f.carried(f.att, 1127)
         shell.leave()
@@ -1046,7 +1044,7 @@ def death(f: Fight) -> None:
     """Someone near death, killed in every sort of place and way."""
     r = f.r
     f.place()
-    room = room_of(f.g, ARENA)
+    room = f.g.room(ARENA)
     assert room is not None
     room.sector_type = r.choice(list(Sector))
     killer, dies = f.att, f.vict
@@ -1492,10 +1490,9 @@ def plain(f: Fight) -> None:
 
 def kit_mob(f: Fight) -> Character:
     """A plain mob, as strong as the player."""
-    from dbat.entities.characters import read_mobile
     from dbat.entities.relocate import char_to_room
 
-    m = read_mobile(f.g, mob_vnum(310))
+    m = f.g.read_mobile(mob_vnum(310))
     assert m is not None
     char_to_room(f.g, m, ARENA)
     m.script = None

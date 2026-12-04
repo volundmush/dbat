@@ -64,7 +64,7 @@ from dbat.consts import (
     WearSlot,
     WieldEase,
 )
-from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room, Zone
+from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
 from dbat.game_enum import GameEnum
 from dbat.races import Race, genome_by_id
 from dbat.senseis import Sensei
@@ -77,7 +77,7 @@ from dbat.structs import (
     player_special_data,
 )
 from dbat.util.log import mud_log
-from dbat.vnum import room_vnum
+from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
 
 def char_get_in_room(ch: Character) -> room_vnum | None:
@@ -1124,3 +1124,43 @@ def command_function(name: str) -> Callable[[Character, str, int, int], None]:
 
     call.__name__ = name
     return call
+
+
+# The world's lookups, things made and clock, which the game's code calls as GameWorld methods (PYTHON_PORT.md §8.14);
+# the scene files still call them by their C++ names.
+
+
+def room_of(g: GameWorld, vnum: room_vnum | None) -> Room | None:
+    return g.room(vnum)
+
+
+def obj_proto_of(g: GameWorld, vnum: obj_vnum | None) -> ObjectPrototype | None:
+    return g.obj_proto(vnum)
+
+
+def mob_proto_of(g: GameWorld, vnum: mob_vnum | None) -> MobPrototype | None:
+    return g.mob_proto(vnum)
+
+
+def room_people(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Character]:
+    return g.room_people(room)
+
+
+def room_contents(g: GameWorld, room: room_vnum | Room | None) -> Iterator[Object]:
+    return g.room_contents(room)
+
+
+def read_object(g: GameWorld, nr: obj_vnum) -> Object | None:
+    return g.read_object(nr)
+
+
+def read_mobile(g: GameWorld, nr: mob_vnum) -> Character | None:
+    return g.read_mobile(nr)
+
+
+def create_money(g: GameWorld, amount: int) -> Object | None:
+    return g.create_money(amount)
+
+
+def game_now(g: GameWorld) -> int:
+    return g.now()

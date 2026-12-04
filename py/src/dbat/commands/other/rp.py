@@ -16,7 +16,6 @@ from dbat.commands.misc.rpp import disp_rpp_store, handle_rpp_store, rpp_feature
 from dbat.consts import (
     CUSTOM_FILE,
     PULSE_2SEC,
-    REQUEST_FILE,
     AdminLevel,
     AffFlag,
     AuraColor,
@@ -28,19 +27,14 @@ from dbat.consts import (
 )
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag
-from dbat.entities.game_world import game_now
-from dbat.entities.objects import read_object
 from dbat.io.paths import file_size
 from dbat.io.writer import append_file
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, descriptor_data, obj_vnum
+from dbat.structs import descriptor_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import get_obj_in_list_vis, search_target
@@ -48,23 +42,17 @@ from dbat.util.args import skip_spaces, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import asctime_text, parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int, str_eq_nocase
 lazy from dbat.olc.obj_edit import start_custom_order, start_restring
 
-__all__ = ["CmdCommune", "CmdPose", "CmdRpp", "CmdThink", "hint_system", "log_custom", "log_imm_action"]
-
-
-def log_imm_action(g: GameWorld, text: str) -> None:
-    """An immortal's deed, written to the request file (unless it has grown too big)."""
-    try:
-        size = file_size(REQUEST_FILE)
-    except OSError as e:
-        print(f"SYSERR: Can't stat() file: {e.strerror}", file=sys.stderr)
-        return
-    if size >= g.config_info.operation.max_filesize * 4:
-        return
-    if not append_file(REQUEST_FILE, str_format("{:<15.15} :: {}\n", asctime_text(game_now(g))[4:], text)):
-        print("SYSERR: log_imm_action", file=sys.stderr)
+__all__ = [
+    "CmdCommune",
+    "CmdPose",
+    "CmdRpp",
+    "CmdThink",
+    "hint_system",
+    "log_custom",
+]
 
 
 def log_custom(d: descriptor_data, obj: Object) -> None:
@@ -106,7 +94,7 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     save_account(d)
     save_char(ch)
     ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)
-    send_to_imm(g, str_format("RPP Purchase: {} {:d}", ch.display_name(), pay))
+    g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), pay))
 
 
 def _experience_price(ch: Character) -> int:
@@ -147,7 +135,7 @@ def _house_capsule(ch: Character, arg: str) -> int:
     if _short_of(ch, 6500, "Nice try but you don't have enough RPP for that.\r\n"):
         return 0
     ch.send("You now have an Excel House Capsule!\r\n")
-    ch.inventory.add(read_object(g, obj_vnum(6)))
+    ch.inventory.add(g.read_object(obj_vnum(6)))
     return 6500
 
 
@@ -584,8 +572,7 @@ class CmdThink(Command):
         assert tch is not None
         ch.send("@c{}@w reads your thoughts, '@C{}@w'@n\r\n", tch.display_name(), argument)
         tch.send("@c{}@w thinks, '@C{}@w'@n\r\n", ch.display_name(), argument)
-        send_to_imm(
-            g,
+        g.send_to_imm(
             str_format(
                 "@GTELEPATHY: @C{}@G telepaths @c{}, @W'@w{}@W'@n",
                 ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),

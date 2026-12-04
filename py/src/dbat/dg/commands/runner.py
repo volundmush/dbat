@@ -15,8 +15,6 @@ from typing import TYPE_CHECKING, ClassVar
 from dbat.consts import UID_CHAR, AdminLevel, AffFlag, Direction, FindFlag, RoomFlag, act_to
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.uids import (
-    find_character_anywhere,
-    find_object_anywhere,
     get_char_by_obj,
     get_char_by_room,
     get_char_in_room,
@@ -27,7 +25,6 @@ from dbat.dg.uids import (
     uid_text,
 )
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_of
 from dbat.util.args import take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import parse_int
@@ -145,7 +142,7 @@ class MobRunner(Runner["Character"]):
     def victim(self, t: search_target, where: FindFlag | None = None) -> Character | None:
         """By UID, or as the mob sees them in its room (or where)."""
         if first_char(t.name) == _UID:
-            return find_character_anywhere(self.g, t.name)
+            return self.g.find_character(t.name)
         if where is None:
             return get_char_room_vis(self.owner, search_again(t))
         return get_char_vis(self.owner, search_again(t), where)
@@ -160,10 +157,10 @@ class MobRunner(Runner["Character"]):
         g, ch = self.g, self.owner
         t = search_target(name)
         uid = first_char(t.name) == _UID
-        who = find_character_anywhere(g, t.name) if uid else get_char_room_vis(ch, search_again(t))
+        who = g.find_character(t.name) if uid else get_char_room_vis(ch, search_again(t))
         if who is not None:
             return who
-        return find_object_anywhere(g, t.name) if first_char(t.name) == _UID else get_obj_vis(ch, search_again(t))
+        return g.find_object(t.name) if first_char(t.name) == _UID else get_obj_vis(ch, search_again(t))
 
 
 @dataclass(slots=True)
@@ -197,7 +194,7 @@ class ObjectRunner(Runner["Object"]):
         """text to everyone in room, as its first occupant sees it and the rest."""
         from dbat.dg.messages import write_with_names
 
-        r = room_of(self.g, room)
+        r = self.g.room(room)
         if r is None or not r.people:
             return
         first = r.occupants.first()
@@ -220,7 +217,7 @@ class ObjectRunner(Runner["Object"]):
         location: room_vnum | None
         if is_digit(roomstr[0]) and "." not in roomstr:
             location = room_vnum(parse_int(roomstr))
-            if room_of(g, location) is None:
+            if g.room(location) is None:
                 return None
         else:
             target_mob = get_char_by_obj(obj, roomstr)
@@ -232,18 +229,18 @@ class ObjectRunner(Runner["Object"]):
                     return None
                 location = target_obj.in_room
         # a room has been found.  Check for permission
-        if has_flag(room_of(g, location), RoomFlag.GODROOM) or has_flag(room_of(g, location), RoomFlag.PRIVATE):
+        if has_flag(g.room(location), RoomFlag.GODROOM) or has_flag(g.room(location), RoomFlag.PRIVATE):
             return None
         return location
 
     def run_at(self, loc: room_vnum, command: str) -> None:
         """oat: a copy of the object, made in loc, runs the command there, and goes if it is still there."""
-        from dbat.entities.objects import obj_get_vnum, read_object
+        from dbat.entities.objects import obj_get_vnum
         from dbat.entities.relocate import obj_to_room
         from dbat.vnum import obj_vnum
 
         vnum = obj_get_vnum(self.g, self.owner)
-        copy = read_object(self.g, vnum if vnum is not None else obj_vnum(-1))  # none reads no object, as -1 did
+        copy = self.g.read_object(vnum if vnum is not None else obj_vnum(-1))  # none reads no object, as -1 did
         if copy is None:
             return
         copy.add_unique_id()
@@ -275,10 +272,10 @@ class RoomRunner(Runner["Room"]):
         """purge's victim: by UID anywhere, or in the room."""
         g, room = self.g, self.owner
         uid = name[0] == _UID
-        who = find_character_anywhere(g, name) if uid else get_char_in_room(g, room, name)
+        who = g.find_character(name) if uid else get_char_in_room(g, room, name)
         if who is not None:
             return who
-        return find_object_anywhere(g, name) if uid else get_obj_in_room(room, name)
+        return g.find_object(name) if uid else get_obj_in_room(room, name)
 
     def door_direction(self, word: str) -> Direction | None:
         return Direction.by_id(parse_int(word))
@@ -288,7 +285,7 @@ class RoomRunner(Runner["Room"]):
         actor for its first occupant. (just dont use $n or you might get strange results)"""
         from dbat.net.messages import act, act_target
 
-        r = room_of(self.g, room)
+        r = self.g.room(room)
         assert r is not None
         if not r.people:  # no one is in the room
             return
@@ -304,12 +301,12 @@ class RoomRunner(Runner["Room"]):
     def destination(self, word: str) -> room_vnum | None:
         """The room a teleport numbers, None if there's none."""
         nr = room_vnum(parse_int(word))
-        return nr if room_of(self.g, nr) is not None else None
+        return nr if self.g.room(nr) is not None else None
 
     def run_at(self, loc: room_vnum, command: str) -> None:
         """wat: the room at loc runs the command."""
 
-        at = room_of(self.g, loc)
+        at = self.g.room(loc)
         assert at is not None
         at.execute_command(command)
 

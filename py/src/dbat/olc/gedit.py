@@ -20,12 +20,10 @@ from dbat.consts import (
 )
 from dbat.db.world.guilds import save_guilds
 from dbat.entities import Guild, Zone
-from dbat.entities.character_utils import mob_proto_of
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
-from dbat.olc.gengld import add_guild, copy_guild, find_guild
+from dbat.olc.gengld import add_guild, copy_guild
 from dbat.olc.genshp import set_npc_message
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
@@ -147,8 +145,8 @@ class guild_editor(olc_session):
         master = guild.gm is not None
         write_to_output(d, str_format(
             "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
-            self.number, nn(mob_proto_of(g, guild.gm)).vnum.value if master else -1,
-            nn(mob_proto_of(g, guild.gm)).short_descr if master else "None", guild.no_such_skill, guild.not_enough_gold,
+            self.number, nn(g.mob_proto(guild.gm)).vnum.value if master else -1,
+            nn(g.mob_proto(guild.gm)).short_descr if master else "None", guild.no_such_skill, guild.not_enough_gold,
             guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
@@ -196,7 +194,7 @@ class guild_editor(olc_session):
                 self.number,
             )
             if g.config_info.operation.auto_save_olc:
-                save_guilds(g, find_zone_by_thing(g, self.number.value))
+                save_guilds(g, g.zone_holding(self.number.value))
                 write_to_output(d, str_format("Guild {:d} saved to disk.\r\n", self.number))
             else:
                 write_to_output(d, str_format("Guild {:d} saved to memory.\r\n", self.number))
@@ -228,11 +226,11 @@ class guild_editor(olc_session):
                 write_to_output(d, "Invalid response.\r\n")
                 self.menu(d)
                 return
-            if mob_proto_of(g, mob_vnum(n)) is None:
+            if g.mob_proto(mob_vnum(n)) is None:
                 write_to_output(d, "That mobile does not exist, try again : ")
                 return
             guild.gm = mob_vnum(n)
-            index = nn(mob_proto_of(g, mob_vnum(n)))  # the master's own special goes behind the guild's
+            index = nn(g.mob_proto(mob_vnum(n)))  # the master's own special goes behind the guild's
             guild.func = index.func if index.func is not guild_proc else None
             index.func = guild_proc
         elif a == _OPEN:
@@ -272,7 +270,7 @@ def start_guild_editor(d: descriptor_data, editor: guild_editor, number: int) ->
     g = d.world
     ch = nn(d.character)
     editor.number = guild_vnum(number)
-    existing = find_guild(g, editor.number)
+    existing = g.guild(editor.number)
     if existing is not None:
         copy_guild(editor.guild, existing)
     else:

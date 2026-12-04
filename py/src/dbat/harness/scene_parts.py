@@ -71,9 +71,8 @@ def _game(name: str) -> Callable[..., Any]:
 
 
 def _obj(g: GameWorld, vnum: int) -> Object:
-    from dbat.entities.objects import read_object
 
-    obj = read_object(g, obj_vnum(vnum))
+    obj = g.read_object(obj_vnum(vnum))
     assert obj is not None
     return obj
 
@@ -262,17 +261,15 @@ def bare(ch: Character) -> None:
 
 def swept(g: GameWorld) -> None:
     """... the arena's floor swept of everything."""
-    from dbat.entities.iterate import room_contents
 
-    for obj in room_contents(g, ARENA):
+    for obj in g.room_contents(ARENA):
         obj.extract()
 
 
 def _dummy_here(g: GameWorld) -> Character | None:
-    from dbat.entities.iterate import room_people
     from dbat.systems.search import isname
 
-    for c in room_people(g, ARENA):
+    for c in g.room_people(ARENA):
         if c.is_npc() and isname("dummy", c.name):
             return c
     return None
@@ -291,7 +288,7 @@ def dummy(g: GameWorld) -> Character | None:
 def zenni_here(g: GameWorld, amount: int) -> None:
     from dbat.entities.relocate import obj_to_room
 
-    obj_to_room(g, _game("create_money")(g, amount), ARENA)
+    obj_to_room(g, g.create_money(amount), ARENA)
 
 
 def armless(ch: Character) -> None:
@@ -356,11 +353,10 @@ def capsule(att: Character, vnum: obj_vnum, rpp: int = 10, sect: Sector = Sector
     """deploy: a capsule of this vnum, a place for a house, and the house sites from `first`, `taken` of them
     taken."""
     g = att.world
-    from dbat.entities.room_utils import room_of
 
     carry(att, made(name="capsule", vnum=vnum))
     _game("char_set_rp")(att, rpp)
-    r = room_of(g, ARENA)
+    r = g.room(ARENA)
     if r is not None:
         r.sector_type = sect
 
@@ -409,7 +405,7 @@ def lot(g: GameWorld, owner: int, bidder: int, bid: int, age: int, m: made | Non
     obj.aucter = owner
     obj.curBidder = bidder
     obj.bid = bid
-    obj.aucTime = _game("game_now")(g) - age
+    obj.aucTime = g.now() - age
     return obj
 
 
@@ -448,10 +444,9 @@ def parts(att: Character, build: int = 100) -> None:
 
 
 def named_proto(g: GameWorld, vnum: obj_vnum, name: str) -> None:
-    from dbat.entities.objects import obj_proto_of
 
     kit.stock(g, [vnum])
-    proto = obj_proto_of(g, vnum)
+    proto = g.obj_proto(vnum)
     assert proto is not None
     proto.name = name
     proto.short_description = name
@@ -480,10 +475,9 @@ def beacon(att: Character, build: int) -> None:
 def truffle(att: Character, cost: int, bonuses: int) -> None:
     """... a truffle, the chest worth this much, with bonuses at so many of its places."""
     g = att.world
-    from dbat.entities.objects import obj_proto_of
 
     att.race = Race.TRUFFLE
-    proto = obj_proto_of(g, obj_vnum(300))
+    proto = g.obj_proto(obj_vnum(300))
     assert proto is not None
     proto.cost = cost
     for i in range(bonuses):
@@ -632,9 +626,8 @@ def named(att: Character, name: str) -> None:
 def silk(att: Character, vnum: obj_vnum = obj_vnum(16703), forged: bool = False) -> Object:
     """... a bundle of silk of this vnum."""
     g = att.world
-    from dbat.entities.objects import read_object
 
-    obj = read_object(g, vnum)
+    obj = g.read_object(vnum)
     assert obj is not None
     if forged:
         set_flag(obj, ExtraFlag.FORGED, True)
@@ -714,11 +707,10 @@ def ruby_ready(att: Character, hot: bool = False) -> None:
 
 def tsuna(att: Character, style: int = 100) -> None:
     g = att.world
-    from dbat.entities.room_utils import room_of
 
     att.sensei = Sensei.TSUNA
     _skill(att, Skill.FIGHTING_ARTS, style)
-    r = room_of(g, ARENA)
+    r = g.room(ARENA)
     if r is not None:
         r.sector_type = Sector.SHALLOWS
     kit.stock(g, [obj_vnum(19056), obj_vnum(19057), obj_vnum(19058)])
@@ -761,11 +753,10 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
 
 def room_to(g: GameWorld, dir_: Direction, to: room_vnum, sect: Sector | None = None) -> Room | None:
     """... a room this way, of its own, stocked if it isn't there."""
-    from dbat.entities.room_utils import room_of
 
     kit.room_stock(g, to)
     kit.exit_to(g, dir_, to)
-    r = room_of(g, to)
+    r = g.room(to)
     if sect is not None and r is not None:
         r.sector_type = sect
     return r
@@ -953,9 +944,8 @@ def account_named(ch: Character, user: str, playing: bool = True) -> None:
 def one_of_a_kind(att: Character) -> Object:
     """... carrying something one of a kind, with no prototype."""
     g = att.world
-    from dbat.entities.objects import create_obj
 
-    obj = create_obj(g)
+    obj = g.create_object()
     obj.item_number = None
     obj.in_room = None
     obj.name = "head"
@@ -986,9 +976,8 @@ def the_dummy(g: GameWorld) -> Character | None:
 
 
 def flag_zone(g: GameWorld, room: room_vnum, flag: ZoneFlag) -> None:
-    from dbat.entities.room_utils import room_of
 
-    r = room_of(g, room)
+    r = g.room(room)
     zone = r.zone if r is not None else None
     assert zone is not None
     zone.zone_flags = zone.zone_flags.with_flag(flag, True)
@@ -1168,10 +1157,9 @@ def rich(ch: Character) -> None:
 def droid_only(ch: Character) -> None:
     """A mortal holding the remodeling droid"""
     g = ch.world
-    from dbat.entities.objects import read_object
     from dbat.vnum import obj_vnum
 
-    ch.inventory.add(read_object(g, obj_vnum(19094)))
+    ch.inventory.add(g.read_object(obj_vnum(19094)))
 
 
 def remodelable(ch: Character) -> None:

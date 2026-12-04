@@ -17,8 +17,6 @@ from dbat.consts import (
 from dbat.db.disabled import check_disabled
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_proto_of
-from dbat.entities.room_utils import room_of
 from dbat.net.messages import act, act_target
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
@@ -80,7 +78,7 @@ def _command_pass(cmd: str, ch: Character) -> bool:
 
 def _obj_spec(obj: Object) -> object | None:
     g = obj.world
-    index = obj_proto_of(g, obj.item_number)
+    index = g.obj_proto(obj.item_number)
     return index.func if index is not None else None
 
 
@@ -89,7 +87,7 @@ def special(ch: Character, cmd: Match | None, arg: str) -> bool:
     mobs' and objects' in the room."""
     g = ch.world
     in_a_room = ch.in_room is not None  # forced or scripted commands can come from between rooms
-    room = room_of(g, ch.in_room)
+    room = g.room(ch.in_room)
     if in_a_room and room is not None and room.func is not None and room.func(ch, room, cmd, arg):  # type: ignore[operator]
         return True
     for j in WearSlot:

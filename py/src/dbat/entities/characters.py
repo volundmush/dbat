@@ -15,23 +15,18 @@ from dbat.consts import (
 )
 from dbat.dg.registry import new_mob_id, register_character
 from dbat.entities import Character, MobPrototype
-from dbat.entities.character_utils import (
-    mob_proto_of,
-)
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.game_world import game_now
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import descriptor_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
-from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
 from dbat.vnum import mob_vnum, raw_or_none
 
-__all__ = ["char_assign", "clear_char", "read_mobile", "vnum_mobile"]
+__all__ = ["char_assign", "clear_char", "vnum_mobile"]
 
 
 def clear_char(ch: Character | MobPrototype) -> None:
@@ -133,15 +128,6 @@ def _times(n: int, f: float) -> int:
     return int(n * f)
 
 
-def read_mobile(g: GameWorld, nr: mob_vnum) -> Character | None:
-    """A new mob from the prototype nr, or None (logged) if there's no such prototype."""
-    proto = mob_proto_of(g, nr)
-    if proto is None:
-        mud_log("WARNING: Mobile vnum {:d} does not exist in database.", nr)
-        return None
-    return proto.spawn()
-
-
 def spawn_mobile(proto: MobPrototype) -> Character:
     """MobPrototype.spawn(): a new mob made from proto, registered."""
     g = proto.world
@@ -199,7 +185,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     else:
         mult = rand_number(g, 1250000000, 1500000000)
 
-    mob.lastpl = game_now(g)
+    mob.lastpl = g.now()
     autoset = False
     if mob.basepl <= 1:
         autoset = True
@@ -292,12 +278,12 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         if mob.exp < 0:
             mob.exp = 0
 
-    mob.time.birth = game_now(g) - birth_age(mob)
-    mob.time.logon = game_now(g)
+    mob.time.birth = g.now() - birth_age(mob)
+    mob.time.logon = g.now()
     mob.time.created = mob.time.logon  # why not
     mob.time.maxage = mob.time.birth + max_age(mob)
     mob.time.played = 0
-    mob.time.logon = game_now(g)
+    mob.time.logon = g.now()
     mob.hometown = None
 
     if mob.is_humanoid():
@@ -327,13 +313,13 @@ def vnum_mobile(searchname: str, ch: Character) -> int:
 
     found = 0
     for nr in g.mob_prototypes.vnums():
-        proto = nn(mob_proto_of(g, nr))
+        proto = nn(g.mob_proto(nr))
         if isname(searchname, proto.name):
             found += 1
             ch.send(
                 "{:>3d}. [{:>5d}] {:<40} {}\r\n",
                 found,
-                raw_or_none(nn(mob_proto_of(g, nr)).vnum),
+                raw_or_none(nn(g.mob_proto(nr)).vnum),
                 proto.short_descr,
                 "[TRIG]" if proto.proto_script else "",
             )

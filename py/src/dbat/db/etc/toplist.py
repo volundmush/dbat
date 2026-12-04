@@ -10,7 +10,6 @@ from dbat.io.load_error import load_error
 from dbat.io.paths import player_file
 from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
-from dbat.net.messages import send_to_all
 from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -122,11 +121,11 @@ def topWrite(ch: Character) -> None:
                     location += 1
 
         if progress:
-            send_to_all(
-                g, str_format("@D[@GToplist@W: @C{} @Whas moved up in rank in the {} section.@D]\r\n", name, label)
+            g.send_to_all(
+                str_format("@D[@GToplist@W: @C{} @Whas moved up in rank in the {} section.@D]\r\n", name, label)
             )
         elif placed and location != finish:
-            send_to_all(g, str_format("@D[@GToplist@W: @C{} @Whas placed in the {} section.@D]\r\n", name, label))
+            g.send_to_all(str_format("@D[@GToplist@W: @C{} @Whas placed in the {} section.@D]\r\n", name, label))
 
     if write_em:
         save_toplist(g)

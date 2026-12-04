@@ -13,7 +13,6 @@ from dbat.consts import (
     SaveKind,
 )
 from dbat.entities import Character, Zone
-from dbat.entities.character_utils import find_zone
 from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, descriptor_data, save_list_data
 from dbat.util.asserts import nn
@@ -160,7 +159,7 @@ def save_all(g: GameWorld) -> bool:
         elif item.type is SaveKind.HLP:
             mud_log("Help not saved - can not autosave. Use 'hedit save'.")
             g.save_list.pop()
-        elif not nn(types[item.type][0])(g, find_zone(g, item.zone)):
+        elif not nn(types[item.type][0])(g, g.zone(item.zone)):
             g.save_list.pop()  # Fatal error, skip this one.
     return True
 
@@ -168,7 +167,7 @@ def save_all(g: GameWorld) -> bool:
 def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: SaveKind) -> bool:
     if type_ == SaveKind.CFG:
         return False
-    if (zone is None or find_zone(g, zone) is None) and zone != AEDIT_PERMISSION and zone != HEDIT_PERMISSION:
+    if (zone is None or g.zone(zone) is None) and zone != AEDIT_PERMISSION and zone != HEDIT_PERMISSION:
         mud_log("SYSERR: add_to_save_list: Invalid zone number passed. ({:d})", raw_or_none(zone))
         return False
     if in_save_list(g, zone, type_):

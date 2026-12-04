@@ -13,7 +13,6 @@ from dbat.consts import Direction, ExitDisplay, Sector
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag, act_to
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.room_utils import room_of
 lazy from dbat.skills import Skill
 lazy from dbat.structs import room_direction_data
 lazy from dbat.util.asserts import nn
@@ -64,8 +63,8 @@ class Places:
         from dbat.consts import RoomFlag
         from dbat.entities.room_utils import room_sect
 
-        roomflag = (not has_flag(room_of(g, self.in_room), RoomFlag.INDOORS) and not has_flag(room_of(g, self.in_room), RoomFlag.UNDERGROUND)
-                    and not has_flag(room_of(g, self.in_room), RoomFlag.SPACE))  # fmt: skip
+        roomflag = (not has_flag(g.room(self.in_room), RoomFlag.INDOORS) and not has_flag(g.room(self.in_room), RoomFlag.UNDERGROUND)
+                    and not has_flag(g.room(self.in_room), RoomFlag.SPACE))  # fmt: skip
         sect = room_sect(g, self.in_room)
         return roomflag and sect not in (Sector.INSIDE, Sector.UNDERWATER, Sector.IMPORTANT, Sector.SHOP, Sector.SPACE)
 
@@ -81,7 +80,7 @@ class Places:
 
     def in_past(self: Character) -> bool:
         g = self.world
-        return has_flag(room_of(g, self.in_room), RoomFlag.PAST)
+        return has_flag(g.room(self.in_room), RoomFlag.PAST)
 
     def in_northran(self: Character) -> bool:
         return self._in_room_range(17900, 17999)

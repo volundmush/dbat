@@ -12,8 +12,6 @@ from dataclasses import dataclass
 from dbat.consts import AdminLevel, FindFlag, ItemType, WearSlot, find_dots
 from dbat.entities import Character, Object
 from dbat.entities.components import Equipment
-from dbat.entities.iterate import room_people
-from dbat.entities.room_utils import room_of
 from dbat.registry import id_list
 from dbat.structs import GameWorld
 from dbat.util.ctype import is_alpha, is_digit, to_lower
@@ -137,7 +135,7 @@ def _goes_by(ch: Character, i: Character, name: str) -> bool:
 
 
 def _people(g: GameWorld, room: room_vnum | None) -> list[int]:
-    r = room_of(g, room)
+    r = g.room(room)
     return r.people.ids() if r is not None else []
 
 
@@ -296,7 +294,7 @@ def get_obj_vis(ch: Character, t: search_target) -> Object | None:
     i = get_obj_in_list_vis(ch, t, ch.carrying)  # scan items carried
     if i is not None:
         return i
-    room = room_of(g, ch.in_room)
+    room = g.room(ch.in_room)
     if room is not None:
         i = get_obj_in_list_vis(ch, t, room.contents)  # scan room
         if i is not None:
@@ -376,7 +374,6 @@ def generic_find(arg: str, where: FindFlag, ch: Character
     in the room or anywhere), as (which it was, the person, the object). One count goes across all the searches, as
     the C++'s does."""
     g = ch.world
-    from dbat.entities.room_utils import room_of
     from dbat.util.args import take_arg
 
     name, _ = take_arg(arg)
@@ -407,7 +404,7 @@ def generic_find(arg: str, where: FindFlag, ch: Character
         if obj is not None:
             return FindFlag.OBJ_INV, None, obj
     if FindFlag.OBJ_ROOM in where:
-        room = room_of(g, ch.in_room)
+        room = g.room(ch.in_room)
         obj = get_obj_in_list_vis(ch, t, room.contents) if room is not None else None
         if obj is not None:
             return FindFlag.OBJ_ROOM, None, obj
@@ -423,7 +420,7 @@ def get_char_room(g: GameWorld, t: search_target, room: room_vnum | None) -> Cha
     number = _count(t)
     if number == 0:
         return None
-    for i in room_people(g, room):
+    for i in g.room_people(room):
         if not t.number:
             break
         if isname(t.name, i.name):

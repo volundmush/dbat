@@ -73,12 +73,10 @@ def write_with_names(arg: str, ch: Character, targets: act_to) -> None:
     room whether or not ch can see them. A backslash gives the character after it as it is."""
     g = ch.world
     from dbat.dg.uids import get_char_in_room, get_obj_in_room
-    from dbat.entities.iterate import room_people
-    from dbat.entities.room_utils import room_of
     from dbat.net.messages import sendok
 
     pieces = [_sub_piece()]
-    room = room_of(g, ch.in_room)
+    room = g.room(ch.in_room)
     to_sleeping = True  # mainly for windows compiles
 
     p = 0
@@ -110,14 +108,13 @@ def write_with_names(arg: str, ch: Character, targets: act_to) -> None:
         _sub_write_to_char(ch, pieces)
 
     if targets.value & act_to.room.value:
-        for to in room_people(g, ch.in_room):
+        for to in g.room_people(ch.in_room):
             if to is not ch and sendok(to, to_sleeping):
                 _sub_write_to_char(to, pieces)
 
 
 def send_to_zone(messg: str, zone: Zone) -> None:
     g = zone.world
-    from dbat.entities.room_utils import room_of
     from dbat.net.output import write_to_output
 
     if not messg:
@@ -125,6 +122,6 @@ def send_to_zone(messg: str, zone: Zone) -> None:
     for i in g.each_connection():
         c = i.character
         if i.connected is ConnectionState.PLAYING and c is not None and c.is_awake() and c.in_room is not None:
-            r = room_of(g, c.in_room)
+            r = g.room(c.in_room)
             if (r.zone if r is not None else None) is zone:
                 write_to_output(i, messg)

@@ -8,21 +8,16 @@ import copy
 
 from dbat.consts import AdminLevel, Direction, PrefFlag, SaveKind
 from dbat.entities import Character, Room, Zone
-from dbat.entities.character_utils import (
-    send_to_imm,
-)
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_name,
     room_get_zone,
-    room_of,
     room_sect,
     room_set_description,
     room_set_dir_option,
 )
 from dbat.olc.genolc import add_to_save_list, can_edit_zone, genolc_zone_bottom, text_or_undefined
-from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.session import leave_olc, log_stops_editing, olc_session, open_session
 from dbat.structs import descriptor_data, room_direction_data, room_vnum
 from dbat.systems.maputils import update_space
@@ -55,9 +50,9 @@ def _redit_find_new_vnum(zone: Zone) -> room_vnum | None:
     """For buildwalk. Finds the next free vnum in the zone"""
     g = zone.world
     vnum = room_vnum(genolc_zone_bottom(zone))
-    if room_of(g, vnum) is None:
+    if g.room(vnum) is None:
         return None
-    while room_of(g, vnum) is not None:
+    while g.room(vnum) is not None:
         vnum = room_vnum(vnum.value + 1)
     return None if vnum.value > zone.top else vnum
 
@@ -140,7 +135,7 @@ def do_dig(ch: Character, argument: str) -> None:
         return
 
     # Make sure that the builder has access to the zone he's linking to.
-    zone = find_zone_by_thing(g, rvnum)
+    zone = g.zone_holding(rvnum)
     if zone is None:
         ch.send("You cannot link to a non-existing zone!\r\n")
         return
@@ -148,7 +143,7 @@ def do_dig(ch: Character, argument: str) -> None:
         send_cannot_edit(ch, zone.number)
         return
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
-    if room_of(g, rrnum) is None:
+    if g.room(rrnum) is None:
         d = nn(ch.desc)
         open_session(d, _room_maker(zone), "do_dig")
         room = Room(g)
@@ -210,10 +205,10 @@ def do_rcopy(ch: Character, argument: str) -> None:
 
     trnum = tvnum
     rrnum = rvnum
-    if room_of(g, trnum) is None:
+    if g.room(trnum) is None:
         ch.send("Could not find base room: {:d}\r\n", tvnum)
         return
-    target = room_of(g, rrnum)
+    target = g.room(rrnum)
     if target is None:
         ch.send("Could not find target room: {:d}\r\n", raw_or_none(rvnum))
         return
@@ -224,7 +219,7 @@ def do_rcopy(ch: Character, argument: str) -> None:
         send_cannot_edit(ch, zone.number if zone is not None else None)
         return
 
-    base = nn(room_of(g, trnum))
+    base = nn(g.room(trnum))
     # Free descriptions.
     target.sector_type = room_sect(g, trnum)
     # Copy over description name and extra descriptions
@@ -234,7 +229,7 @@ def do_rcopy(ch: Character, argument: str) -> None:
     target.ex_description = [copy.copy(e) for e in base.ex_description]
     # Finally copy over room flags
     target.room_flags = base.room_flags
-    send_to_imm(g, str_format("Log: {} has copied room [{:d}] to room [{:d}].", ch.display_name(), tvnum,
+    g.send_to_imm(str_format("Log: {} has copied room [{:d}] to room [{:d}].", ch.display_name(), tvnum,
                               raw_or_none(rvnum)))  # fmt: skip
     add_to_save_list(g, nn(room_get_zone(g, rrnum)).number, SaveKind.WLD)
     save_rooms(g, room_get_zone(g, rrnum))

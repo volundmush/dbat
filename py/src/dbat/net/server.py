@@ -31,8 +31,7 @@ from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topLoad
 from dbat.db.objsave import Crash_save_all
 from dbat.db.text.textfiles import reboot_wizlists
-from dbat.entities.game_world import game_now, game_world_create
-from dbat.entities.room_utils import room_of
+from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
 from dbat.io.files import read_text
 from dbat.io.paths import touch
@@ -87,7 +86,7 @@ def _load_surface_map(g: GameWorld) -> None:
             if at < len(words) and words[at].lstrip("+-").isdigit():
                 n = int(words[at])
                 at += 1
-                if room_of(g, room_vnum(n)) is not None:
+                if g.room(room_vnum(n)) is not None:
                     v = room_vnum(n)
             else:
                 at = len(words)  # from the first that isn't a number on, none
@@ -97,7 +96,7 @@ def _load_surface_map(g: GameWorld) -> None:
 def init_game(g: GameWorld, cmport: int) -> None:
     # We don't want to restart if we crash before we get up.
     touch(KILLSCRIPT_FILE)
-    circle_srandom(g, game_now(g))
+    circle_srandom(g, g.now())
     mud_log("Finding player limit.")
     g.max_players = get_max_players(g)
     if not g.fCopyOver:  # After a copyover, the listener came across with the -C option

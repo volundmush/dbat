@@ -8,8 +8,6 @@ from dbat.consts import UID_CHAR, AffFlag, FindFlag
 from dbat.dg.commands.runner import MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed, search_again
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.iterate import room_people
-from dbat.entities.room_utils import room_of
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
@@ -30,7 +28,7 @@ def _move(ch: Character, to: room_vnum) -> None:
     g = ch.world
     ch.leave()
     char_to_room(g, ch, to)
-    there = room_of(g, ch.in_room)
+    there = g.room(ch.in_room)
     assert there is not None
     events.enter(there, ch, None)
 
@@ -52,7 +50,7 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
             r.log(r.choose("", "oteleport target is itself", "wteleport all target is itself"))
             if isinstance(r, RoomRunner):  # quirk: an object teleports them all the same
                 return
-        for tch in room_people(g, rm):
+        for tch in g.room_people(rm):
             if is_valid_target(tch, Gods.allow):
                 _move(tch, target)
     else:
@@ -81,7 +79,7 @@ def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
         ch, _ = r.target(where)
         if ch is not None:
             loc = ch.in_room
-    if loc is None or room_of(r.g, loc) is None:
+    if loc is None or r.g.room(loc) is None:
         r.log(str_format("{}at: location not found ({})", r.letter, where))
         return
     r.run_at(loc, command)
@@ -131,11 +129,11 @@ def do_mteleport(ch: Character, argument: str) -> None:
         if target == ch.in_room:
             r.log("mteleport all target is itself")
             return
-        for tch in room_people(g, ch.in_room):
+        for tch in g.room_people(ch.in_room):
             if is_valid_target(tch, Gods.allow):
                 tch.leave()
                 char_to_room(g, tch, target)
-                to = room_of(g, ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
+                to = g.room(ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
                 assert to is not None
                 events.enter(to, ch, None)
     else:
@@ -207,9 +205,7 @@ def do_mfollow(ch: Character, argument: str) -> None:
         return
     t = search_target(buf)
     if first_char(t.name) == _UID:
-        from dbat.dg.uids import find_character_anywhere
-
-        leader = find_character_anywhere(g, t.name)
+        leader = g.find_character(t.name)
         if leader is None:
             r.log(str_format("mfollow: victim ({}) does not exist", t.name))
             return

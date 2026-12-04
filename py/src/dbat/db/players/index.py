@@ -12,7 +12,6 @@ import time
 
 from dbat.consts import INDEX_FILE, LIB_PLRFILES, MAX_FILES, SECS_PER_REAL_DAY, AdminLevel, PindexFlag
 from dbat.db.fileop import player_path
-from dbat.entities.game_world import game_now
 from dbat.game_enum import member_or
 from dbat.io.load_error import load_error
 from dbat.io.reader import ascii_flags, fields, text_reader
@@ -21,18 +20,13 @@ from dbat.olc.genolc import flag_letters
 from dbat.structs import GameWorld, player_index_element
 from dbat.util.ctype import lower
 from dbat.util.log import mud_log
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = [
     "PCLEAN_CRITERIA",
     "build_player_index",
     "clean_pfiles",
     "create_entry",
-    "get_id_by_name",
-    "get_name_by_id",
-    "get_ptable_by_name",
     "pindex_set_flag",
-    "player_name_or",
     "remove_player",
     "save_player_index",
 ]
@@ -94,7 +88,7 @@ def create_entry(g: GameWorld, name: str) -> int:
         g.player_table = [player_index_element()]
         pos = g.top_of_p_table = 0
     else:
-        pos = get_ptable_by_name(g, name)
+        pos = g.player_index(name)
         if pos == -1:  # new name
             g.top_of_p_table += 1
             g.player_table.append(player_index_element())
@@ -115,25 +109,6 @@ def save_player_index(g: GameWorld) -> None:
         )
     out.write("~\n")
     out.commit()
-
-
-def get_ptable_by_name(g: GameWorld, name: str) -> int:
-    for i in range(g.top_of_p_table + 1):
-        if str_eq_nocase(g.player_table[i].name, name):
-            return i
-    return -1
-
-
-def get_name_by_id(g: GameWorld, id_: int) -> str | None:
-    for i in range(g.top_of_p_table + 1):
-        if g.player_table[i].id == id_:
-            return g.player_table[i].name
-    return None
-
-
-def get_id_by_name(g: GameWorld, name: str) -> int:
-    i = get_ptable_by_name(g, name)
-    return g.player_table[i].id if i >= 0 else -1
 
 
 def remove_player(g: GameWorld, pfilepos: int) -> None:
@@ -165,15 +140,9 @@ def clean_pfiles(g: GameWorld) -> None:
                 break
             if p.admlevel >= AdminLevel.BUILDER:
                 continue
-            if p.level <= level and game_now(g) - p.last >= days * SECS_PER_REAL_DAY:
+            if p.level <= level and g.now() - p.last >= days * SECS_PER_REAL_DAY:
                 remove_player(g, i)
                 break
-
-
-def player_name_or(g: GameWorld, id_: int, otherwise: str) -> str:
-    """(players.cpp) The name of the player of that idnum, or otherwise."""
-    name = get_name_by_id(g, id_)
-    return name if name is not None else otherwise
 
 
 def pindex_set_flag(entry: player_index_element, flag: PindexFlag, on: bool) -> None:

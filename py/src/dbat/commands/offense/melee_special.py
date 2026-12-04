@@ -28,7 +28,6 @@ from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
     room_get_dmg,
     room_get_geffect,
-    room_of,
     room_sect,
     room_set_dmg,
     room_set_geffect,
@@ -153,7 +152,7 @@ class CmdSlam(Strike):
         ):
             vict.position = Position.SITTING
         g, here = self.g, vict.in_room
-        if room_get_dmg(g, here) > 95 or has_flag(room_of(g, here), RoomFlag.SPACE):
+        if room_get_dmg(g, here) > 95 or has_flag(g.room(here), RoomFlag.SPACE):
             return
         self.tell(texts.SLAM_CRATER)
         match room_sect(g, here):

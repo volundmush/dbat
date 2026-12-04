@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING
 from dbat.consts import Direction, WearSlot
 from dbat.dg import dispatch as d
 from dbat.entities import Character, Object
-from dbat.entities.room_utils import room_of
 from dbat.util.asserts import nn
 
 if TYPE_CHECKING:
@@ -57,9 +56,9 @@ def leave(actor: Character, direction: Direction | None, from_room: room_vnum | 
     g = actor.world
     if not d.mob_leave(actor, direction) or actor.in_room != from_room:
         return False
-    if not d.room_leave(nn(room_of(g, actor.in_room)), actor, direction) or actor.in_room != from_room:
+    if not d.room_leave(nn(g.room(actor.in_room)), actor, direction) or actor.in_room != from_room:
         return False
-    return d.object_leave(room_of(g, actor.in_room), actor, direction) and actor.in_room == from_room
+    return d.object_leave(g.room(actor.in_room), actor, direction) and actor.in_room == from_room
 
 
 def entry(mob: Character) -> bool:
@@ -128,7 +127,7 @@ def cast(caster: Character, victim: Character | None, obj: Object | None, spelln
     obj_id = obj.id if obj is not None else 0
 
     def gone() -> bool:
-        return caster.is_dead() or (obj is not None and d.object_by_id(g, obj_id) is None)
+        return caster.is_dead() or (obj is not None and g.object_by_id(obj_id) is None)
 
     if not d.room_cast(caster, victim, obj, spellnum) or gone():
         return False

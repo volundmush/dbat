@@ -53,10 +53,7 @@ from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
 from dbat.entities import Character, Object
-from dbat.entities.characters import read_mobile
-from dbat.entities.objects import read_object
 from dbat.entities.relocate import char_to_room, obj_to_room
-from dbat.entities.room_utils import room_of
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.io.reader import ascii_flags
@@ -297,7 +294,7 @@ def _owner_here(g: GameWorld, s: stage) -> bool:
         return _owner_mob(g, s) is not None
     if s.t.attach == ScriptType.OBJECT:
         return _owner_obj(g, s) is not None
-    return room_of(g, s.room) is not None
+    return g.room(s.room) is not None
 
 
 def _words_for(t: trigger) -> str:
@@ -400,7 +397,7 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(ObjTrig.CAST):
         return str_format("{:d}", int(T.object_cast(s.actor, obj, CAST_SPELL)))
     if type_ == _bit(ObjTrig.LEAVE):
-        return str_format("{:d}", int(T.object_leave(room_of(g, s.room), s.actor, Direction.NORTH)))
+        return str_format("{:d}", int(T.object_leave(g.room(s.room), s.actor, Direction.NORTH)))
     if type_ == _bit(ObjTrig.CONSUME):
         from dbat.consts import consume_cmd
 
@@ -412,7 +409,7 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
 
 
 def _fire_room(g: GameWorld, s: stage, type_: int) -> str:
-    room = room_of(g, s.room)
+    room = g.room(s.room)
     assert room is not None and s.actor is not None and s.witness is not None
     words = _words_for(s.t)
     text = _c_string(words)
@@ -463,7 +460,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         v = _in_zone_or_world(g, t.vnum, _first_mob_from)
         if v == -1:
             return False
-        mob = read_mobile(g, mob_vnum(v))
+        mob = g.read_mobile(mob_vnum(v))
         assert mob is not None
         char_to_room(g, mob, s.room)
         s.owner_id = mob.id
@@ -473,7 +470,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         v = _in_zone_or_world(g, t.vnum, _first_obj_from)
         if v == -1:
             return False
-        obj = read_object(g, obj_vnum(v))
+        obj = g.read_object(obj_vnum(v))
         assert obj is not None
         builder.inventory.add(obj)
         s.owner_id = obj.id
@@ -492,7 +489,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     s.witness = _player_in(g, "Witness", AdminLevel.MORTAL, s.room)
     prop = _first_obj_from(g, 0, 999999)
     if prop != -1:
-        s.prop = read_object(g, obj_vnum(prop))
+        s.prop = g.read_object(obj_vnum(prop))
         s.actor.inventory.add(s.prop)
     if t.attach == ScriptType.OBJECT:  # where the object would be for its triggers to fire
         obj = _owner_obj(g, s)
@@ -562,7 +559,7 @@ def play(g: GameWorld, t: trigger) -> str:
         out.append(str_format("== Actor's variables:\n{}", th.th_file_text(path)))
     out.append(str_format("== owner: {}\n", "here" if _owner_here(g, s) else "gone"))
     line = ""
-    room = room_of(g, s.room)
+    room = g.room(s.room)
     assert room is not None
     for id_ in room.people.ids():
         who = g.characters.find(id_)

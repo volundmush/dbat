@@ -8,7 +8,7 @@ from __future__ import annotations
 from dbat.consts import MAP_COLS, MAP_ROWS, Direction, ItemType, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.entities.room_utils import room_get_dir_option, room_of
+from dbat.entities.room_utils import room_get_dir_option
 from dbat.io.files import read_text
 from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
@@ -20,7 +20,6 @@ __all__ = ["printmap", "update_space"]
 
 
 def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> None:
-    from dbat.net.messages import send_to_room
     from dbat.systems.vehicles import find_control
 
     controls = None
@@ -37,16 +36,15 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
                 found = True
     if found:
         assert controls is not None
-        send_to_room(g, controls.in_room, "@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n")
+        g.send_to_room(controls.in_room, "@D[@RALERT@D: @YAn unknown radar signal has been detected!@D]@n")
 
 
 def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> bool:
-    from dbat.entities.iterate import room_contents
     from dbat.entities.objects import obj_get_vnum
 
     there = False
-    for item in room_contents(g, rnum):
-        if not has_flag(room_of(g, rnum), RoomFlag.NEBULA):
+    for item in g.room_contents(rnum):
+        if not has_flag(g.room(rnum), RoomFlag.NEBULA):
             if item.type_flag == ItemType.VEHICLE and not there:
                 there = True
                 _ping_ship(g, obj_get_vnum(g, item), vnum)
@@ -70,23 +68,23 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
         return _marks("@WB", there, enemy)  # Buoy
     for flag, letter in ((RoomFlag.EORBIT, "@GE"), (RoomFlag.CORBIT, "@MC"), (RoomFlag.FORBIT, "@CF"),
                          (RoomFlag.KORBIT, "@mK"), (RoomFlag.NORBIT, "@gN")):  # fmt: skip
-        if has_flag(room_of(g, rnum), flag):
+        if has_flag(g.room(rnum), flag):
             return _marks(letter, there, enemy)
     if rnum == room_vnum(50772):
         return _marks("@cZ", there, enemy)  # Zenith
     for flag, letter in ((RoomFlag.VORBIT, "@YV"), (RoomFlag.AORBIT, "@BA"), (RoomFlag.YORBIT, "@MY"),
                          (RoomFlag.KANORB, "@CK"), (RoomFlag.ARLORB, "@mA"), (RoomFlag.NEBULA, "@m&")):  # fmt: skip
-        if has_flag(room_of(g, rnum), flag):
+        if has_flag(g.room(rnum), flag):
             return _marks(letter, there, enemy)
     if rnum == room_vnum(38028):
         return _marks("@yQ", there, enemy)
-    if has_flag(room_of(g, rnum), RoomFlag.ASTERO):
+    if has_flag(g.room(rnum), RoomFlag.ASTERO):
         return _marks("@y:", there, enemy)
-    if has_flag(room_of(g, rnum), RoomFlag.WORMHO):
+    if has_flag(g.room(rnum), RoomFlag.WORMHO):
         return "@b@1*@RX@n" if there else "@b@1*@r#@n" if enemy else "@b@1**@n"
-    if has_flag(room_of(g, rnum), RoomFlag.STATION):
+    if has_flag(g.room(rnum), RoomFlag.STATION):
         return _marks("@DS", there, enemy)
-    if has_flag(room_of(g, rnum), RoomFlag.STAR):
+    if has_flag(g.room(rnum), RoomFlag.STAR):
         return "@6 @RX@n" if there else "@6 @r#@n" if enemy else "@6  @n"
     if there:
         return "@w @RX"
@@ -193,6 +191,6 @@ def update_space(g: GameWorld) -> None:
             if at < len(words) and words[at].lstrip("+-").isdigit():  # as fscanf("%d") reads them, one at a time
                 n = int(words[at])
                 at += 1
-                if room_of(g, room_vnum(n)) is not None:
+                if g.room(room_vnum(n)) is not None:
                     v = room_vnum(n)
             g.mapnums[row][col] = v

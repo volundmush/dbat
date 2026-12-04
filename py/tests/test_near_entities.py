@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 from dbat.consts import AssemblyType, Ban
-from dbat.db.boards import _nth_message, locate_board  # pyright: ignore[reportPrivateUsage]
+from dbat.db.boards import _nth_message  # pyright: ignore[reportPrivateUsage]
 from dbat.db.etc.bans import isbanned
-from dbat.db.house import find_house
-from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblyGetAssemblyPtr
+from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.structs import GameWorld, ban_list_element, board_info, board_msg, house_control_rec
 from dbat.vnum import obj_vnum, room_vnum
 
@@ -27,7 +26,7 @@ def test_the_newest_board_is_found_first() -> None:
     g = GameWorld()
     first, second = board_info(vnum=obj_vnum(3)), board_info(vnum=obj_vnum(3))
     g.bboards += [first, second]
-    assert locate_board(g, obj_vnum(3)) is first and locate_board(g, obj_vnum(4)) is None
+    assert g.board(obj_vnum(3)) is first and g.board(obj_vnum(4)) is None
 
 
 def test_the_strongest_ban_counts() -> None:
@@ -45,8 +44,8 @@ def test_assemblies_stay_in_vnum_order() -> None:
         g, obj_vnum(-1), AssemblyType.MAKE
     )
     assert [a.lVnum.value for a in g.assemblies] == [1, 5, 10, 20, 25, 30, 40]
-    assert assemblyDestroy(g, obj_vnum(20)) and assemblyGetAssemblyPtr(g, obj_vnum(20)) is None
-    found = assemblyGetAssemblyPtr(g, obj_vnum(25))
+    assert assemblyDestroy(g, obj_vnum(20)) and g.assembly(obj_vnum(20)) is None
+    found = g.assembly(obj_vnum(25))
     assert found is not None and found.lVnum == obj_vnum(25)
 
 
@@ -54,4 +53,4 @@ def test_houses() -> None:
     g = GameWorld()
     h = house_control_rec(vnum=room_vnum(5))
     g.houses.append(h)
-    assert find_house(g, room_vnum(5)) is h and find_house(g, room_vnum(6)) is None
+    assert g.house(room_vnum(5)) is h and g.house(room_vnum(6)) is None

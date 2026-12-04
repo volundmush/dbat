@@ -19,7 +19,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
-from dbat.entities.game_world import game_now
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, text_reader
@@ -136,7 +135,7 @@ def do_ban(ch: Character, argument: str) -> None:
     ban_node = ban_list_element()
     ban_node.site = until_nul(site)[:BANNED_SITE_LENGTH].lower()
     ban_node.name = until_nul(ch.display_name())[:MAX_NAME_LENGTH]
-    ban_node.date = game_now(g)
+    ban_node.date = g.now()
     for kind in Ban:
         if str_eq_nocase(flag, kind.label):
             ban_node.type = kind

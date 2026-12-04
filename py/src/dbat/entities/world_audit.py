@@ -170,14 +170,13 @@ def _audit_character_values(a: _audit, ch: Character) -> None:
 
 def _audit_character(a: _audit, ch: Character) -> None:
     g = ch.world
-    from dbat.entities.room_utils import room_of
 
     name = ch.display_name()
     room = ch.in_room
     if room is not None and not _valid_room(g, room):
         a.problem("{}: in room index {:d}, which doesn't exist", name, raw_or_none(room))
     elif room is not None:
-        r = room_of(g, room)
+        r = g.room(room)
         assert r is not None
         if not r.people.contains(ch.id):
             a.problem("{}: says room {:d}, but isn't listed there", name, raw_or_none(room))
@@ -229,13 +228,12 @@ def _list_has_object(list_: id_list, obj: Object) -> bool:
 def _audit_object_is_listed(a: _audit, obj: Object) -> None:
     """The other direction from the room and character checks: an object must be listed where it says it is."""
     g = obj.world
-    from dbat.entities.room_utils import room_of
 
     vnum = raw_or_none(obj_get_vnum(g, obj))  # for the messages
     room = obj.in_room
     owner, wearer, outer = obj.carried_by, obj.worn_by, obj.in_obj
     if room is not None and _valid_room(g, room):
-        r = room_of(g, room)
+        r = g.room(room)
         assert r is not None
         if not _list_has_object(r.contents, obj):
             a.problem("object {:d}: says room {:d}, but isn't listed there", vnum, raw_or_none(room))

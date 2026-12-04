@@ -81,10 +81,9 @@ class Appearance:
     def age(self: Character) -> time_info_data:
         """ch's age in game time."""
         g = self.world
-        from dbat.entities.game_world import game_now
         from dbat.systems.time import mud_time_passed
 
-        return mud_time_passed(game_now(g), self.time.birth)
+        return mud_time_passed(g.now(), self.time.birth)
 
     def age_years(self: Character) -> int:
         return self.age().year

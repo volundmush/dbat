@@ -23,12 +23,10 @@ from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     MOON_TIMECHECK,
-    send_to_imm,
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_of
-from dbat.net.messages import act, act_target, send_to_moon, send_to_outdoor, send_to_room
+from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
@@ -87,7 +85,7 @@ def _check_hoshi_phase(ch: Character, type_: int) -> None:
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
             _phase_powerup(ch, 2)
     else:
-        send_to_imm(g, str_format("Strange Error in star_phase by: {}", ch.display_name()))
+        g.send_to_imm(str_format("Strange Error in star_phase by: {}", ch.display_name()))
 
 
 def _phase_powerup(ch: Character, phase: int) -> None:
@@ -104,7 +102,7 @@ def _phase_powerup(ch: Character, phase: int) -> None:
     elif phase == 2:
         bonus = 8
     else:
-        send_to_imm(g, str_format("Error: phase_powerup called with GET_PHASE equal to zero by: {}", ch.display_name()))
+        g.send_to_imm(str_format("Error: phase_powerup called with GET_PHASE equal to zero by: {}", ch.display_name()))
         return
     if bonus > 0:
         ch.assign_affect(AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
@@ -131,16 +129,14 @@ def _grow_plants(g: GameWorld) -> None:
             continue
         if k.carried_by is not None or k.in_obj is not None:
             continue
-        if not (has_flag(room_of(g, where), RoomFlag.GARDEN1) or has_flag(room_of(g, where), RoomFlag.GARDEN2)):
+        if not (has_flag(g.room(where), RoomFlag.GARDEN1) or has_flag(g.room(where), RoomFlag.GARDEN2)):
             continue
         if -10 < k.value[VAL_WATERLEVEL] < 0:
             k.value[VAL_WATERLEVEL] = k.value[VAL_WATERLEVEL] - 1
             if k.value[VAL_WATERLEVEL] > -10:
-                send_to_room(g, where, str_format("{}@y withers a bit.\r\n", k.short_description))
+                g.send_to_room(where, str_format("{}@y withers a bit.\r\n", k.short_description))
             else:
-                send_to_room(
-                    g, where, str_format("{}@y has withered to a dried up dead husk.\r\n", k.short_description)
-                )
+                g.send_to_room(where, str_format("{}@y has withered to a dried up dead husk.\r\n", k.short_description))
         elif k.value[VAL_WATERLEVEL] >= 0:
             k.value[VAL_WATERLEVEL] = k.value[VAL_WATERLEVEL] - 1
             if k.value[VAL_GROWTH] < k.value[VAL_MATGOAL] and k.value[VAL_MATURITY] < k.value[VAL_MAXMATURE]:
@@ -149,7 +145,7 @@ def _grow_plants(g: GameWorld) -> None:
                     k.value[VAL_GROWTH] = 0
                     k.value[VAL_MATURITY] = k.value[VAL_MATURITY] + 1
                 if k.value[VAL_MATURITY] >= k.value[VAL_MAXMATURE]:
-                    send_to_room(g, where, str_format("{}@G is now fully grown!@n\r\n", k.short_description))
+                    g.send_to_room(where, str_format("{}@G is now fully grown!@n\r\n", k.short_description))
 
 
 def weather_and_time(g: GameWorld, mode: bool) -> None:
@@ -169,22 +165,22 @@ def _another_hour(g: GameWorld, mode: bool) -> None:
     if mode:
         if t.hours == 4:
             if _moon_date(g) or t.day == 22:
-                send_to_moon(g, "The full moon disappears.\r\n")
+                g.send_to_moon("The full moon disappears.\r\n")
         elif t.hours == 5:
             g.weather_info.sunlight = Sun.RISE
-            send_to_outdoor(g, "The sun rises in the east.\r\n")
+            g.send_to_outdoor("The sun rises in the east.\r\n")
             star_phase(g, None, 1 if t.day <= 14 else 2 if t.day <= 21 else 0)
         elif t.hours == 6:
             g.weather_info.sunlight = Sun.LIGHT
-            send_to_outdoor(g, "The day has begun.\r\n")
+            g.send_to_outdoor("The day has begun.\r\n")
         elif t.hours == 19:
             g.weather_info.sunlight = Sun.SET
-            send_to_outdoor(g, "The sun slowly disappears in the west.\r\n")
+            g.send_to_outdoor("The sun slowly disappears in the west.\r\n")
         elif t.hours == 20:
             g.weather_info.sunlight = Sun.DARK
-            send_to_outdoor(g, "The night has begun.\r\n")
+            g.send_to_outdoor("The night has begun.\r\n")
         elif t.hours == 21 and _moon_date(g):
-            send_to_moon(g, "The full moon has risen.\r\n")
+            g.send_to_moon("The full moon has risen.\r\n")
 
     if MOON_TIMECHECK(g):
         g.MOON_UP = True
@@ -259,5 +255,5 @@ def _weather_change(g: GameWorld) -> None:
 
     if change:
         text, sky = _SKY_CHANGES[change]
-        send_to_outdoor(g, text)
+        g.send_to_outdoor(text)
         w.sky = sky

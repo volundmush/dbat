@@ -63,7 +63,6 @@ def begin(go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
     g = go.world
     from dbat.dg.triggers import owner_type
-    from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx
 
     ctx = g.dg_ctx = dg_run_ctx()
@@ -81,7 +80,7 @@ def begin(go: Character | Object | Room, trig: Trigger) -> None:
 
     if ctx.owner_type == ScriptType.ROOM:
         ctx.room_vnum = ctx.owner_vnum
-    elif room_of(g, room) is not None:
+    elif g.room(room) is not None:
         assert room is not None
         ctx.room_vnum = room.value
 

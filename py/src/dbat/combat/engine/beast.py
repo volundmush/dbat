@@ -8,7 +8,6 @@ from dbat.combat.engine.attack import Attack
 from dbat.combat.engine.strike import Strike
 from dbat.combat.kinds import AttackKind
 from dbat.consts import FindFlag
-from dbat.entities.room_utils import room_contents_slot
 from dbat.skills import Skill
 from dbat.structs import id_list
 lazy from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
@@ -63,7 +62,7 @@ class BeastAttack(Strike):
         if vict is not None:
             self.vict = vict
             return True
-        self.obj = get_obj_in_list_vis(ch, search_target(self.word), room_contents_slot(g, ch.in_room) or id_list())
+        self.obj = get_obj_in_list_vis(ch, search_target(self.word), g.room_contents_slot(ch.in_room) or id_list())
         return self.obj is not None
 
     # ---- at someone ----

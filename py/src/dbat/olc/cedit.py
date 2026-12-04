@@ -23,7 +23,6 @@ from dbat.consts import (
     StringAdd,
 )
 from dbat.entities import Zone
-from dbat.entities.room_utils import room_of
 from dbat.game_enum import member_or
 from dbat.io.reader import c_atol, c_atoll, c_strtod, strtof_prefix, text_reader
 from dbat.io.writer import text_writer
@@ -953,7 +952,7 @@ _MAIN_MENU, _CONFIRM_SAVE, _SUBMENU, _OPTION = range(4)
 
 def _reassign_rooms(g: GameWorld) -> None:
     for vnum in g.rooms.vnums():  # remove old funcs
-        room = room_of(g, vnum)  # room_set_func()
+        room = g.room(vnum)  # room_set_func()
         if room is not None:
             room.func = None
     assign_rooms(g)  # reassign spec_procs
@@ -1130,7 +1129,7 @@ class config_editor(olc_session):
                         write_to_output(d, str_format("Please enter a number between {:d} - {:d}.\r\n", o.min, o.max))
                     self.ask(d, o)
                     return False
-                if o.type == CT_ROOM and room_of(g, room_vnum(read)) is None:
+                if o.type == CT_ROOM and g.room(room_vnum(read)) is None:
                     write_to_output(d, "That room doesn't exist!\r\n")
                     self.ask(d, o)
                     return False
