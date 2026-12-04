@@ -295,18 +295,19 @@ def _audit_object(a: _audit, obj: Object) -> None:
         a.problem("object {:d}: contains an object that isn't in the game", vnum)
 
 
-def _is_open(g: GameWorld, d: descriptor_data) -> bool:
+def _is_open(d: descriptor_data) -> bool:
     """Is d an open connection?"""
+    g = d.world
     return any(other is d for _, other in g.descriptors.visit())
 
 
 def _audit_connections(g: GameWorld, a: _audit) -> None:
     for _, d in g.descriptors.visit():
-        if d.snooping is not None and not _is_open(g, d.snooping):
+        if d.snooping is not None and not _is_open(d.snooping):
             a.problem("a connection is snooping one that has closed")
         elif d.snooping is not None and d.snooping.snoop_by is not d:
             a.problem("a connection is snooping one that says otherwise")
-        if d.snoop_by is not None and not _is_open(g, d.snoop_by):
+        if d.snoop_by is not None and not _is_open(d.snoop_by):
             a.problem("a connection is snooped on by one that has closed")
 
 

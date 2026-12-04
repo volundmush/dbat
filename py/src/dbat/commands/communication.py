@@ -694,7 +694,7 @@ class CmdWrite(Command):
             ch.send("{}", paper.action_description)
         act("$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
         set_flag(paper, ExtraFlag.UNIQUE_SAVE, True)
-        send_editor_help(g, nn(ch.desc))
+        send_editor_help(nn(ch.desc))
         string_write(nn(ch.desc), text_slot(paper, "action_description"), MAX_NOTE_LENGTH, 0)
 
 

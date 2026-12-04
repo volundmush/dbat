@@ -215,7 +215,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     save_char(g, ch)
     save_player_index(g)
 
-    enter_player_game(g, d)
+    enter_player_game(d)
     d.connected = ConnectionState.PLAYING
     if ch.total_level() == 0:
         do_start(ch)
@@ -263,8 +263,8 @@ def th_send(g: GameWorld, d: descriptor_data, peer: int, data: bytes) -> bool:
         os.write(peer, data)
     except OSError:
         return True  # the client's buffer is full: as far as the game knows, nothing was sent
-    if game_read_input(g, d) < 0:
-        close_socket(g, d)
+    if game_read_input(d) < 0:
+        close_socket(d)
         return False
     if d.character is not None:
         d.character.wait = 0
@@ -319,7 +319,7 @@ def th_output(ch: Character) -> str:
 
 def th_take_output(g: GameWorld, ch: Character) -> None:
     assert ch.desc is not None
-    desc_discard_output(g, ch.desc)
+    desc_discard_output(ch.desc)
 
 
 def th_file_text(path: str) -> str:
@@ -404,9 +404,9 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     ch.desc = d
     d.character = ch
     if load_char(g, name, ch) < 0:
-        close_socket(g, d)
+        close_socket(d)
         return None
-    enter_player_game(g, d)
+    enter_player_game(d)
     d.connected = ConnectionState.PLAYING
     th_take_output(g, ch)
     return ch

@@ -58,8 +58,9 @@ def save_account(d: descriptor_data | None) -> None:
         d.acct.user = saved.user
 
 
-def fingerUser(g: GameWorld, ch: Character, name: str) -> None:
+def fingerUser(ch: Character, name: str) -> None:
     """What finger shows of a user account."""
+    g = ch.world
     a = account()
     path = player_path(USER_FILE, name)
 
@@ -121,11 +122,12 @@ def userCreate(d: descriptor_data) -> None:
     customCreate(d)
 
 
-def userDelete(g: GameWorld, d: descriptor_data) -> None:
+def userDelete(d: descriptor_data) -> None:
     """Delete A User Account."""
+    g = d.world
     path = player_path(USER_FILE, d.acct.user)
     if path is None:
-        write_to_output(g, d, "Error. Your user file doesn't even exist!\n")
+        write_to_output(d, "Error. Your user file doesn't even exist!\n")
         return
     for slot in d.acct.slots:
         if not str_eq_nocase(slot, "Empty"):
@@ -136,25 +138,25 @@ def userDelete(g: GameWorld, d: descriptor_data) -> None:
         os.remove(path)
 
 
-def userRead(g: GameWorld, d: descriptor_data) -> None:
+def userRead(d: descriptor_data) -> None:
     """The account menu."""
-    write_to_output(g, d, "                 @RUser Menu@n\n")
-    write_to_output(g, d, "@D=============================================@n\r\n")
-    write_to_output(g, d, str_format("@D|@gUser Account  @D: @w{:<27}@D|@n\n", d.acct.user))
-    write_to_output(g, d, str_format("@D|@gEmail Address @D: @w{:<27}@D|@n\n", d.acct.email))
-    write_to_output(g, d, str_format("@D|@gMax Characters@D: @w{:<27d}@D|@n\n", d.acct.total))
-    write_to_output(g, d, str_format("@D|@gRP Points     @D: @w{:<27d}@D|@n\n", d.acct.rpp))
-    write_to_output(g, d, "@D=============================================@n\r\n\r\n")
-    write_to_output(g, d, "      @D[@y----@YSelect A Character Slot@y----@D]@n\n")
+    write_to_output(d, "                 @RUser Menu@n\n")
+    write_to_output(d, "@D=============================================@n\r\n")
+    write_to_output(d, str_format("@D|@gUser Account  @D: @w{:<27}@D|@n\n", d.acct.user))
+    write_to_output(d, str_format("@D|@gEmail Address @D: @w{:<27}@D|@n\n", d.acct.email))
+    write_to_output(d, str_format("@D|@gMax Characters@D: @w{:<27d}@D|@n\n", d.acct.total))
+    write_to_output(d, str_format("@D|@gRP Points     @D: @w{:<27d}@D|@n\n", d.acct.rpp))
+    write_to_output(d, "@D=============================================@n\r\n\r\n")
+    write_to_output(d, "      @D[@y----@YSelect A Character Slot@y----@D]@n\n")
     for n in range(1, MAX_ACCOUNT_SLOTS + 1):
         if n <= 3 or d.acct.total >= n:
-            write_to_output(g, d, str_format("                @B(@W{:d}@B) @C{}@n\n", n, d.acct.slots[n - 1]))
-    write_to_output(g, d, "\n")
-    write_to_output(g, d, "      @D[@y---- @YSelect Another Option @y----@D]@n\n")
-    write_to_output(g, d, "                @B(@WB@B) @CBuy New C. Slot @D(@R15 RPP@D)@n\n")
-    write_to_output(g, d, "                @B(@WC@B) @CUser's Customs\n")
-    write_to_output(g, d, "                @B(@WD@B) @RDelete User@n\n")
-    write_to_output(g, d, "                @B(@WE@B) @CEmail@n\n")
-    write_to_output(g, d, "                @B(@WP@B) @CNew Password@n\n")
-    write_to_output(g, d, "                @B(@WQ@B) @CQuit@n\n")
-    write_to_output(g, d, "\r\nMake your choice: \n")
+            write_to_output(d, str_format("                @B(@W{:d}@B) @C{}@n\n", n, d.acct.slots[n - 1]))
+    write_to_output(d, "\n")
+    write_to_output(d, "      @D[@y---- @YSelect Another Option @y----@D]@n\n")
+    write_to_output(d, "                @B(@WB@B) @CBuy New C. Slot @D(@R15 RPP@D)@n\n")
+    write_to_output(d, "                @B(@WC@B) @CUser's Customs\n")
+    write_to_output(d, "                @B(@WD@B) @RDelete User@n\n")
+    write_to_output(d, "                @B(@WE@B) @CEmail@n\n")
+    write_to_output(d, "                @B(@WP@B) @CNew Password@n\n")
+    write_to_output(d, "                @B(@WQ@B) @CQuit@n\n")
+    write_to_output(d, "\r\nMake your choice: \n")

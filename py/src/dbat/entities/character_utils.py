@@ -136,9 +136,9 @@ def send_to_imm(g: GameWorld, text: str) -> None:
             continue
         if c.admlevel == AdminLevel.MORTAL or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
             continue
-        write_to_output(g, i, "@g[ Log: ")
-        write_to_output(g, i, text)
-        write_to_output(g, i, " ]@n\n")
+        write_to_output(i, "@g[ Log: ")
+        write_to_output(i, text)
+        write_to_output(i, " ]@n\n")
     mud_log("{}", text)
 
 

@@ -58,9 +58,9 @@ def game_info(g: GameWorld, text: str) -> None:
             continue
         if i.character is None:
             continue
-        write_to_output(g, i, "@r-@R=@D<@GCOPYOVER@D>@R=@r- @W")
-        write_to_output(g, i, text)
-        write_to_output(g, i, "@n\r\n@R>>>@GMake sure to pick up your bed items and save.@n\r\n")
+        write_to_output(i, "@r-@R=@D<@GCOPYOVER@D>@R=@r- @W")
+        write_to_output(i, text)
+        write_to_output(i, "@n\r\n@R>>>@GMake sure to pick up your bed items and save.@n\r\n")
 
 
 def copyover_check(g: GameWorld) -> None:
@@ -103,8 +103,8 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     # Write something, and check if it goes error-free
     if write_to_descriptor(sock, "\n\rFolding initiated...\n\r") < 0:
         return  # nope: closed
-    d = descriptor_data()
-    init_descriptor(g, d, sock)  # set up various stuff
+    d = descriptor_data(g)
+    init_descriptor(d, sock)  # set up various stuff
     set_empty_account(d)  # what a new connection has, for userLoad() to fill in
     d.host = host[:HOST_LENGTH]
     g.descriptors.add(d.desc_num, d)
@@ -127,12 +127,12 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         found = True
     if not found:  # Player file not found?!
         write_to_descriptor(sock, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
-        close_socket(g, d)
+        close_socket(d)
         return
     write_to_descriptor(sock, "\n\rFolding complete.\n\r")
     set_loadroom = ch.load_room
     ch.load_room = loadroom
-    enter_player_game(g, d)
+    enter_player_game(d)
     ch.load_room = set_loadroom
     d.connected = ConnectionState.PLAYING
     look_at_room(ch.in_room, ch, 0)
@@ -262,7 +262,7 @@ def execute_copyover(g: GameWorld) -> None:
         sock = d.sock if isinstance(d.sock, int) else platform.no_handle
         if player is None:
             write_to_descriptor(sock, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
-            close_socket(g, d)  # throw'em out
+            close_socket(d)  # throw'em out
             continue
         if d.out.text:
             write_to_descriptor(sock, until_nul(d.out.text))  # whatever they haven't been sent yet (to a '\0')

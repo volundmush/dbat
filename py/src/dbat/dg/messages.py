@@ -127,4 +127,4 @@ def send_to_zone(messg: str, zone: Zone) -> None:
         if i.connected is ConnectionState.PLAYING and c is not None and c.is_awake() and c.in_room is not None:
             r = room_of(g, c.in_room)
             if (r.zone if r is not None else None) is zone:
-                write_to_output(g, i, messg)
+                write_to_output(i, messg)

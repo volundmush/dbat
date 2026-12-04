@@ -19,18 +19,18 @@ __all__ = ["begin_editing", "leave_olc", "log_stops_editing", "minus_without_dig
 class olc_session:
     """An editor's session. Each editor is a session of its own kind, in its file."""
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
         """A line typed at the editor, its leading spaces gone. The editor may end the session."""
         raise NotImplementedError
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
+    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
         """The text editor this editor opened has been closed: action is STRINGADD_SAVE or STRINGADD_ABORT."""
 
     def help_context(self, d: descriptor_data) -> ContextHelp | None:
         """The context help (a CONTEXT_* number) for what the editor is asking now, or None."""
         return None
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
+    def log_leaving(self, d: descriptor_data) -> None:
         """Logs the builder leaving the editor ("OLC: ... stops editing ...")."""
         raise NotImplementedError
 
@@ -38,9 +38,10 @@ class olc_session:
         """The session is going (the C++'s destructor): what it holds is freed."""
 
 
-def open_session(g: GameWorld, d: descriptor_data, session: olc_session, who: str) -> None:
+def open_session(d: descriptor_data, session: olc_session, who: str) -> None:
     """Gives d its session for an editor about to open; one it still has is freed, and logged as `who` noticing it
     unless who is empty."""
+    g = d.world
     if d.olc is not None and who:
         mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "SYSERR: {}: Player already had olc structure.", who)
     if isinstance(d.olc, olc_session):
@@ -48,15 +49,16 @@ def open_session(g: GameWorld, d: descriptor_data, session: olc_session, who: st
     d.olc = session
 
 
-def begin_editing(g: GameWorld, d: descriptor_data, state: ConnectionState) -> None:
+def begin_editing(d: descriptor_data, state: ConnectionState) -> None:
     """The editor is open: d goes into its state, the room sees the builder start, and the builder is writing."""
     d.connected = state
     act("$n starts using OLC.", True, d.character, None, None, act_target(act_to.room))
     set_flag(nn(d.character), PlayerFlag.WRITING, True)
 
 
-def leave_olc(g: GameWorld, d: descriptor_data) -> None:
+def leave_olc(d: descriptor_data) -> None:
     """The builder leaves the editor, back to playing, and the session goes."""
+    g = d.world
     session = d.olc
     if session is None:
         return
@@ -64,23 +66,24 @@ def leave_olc(g: GameWorld, d: descriptor_data) -> None:
     if d.character is not None:
         set_flag(d.character, PlayerFlag.WRITING, False)
         act("$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
-        session.log_leaving(g, d)
+        session.log_leaving(d)
         d.connected = ConnectionState.PLAYING
     d.olc = None
     session.release(g)
 
 
-def log_stops_editing(g: GameWorld, d: descriptor_data, zone: zone_vnum | None) -> None:
+def log_stops_editing(d: descriptor_data, zone: zone_vnum | None) -> None:
     """The "OLC: ... stops editing zone ..." line most editors log when the builder leaves them"""
+    g = d.world
     ch = nn(d.character)
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
            ch.display_name(), raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
-def olc_parse(g: GameWorld, d: descriptor_data, arg: str) -> None:
+def olc_parse(d: descriptor_data, arg: str) -> None:
     """nanny()'s handler for every editor's state: hands the line to the connection's session."""
     if isinstance(d.olc, olc_session):
-        d.olc.parse(g, d, arg)
+        d.olc.parse(d, arg)
 
 
 def yes_or_no(line: str) -> bool | None:

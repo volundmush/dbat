@@ -69,7 +69,7 @@ def context_help(g: GameWorld, d: descriptor_data, arg: str) -> bool:
         if help_[0] == FIND_HELP_CHAR:
             CmdHelp.run(nn(d.character), help_[1 : 1 + most])
         else:
-            write_to_output(g, d, str_format("\r\n{}\r\n>  ", help_))
+            write_to_output(d, str_format("\r\n{}\r\n>  ", help_))
         return True
     CmdHelp.run(nn(d.character), topic[:most])
     return True

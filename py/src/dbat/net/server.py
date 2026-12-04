@@ -200,13 +200,13 @@ def _game_loop(g: GameWorld) -> None:
             r = d.ready
             if isinstance(r, platform.readiness) and (r.failed or (r.hung_up and not r.readable)):
                 d.ready = platform.readiness()
-                close_socket(g, d)
+                close_socket(d)
 
         # Process descriptors with input pending
         for d in g.each_connection():
             r = d.ready
-            if isinstance(r, platform.readiness) and r.readable and process_input(g, d) < 0:
-                close_socket(g, d)
+            if isinstance(r, platform.readiness) and r.readable and process_input(d) < 0:
+                close_socket(d)
 
         game_process_commands(g)
 
@@ -214,7 +214,7 @@ def _game_loop(g: GameWorld) -> None:
         for d in g.each_connection():
             r = d.ready
             if d.out.text and isinstance(r, platform.readiness) and r.writable:
-                if process_output(g, d) < 0:
+                if process_output(d) < 0:
                     mud_log("ERROR: Tried to send output to dead socket!")
                 else:
                     d.has_prompt = True

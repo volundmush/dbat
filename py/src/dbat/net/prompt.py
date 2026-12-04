@@ -18,7 +18,7 @@ from dbat.consts import (
 from dbat.db.etc.mail_file import has_mail
 from dbat.entities.flags import has_flag
 from dbat.races import Race
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import descriptor_data
 from dbat.systems.class_ import level_exp
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -27,9 +27,10 @@ from dbat.util.stringutils import CAP, add_commas
 __all__ = ["make_prompt"]
 
 
-def make_prompt(g: GameWorld, d: descriptor_data) -> str:
+def make_prompt(d: descriptor_data) -> str:
     """The prompt for d: the editor's, or a player's (what they asked to see), or a switched immortal's mob's name.
     Truncated at MAX_PROMPT_LENGTH - 1 characters, at the end."""
+    g = d.world
     prompt: str = ""
     flagged = False
     ch = d.character

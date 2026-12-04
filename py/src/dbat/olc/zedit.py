@@ -76,30 +76,29 @@ def _limit(n: int, lo: int, hi: int) -> int:
 class _arg_kind:
     """One kind of argument: how it's asked for, why a number won't do, and what of it is kept"""
 
-    ask: Callable[[GameWorld, descriptor_data], None]
+    ask: Callable[[descriptor_data], None]
     refuse: Callable[[GameWorld, int], str] | None = None  # the refusal, empty for none
     keep: Callable[[int], int] | None = None  # None to keep it as it is
 
 
-def _say(text: str) -> Callable[[GameWorld, descriptor_data], None]:
-    def ask(g: GameWorld, d: descriptor_data) -> None:
-        write_to_output(g, d, text)
+def _say(text: str) -> Callable[[descriptor_data], None]:
+    def ask(d: descriptor_data) -> None:
+        write_to_output(d, text)
 
     return ask
 
 
-def _ask_door(g: GameWorld, d: descriptor_data) -> None:
+def _ask_door(d: descriptor_data) -> None:
     for i in Direction:
-        write_to_output(g, d, str_format("{:d}) Exit {}.\r\n", i.id, i.label))
-    write_to_output(g, d, "Enter exit number for door : ")
+        write_to_output(d, str_format("{:d}) Exit {}.\r\n", i.id, i.label))
+    write_to_output(d, "Enter exit number for door : ")
 
 
-def _ask_wear(g: GameWorld, d: descriptor_data) -> None:
+def _ask_wear(d: descriptor_data) -> None:
     labels = WearSlot.labels()
     for i in range(0, len(labels), 2):
         pair = i + 1 < len(labels)
         write_to_output(
-            g,
             d,
             str_format(
                 "{:>2d}) {:>26.26} {:>2d}) {:>26.26}\r\n",
@@ -111,7 +110,7 @@ def _ask_wear(g: GameWorld, d: descriptor_data) -> None:
         )
         if not pair:
             break
-    write_to_output(g, d, "Location to equip : ")
+    write_to_output(d, "Location to equip : ")
 
 
 def _obj_exists(g: GameWorld, n: int) -> str:
@@ -202,8 +201,9 @@ def _letter(c: reset_com) -> str:
     return chr(c.command.code)
 
 
-def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
+def _describe(d: descriptor_data, c: reset_com) -> None:
     """One of the room's reset commands, as the menu lists it"""
+    g = d.world
     then = " then " if c.if_flag else ""
     k = _letter(c)
 
@@ -265,7 +265,7 @@ def _describe(g: GameWorld, d: descriptor_data, c: reset_com) -> None:
         )
     else:
         text = "<Unknown Command>"
-    write_to_output(g, d, text)
+    write_to_output(d, text)
 
 
 def _command_room(c: reset_com, before: room_vnum | None) -> room_vnum | None:
@@ -306,8 +306,8 @@ class zone_editor(olc_session):
         self.kind: _command_kind | None = None
         self.step = 0
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        log_stops_editing(g, d, nn(self.zone).number)
+    def log_leaving(self, d: descriptor_data) -> None:
+        log_stops_editing(d, nn(self.zone).number)
 
     def command(self) -> reset_com:
         return self.edit.cmd[self.editing]
@@ -335,28 +335,27 @@ class zone_editor(olc_session):
                 count += 1
             subcmd += 1
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
         edit, zone = self.edit, nn(self.zone)
-        clear_screen(g, d)
+        clear_screen(d)
         nn(d.character).send("Room number: [@c{:d}@n]\t\tRoom zone: @c{:d}\r\n@g1@n) Builders       : @y{}\r\n@gA@n) Zone name      : @y{}\r\n@gL@n) Lifespan       : @y{:d} minutes\r\n@gB@n) Bottom of zone : @y{:d}\r\n@gT@n) Top of zone    : @y{:d}\r\n@gR@n) Reset Mode     : @y{}@n\r\n@gF@n) Zone Flags     : @y{}@n\r\n@gM@n) Min Level      : @y{:d}@n\r\n@gX@n) Max Level      : @y{:d}@n\r\n@gZ@n) Wiznet         :\r\n[Command list]\r\n", self.room, zone.number, edit.builders, edit.name, edit.lifespan, edit.bot, edit.top, ("Reset when no players are in zone." if edit.reset_mode == 1 else "Normal reset.") if edit.reset_mode else "Never reset", edit.zone_flags.label_list() or "None ", edit.min_level, edit.max_level)  # fmt: skip
         counter = 0
         for c in edit.cmd:
             if _letter(c) == "S":
                 break
-            write_to_output(g, d, str_format("@n{:d} - @y", counter))
+            write_to_output(d, str_format("@n{:d} - @y", counter))
             counter += 1
-            _describe(g, d, c)
-            write_to_output(g, d, "\r\n")
-        write_to_output(g, d, str_format(
+            _describe(d, c)
+            write_to_output(d, "\r\n")
+        write_to_output(d, str_format(
             "@n{:d} - <END OF LIST>\r\n@gN@n) Insert new command.\r\n@gE@n) Edit a command.\r\n@gD@n) Delete a command.\r\n@gQ@n) Quit\r\nEnter your choice : ",
             counter))  # fmt: skip
         self.asking = _MAIN_MENU
 
-    def flag_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
-        olc_list_columns(g, d, ZoneFlag.labels(), ZoneFlag.count(), 1, " ", 2)
+    def flag_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
+        olc_list_columns(d, ZoneFlag.labels(), ZoneFlag.count(), 1, " ", 2)
         write_to_output(
-            g,
             d,
             str_format(
                 "\r\nZone flags: @c{}@n\r\nEnter Zone flags, 0 to quit : ",
@@ -371,78 +370,79 @@ class zone_editor(olc_session):
         self.editing = pos
         return True
 
-    def command_types(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def command_types(self, d: descriptor_data) -> None:
+        clear_screen(d)
         write_to_output(
-            g,
             d,
             "\r\n@gM@n) Load Mobile to room             @gO@n) Load Object to room\r\n@gE@n) Equip mobile with object        @gG@n) Give an object to a mobile\r\n@gP@n) Put object in another object    @gD@n) Open/Close/Lock a Door\r\n@gR@n) Remove an object from the room\r\n@gT@n) Assign a trigger                @gV@n) Set a global variable\r\n\r\nWhat sort of command will this be? : ",
         )
         self.asking = _COMMAND_TYPE
         self.commands_changed = True
 
-    def command_type_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def command_type_answer(self, d: descriptor_data, line: str) -> None:
         letter = line[:1].upper()
         self.command().command = Char.of(letter) if letter else Char(0)  # quirk: kept even when refused
         self.kind = next((k for k in _COMMANDS if k.letter == letter), None)
         if not letter or self.kind is None:
-            write_to_output(g, d, "Invalid choice, try again : ")
+            write_to_output(d, "Invalid choice, try again : ")
             return
         if self.editing == 0:  # 'if-flag' not appropriate.
             self.command().if_flag = False
-            self.start_arguments(g, d)
+            self.start_arguments(d)
         elif letter in ("T", "V"):
             self.command().if_flag = True
-            self.start_arguments(g, d)
+            self.start_arguments(d)
         else:
-            write_to_output(g, d, "Is this command dependent on the success of the previous one? (y/n)\r\n")
+            write_to_output(d, "Is this command dependent on the success of the previous one? (y/n)\r\n")
             self.asking = _IF_FLAG
 
-    def start_arguments(self, g: GameWorld, d: descriptor_data) -> None:
-        write_to_output(g, d, "\r\n")
+    def start_arguments(self, d: descriptor_data) -> None:
+        write_to_output(d, "\r\n")
         if nn(self.kind).room_first:
             self.command().arg1 = self.room.value
         self.step = 0
-        self.ask_step(g, d)
+        self.ask_step(d)
 
-    def ask_step(self, g: GameWorld, d: descriptor_data) -> None:
+    def ask_step(self, d: descriptor_data) -> None:
         kind = nn(self.kind)
         if self.step == len(kind.steps):
             if kind.names_global:
-                write_to_output(g, d, "Enter the global name : ")
+                write_to_output(d, "Enter the global name : ")
                 self.asking = _GLOBAL_NAME
             else:
-                self.menu(g, d)
+                self.menu(d)
             return
         number, arg = kind.steps[self.step]
         if number > 2:  # arg1's blank line came before the first prompt; arg2 has none
-            write_to_output(g, d, "\r\n")
-        arg.ask(g, d)
+            write_to_output(d, "\r\n")
+        arg.ask(d)
         self.asking = _ARGUMENT
 
-    def argument_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def argument_answer(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         kind = nn(self.kind)
         number, arg = kind.steps[self.step]
         if not line and number == 4:
             line = "0"
         if not line[:1].isdigit():
-            write_to_output(g, d, "Must be a numeric value, try again : ")
+            write_to_output(d, "Must be a numeric value, try again : ")
             return
         n = parse_int(line)
         refused = arg.refuse(g, n) if arg.refuse is not None else ""
         if refused:
-            write_to_output(g, d, refused)
+            write_to_output(d, refused)
             return
         setattr(self.command(), f"arg{number}", arg.keep(n) if arg.keep is not None else n)
         if number == 2 and kind.room_third:
             self.command().arg3 = self.room.value
         self.step += 1
-        self.ask_step(g, d)
+        self.ask_step(d)
 
-    def save(self, g: GameWorld, d: descriptor_data) -> None:
+    def save(self, d: descriptor_data) -> None:
         """Puts the room's commands into the zone, in place of those it had, and the settings too if they were
         changed. A G, E or P with no M or O before it isn't kept: the commands are grouped by room, and it would latch
         onto whatever was loaded before it in the zone. C.Raehl 4/27/99"""
+        g = d.world
         zone, edit = nn(self.zone), self.edit
         if room_of(g, self.room) is None:
             mud_log("SYSERR: zedit_save_internally: OLC_NUM(d) room {:d} not found.", self.room)
@@ -454,11 +454,11 @@ class zone_editor(olc_session):
             skip = False
             if k in "GE":
                 if not mob_loaded:
-                    write_to_output(g, d, "Equip/Give command not saved since no mob was loaded first.\r\n")
+                    write_to_output(d, "Equip/Give command not saved since no mob was loaded first.\r\n")
                     skip = True
             elif k == "P":
                 if not obj_loaded:
-                    write_to_output(g, d, "Put command not saved since another object was not loaded first.\r\n")
+                    write_to_output(d, "Put command not saved since another object was not loaded first.\r\n")
                     skip = True
             elif k == "M":
                 mob_loaded = True
@@ -481,9 +481,10 @@ class zone_editor(olc_session):
             zone.max_level = edit.max_level
         add_to_save_list(g, zone.number, SaveKind.ZON)
 
-    def range_loses_something(self, g: GameWorld, d: descriptor_data, bot: int, top: int) -> bool:
+    def range_loses_something(self, d: descriptor_data, bot: int, top: int) -> bool:
         """Saving a zone only writes what's inside its range, so anything left outside would be gone for good after
         the next save, along with every copy of it that players have. Says so if a new range would do that."""
+        g = d.world
         zone = nn(self.zone)
         for vnum in range(zone.bot, zone.top + 1):
             if bot <= vnum <= top:
@@ -497,7 +498,6 @@ class zone_editor(olc_session):
                     else "")  # fmt: skip
             if what:
                 write_to_output(
-                    g,
                     d,
                     str_format(
                         "That would leave {} {:d} outside the zone, and the next save would destroy it. Range not changed.\r\n",
@@ -508,73 +508,73 @@ class zone_editor(olc_session):
                 return True
         return False
 
-    def main_menu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
         key = line[:1].lower()
         ch = nn(d.character)
         if key == "q":
             if self.commands_changed or self.settings_changed:
-                write_to_output(g, d, "Do you wish to save your changes? : ")
+                write_to_output(d, "Do you wish to save your changes? : ")
                 self.asking = _CONFIRM_SAVE
             else:
-                write_to_output(g, d, "No changes made.\r\n")
-                leave_olc(g, d)
+                write_to_output(d, "No changes made.\r\n")
+                leave_olc(d)
         elif key == "n":
             if (
                 _letter(self.edit.cmd[0]) == "S" and new_command(self.edit, 0) and self.start_change(0)
             ):  # the first command
-                self.command_types(g, d)
+                self.command_types(d)
                 return
-            write_to_output(g, d, "What number in the list should the new command be? : ")
+            write_to_output(d, "What number in the list should the new command be? : ")
             self.asking = _NEW_ENTRY
         elif key == "e":
-            write_to_output(g, d, "Which command do you wish to change? : ")
+            write_to_output(d, "Which command do you wish to change? : ")
             self.asking = _CHANGE_ENTRY
         elif key == "d":
-            write_to_output(g, d, "Which command do you wish to delete? : ")
+            write_to_output(d, "Which command do you wish to delete? : ")
             self.asking = _DELETE_ENTRY
         elif key == "a":
-            write_to_output(g, d, "Enter new zone name : ")
+            write_to_output(d, "Enter new zone name : ")
             self.asking = _ZONE_NAME
         elif key == "1":  # We do not want to allow baby builders to tweak this.
             if ch.admlevel <= AdminLevel.BUILDER:
-                write_to_output(g, d, "Access Denied.\r\n")
+                write_to_output(d, "Access Denied.\r\n")
             else:
-                write_to_output(g, d, "Enter new builders list : ")
+                write_to_output(d, "Enter new builders list : ")
                 self.asking = _ZONE_BUILDERS
         elif key in ("b", "t"):
             if ch.admlevel < AdminLevel.IMPLEMENTOR:
-                self.menu(g, d)
+                self.menu(d)
             elif key == "b":
-                write_to_output(g, d, "Enter new bottom of zone : ")
+                write_to_output(d, "Enter new bottom of zone : ")
                 self.asking = _ZONE_BOT
             else:
-                write_to_output(g, d, "Enter new top of zone : ")
+                write_to_output(d, "Enter new top of zone : ")
                 self.asking = _ZONE_TOP
         elif key == "l":
-            write_to_output(g, d, "Enter new zone lifespan : ")
+            write_to_output(d, "Enter new zone lifespan : ")
             self.asking = _ZONE_LIFE
         elif key == "r":
             write_to_output(
-                g,
                 d,
                 "\r\n0) Never reset\r\n1) Reset only when no players in zone\r\n2) Normal reset\r\nEnter new zone reset type : ",
             )
             self.asking = _ZONE_RESET
         elif key == "m":
-            write_to_output(g, d, "Enter Minimum level to enter zone : \r\n")
+            write_to_output(d, "Enter Minimum level to enter zone : \r\n")
             self.asking = _MIN_LEVEL
         elif key == "x":
-            write_to_output(g, d, "Enter Maximum level to enter zone : \r\n")
+            write_to_output(d, "Enter Maximum level to enter zone : \r\n")
             self.asking = _MAX_LEVEL
         elif key == "f":
-            self.flag_menu(g, d)
+            self.flag_menu(d)
         elif key == "z":
             message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
             CmdWiznet.run(ch, message)
         else:
-            self.menu(g, d)
+            self.menu(d)
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         n = parse_int(line)
         a_number = line[:1].isdigit()
         a = self.asking
@@ -583,65 +583,65 @@ class zone_editor(olc_session):
         if a == _CONFIRM_SAVE:
             answer = yes_or_no(line)
             if answer is None:
-                write_to_output(g, d, "Invalid choice!\r\n")
-                write_to_output(g, d, "Do you wish to save your changes? : ")
+                write_to_output(d, "Invalid choice!\r\n")
+                write_to_output(d, "Do you wish to save your changes? : ")
             else:
                 if answer:
-                    self.save(g, d)
+                    self.save(d)
                     if g.config_info.operation.auto_save_olc:
-                        write_to_output(g, d, "Saving zone info to disk.\r\n")
+                        write_to_output(d, "Saving zone info to disk.\r\n")
                         save_zone(g, self.zone)
                     else:
-                        write_to_output(g, d, "Saving zone info in memory.\r\n")
+                        write_to_output(d, "Saving zone info in memory.\r\n")
                     mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits zone info for room {:d}.",
                            ch.display_name(), self.room)  # fmt: skip
-                leave_olc(g, d)
+                leave_olc(d)
         elif a == _MAIN_MENU:
-            self.main_menu_choice(g, d, line)
+            self.main_menu_choice(d, line)
         elif a == _NEW_ENTRY:
             if a_number and new_command(edit, n) and self.start_change(n):
-                self.command_types(g, d)
+                self.command_types(d)
             else:
-                self.menu(g, d)
+                self.menu(d)
         elif a == _DELETE_ENTRY:
             if a_number:
                 delete_zone_command(edit, n)
                 self.commands_changed = True
-            self.menu(g, d)
+            self.menu(d)
         elif a == _CHANGE_ENTRY:
             if line[:1].upper() == "A":  # Abort edit - idea from Mark Garringer zizazat@hotmail.com
                 # the command last edited, if it's still there: deleting can have shortened the list since
                 if self.editing < count_commands(edit.cmd) and _letter(self.command()) == "N":
                     self.command().command = Char.of("*")
-                self.menu(g, d)
+                self.menu(d)
             elif a_number and self.start_change(n):
-                self.command_types(g, d)
+                self.command_types(d)
             else:
-                self.menu(g, d)
+                self.menu(d)
         elif a == _COMMAND_TYPE:
-            self.command_type_answer(g, d, line)
+            self.command_type_answer(d, line)
         elif a == _IF_FLAG:
             dependent = yes_or_no(line)
             if dependent is not None:
                 self.command().if_flag = dependent
-                self.start_arguments(g, d)
+                self.start_arguments(d)
             else:
-                write_to_output(g, d, "Try again : ")
+                write_to_output(d, "Try again : ")
         elif a == _ARGUMENT:
-            self.argument_answer(g, d, line)
+            self.argument_answer(d, line)
         elif a == _GLOBAL_NAME:
             if not line:
-                write_to_output(g, d, "Must have some name to assign : ")
+                write_to_output(d, "Must have some name to assign : ")
             else:
                 self.command().sarg1 = line
-                write_to_output(g, d, "Enter the global value : ")
+                write_to_output(d, "Enter the global value : ")
                 self.asking = _GLOBAL_VALUE
         elif a == _GLOBAL_VALUE:
             if not line:
-                write_to_output(g, d, "Must have some value to set it to :")
+                write_to_output(d, "Must have some value to set it to :")
             else:
                 self.command().sarg2 = line
-                self.menu(g, d)
+                self.menu(d)
         elif a in (_ZONE_NAME, _ZONE_BUILDERS):
             text = smash_tilde(line)
             if a == _ZONE_NAME:
@@ -649,59 +649,59 @@ class zone_editor(olc_session):
             else:
                 edit.builders = text
             self.settings_changed = True
-            self.menu(g, d)
+            self.menu(d)
         elif a == _ZONE_RESET:
             if not a_number or n < 0 or n > 2:
-                write_to_output(g, d, "Try again (0-2) : ")
+                write_to_output(d, "Try again (0-2) : ")
             else:
                 edit.reset_mode = n
                 self.settings_changed = True
-                self.menu(g, d)
+                self.menu(d)
         elif a == _ZONE_LIFE:
             if not a_number or n < 0 or n > 240:
-                write_to_output(g, d, "Try again (0-240) : ")
+                write_to_output(d, "Try again (0-240) : ")
             else:
                 edit.lifespan = n
                 self.settings_changed = True
-                self.menu(g, d)
+                self.menu(d)
         elif a == _ZONE_BOT:
             previous = g.zones.before(nn(self.zone).number)
             bot = _limit(n, previous.top + 1 if previous is not None else 0, edit.top)
-            if not self.range_loses_something(g, d, bot, edit.top):
+            if not self.range_loses_something(d, bot, edit.top):
                 edit.bot = bot
                 self.settings_changed = True
-            self.menu(g, d)
+            self.menu(d)
         elif a == _ZONE_TOP:
             following = g.zones.after(nn(self.zone).number)
             top = _limit(n, edit.bot, following.bot - 1 if following is not None else 65000)
-            if not self.range_loses_something(g, d, edit.bot, top):
+            if not self.range_loses_something(d, edit.bot, top):
                 edit.top = top
                 self.settings_changed = True
-            self.menu(g, d)
+            self.menu(d)
         elif a == _ZONE_FLAGS:
             if n < 0 or n > ZoneFlag.count():
-                write_to_output(g, d, "That is not a valid choice!\r\n")
-                self.flag_menu(g, d)
+                write_to_output(d, "That is not a valid choice!\r\n")
+                self.flag_menu(d)
             elif n == 0:
-                self.menu(g, d)
+                self.menu(d)
             else:
                 flag = ZoneFlag.from_bit(n - 1)
                 if flag is not None:
                     toggle_flag(edit, flag)
                 self.settings_changed = True
-                self.flag_menu(g, d)
+                self.flag_menu(d)
         elif a in (_MIN_LEVEL, _MAX_LEVEL):
             if not a_number or n < 0 or n > g.config_info.play.level_cap:
-                write_to_output(g, d, "Try again (0 - CONFIG_LEVEL_CAP) : \r\n")
+                write_to_output(d, "Try again (0 - CONFIG_LEVEL_CAP) : \r\n")
             elif a == _MAX_LEVEL and edit.min_level > n:
-                write_to_output(g, d, "Max level can not be lower the Min level! :\r\n")
+                write_to_output(d, "Max level can not be lower the Min level! :\r\n")
             else:
                 if a == _MIN_LEVEL:
                     edit.min_level = n
                 else:
                     edit.max_level = n
                 self.settings_changed = True
-                self.menu(g, d)
+                self.menu(d)
 
     def help_context(self, d: descriptor_data) -> ContextHelp | None:
         if self.asking == _ARGUMENT:
@@ -715,7 +715,7 @@ def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_v
     result = create_new_zone(g, vzone_num, bottom, top)
     d = nn(ch.desc)
     if isinstance(result, str):
-        write_to_output(g, d, result)
+        write_to_output(d, result)
         return
     save_zone(g, result)
     mudlog(
@@ -727,19 +727,20 @@ def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_v
         ch.display_name(),
         vzone_num,
     )
-    write_to_output(g, d, "Zone created successfully.\r\n")
+    write_to_output(d, "Zone created successfully.\r\n")
 
 
-def start_zone_editor(g: GameWorld, d: descriptor_data, editor: zone_editor, number: int) -> None:
+def start_zone_editor(d: descriptor_data, editor: zone_editor, number: int) -> None:
     """The end of do_oasis_zedit(): the room's commands and the zone's settings copied into the editor, and its menu."""
+    g = d.world
     ch = nn(d.character)
     editor.room = room_vnum(number)
     if room_of(g, room_vnum(number)) is None:
-        write_to_output(g, d, "That room does not exist.\r\n")
+        write_to_output(d, "That room does not exist.\r\n")
         d.olc = None
         return
     editor.setup(g)
-    editor.menu(g, d)
-    begin_editing(g, d, ConnectionState.ZEDIT)
+    editor.menu(d)
+    begin_editing(d, ConnectionState.ZEDIT)
     mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

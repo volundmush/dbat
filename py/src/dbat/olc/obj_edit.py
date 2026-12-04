@@ -24,7 +24,7 @@ from dbat.entities.flags import set_flag
 from dbat.entities.objects import read_object
 from dbat.net.accounts import save_account
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, descriptor_data, obj_vnum, pobj_order
+from dbat.structs import descriptor_data, obj_vnum, pobj_order
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -81,33 +81,33 @@ _TEXTS = (
 )
 
 
-def _custom_menu(g: GameWorld, d: descriptor_data) -> None:
+def _custom_menu(d: descriptor_data) -> None:
     order = d.pobj
-    write_to_output(g, d, "@GCustom Equipment Construction Menu@n\n")
-    write_to_output(g, d, "@D-----------------------------------------@n\n")
-    write_to_output(g, d, str_format("@C1@D) @WKeyword Name     @D: @w{}@n\n", order.name))
-    write_to_output(g, d, str_format("@C2@D) @WShort Description@D: @w{}@n\n", order.short_desc))
-    write_to_output(g, d, str_format("@C3@D) @WLong Description @D: @w{}@n\n", order.long_desc))
-    write_to_output(g, d, str_format("@C4@D) @WEquipment Type   @D: @w{}@n\n", _CUSTOM_TYPES[order.type]))
-    write_to_output(g, d, str_format("@C5@D) @WWeapon Type      @D: @w{}@n\n", _CUSTOM_WEAPONS[order.weapon]))
-    write_to_output(g, d, "@CQ@D) @WQuit Menu@n\n")
+    write_to_output(d, "@GCustom Equipment Construction Menu@n\n")
+    write_to_output(d, "@D-----------------------------------------@n\n")
+    write_to_output(d, str_format("@C1@D) @WKeyword Name     @D: @w{}@n\n", order.name))
+    write_to_output(d, str_format("@C2@D) @WShort Description@D: @w{}@n\n", order.short_desc))
+    write_to_output(d, str_format("@C3@D) @WLong Description @D: @w{}@n\n", order.long_desc))
+    write_to_output(d, str_format("@C4@D) @WEquipment Type   @D: @w{}@n\n", _CUSTOM_TYPES[order.type]))
+    write_to_output(d, str_format("@C5@D) @WWeapon Type      @D: @w{}@n\n", _CUSTOM_WEAPONS[order.weapon]))
+    write_to_output(d, "@CQ@D) @WQuit Menu@n\n")
 
 
-def _restring_menu(g: GameWorld, d: descriptor_data) -> None:
+def _restring_menu(d: descriptor_data) -> None:
     order = d.pobj
-    write_to_output(g, d, "@GEquipment Restring Menu@n\n")
-    write_to_output(g, d, "@D-----------------------------------------@n\n")
-    write_to_output(g, d, str_format("@C1@D) @WKeyword Name     @D: @w{}@n\n", order.name))
-    write_to_output(g, d, str_format("@C2@D) @WShort Description@D: @w{}@n\n", order.short_desc))
-    write_to_output(g, d, str_format("@C3@D) @WLong Description @D: @w{}@n\n", order.long_desc))
-    write_to_output(g, d, "@CQ@D) @WQuit Menu@n\n")
+    write_to_output(d, "@GEquipment Restring Menu@n\n")
+    write_to_output(d, "@D-----------------------------------------@n\n")
+    write_to_output(d, str_format("@C1@D) @WKeyword Name     @D: @w{}@n\n", order.name))
+    write_to_output(d, str_format("@C2@D) @WShort Description@D: @w{}@n\n", order.short_desc))
+    write_to_output(d, str_format("@C3@D) @WLong Description @D: @w{}@n\n", order.long_desc))
+    write_to_output(d, "@CQ@D) @WQuit Menu@n\n")
 
 
-def _main_menu(g: GameWorld, d: descriptor_data) -> None:
+def _main_menu(d: descriptor_data) -> None:
     if d.pobj.what == _kind.restring:
-        _restring_menu(g, d)
+        _restring_menu(d)
     else:
-        _custom_menu(g, d)
+        _custom_menu(d)
     d.pobj.asking = _step.main
 
 
@@ -117,74 +117,75 @@ def _finish(d: descriptor_data) -> None:
     d.connected = ConnectionState.PLAYING
 
 
-def _answer_text(g: GameWorld, d: descriptor_data, t: _order_text, line: str) -> None:
+def _answer_text(d: descriptor_data, t: _order_text, line: str) -> None:
     if not line:
-        write_to_output(g, d, "@wNothing entered. Keeping what was previously entered.@n\r\n")
+        write_to_output(d, "@wNothing entered. Keeping what was previously entered.@n\r\n")
         if d.pobj.what == _kind.restring and t.asked != _step.name_:  # quirk: the custom menu
-            _custom_menu(g, d)
+            _custom_menu(d)
         else:
-            _main_menu(g, d)
+            _main_menu(d)
         d.pobj.asking = _step.main
         return
     if t.no_colour and "@" in line:
-        write_to_output(g, d, "@RNO COLORCODE IN THE KEYWORD NAME.@n")
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, "@RNO COLORCODE IN THE KEYWORD NAME.@n")
+        write_to_output(d, "@wEnter: @n\n")
         return
     if len(line) > t.limit:
-        write_to_output(g, d, t.too_long)
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, t.too_long)
+        write_to_output(d, "@wEnter: @n\n")
         return
     setattr(d.pobj, t.text, line)
-    _main_menu(g, d)
+    _main_menu(d)
 
 
-def _answer_number(g: GameWorld, d: descriptor_data, choice: str, line: str, most: int, refused: int) -> None:
+def _answer_number(d: descriptor_data, choice: str, line: str, most: int, refused: int) -> None:
     """A number to choose from 1 to most, or the error and the choice again; none for an empty line"""
     if not line:
-        write_to_output(g, d, "@wNothing entered. Returning to main menu.@n\r\n")
-        _main_menu(g, d)
+        write_to_output(d, "@wNothing entered. Returning to main menu.@n\r\n")
+        _main_menu(d)
         return
     order = d.pobj
     value = parse_int(line)
     setattr(order, choice, value)
     if value < 1 or value > most:
-        write_to_output(g, d, str_format("@wValue must be between 1 and {:d}.@n\r\n", most))
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, str_format("@wValue must be between 1 and {:d}.@n\r\n", most))
+        write_to_output(d, "@wEnter: @n\n")
         setattr(order, choice, refused)
         return
     if choice == "type" and order.type == 16:
         order.weapon = 1
-    _main_menu(g, d)
+    _main_menu(d)
 
 
-def _restring_main(g: GameWorld, d: descriptor_data, choice: str) -> None:
+def _restring_main(d: descriptor_data, choice: str) -> None:
     order = d.pobj
     if choice == "1":
-        write_to_output(g, d, str_format("@wCurrent Equipment's Keyword Name @D<@Y{}@D>@n\r\n", order.name))
-        write_to_output(g, d, "@wEnter Name @D(@RDo not use colorcode!@D)@w:@n \n")
+        write_to_output(d, str_format("@wCurrent Equipment's Keyword Name @D<@Y{}@D>@n\r\n", order.name))
+        write_to_output(d, "@wEnter Name @D(@RDo not use colorcode!@D)@w:@n \n")
         order.asking = _step.name_
     elif choice == "2":
-        write_to_output(g, d, str_format("@wCurrent Equipment's Short Desc @D<@Y{}@D>@n\r\n", order.short_desc))
-        write_to_output(g, d, "@wEnter Short Desc@w:@n \n")
+        write_to_output(d, str_format("@wCurrent Equipment's Short Desc @D<@Y{}@D>@n\r\n", order.short_desc))
+        write_to_output(d, "@wEnter Short Desc@w:@n \n")
         order.asking = _step.short_desc
     elif choice == "3":
-        write_to_output(g, d, str_format("@wCurrent Equipment's Long Desc @D<@Y{}@D>@n\r\n", order.long_desc))
-        write_to_output(g, d, "@wEnter Long Desc@w:@n \n")
+        write_to_output(d, str_format("@wCurrent Equipment's Long Desc @D<@Y{}@D>@n\r\n", order.long_desc))
+        write_to_output(d, "@wEnter Long Desc@w:@n \n")
         order.asking = _step.long_desc
     elif choice in ("Q", "q"):
-        write_to_output(g, d, "Save current changes and be charged?\r\nYes or No\r\n")
+        write_to_output(d, "Save current changes and be charged?\r\nYes or No\r\n")
         order.asking = _step.quit
     else:
-        _restring_menu(g, d)
+        _restring_menu(d)
 
 
-def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
+def _restring_quit(d: descriptor_data, line: str) -> None:
+    g = d.world
     order = d.pobj
     ch = nn(d.character)
     if str_eq_nocase(line, "yes") or str_eq_nocase(line, "y"):
         obj = g.objects.find(order.restrung_id)
         if obj is None:  # it went while being restrung
-            write_to_output(g, d, "That item no longer exists. Canceling purchase at no cost.\r\n")
+            write_to_output(d, "That item no longer exists. Canceling purchase at no cost.\r\n")
             _finish(d)
             return
         obj.name = order.name
@@ -193,7 +194,7 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
         order.what = _kind.none
         ch.gold = ch.gold - 5000
         set_flag(obj, ExtraFlag.RESTRING, True)
-        write_to_output(g, d, "Purchase complete.")
+        write_to_output(d, "Purchase complete.")
         send_to_imm(
             g,
             str_format(
@@ -205,73 +206,72 @@ def _restring_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
         )
         _finish(d)
     elif str_eq_nocase(line, "no") or str_eq_nocase(line, "n"):
-        write_to_output(g, d, "Canceling purchase at no cost.\r\n")
+        write_to_output(d, "Canceling purchase at no cost.\r\n")
         send_to_imm(g, str_format("Restring Eq: {} has canceled their equipment restring.", ch.display_name()))
         _finish(d)
     else:
-        write_to_output(g, d, "Save current changes and be charged?\r\nYes or No\r\n")
+        write_to_output(d, "Save current changes and be charged?\r\nYes or No\r\n")
 
 
-def _custom_main(g: GameWorld, d: descriptor_data, choice: str) -> None:
+def _custom_main(d: descriptor_data, choice: str) -> None:
     order = d.pobj
     if choice == "1":
-        write_to_output(g, d, "@wEnter Equipment's Keyword Name @D(@RDo not use colorcode!@D)@w.@n\r\n")
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, "@wEnter Equipment's Keyword Name @D(@RDo not use colorcode!@D)@w.@n\r\n")
+        write_to_output(d, "@wEnter: @n\n")
         order.asking = _step.name_
     elif choice == "2":
         write_to_output(
-            g,
             d,
             "@wEnter Equipment's Short Description. This is the colored name you see in your inventory or when the eq is used.@n\r\n",
         )
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, "@wEnter: @n\n")
         order.asking = _step.short_desc
     elif choice == "3":
         write_to_output(
-            g,
             d,
             "@wEnter Equipment's Long Description. This is the colored name you see when it's seen in a room. @D(@RNo punctuation at the end!@D)@n\r\n",
         )
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, "@wEnter: @n\n")
         order.asking = _step.long_desc
     elif choice == "4":
-        write_to_output(g, d, "@wEnter number to select type of equipment you want it to be: @n\n")
-        write_to_output(g, d, "@D[ @C--1@W) @cArmor Slot  @C--2@W) @cGi Slot     @C--3@W) @cWrist Slot   @D]@n\n")
-        write_to_output(g, d, "@D[ @C--4@W) @cEar Slot    @C--5@W) @cFinger Slot @C--6@W) @cEye Slot     @D]@n\n")
-        write_to_output(g, d, "@D[ @C--7@W) @cHands Slot  @C--8@W) @cFeet Slot   @C--9@W) @cBelt Slot    @D]@n\n")
-        write_to_output(g, d, "@D[ @C-10@W) @cLegs Slot   @C-11@W) @cArms Slot   @C-12@W) @cHead Slot    @D]@n\n")
-        write_to_output(g, d, "@D[ @C-13@W) @cNeck Slot   @C-14@W) @cBack Slot   @C-15@W) @cShoulder Slot@D]@n\n")
-        write_to_output(g, d, "@D[ @C-16@W) @cWeapon@n\r\n")
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, "@wEnter number to select type of equipment you want it to be: @n\n")
+        write_to_output(d, "@D[ @C--1@W) @cArmor Slot  @C--2@W) @cGi Slot     @C--3@W) @cWrist Slot   @D]@n\n")
+        write_to_output(d, "@D[ @C--4@W) @cEar Slot    @C--5@W) @cFinger Slot @C--6@W) @cEye Slot     @D]@n\n")
+        write_to_output(d, "@D[ @C--7@W) @cHands Slot  @C--8@W) @cFeet Slot   @C--9@W) @cBelt Slot    @D]@n\n")
+        write_to_output(d, "@D[ @C-10@W) @cLegs Slot   @C-11@W) @cArms Slot   @C-12@W) @cHead Slot    @D]@n\n")
+        write_to_output(d, "@D[ @C-13@W) @cNeck Slot   @C-14@W) @cBack Slot   @C-15@W) @cShoulder Slot@D]@n\n")
+        write_to_output(d, "@D[ @C-16@W) @cWeapon@n\r\n")
+        write_to_output(d, "@wEnter: @n\n")
         order.asking = _step.type
     elif choice == "5":
         if order.type != 16:
-            write_to_output(g, d, "@wYou can only use this part of the menu if you select the weapon type.@n\r\n")
+            write_to_output(d, "@wYou can only use this part of the menu if you select the weapon type.@n\r\n")
             return
-        write_to_output(g, d, "@wEnter number to select type of weapon you want it to be: @n\n")
-        write_to_output(g, d, "@D[ @C--1@W) @cSword       @C--2@W) @cDagger      @C--3@W) @cSpear        @D]@n\n")
-        write_to_output(g, d, "@D[ @C--4@W) @cClub        @C--5@W) @cGun         @C--6@W) @cBrawling     @D]@n\n")
-        write_to_output(g, d, "@wEnter: @n\n")
+        write_to_output(d, "@wEnter number to select type of weapon you want it to be: @n\n")
+        write_to_output(d, "@D[ @C--1@W) @cSword       @C--2@W) @cDagger      @C--3@W) @cSpear        @D]@n\n")
+        write_to_output(d, "@D[ @C--4@W) @cClub        @C--5@W) @cGun         @C--6@W) @cBrawling     @D]@n\n")
+        write_to_output(d, "@wEnter: @n\n")
         order.asking = _step.weapon
     elif choice in ("q", "Q"):
-        write_to_output(g, d, "@wPurchase this custom piece? (Y or N)@n\r\n")
+        write_to_output(d, "@wPurchase this custom piece? (Y or N)@n\r\n")
         order.asking = _step.quit
     else:
-        _custom_menu(g, d)
+        _custom_menu(d)
 
 
-def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
+def _custom_quit(d: descriptor_data, line: str) -> None:
+    g = d.world
     order = d.pobj
     ch = nn(d.character)
     if str_eq_nocase(line, "n"):
-        write_to_output(g, d, "Canceling purchase at no cost.\r\n")
+        write_to_output(d, "Canceling purchase at no cost.\r\n")
         send_to_imm(g, str_format("Custom Eq: {} has canceled their custom eq construction.", ch.display_name()))
         _finish(d)
         return
     if not str_eq_nocase(line, "y"):  # quirk: anything else is ignored, and the question not asked again
         return
 
-    write_to_output(g, d, "@wPurchase complete.@n\r\n")
+    write_to_output(d, "@wPurchase complete.@n\r\n")
     d.connected = ConnectionState.PLAYING
     obj = nn(read_object(g, _CUSTOM_ARMOR if order.weapon == 0 else _CUSTOM_WEAPON))
     ch.inventory.add(obj)
@@ -293,27 +293,27 @@ def _custom_quit(g: GameWorld, d: descriptor_data, line: str) -> None:
     set_flag(obj, ExtraFlag.CUSTOM, True)
     send_to_imm(g, str_format("Custom Eq: {} has bought: {}.", ch.display_name(), obj.short_description))
     customWrite(ch, obj)
-    log_custom(g, d, obj)
+    log_custom(d, obj)
 
 
-def start_custom_order(g: GameWorld, d: descriptor_data) -> None:
+def start_custom_order(d: descriptor_data) -> None:
     """Starts the custom equipment menu, on a generic armour vest"""
     d.connected = ConnectionState.PLAYER_OBJECT
     d.pobj = pobj_order(what=_kind.custom, name="Generic Armor Vest", short_desc="@cGeneric @DArmor @WVest@n",
                         long_desc="@wA @cgeneric @Darmor @Wvest@w is lying here@n", type=1)  # fmt: skip
-    _main_menu(g, d)
+    _main_menu(d)
 
 
-def start_restring(g: GameWorld, d: descriptor_data, obj: Object) -> None:
+def start_restring(d: descriptor_data, obj: Object) -> None:
     """Starts the restring menu for obj"""
     d.connected = ConnectionState.PLAYER_OBJECT
     d.pobj = pobj_order(what=_kind.restring, name=obj.name, short_desc=obj.short_description,
                         long_desc=obj.description, was=obj.short_description, type=1,
                         restrung_id=obj.id)  # fmt: skip
-    _main_menu(g, d)
+    _main_menu(d)
 
 
-def pobj_edit_parse(g: GameWorld, d: descriptor_data, line: str) -> None:
+def pobj_edit_parse(d: descriptor_data, line: str) -> None:
     """nanny()'s handler for CON_POBJ"""
     order = d.pobj
     restring = order.what == _kind.restring
@@ -321,29 +321,28 @@ def pobj_edit_parse(g: GameWorld, d: descriptor_data, line: str) -> None:
         return
     t = next((t for t in _TEXTS if t.asked == order.asking), None)
     if t is not None:
-        _answer_text(g, d, t, line)
+        _answer_text(d, t, line)
         return
     if order.asking == _step.main:
-        main: Callable[[GameWorld, descriptor_data, str], None] = _restring_main if restring else _custom_main
-        main(g, d, line[0] if line else "\0")
+        main: Callable[[descriptor_data, str], None] = _restring_main if restring else _custom_main
+        main(d, line[0] if line else "\0")
     elif order.asking == _step.type:
         if not restring:
-            _answer_number(g, d, "type", line, 16, 1)
+            _answer_number(d, "type", line, 16, 1)
     elif order.asking == _step.weapon:
         if not restring:
-            _answer_number(g, d, "weapon", line, 6, 0)
+            _answer_number(d, "weapon", line, 6, 0)
     elif order.asking == _step.quit:
         if not line:
             write_to_output(
-                g,
                 d,
                 "Save current changes and be charged?\r\nYes or No\r\n"
                 if restring
                 else "@wPurchase this custom piece? (Y or N)@n\r\n",
             )
         elif restring:
-            _restring_quit(g, d, line)
+            _restring_quit(d, line)
         else:
-            _custom_quit(g, d, line)
+            _custom_quit(d, line)
     elif restring:  # whoops
-        _main_menu(g, d)
+        _main_menu(d)

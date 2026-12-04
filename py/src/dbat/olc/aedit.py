@@ -104,16 +104,17 @@ class social_editor(olc_session):
         self.message: tuple[str, str, str, str] | None = None  # the message being asked for
         self.changed = False
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
+    def log_leaving(self, d: descriptor_data) -> None:
+        g = d.world
         ch = nn(d.character)
         mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
                raw_or_none(ch.olc_zone))  # fmt: skip
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
         a = self.action
         messages = "".join(str_format("@g{}@n) {}: @c{}\r\n", key, label, getattr(a, field) if getattr(a, field) is not None else "<Null>")
                            for key, label, _, field in _MESSAGES)  # fmt: skip
-        write_to_output(g, d, str_format(
+        write_to_output(d, str_format(
             "@n-- Action editor\r\n@gn@n) Command         : @y{:<15.15}@n @g1@n) Sort as Command  : @y{:<15.15}@n\r\n@g2@n) Min Position[CH]: @c{:<8.8}        @g3@n) Min Position [VT]: @c{:<8.8}\r\n@g4@n) Min Level   [CH]: @c{:<3d}             @g5@n) Show if Invisible: @c{}\r\n{}@gq@n) Quit\r\nEnter Choice:",
             a.command, a.sort_as, a.min_char_position.label, a.min_victim_position.label, a.min_level_char,
             "HIDDEN" if a.hide else "NOT HIDDEN", messages))  # fmt: skip
@@ -128,15 +129,14 @@ class social_editor(olc_session):
             self.index += 1
         return False
 
-    def ask(self, g: GameWorld, d: descriptor_data) -> None:
+    def ask(self, d: descriptor_data) -> None:
         """Asks whether to edit the social found, or to add a new one"""
+        g = d.world
         if self.index > g.top_of_socialt:
-            write_to_output(g, d, str_format("Do you wish to add the '{}' action? ", self.keyword))
+            write_to_output(d, str_format("Do you wish to add the '{}' action? ", self.keyword))
             self.asking = _CONFIRM_ADD
         else:
-            write_to_output(
-                g, d, str_format("Do you wish to edit the '{}' action? ", g.soc_mess_list[self.index].command)
-            )
+            write_to_output(d, str_format("Do you wish to edit the '{}' action? ", g.soc_mess_list[self.index].command))
             self.asking = _CONFIRM_EDIT
 
     def setup_new(self) -> None:
@@ -164,16 +164,15 @@ class social_editor(olc_session):
         add_to_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
         _save_to_disk(g)  # autosave by Rumble
 
-    def ask_position(self, g: GameWorld, d: descriptor_data, whose: str, following: int) -> None:
-        write_to_output(
-            g, d, str_format("Enter the minimum position the {} has to be in to activate social:\r\n", whose)
-        )
+    def ask_position(self, d: descriptor_data, whose: str, following: int) -> None:
+        write_to_output(d, str_format("Enter the minimum position the {} has to be in to activate social:\r\n", whose))
         for i in Position:
-            write_to_output(g, d, str_format("   {:d}) {}\r\n", i.id, i.label))
-        write_to_output(g, d, "Enter choice: ")
+            write_to_output(d, str_format("   {:d}) {}\r\n", i.id, i.label))
+        write_to_output(d, "Enter choice: ")
         self.asking = following
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         answer = line[:1]
         text = line
         a = self.asking
@@ -192,28 +191,27 @@ class social_editor(olc_session):
                     ch.display_name(),
                     command,
                 )
-                leave_olc(g, d)
-                write_to_output(g, d, "Action saved to disk.\r\n")
+                leave_olc(d)
+                write_to_output(d, "Action saved to disk.\r\n")
             elif answer in ("n", "N"):
-                leave_olc(g, d)
+                leave_olc(d)
             else:
-                write_to_output(g, d, "Invalid choice!\r\nDo you wish to save your changes? : ")
+                write_to_output(d, "Invalid choice!\r\nDo you wish to save your changes? : ")
             return
         if a == _CONFIRM_EDIT:
             if answer in ("y", "Y"):
                 self.action = copy.deepcopy(g.soc_mess_list[self.index])  # setup_existing()
                 self.changed = False
-                self.menu(g, d)
+                self.menu(d)
             elif answer in ("q", "Q"):
-                leave_olc(g, d)
+                leave_olc(d)
             elif answer in ("n", "N"):
                 if not self.find_from(g, self.index + 1) and find_named_command(g, self.keyword) is not None:
-                    leave_olc(g, d)
+                    leave_olc(d)
                     return
-                self.ask(g, d)
+                self.ask(d)
             else:
                 write_to_output(
-                    g,
                     d,
                     str_format(
                         "Invalid choice!\r\nDo you wish to edit the '{}' action? ", g.soc_mess_list[self.index].command
@@ -223,54 +221,52 @@ class social_editor(olc_session):
         if a == _CONFIRM_ADD:
             if answer in ("y", "Y"):
                 self.setup_new()
-                self.menu(g, d)
+                self.menu(d)
                 self.changed = False
             elif answer in ("n", "N", "q", "Q"):
-                leave_olc(g, d)
+                leave_olc(d)
             else:
-                write_to_output(
-                    g, d, str_format("Invalid choice!\r\nDo you wish to add the '{}' action? ", self.keyword)
-                )
+                write_to_output(d, str_format("Invalid choice!\r\nDo you wish to add the '{}' action? ", self.keyword))
             return
         if a == _MAIN_MENU:
             if answer in ("q", "Q"):
                 if self.changed:
-                    write_to_output(g, d, "Do you wish to save your changes? : ")
+                    write_to_output(d, "Do you wish to save your changes? : ")
                     self.asking = _CONFIRM_SAVE
                 else:
-                    leave_olc(g, d)
+                    leave_olc(d)
             elif answer == "n":  # quirk: not 'N'
-                write_to_output(g, d, "Enter action name: ")
+                write_to_output(d, "Enter action name: ")
                 self.asking = _NAME
             elif answer == "1":
-                write_to_output(g, d, "Enter sort info for this action (for the command listing): ")
+                write_to_output(d, "Enter sort info for this action (for the command listing): ")
                 self.asking = _SORT_AS
             elif answer == "2":
-                self.ask_position(g, d, "Character", _MIN_CHAR_POS)
+                self.ask_position(d, "Character", _MIN_CHAR_POS)
             elif answer == "3":
-                self.ask_position(g, d, "Victim", _MIN_VICT_POS)
+                self.ask_position(d, "Victim", _MIN_VICT_POS)
             elif answer == "4":
-                write_to_output(g, d, "Enter new minimum level for social: ")
+                write_to_output(d, "Enter new minimum level for social: ")
                 self.asking = _MIN_LEVEL
             elif answer == "5":
                 action.hide = 0 if action.hide else 1
-                self.menu(g, d)
+                self.menu(d)
                 self.changed = True
             else:
                 row = next((r for r in _MESSAGES if r[0] == answer.lower()), None) if answer else None
                 if row is not None:
                     old = getattr(action, row[3])
                     write_to_output(
-                        g, d, str_format("{}\r\n[OLD]: {}\r\n[NEW]: ", row[2], old if old is not None else "NULL")
+                        d, str_format("{}\r\n[OLD]: {}\r\n[NEW]: ", row[2], old if old is not None else "NULL")
                     )
                     self.message = row
                     self.asking = _MESSAGE
                     return
-                self.menu(g, d)
+                self.menu(d)
             return
         if a in (_NAME, _SORT_AS):
             if not text or " " in text:
-                self.menu(g, d)
+                self.menu(d)
                 return
             if a == _NAME:
                 action.command = text
@@ -279,7 +275,7 @@ class social_editor(olc_session):
         elif a in (_MIN_CHAR_POS, _MIN_VICT_POS):
             position = Position.by_id(parse_int(text))
             if not text or position is None:
-                self.menu(g, d)
+                self.menu(d)
                 return
             if a == _MIN_CHAR_POS:
                 action.min_char_position = position
@@ -288,26 +284,27 @@ class social_editor(olc_session):
         elif a == _MIN_LEVEL:
             level = parse_int(text)
             if not text or level < 0:
-                self.menu(g, d)
+                self.menu(d)
                 return
             action.min_level_char = level
         elif a == _MESSAGE:
             setattr(action, nn(self.message)[3], delete_doubledollar(text) if text else None)
         self.changed = True
-        self.menu(g, d)
+        self.menu(d)
 
 
-def start_social_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
+def start_social_editor(d: descriptor_data, arg: str) -> None:
     """The end of do_oasis_aedit(): the social found (or the question of a new one), as the editor opens."""
+    g = d.world
     ch = nn(d.character)
     editor = social_editor(arg)
-    open_session(g, d, editor, "do_oasis")
+    open_session(d, editor, "do_oasis")
     if not editor.find_from(g, 0):
         name = find_named_command(g, arg)
         if name is not None:
             ch.send("The '{}' command already exists ({}).\r\n", arg, name)
-            leave_olc(g, d)
+            leave_olc(d)
             return
-    editor.ask(g, d)
-    begin_editing(g, d, ConnectionState.AEDIT)
+    editor.ask(d)
+    begin_editing(d, ConnectionState.AEDIT)
     mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", ch.display_name())

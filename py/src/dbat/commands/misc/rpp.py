@@ -297,8 +297,8 @@ class CmdArena(Command):
             if not has_flag(ch, PrefFlag.ARENAWATCH):
                 ch.send("You are not even watching anyone in the arena.\r\n")
                 return
-            if arena_watch(g, ch) is not None:
-                look_at_room(arena_watch(g, ch), ch, 0)
+            if arena_watch(ch) is not None:
+                look_at_room(arena_watch(ch), ch, 0)
             return
 
         if str_eq_nocase(arg, "scan"):

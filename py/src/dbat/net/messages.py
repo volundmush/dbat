@@ -55,7 +55,7 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
         for id_ in r.people.ids():
             i = g.characters.find(id_)
             if i is not None and i.desc is not None:
-                write_to_output(g, i.desc, text)
+                write_to_output(i.desc, text)
     for _, d in g.descriptors.visit():
         if d.connected != ConnectionState.PLAYING or d.character is None:
             continue
@@ -63,17 +63,18 @@ def send_to_room(g: GameWorld, room: room_vnum | None, text: str) -> None:
         if (
             ch.player_specials is not None
             and PrefFlag.ARENAWATCH in ch.player_specials.pref
-            and arena_watch(g, ch) == room
+            and arena_watch(ch) == room
         ):
-            write_to_output(g, d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
+            write_to_output(d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
         if ch.listenroom is not None and ch.listenroom.value > 0:
             roll = rand_number(g, 1, 101)
             if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
-                write_to_output(g, d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
+                write_to_output(d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
 
 
-def arena_watch(g: GameWorld, ch: Character) -> room_vnum | None:
+def arena_watch(ch: Character) -> room_vnum | None:
     """The room of the arena fighter ch watches, or None (and ch stops watching) if there is none."""
+    g = ch.world
 
     found = False
     room: room_vnum | None = None
@@ -103,7 +104,7 @@ def send_to_range(g: GameWorld, start: room_vnum, finish: room_vnum, text: str) 
         if start <= j <= finish:
             for i in room_people(g, j):
                 if i.desc is not None:
-                    write_to_output(g, i.desc, text)
+                    write_to_output(i.desc, text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,9 +137,10 @@ def _text_in(slot: object | None) -> str:
     return slot.split("\0", 1)[0]
 
 
-def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | None, vict_obj: object | None,
+def _perform_act(orig: str, ch: Character | None, obj: Object | None, vict_obj: object | None,
                  to: Character) -> None:  # fmt: skip
     """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers."""
+    g = to.world
     from dbat.util.stringutils import CAP, fname
 
     room = MAX_STRING_LENGTH - 3  # the most of the message kept, before its "\r\n"
@@ -238,7 +240,7 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
 
     # capitalised only if it goes to a connection, though the trigger and last_act_message see it too (quirk)
     if to.desc is not None:
-        write_to_output(g, to.desc, CAP(message))
+        write_to_output(to.desc, CAP(message))
 
     if to.is_npc() and g.dg_act_check and to is not ch:
         events.act(to, message, ch, dg_victim, obj, dg_target)
@@ -246,7 +248,7 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
     g.last_act_message = message
 
 
-def _roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
+def _roll_skill(ch: Character, snum: Skill) -> int:
     from dbat.systems.spells import roll_skill
 
     return roll_skill(ch, snum)
@@ -286,14 +288,14 @@ def act(
         return None
 
     if target.sneak_resist and ch is not None and has_flag(ch, AffFlag.SNEAK):
-        dcval = _roll_skill(g, ch, Skill.MOVE_SILENTLY)  # How difficult to counter?
+        dcval = _roll_skill(ch, Skill.MOVE_SILENTLY)  # How difficult to counter?
         if ch.skill(Skill.BALANCE):
             dcval += ch.skill(Skill.BALANCE) // 10
         if ch.has_mutation(Mutation.NATURAL_CAMO):
             dcval += 10
         resskill = Skill.SPOT  # Skill used to resist
     elif target.hide_resist and ch is not None and has_flag(ch, AffFlag.HIDE):
-        dcval = _roll_skill(g, ch, Skill.HIDE)
+        dcval = _roll_skill(ch, Skill.HIDE)
         if ch.skill(Skill.BALANCE):
             dcval += ch.skill(Skill.BALANCE) // 10
         resskill = Skill.SPOT
@@ -301,8 +303,8 @@ def act(
     g.dg_act_check = int(not target.no_trig)
 
     if type_ == act_to.actor:
-        if ch is not None and sendok(ch, to_sleeping) and (not resskill or _roll_skill(g, ch, resskill) >= dcval):
-            _perform_act(g, str_, ch, obj, vict_obj, ch)
+        if ch is not None and sendok(ch, to_sleeping) and (not resskill or _roll_skill(ch, resskill) >= dcval):
+            _perform_act(str_, ch, obj, vict_obj, ch)
             return _last_act_message(g)
         return None
 
@@ -310,8 +312,8 @@ def act(
         to = vict_obj
         if to is not None:
             assert isinstance(to, Character)
-            if sendok(to, to_sleeping) and (not resskill or _roll_skill(g, to, resskill) >= dcval):
-                _perform_act(g, str_, ch, obj, vict_obj, to)
+            if sendok(to, to_sleeping) and (not resskill or _roll_skill(to, resskill) >= dcval):
+                _perform_act(str_, ch, obj, vict_obj, to)
                 return _last_act_message(g)
         return None
 
@@ -328,7 +330,7 @@ def act(
                 from dbat.commands.informative.help import add_history
 
                 buf = str_format("@y{}@n", str_)
-                _perform_act(g, buf, ch, obj, vict_obj, c)
+                _perform_act(buf, ch, obj, vict_obj, c)
                 buf2 = str_format("{}\r\n", buf)
                 add_history(c, buf2, History.GOSSIP)
         return _last_act_message(g)
@@ -347,22 +349,17 @@ def act(
                 continue
             dc = d.character
             assert dc is not None
-            if (
-                ch is not None
-                and ch.in_arena()
-                and has_flag(dc, PrefFlag.ARENAWATCH)
-                and arena_watch(g, dc) == ch.in_room
-            ):
+            if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.in_room:
                 buf3 = str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", str_)
-                _perform_act(g, buf3, ch, obj, vict_obj, dc)
+                _perform_act(buf3, ch, obj, vict_obj, dc)
             if dc.listenroom is not None and dc.listenroom > room_vnum(0):
                 roll = rand_number(g, 1, 101)
-                if not resskill or _roll_skill(g, dc, resskill) >= dcval:
+                if not resskill or _roll_skill(dc, resskill) >= dcval:
                     eavesdrop = str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", str_)
                     if (ch is not None and dc.listenroom == ch.in_room and dc.skill(Skill.EAVESDROP) > roll) or (
                         obj is not None and dc.listenroom == obj.in_room and dc.skill(Skill.EAVESDROP) > roll
                     ):
-                        _perform_act(g, eavesdrop, ch, obj, vict_obj, dc)
+                        _perform_act(eavesdrop, ch, obj, vict_obj, dc)
 
     for to in room_people(g, room):
         if not sendok(to, to_sleeping) or to is ch:
@@ -371,9 +368,9 @@ def act(
             continue
         if type_ != act_to.room and to is vict_obj:
             continue
-        if resskill and _roll_skill(g, to, resskill) < dcval:
+        if resskill and _roll_skill(to, resskill) < dcval:
             continue
-        _perform_act(g, str_, ch, obj, vict_obj, to)
+        _perform_act(str_, ch, obj, vict_obj, to)
     return _last_act_message(g)
 
 
@@ -383,7 +380,7 @@ def send_to_all(g: GameWorld, text: str) -> None:
     for i in g.each_connection():
         if i.connected != ConnectionState.PLAYING:
             continue
-        write_to_output(g, i, text)
+        write_to_output(i, text)
 
 
 @dataclass(frozen=True, slots=True)
@@ -424,11 +421,12 @@ def send_to_planet(g: GameWorld, type_: int, planet: RoomFlag, text: str) -> Non
         if not tch.is_awake() or not has_flag(room_of(g, tch.in_room), planet):
             continue
         if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(g, -5)):
-            write_to_output(g, i, text)
+            write_to_output(i, text)
 
 
-def show_help(g: GameWorld, t: descriptor_data, entry: str) -> None:
+def show_help(t: descriptor_data, entry: str) -> None:
     """Shows the first help entry with a keyword that starts with entry."""
+    g = t.world
     table = g.help_table
     n = len(entry)
     lo, hi = 0, len(table)
@@ -440,7 +438,7 @@ def show_help(g: GameWorld, t: descriptor_data, entry: str) -> None:
             hi = mid
     if lo == len(table) or compare_nocase_n(table[lo].keywords, entry, n):
         return
-    write_to_output(g, t, str_format("\r\n{}\r\n", table[lo].entry))
+    write_to_output(t, str_format("\r\n{}\r\n", table[lo].entry))
 
 
 def send_to_outdoor(g: GameWorld, text: str) -> None:
@@ -453,7 +451,7 @@ def send_to_outdoor(g: GameWorld, text: str) -> None:
             continue
         if not i.character.is_awake() or not i.character.is_outside():
             continue
-        write_to_output(g, i, text)
+        write_to_output(i, text)
 
 
 def send_to_moon(g: GameWorld, text: str) -> None:
@@ -466,4 +464,4 @@ def send_to_moon(g: GameWorld, text: str) -> None:
             continue
         if not i.character.is_awake() or not i.character.has_moon():
             continue
-        write_to_output(g, i, text)
+        write_to_output(i, text)

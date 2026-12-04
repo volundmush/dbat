@@ -84,8 +84,8 @@ class guild_editor(olc_session):
         self.guild = Guild(g)
         self.changed = False
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        log_stops_editing(g, d, nn(self.zone).number)
+    def log_leaving(self, d: descriptor_data) -> None:
+        log_stops_editing(d, nn(self.zone).number)
 
     def takes_numbers(self) -> bool:
         return self.asking >= _CHARGE
@@ -98,16 +98,14 @@ class guild_editor(olc_session):
         guild.no_such_skill = guild_default_no_skill
         guild.not_enough_gold = guild_default_no_gold
 
-    def no_train_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def no_train_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
         for i in range(NUM_TRADERS):
             write_to_output(
-                g,
                 d,
                 str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
             )
         write_to_output(
-            g,
             d,
             str_format(
                 "\r\nCurrent train flags: @c{}@n\r\nEnter choice, 0 to quit : ",
@@ -116,18 +114,19 @@ class guild_editor(olc_session):
         )
         self.asking = _NO_TRAIN
 
-    def teaching_menu(self, g: GameWorld, d: descriptor_data, which: int) -> None:
+    def teaching_menu(self, d: descriptor_data, which: int) -> None:
         """What the guild teaches of the skills, the languages or the feats, three to a line, to toggle by number"""
-        clear_screen(g, d)
-        write_to_output(g, d, "Feats known:\r\n" if which == _FEATS else "Skills known:\r\n")
+        g = d.world
+        clear_screen(d)
+        write_to_output(d, "Feats known:\r\n" if which == _FEATS else "Skills known:\r\n")
         shown = 0
 
         def show(i: int, taught: bool, name: str) -> None:
             nonlocal shown
-            write_to_output(g, d, str_format("@n[@c{:<3}@n] {:<3d} {:<20.20}  ", "YES" if taught else "NO", i, name))
+            write_to_output(d, str_format("@n[@c{:<3}@n] {:<3d} {:<20.20}  ", "YES" if taught else "NO", i, name))
             shown += 1
             if shown % 3 == 0:
-                write_to_output(g, d, "\r\n")
+                write_to_output(d, "\r\n")
 
         if which == _FEATS:
             for i in range(NUM_FEATS_DEFINED):
@@ -137,48 +136,50 @@ class guild_editor(olc_session):
             for skill in _listed(which):
                 show(skill.id, self.guild.teaches(skill), skill.label)
         write_to_output(
-            g, d, "\r\nEnter feat num, 0 to quit:  " if which == _FEATS else "\r\nEnter skill num, 0 to quit:  "
+            d, "\r\nEnter feat num, 0 to quit:  " if which == _FEATS else "\r\nEnter skill num, 0 to quit:  "
         )
         self.asking = which
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
+        g = d.world
         guild = self.guild
-        clear_screen(g, d)
+        clear_screen(d)
         master = guild.gm is not None
-        write_to_output(g, d, str_format(
+        write_to_output(d, str_format(
             "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
             self.number, nn(mob_proto_of(g, guild.gm)).vnum.value if master else -1,
             nn(mob_proto_of(g, guild.gm)).short_descr if master else "None", guild.no_such_skill, guild.not_enough_gold,
             guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
-    def main_menu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
         key = line[:1].lower()
         if key in _FIELDS:
             self.asking, prompt = _FIELDS[key]
-            write_to_output(g, d, prompt)
+            write_to_output(d, prompt)
             return
         if key == "q":
             if self.changed:
-                write_to_output(g, d, "Do you wish to save the changes to the Guild? (y/n) : ")
+                write_to_output(d, "Do you wish to save the changes to the Guild? (y/n) : ")
                 self.asking = _CONFIRM_SAVE
             else:
-                leave_olc(g, d)
+                leave_olc(d)
         elif key == "7":
-            self.no_train_menu(g, d)
+            self.no_train_menu(d)
         elif key == "8":
-            self.teaching_menu(g, d, _FEATS)
+            self.teaching_menu(d, _FEATS)
         elif key == "9":
-            self.teaching_menu(g, d, _SKILLS)
+            self.teaching_menu(d, _SKILLS)
         elif key == "b":
-            self.teaching_menu(g, d, _LANGUAGES)
+            self.teaching_menu(d, _LANGUAGES)
         else:
-            self.menu(g, d)
+            self.menu(d)
 
-    def save_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def save_answer(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         save = yes_or_no(line)
         if save is None:
-            write_to_output(g, d, "Invalid choice!\r\nDo you wish to save the guild? : ")
+            write_to_output(d, "Invalid choice!\r\nDo you wish to save the guild? : ")
             return
         ch = nn(d.character)
         if save:
@@ -196,38 +197,39 @@ class guild_editor(olc_session):
             )
             if g.config_info.operation.auto_save_olc:
                 save_guilds(g, find_zone_by_thing(g, self.number.value))
-                write_to_output(g, d, str_format("Guild {:d} saved to disk.\r\n", self.number))
+                write_to_output(d, str_format("Guild {:d} saved to disk.\r\n", self.number))
             else:
-                write_to_output(g, d, str_format("Guild {:d} saved to memory.\r\n", self.number))
-        leave_olc(g, d)
+                write_to_output(d, str_format("Guild {:d} saved to memory.\r\n", self.number))
+        leave_olc(d)
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         if self.takes_numbers() and minus_without_digit(line):
-            write_to_output(g, d, "Field must be numerical, try again : ")
+            write_to_output(d, "Field must be numerical, try again : ")
             return
         n = parse_int(line)
         guild = self.guild
         a = self.asking
         if a == _CONFIRM_SAVE:
-            self.save_answer(g, d, line)
+            self.save_answer(d, line)
             return
         if a == _MAIN_MENU:
-            self.main_menu_choice(g, d, line)
+            self.main_menu_choice(d, line)
             return
         if a in (_NO_SKILL, _NO_CASH):
             # a '~' would end the message early in the guild file
             text = smash_tilde(line)
             if a == _NO_SKILL:
-                guild.no_such_skill = set_npc_message(g, d, guild.no_such_skill, text, False)
+                guild.no_such_skill = set_npc_message(d, guild.no_such_skill, text, False)
             else:
-                guild.not_enough_gold = set_npc_message(g, d, guild.not_enough_gold, text, False)
+                guild.not_enough_gold = set_npc_message(d, guild.not_enough_gold, text, False)
         elif a == _TRAINER:
             if not line[:1].isdigit():  # quirk: so no guild master (-1) can't be asked for
-                write_to_output(g, d, "Invalid response.\r\n")
-                self.menu(g, d)
+                write_to_output(d, "Invalid response.\r\n")
+                self.menu(d)
                 return
             if mob_proto_of(g, mob_vnum(n)) is None:
-                write_to_output(g, d, "That mobile does not exist, try again : ")
+                write_to_output(d, "That mobile does not exist, try again : ")
                 return
             guild.gm = mob_vnum(n)
             index = nn(mob_proto_of(g, mob_vnum(n)))  # the master's own special goes behind the guild's
@@ -245,7 +247,7 @@ class guild_editor(olc_session):
             trader = _limit(n, 0, NUM_TRADERS - 1)
             if trader > 0:  # quirk: the last can't be chosen
                 guild.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 2
-                self.no_train_menu(g, d)
+                self.no_train_menu(d)
                 return
         elif a in (_SKILLS, _LANGUAGES, _FEATS):
             if n != 0:
@@ -256,17 +258,18 @@ class guild_editor(olc_session):
                     skill = Skill.by_id(n)
                     if skill is not None and skill in _listed(a):
                         guild.set_teaches(skill, not guild.teaches(skill))
-                self.teaching_menu(g, d, a)
+                self.teaching_menu(d, a)
                 return
         self.changed = True
-        self.menu(g, d)
+        self.menu(d)
 
     def help_context(self, d: descriptor_data) -> ContextHelp | None:
         return _CONTEXTS.get(self.asking)
 
 
-def start_guild_editor(g: GameWorld, d: descriptor_data, editor: guild_editor, number: int) -> None:
+def start_guild_editor(d: descriptor_data, editor: guild_editor, number: int) -> None:
     """The end of do_oasis_gedit(): the guild (or a new one) copied into the editor, and its menu."""
+    g = d.world
     ch = nn(d.character)
     editor.number = guild_vnum(number)
     existing = find_guild(g, editor.number)
@@ -274,7 +277,7 @@ def start_guild_editor(g: GameWorld, d: descriptor_data, editor: guild_editor, n
         copy_guild(editor.guild, existing)
     else:
         editor.edit_new()
-    editor.menu(g, d)
-    begin_editing(g, d, ConnectionState.GEDIT)
+    editor.menu(d)
+    begin_editing(d, ConnectionState.GEDIT)
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

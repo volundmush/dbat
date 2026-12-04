@@ -55,7 +55,8 @@ __all__ = [
 ]
 
 
-def init_descriptor(g: GameWorld, newd: descriptor_data, sock: object | None) -> None:
+def init_descriptor(newd: descriptor_data, sock: object | None) -> None:
+    g = newd.world
     newd.sock = sock
     newd.login_time = game_now(g)
     newd.has_prompt = True  # prompt is part of greetings
@@ -71,9 +72,9 @@ def init_descriptor(g: GameWorld, newd: descriptor_data, sock: object | None) ->
 
 
 def add_descriptor(g: GameWorld, sock: object | None, host: str) -> descriptor_data:
-    d = descriptor_data()
+    d = descriptor_data(g)
     d.host = host[:HOST_LENGTH]
-    init_descriptor(g, d, sock)
+    init_descriptor(d, sock)
     g.descriptors.add(d.desc_num, d)
     return d
 
@@ -82,7 +83,8 @@ def desc_output(d: descriptor_data) -> str:
     return d.out.text
 
 
-def desc_discard_output(g: GameWorld, d: descriptor_data) -> None:
+def desc_discard_output(d: descriptor_data) -> None:
+    g = d.world
     reset_output(g, d.out)
 
 
@@ -110,8 +112,9 @@ def get_max_players(g: GameWorld) -> int:
     return max_descs
 
 
-def _flush_queues(g: GameWorld, d: descriptor_data) -> None:
+def _flush_queues(d: descriptor_data) -> None:
     """Empty the queues before closing connection."""
+    g = d.world
     reset_output(g, d.out)
     flush_input_queue(d)
 
@@ -128,7 +131,8 @@ def set_empty_account(d: descriptor_data) -> None:
     d.acct.slots = ["Empty"] * len(d.acct.slots)
 
 
-def _set_color(g: GameWorld, d: descriptor_data) -> None:
+def _set_color(d: descriptor_data) -> None:
+    g = d.world
     if d.character is None:
         ch = Character(g)
         clear_char(ch)
@@ -136,18 +140,16 @@ def _set_color(g: GameWorld, d: descriptor_data) -> None:
         d.character = ch
         ch.desc = d
     set_flag(d.character, PrefFlag.COLOR, True)
-    write_to_output(g, d, g.GREETANSI)
-    write_to_output(g, d, "\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
+    write_to_output(d, g.GREETANSI)
+    write_to_output(d, "\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
+    write_to_output(d, str_format("@D                 ---(@CPeak Logon Count Today@W: @w{:>4d}@D)---@n\r\n", g.PCOUNT))
     write_to_output(
-        g, d, str_format("@D                 ---(@CPeak Logon Count Today@W: @w{:>4d}@D)---@n\r\n", g.PCOUNT)
+        d, str_format("@D                 ---(@CHighest Logon Count   @W: @w{:>4d}@D)---@n\r\n", g.HIGHPCOUNT)
     )
-    write_to_output(
-        g, d, str_format("@D                 ---(@CHighest Logon Count   @W: @w{:>4d}@D)---@n\r\n", g.HIGHPCOUNT)
-    )
-    write_to_output(g, d, str_format("@D                 ---(@CTotal Era {:d} Characters@W: @w{:>4}@D)---@n\r\n", CURRENT_ERA,
+    write_to_output(d, str_format("@D                 ---(@CTotal Era {:d} Characters@W: @w{:>4}@D)---@n\r\n", CURRENT_ERA,
                                      add_commas(g.ERAPLAYERS)))  # fmt: skip
     write_to_output(
-        g, d, "\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n"
+        d, "\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n"
     )
     set_empty_account(d)
 
@@ -184,31 +186,32 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection attempt denied from [{}]", site)
         return 0
 
-    newd = descriptor_data()
+    newd = descriptor_data(g)
     newd.host = site
-    init_descriptor(g, newd, desc)
+    init_descriptor(newd, desc)
     g.descriptors.add(newd.desc_num, newd)
-    _set_color(g, newd)
+    _set_color(newd)
     return 0
 
 
 def close_all_sockets(g: GameWorld) -> None:
     for d in g.each_connection():
-        close_socket(g, d)
+        close_socket(d)
 
 
-def close_socket(g: GameWorld, d: descriptor_data) -> None:
+def close_socket(d: descriptor_data) -> None:
+    g = d.world
     g.descriptors.remove(d.desc_num, d)
     if isinstance(d.sock, int):
         platform.close(d.sock)
     d.sock = None
-    _flush_queues(g, d)
+    _flush_queues(d)
 
     # Forget snooping
     if d.snooping is not None:
         d.snooping.snoop_by = None
     if d.snoop_by is not None:
-        write_to_output(g, d.snoop_by, "Your victim is no longer among us.\r\n")
+        write_to_output(d.snoop_by, "Your victim is no longer among us.\r\n")
         d.snoop_by.snooping = None
 
     if d.character is not None:
@@ -240,11 +243,11 @@ def close_socket(g: GameWorld, d: descriptor_data) -> None:
 
     # Kill any OLC stuff (every editor, and character creation's stat points, keep theirs in d.olc)
     if d.olc is not None:
-        _leave_olc(g, d)
+        _leave_olc(d)
 
 
-def _leave_olc(g: GameWorld, d: descriptor_data) -> None:
-    leave_olc(g, d)
+def _leave_olc(d: descriptor_data) -> None:
+    leave_olc(d)
 
 
 def _time_out_idle(g: GameWorld, states: tuple[ConnectionState, ...], warning: str) -> None:
@@ -256,9 +259,9 @@ def _time_out_idle(g: GameWorld, states: tuple[ConnectionState, ...], warning: s
         if not d.idle_tics:
             d.idle_tics += 1
             if warning:
-                write_to_output(g, d, warning)
+                write_to_output(d, warning)
             continue
-        write_to_output(g, d, "\r\nTimed out... goodbye.\r\n")
+        write_to_output(d, "\r\nTimed out... goodbye.\r\n")
         d.connected = ConnectionState.CLOSE
 
 

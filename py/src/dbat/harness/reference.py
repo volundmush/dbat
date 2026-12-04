@@ -132,7 +132,7 @@ def roundtrip(g: GameWorld) -> None:
     for _, _, names in os.walk("user"):  # every account, by its file's name
         for name in names:
             if name.endswith(".usr"):
-                d = descriptor_data()
+                d = descriptor_data(g)
                 userLoad(d, name.removesuffix(".usr"))
                 save_account(d)
     for z in g.zones.all():

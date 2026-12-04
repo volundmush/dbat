@@ -24,7 +24,7 @@ from dbat.entities.room_utils import (
 from dbat.olc.genolc import add_to_save_list, can_edit_zone, genolc_zone_bottom, text_or_undefined
 from dbat.olc.genzon import find_zone_by_thing
 from dbat.olc.session import leave_olc, log_stops_editing, olc_session, open_session
-from dbat.structs import GameWorld, descriptor_data, room_direction_data, room_vnum
+from dbat.structs import descriptor_data, room_direction_data, room_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -44,11 +44,11 @@ class _room_maker(olc_session):
     def __init__(self, zone: Zone) -> None:
         self.zone = zone
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
         pass
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        log_stops_editing(g, d, self.zone.number)
+    def log_leaving(self, d: descriptor_data) -> None:
+        log_stops_editing(d, self.zone.number)
 
 
 def _redit_find_new_vnum(zone: Zone) -> room_vnum | None:
@@ -75,7 +75,7 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             ch.send("No free vnums are available in this zone!\r\n")
         else:
             d = nn(ch.desc)
-            open_session(g, d, _room_maker(here_zone), "buildwalk()")
+            open_session(d, _room_maker(here_zone), "buildwalk()")
             room = Room(g)
             room.name = "New BuildWalk Room"
             room.description = str_format("This unfinished room was created by {}.\r\n", ch.display_name())
@@ -87,7 +87,7 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
             # Report room creation to user
             ch.send("@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
-            leave_olc(g, d)
+            leave_olc(d)
             update_space(g)
             return True
     return False
@@ -150,13 +150,13 @@ def do_dig(ch: Character, argument: str) -> None:
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
     if room_of(g, rrnum) is None:
         d = nn(ch.desc)
-        open_session(g, d, _room_maker(zone), "do_dig")
+        open_session(d, _room_maker(zone), "do_dig")
         room = Room(g)
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
         ch.send("New room ({:d}) created.\r\n", raw_or_none(rvnum))
-        leave_olc(g, d)
+        leave_olc(d)
         update_space(g)
         rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 

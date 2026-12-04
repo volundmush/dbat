@@ -59,7 +59,7 @@ class CmdFinger(Command):
     min_position = Position.SLEEPING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
@@ -68,7 +68,7 @@ class CmdFinger(Command):
         if not readUserIndex(arg):
             ch.send("That user does not exist\r\n")
             return
-        fingerUser(g, ch, arg)
+        fingerUser(ch, arg)
 
 
 # The ranks who lists, by admin level: the heading, and the least and most level.

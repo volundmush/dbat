@@ -110,10 +110,10 @@ __all__ = [
 REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 
-def clear_screen(g: GameWorld, d: descriptor_data) -> None:
+def clear_screen(d: descriptor_data) -> None:
     """Only player characters should be using OLC anyway."""
     if has_flag(nn(d.character), PrefFlag.CLS):
-        write_to_output(g, d, "\x1b[H\x1b[J")
+        write_to_output(d, "\x1b[H\x1b[J")
 
 
 def send_cannot_edit(ch: Character, zone: zone_vnum | None) -> None:
@@ -231,7 +231,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = room_editor(g)
-    open_session(g, d, editor, "do_oasis_redit")
+    open_session(d, editor, "do_oasis_redit")
 
     editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
     if editor.zone is None:
@@ -247,7 +247,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         save_zone_files(ch, editor.zone, "rooms", "room info", save_rooms)
         d.olc = None
         return
-    start_room_editor(g, d, editor, number)
+    start_room_editor(d, editor, number)
 
 
 def do_oasis_oedit(ch: Character, argument: str) -> None:
@@ -275,7 +275,7 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = object_editor(g)
-    open_session(g, d, editor, "do_oasis")
+    open_session(d, editor, "do_oasis")
     editor.zone = zone_to_edit(ch, number, save)
     if editor.zone is None:
         d.olc = None
@@ -284,7 +284,7 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
         save_zone_files(ch, editor.zone, "objects", "object info", save_objects)
         d.olc = None
         return
-    start_object_editor(g, d, editor, number)
+    start_object_editor(d, editor, number)
 
 
 def do_iedit(ch: Character, argument: str) -> None:
@@ -305,7 +305,7 @@ def do_iedit(ch: Character, argument: str) -> None:
         ch.send("Couldn't find that object. Sorry.\r\n")
         return
 
-    start_iedit(g, nn(ch.desc), k)
+    start_iedit(nn(ch.desc), k)
 
 
 def do_oasis_medit(ch: Character, argument: str) -> None:
@@ -333,7 +333,7 @@ def do_oasis_medit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = mob_editor(g)
-    open_session(g, d, editor, "do_oasis_medit")
+    open_session(d, editor, "do_oasis_medit")
     editor.zone = zone_to_edit(ch, number, save)
     if editor.zone is None:
         d.olc = None
@@ -342,7 +342,7 @@ def do_oasis_medit(ch: Character, argument: str) -> None:
         save_zone_files(ch, editor.zone, "mobiles", "mobile info", save_mobiles)
         d.olc = None
         return
-    start_mob_editor(g, d, editor, number)
+    start_mob_editor(d, editor, number)
 
 
 def do_oasis_zedit(ch: Character, argument: str) -> None:
@@ -394,7 +394,7 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = zone_editor(g)
-    open_session(g, d, editor, "do_oasis_zedit")
+    open_session(d, editor, "do_oasis_zedit")
     zone = editor.zone = zone_to_edit(ch, number, save)
     if zone is None:
         d.olc = None
@@ -406,7 +406,7 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
         save_zone(g, zone)
         d.olc = None
         return
-    start_zone_editor(g, d, editor, number)
+    start_zone_editor(d, editor, number)
 
 
 def do_oasis_sedit(ch: Character, argument: str) -> None:
@@ -434,7 +434,7 @@ def do_oasis_sedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = shop_editor(g)
-    open_session(g, d, editor, "do_oasis_sedit")
+    open_session(d, editor, "do_oasis_sedit")
     zone = editor.zone = zone_to_edit(ch, number, save)
     if zone is None:
         d.olc = None
@@ -443,7 +443,7 @@ def do_oasis_sedit(ch: Character, argument: str) -> None:
         save_zone_files(ch, zone, "shops", "shop info", save_shops)
         d.olc = None
         return
-    start_shop_editor(g, d, editor, number)
+    start_shop_editor(d, editor, number)
 
 
 def do_oasis_gedit(ch: Character, argument: str) -> None:
@@ -471,7 +471,7 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = guild_editor(g)
-    open_session(g, d, editor, "do_oasis_gedit")
+    open_session(d, editor, "do_oasis_gedit")
     # quirk: even "gedit save <zone>" finds the zone holding vnum <zone>, not zone <zone>
     zone = editor.zone = zone_to_edit(ch, number, False)
     if zone is None:
@@ -481,7 +481,7 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
         save_zone_files(ch, zone, "guilds", "guild info", save_guilds)
         d.olc = None
         return
-    start_guild_editor(g, d, editor, number)
+    start_guild_editor(d, editor, number)
 
 
 def do_oasis_hedit(ch: Character, argument: str) -> None:
@@ -518,7 +518,7 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
         ch.send("Saving help files.\r\n")
         return
 
-    start_help_editor(g, d, arg)
+    start_help_editor(d, arg)
 
 
 def do_oasis_hsedit(ch: Character, argument: str) -> None:
@@ -556,7 +556,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = house_editor()
-    open_session(g, d, editor, "do_oasis_hsedit")
+    open_session(d, editor, "do_oasis_hsedit")
 
     zone = editor.zone = find_zone(g, zone_vnum(number)) if save else find_zone_by_thing(g, number)
     if zone is None:
@@ -577,7 +577,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         House_save_control(g)
         d.olc = None
         return
-    start_house_editor(g, d, editor, number)
+    start_house_editor(d, editor, number)
 
 
 def do_oasis_aedit(ch: Character, argument: str) -> None:
@@ -608,7 +608,7 @@ def do_oasis_aedit(ch: Character, argument: str) -> None:
         ch.send("Done.\r\n")
         return
 
-    start_social_editor(g, d, arg)
+    start_social_editor(d, arg)
 
 
 # A social's messages, in the order the menu and astat list them: (key, label, the social_messg field)
@@ -669,12 +669,12 @@ def do_oasis_trigedit(ch: Character, argument: str) -> None:
 
     d = nn(ch.desc)
     editor = TriggerEditor()
-    open_session(g, d, editor, "do_oasis_trigedit")
+    open_session(d, editor, "do_oasis_trigedit")
     editor.zone = zone_to_edit(ch, number.value, False)
     if editor.zone is None:
         d.olc = None
         return
-    start_trigger_editor(g, d, editor, number)
+    start_trigger_editor(d, editor, number)
 
 
 def do_oasis_cedit(ch: Character, argument: str) -> None:
@@ -685,7 +685,7 @@ def do_oasis_cedit(ch: Character, argument: str) -> None:
         ch.send("You can't modify the game configuration.\r\n")
         return
     if not buf1:
-        start_config_editor(g, nn(ch.desc))
+        start_config_editor(nn(ch.desc))
         return
     if not str_eq_nocase("save", buf1):
         ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
@@ -697,7 +697,7 @@ def do_oasis_cedit(ch: Character, argument: str) -> None:
     save_config(g, None)
 
 
-def _assedit_usage(g: GameWorld, d: descriptor_data) -> None:
+def _assedit_usage(d: descriptor_data) -> None:
     nn(d.character).send("Usage: assedit <vnum>\r\n")
     nn(d.character).send("     : assedit new <vnum>\r\n")
     nn(d.character).send("     : assedit delete <vnum>\r\n")
@@ -720,7 +720,7 @@ def do_assedit(ch: Character, argument: str) -> None:
     if not buf or not buf[0].isdigit():
         if compare_nocase_n("new", buf, 3) == 0 and buf:
             if not buf2[:1].isdigit():
-                _assedit_usage(g, d)
+                _assedit_usage(d)
             elif obj_proto_of(g, obj_vnum(parse_int(buf2))) is None:
                 actor.send("You need to create the assembly object before you can create the new assembly.\r\n")  # fmt: skip
             else:
@@ -732,15 +732,14 @@ def do_assedit(ch: Character, argument: str) -> None:
             actor.send("Assembly Deleted.\r\n")
             assemblySaveAssemblies(g)
         else:
-            _assedit_usage(g, d)
+            _assedit_usage(d)
         return
 
-    start_assembly_editor(g, d, obj_vnum(parse_int(buf)))
+    start_assembly_editor(d, obj_vnum(parse_int(buf)))
 
 
 def do_tedit(ch: Character, argument: str) -> None:
     # (cmd, level): edit the lvls to your own needs
-    g = ch.world
     fields = (
         ("credits", AdminLevel.IMPLEMENTOR),
         ("donottouch", 6),
@@ -781,7 +780,7 @@ def do_tedit(ch: Character, argument: str) -> None:
         return
 
     # set up editor stats
-    clear_screen(g, nn(ch.desc))
+    clear_screen(nn(ch.desc))
     start_text_file_editor(ch, found[0])
 
 

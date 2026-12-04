@@ -17,7 +17,7 @@ from dbat.entities.assemblies import (
 )
 from dbat.entities.objects import obj_proto_of
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session
-from dbat.structs import GameWorld, component_data, descriptor_data, obj_vnum
+from dbat.structs import component_data, descriptor_data, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
 
@@ -39,10 +39,11 @@ class assembly_editor(olc_session):
         self.components: list[component_data] = []
         self.editing = 0  # the component being edited
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        log_stops_editing(g, d, None)
+    def log_leaving(self, d: descriptor_data) -> None:
+        log_stops_editing(d, None)
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
+        g = d.world
         ch = nn(d.character)
         ch.send("Assembly Number: @c{:d}@n\r\nAssembly Name  : @y{}@n\r\nAssembly Type  : @y{}@n\r\nComponents:\r\n", self.vnum, nn(obj_proto_of(g, self.vnum)).short_description, self.type.label)  # fmt: skip
         if not self.components:
@@ -58,7 +59,8 @@ class assembly_editor(olc_session):
         )
         self.asking = _MAIN_MENU
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         answer = line[:1]
         number = _component_number(line)
         ch = nn(d.character)
@@ -72,7 +74,7 @@ class assembly_editor(olc_session):
                     assemblyAddComponent(g, self.vnum, part.lVnum, part.bExtract, part.bInRoom)
                 ch.send("\r\nSaving all assemblies\r\n")
                 assemblySaveAssemblies(g)
-                leave_olc(g, d)
+                leave_olc(d)
             elif answer in ("t", "T"):
                 for counter in AssemblyType:
                     ch.send("@g{:>2d}@n) {:<20.20} {}", counter.id + 1, counter.label, "\r\n" if counter.id % 2 else "")
@@ -88,33 +90,33 @@ class assembly_editor(olc_session):
                 ch.send("\r\nWhich component do you wish to remove?")
                 self.asking = _DELETE_COMPONENT
             else:
-                self.menu(g, d)
+                self.menu(d)
         elif a == _EDIT_TYPES:
             if not answer.isdigit():
-                self.menu(g, d)
+                self.menu(d)
             elif (kind := AssemblyType.by_id(number - 1)) is not None:
                 self.type = kind
-                self.menu(g, d)
+                self.menu(d)
             # quirk: any other number is ignored, and the type is asked for again without asking
         elif a == _ADD_COMPONENT:
             if not answer.isdigit():
                 ch.send("That object does not exist. Please try again\r\n")
-                self.menu(g, d)
+                self.menu(d)
                 return
             # quirk: whether the object exists isn't checked; the menu says ERROR for one that doesn't
             self.components.append(component_data(bExtract=True, bInRoom=False, lVnum=obj_vnum(number)))
-            self.menu(g, d)
+            self.menu(d)
         elif a == _EDIT_COMPONENT:
             if 1 <= number <= len(self.components):
                 self.editing = number - 1
                 ch.send("Is the item to be extracted when the assembly is created? (Y/N):")
                 self.asking = _EDIT_EXTRACT
             else:
-                self.menu(g, d)
+                self.menu(d)
         elif a == _DELETE_COMPONENT:
             if 1 <= number <= len(self.components):
                 del self.components[number - 1]
-            self.menu(g, d)
+            self.menu(d)
         elif a in (_EDIT_EXTRACT, _EDIT_INROOM):
             extract = a == _EDIT_EXTRACT
             if answer not in ("y", "Y", "n", "N"):
@@ -128,25 +130,26 @@ class assembly_editor(olc_session):
                 self.asking = _EDIT_INROOM
             else:
                 self.components[self.editing].bInRoom = yes
-                self.menu(g, d)
+                self.menu(d)
 
 
-def start_assembly_editor(g: GameWorld, d: descriptor_data, vnum: obj_vnum) -> None:
+def start_assembly_editor(d: descriptor_data, vnum: obj_vnum) -> None:
     """The end of do_assedit(): the assembly copied into the editor, and its menu."""
+    g = d.world
     ch = nn(d.character)
     editor = assembly_editor()
-    open_session(g, d, editor, "")
+    open_session(d, editor, "")
     existing = assemblyGetAssemblyPtr(g, vnum)
     if existing is None:
         ch.send("That assembly does not exist\r\n")
-        leave_olc(g, d)
+        leave_olc(d)
         return
     editor.vnum = existing.lVnum
     editor.type = existing.uchAssemblyType
     editor.components = [dataclasses.replace(p) for p in existing.components]
     if obj_proto_of(g, editor.vnum) is None:
         ch.send("Assembled item may not exist, check the vnum and assembles (show assemblies). \r\n")
-        leave_olc(g, d)  # for right now we just get out!
+        leave_olc(d)  # for right now we just get out!
         return
-    begin_editing(g, d, ConnectionState.ASSEDIT)
-    editor.menu(g, d)
+    begin_editing(d, ConnectionState.ASSEDIT)
+    editor.menu(d)

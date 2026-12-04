@@ -12,7 +12,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.genolc import text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.modify import smash_tilde, string_write, text_slot
-from dbat.structs import GameWorld, descriptor_data, extra_descr_data
+from dbat.structs import descriptor_data, extra_descr_data
 from dbat.util.stringutils import parse_int
 
 __all__ = ["extra_desc_editor", "extra_desc_style"]
@@ -24,7 +24,7 @@ _MENU, _KEYWORD, _DESCRIPTION = 0, 1, 2
 class extra_desc_style:
     """How one editor's submenu reads and behaves: each had its own"""
 
-    show: Callable[[GameWorld, descriptor_data, extra_descr_data, bool], None]
+    show: Callable[[descriptor_data, extra_descr_data, bool], None]
     keyword_prompt: str
     description_prompt: str
     says_unfinished: bool  # going on from an unfinished description says why it can't, rather than nothing
@@ -39,37 +39,37 @@ class extra_desc_editor:
         self.editing = extra_descr_data()
         self.asking = _MENU
 
-    def open(self, g: GameWorld, d: descriptor_data, descs: list[extra_descr_data]) -> None:
+    def open(self, d: descriptor_data, descs: list[extra_descr_data]) -> None:
         """Opens the submenu on the first description of the list, making one if there is none."""
         self.list = descs
         if not descs:
             descs.append(extra_descr_data())
         self.editing = descs[0]
-        self._menu(g, d)
+        self._menu(d)
 
     def _next(self) -> extra_descr_data | None:
         i = next(i for i, e in enumerate(self.list) if e is self.editing)
         return self.list[i + 1] if i + 1 < len(self.list) else None
 
-    def _menu(self, g: GameWorld, d: descriptor_data) -> None:
-        self.how.show(g, d, self.editing, self._next() is not None)
+    def _menu(self, d: descriptor_data) -> None:
+        self.how.show(d, self.editing, self._next() is not None)
         self.asking = _MENU
 
     def _finished(self) -> bool:
         return bool(self.editing.keyword) and bool(self.editing.description)
 
-    def text_done(self, g: GameWorld, d: descriptor_data) -> None:
+    def text_done(self, d: descriptor_data) -> None:
         """The text editor writing the description has closed."""
-        self._menu(g, d)
+        self._menu(d)
 
     def help_context(self) -> ContextHelp:
         return self.how.contexts[self.asking]
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> bool:
+    def parse(self, d: descriptor_data, line: str) -> bool:
         """A line typed at the submenu; False when the builder leaves it, for the owner's menu."""
         if self.asking == _KEYWORD:
             self.editing.keyword = text_or_undefined(smash_tilde(line))
-            self._menu(g, d)
+            self._menu(d)
             return True
 
         n = parse_int(line)
@@ -79,14 +79,14 @@ class extra_desc_editor:
             return False
         if n == 1:
             self.asking = _KEYWORD
-            write_to_output(g, d, self.how.keyword_prompt)
+            write_to_output(d, self.how.keyword_prompt)
             return True
         if n == 2:
             self.asking = _DESCRIPTION
-            send_editor_help(g, d)
-            write_to_output(g, d, self.how.description_prompt)
+            send_editor_help(d)
+            write_to_output(d, self.how.description_prompt)
             if self.editing.description:
-                write_to_output(g, d, self.editing.description)
+                write_to_output(d, self.editing.description)
             string_write(d, text_slot(self.editing, "description"), MAX_MESSAGE_LENGTH, 0)
             return True
         if n == 3:
@@ -97,10 +97,10 @@ class extra_desc_editor:
                     self.list.append(following)
                 self.editing = following
             elif self.how.says_unfinished:
-                write_to_output(g, d, "You can't edit the next extra description without completing this one.\r\n")
-            self._menu(g, d)
+                write_to_output(d, "You can't edit the next extra description without completing this one.\r\n")
+            self._menu(d)
             return True
         if self.how.others_leave:  # quirk: and an unfinished description stays
             return False
-        self._menu(g, d)
+        self._menu(d)
         return True

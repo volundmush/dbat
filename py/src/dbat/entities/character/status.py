@@ -39,12 +39,11 @@ class Status:
     def send(self: Character, fmt: str, *args: Formattable) -> int:
         """Sends ch the text (formatted as str_format() formats it, if there are args): nothing for a character with no
         descriptor. Writing to a descriptor is networking (P4)."""
-        g = self.world
         text = str_format(fmt, *args) if args else fmt
         if self.desc is not None and text:
             from dbat.net.output import write_to_output
 
-            return write_to_output(g, self.desc, text)
+            return write_to_output(self.desc, text)
         return 0
 
     def sensei_ranks(self: Character, whichclass: Sensei | int) -> int:

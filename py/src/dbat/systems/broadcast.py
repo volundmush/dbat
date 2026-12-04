@@ -46,10 +46,10 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
             and tch is not ch
         ):
             if has_flag(tch, PlayerFlag.DISGUISED):
-                write_to_output(g, i, str_format("A disguised figure {}", messg))
+                write_to_output(i, str_format("A disguised figure {}", messg))
             else:
                 write_to_output(
-                    g, i, str_format("{}{} {}", "" if readIntro(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
+                    i, str_format("{}{} {}", "" if readIntro(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
                 )
 
 
@@ -123,21 +123,19 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
             continue
         if type_ == 0:
             if ch.effective_maximum_power_level() > tch.effective_maximum_power_level():
-                write_to_output(g, i, str_format("{} who is stronger than you. They are nearby.\r\n", messg))
+                write_to_output(i, str_format("{} who is stronger than you. They are nearby.\r\n", messg))
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.9:
-                write_to_output(g, i, str_format("{} who is near your strength. They are nearby.\r\n", messg))
+                write_to_output(i, str_format("{} who is near your strength. They are nearby.\r\n", messg))
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.6:
-                write_to_output(g, i, str_format("{} who is a good bit weaker than you. They are nearby.\r\n", messg))
+                write_to_output(i, str_format("{} who is a good bit weaker than you. They are nearby.\r\n", messg))
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.4:
-                write_to_output(g, i, str_format("{} who is a lot weaker than you. They are nearby.\r\n", messg))
+                write_to_output(i, str_format("{} who is a lot weaker than you. They are nearby.\r\n", messg))
             else:
                 continue
             if readIntro(tch, ch) == 1:
-                write_to_output(
-                    g, i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch))
-                )
+                write_to_output(i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch)))
             elif ch.read_sense_memory(tch):
-                write_to_output(g, i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
+                write_to_output(i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
         elif planet_check(g, ch, tch):
             blah = ch.sense_location()
             power = _stronger_or_weaker(ch, tch)
@@ -145,7 +143,6 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
             who = tch.introduced_name(ch) if readIntro(tch, ch) == 1 else "someone"
             if "land" in messg:
                 write_to_output(
-                    g,
                     i,
                     str_format(
                         "@YYou sense {}{}{} {}! They appear to have landed at...@G{}@n\r\n",
@@ -157,7 +154,7 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
                     ),
                 )
             else:
-                write_to_output(g, i, str_format("@YYou sense {}{}{} {}!@n\r\n", who, power, align, messg))
+                write_to_output(i, str_format("@YYou sense {}{}{} {}!@n\r\n", who, power, align, messg))
 
 
 # The planets a scouter's signal doesn't leave: one on any of them is unseen from off it
@@ -229,29 +226,27 @@ def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
         if type_ == 0:
             if num == 1:
                 if hidden:
-                    write_to_output(g, i, "@D[@GBlip@D]@r Rising Powerlevel Detected@D:@Y ??????????\r\n")
+                    write_to_output(i, "@D[@GBlip@D]@r Rising Powerlevel Detected@D:@Y ??????????\r\n")
                 else:
-                    write_to_output(g, i, str_format("{}@n", messg))
+                    write_to_output(i, str_format("{}@n", messg))
             elif hidden:
-                write_to_output(g, i, "@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
+                write_to_output(i, "@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
             else:
-                write_to_output(g, i, str_format("{}\r\n", messg))
+                write_to_output(i, str_format("{}\r\n", messg))
         elif type_ == 1 and tch.skill(Skill.SENSE) < 20:
             if hidden:
-                write_to_output(g, i, str_format("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg))
+                write_to_output(i, str_format("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg))
             else:
                 write_to_output(
-                    g,
                     i,
                     str_format("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(ch.current_power_level())),
                 )
         elif type_ == 2 and tch.skill(Skill.SENSE) < 20:
             blah = ch.sense_location()
             if hidden:
-                write_to_output(g, i, str_format("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah))
+                write_to_output(i, str_format("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah))
             else:
                 write_to_output(
-                    g,
                     i,
                     str_format(
                         "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n",

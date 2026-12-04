@@ -1006,11 +1006,12 @@ class config_editor(olc_session):
         self.submenu = ""  # the submenu shown or last shown, by its main menu key
         self.option: cedit_option | None = None  # the option being asked for
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
+    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _OPTION:
-            self.show_submenu(g, d, nn(self.option).menu)
+            self.show_submenu(d, nn(self.option).menu)
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
+    def log_leaving(self, d: descriptor_data) -> None:
+        g = d.world
         mudlog(
             g,
             LogLevel.BRIEF,
@@ -1031,16 +1032,15 @@ class config_editor(olc_session):
             _reassign_rooms(g)
         add_to_save_list(g, None, SaveKind.CFG)
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
         write_to_output(
-            g,
             d,
             "OasisOLC MUD Configuration Editor\r\n@WA@B) @CAutowiz Options\r\n@WC@B) @CCrashsave/Rent Options\r\n@WD@B) @CaDvancement Options\r\n@WG@B) @CGame Play Options\r\n@WN@B) @CNew Character Creation Options\r\n@WO@B) @COperation Options\r\n@WR@B) @CRoom Numbers\r\n@WT@B) @CGame Tick Options\r\n@WQ@B) @CQuit\r\n@WEnter your choice : @n",
         )
         self.asking = _MAIN_MENU
 
-    def show_option(self, g: GameWorld, d: descriptor_data, o: cedit_option) -> None:
+    def show_option(self, d: descriptor_data, o: cedit_option) -> None:
         """One option's line in its submenu"""
         c = self.config
         v = o.get(c)
@@ -1060,52 +1060,52 @@ class config_editor(olc_session):
         else:
             value = str(v) or "<None>"
         if o.type == CT_TEXT:
-            write_to_output(g, d, str_format("@W{}@B) @C{}: \r\n@n{}@n\r\n", o.choice, o.label, value))
+            write_to_output(d, str_format("@W{}@B) @C{}: \r\n@n{}@n\r\n", o.choice, o.label, value))
         else:  # a message ends in its own newline
             write_to_output(
-                g,
                 d,
                 str_format(
                     "@W{}@B) @C{}: @c{}{}{}", o.choice, o.label, value, o.suffix, "" if o.type == CT_MSG else "\r\n"
                 ),
             )
 
-    def show_submenu(self, g: GameWorld, d: descriptor_data, which: str) -> None:
+    def show_submenu(self, d: descriptor_data, which: str) -> None:
         """A submenu lists its options by key, letters first"""
-        clear_screen(g, d)
-        write_to_output(g, d, "\r\n\r\n")
+        clear_screen(d)
+        write_to_output(d, "\r\n\r\n")
         for key in "ABCDEFGHIJKLMNOPQRSTUVWXYZ123456789":
             for o in CEDIT_OPTIONS:
                 if o.menu == which and o.choice == key:
-                    self.show_option(g, d, o)
-        write_to_output(g, d, "@WQ@B) @CExit To The Main Menu\r\n@WEnter your choice : @n")
+                    self.show_option(d, o)
+        write_to_output(d, "@WQ@B) @CExit To The Main Menu\r\n@WEnter your choice : @n")
         self.asking = _SUBMENU
         self.submenu = which
 
-    def ask(self, g: GameWorld, d: descriptor_data, o: cedit_option) -> None:
+    def ask(self, d: descriptor_data, o: cedit_option) -> None:
         """Asks for a new value of option o"""
         self.asking = _OPTION
         self.option = o
         if o.type == CT_METHOD:
-            clear_screen(g, d)
+            clear_screen(d)
             for m in CreationMethod:
-                write_to_output(g, d, str_format("@W{:d}@B) @C{}@n\r\n", m.id, m.label))
-            write_to_output(g, d, "Choose character creation type: ")
+                write_to_output(d, str_format("@W{:d}@B) @C{}@n\r\n", m.id, m.label))
+            write_to_output(d, "Choose character creation type: ")
         elif o.type == CT_TEXT:
             holder, name = o._holder(self.config)  # pyright: ignore[reportPrivateUsage]
             text = getattr(holder, name)
-            clear_screen(g, d)
-            send_editor_help(g, d)
-            write_to_output(g, d, o.prompt)
+            clear_screen(d)
+            send_editor_help(d)
+            write_to_output(d, o.prompt)
             if text:
-                write_to_output(g, d, text)
+                write_to_output(d, text)
             string_write(d, text_slot(holder, name), MAX_INPUT_LENGTH, 0)
         else:
-            write_to_output(g, d, o.prompt)
+            write_to_output(d, o.prompt)
 
-    def set(self, g: GameWorld, d: descriptor_data, line: str) -> bool:
+    def set(self, d: descriptor_data, line: str) -> bool:
         """Stores the value typed for the option asked for. Bad input stores nothing: it gets a message and the prompt
         again, and False is returned."""
+        g = d.world
         o = nn(self.option)
         c = self.config
         if o.type == CT_MSG:  # the text as typed, then a newline
@@ -1125,16 +1125,14 @@ class config_editor(olc_session):
             if read is not None:
                 if o.range and (read < o.min or read > o.max):
                     if o.max == INT_MAX:
-                        write_to_output(g, d, str_format("Please enter a number {:d} or higher.\r\n", o.min))
+                        write_to_output(d, str_format("Please enter a number {:d} or higher.\r\n", o.min))
                     else:
-                        write_to_output(
-                            g, d, str_format("Please enter a number between {:d} - {:d}.\r\n", o.min, o.max)
-                        )
-                    self.ask(g, d, o)
+                        write_to_output(d, str_format("Please enter a number between {:d} - {:d}.\r\n", o.min, o.max))
+                    self.ask(d, o)
                     return False
                 if o.type == CT_ROOM and room_of(g, room_vnum(read)) is None:
-                    write_to_output(g, d, "That room doesn't exist!\r\n")
-                    self.ask(g, d, o)
+                    write_to_output(d, "That room doesn't exist!\r\n")
+                    self.ask(d, o)
                     return False
                 if o.type == CT_PORT:
                     o.set(c, read & 0xFFFF)
@@ -1143,37 +1141,38 @@ class config_editor(olc_session):
                 else:
                     o.set(c, read)
                 return True
-        write_to_output(g, d, "That is an invalid choice!\r\n")
-        self.ask(g, d, o)
+        write_to_output(d, "That is an invalid choice!\r\n")
+        self.ask(d, o)
         return False
 
-    def submenu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def submenu_choice(self, d: descriptor_data, line: str) -> None:
         key = line[:1].upper()
         if key == "Q":
-            self.menu(g, d)
+            self.menu(d)
             return
         found = next((o for o in CEDIT_OPTIONS if key and o.menu == self.submenu and o.choice == key), None)
         if found is None:
-            write_to_output(g, d, "\r\nThat is an invalid choice!\r\n")
-            self.show_submenu(g, d, self.submenu)
+            write_to_output(d, "\r\nThat is an invalid choice!\r\n")
+            self.show_submenu(d, self.submenu)
             return
         if found.type != CT_BOOL:
-            self.ask(g, d, found)
+            self.ask(d, found)
             return
         found.set(self.config, not found.get(self.config))
         if found.note:
             nn(d.character).send(found.note)
-        self.show_submenu(g, d, self.submenu)
+        self.show_submenu(d, self.submenu)
 
-    def save_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def save_answer(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         save = yes_or_no(line)
         if save is None:
-            write_to_output(g, d, "\r\nThat is an invalid choice!\r\n")
-            write_to_output(g, d, "Do you wish to save your changes? : ")
+            write_to_output(d, "\r\nThat is an invalid choice!\r\n")
+            write_to_output(d, "Do you wish to save your changes? : ")
             return
         if not save:
-            write_to_output(g, d, "Game configuration not saved to memory.\r\n")
-            leave_olc(g, d)
+            write_to_output(d, "Game configuration not saved to memory.\r\n")
+            leave_olc(d)
             return
         ch = nn(d.character)
         self.install(g)
@@ -1185,39 +1184,40 @@ class config_editor(olc_session):
             "OLC: {} modifies the game configuration.",
             ch.display_name(),
         )
-        leave_olc(g, d)
+        leave_olc(d)
         if g.config_info.operation.auto_save_olc:
             save_config(g, None)
-            write_to_output(g, d, "Game configuration saved to disk.\r\n")
+            write_to_output(d, "Game configuration saved to disk.\r\n")
         else:
-            write_to_output(g, d, "Game configuration saved to memory.\r\n")
+            write_to_output(d, "Game configuration saved to memory.\r\n")
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
         if self.asking == _CONFIRM_SAVE:
-            self.save_answer(g, d, line)
+            self.save_answer(d, line)
         elif self.asking == _MAIN_MENU:
             key = line[:1].upper()
             if key == "Q":
-                write_to_output(g, d, "Do you wish to save your changes? : ")
+                write_to_output(d, "Do you wish to save your changes? : ")
                 self.asking = _CONFIRM_SAVE
             elif key and key in "ACDGNORT":
-                self.show_submenu(g, d, key)
+                self.show_submenu(d, key)
             else:
-                write_to_output(g, d, "That is an invalid choice!\r\n")
-                self.menu(g, d)
+                write_to_output(d, "That is an invalid choice!\r\n")
+                self.menu(d)
         elif self.asking == _SUBMENU:
-            self.submenu_choice(g, d, line)
-        elif self.set(g, d, line):
-            self.show_submenu(g, d, nn(self.option).menu)
+            self.submenu_choice(d, line)
+        elif self.set(d, line):
+            self.show_submenu(d, nn(self.option).menu)
 
 
-def start_config_editor(g: GameWorld, d: descriptor_data) -> None:
+def start_config_editor(d: descriptor_data) -> None:
     """do_oasis_cedit() with no argument: the configuration copied into the editor, and its menu."""
+    g = d.world
     ch = nn(d.character)
     editor = config_editor(g.config_info)
-    open_session(g, d, editor, "")
-    editor.menu(g, d)
-    begin_editing(g, d, ConnectionState.CEDIT)
+    open_session(d, editor, "")
+    editor.menu(d)
+    begin_editing(d, ConnectionState.CEDIT)
     mudlog(
         g,
         LogLevel.BRIEF,

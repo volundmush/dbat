@@ -21,14 +21,15 @@ def space(out: output_buffer) -> int:
     return (LARGE_BUFSIZE if out.large else SMALL_BUFSIZE) - 1 - len(out.text)
 
 
-def _color_on(g: GameWorld, ch: Character) -> bool:
+def _color_on(ch: Character) -> bool:
     """COLOR_ON(): a player with the color preference."""
     ps = ch.player_specials
     return ps is not None and PrefFlag.COLOR in ps.pref
 
 
-def write_to_output(g: GameWorld, t: descriptor_data, text: str) -> int:
+def write_to_output(t: descriptor_data, text: str) -> int:
     """text added to t's output, colour codes worked out for its character; the room left."""
+    g = t.world
     out = t.out
     if space(out) == 0:  # if we're in the overflow state already, ignore this new output
         return 0
@@ -41,7 +42,7 @@ def write_to_output(g: GameWorld, t: descriptor_data, text: str) -> int:
     if t.character is not None:
         ch = t.character
         choices = ch.player_specials.color_choices if ch.player_specials is not None else {}
-        coloured = colourize(g, pending, _color_on(g, ch), choices, LARGE_BUFSIZE)
+        coloured = colourize(g, pending, _color_on(ch), choices, LARGE_BUFSIZE)
         pending = coloured.text
         wantsize = coloured.wanted
     # If exceeding the size of the buffer, truncate it for the overflow message
@@ -87,11 +88,12 @@ def _chars_in(text: str, sent: int) -> int:
     return len(text)
 
 
-def process_output(g: GameWorld, t: descriptor_data) -> int:
+def process_output(t: descriptor_data) -> int:
     """Send all of the output that we've accumulated for a player out to the player's descriptor: the output, the
     overflow notice if it overflowed, a blank line for a player who isn't in compact mode, and the prompt, after a
     \\r\\n if it interrupts the last prompt. (GARBAGE_SPACE in MAX_SOCK_BUF leaves room for what goes around the
     output.)"""
+    g = t.world
     from dbat.net.connection import close_socket
     from dbat.net.prompt import make_prompt
 
@@ -113,11 +115,11 @@ def process_output(g: GameWorld, t: descriptor_data) -> int:
         packet += "\r\n"
 
     # add a prompt
-    packet += make_prompt(g, t)
+    packet += make_prompt(t)
     if t.connected == ConnectionState.PLAYING:
         assert ch is not None
         choices = ch.player_specials.color_choices if ch.player_specials is not None else {}
-        packet = colourize(g, packet, _color_on(g, ch), choices, MAX_SOCK_BUF).text
+        packet = colourize(g, packet, _color_on(ch), choices, MAX_SOCK_BUF).text
     osb = packet[2:]  # the packet without the \\r\\n
 
     # now, send the output. If this is an 'interruption', use the prepended CRLF, otherwise send the straight output
@@ -132,14 +134,14 @@ def process_output(g: GameWorld, t: descriptor_data) -> int:
         result = write_to_descriptor(handle, osb)
 
     if result < 0:  # Oops, fatal error. Bye!
-        close_socket(g, t)
+        close_socket(t)
         return -1
     if result == 0:  # Socket buffer full. Try later.
         return 0
 
     # Handle snooping: prepend "% " and send to snooper.
     if t.snoop_by is not None:
-        write_to_output(g, t.snoop_by, str_format(
+        write_to_output(t.snoop_by, str_format(
             "\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n", t.out.text))  # fmt: skip
     # The common case: all saved output was handed off to the kernel buffer.
     if result >= len(t.out.text):

@@ -631,7 +631,7 @@ def board_respond(g: GameWorld, board_vnum: obj_vnum, ch: Character, mnum: int) 
     msg.data = str_format(
         "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
     )
-    write_to_output(g, nn(ch.desc), msg.data)
+    write_to_output(nn(ch.desc), msg.data)
     _start_post(g, board, msg, ch)
 
 

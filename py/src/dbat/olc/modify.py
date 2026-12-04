@@ -26,7 +26,7 @@ from dbat.olc.improved_edit import improved_editor_execute
 from dbat.olc.session import olc_session
 from dbat.olc.tedit import news_string_cleanup
 from dbat.skills import UNUSED_LABEL, Skill, label_of
-from dbat.structs import GameWorld, descriptor_data, obj_vnum
+from dbat.structs import descriptor_data, obj_vnum
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -163,11 +163,11 @@ _RESTORING = (
 )
 
 
-def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
+def string_add(d: descriptor_data, typed: str) -> None:
     """A line typed into the text editor (d.str): text to add, an editor command, or "@" alone to end it"""
     line = smash_tilde(delete_doubledollar(typed)).replace("#", " ")  # a world file's records start with one
 
-    action = StringAdd.SAVE if line == "@" else improved_editor_execute(g, d, line)
+    action = StringAdd.SAVE if line == "@" else improved_editor_execute(d, line)
     if action == StringAdd.ACTION:
         return
 
@@ -207,10 +207,10 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
     if action in (StringAdd.SAVE, StringAdd.ABORT):
         # the editor that opened the text editor goes on from it; so does whatever opened it outside an editor
         if isinstance(d.olc, olc_session):
-            d.olc.text_done(g, d, action)
+            d.olc.text_done(d, action)
         done = _NOT_EDITORS.get(d.connected)
         if done is not None:
-            done(g, d, action, slot)
+            done(d, action, slot)
         # Common post cleanup code.
         d.str = None
         d.edit_text = ""
@@ -223,42 +223,44 @@ def string_add(g: GameWorld, d: descriptor_data, typed: str) -> None:
         d.edit_text += "\r\n"
 
 
-def _playing_string_cleanup(g: GameWorld, d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
+def _playing_string_cleanup(d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
+    g = d.world
     ch = nn(d.character)
     if has_flag(ch, PlayerFlag.MAILING):
         if action == StringAdd.SAVE and d.edit_text:
             store_mail(g, d.mail_to, ch.idnum, d.edit_text)
-            write_to_output(g, d, "Message sent!\r\n")
+            write_to_output(d, "Message sent!\r\n")
             notify_if_playing(g, ch, d.mail_to)
         else:
-            write_to_output(g, d, "Mail aborted.\r\n")
+            write_to_output(d, "Mail aborted.\r\n")
         d.draft = ""  # store_mail() keeps its own copy
 
     if has_flag(ch, PlayerFlag.WRITING) and d.mail_to >= BOARD_MAGIC:
         board = locate_board(g, obj_vnum(d.mail_to - BOARD_MAGIC))
         if action == StringAdd.ABORT:
             if board_discard_message(board, slot):
-                write_to_output(g, d, "Post aborted.\r\n")
+                write_to_output(d, "Post aborted.\r\n")
             else:
-                write_to_output(g, d, "Unable to find your message to delete it!\r\n")
+                write_to_output(d, "Unable to find your message to delete it!\r\n")
         else:
-            write_to_output(g, d, "\r\nPost saved.\r\n")
+            write_to_output(d, "\r\nPost saved.\r\n")
             save_board(g, board)
     # hm... I wonder what happens when you can't finish writing a note
 
 
-def _exdesc_string_cleanup(g: GameWorld, d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
+def _exdesc_string_cleanup(d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
+    g = d.world
     if action == StringAdd.ABORT:
-        write_to_output(g, d, "Description aborted.\r\n")
-    write_to_output(g, d, g.config_info.operation.MENU)
+        write_to_output(d, "Description aborted.\r\n")
+    write_to_output(d, g.config_info.operation.MENU)
     d.connected = ConnectionState.MENU
 
 
-def _news_string_cleanup(g: GameWorld, d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
-    news_string_cleanup(g, d, action)
+def _news_string_cleanup(d: descriptor_data, action: StringAdd, slot: text_slot) -> None:
+    news_string_cleanup(d, action)
 
 
-_NOT_EDITORS: dict[ConnectionState, Callable[[GameWorld, descriptor_data, StringAdd, text_slot], None]] = {
+_NOT_EDITORS: dict[ConnectionState, Callable[[descriptor_data, StringAdd, text_slot], None]] = {
     ConnectionState.EXDESC: _exdesc_string_cleanup,
     ConnectionState.PLAYING: _playing_string_cleanup,
     ConnectionState.NEWSEDIT: _news_string_cleanup,

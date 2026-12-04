@@ -147,6 +147,6 @@ def report_compile_errors(g: GameWorld, trig: TriggerTemplate, d: descriptor_dat
         ln = prog.lines[e.line]
         mud_log("SCRIPT ERR: {} [trig #{:d} '{}', line {:d}: {}]", e.message, vnum, trig.name, ln.number, ln.body())
         if d is not None:
-            write_to_output(g, d, str_format("Error: line {:d}: {}\r\n", ln.number, e.message))
+            write_to_output(d, str_format("Error: line {:d}: {}\r\n", ln.number, e.message))
     if d is not None and not prog.runs():
-        write_to_output(g, d, "This trigger will not run until its errors are fixed.\r\n")
+        write_to_output(d, "This trigger will not run until its errors are fixed.\r\n")

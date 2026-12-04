@@ -190,7 +190,7 @@ class CmdQuit(Command):
             ch.extract()  # Char is saved before extracting.
         # Remove any snoopers
         if desc.snoop_by is not None:
-            write_to_output(g, desc.snoop_by, "Your victim is no longer among us.\r\n")
+            write_to_output(desc.snoop_by, "Your victim is no longer among us.\r\n")
             desc.snoop_by.snooping = None
             desc.snoop_by = None
 

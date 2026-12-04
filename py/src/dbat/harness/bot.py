@@ -107,7 +107,7 @@ class _replay:
         from dbat.net.connection import desc_output
         from dbat.net.game_loop import game_send_output
 
-        if desc_output(c.d) and game_send_output(self.g, c.d) >= 0:
+        if desc_output(c.d) and game_send_output(c.d) >= 0:
             while True:
                 try:
                     data = os.read(c.peer, 32768)
@@ -129,7 +129,7 @@ class _replay:
         for d in self.g.each_connection():
             self._mask(d)
             self._fingerprint_bytes(encode(desc_output(d)))
-            desc_discard_output(self.g, d)
+            desc_discard_output(d)
 
     # ---- the connections ----
 
@@ -204,7 +204,7 @@ class _replay:
         elif text.startswith("leave "):
             c = self.find_connection(text[6:])
             if c is not None:
-                close_socket(g, c.d)  # what the game does when a connection hangs up
+                close_socket(c.d)  # what the game does when a connection hangs up
         elif text.startswith("clock "):
             self.clock_jumps += c_atol(text[6:])
             g.pinned_time = START_TIME + self.clock_jumps + g.pulse // PASSES_PER_SEC

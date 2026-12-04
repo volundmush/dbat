@@ -67,8 +67,9 @@ def log_imm_action(g: GameWorld, text: str) -> None:
         print("SYSERR: log_imm_action", file=sys.stderr)
 
 
-def log_custom(g: GameWorld, d: descriptor_data, obj: Object) -> None:
+def log_custom(d: descriptor_data, obj: Object) -> None:
     """A custom piece of equipment bought, written to the custom file (unless it has grown too big)."""
+    g = d.world
     try:
         size = file_size(CUSTOM_FILE)
     except OSError as e:
@@ -151,10 +152,9 @@ def _house_capsule(ch: Character, arg: str) -> int:
 
 
 def _custom_equipment(ch: Character, arg: str) -> int:
-    g = ch.world
     if _short_of(ch, 20, "You need at least 20 RPP to initiate a custom equipment build.\r\n"):
         return 0
-    start_custom_order(g, nn(ch.desc))
+    start_custom_order(nn(ch.desc))
     return 0
 
 
@@ -311,7 +311,6 @@ def _feature(ch: Character, arg: str) -> int:
 
 
 def _restring(ch: Character, arg: str) -> int:
-    g = ch.world
     if _short_of(ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
         return 0
     obj = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
@@ -322,7 +321,7 @@ def _restring(ch: Character, arg: str) -> int:
     if has_flag(obj, ExtraFlag.CUSTOM):
         ch.send("You can not restring a custom piece. Why? Cause I say so. :P\r\n")
         return 0
-    start_restring(g, nn(ch.desc), obj)
+    start_restring(nn(ch.desc), obj)
     return 0
 
 

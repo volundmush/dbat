@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from dbat.consts import HISTORY_SIZE, MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
 from dbat.net.output import write_to_descriptor, write_to_output
-from dbat.structs import GameWorld, descriptor_data, txt_line, txt_q
+from dbat.structs import descriptor_data, txt_line, txt_q
 from dbat.util.args import skip_spaces
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -112,19 +112,19 @@ def _clean_line(raw: str) -> tuple[str, bool]:
     return "".join(text), space_left == 0 and i < len(raw)
 
 
-def perform_subst(g: GameWorld, t: descriptor_data, orig: str, subst: str) -> str | None:
+def perform_subst(t: descriptor_data, orig: str, subst: str) -> str | None:
     """perform substitution for the '^..^' csh-esque syntax: orig with subst's "^old^new" done, or None (and said) if
     it couldn't be."""
     # the text to replace runs from after the first '^' to the second
     second = subst.find("^", 1)
     if second == -1:
-        write_to_output(g, t, "Invalid substitution.\r\n")
+        write_to_output(t, "Invalid substitution.\r\n")
         return None
     first = subst[1:second]
     # now, see if the contents of the first string appear in the original
     at = orig.find(first)
     if at == -1:
-        write_to_output(g, t, "Invalid substitution.\r\n")
+        write_to_output(t, "Invalid substitution.\r\n")
         return None
     # everything in the original up to it, the replacement, then the rest of the original, within the line's length
     room = MAX_INPUT_LENGTH - 1
@@ -135,17 +135,18 @@ def perform_subst(g: GameWorld, t: descriptor_data, orig: str, subst: str) -> st
     return changed
 
 
-def _handle_typed(g: GameWorld, t: descriptor_data, tmp: str, cut: bool) -> bool:
+def _handle_typed(t: descriptor_data, tmp: str, cut: bool) -> bool:
     """What a typed line does before it is queued: '!' repeats the last command, '!text' the latest that starts with
     text, '^old^new' the last with old changed to new, and '--' cancels what is queued. False if the connection is to
     be closed."""
+    g = t.world
     handle = t.sock if isinstance(t.sock, int) else -1
     if cut:
         buffer = str_format("Line too long.  Truncated to:\r\n{}\r\n", tmp)
         if write_to_descriptor(handle, buffer) < 0:
             return False
     if t.snoop_by is not None:
-        write_to_output(g, t.snoop_by, str_format("% {}\r\n", tmp))
+        write_to_output(t.snoop_by, str_format("% {}\r\n", tmp))
     failed_subst = False
 
     if tmp == "!":  # Redo last command.
@@ -158,13 +159,13 @@ def _handle_typed(g: GameWorld, t: descriptor_data, tmp: str, cut: bool) -> bool
             if t.history[cnt] and is_abbrev(commandln, t.history[cnt]):
                 tmp = t.history[cnt]
                 t.last_input = tmp
-                write_to_output(g, t, str_format("{}\r\n", tmp))
+                write_to_output(t, str_format("{}\r\n", tmp))
                 break
             if cnt == 0:  # At top, loop to bottom.
                 cnt = HISTORY_SIZE
             cnt -= 1
     elif tmp.startswith("^"):
-        changed = perform_subst(g, t, t.last_input, tmp)
+        changed = perform_subst(t, t.last_input, tmp)
         if changed is None:
             failed_subst = True
         else:
@@ -178,7 +179,7 @@ def _handle_typed(g: GameWorld, t: descriptor_data, tmp: str, cut: bool) -> bool
             t.history_pos = 0
     # the '--' command flushes the queue - Jamdog - 9th May 2007
     if tmp == "--":
-        write_to_output(g, t, "All queued commands cancelled.\r\n")
+        write_to_output(t, "All queued commands cancelled.\r\n")
         flush_input_queue(t)  # only the commands: pending output stays
         failed_subst = True  # and don't queue the -- itself
     if not failed_subst:
@@ -192,7 +193,7 @@ def _handle_typed(g: GameWorld, t: descriptor_data, tmp: str, cut: bool) -> bool
     return True
 
 
-def process_input(g: GameWorld, t: descriptor_data) -> int:
+def process_input(t: descriptor_data) -> int:
     """Reads what t has sent, and queues each whole line in it: 1 if there were any, 0 if not yet, -1 if t is to be
     closed. What follows the last newline waits for the next."""
     outcome, newline = _read_available(t)
@@ -206,7 +207,7 @@ def process_input(g: GameWorld, t: descriptor_data) -> int:
     line_end: int | None = newline
     while line_end is not None:
         text, cut = _clean_line(raw[begin:line_end])
-        if not _handle_typed(g, t, text, cut):
+        if not _handle_typed(t, text, cut):
             return -1
         # past this line's newlines: \\r\\n, \\n\\r, or blank lines, which are skipped
         begin = line_end

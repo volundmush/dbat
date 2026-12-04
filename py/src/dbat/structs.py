@@ -491,8 +491,10 @@ class output_buffer:
 
 @dataclass(slots=True, eq=False)
 class descriptor_data:
-    """dbat/descriptor.hpp"""
+    """dbat/descriptor.hpp; with its world (the first field, with no default, as an entity has), so a connection's
+    functions take no GameWorld beside it."""
 
+    world: GameWorld = field(repr=False)
     sock: object | None = None  # net::socket
     host: str = ""
     bad_pws: int = 0

@@ -976,7 +976,7 @@ class CmdRestring(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         d = ch.desc
@@ -996,7 +996,7 @@ class CmdRestring(Command):
         if has_flag(obj, ExtraFlag.CUSTOM):
             ch.send("You can not restring a custom piece. Why? Because you already restrung it you dummy.\r\n")
             return
-        start_restring(g, nn(ch.desc), obj)
+        start_restring(nn(ch.desc), obj)
 
 
 class CmdFish(Command):

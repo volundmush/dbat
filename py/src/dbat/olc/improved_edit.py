@@ -10,7 +10,7 @@ from collections.abc import Callable
 from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
 from dbat.io.reader import fields
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import descriptor_data
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import is_alpha
 from dbat.util.formatting import str_format
@@ -20,8 +20,8 @@ lazy from dbat.dg.olc import format_script
 __all__ = ["improved_editor_execute", "send_editor_help"]
 
 
-def send_editor_help(g: GameWorld, d: descriptor_data) -> None:
-    write_to_output(g, d, "Instructions: /s to save, /h for more options.\r\n")
+def send_editor_help(d: descriptor_data) -> None:
+    write_to_output(d, "Instructions: /s to save, /h for more options.\r\n")
 
 
 ALL_LINES = 999999  # the last line of a range given no end
@@ -69,7 +69,7 @@ def _flagged(args: str, letter: str) -> bool:
     return False
 
 
-def _list_range(g: GameWorld, d: descriptor_data, args: str) -> tuple[int, int] | None:
+def _list_range(d: descriptor_data, args: str) -> tuple[int, int] | None:
     """/l and /n: the range to list, defaulting to everything. None (after saying why) if it is invalid."""
     low, high = 1, ALL_LINES
     if args:
@@ -81,10 +81,10 @@ def _list_range(g: GameWorld, d: descriptor_data, args: str) -> tuple[int, int] 
         elif n == 1:
             high = low
     if low < 1:
-        write_to_output(g, d, "Line numbers must be greater than 0.\r\n")
+        write_to_output(d, "Line numbers must be greater than 0.\r\n")
         return None
     if high < low:
-        write_to_output(g, d, "That range is invalid.\r\n")
+        write_to_output(d, "That range is invalid.\r\n")
         return None
     return low, high
 
@@ -112,9 +112,7 @@ def _one_of(chars: str, c: str) -> bool:
     return c != "\0" and c in chars
 
 
-def _format_text(
-    g: GameWorld, text: str, indent: bool, d: descriptor_data, maxlen: int, low: int, high: int
-) -> str | None:
+def _format_text(text: str, indent: bool, d: descriptor_data, maxlen: int, low: int, high: int) -> str | None:
     """Re-formats the lines low to high of text, wrapping it at PAGE_WIDTH, capitalising its sentences and (with
     indent) indenting it, keeping the text to maxlen. None, after saying why, if there aren't low lines."""
     if not text:
@@ -131,7 +129,7 @@ def _format_text(
         first = len(rest) - len(rest.lstrip("\n"))
         newline = rest.find("\n")
         if first == len(rest) or newline == -1:
-            write_to_output(g, d, "There aren't that many lines!\r\n")
+            write_to_output(d, "There aren't that many lines!\r\n")
             return None
         rest = rest[first:]
         nl = rest.find("\n")
@@ -259,25 +257,24 @@ def _replace_str(text: str, pattern: str, replacement: str, all_: bool, max_size
 # ---- the commands, each given what follows its letter ----
 
 
-def _editor_help(g: GameWorld, d: descriptor_data, args: str) -> None:
+def _editor_help(d: descriptor_data, args: str) -> None:
     write_to_output(
-        g,
         d,
         "Editor command formats: /<letter>\r\n\r\n/a         -  aborts editor\r\n/c         -  clears buffer\r\n/d#        -  deletes a line #\r\n/e# <text> -  changes the line at # with <text>\r\n/f         -  formats text\r\n/fi        -  indented formatting of text\r\n/fi#       -  indented formatting on a specific line\r\n/fi #-#    -  indented formating on specific lines\r\n/h         -  list text editor commands\r\n/i# <text> -  inserts <text> before line #\r\n/l         -  lists buffer\r\n/n         -  lists buffer with line numbers\r\n/r 'a' 'b' -  replace 1st occurance of text <a> in buffer with text <b>\r\n/ra 'a' 'b'-  replace all occurances of text <a> within buffer with text <b>\r\n              usage: /r[a] 'pattern' 'replacement'\r\n/s         -  saves text\r\n",
     )
 
 
-def _clear_text(g: GameWorld, d: descriptor_data, args: str) -> None:
+def _clear_text(d: descriptor_data, args: str) -> None:
     if d.edit_text:
         d.edit_text = ""
-        write_to_output(g, d, "Current buffer cleared.\r\n")
+        write_to_output(d, "Current buffer cleared.\r\n")
     else:
-        write_to_output(g, d, "Current buffer empty.\r\n")
+        write_to_output(d, "Current buffer empty.\r\n")
 
 
-def _format_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
+def _format_lines(d: descriptor_data, args: str) -> None:
     if d.connected == ConnectionState.TRIGEDIT:  # a script is indented by its blocks instead
-        write_to_output(g, d, str_format("Script {}formatted.\r\n", "" if format_script(g, d) else "not "))
+        write_to_output(d, str_format("Script {}formatted.\r\n", "" if format_script(d) else "not "))
         return
     indent = _flagged(args, "i")
     n, low, high = _scan_range(args[1:] if indent else args)
@@ -286,67 +283,66 @@ def _format_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
     elif n == 1:
         high = low
     elif high < low:
-        write_to_output(g, d, "That range is invalid.\r\n")
+        write_to_output(d, "That range is invalid.\r\n")
         return
-    formatted = _format_text(g, d.edit_text, indent, d, d.max_str, max(1, low), high)
+    formatted = _format_text(d.edit_text, indent, d, d.max_str, max(1, low), high)
     if formatted is not None:
         d.edit_text = formatted
-        write_to_output(g, d, str_format("Text formatted with{} indent.\r\n", "" if indent else "out"))
+        write_to_output(d, str_format("Text formatted with{} indent.\r\n", "" if indent else "out"))
 
 
 _MISSING = ("Invalid format.\r\n", "Target string must be enclosed in single quotes.\r\n", "No replacement string.\r\n",
             "Replacement string must be enclosed in single quotes.\r\n")  # fmt: skip
 
 
-def _replace_text(g: GameWorld, d: descriptor_data, args: str) -> None:
+def _replace_text(d: descriptor_data, args: str) -> None:
     all_ = _flagged(args, "a")
     # the runs between quotes, as strtok() found them: the second is the pattern, the fourth its replacement
     pieces = [p for p in args.split("'") if p]
     if len(pieces) < 4:
-        write_to_output(g, d, _MISSING[len(pieces)])
+        write_to_output(d, _MISSING[len(pieces)])
         return
     if not d.edit_text:  # wb's fix for empty buffer replacement crashing
         return
     pattern, replacement = pieces[1], pieces[3]
     # in size_t: a replacement shorter than the pattern by more than the text's length wraps around (quirk)
     if (len(replacement) - len(pattern) + len(d.edit_text)) % (1 << 64) > d.max_str:
-        write_to_output(g, d, "Not enough space left in buffer.\r\n")
+        write_to_output(d, "Not enough space left in buffer.\r\n")
         return
     d.edit_text, replaced = _replace_str(d.edit_text, pattern, replacement, all_, d.max_str)
     if replaced > 0:
         write_to_output(
-            g,
             d,
             str_format(
                 "Replaced {:d} occurance{}of '{}' with '{}'.\r\n", replaced, _plural(replaced), pattern, replacement
             ),
         )
     elif replaced == 0:
-        write_to_output(g, d, str_format("String '{}' not found.\r\n", pattern))
+        write_to_output(d, str_format("String '{}' not found.\r\n", pattern))
     else:
-        write_to_output(g, d, "ERROR: Replacement string causes buffer overflow, aborted replace.\r\n")
+        write_to_output(d, "ERROR: Replacement string causes buffer overflow, aborted replace.\r\n")
 
 
-def _delete_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
+def _delete_lines(d: descriptor_data, args: str) -> None:
     n, low, high = _scan_range(args)
     if n == 0:
-        write_to_output(g, d, "You must specify a line number or range to delete.\r\n")
+        write_to_output(d, "You must specify a line number or range to delete.\r\n")
         return
     if n == 1:
         high = low
     elif high < low:
-        write_to_output(g, d, "That range is invalid.\r\n")
+        write_to_output(d, "That range is invalid.\r\n")
         return
     text = d.edit_text
     if not text:
-        write_to_output(g, d, "Buffer is empty.\r\n")
+        write_to_output(d, "Buffer is empty.\r\n")
         return
     if low <= 0:
-        write_to_output(g, d, "Invalid, line numbers to delete must be higher than 0.\r\n")
+        write_to_output(d, "Invalid, line numbers to delete must be higher than 0.\r\n")
         return
     start = _line_start(text, low)
     if start == -1:
-        write_to_output(g, d, "Line(s) out of range; not deleting.\r\n")
+        write_to_output(d, "Line(s) out of range; not deleting.\r\n")
         return
     # at walks to the start of line high, if there is one
     at = start
@@ -364,18 +360,18 @@ def _delete_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
     else:
         count -= 1  # the range ran past the last line: delete to the end
         d.edit_text = text[:start]
-    write_to_output(g, d, str_format("{:d} line{}deleted.\r\n", count, _plural(count)))
+    write_to_output(d, str_format("{:d} line{}deleted.\r\n", count, _plural(count)))
 
 
-def _list_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
-    got = _list_range(g, d, args)
+def _list_lines(d: descriptor_data, args: str) -> None:
+    got = _list_range(d, args)
     if got is None:
         return
     low, high = got
     text = d.edit_text
     start = _line_start(text, low)
     if start == -1:
-        write_to_output(g, d, "Line(s) out of range; no buffer listing.\r\n")
+        write_to_output(d, "Line(s) out of range; no buffer listing.\r\n")
         return
     out = ""
     if high < ALL_LINES or low > 1:
@@ -392,18 +388,18 @@ def _list_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
     out += text[start:] if end == -1 else text[start:end]
     # This is kind of annoying...but some people like it.
     out += str_format("\r\n{:d} line{}shown.\r\n", shown, _plural(shown))
-    write_to_output(g, d, out)
+    write_to_output(d, out)
 
 
-def _number_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
-    got = _list_range(g, d, args)
+def _number_lines(d: descriptor_data, args: str) -> None:
+    got = _list_range(d, args)
     if got is None:
         return
     low, high = got
     text = d.edit_text
     at = _line_start(text, low)
     if at == -1:
-        write_to_output(g, d, "Line(s) out of range; no buffer listing.\r\n")
+        write_to_output(d, "Line(s) out of range; no buffer listing.\r\n")
         return
     out: list[str] = []
     i = low
@@ -416,15 +412,14 @@ def _number_lines(g: GameWorld, d: descriptor_data, args: str) -> None:
         i += 1
         out.append(text[at : end + 1])
         at = end + 1
-    write_to_output(g, d, "".join(out))
+    write_to_output(d, "".join(out))
 
 
-def _put_line(g: GameWorld, d: descriptor_data, args: str, insert: bool) -> None:
+def _put_line(d: descriptor_data, args: str, insert: bool) -> None:
     """/i (insert) and /e (edit): a line number, then the line"""
     number, args = take_word(args)
     if not number:
         write_to_output(
-            g,
             d,
             "You must specify a line number before which to insert text.\r\n"
             if insert
@@ -435,16 +430,15 @@ def _put_line(g: GameWorld, d: descriptor_data, args: str, insert: bool) -> None
     text = d.edit_text
     if not text:
         write_to_output(
-            g, d, "Buffer is empty, nowhere to insert.\r\n" if insert else "Buffer is empty, nothing to change.\r\n"
+            d, "Buffer is empty, nowhere to insert.\r\n" if insert else "Buffer is empty, nothing to change.\r\n"
         )
         return
     if line <= 0:
-        write_to_output(g, d, "Line number must be higher than 0.\r\n")
+        write_to_output(d, "Line number must be higher than 0.\r\n")
         return
     at = _line_start(text, line)
     if at == -1:
         write_to_output(
-            g,
             d,
             "Line number out of range; insert aborted.\r\n"
             if insert
@@ -454,7 +448,7 @@ def _put_line(g: GameWorld, d: descriptor_data, args: str, insert: bool) -> None
     out = text[:at] + skip_spaces(args) + "\r\n"  # the lines before, and the line
     if insert:
         if len(out) + (len(text) - at) + 2 > d.max_str:
-            write_to_output(g, d, "Insert text pushes buffer over maximum size, insert aborted.\r\n")
+            write_to_output(d, "Insert text pushes buffer over maximum size, insert aborted.\r\n")
             return
         out += text[at:]  # then the line it went before, and the rest
     else:
@@ -462,22 +456,22 @@ def _put_line(g: GameWorld, d: descriptor_data, args: str, insert: bool) -> None
         if end != -1:
             out += text[end + 1 :]  # the lines after the one replaced
         if len(out) > d.max_str:
-            write_to_output(g, d, "Change causes new length to exceed buffer maximum size, aborted.\r\n")
+            write_to_output(d, "Change causes new length to exceed buffer maximum size, aborted.\r\n")
             return
     d.edit_text = out
-    write_to_output(g, d, "Line inserted.\r\n" if insert else "Line changed.\r\n")
+    write_to_output(d, "Line inserted.\r\n" if insert else "Line changed.\r\n")
 
 
-def _insert_line(g: GameWorld, d: descriptor_data, args: str) -> None:
-    _put_line(g, d, args, True)
+def _insert_line(d: descriptor_data, args: str) -> None:
+    _put_line(d, args, True)
 
 
-def _edit_line(g: GameWorld, d: descriptor_data, args: str) -> None:
-    _put_line(g, d, args, False)
+def _edit_line(d: descriptor_data, args: str) -> None:
+    _put_line(d, args, False)
 
 
 # The editor's commands, by their letter: (needs text, refused "Current buffer empty." with nothing written; run)
-_COMMANDS: dict[str, tuple[bool, Callable[[GameWorld, descriptor_data, str], None]]] = {
+_COMMANDS: dict[str, tuple[bool, Callable[[descriptor_data, str], None]]] = {
     "c": (False, _clear_text),
     "d": (False, _delete_lines),
     "e": (False, _edit_line),
@@ -490,7 +484,7 @@ _COMMANDS: dict[str, tuple[bool, Callable[[GameWorld, descriptor_data, str], Non
 }
 
 
-def improved_editor_execute(g: GameWorld, d: descriptor_data, line: str) -> StringAdd:
+def improved_editor_execute(d: descriptor_data, line: str) -> StringAdd:
     if not line.startswith("/"):
         return StringAdd.OK
     letter = line[1] if len(line) > 1 else "\0"
@@ -500,9 +494,9 @@ def improved_editor_execute(g: GameWorld, d: descriptor_data, line: str) -> Stri
         return StringAdd.SAVE
     command = _COMMANDS.get(letter)
     if command is None:
-        write_to_output(g, d, "Invalid option.\r\n")
+        write_to_output(d, "Invalid option.\r\n")
     elif command[0] and not d.edit_text:
-        write_to_output(g, d, "Current buffer empty.\r\n")
+        write_to_output(d, "Current buffer empty.\r\n")
     else:
-        command[1](g, d, line[min(2, len(line)) :])
+        command[1](d, line[min(2, len(line)) :])
     return StringAdd.ACTION

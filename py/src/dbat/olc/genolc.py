@@ -191,10 +191,10 @@ def do_show_save_list(ch: Character, argument: str) -> None:
             ch.send(" - Game configuration data.\r\n")
 
 
-def olc_list_columns(g: GameWorld, d: descriptor_data, names: Sequence[str], count: int, first_number: int, gap: str,
+def olc_list_columns(d: descriptor_data, names: Sequence[str], count: int, first_number: int, gap: str,
                      columns: int) -> None:  # fmt: skip
     """A numbered menu of names, `columns` to a line: "@g%2d@n) %-20.20s" then gap after each name. Numbering starts at
     first_number."""
     for i in range(count):  # quirk: one past the end, as some menus ask, is the "\n" that once ended names
-        write_to_output(g, d, str_format("@g{:>2d}@n) {:<20.20}{}{}", i + first_number, names[i] if i < len(names) else "\n",
+        write_to_output(d, str_format("@g{:>2d}@n) {:<20.20}{}{}", i + first_number, names[i] if i < len(names) else "\n",
                                          gap, "\r\n" if not (i + 1) % columns else ""))  # fmt: skip

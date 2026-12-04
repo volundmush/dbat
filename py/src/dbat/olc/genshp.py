@@ -28,13 +28,13 @@ def find_shop(g: GameWorld, vnum: shop_vnum) -> Shop | None:
     return g.shops.find(vnum)
 
 
-def set_npc_message(g: GameWorld, d: descriptor_data, message: str, text: str, allow_int: bool) -> str:
+def set_npc_message(d: descriptor_data, message: str, text: str, allow_int: bool) -> str:
     """A builder's shopkeeper or guildmaster message, "%s " put before it if it doesn't start with a code; or, telling
     d why it won't do, the old one."""
     wanted = text if text.startswith("%") else str_format("%s {}", text)
     problem = npc_msg_format_problem(wanted, allow_int)
     if problem is not None:
-        write_to_output(g, d, str_format(
+        write_to_output(d, str_format(
             "Invalid message: {}. It starts with %s, the customer's name (added if you leave it off){}, and can have no other % codes.\r\n",
             problem, ", may then use one %d for the price" if allow_int else ""))  # fmt: skip
         return message

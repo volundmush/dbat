@@ -188,7 +188,7 @@ def customRead(g: GameWorld, d: descriptor_data, type_: int, name: str) -> None:
     if type_ == 1:
         nn(d.character).send(buf)
     else:
-        write_to_output(g, d, buf)
+        write_to_output(d, buf)
 
 
 def rIntro(ch: Character, arg: str) -> str:

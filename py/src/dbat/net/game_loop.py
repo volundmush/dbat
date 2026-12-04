@@ -44,7 +44,7 @@ __all__ = [
 ]
 
 
-def perform_alias(g: GameWorld, d: descriptor_data, line: str) -> tuple[bool, str]:
+def perform_alias(d: descriptor_data, line: str) -> tuple[bool, str]:
     """(alias.cpp) The line through the character's aliases: whether a complex one queued its lines, and the line."""
     ch = d.character
     assert ch is not None
@@ -68,13 +68,13 @@ def perform_alias(g: GameWorld, d: descriptor_data, line: str) -> tuple[bool, st
     return True, line
 
 
-def game_read_input(g: GameWorld, d: descriptor_data) -> int:
+def game_read_input(d: descriptor_data) -> int:
     """Reads what d has sent, queueing its lines: as process_input()."""
-    return process_input(g, d)
+    return process_input(d)
 
 
-def game_send_output(g: GameWorld, d: descriptor_data) -> int:
-    return process_output(g, d)
+def game_send_output(d: descriptor_data) -> int:
+    return process_output(d)
 
 
 def game_process_commands(g: GameWorld) -> None:
@@ -105,15 +105,15 @@ def game_process_commands(g: GameWorld) -> None:
         d.has_prompt = False
 
         if d.str is not None:  # Writing boards, mail, etc.
-            string_add(g, d, comm)
+            string_add(d, comm)
             continue
         if d.connected != ConnectionState.PLAYING:  # In menus, etc.
-            nanny(g, d, comm)
+            nanny(d, comm)
             continue
         if aliased:  # To prevent recursive aliases.
             d.has_prompt = True  # To get newline before next cmd output.
         else:
-            queued, comm = perform_alias(g, d, comm)  # Run it through aliasing system
+            queued, comm = perform_alias(d, comm)  # Run it through aliasing system
             if queued:
                 nxt = get_from_q(d.input)
                 if nxt is not None:
@@ -129,12 +129,12 @@ def game_finish_descriptors(g: GameWorld) -> None:
     # Print prompts for other descriptors who had no other output
     for d in g.each_connection():
         if not d.has_prompt:
-            write_to_output(g, d, "@n")
+            write_to_output(d, "@n")
             d.has_prompt = True
     # Kick out folks in the CON_CLOSE or CON_DISCONNECT state
     for d in g.each_connection():
         if d.connected in (ConnectionState.CLOSE, ConnectionState.DISCONNECT):
-            close_socket(g, d)
+            close_socket(d)
 
 
 def _event_process(g: GameWorld) -> None:

@@ -60,7 +60,8 @@ class help_editor(olc_session):
     def release(self, g: GameWorld) -> None:
         g.HEDITS = False
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
+    def log_leaving(self, d: descriptor_data) -> None:
+        g = d.world
         mudlog(
             g,
             LogLevel.COMPLETE,
@@ -70,33 +71,35 @@ class help_editor(olc_session):
             nn(d.character).display_name(),
         )
 
-    def text_done(self, g: GameWorld, d: descriptor_data, action: StringAdd) -> None:
+    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
         if self.asking == _ENTRY:
-            self.menu(g, d)
+            self.menu(d)
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
         h = self.help
-        write_to_output(g, d, str_format(
+        write_to_output(d, str_format(
             "@n-- Help file editor\r\n@g1@n) Keywords    : @y{}\n@g2@n) Entry       :\r\n@y{}@g3@n) Min Level   : @y{:d}\r\n@gQ@n) Quit\r\nEnter choice : ",
             until_nul(h.keywords) or "<None>", until_nul(h.entry) or "<None>\r\n", h.min_level))  # fmt: skip
         self.asking = _MAIN_MENU
 
-    def start(self, g: GameWorld, d: descriptor_data, frm: help_index_element) -> None:
+    def start(self, d: descriptor_data, frm: help_index_element) -> None:
         """Editing begins from this copy of the entry"""
         self.help = frm
         self.changed = False
-        self.menu(g, d)
+        self.menu(d)
 
-    def ask_add(self, g: GameWorld, d: descriptor_data) -> None:
-        write_to_output(g, d, str_format("Do you wish to add the '{}' help file? ", self.keyword))
+    def ask_add(self, d: descriptor_data) -> None:
+        write_to_output(d, str_format("Do you wish to add the '{}' help file? ", self.keyword))
 
-    def ask_edit(self, g: GameWorld, d: descriptor_data) -> None:
+    def ask_edit(self, d: descriptor_data) -> None:
+        g = d.world
         write_to_output(
-            g, d, str_format("Do you wish to edit the '{}' help file? ", g.help_table[nn(self.index)].keywords)
+            d, str_format("Do you wish to edit the '{}' help file? ", g.help_table[nn(self.index)].keywords)
         )
 
-    def next_match(self, g: GameWorld, d: descriptor_data) -> None:
+    def next_match(self, d: descriptor_data) -> None:
         """The next entry the keyword abbreviates, if any, to offer instead; otherwise adding one"""
+        g = d.world
         # quirk: only the entry straight after is looked at: any other ends the search
         following = nn(self.index) + 1  # from the entry the builder chose not to edit
         if following < len(g.help_table) and not is_abbrev(
@@ -106,15 +109,16 @@ class help_editor(olc_session):
         self.index = following
         if following >= len(g.help_table):
             self.index = None  # a new entry
-            self.ask_add(g, d)
+            self.ask_add(d)
             self.asking = _CONFIRM_ADD
         else:
-            self.ask_edit(g, d)
+            self.ask_edit(d)
             self.asking = _CONFIRM_EDIT
 
-    def save(self, g: GameWorld, d: descriptor_data) -> None:
+    def save(self, d: descriptor_data) -> None:
         """Puts the entry into the help table and writes the table out"""
-        write_to_output(g, d, "Help saved to disk.\r\n")
+        g = d.world
+        write_to_output(d, "Help saved to disk.\r\n")
         send_to_imm(
             g,
             str_format(
@@ -130,7 +134,7 @@ class help_editor(olc_session):
         add_to_save_list(g, HEDIT_PERMISSION, SaveKind.HLP)
         save_help_to_disk(g)
 
-    def set_keywords(self, g: GameWorld, d: descriptor_data, line: str) -> bool:
+    def set_keywords(self, d: descriptor_data, line: str) -> bool:
         """Takes the keywords if they'll do, putting them at the top of the entry; otherwise says why and asks again"""
         text = line[: MAX_HELP_KEYWORDS - 1] if len(line) > MAX_HELP_KEYWORDS else line
         text = text.replace("\r", "")
@@ -143,27 +147,28 @@ class help_editor(olc_session):
         if not refusal:
             self.help.entry = self.help.keywords + "\r\n----------\r\n\r\n" + self.help.entry
             return True
-        clear_screen(g, d)
-        write_to_output(g, d, refusal)
-        write_to_output(g, d, "Keywords: ")
+        clear_screen(d)
+        write_to_output(d, refusal)
+        write_to_output(d, "Keywords: ")
         return False
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         answer = line[:1]
         a = self.asking
         h = self.help
         if a == _CONFIRM_SAVE:
             if answer in ("y", "Y"):
                 if not h.keywords or "undefined" in h.keywords or "<<X<<" in h.keywords:
-                    self.menu(g, d)
-                    write_to_output(g, d, "\n@RYou must fill in the keywords before you save.@n\r\n")
+                    self.menu(d)
+                    write_to_output(d, "\n@RYou must fill in the keywords before you save.@n\r\n")
                     return
-                self.save(g, d)
-                leave_olc(g, d)
+                self.save(d)
+                leave_olc(d)
             elif answer in ("n", "N"):
-                leave_olc(g, d)
+                leave_olc(d)
             else:
-                write_to_output(g, d, "Invalid choice!\r\nDo you wish to save your changes? : \r\n")
+                write_to_output(d, "Invalid choice!\r\nDo you wish to save your changes? : \r\n")
             return
         if a == _CONFIRM_EDIT:
             if answer in ("y", "Y"):
@@ -172,19 +177,18 @@ class help_editor(olc_session):
                     entry.keywords = "undefined"
                 if not entry.entry:
                     entry.entry = "undefined"
-                self.start(g, d, entry)
+                self.start(d, entry)
             elif answer in ("q", "Q"):
-                leave_olc(g, d)
+                leave_olc(d)
             elif answer in ("n", "N"):
-                self.next_match(g, d)
+                self.next_match(d)
             else:
-                write_to_output(g, d, "Invalid choice!\r\n")
-                self.ask_edit(g, d)
+                write_to_output(d, "Invalid choice!\r\n")
+                self.ask_edit(d)
             return
         if a == _CONFIRM_ADD:
             if answer in ("y", "Y"):
                 self.start(
-                    g,
                     d,
                     help_index_element(
                         keywords="<<X<< Put helpfile keywords here in caps",
@@ -192,66 +196,67 @@ class help_editor(olc_session):
                     ),
                 )
             elif answer in ("n", "N", "q", "Q"):
-                leave_olc(g, d)
+                leave_olc(d)
             else:
-                write_to_output(g, d, "Invalid choice!\r\n")
-                self.ask_add(g, d)
+                write_to_output(d, "Invalid choice!\r\n")
+                self.ask_add(d)
             return
         if a == _MAIN_MENU:
             if answer in ("q", "Q"):
                 if self.changed:
-                    write_to_output(g, d, "Do you wish to save your changes? : ")
+                    write_to_output(d, "Do you wish to save your changes? : ")
                     self.asking = _CONFIRM_SAVE
                 else:
-                    write_to_output(g, d, "No changes made.\r\n")
-                    leave_olc(g, d)
+                    write_to_output(d, "No changes made.\r\n")
+                    leave_olc(d)
             elif answer == "1":
                 self.asking = _KEYWORDS
-                clear_screen(g, d)
-                write_to_output(g, d, "Enter help file keywords: ")
+                clear_screen(d)
+                write_to_output(d, "Enter help file keywords: ")
             elif answer == "2":
                 self.asking = _ENTRY
-                clear_screen(g, d)
-                send_editor_help(g, d)
-                write_to_output(g, d, "Enter help entry: (/s saves /h for help)\r\n")
+                clear_screen(d)
+                send_editor_help(d)
+                write_to_output(d, "Enter help entry: (/s saves /h for help)\r\n")
                 if h.entry:
-                    write_to_output(g, d, h.entry)
+                    write_to_output(d, h.entry)
                 string_write(d, text_slot(h, "entry"), MAX_MESSAGE_LENGTH, 0)
                 self.changed = True
             elif answer == "3":
-                write_to_output(g, d, "Enter min level : ")
+                write_to_output(d, "Enter min level : ")
                 self.asking = _MIN_LEVEL
             else:
-                write_to_output(g, d, "Invalid choice!\r\n")
-                self.menu(g, d)
+                write_to_output(d, "Invalid choice!\r\n")
+                self.menu(d)
             return
         if a == _KEYWORDS:
-            if not self.set_keywords(g, d, line):
+            if not self.set_keywords(d, line):
                 return
         elif a == _MIN_LEVEL:
             number = parse_int(line)
             if 0 <= number <= AdminLevel.IMPLEMENTOR:
                 h.min_level = number
             else:
-                write_to_output(g, d, "That is not a valid choice!\r\nEnter min level:-\r\n] ")
+                write_to_output(d, "That is not a valid choice!\r\nEnter min level:-\r\n] ")
                 return
         # _ENTRY: the text editor has the line
         # If we get this far, something has been changed.
         self.changed = True
-        self.menu(g, d)
+        self.menu(d)
 
 
-def start_help_editor(g: GameWorld, d: descriptor_data, arg: str) -> None:
+def start_help_editor(d: descriptor_data, arg: str) -> None:
     """The end of do_oasis_hedit(): the entry found (or the question of a new one), as the editor opens."""
+    g = d.world
     ch = nn(d.character)
     editor = help_editor(g, arg)
-    open_session(g, d, editor, "do_oasis")
+    open_session(d, editor, "do_oasis")
     editor.index = search_help(g, arg, AdminLevel.IMPLEMENTOR)
     if editor.index is None:
-        editor.ask_add(g, d)
+        editor.ask_add(d)
         editor.asking = _CONFIRM_ADD
     else:
-        editor.ask_edit(g, d)
+        editor.ask_edit(d)
         editor.asking = _CONFIRM_EDIT
-    begin_editing(g, d, ConnectionState.HEDIT)
+    begin_editing(d, ConnectionState.HEDIT)
     mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing help files.", ch.display_name())

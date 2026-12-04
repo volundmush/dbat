@@ -112,8 +112,8 @@ class shop_editor(olc_session):
         self.new_type = ItemType.UNDEFINED  # the item type of the namelist being added
         self.changed = False
 
-    def log_leaving(self, g: GameWorld, d: descriptor_data) -> None:
-        log_stops_editing(g, d, nn(self.zone).number)
+    def log_leaving(self, d: descriptor_data) -> None:
+        log_stops_editing(d, nn(self.zone).number)
 
     def takes_numbers(self) -> bool:
         return self.asking >= _OPEN1
@@ -134,16 +134,16 @@ class shop_editor(olc_session):
         shop.message_sell = shop_default_msgs[ShopMessage.SELL.id]
         shop.with_who = shop.with_who.with_flag(TradeFlag.NOBROKEN, True)
 
-    def done(self, g: GameWorld, d: descriptor_data) -> None:
+    def done(self, d: descriptor_data) -> None:
         self.changed = True
-        self.menu(g, d)
+        self.menu(d)
 
-    def products_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
-        write_to_output(g, d, "##     VNUM     Product\r\n")
+    def products_menu(self, d: descriptor_data) -> None:
+        g = d.world
+        clear_screen(d)
+        write_to_output(d, "##     VNUM     Product\r\n")
         for i, p in enumerate(self.shop.producing):
             write_to_output(
-                g,
                 d,
                 str_format(
                     "{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n",
@@ -153,59 +153,52 @@ class shop_editor(olc_session):
                 ),
             )
         write_to_output(
-            g, d, "\r\n@gA@n) Add a new product.\r\n@gD@n) Delete a product.\r\n@gQ@n) Quit\r\nEnter choice : "
+            d, "\r\n@gA@n) Add a new product.\r\n@gD@n) Delete a product.\r\n@gQ@n) Quit\r\nEnter choice : "
         )
         self.asking = _PRODUCTS_MENU
 
-    def compact_rooms_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def compact_rooms_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
         for i, r in enumerate(self.shop.in_room):
-            write_to_output(g, d, str_format("{:>2d} - [@c{:>5d}@n]  | {}", i, r, "" if (i + 1) % 5 else "\r\n"))
+            write_to_output(d, str_format("{:>2d} - [@c{:>5d}@n]  | {}", i, r, "" if (i + 1) % 5 else "\r\n"))
         write_to_output(
-            g,
             d,
             "\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gL@n) Long display.\r\n@gQ@n) Quit\r\nEnter choice : ",
         )
         self.asking = _ROOMS_MENU
 
-    def rooms_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
-        write_to_output(g, d, "##     VNUM     Room\r\n\r\n")
+    def rooms_menu(self, d: descriptor_data) -> None:
+        g = d.world
+        clear_screen(d)
+        write_to_output(d, "##     VNUM     Room\r\n\r\n")
         for i, r in enumerate(self.shop.in_room):
             room = room_of(g, r)
             if room is not None:
-                write_to_output(g, d, str_format("{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n", i, r, room.name))
+                write_to_output(d, str_format("{:>2d} - [@c{:>5d}@n] - @y{}@n\r\n", i, r, room.name))
             else:
-                write_to_output(g, d, str_format("{:>2d} - [@R!Removed Room!@n]\r\n", i))
+                write_to_output(d, str_format("{:>2d} - [@R!Removed Room!@n]\r\n", i))
         write_to_output(
-            g,
             d,
             "\r\n@gA@n) Add a new room.\r\n@gD@n) Delete a room.\r\n@gC@n) Compact Display.\r\n@gQ@n) Quit\r\nEnter choice : ",
         )
         self.asking = _ROOMS_MENU
 
-    def namelist_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
-        write_to_output(g, d, "##              Type   Namelist\r\n\r\n")
+    def namelist_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
+        write_to_output(d, "##              Type   Namelist\r\n\r\n")
         for i, t in enumerate(self.shop.type):
-            write_to_output(
-                g, d, str_format("{:>2d} - @c{:>15}@n - @y{}@n\r\n", i, t.type.label, t.keywords or "<None>")
-            )
-        write_to_output(
-            g, d, "\r\n@gA@n) Add a new entry.\r\n@gD@n) Delete an entry.\r\n@gQ@n) Quit\r\nEnter choice : "
-        )
+            write_to_output(d, str_format("{:>2d} - @c{:>15}@n - @y{}@n\r\n", i, t.type.label, t.keywords or "<None>"))
+        write_to_output(d, "\r\n@gA@n) Add a new entry.\r\n@gD@n) Delete an entry.\r\n@gQ@n) Quit\r\nEnter choice : ")
         self.asking = _NAMELIST_MENU
 
-    def flags_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def flags_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
         for i in range(NUM_SHOP_FLAGS):
             write_to_output(
-                g,
                 d,
                 str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, ShopFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
             )
         write_to_output(
-            g,
             d,
             str_format(
                 "\r\nCurrent Shop Flags : @c{}@n\r\nEnter choice : ", (self.shop.bitvector.mask_label_list() or "None ")
@@ -213,16 +206,14 @@ class shop_editor(olc_session):
         )
         self.asking = _SHOP_FLAGS
 
-    def no_trade_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def no_trade_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
         for i in range(NUM_TRADERS):
             write_to_output(
-                g,
                 d,
                 str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
             )
         write_to_output(
-            g,
             d,
             str_format(
                 "\r\nCurrently won't trade with: @c{}@n\r\nEnter choice : ",
@@ -231,20 +222,21 @@ class shop_editor(olc_session):
         )
         self.asking = _NO_TRADE
 
-    def types_menu(self, g: GameWorld, d: descriptor_data) -> None:
-        clear_screen(g, d)
+    def types_menu(self, d: descriptor_data) -> None:
+        clear_screen(d)
         for i in ItemType:
             write_to_output(
-                g, d, str_format("@g{:>2d}@n) @c{:<20}@n  {}", i.id, i.label, "" if (i.id + 1) % 3 else "\r\n")
+                d, str_format("@g{:>2d}@n) @c{:<20}@n  {}", i.id, i.label, "" if (i.id + 1) % 3 else "\r\n")
             )
-        write_to_output(g, d, "@nEnter choice : ")
+        write_to_output(d, "@nEnter choice : ")
         self.asking = _TYPE_MENU
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
+        g = d.world
         shop = self.shop
-        clear_screen(g, d)
+        clear_screen(d)
         keeper = shop.keeper is not None
-        write_to_output(g, d, str_format(
+        write_to_output(d, str_format(
             "-- Shop Number : [@c{:d}@n]\r\n@g0@n) Keeper      : [@c{:d}@n] @y{}\r\n@g1@n) Open 1      : @c{:>4d}@n          @g2@n) Close 1     : @c{:>4d}\r\n@g3@n) Open 2      : @c{:>4d}@n          @g4@n) Close 2     : @c{:>4d}\r\n@g5@n) Sell rate   : @c{:>1.2f}@n          @g6@n) Buy rate    : @c{:>1.2f}\r\n@g7@n) Keeper no item : @y{}\r\n@g8@n) Player no item : @y{}\r\n@g9@n) Keeper no cash : @y{}\r\n@gA@n) Player no cash : @y{}\r\n@gB@n) Keeper no buy  : @y{}\r\n@gC@n) Buy success    : @y{}\r\n@gD@n) Sell success   : @y{}\r\n@gE@n) No Trade With  : @c{}\r\n@gF@n) Shop flags     : @c{}\r\n@gR@n) Rooms Menu\r\n@gP@n) Products Menu\r\n@gT@n) Accept Types Menu\r\n@gW@n) Copy Shop\r\n@gQ@n) Quit\r\nEnter Choice : ",
             self.number, nn(mob_proto_of(g, shop.keeper)).vnum.value if keeper else -1,
             nn(mob_proto_of(g, shop.keeper)).short_descr if keeper else "None", shop.open1, shop.close1, shop.open2, shop.close2,
@@ -252,42 +244,43 @@ class shop_editor(olc_session):
             shop.do_not_buy, shop.message_buy, shop.message_sell, (shop.with_who.label_list() or "None "), (shop.bitvector.mask_label_list() or "None ")))  # fmt: skip
         self.asking = _MAIN_MENU
 
-    def main_menu_choice(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
         key = line[:1].lower()
         f = next((f for f in _FIELDS if f.key == key), None)
         if key and f is not None:
             self.asking = f.asks
-            write_to_output(g, d, "\r\nEnter new text :\r\n] " if f.kind == "str" else "\r\nEnter new value : ")
+            write_to_output(d, "\r\nEnter new text :\r\n] " if f.kind == "str" else "\r\nEnter new value : ")
             return
         if key == "q":
             if self.changed:
-                write_to_output(g, d, "Do you wish to save your changes? : ")
+                write_to_output(d, "Do you wish to save your changes? : ")
                 self.asking = _CONFIRM_SAVE
             else:
-                leave_olc(g, d)
+                leave_olc(d)
         elif key == "0":
             self.asking = _KEEPER
-            write_to_output(g, d, "Enter vnum number of shop keeper : ")
+            write_to_output(d, "Enter vnum number of shop keeper : ")
         elif key == "e":
-            self.no_trade_menu(g, d)
+            self.no_trade_menu(d)
         elif key == "f":
-            self.flags_menu(g, d)
+            self.flags_menu(d)
         elif key == "r":
-            self.rooms_menu(g, d)
+            self.rooms_menu(d)
         elif key == "p":
-            self.products_menu(g, d)
+            self.products_menu(d)
         elif key == "t":
-            self.namelist_menu(g, d)
+            self.namelist_menu(d)
         elif key == "w":
-            write_to_output(g, d, "Copy what shop? ")
+            write_to_output(d, "Copy what shop? ")
             self.asking = _COPY
         else:
-            self.menu(g, d)
+            self.menu(d)
 
-    def save_answer(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def save_answer(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         save = yes_or_no(line)
         if save is None:
-            write_to_output(g, d, "Invalid choice!\r\nDo you wish to save your changes? : ")
+            write_to_output(d, "Invalid choice!\r\nDo you wish to save your changes? : ")
             return
         ch = nn(d.character)
         if save:
@@ -304,12 +297,12 @@ class shop_editor(olc_session):
             )
             if g.config_info.operation.auto_save_olc:
                 save_shops(g, find_zone_by_thing(g, self.number.value))
-                write_to_output(g, d, "Shop saved to disk.\r\n")
+                write_to_output(d, "Shop saved to disk.\r\n")
             else:
-                write_to_output(g, d, "Shop saved to memory.\r\n")
-        leave_olc(g, d)
+                write_to_output(d, "Shop saved to memory.\r\n")
+        leave_olc(d)
 
-    def set(self, g: GameWorld, d: descriptor_data, f: _field, line: str) -> None:
+    def set(self, d: descriptor_data, f: _field, line: str) -> None:
         """Stores the answer to one of the main menu's fields"""
         shop = self.shop
         if f.kind == "int":
@@ -318,62 +311,63 @@ class shop_editor(olc_session):
             _, value = scan_float(line, getattr(shop, f.where))
             setattr(shop, f.where, value)
         else:
-            setattr(shop, f.where, set_npc_message(g, d, getattr(shop, f.where), smash_tilde(line), f.allow_int))
+            setattr(shop, f.where, set_npc_message(d, getattr(shop, f.where), smash_tilde(line), f.allow_int))
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> None:
+    def parse(self, d: descriptor_data, line: str) -> None:
+        g = d.world
         if self.takes_numbers() and minus_without_digit(line):
-            write_to_output(g, d, "Field must be numerical, try again : ")
+            write_to_output(d, "Field must be numerical, try again : ")
             return
         n = parse_int(line)
         shop = self.shop
         a = self.asking
         key = line[:1].lower()
         if a == _CONFIRM_SAVE:
-            self.save_answer(g, d, line)
+            self.save_answer(d, line)
             return
         if a == _MAIN_MENU:
-            self.main_menu_choice(g, d, line)
+            self.main_menu_choice(d, line)
             return
         if a == _NAMELIST_MENU:
             if key == "a":
-                self.types_menu(g, d)
+                self.types_menu(d)
                 return
             if key == "d":
-                write_to_output(g, d, "\r\nDelete which entry? : ")
+                write_to_output(d, "\r\nDelete which entry? : ")
                 self.asking = _DELETE_TYPE
                 return
         elif a == _PRODUCTS_MENU:
             if key == "a":
-                write_to_output(g, d, "\r\nEnter new product vnum number : ")
+                write_to_output(d, "\r\nEnter new product vnum number : ")
                 self.asking = _NEW_PRODUCT
                 return
             if key == "d":
-                write_to_output(g, d, "\r\nDelete which product? : ")
+                write_to_output(d, "\r\nDelete which product? : ")
                 self.asking = _DELETE_PRODUCT
                 return
         elif a == _ROOMS_MENU:
             if key == "a":
-                write_to_output(g, d, "\r\nEnter new room vnum number : ")
+                write_to_output(d, "\r\nEnter new room vnum number : ")
                 self.asking = _NEW_ROOM
                 return
             if key == "c":
-                self.compact_rooms_menu(g, d)
+                self.compact_rooms_menu(d)
                 return
             if key == "l":
-                self.rooms_menu(g, d)
+                self.rooms_menu(d)
                 return
             if key == "d":
-                write_to_output(g, d, "\r\nDelete which room? : ")
+                write_to_output(d, "\r\nDelete which room? : ")
                 self.asking = _DELETE_ROOM
                 return
         elif a == _NAMELIST:
             shop.type.append(shop_buy_data(type=self.new_type, keywords=smash_tilde(line)))
-            self.namelist_menu(g, d)
+            self.namelist_menu(d)
             return
         elif a == _KEEPER:
             keeper = vnum_or_none(mob_vnum, n)  # -1 for none
             if keeper is not None and mob_proto_of(g, keeper) is None:
-                write_to_output(g, d, "That mobile does not exist, try again : ")
+                write_to_output(d, "That mobile does not exist, try again : ")
                 return
             shop.keeper = keeper
             if keeper is not None:  # the keeper's own special goes behind the shop's
@@ -382,60 +376,60 @@ class shop_editor(olc_session):
                 index.func = shop_keeper
         elif a == _TYPE_MENU:
             self.new_type = nn(ItemType.by_id(_limit(n, 0, len(ItemType) - 1)))
-            write_to_output(g, d, "Enter namelist (return for none) :-\r\n] ")
+            write_to_output(d, "Enter namelist (return for none) :-\r\n] ")
             self.asking = _NAMELIST
             return
         elif a == _DELETE_TYPE:
             _erase_at(shop.type, n)  # type: ignore[arg-type]
-            self.namelist_menu(g, d)
+            self.namelist_menu(d)
             return
         elif a == _NEW_PRODUCT:
             if n != -1 and obj_proto_of(g, obj_vnum(n)) is None:  # -1 adds nothing
-                write_to_output(g, d, "That object does not exist, try again : ")
+                write_to_output(d, "That object does not exist, try again : ")
                 return
             if n > 0:
                 shop.producing.append(obj_vnum(n))
-            self.products_menu(g, d)
+            self.products_menu(d)
             return
         elif a == _DELETE_PRODUCT:
             _erase_at(shop.producing, n)  # type: ignore[arg-type]
-            self.products_menu(g, d)
+            self.products_menu(d)
             return
         elif a == _NEW_ROOM:
             if n != -1 and room_of(g, room_vnum(n)) is None:  # -1 adds no room
-                write_to_output(g, d, "That room does not exist, try again : ")
+                write_to_output(d, "That room does not exist, try again : ")
                 return
             if n >= 0:
                 shop.in_room.append(room_vnum(n))
-            self.rooms_menu(g, d)
+            self.rooms_menu(d)
             return
         elif a == _DELETE_ROOM:
             _erase_at(shop.in_room, n)  # type: ignore[arg-type]
-            self.rooms_menu(g, d)
+            self.rooms_menu(d)
             return
         elif a == _SHOP_FLAGS:
             flag = _limit(n, 0, NUM_SHOP_FLAGS)
             if flag > 0:
                 shop.bitvector = shop.bitvector.toggled_bit(flag - 1)  # 1 to NUM_SHOP_FLAGS
-                self.flags_menu(g, d)
+                self.flags_menu(d)
                 return
         elif a == _NO_TRADE:
             trader = _limit(n, 0, NUM_TRADERS)
             if trader > 0:
                 shop.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 1
-                self.no_trade_menu(g, d)
+                self.no_trade_menu(d)
                 return
         elif a == _COPY:
             source = find_shop(g, shop_vnum(n))
             if source is not None:
                 copy_shop(shop, source)
             else:
-                write_to_output(g, d, "That shop does not exist.\r\n")
+                write_to_output(d, "That shop does not exist.\r\n")
         else:
             f = _field_asked(a)
             if f is not None:
-                self.set(g, d, f, line)
-        self.done(g, d)
+                self.set(d, f, line)
+        self.done(d)
 
     def help_context(self, d: descriptor_data) -> ContextHelp | None:
         f = _field_asked(self.asking)
@@ -444,8 +438,9 @@ class shop_editor(olc_session):
         return _CONTEXTS.get(self.asking)
 
 
-def start_shop_editor(g: GameWorld, d: descriptor_data, editor: shop_editor, number: int) -> None:
+def start_shop_editor(d: descriptor_data, editor: shop_editor, number: int) -> None:
     """The end of do_oasis_sedit(): the shop (or a new one) copied into the editor, and its menu."""
+    g = d.world
     ch = nn(d.character)
     editor.number = shop_vnum(number)
     existing = find_shop(g, editor.number)
@@ -453,7 +448,7 @@ def start_shop_editor(g: GameWorld, d: descriptor_data, editor: shop_editor, num
         copy_shop(editor.shop, existing)
     else:
         editor.edit_new()
-    editor.menu(g, d)
-    begin_editing(g, d, ConnectionState.SEDIT)
+    editor.menu(d)
+    begin_editing(d, ConnectionState.SEDIT)
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip

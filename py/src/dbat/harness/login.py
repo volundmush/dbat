@@ -119,7 +119,7 @@ class _journey_run:
         c = self.c
         if c.d is None or c.peer < 0:
             return ""
-        if desc_output(c.d) and game_send_output(self.g, c.d) < 0:
+        if desc_output(c.d) and game_send_output(c.d) < 0:
             return ""
         got = b""
         while True:
@@ -213,7 +213,7 @@ class _journey_run:
         from dbat.net.game_loop import game_read_input, game_send_output
         from dbat.net.output import write_to_output
 
-        g, c = self.g, self.c
+        c = self.c
         d = c.d
         assert d is not None
         if line.startswith("@raw "):
@@ -228,23 +228,23 @@ class _journey_run:
             # text for the client straight into its output, n pieces of length (each ending in a newline)
             n, length = int(parts[0]), int(parts[1])
             for _ in range(n):
-                write_to_output(g, d, "o" * (length - 2) + "\r\n")
+                write_to_output(d, "o" * (length - 2) + "\r\n")
             self.print(f"> {line}\n" + self.summary(self.received()))
         elif line.startswith("@text ") and (m := _number(line, 6)) is not None:
             # one text of n copies of a piece, straight into the client's output
             n, at = m
-            write_to_output(g, d, _unescape(line[at:]).decode("latin-1") * max(n, 0))
+            write_to_output(d, _unescape(line[at:]).decode("latin-1") * max(n, 0))
             got = self.received()
             self.print(f"> {line}\n" + (self.summary(got) if len(got) > 400 else got))
         elif line.startswith("@colours "):
             # one text of n colour codes, which grows past the pending buffer when they are turned into ANSI
-            write_to_output(g, d, "@R" * max(int(line[9:].split()[0]), 0))
+            write_to_output(d, "@R" * max(int(line[9:].split()[0]), 0))
             self.print(f"> {line}\n" + self.summary(self.received()))
         elif line.startswith("@stall "):
             # sends n times without the client reading: the socket fills
             n = int(line[7:].split()[0])
             while n > 0 and self.still_connected() and desc_output(d):
-                game_send_output(g, d)
+                game_send_output(d)
                 n -= 1
             left = len(desc_output(d)) if self.still_connected() else 0
             self.print(f"{line}\n{left} bytes still waiting\n")
@@ -253,9 +253,9 @@ class _journey_run:
             sock = _socket.socket(fileno=os.dup(c.peer))  # a duplicate: shutdown() acts on the socket itself
             sock.shutdown(_socket.SHUT_WR)
             sock.close()
-            is_open = game_read_input(g, d) >= 0
+            is_open = game_read_input(d) >= 0
             if not is_open:
-                close_socket(g, d)
+                close_socket(d)
             self.print(f"> {line}\n" + ("(still open)" if is_open else "(closed)") + "\n")
         elif line == "@drain":
             got = ""

@@ -309,7 +309,7 @@ def do_start(ch: Character) -> None:
     if ch.race == Race.SAIYAN and rand_number(g, 1, 100) >= 95:
         set_flag(ch, PlayerFlag.LSSJ, True)
         assert ch.desc is not None
-        write_to_output(g, ch.desc, "@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
+        write_to_output(ch.desc, "@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
     ch.restore_vitals(True)
 
     assert ch.player_specials is not None

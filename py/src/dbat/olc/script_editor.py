@@ -10,7 +10,7 @@ from __future__ import annotations
 from dbat.consts import ContextHelp, ScriptType
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
-from dbat.structs import GameWorld, descriptor_data, trig_vnum
+from dbat.structs import descriptor_data, trig_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
@@ -54,45 +54,46 @@ class script_editor:
         self.triggers: list[trig_vnum] = []  # the list being edited
         self.asking = _MAIN_MENU
 
-    def menu(self, g: GameWorld, d: descriptor_data) -> None:
+    def menu(self, d: descriptor_data) -> None:
         """Shows the list and its menu, and waits for a choice from it."""
+        g = d.world
         self.asking = _MAIN_MENU
-        clear_screen(g, d)
-        write_to_output(g, d, "     Script Editor\r\n\r\n     Trigger List:\r\n")
+        clear_screen(d)
+        write_to_output(d, "     Script Editor\r\n\r\n     Trigger List:\r\n")
         for i, vnum in enumerate(self.triggers, 1):
             proto = nn(g.trigger_prototypes.find(vnum))
-            write_to_output(g, d, str_format("     {:>2d}) [@c{:d}@n] @c{}@n", i, vnum, proto.name))
+            write_to_output(d, str_format("     {:>2d}) [@c{:d}@n] @c{}@n", i, vnum, proto.name))
             write_to_output(
-                g, d, "   @g** Mis-matched Trigger Type **@n\r\n" if proto.attach_type != self.attach_type else "\r\n"
+                d, "   @g** Mis-matched Trigger Type **@n\r\n" if proto.attach_type != self.attach_type else "\r\n"
             )
         if not self.triggers:
-            write_to_output(g, d, "     <none>\r\n")
+            write_to_output(d, "     <none>\r\n")
         write_to_output(
-            g,
             d,
             "\r\n @gN@n)  New trigger for this script\r\n @gD@n)  Delete a trigger in this script\r\n @gX@n)  Exit Script Editor\r\n\r\n     Enter choice :",
         )
 
-    def parse(self, g: GameWorld, d: descriptor_data, line: str) -> bool:
+    def parse(self, d: descriptor_data, line: str) -> bool:
         """A line typed at the submenu; False when the builder leaves it, for the owner's menu."""
+        g = d.world
         if self.asking == _MAIN_MENU:
             c = line[:1].lower()
             if c == "x":
                 return False
             if c == "n":
-                write_to_output(g, d, "\r\nPlease enter position, vnum   (ex: 1, 200):")
+                write_to_output(d, "\r\nPlease enter position, vnum   (ex: 1, 200):")
                 self.asking = _NEW_TRIGGER
             elif c == "d":
-                write_to_output(g, d, "     Which entry should be deleted?  0 to abort :")
+                write_to_output(d, "     Which entry should be deleted?  0 to abort :")
                 self.asking = _DELETE_TRIGGER
             else:
-                self.menu(g, d)
+                self.menu(d)
             return True
         if self.asking == _NEW_TRIGGER:
             pos, vnum = _position_and_vnum(line)
             if pos > 0 and vnum != trig_vnum(0):  # anything else aborts a new trigger entry
                 if g.trigger_prototypes.find(vnum) is None:
-                    write_to_output(g, d, "Invalid Trigger VNUM!\r\nPlease enter position, vnum   (ex: 1, 200):")
+                    write_to_output(d, "Invalid Trigger VNUM!\r\nPlease enter position, vnum   (ex: 1, 200):")
                     return True
                 # quirk: position 1 is the first, but any other n goes after the nth, or at the end
                 self.triggers.insert(0 if pos == 1 else min(pos, len(self.triggers)), vnum)
@@ -100,7 +101,7 @@ class script_editor:
             pos = parse_int(line)
             if 0 < pos <= len(self.triggers):
                 del self.triggers[pos - 1]
-        self.menu(g, d)
+        self.menu(d)
         return True
 
     def help_context(self) -> ContextHelp:

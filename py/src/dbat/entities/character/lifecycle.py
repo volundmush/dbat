@@ -115,7 +115,7 @@ class Lifecycle:
                     if d.character is not None and self.idnum == d.character.idnum:
                         d.connected = ConnectionState.CLOSE
                 self.desc.connected = ConnectionState.MENU
-                write_to_output(g, self.desc, g.config_info.operation.MENU)
+                write_to_output(self.desc, g.config_info.operation.MENU)
 
         # On with the character's assets...
         if self.follower_ids or self.master is not None:
