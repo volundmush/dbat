@@ -1311,7 +1311,7 @@ class RoomFlag(GameFlag):
   has_flag(ch, AffFlag.BLIND)
   set_flag(ch, AffFlag.BLIND)          # set_flag(ch, AffFlag.BLIND, False) clears it
   toggle_flag(obj, ExtraFlag.GLOW)     # and gives whether it's set now
-  has_flag(room_of(g, vnum), RoomFlag.DARK)
+  has_flag(g.room(vnum), RoomFlag.DARK)
   ```
 
   The entity's type and the flag's family pick the field from one table
@@ -1955,6 +1955,46 @@ changed: all 65,908 combat-driver cases stayed identical through C1-C10.
 - **Suppression** has no part in a fight any more: the reserve it would have
   used is never kept (`suppressed()` is always 0), so this changed nothing.
   The `suppression` field, and its save tags, stay.
+
+### 8.14 The world without `g` (`[DECIDED]`, 2026-12-04)
+
+The C++ passed the `GameWorld` (`g`) to about 2,000 functions, because its
+entities had no way back to it. Python's do (`Entity.world`, §8.8), so a
+function handed an entity or a connection takes the world from it (stages
+W0–W7). Nothing changed in play: every stage was byte-identical.
+
+- **The rule:** a function with a required entity or connection parameter
+  takes no `GameWorld`. If its body needs one, its first line is
+  `g = ch.world` (from the first such parameter), so the rest is as it was.
+  `tools/check-world-param.py` counts those that still do, against a
+  baseline; it is at 0.
+- **Connections** carry their world: `descriptor_data.world` is the first
+  field, with no default, so chargen, the nanny and every OLC editor (as
+  methods too) take none.
+- **`act()`** takes the world from `ch`, else `obj`, else `vict_obj` if it is
+  an entity; with none of them it does nothing.
+- **Callback families** changed together: a `Callable[[GameWorld, ...]]` type
+  lost its `GameWorld` with all its members (`SPECIAL`, the guild, shop,
+  focus, reward, wish and stat tables, the OLC menus, the nanny's states).
+- **GameWorld methods** for what needs only the world: lookups (`g.room(v)`,
+  `g.obj_proto(v)`, `g.mob_proto(v)`, `g.zone(v)`, `g.zone_holding(v)`,
+  `g.shop(v)`, `g.character_by_uid(u)`, `g.find_character(name)`,
+  `g.player_name(id)`, `g.board(v)`, `g.assembly(v)`), what is in a room
+  (`g.room_people(r)`, `g.room_contents(r)`, `g.players_in_room(v)`), making
+  things (`g.read_object(v)`, `g.read_mobile(v)`, `g.create_money(n)`),
+  broadcasts (`g.send_to_room(...)`, `g.send_to_all(...)`, `g.send_to_imm(...)`)
+  and the clock (`g.now()`). The old functions are gone; the scene files'
+  names for them are one-line wrappers in `harness/legacy_api.py`.
+- **An optional entity** gives the world after its None check, where the body
+  needs none without it (`obj_get_vnum`, `obj_to_room`, `char_to_room`, the
+  `mag_*` functions).
+- **Still taking `g`:** functions with nothing to take it from (by vnum, id or
+  name), the room-by-vnum field helpers (`room_sect(g, v)` and the like, left
+  for a plan on locations), whole-world updates and ticks, booting, loading
+  and saving, the scripts' internals, and functions that need the world when
+  their entity is None (`timed_dt`, `star_phase`, `_change_door`), or roll
+  dice before checking it (`roll_pursue`).
+- **Speed:** unchanged within the benchmark's noise.
 
 ## 9. Phases
 
@@ -3982,3 +4022,4 @@ Traps met while porting the commands (P5):
 | 2026-12-04 | Pythonic combat (§8.13), stages C0–C11: a `dbat/combat/` package; names for the numbers in `kinds.py`; `Hit(...).deal()` as ordered steps; one attack engine with a class per attack and its texts beside it; tables for death messages; views for balls in flight. Byte-identical through C10. |
 | 2026-12-04 | Of 71 combat quirks, 60 are fixed and 11 kept on purpose (§8.13). The fixes, each also in `CHANGELOG_GAMEPLAY.md`: (1–2) a charged ball whose target or user is gone fizzles, and one whose target dies as it lands doesn't stop the rest; (3) flee while absorbed uses the absorber's skill; (4) a mob's ethereal chains go on the mob; (5) a follower who readied nothing doesn't join a combine; (6) combine finds an attack by the start of its name without spaces (`partial_match`), so attacks of two words can be combined; (7) no "DGE:" line; (8) a combine block is told as a block; (9) water spikes is named "Water Spikes"; (10) a regrown limb is named; (11, 31, 37) a destroyed limb leaves itself, clears its own cybernetic flag, and isn't destroyed again; (12) the glacier wall's far side is told in its room; (13) the mob that stops sparring is named; (14) renzokou's mastery messages swapped back; (15) the android leader's gifts say what they give; (16) a weak hit by a mob or a NODEC player tells the victim; (17) biting an object tells the biter; (18) bonus experience says how much, for ki too; (19) 24 spellings fixed in combat texts; (20) ki armour no longer halves; (22) a shattered weapon is the attacker's to remove; (23) one burn for any attack; (24) exhaustion stops the kaioken of those using it; (25) genki dama friends give their own ki; (26) a mob's sensei special is rolled; (27) a combo with no known strike ends rather than hanging; (28) infuse stops when ki is short; (29) toughness at exactly 60 billion; (30) each charged ball its own count; (32) limbless mobs are hit where they have limbs; (33) combo and combine default to None; (34) suppression removed from fights (it never ran); (35) auction expiry in its own update; (36) a cut limb is 0; (38) deathball arm hits get the limb critical; (39) sunder damages gear where it hits; (40) beasts damage gear where the hit is told; (41) ki doesn't put a head back; (43) self-destruct learns 10–20 up to 100 and clears its flags before death; (44) throw counts wear once, level 0 gets no bonus; (46) star breaker's own skill; (47) a parried bite is a counterblow; (48) renzokou 0–5 short hits half; (49) shogekiha shatters a ball of equal charge; (50) tsuihidan and spirit ball hurt a spent victim once; (51) the spar level difference before the rolls; (52) a form costs its own stamina, down to 0; (55) backstab by the victim's dexterity; (56) spear +10% at 100, +4% at 50; (57) an off-hand gun pays and does gun damage; (58) dual wield mastery cuts each defence by its own tenth; (61) roll's own dodge tiers; (62) a combine leader not charged is stopped; (64) a strike's stamina cost is rolled once it can be made; (65) one regeneration try against a guided kienzan; (69) kakusanha not in peaceful rooms; (70) kyodaika toggles; (71) `Character.hold` is a `Hold` or None (it was never saved). |
 | 2026-12-04 | Kept: armour by the last material worn (21), only the first follower incensed (42), spiral's ki cost (45), two-handing harder to hit (53), disarm's no-chance half (54), an off hand's limb hits land on the chest (58), fury's favourites (59), mob counterblows by intelligence (60), the costs of missing a spent victim (63), genocide's vanish (66), a sadist's halved experience (67), heeldrop's and area attacks' order of checks (68). |
+| 2026-12-04 | The world without `g` (§8.14), stages W0–W7: a function handed an entity or a connection takes the world from it (`g = ch.world`); connections carry `world`; `act()` takes it from its actor, object or victim; world-only lookups, room contents, making things, broadcasts and the clock are `GameWorld` methods; `check-world-param` at 0. Byte-identical. |
