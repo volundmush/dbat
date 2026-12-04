@@ -157,7 +157,7 @@ def board_here(g: GameWorld) -> None:
     obj = _obj(g, 70)
     obj.name = "board"
     obj.type_flag = ItemType.BOARD
-    obj_to_room(g, obj, ARENA)
+    obj_to_room(obj, ARENA)
 
 
 # ---- informative ---------------------------------------------------------------------------------------------------
@@ -216,7 +216,7 @@ def here(g: GameWorld, m: made, room: room_vnum = ARENA) -> Object:
     from dbat.entities.relocate import obj_to_room
 
     obj = make(g, m)
-    obj_to_room(g, obj, room)
+    obj_to_room(obj, room)
     return obj
 
 
@@ -288,7 +288,7 @@ def dummy(g: GameWorld) -> Character | None:
 def zenni_here(g: GameWorld, amount: int) -> None:
     from dbat.entities.relocate import obj_to_room
 
-    obj_to_room(g, g.create_money(amount), ARENA)
+    obj_to_room(g.create_money(amount), ARENA)
 
 
 def armless(ch: Character) -> None:
@@ -684,7 +684,7 @@ def cook(att: Character, ingredients: list[obj_vnum], stove: bool = False, skill
     if stove:
         fire = _obj(g, 70)
         kit.renumber(fire, obj_vnum(19093))
-        obj_to_room(g, fire, ARENA)
+        obj_to_room(fire, ARENA)
     else:
         kit.thing_here(g, "campfire", ItemType.CAMPFIRE)
     for vnum in ingredients:
@@ -847,7 +847,7 @@ def ship_at(att: Character, vnum: obj_vnum, aboard: bool, in_space: bool = False
     hatch.value[VAL_KEY_KEYCODE] = 1
     if vnum.value > 19199:  # a ship's hatch is numbered as ships are
         kit.renumber(hatch, obj_vnum(vnum.value + 1))
-    obj_to_room(g, hatch, room_vnum(81))
+    obj_to_room(hatch, room_vnum(81))
     if in_space:
         room_set_flag(g, ARENA, RoomFlag.SPACE, True)
     if aboard:

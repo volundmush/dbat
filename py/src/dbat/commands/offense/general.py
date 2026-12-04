@@ -419,7 +419,7 @@ class CmdFlee(Command):
                     return
 
                 for wall in g.room_contents(ch.in_room):
-                    if obj_get_vnum(g, wall) == obj_vnum(79) and wall.cost == attempt.id:
+                    if obj_get_vnum(wall) == obj_vnum(79) and wall.cost == attempt.id:
                         ch.send("That direction has a glacial wall blocking it.\r\n")
                         return
 

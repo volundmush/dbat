@@ -182,7 +182,7 @@ def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
     rows = bag_rows(g, None, rvnum)
 
     def loaded(temp: Object, locate: int) -> None:
-        obj_to_room(g, temp, rvnum)
+        obj_to_room(temp, rvnum)
         rows.place(temp, locate)
 
     try:

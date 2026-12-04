@@ -172,7 +172,7 @@ def _check_registered(obj: Object, where: str) -> None:
         mud_log(
             "SYSERR: {}: object {:d} (id {:d}) isn't registered, so it can't be listed there.",
             where,
-            raw_or_none(obj_get_vnum(g, obj)),
+            raw_or_none(obj_get_vnum(obj)),
             obj.id,
         )
 
@@ -275,7 +275,7 @@ class ContainerInventory(Inventory):
                 "obj",
                 "obj",
                 "obj",
-                raw_or_none(obj_get_vnum(g, obj_to)),
+                raw_or_none(obj_get_vnum(obj_to)),
             )
             return
         _check_registered(obj, "obj_to_obj")
@@ -327,7 +327,7 @@ class RoomInventory(Inventory):
 
     def add(self, obj: Object | None) -> None:
         """obj_to_room()"""
-        object_to_room(self._world, obj, self._owner.number)
+        object_to_room(obj, self._owner.number)
 
     def remove(self, obj: Object) -> None:
         """obj_from_room()"""
@@ -358,7 +358,7 @@ def _vnum_above(v: obj_vnum | None, n: int) -> bool:
     return v is not None and v.value > n
 
 
-def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> None:
+def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     """obj_to_room(): an object put in a room, with what a room does to what arrives (a garden vaporizes it, water
     sinks it, the sky drops it, a hatch brings its vehicle)."""
     from dbat.db.etc.auction import auc_load
@@ -367,7 +367,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     from dbat.entities.room_utils import room_sect
     from dbat.net.messages import act, act_target
 
-    r = g.room(room)
+    r = obj.world.room(room) if obj is not None else None
     if obj is None or r is None:
         mud_log(
             "SYSERR: Illegal value(s) passed to obj_to_room. (Room #{:d}, obj {})",
@@ -375,6 +375,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
             "(nil)" if obj is None else "obj",
         )
         return
+    g = obj.world
     assert room is not None
     if (has_flag(r, RoomFlag.GARDEN1) or has_flag(r, RoomFlag.GARDEN2)) and obj.type_flag != ItemType.PLANT:
         g.send_to_room(
@@ -394,7 +395,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
     obj.in_room = room
     obj.carried_by = None
     obj.lload = g.now()
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     if obj.type_flag == ItemType.VEHICLE and ExtraFlag.UNBREAKABLE not in obj.extra_flags and _vnum_above(vnum, 19199):
         set_flag(obj, ExtraFlag.UNBREAKABLE, True)
     if (
@@ -403,19 +404,19 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
         and (_vnum_between(vnum, 18800, 18999) or _vnum_between(vnum, 19100, 19199))
     ):
         house = g.read_object(obj_vnum(obj.value[0]))
-        object_to_room(g, house, room_vnum(obj.value[6]))
+        object_to_room(house, room_vnum(obj.value[6]))
         obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
     if obj.type_flag == ItemType.HATCH and obj.value[0] > 1 and _vnum_above(vnum, 19199):
         vehicle = g.vehicle(obj_vnum(obj.value[VAL_HATCH_DEST]))
         if vehicle is None:
             if g.room(room_vnum(obj.value[3])) is not None:
                 vehicle = g.read_object(obj_vnum(obj.value[0]))
-                object_to_room(g, vehicle, room_vnum(obj.value[3]))
+                object_to_room(vehicle, room_vnum(obj.value[3]))
                 if obj.action_description:
                     if vehicle is None:
                         raise AssertionError("naming a vehicle with no prototype: the C++ dereferences null")
                     nick = nick2 = ""
-                    vv = obj_get_vnum(g, vehicle)
+                    vv = obj_get_vnum(vehicle)
                     if _vnum_between(vv, 46000, 46099):
                         nick = str_format("Saiyan Pod {}", obj.action_description)
                         nick2 = str_format(
@@ -433,13 +434,13 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
                     vehicle.description = nick3
                 obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
             else:
-                mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(g, obj)))
+                mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(obj)))
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) in (Sector.UNDERWATER, Sector.WATER):
         act("$p @Bsinks to deeper waters.@n", True, None, obj, None, act_target(act_to.room))
         numb = down.to_room
         r.inventory.remove(obj)
-        object_to_room(g, obj, numb)
+        object_to_room(obj, numb)
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
         act("$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
@@ -447,7 +448,7 @@ def object_to_room(g: GameWorld, obj: Object | None, room: room_vnum | None) -> 
         here = g.room(obj.in_room)
         assert here is not None
         here.inventory.remove(obj)
-        object_to_room(g, obj, numb)
+        object_to_room(obj, numb)
         if room_sect(g, obj.in_room) != Sector.FLYING:
             act("$p @Cfalls down and smacks the ground.@n", True, None, obj, None, act_target(act_to.room))
     _special_level(obj)
@@ -468,19 +469,20 @@ class Occupants(_CharacterList):
 
     def add(self, ch: Character) -> None:
         """char_to_room(): ch, who is in no room, placed in this one."""
-        character_to_room(self._world, ch, self._owner.number)
+        character_to_room(ch, self._owner.number)
 
 
-def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
+def character_to_room(ch: Character | None, room: room_vnum | None) -> None:
     """char_to_room()"""
     from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.room_utils import room_get_light, room_set_light
 
-    r = g.room(room)
+    r = ch.world.room(room) if ch is not None else None
     if ch is None or r is None:
         mud_log("SYSERR: Illegal value(s) passed to char_to_room. (Room: {:d} Ch: {}", raw_or_none(room), "ch")
         return
+    g = ch.world
     if g.characters.find(ch.id) is not ch:
         mud_log(
             "SYSERR: char_to_room: {} (id {:d}) isn't registered, so the room can't list them.",

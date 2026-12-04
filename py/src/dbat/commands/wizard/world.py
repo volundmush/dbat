@@ -127,7 +127,7 @@ def _transfer(ch: Character, victim: Character) -> None:
     g = ch.world
     act("$n disappears in a mushroom cloud.", False, victim, None, None, act_target(act_to.room))
     victim.leave()
-    char_to_room(g, victim, ch.in_room)
+    char_to_room(victim, ch.in_room)
     act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
     act("$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
     look_at_room(victim.in_room, victim, 0)
@@ -175,7 +175,7 @@ class CmdTranso(Command):
             return
 
         # Everyone gets a copy, made from its prototype
-        num = obj_get_vnum(g, obj) or obj_vnum(
+        num = obj_get_vnum(obj) or obj_vnum(
             -1
         )  # quirk: for something with none, everyone is told of it but gets nothing
         act("You send $p to everyone in the game.", True, ch, obj, None, act_target(act_to.actor))
@@ -203,7 +203,7 @@ class CmdRecall(Command):
         if g.room(room_vnum(2)) is None:
             return
         ch.leave()
-        char_to_room(g, ch, room_vnum(2))
+        char_to_room(ch, room_vnum(2))
         look_at_room(ch.in_room, ch, 0)
         ch.load_room = ch.in_room
 
@@ -214,7 +214,7 @@ class CmdAt(Command):
     min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         buf, rest = take_word(argument)
         command = skip_spaces(rest)
 
@@ -230,11 +230,11 @@ class CmdAt(Command):
 
         original_loc = ch.in_room
         ch.leave()
-        char_to_room(g, ch, location)
+        char_to_room(ch, location)
         ch.execute_command(command)
         if ch.in_room == location:  # unless the command took them elsewhere
             ch.leave()
-            char_to_room(g, ch, original_loc)
+            char_to_room(ch, original_loc)
 
 
 class CmdGoto(Command):
@@ -261,7 +261,7 @@ class CmdGoto(Command):
             act_target(act_to.room),
         )
         ch.leave()
-        char_to_room(g, ch, location)
+        char_to_room(ch, location)
         act(
             str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."),
             True,
@@ -351,7 +351,7 @@ class CmdTeleport(Command):
         ch.send(g.config_info.play.OK)
         act("$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
         victim.leave()
-        char_to_room(g, victim, target)
+        char_to_room(victim, target)
         act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
         act("$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
         look_at_room(victim.in_room, victim, 0)
@@ -496,7 +496,7 @@ class CmdLoad(Command):
                 return
             for _ in range(n):
                 mob = nn(g.read_mobile(mvnum))
-                char_to_room(g, mob, ch.in_room)
+                char_to_room(mob, ch.in_room)
                 act(
                     "$n makes a quaint, magical gesture with one hand.",
                     True,
@@ -525,7 +525,7 @@ class CmdLoad(Command):
             if g.config_info.play.load_into_inventory:
                 ch.inventory.add(obj)
             else:
-                obj_to_room(g, obj, ch.in_room)
+                obj_to_room(obj, ch.in_room)
             act("$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
             act("$n has created $p!", False, ch, obj, None, act_target(act_to.room))
             act("You create $p.", False, ch, obj, None, act_target(act_to.actor))

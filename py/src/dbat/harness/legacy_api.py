@@ -334,7 +334,7 @@ def obj_set_user(obj: Object, v: Character | None) -> None:
     obj.user = v
 
 
-def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:
+def obj_to_obj(obj: Object | None, obj_to: Object | None) -> None:
     """Puts an object in a container (container.inventory.add())."""
     if obj_to is None:
         mud_log(
@@ -348,7 +348,7 @@ def obj_to_obj(g: GameWorld, obj: Object | None, obj_to: Object | None) -> None:
     obj_to.inventory.add(obj)
 
 
-def obj_from_char(g: GameWorld, object_: Object | None) -> None:
+def obj_from_char(object_: Object | None) -> None:
     """Takes an object from its carrier (obj.leave())."""
     if object_ is None:
         mud_log("SYSERR: NULL object passed to obj_from_char.")
@@ -361,7 +361,7 @@ def equip_char(ch: Character, obj: Object, pos: WearSlot) -> None:
     ch.equipment.equip(obj, pos)
 
 
-def char_from_room(g: GameWorld, ch: Character | None) -> None:
+def char_from_room(ch: Character | None) -> None:
     """Moves a character out of their room (ch.leave())."""
     if ch is None:
         mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")

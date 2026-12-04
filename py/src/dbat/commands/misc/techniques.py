@@ -160,7 +160,7 @@ def _generate_multiform(ch: Character) -> None:
 
     ch.clones = ch.clones + 1
     clone.original = ch
-    char_to_room(g, clone, ch.in_room)
+    char_to_room(clone, ch.in_room)
     clone.follow(ch)
 
 
@@ -377,7 +377,7 @@ def _hydromancy_spike(ch: Character, skill: int, chance: int) -> None:
     else:
         ch.send("You are unable to hold it and so let it go at your feet.\r\n")
         act("@C$n@w drops an ice spike.@n", True, ch, None, None, act_target(act_to.room))
-        obj_to_room(g, obj, ch.in_room)
+        obj_to_room(obj, ch.in_room)
     ch.improve_skill(Skill.FIGHTING_ARTS, 1)
     ch.con_cooldown = 10
 
@@ -1140,12 +1140,13 @@ class CmdScry(Command):
             ch.send("Due to already having enough experience to level up you gain no expereince.\r\n")
 
 
-def ash_burn(g: GameWorld, ch: Character | None) -> None:
+def ash_burn(ch: Character | None) -> None:
     """The burning ash clouds in ch's room choke and blind them (the heartbeat's)."""
     if ch is None or ch.in_room is None:
         return
+    g = ch.world
     for obj in g.room_contents(ch.in_room):
-        if obj_get_vnum(g, obj) != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
+        if obj_get_vnum(obj) != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
             continue
         if ch.race is not Race.ANDROID and ch.race is not Race.DEMON and ch.race is not Race.ICER:
             ch.reveal_hiding(0)
@@ -1202,9 +1203,9 @@ class CmdAshcloud(Command):
 
         ash = None  # the last carried
         for obj in ch.inventory:
-            if obj_get_vnum(g, obj) == obj_vnum(1305):
+            if obj_get_vnum(obj) == obj_vnum(1305):
                 ash = obj
-        if any(obj_get_vnum(g, obj) == obj_vnum(1306) for obj in g.room_contents(ch.in_room)):
+        if any(obj_get_vnum(obj) == obj_vnum(1306) for obj in g.room_contents(ch.in_room)):
             ch.send("You can not pile more ash into the air without causing it to clump together and settle.\r\n")
             return
         if ash is None:
@@ -1268,11 +1269,11 @@ class CmdAshcloud(Command):
         if aftershock:
             g.send_to_room(ch.in_room, aftershock)
         cloud = nn(g.read_object(obj_vnum(1306)))
-        obj_to_room(g, cloud, ch.in_room)
+        obj_to_room(cloud, ch.in_room)
         ash.extract()
         cloud.timer = timer
         cloud.cost = thickness
-        ash_burn(g, ch)
+        ash_burn(ch)
 
 
 class CmdHealingglow(Command):
@@ -1552,11 +1553,7 @@ class CmdChannel(Command):
             return
 
         ruby = next(
-            (
-                obj
-                for obj in ch.inventory
-                if obj_get_vnum(g, obj) == obj_vnum(6600) and not has_flag(obj, ExtraFlag.HOT)
-            ),
+            (obj for obj in ch.inventory if obj_get_vnum(obj) == obj_vnum(6600) and not has_flag(obj, ExtraFlag.HOT)),
             None,
         )
         if ruby is None:
@@ -2090,7 +2087,7 @@ class CmdWarppool(Command):
         )
         ch.improve_skill(Skill.WARP_POOL, 1)
         ch.leave()
-        char_to_room(g, ch, room_vnum(room))
+        char_to_room(ch, room_vnum(room))
         act(
             "@CSuddenly a large whirlpool of flashing water begins to form nearby. After a few seconds @c$n@C pops out of the center of the pool! The water then return to normal a moment laterr...@n",
             True,
@@ -2172,7 +2169,7 @@ class CmdHyoga(Command):
 
         # A wall already there, facing this way, is melted instead
         wall = next(
-            (obj for obj in g.room_contents(newroom) if obj_get_vnum(g, obj) == obj_vnum(79) and obj.cost == dir2.id),
+            (obj for obj in g.room_contents(newroom) if obj_get_vnum(obj) == obj_vnum(79) and obj.cost == dir2.id),
             None,
         )
         if wall is not None:
@@ -2197,9 +2194,9 @@ class CmdHyoga(Command):
             return
 
         far_side = nn(g.read_object(obj_vnum(79)))
-        obj_to_room(g, far_side, newroom)
+        obj_to_room(far_side, newroom)
         near_side = nn(g.read_object(obj_vnum(79)))
-        obj_to_room(g, near_side, ch.in_room)
+        obj_to_room(near_side, ch.in_room)
 
         strength = int((((ch.aff_abils.intel * skill) * ch.aff_abils.wis) * 20) + (ch.maximum_ki() * 0.001))
         for times in (20, 15, 10, 5, 2):

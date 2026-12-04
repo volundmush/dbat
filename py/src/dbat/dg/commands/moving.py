@@ -27,7 +27,7 @@ def _move(ch: Character, to: room_vnum) -> None:
     """ch taken to the room to, which greets them."""
     g = ch.world
     ch.leave()
-    char_to_room(g, ch, to)
+    char_to_room(ch, to)
     there = g.room(ch.in_room)
     assert there is not None
     events.enter(there, ch, None)
@@ -101,7 +101,7 @@ def ogoto(r: ObjectRunner, argument: str) -> None:
         r.log("ogoto tried to leave nowhere")
     else:
         obj.leave()
-        obj_to_room(r.g, obj, target)
+        obj_to_room(obj, target)
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------
@@ -132,7 +132,7 @@ def do_mteleport(ch: Character, argument: str) -> None:
         for tch in g.room_people(ch.in_room):
             if is_valid_target(tch, Gods.allow):
                 tch.leave()
-                char_to_room(g, tch, target)
+                char_to_room(tch, target)
                 to = g.room(ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
                 assert to is not None
                 events.enter(to, ch, None)
@@ -148,7 +148,6 @@ def do_mteleport(ch: Character, argument: str) -> None:
 
 def do_mat(ch: Character, argument: str) -> None:
     """Lets the mobile do a command at another location. Very useful."""
-    g = ch.world
     from dbat.commands.wizard.world import find_target_room
 
     if not mob_cmd_allowed(ch, True):
@@ -163,12 +162,12 @@ def do_mat(ch: Character, argument: str) -> None:
         return
     original = ch.in_room
     ch.leave()
-    char_to_room(g, ch, location)
+    char_to_room(ch, location)
     ch.execute_command(rest)
     # See if 'ch' still exists before continuing! Handles 'at XXXX quit' case.
     if ch.in_room == location:
         ch.leave()
-        char_to_room(g, ch, original)
+        char_to_room(ch, original)
 
 
 def do_mgoto(ch: Character, argument: str) -> None:

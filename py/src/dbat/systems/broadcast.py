@@ -136,7 +136,7 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
                 write_to_output(i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch)))
             elif ch.read_sense_memory(tch):
                 write_to_output(i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
-        elif planet_check(g, ch, tch):
+        elif planet_check(ch, tch):
             blah = ch.sense_location()
             power = _stronger_or_weaker(ch, tch)
             align = _aura(ch)

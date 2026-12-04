@@ -250,11 +250,11 @@ def do_start(ch: Character) -> None:
         ch.set_skill_base(Skill.TAILWHIP, rand_number(g, 20, 30))
 
     if -51 < ch.alignment < 51:
-        set_title(g, ch, "the Warrior")
+        set_title(ch, "the Warrior")
     if ch.alignment >= 51:
-        set_title(g, ch, "the Hero")
+        set_title(ch, "the Hero")
     if ch.alignment <= -51:
-        set_title(g, ch, "The Villain")
+        set_title(ch, "The Villain")
     if ch.gold <= 0:
         ch.gold = dice(g, 3, 6) * 10
 

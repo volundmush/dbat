@@ -185,7 +185,7 @@ class Driver:
 
         def place(ch: Character, vnum: room_vnum) -> None:
             ch.leave()
-            char_to_room(g, ch, vnum)
+            char_to_room(ch, vnum)
 
         self.victim = th.th_player_as(g, "Victim", AdminLevel.MORTAL, Race.NAMEK, Sensei.PICCOLO)
         self.victim.level = 20  # past the newbie shield
@@ -203,7 +203,7 @@ class Driver:
             self.att.append(ch)
         th.th_take_output(self.victim)
         cast.chest = g.read_object(obj_vnum(300))  # to aim at
-        obj_to_room(g, cast.chest, ARENA)
+        obj_to_room(cast.chest, ARENA)
         cast.android = th.th_player_as(g, "Andy", AdminLevel.MORTAL, Race.ANDROID, Sensei.ANDSIX)
         cast.android.level = 20
         place(cast.android, room_vnum(300))
@@ -225,7 +225,7 @@ class Driver:
         if attack.beast:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
             beast = att = g.read_mobile(mob_vnum(310))  # type: ignore[assignment]
             assert att is not None
-            char_to_room(g, att, ARENA)
+            char_to_room(att, ARENA)
         chars = [victim] if beast is not None else [att, victim]
 
         circle_srandom(g, seed)
@@ -277,7 +277,7 @@ class Driver:
             mob = g.read_mobile(mob_vnum(310))
             assert mob is not None
             att = mob
-            char_to_room(g, att, ARENA)
+            char_to_room(att, ARENA)
             chars = [victim, cast.helper]  # and the player it stands in for stays out of it
         circle_srandom(g, seed)
         victim.set_skill_base(Skill.BLOCK, 0)

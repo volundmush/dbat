@@ -167,7 +167,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         if part.bExtract and ok and extract_yes:
             obj.extract()
         elif part.bInRoom:
-            obj_to_room(g, obj, pCharacter.in_room)
+            obj_to_room(obj, pCharacter.in_room)
         else:
             pCharacter.inventory.add(obj)
     return ok

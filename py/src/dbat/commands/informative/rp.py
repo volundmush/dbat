@@ -252,12 +252,11 @@ class CmdTable(Command):
 
 def _at_duel_table(ch: Character) -> bool:
     """Whether ch sits at one of the official duel tables."""
-    g = ch.world
     sits = ch.sits
     if sits is None:
         ch.send("You are not sitting at a duel table.\r\n")
         return False
-    if opt_lt(obj_get_vnum(g, sits), obj_vnum(604)) or opt_gt(obj_get_vnum(g, sits), obj_vnum(607)):
+    if opt_lt(obj_get_vnum(sits), obj_vnum(604)) or opt_gt(obj_get_vnum(sits), obj_vnum(607)):
         ch.send("You need to be sitting at an official table to play.\r\n")
         return False
     return True
@@ -313,7 +312,7 @@ class CmdShuffle(Command):
         # quirk: everything in the case goes to room 48, but only the cards come back
         for obj in box.inventory:
             obj.leave()
-            obj_to_room(g, obj, room_vnum(48))
+            obj_to_room(obj, room_vnum(48))
         # Back in the case: each card a quarter of the time, round and round, until only one is left, which goes last.
         while count > 0:
             for card in g.room_contents(room_vnum(48)):
@@ -415,7 +414,7 @@ class CmdPost(Command):
             act("@WYou post $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.actor))
             act("@C$n@W posts $p@W on a nearby structure.@n", True, ch, obj, None, act_target(act_to.room))
             obj.leave()
-            obj_to_room(g, obj, ch.in_room)
+            obj_to_room(obj, ch.in_room)
             obj.posttype = 1
             return
         obj2 = self.find_in_room(search_target(arg2), "You can't seem to find the thing you want to post it on.\r\n")
@@ -431,7 +430,7 @@ class CmdPost(Command):
         ch.send("@WYou post {}@W on {}@W.@n\r\n", obj.short_description, obj2.short_description)
         act(buf, True, ch, None, None, act_target(act_to.room))
         obj.leave()
-        obj_to_room(g, obj, ch.in_room)
+        obj_to_room(obj, ch.in_room)
         obj.posttype = 2
         obj.posted_to = obj2
         obj2.posted_to = obj
@@ -447,8 +446,8 @@ class CmdPlay(Command):
         if (
             ch.position != Position.SITTING
             or sits is None
-            or opt_lt(obj_get_vnum(g, sits), obj_vnum(604))
-            or opt_gt(obj_get_vnum(g, sits), obj_vnum(607))
+            or opt_lt(obj_get_vnum(sits), obj_vnum(604))
+            or opt_gt(obj_get_vnum(sits), obj_vnum(607))
         ):
             ch.send("You need to be sitting at an official table to play.\r\n")
             return
@@ -462,10 +461,10 @@ class CmdPlay(Command):
             return
 
         # the seat's own table, 4 vnums below it: the last one in the room
-        table_vnum = obj_vnum(raw_or_none(obj_get_vnum(g, sits)) - 4)
+        table_vnum = obj_vnum(raw_or_none(obj_get_vnum(sits)) - 4)
         table: Object | None = None
         for obj in g.room_contents(ch.in_room):
-            if obj_get_vnum(g, obj) == table_vnum:
+            if obj_get_vnum(obj) == table_vnum:
                 table = obj
         if table is None:
             ch.send("Your table is missing. Inform an immortal of this problem.\r\n")
@@ -483,7 +482,7 @@ def _nickname_ship(ch: Character, nick: str) -> None:
         (
             o
             for o in g.room_contents(ch.in_room)
-            if opt_ge(obj_get_vnum(g, o), obj_vnum(45000)) and opt_le(obj_get_vnum(g, o), obj_vnum(45999))
+            if opt_ge(obj_get_vnum(o), obj_vnum(45000)) and opt_le(obj_get_vnum(o), obj_vnum(45999))
         ),
         None,
     )
@@ -495,14 +494,14 @@ def _nickname_ship(ch: Character, nick: str) -> None:
         return
     ship.action_description = CAP(nick)
     # its interior, 1000 vnums on: gone, and the ship put back to show its new name
-    interior = obj_vnum(raw_or_none(obj_get_vnum(g, ship)) + 1000)  # quirk: 999 for a ship with no prototype
+    interior = obj_vnum(raw_or_none(obj_get_vnum(ship)) + 1000)  # quirk: 999 for a ship with no prototype
     for k in g.each_object():
-        if obj_get_vnum(g, k) != interior:
+        if obj_get_vnum(k) != interior:
             continue
         k.extract()
         was_in = ship.in_room
         ship.leave()
-        obj_to_room(g, ship, was_in)
+        obj_to_room(ship, was_in)
 
 
 class CmdNickname(Command):

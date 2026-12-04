@@ -81,7 +81,7 @@ class ChargedBall(KiAttack):
         g, ch = self.g, self.ch
         self.gather()
         ball = nn(g.read_object(self.ball))
-        obj_to_room(g, ball, self.vict.in_room)
+        obj_to_room(ball, self.vict.in_room)
         self.swell()
         ball.target = self.vict
         ball.kicharge = attack_damage(ch, self.kind, self.roll, self.uses)

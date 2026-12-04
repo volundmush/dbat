@@ -182,7 +182,7 @@ class Combat:
             if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
                 self.send("This room just has such a peaceful, easy feeling...\r\n")
                 return False
-            if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(g, obj) not in BREAKABLE_UNBREAKABLES:
+            if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(obj) not in BREAKABLE_UNBREAKABLES:
                 self.send("You can't hit that, it is protected by the immortals!\r\n")
                 return False
             if has_flag(self, AffFlag.FLYING):
@@ -347,7 +347,7 @@ class Combat:
         from dbat.entities.objects import obj_get_vnum
 
         for obj in g.room_contents(self.in_room):
-            if obj_get_vnum(g, obj) in (obj_vnum(80), obj_vnum(81)):
+            if obj_get_vnum(obj) in (obj_vnum(80), obj_vnum(81)):
                 if obj.target is self or obj.user is self:
                     act(
                         "$p @wloses its target and flies off into the distance.@n",
@@ -366,7 +366,7 @@ class Combat:
 
         ash = None
         for obj in g.room_contents(self.in_room):
-            if obj_get_vnum(g, obj) == obj_vnum(1306):
+            if obj_get_vnum(obj) == obj_vnum(1306):
                 ash = obj
 
         if ash is not None:

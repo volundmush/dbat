@@ -247,7 +247,7 @@ class CmdThrow(Command):
 
     def falls(self) -> None:
         self.obj.leave()
-        obj_to_room(self.g, self.obj, self.vict.in_room)
+        obj_to_room(self.obj, self.vict.in_room)
 
     def wear_down(self, wear: int) -> None:
         if not has_flag(self.obj, ExtraFlag.UNBREAKABLE):
@@ -288,7 +288,7 @@ class CmdThrow(Command):
             self.damage = add_share(self.damage, 0.4)
         if ch.preference == FightPreference.KI:
             self.damage = add_share(self.damage, -0.20)
-        if obj_get_vnum(g, obj) in LIGHTLY_THROWN:
+        if obj_get_vnum(obj) in LIGHTLY_THROWN:
             self.damage = int(self.damage * 0.35)
         Hit(ch, vict, self.damage).deal()
         self.falls()

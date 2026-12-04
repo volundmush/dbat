@@ -768,9 +768,8 @@ def _between(v: obj_vnum | None, low: int, high: int) -> bool:
 
 def _unstealable(obj: Object, worn: bool) -> str:
     """Why obj can't be stolen, if it can't; worn things are checked a little differently"""
-    g = obj.world
     cant, keys = "You can't steal that!\r\n", "No stealing keys!\r\n"
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     # quirk: only worn things are kept safe by these two ranges
     if opt_ge(vnum, obj_vnum(20000)) or (worn and (_between(vnum, 18800, 18999) or _between(vnum, 19100, 19199))):
         return cant

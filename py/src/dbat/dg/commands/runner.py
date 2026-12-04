@@ -171,7 +171,7 @@ class ObjectRunner(Runner["Object"]):
         from dbat.entities.objects import obj_get_vnum
 
         obj = self.owner
-        script_log(self.g, "Obj ({}, VNum {:d}):: {}", obj.short_description, raw_or_none(obj_get_vnum(self.g, obj)),
+        script_log(self.g, "Obj ({}, VNum {:d}):: {}", obj.short_description, raw_or_none(obj_get_vnum(obj)),
                    text)  # fmt: skip
 
     def room(self) -> room_vnum | None:
@@ -239,12 +239,12 @@ class ObjectRunner(Runner["Object"]):
         from dbat.entities.relocate import obj_to_room
         from dbat.vnum import obj_vnum
 
-        vnum = obj_get_vnum(self.g, self.owner)
+        vnum = obj_get_vnum(self.owner)
         copy = self.g.read_object(vnum if vnum is not None else obj_vnum(-1))  # none reads no object, as -1 did
         if copy is None:
             return
         copy.add_unique_id()
-        obj_to_room(self.g, copy, loc)
+        obj_to_room(copy, loc)
         copy.execute_command(command)
         if copy.in_room == loc:
             copy.extract()

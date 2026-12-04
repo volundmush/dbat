@@ -95,7 +95,7 @@ def run_shard(transcript: str, shard: int, shards: int, only: str | None) -> Tal
 
         def place(ch: Character, vnum: room_vnum) -> None:
             ch.leave()
-            char_to_room(g, ch, vnum)
+            char_to_room(ch, vnum)
 
         victim = th.th_player(g, "Victim", AdminLevel.MORTAL)
         place(victim, room_vnum(301))

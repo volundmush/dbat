@@ -277,7 +277,7 @@ class Fight:
         assert ch is not None
         if vnum is None and self.chance(0.15):
             self.renumber(ch, r.choice((25, 81, 83, 87, 17917)))
-        char_to_room(self.g, ch, ARENA)
+        char_to_room(ch, ARENA)
         ch.script = None
         ch.race = r.choice(Race.all())
         ch.sensei = r.choice(SENSEIS)
@@ -374,7 +374,7 @@ class Fight:
 
         obj = self.g.read_object(obj_vnum(vnum))
         assert obj is not None
-        obj_to_room(self.g, obj, ARENA)
+        obj_to_room(obj, ARENA)
         return obj
 
     def target_thing(self) -> Object:
@@ -430,7 +430,7 @@ class Fight:
         for ch in (*self.players, *self.mobs):
             if self.alive(ch) and ch.in_room == ARENA:
                 ch.leave()
-                char_to_room(self.g, ch, room_vnum(vnum))
+                char_to_room(ch, room_vnum(vnum))
 
     # ---- what happens ----
 
@@ -1494,7 +1494,7 @@ def kit_mob(f: Fight) -> Character:
 
     m = f.g.read_mobile(mob_vnum(310))
     assert m is not None
-    char_to_room(f.g, m, ARENA)
+    char_to_room(m, ARENA)
     m.script = None
     m.level = 60
     f.stature(m, 5000000)
@@ -1585,7 +1585,7 @@ class Driver:
             ch = th.th_player_as(g, name, AdminLevel.MORTAL, Race.HUMAN, Sensei.ROSHI)
             ch.level = 20
             ch.leave()
-            char_to_room(g, ch, ARENA)
+            char_to_room(ch, ARENA)
             th.th_take_output(ch)
             self.players.append(ch)
         for ch in self.players:
@@ -1602,7 +1602,7 @@ class Driver:
         self.players[3].leave()
         from dbat.entities.relocate import char_to_room
 
-        char_to_room(self.g, self.players[3], ARENA)
+        char_to_room(self.players[3], ARENA)
         f = Fight(self, rng, n)
         try:
             THEMES[theme][0](f)

@@ -1133,7 +1133,7 @@ class GameWorld:
     def vehicle(self, vnum: obj_vnum) -> Object | None:
         """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
         for _, i in self.objects.visit():
-            if i.type_flag == ItemType.VEHICLE and i.in_room is not None and obj_get_vnum(self, i) == vnum:
+            if i.type_flag == ItemType.VEHICLE and i.in_room is not None and obj_get_vnum(i) == vnum:
                 return i
         return None
 
@@ -1174,7 +1174,7 @@ class GameWorld:
     def find_character(self, name: str) -> Character | None:
         """The first character in the world by name, or by UID."""
         if (uid := Uid.parse(name)) is not None:
-            return targetable_character(self, self.character_by_uid(uid))
+            return targetable_character(self.character_by_uid(uid))
         return character_named(self, name, everyone(self))
 
     def find_object(self, name: str) -> Object | None:

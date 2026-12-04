@@ -98,7 +98,7 @@ def game_process_commands(g: GameWorld) -> None:
             if d.connected == ConnectionState.PLAYING and ch.was_in_room is not None:
                 if ch.in_room is not None:
                     ch.leave()
-                char_to_room(g, ch, ch.was_in_room)
+                char_to_room(ch, ch.was_in_room)
                 ch.was_in_room = None
                 act("$n has returned.", True, ch, None, None, act_target(act_to.room))
             ch.wait = 1

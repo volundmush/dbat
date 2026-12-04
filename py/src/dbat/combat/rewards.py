@@ -412,7 +412,7 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
     chance = _relaxed(ch, rand_number(g, 20, 100) if hard else rand_number(g, 1, 75))
     mult = _gravity(ch, ch)
     shoulders = ch.equipment[WearSlot.SHOULDERS]
-    if shoulders is not None and obj_get_vnum(g, shoulders) == WEIGHTED_SHOULDERS:
+    if shoulders is not None and obj_get_vnum(shoulders) == WEIGHTED_SHOULDERS:
         mult *= 4
     low, high = 0.4, 0.8
     if _working_out(ch):

@@ -156,7 +156,7 @@ def do_sradar(ch: Character, argument: str) -> None:
         if ch.admlevel >= AdminLevel.IMMORTAL and noship:
             printmap(ch.in_room, ch, 0, None)
         else:
-            printmap(nn(vehicle).in_room, ch, 0, obj_get_vnum(g, nn(vehicle)))
+            printmap(nn(vehicle).in_room, ch, 0, obj_get_vnum(nn(vehicle)))
         return
 
     if ch.ping > 0:
@@ -213,7 +213,7 @@ def _radar_report(ch: Character, dir_: Direction | SearchResult, fcount: int) ->
 def do_radar(ch: Character, argument: str) -> None:
     g = ch.world
     found2 = any(
-        obj_get_vnum(g, o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
+        obj_get_vnum(o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
         for o in ch.inventory
     )
     if not found2:
@@ -234,7 +234,7 @@ def do_radar(ch: Character, argument: str) -> None:
         for obj in g.room_contents(room):
             if has_flag(obj, ExtraFlag.FORGED):
                 continue
-            if obj_get_vnum(g, obj) in _DRAGONBALLS:
+            if obj_get_vnum(obj) in _DRAGONBALLS:
                 dir_ = find_first_step(g, ch.in_room, obj.in_room)
                 fcount += 1
                 _radar_report(ch, dir_, fcount)
@@ -245,7 +245,7 @@ def do_radar(ch: Character, argument: str) -> None:
             for obj in tch.inventory:
                 if has_flag(obj, ExtraFlag.FORGED):
                     continue
-                if obj_get_vnum(g, obj) in _DRAGONBALLS:
+                if obj_get_vnum(obj) in _DRAGONBALLS:
                     dir_ = find_first_step(g, ch.in_room, tch.in_room)
                     fcount += 1
                     _radar_report(ch, dir_, fcount)
@@ -394,7 +394,7 @@ def do_track(ch: Character, argument: str) -> None:
                 continue
             if float(other.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
                 continue
-            if planet_check(g, ch, other):
+            if planet_check(ch, other):
                 if readIntro(ch, other) == 1:
                     ch.send("@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, ch.introduced_name(other))
                 else:

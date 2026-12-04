@@ -107,10 +107,10 @@ def delete_room(g: GameWorld, vnum: room_vnum) -> bool:
     # Dump the contents of this room into the Void. We could also just extract the people, mobs, and objects here.
     for obj in list(g.room_contents(vnum)):
         obj.leave()
-        obj_to_room(g, obj, room_vnum(0))
+        obj_to_room(obj, room_vnum(0))
     for ppl in list(g.room_people(vnum)):
         ppl.leave()
-        char_to_room(g, ppl, room_vnum(0))
+        char_to_room(ppl, room_vnum(0))
 
     free_room_strings(room)
     room.scripts.extract()

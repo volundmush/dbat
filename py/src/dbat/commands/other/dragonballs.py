@@ -75,7 +75,7 @@ def _load_shadow_dragon(g: GameWorld, field: str, vnum: mob_vnum) -> None:
         mud_log("SYSERR: Can't put shadow dragon (mob {:d}) back in room {:d}: one of them doesn't exist.", vnum, room)
         setattr(g, field, None)
         return
-    char_to_room(g, g.read_mobile(vnum), room)
+    char_to_room(g.read_mobile(vnum), room)
 
 
 def load_shadow_dragons(g: GameWorld) -> None:
@@ -129,7 +129,7 @@ def wishSYS(g: GameWorld) -> None:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
                 dragon.leave()
-                char_to_room(g, dragon, g.DRAGONR)
+                char_to_room(dragon, g.DRAGONR)
         elif count == 0:
             dragon = g.characters.find(g.EDRAGON_uid)
             if dragon is not None:
@@ -160,7 +160,7 @@ def wishSYS(g: GameWorld) -> None:
         num = room_vnum(rand_number(g, 200, 20000))
         save_mud_time(g, g.time_info)
     for field_, vnum in _DRAGONS:
-        char_to_room(g, g.read_mobile(vnum), getattr(g, field_))
+        char_to_room(g.read_mobile(vnum), getattr(g, field_))
     dragon = g.characters.find(g.EDRAGON_uid)
     if dragon is not None:
         dragon.extract()
@@ -175,8 +175,7 @@ _LAST_DRAGON_BALL = obj_vnum(26)
 
 def _dragon_ball_index(obj: Object) -> int | None:
     """Which dragon ball obj is, 0 for the one-star to 6 for the seven-star, if it is one."""
-    g = obj.world
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     if vnum is None or vnum < _FIRST_DRAGON_BALL or vnum > _LAST_DRAGON_BALL:
         return None
     return vnum.value - _FIRST_DRAGON_BALL.value
@@ -245,7 +244,7 @@ class CmdSummon(Command):
             g.send_to_imm("Shenron doesn't exist!")
             return
         mob = nn(g.read_mobile(mob_vnum(21)))
-        char_to_room(g, mob, room_vnum(0))
+        char_to_room(mob, room_vnum(0))
         g.EDRAGON_uid = mob.id
 
 
@@ -384,7 +383,7 @@ def _return_to_life(wch: Character, zero_is_300: bool) -> None:
     if g.room(wch.droom) is None:
         return
     wch.leave()
-    char_to_room(g, wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
+    char_to_room(wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
     look_at_room(wch.in_room, wch, 0)
     wch.send(
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n"

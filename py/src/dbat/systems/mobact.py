@@ -141,7 +141,7 @@ def mobile_activity(g: GameWorld) -> None:
                 continue
             if has_flag(ch, MobFlag.NOKILL):
                 continue
-            if obj_get_vnum(g, hugeatk) in (obj_vnum(82), obj_vnum(83)):
+            if obj_get_vnum(hugeatk) in (obj_vnum(82), obj_vnum(83)):
                 user = hugeatk.user
                 if user is not None:
                     act("@W$n@R leaps at @C$N@R desperately!@n", True, ch, None, user, act_target(act_to.room))

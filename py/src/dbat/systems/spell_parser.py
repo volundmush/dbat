@@ -98,21 +98,21 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
     if MagRoutine.DAMAGE in sinfo.routines and m.mag_damage(level, caster, cvict, sinfo) == -1:
         return -1  # Successful and target died, don't cast again.
     if MagRoutine.AFFECTS in sinfo.routines:
-        m.mag_affects(g, level, caster, cvict, sinfo)
+        m.mag_affects(level, caster, cvict, sinfo)
     if MagRoutine.UNAFFECTS in sinfo.routines:
-        m.mag_unaffects(g, level, caster, cvict, sinfo)
+        m.mag_unaffects(level, caster, cvict, sinfo)
     if MagRoutine.POINTS in sinfo.routines:
-        m.mag_points(g, level, caster, cvict, sinfo)
+        m.mag_points(level, caster, cvict, sinfo)
     if MagRoutine.ALTER_OBJS in sinfo.routines:
-        m.mag_alter_objs(g, level, caster, ovict, sinfo)
+        m.mag_alter_objs(level, caster, ovict, sinfo)
     if MagRoutine.GROUPS in sinfo.routines:
-        m.mag_groups(g, level, caster, sinfo)
+        m.mag_groups(level, caster, sinfo)
     if MagRoutine.MASSES in sinfo.routines:
-        m.mag_masses(g, level, caster, sinfo)
+        m.mag_masses(level, caster, sinfo)
     if MagRoutine.AREAS in sinfo.routines:
-        m.mag_areas(g, level, caster, sinfo)
+        m.mag_areas(level, caster, sinfo)
     if MagRoutine.CREATIONS in sinfo.routines:
-        m.mag_creations(g, level, caster, sinfo)
+        m.mag_creations(level, caster, sinfo)
     if MagRoutine.MANUAL in sinfo.routines:
         from dbat.systems import spells as sp
 
@@ -126,7 +126,7 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
         if manual_spell is not None:
             manual_spell(level, caster, cvict, ovict, arg)
     if MagRoutine.AFFECTSV in sinfo.routines:
-        m.mag_affectsv(g, level, caster, cvict, sinfo)
+        m.mag_affectsv(level, caster, cvict, sinfo)
     return 1
 
 

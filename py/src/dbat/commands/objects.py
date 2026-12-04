@@ -142,7 +142,7 @@ __all__ = [
 ]
 
 
-def name_from_drinkcon(g: GameWorld, obj: Object | None) -> None:
+def name_from_drinkcon(obj: Object | None) -> None:
     if obj is None or obj.type_flag not in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
         return
     held = obj.liquid()
@@ -171,7 +171,7 @@ def name_from_drinkcon(g: GameWorld, obj: Object | None) -> None:
     obj.name = kept
 
 
-def name_to_drinkcon(g: GameWorld, obj: Object | None, liquid: Liquid | None) -> None:
+def name_to_drinkcon(obj: Object | None, liquid: Liquid | None) -> None:
     if obj is None or obj.type_flag not in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
         return
     if liquid is None:
@@ -293,8 +293,7 @@ def _in_garden(g: GameWorld, room: room_vnum | None) -> bool:
 
 
 def _is_dragon_ball(obj: Object) -> bool:
-    g = obj.world
-    return opt_ge(obj_get_vnum(g, obj), obj_vnum(20)) and opt_le(obj_get_vnum(g, obj), obj_vnum(26))
+    return opt_ge(obj_get_vnum(obj), obj_vnum(20)) and opt_le(obj_get_vnum(obj), obj_vnum(26))
 
 
 def _tell_both(ch: Character, obj: Object | None, to_char: str, to_room: str) -> None:
@@ -324,16 +323,16 @@ class CmdRefuel(Command):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         controls = find_control(ch)
         if controls is None:
             ch.send("@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
             return
-        fuel = _last_carried(ch, lambda obj: obj_get_vnum(g, obj) == _FUEL_CANISTER)
+        fuel = _last_carried(ch, lambda obj: obj_get_vnum(obj) == _FUEL_CANISTER)
         if fuel is None:
             ch.send("You do not have any fuel canisters on you.\r\n")
             return
-        max_ = _fuel_capacity(obj_get_vnum(g, controls))
+        max_ = _fuel_capacity(obj_get_vnum(controls))
         if controls.value[(2)] == max_:
             ch.send("The ship is full on fuel!\r\n")
             return
@@ -374,8 +373,7 @@ _HARVESTS = (
 
 
 def _find_harvest(plant: Object) -> _harvest | None:
-    g = plant.world
-    return next((h for h in _HARVESTS if h.plant == obj_get_vnum(g, plant)), None)
+    return next((h for h in _HARVESTS if h.plant == obj_get_vnum(plant)), None)
 
 
 def _can_harvest(plant: Object) -> bool:
@@ -420,7 +418,7 @@ def _harvest_plant(ch: Character, plant: Object) -> None:
     if h is None:
         g.send_to_imm(
             str_format(
-                "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", raw_or_none(obj_get_vnum(g, plant))
+                "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", raw_or_none(obj_get_vnum(plant))
             ),
         )
         return
@@ -462,11 +460,10 @@ _SOIL = obj_vnum(255)
 
 def _carried(ch: Character, vnum: obj_vnum, working: bool) -> Object | None:
     """The last carried of `vnum` that isn't forged, nor broken if it has to work."""
-    g = ch.world
     return _last_carried(
         ch,
         lambda obj: (
-            obj_get_vnum(g, obj) == vnum
+            obj_get_vnum(obj) == vnum
             and not (working and has_flag(obj, ExtraFlag.BROKEN))
             and not has_flag(obj, ExtraFlag.FORGED)
         ),
@@ -677,7 +674,7 @@ def _plant(t: _tending) -> None:
         "@g$n@G digs a proper sized hole in a planter and plants @g$p@G in it.@n",
     )
     t.plant.leave()
-    obj_to_room(t.g, t.plant, t.ch.in_room)
+    obj_to_room(t.plant, t.ch.in_room)
     t.tire()
     t.plant.value[VAL_MAXMATURE] = 6
     t.plant.value[VAL_SOILQ] = soil.value[(0)]
@@ -774,17 +771,15 @@ class CmdGarden(Command):
 
 def _house_key(house: Object) -> obj_vnum:
     """The key to a house: the house before it, but for the first."""
-    g = house.world
-    vnum = obj_get_vnum(g, house)
+    vnum = obj_get_vnum(house)
     return obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(raw_or_none(vnum) - 1)
 
 
 def _has_housekey(ch: Character, house: Object) -> bool:
     # quirk: a copied house is no one's
-    g = ch.world
     if has_flag(house, ExtraFlag.DUPLICATE):
         return False
-    return any(obj_get_vnum(g, key) == _house_key(house) for key in ch.inventory)
+    return any(obj_get_vnum(key) == _house_key(house) for key in ch.inventory)
 
 
 # What houses sell for, by their vnums; each has four rooms, from its key's vnum
@@ -804,13 +799,13 @@ def _pack_furniture(ch: Character, obj: Object) -> None:
         "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
         "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
     )
-    if obj_get_vnum(g, obj) == obj_vnum(11):
+    if obj_get_vnum(obj) == obj_vnum(11):
         obj.extract()
-        obj_to_room(g, g.read_object(obj_vnum(19085)), here)
+        obj_to_room(g.read_object(obj_vnum(19085)), here)
         return
-    packed = g.read_object(obj_vnum(raw_or_none(obj_get_vnum(g, obj)) - 10))
+    packed = g.read_object(obj_vnum(raw_or_none(obj_get_vnum(obj)) - 10))
     obj.extract()
-    obj_to_room(g, packed, here)
+    obj_to_room(packed, here)
 
 
 def _sell_house(ch: Character, house: Object) -> None:
@@ -821,7 +816,7 @@ def _sell_house(ch: Character, house: Object) -> None:
         "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
         "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
     )
-    vnum = obj_get_vnum(g, house)
+    vnum = obj_get_vnum(house)
     key = _house_key(house)
     kind = next((k for k in _HOUSES if opt_ge(vnum, k[0]) and opt_le(vnum, k[1])), None)
     money = 0
@@ -833,9 +828,9 @@ def _sell_house(ch: Character, house: Object) -> None:
             while contents := g.room_contents_slot(room):
                 nn(g.first_obj(contents)).extract()
     for held in ch.inventory:
-        if obj_get_vnum(g, held) == key:
+        if obj_get_vnum(held) == key:
             held.extract()
-    obj_to_room(g, g.create_money(money), ch.in_room)
+    obj_to_room(g.create_money(money), ch.in_room)
     house.extract()
 
 
@@ -845,7 +840,7 @@ class CmdPack(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
@@ -855,7 +850,7 @@ class CmdPack(Command):
         obj = self.find_in_room(search_target(arg), "That house item doesn't seem to be around.\r\n")
         if self.reject(obj):
             return
-        vnum = obj_get_vnum(g, obj)
+        vnum = obj_get_vnum(obj)
 
         if (opt_ge(vnum, obj_vnum(19090)) and opt_le(vnum, obj_vnum(19099))) or vnum == obj_vnum(11):
             _pack_furniture(ch, obj)
@@ -897,13 +892,12 @@ _HOUSE_SITES: tuple[tuple[obj_vnum, int, int], ...] = (
 
 
 def _is_house_capsule(obj: Object) -> bool:
-    g = obj.world
-    return any(obj_get_vnum(g, obj) == capsule for capsule, _, _ in _HOUSE_SITES)
+    return any(obj_get_vnum(obj) == capsule for capsule, _, _ in _HOUSE_SITES)
 
 
 def _deploy_furniture(ch: Character, capsule: Object) -> None:
     g = ch.world
-    unpacked = next((furniture for cap, furniture in _FURNITURE if cap == obj_get_vnum(g, capsule)), None)
+    unpacked = next((furniture for cap, furniture in _FURNITURE if cap == obj_get_vnum(capsule)), None)
     if unpacked is None:
         g.send_to_imm(str_format("ERROR: Furniture failed to deploy at {:d}.", raw_or_none(ch.in_room)))
         return
@@ -914,22 +908,22 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
         "@CYou click the capsule's button and toss it to the floor. A puff of smoke erupts immediately and quickly dissipates to reveal, $p@C.@n",
         "@c$n@C clicks a capsule's button and tosses it to the floor. A puff of smoke erupts immediately and quickly dissipates to reveal, $p@C.@n",
     )
-    obj_to_room(g, furniture, ch.in_room)
+    obj_to_room(furniture, ch.in_room)
     capsule.extract()
 
 
 def _deploy_house(ch: Character, capsule: Object) -> None:
     g = ch.world
-    _, first, apart = next(site for site in _HOUSE_SITES if obj_get_vnum(g, capsule) == site[0])
+    _, first, apart = next(site for site in _HOUSE_SITES if obj_get_vnum(capsule) == site[0])
     for raw in range(first, first + 99, apart):
         room = room_vnum(raw)
-        if any(obj_get_vnum(g, obj) == _HOUSE_DOOR for obj in g.room_contents(room)):
+        if any(obj_get_vnum(obj) == _HOUSE_DOOR for obj in g.room_contents(room)):
             continue
         door = nn(g.read_object(_HOUSE_DOOR))
         door.value[(6)] = raw_or_none(ch.in_room)
         door.value[(0)] = raw + 1 if room != room_vnum(18800) else 18802
         door.value[(2)] = raw
-        obj_to_room(g, door, room)
+        obj_to_room(door, room)
         ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key; quirk: the object numbered as its first room
         act_triple(
             act_msgs(
@@ -942,7 +936,7 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
             None,
             None,
         )
-        obj_to_room(g, g.read_object(_HOUSE_FURNISHING), room_vnum(raw + 1))
+        obj_to_room(g.read_object(_HOUSE_FURNISHING), room_vnum(raw + 1))
         capsule.extract()
         return
     ch.send(
@@ -979,7 +973,7 @@ class CmdDeploy(Command):
         )
         if self.reject(found):
             return
-        if opt_lt(obj_get_vnum(g, found), obj_vnum(19080)) or opt_gt(obj_get_vnum(g, found), obj_vnum(19099)):
+        if opt_lt(obj_get_vnum(found), obj_vnum(19080)) or opt_gt(obj_get_vnum(found), obj_vnum(19099)):
             ch.send("That is not a furniture capsule!\r\n")
             return
         if not has_flag(g.room(here), RoomFlag.HOUSE) or has_flag(g.room(here), RoomFlag.SHIP) or _in_garden(g, here):
@@ -1559,7 +1553,7 @@ class CmdBuild(Command):
         tool: Object | None = None
 
         for kit in ch.inventory:
-            if obj_get_vnum(g, kit) != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
+            if obj_get_vnum(kit) != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
                 continue
             tool = kit
             _tell_both(
@@ -1647,12 +1641,12 @@ class CmdBuild(Command):
             m.cant()
             return
         made.add_unique_id()
-        if obj_get_vnum(g, made) != _CAMPFIRE:
+        if obj_get_vnum(made) != _CAMPFIRE:
             ch.inventory.add(made)
             if ch.race is Race.TRUFFLE:
                 _truffle_touch(ch, made)
         else:
-            obj_to_room(g, made, ch.in_room)
+            obj_to_room(made, ch.in_room)
             made.timer = int(ch.skill(Skill.SURVIVAL) * 0.12)
         act(str_format("You {} $p.", m.verb), False, ch, made, None, act_target(act_to.actor))
         act(str_format("$n {}s $p.", m.verb), False, ch, made, None, act_target(act_to.room))
@@ -1666,13 +1660,11 @@ class CmdBuild(Command):
 
 
 def _is_duel_table(obj: Object) -> bool:
-    g = obj.world
-    return opt_ge(obj_get_vnum(g, obj), obj_vnum(600)) and opt_le(obj_get_vnum(g, obj), obj_vnum(603))
+    return opt_ge(obj_get_vnum(obj), obj_vnum(600)) and opt_le(obj_get_vnum(obj), obj_vnum(603))
 
 
 def _is_card_case(obj: Object) -> bool:
-    g = obj.world
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     return vnum in (obj_vnum(697), obj_vnum(698), obj_vnum(682), obj_vnum(683), obj_vnum(684)) or has_flag(
         obj, ExtraFlag.CARDCASE
     )
@@ -1731,7 +1723,6 @@ def _can_put(ch: Character, obj: Object, cont: Object) -> bool:
 
 
 def _perform_put(ch: Character, obj: Object, cont: Object) -> None:
-    g = ch.world
     if not events.drop(obj, ch, to_floor=False) or not _can_put(ch, obj, cont):
         return
 
@@ -1758,7 +1749,7 @@ def _perform_put(ch: Character, obj: Object, cont: Object) -> None:
     # What's put in a portal or a vehicle goes where it leads
     if cont.type_flag in (ItemType.PORTAL, ItemType.VEHICLE):
         obj.leave()
-        obj_to_room(g, obj, room_vnum(cont.value[VAL_CONTAINER_CAPACITY]))
+        obj_to_room(obj, room_vnum(cont.value[VAL_CONTAINER_CAPACITY]))
         if cont.type_flag == ItemType.PORTAL:
             act("What? $U$p disappears from $P in a puff of smoke!", True, ch, obj, cont, act_target(act_to.room))
             act("What? $U$p disappears from $P in a puff of smoke!", False, ch, obj, cont, act_target(act_to.actor))
@@ -1914,7 +1905,7 @@ def _get_check_money(ch: Character, obj: Object) -> None:
         )
         act("@w$n @wdrops some onto the ground.@n", False, ch, None, None, act_target(act_to.room))
         obj.extract()
-        obj_to_room(g, g.create_money((ch.gold + value) - ch.maximum_gold()), ch.in_room)
+        obj_to_room(g.create_money((ch.gold + value) - ch.maximum_gold()), ch.in_room)
         ch.gold = ch.maximum_gold()
         return
     ch.gold = ch.gold + value
@@ -1946,11 +1937,10 @@ def _taken(ch: Character, obj: Object) -> None:
 
 
 def _at_another_table(ch: Character, cont: Object) -> bool:
-    g = ch.world
     seat = ch.sits
     if seat is None:
         return False
-    sv, cv = obj_get_vnum(g, seat), obj_get_vnum(g, cont)
+    sv, cv = obj_get_vnum(seat), obj_get_vnum(cont)
     return (
         opt_gt(sv, obj_vnum(603))
         and opt_lt(sv, obj_vnum(608))
@@ -2236,7 +2226,7 @@ def _perform_drop_gold(ch: Character, amount: int, mode: drop_mode, rdr: room_vn
                 None,
                 act_target(act_to.room),
             )
-            obj_to_room(g, obj, rdr)
+            obj_to_room(obj, rdr)
             act("$p suddenly appears in a puff of orange smoke!", False, None, obj, None, act_target(act_to.room))
         else:
             if not events.drop(obj, ch, to_floor=True):  # (money has no triggers of its own)
@@ -2244,7 +2234,7 @@ def _perform_drop_gold(ch: Character, amount: int, mode: drop_mode, rdr: room_vn
                 return
             act(str_format("$n drops {}.", money_desc(amount)), True, ch, None, None, act_target(act_to.room))
             ch.send("You drop some zenni.\r\n")
-            obj_to_room(g, obj, ch.in_room)
+            obj_to_room(obj, ch.in_room)
             _log_imm_drop(ch, obj)
     ch.gold = ch.gold - amount
 
@@ -2292,7 +2282,7 @@ def _perform_drop(ch: Character, obj: Object, mode: drop_mode, sname: str, rdr: 
     def refuse(why: str) -> None:
         act(why, False, ch, obj, None, act_target(act_to.actor))
 
-    if obj_get_vnum(g, obj) in (obj_vnum(17), obj_vnum(17998)):
+    if obj_get_vnum(obj) in (obj_vnum(17), obj_vnum(17998)):
         refuse(str_format("You can't {} $p, it is grafted into your soul :P", sname))
         return
     if _is_dragon_ball(obj) and not _can_drop_dragon_ball(ch, obj, mode, sname):
@@ -2309,7 +2299,7 @@ def _perform_drop(ch: Character, obj: Object, mode: drop_mode, sname: str, rdr: 
     obj.leave()
 
     if mode == drop_mode.DONATE:
-        obj_to_room(g, obj, rdr)
+        obj_to_room(obj, rdr)
         act("$p suddenly appears in a puff a smoke!", False, None, obj, None, act_target(act_to.room))
         return
     if mode == drop_mode.JUNK:
@@ -2323,7 +2313,7 @@ def _perform_drop(ch: Character, obj: Object, mode: drop_mode, sname: str, rdr: 
             return
         act("$p plops down on some cooled lava!", False, ch, obj, None, act_target(act_to.actor))
         act("$p plops down on some cooled lava!", False, ch, obj, None, act_target(act_to.room))
-    obj_to_room(g, obj, ch.in_room)
+    obj_to_room(obj, ch.in_room)
     _log_imm_drop(ch, obj)
 
 
@@ -2512,7 +2502,6 @@ def _log_imm_give(ch: Character, vict: Character, what: str) -> None:
 
 def _cant_take(ch: Character, vict: Character, obj: Object, why: str) -> None:
     """vict can't take obj, ch is told why; a mob that tried drops it."""
-    g = ch.world
     act(why, False, ch, None, vict, act_target(act_to.actor))
     if not ch.is_npc():
         return
@@ -2528,7 +2517,7 @@ def _cant_take(ch: Character, vict: Character, obj: Object, why: str) -> None:
         vict,
     )
     obj.leave()
-    obj_to_room(g, obj, ch.in_room)
+    obj_to_room(obj, ch.in_room)
 
 
 def _perform_give(ch: Character, vict: Character, obj: Object) -> None:
@@ -2759,9 +2748,8 @@ def _drink_around(ch: Character, wasthirsty: int, sipping: bool) -> None:
 
 def _drinkable(ch: Character, temp: Object, on_ground: bool) -> bool:
     """Whether ch can drink from temp, saying why not."""
-    g = ch.world
     if temp.type_flag not in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
-        if obj_get_vnum(g, temp) == obj_vnum(86) and not on_ground:  # a ki potion
+        if obj_get_vnum(temp) == obj_vnum(86) and not on_ground:  # a ki potion
             act_triple(
                 act_msgs(
                     "@wYou uncork the $p and tip it to your lips. Drinking it down you feel a warmth flow through your body and your ki returns to full strength .@n",
@@ -2777,7 +2765,7 @@ def _drinkable(ch: Character, temp: Object, on_ground: bool) -> bool:
             temp.extract()
             ch.restore_ki(True)
             gain_condition(ch, Condition.THIRST, 8)
-        elif obj_get_vnum(g, temp) == obj_vnum(86):
+        elif obj_get_vnum(temp) == obj_vnum(86):
             ch.send("You need to pick that up first.\r\n")
         else:
             ch.send("You can't drink from that!\r\n")
@@ -2902,7 +2890,7 @@ class DrinkBase(Command):
         if temp.value[VAL_DRINKCON_CAPACITY] > 0:
             temp.value[VAL_DRINKCON_HOWFULL] = temp.value[VAL_DRINKCON_HOWFULL] - amount
             if not temp.value[VAL_DRINKCON_HOWFULL]:  # The last bit
-                name_from_drinkcon(g, temp)
+                name_from_drinkcon(temp)
                 temp.value[VAL_DRINKCON_POISON] = 0
 
 
@@ -2993,7 +2981,7 @@ class EatBase(Command):
     tasting: ClassVar[bool] = False
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if ch.is_npc():  # Cannot use GET_COND() on mobs.
@@ -3028,7 +3016,7 @@ class EatBase(Command):
         if not events.consume(food, ch, consume_cmd.eat):  # check trigger
             return
 
-        sweet = next((c for c in _CANDIES if c.vnum == obj_get_vnum(g, food)), None)
+        sweet = next((c for c in _CANDIES if c.vnum == obj_get_vnum(food)), None)
         if sweet is not None:
             ch.gain_life_force_percent(0.01, True)
             ch.gain_stamina_percent(sweet.stamina, True)
@@ -3095,8 +3083,7 @@ class CmdTaste(EatBase):
 
 def _emptied(obj: Object) -> None:
     """A container's liquid gone, and its poison with it."""
-    g = obj.world
-    name_from_drinkcon(g, obj)
+    name_from_drinkcon(obj)
     obj.value[VAL_DRINKCON_HOWFULL] = 0
     obj.value[VAL_DRINKCON_LIQUID] = 0
     obj.value[VAL_DRINKCON_POISON] = 0
@@ -3168,7 +3155,7 @@ class PourBase(Command):
     filling: ClassVar[bool] = False
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg1, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
         from_obj: Object | None = None
@@ -3227,7 +3214,7 @@ class PourBase(Command):
 
         # New alias, and the same liquid
         if to_obj.value[VAL_DRINKCON_HOWFULL] == 0:
-            name_to_drinkcon(g, to_obj, from_obj.liquid())
+            name_to_drinkcon(to_obj, from_obj.liquid())
         to_obj.value[VAL_DRINKCON_LIQUID] = from_obj.value[VAL_DRINKCON_LIQUID]
 
         # Then how much to pour: as much as there's room for, or all there is

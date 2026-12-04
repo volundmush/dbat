@@ -47,7 +47,7 @@ def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> b
         if not has_flag(g.room(rnum), RoomFlag.NEBULA):
             if item.type_flag == ItemType.VEHICLE and not there:
                 there = True
-                _ping_ship(g, obj_get_vnum(g, item), vnum)
+                _ping_ship(g, obj_get_vnum(item), vnum)
     return there
 
 

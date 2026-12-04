@@ -356,8 +356,7 @@ class Object(ObjectTemplate):
         return ix.func if ix is not None else None
 
     def retire(self) -> None:
-        g = self.world
-        remove_unique_id(g, self)
+        remove_unique_id(self)
         unregister_object(self)
 
     def add_unique_id(self) -> None:
@@ -384,7 +383,7 @@ class Object(ObjectTemplate):
 
         # Get rid of the contents of the object, as well.
         wall = self.fellow_wall
-        if wall is not None and obj_get_vnum(g, self) == obj_vnum(79):
+        if wall is not None and obj_get_vnum(self) == obj_vnum(79):
             self.fellow_wall = None
             wall.fellow_wall = None
             wall.extract()
@@ -422,8 +421,7 @@ class Object(ObjectTemplate):
 
     def free(self) -> None:
         """(objects.cpp) What is left of an extracted object, released."""
-        g = self.world
-        remove_unique_id(g, self)
+        remove_unique_id(self)
         self.scripts.extract()
         unregister_object(self)
 

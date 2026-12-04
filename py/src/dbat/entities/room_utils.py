@@ -128,7 +128,7 @@ def room_get_name(g: GameWorld, room: room_vnum | None) -> str:
     return r.name if r is not None else ""
 
 
-def num_pc_in_room(g: GameWorld, room: Room | None) -> int:
+def num_pc_in_room(room: Room | None) -> int:
     """Room.player_count(); none for no room."""
     return room.player_count() if room is not None else 0
 

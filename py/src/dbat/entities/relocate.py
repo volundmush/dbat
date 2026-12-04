@@ -23,12 +23,12 @@ def obj_container_flags(obj: ObjectTemplate) -> ContainerFlag:
     return flags
 
 
-def obj_to_room(g: GameWorld, object_: Object | None, room: room_vnum | None) -> None:
+def obj_to_room(object_: Object | None, room: room_vnum | None) -> None:
     """Puts an object in a room."""
-    object_to_room(g, object_, room)
+    object_to_room(object_, room)
 
 
-def obj_to_char(g: GameWorld, object_: Object | None, ch: Character | None) -> None:
+def obj_to_char(object_: Object | None, ch: Character | None) -> None:
     """Gives an object to a character."""
     if ch is None:
         mud_log("SYSERR: NULL obj ({}) or char ({}) passed to obj_to_char.", "obj", "ch")
@@ -36,9 +36,9 @@ def obj_to_char(g: GameWorld, object_: Object | None, ch: Character | None) -> N
     ch.inventory.add(object_)
 
 
-def char_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
+def char_to_room(ch: Character | None, room: room_vnum | None) -> None:
     """Places a character in a room."""
-    character_to_room(g, ch, room)
+    character_to_room(ch, room)
 
 
 def object_list_new_owner(g: GameWorld, list_: id_list, ch: Character | None) -> None:

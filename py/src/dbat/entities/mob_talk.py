@@ -10,7 +10,6 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.races import Race
-from dbat.structs import GameWorld
 from dbat.util.rng import rand_number
 
 __all__ = ["mob_talk"]
@@ -30,13 +29,14 @@ def mob_talk(ch: Character, speech: str) -> None:
         if stop == 0:
             continue
         vict = tch
-        stop = int(_mob_respond(g, ch, vict, speech))
+        stop = int(_mob_respond(ch, vict, speech))
         if rand_number(g, 1, 2) == 2:
             stop = 0
 
 
-def _mob_respond(g: GameWorld, ch: Character | None, vict: Character | None, speech: str) -> bool:
-    if ch is not None and vict is not None:  # noqa: SIM102 - as the C++ nests them
+def _mob_respond(ch: Character | None, vict: Character | None, speech: str) -> bool:
+    if ch is not None and vict is not None:
+        g = ch.world
         if not ch.is_npc() and vict.is_npc():
             if ("hello" in speech or "greet" in speech or "Hello" in speech or "Greet" in speech) and not vict.fighting:
                 g.send_to_room(vict.in_room, "\r\n")

@@ -708,12 +708,12 @@ class object_editor(olc_session):
         live.id = was.id  # the same object still: whatever refers to it by id keeps it
         live.weight_changed(live.weight - was.weight)
 
-        proto_vnum = obj_get_vnum(g, live)
+        proto_vnum = obj_get_vnum(live)
         if proto_vnum is not None:
             live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
-               raw_or_none(obj_get_vnum(g, live)))  # fmt: skip
+               raw_or_none(obj_get_vnum(live)))  # fmt: skip
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
         d.connected = ConnectionState.PLAYING

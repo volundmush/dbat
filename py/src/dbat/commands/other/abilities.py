@@ -675,12 +675,11 @@ _IMPLANTS = (
 
 def _sound_kit(ch: Character, vnum: int) -> Object | None:
     """The first of ch's things of this number that's neither broken nor fake"""
-    g = ch.world
     return next(
         (
             obj
             for obj in ch.inventory
-            if obj_get_vnum(g, obj) == obj_vnum(vnum)
+            if obj_get_vnum(obj) == obj_vnum(vnum)
             and not has_flag(obj, ExtraFlag.BROKEN)
             and not has_flag(obj, ExtraFlag.FORGED)
         ),

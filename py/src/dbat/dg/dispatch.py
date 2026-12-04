@@ -312,7 +312,7 @@ def _inattentive(ch: Character, actor: Character) -> bool:
     return not ch.is_awake() or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
 
 
-def _each(g: GameWorld, room: Room | None) -> list[int]:
+def _each(room: Room | None) -> list[int]:
     return room.people.ids() if room is not None else []
 
 
@@ -352,7 +352,7 @@ def mob_greet_remembered(actor: Character) -> None:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return
-    for id_ in _each(g, g.room(actor.in_room)):
+    for id_ in _each(g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not ch.memory or _inattentive(ch, actor):
             continue
@@ -385,7 +385,7 @@ def mob_greet(actor: Character, dir_: Direction | None) -> bool:
     if not is_valid_target(actor, Gods.allow):
         return True
     greet, greet_all = _bits(MobTrig.GREET), _bits(MobTrig.GREET_ALL)
-    for id_ in _each(g, g.room(actor.in_room)):
+    for id_ in _each(g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(ch, actor):
             continue
@@ -418,7 +418,7 @@ def mob_entry_remembered(ch: Character) -> None:
     g = ch.world
     if not ch.memory or has_flag(ch, AffFlag.CHARM):
         return
-    for id_ in _each(g, g.room(ch.in_room)):
+    for id_ in _each(g.room(ch.in_room)):
         actor = _person(g, id_)
         if actor is None:
             continue
@@ -466,7 +466,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.refuse):
         return False
-    for id_ in _each(g, g.room(actor.in_room)):
+    for id_ in _each(g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -486,7 +486,7 @@ def mob_command(actor: Character, cmd: str, argument: str) -> bool:
 
 def mob_speech(actor: Character, str_: str) -> None:
     g = actor.world
-    for id_ in _each(g, g.room(actor.in_room)):
+    for id_ in _each(g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
             continue
@@ -644,7 +644,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
     g = actor.world
     if not is_valid_target(actor, Gods.allow):
         return True
-    for id_ in _each(g, g.room(actor.in_room)):
+    for id_ in _each(g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue
@@ -661,7 +661,7 @@ def mob_leave(actor: Character, dir_: Direction | None) -> bool:
 
 def mob_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
     g = actor.world
-    for id_ in _each(g, g.room(actor.in_room)):
+    for id_ in _each(g.room(actor.in_room)):
         ch = _person(g, id_)
         if ch is None or _inattentive(ch, actor):
             continue

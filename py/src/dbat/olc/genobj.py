@@ -103,12 +103,10 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
     if vnum is None or obj is None:
         return None
     rnum = vnum
-    zrnum = nn(g.zone_holding(raw_or_none(obj_get_vnum(g, obj))))
+    zrnum = nn(g.zone_holding(raw_or_none(obj_get_vnum(obj))))
     add_to_save_list(g, zrnum.number, SaveKind.OBJ)
     # This is something you might want to read about in the logs.
-    mud_log(
-        "GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj_get_vnum(g, obj)), obj.short_description
-    )
+    mud_log("GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj_get_vnum(obj)), obj.short_description)
 
     # extract_obj() may free more than tmp, so start again from the top each time.
     while (tmp := _first_object_of_proto(g, obj)) is not None:
@@ -117,7 +115,7 @@ def delete_object(g: GameWorld, vnum: obj_vnum | None) -> obj_vnum | None:
             content = nn(tmp.inventory.first())
             content.leave()
             if tmp.in_room is not None:
-                obj_to_room(g, content, tmp.in_room)
+                obj_to_room(content, tmp.in_room)
             elif tmp.carried_by is not None:
                 tmp.carried_by.inventory.add(content)
             elif tmp.worn_by is not None:

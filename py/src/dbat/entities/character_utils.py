@@ -174,7 +174,7 @@ def align_name(alignment: int) -> str:
 BREAKABLE_UNBREAKABLES = (obj_vnum(87), obj_vnum(80), obj_vnum(81), obj_vnum(82), obj_vnum(83))
 
 
-def planet_check(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
+def planet_check(ch: Character | None, vict: Character | None) -> bool:
     """Whether ch and vict (not an immortal) are on the same planet."""
 
     if ch is None:
@@ -183,6 +183,7 @@ def planet_check(g: GameWorld, ch: Character | None, vict: Character | None) -> 
     if vict is None:
         mud_log("ERROR: planet_check called without vict!")
         return False
+    g = ch.world
     if vict.admlevel >= AdminLevel.IMMORTAL:
         return False
     here, there = ch.in_room, vict.in_room
@@ -264,7 +265,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         inroom = ch.in_room
         act("@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
         ch.leave()
-        char_to_room(g, ch, vict.in_room)
+        char_to_room(ch, vict.in_room)
         act("@GYou pursue right after @c$N@G!@n", True, ch, None, vict, act_target(act_to.actor))
         act("@C$n@R pursues after you!@n", True, ch, None, vict, act_target(act_to.vict))
         act("@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
@@ -279,7 +280,7 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
                     act("$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
                     act("$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
                     fol.leave()
-                    char_to_room(g, fol, ch.in_room)
+                    char_to_room(fol, ch.in_room)
         set_flag(vict, AffFlag.PURSUIT, False)
         return True
     ch.send("@RYou fail to pursue after them!@n\r\n")

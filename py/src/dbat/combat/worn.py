@@ -54,7 +54,7 @@ def damage_worn(vict: Character, spot: HitSpot) -> None:
 def _loss(vict: Character, worn: Object) -> int:
     g = vict.world
     loss = rand_number(g, 2, 5)
-    if obj_get_vnum(g, worn) in BARELY_WORN:
+    if obj_get_vnum(worn) in BARELY_WORN:
         loss = 1
     if has_flag(vict, AffFlag.CURSE):
         return loss * 3

@@ -696,7 +696,7 @@ def _knocked_out(hit: Hit) -> None:
 
 
 def _admits_defeat(hit: Hit) -> None:
-    g, ch, vict = hit.world, hit.attacker, hit.victim
+    ch, vict = hit.attacker, hit.victim
     act("@c$N@w admits defeat to you, stops sparring, and stumbles away.@n", True, ch, None, vict,
         act_target(act_to.actor))  # fmt: skip
     act("@c$N@w admits defeat to $n, stops sparring, and stumbles away.@n", True, ch, None, vict,
@@ -705,7 +705,7 @@ def _admits_defeat(hit: Hit) -> None:
     left = False
     for reward in vict.inventory:
         reward.leave()
-        obj_to_room(g, reward, vict.in_room)
+        obj_to_room(reward, vict.in_room)
         left = True
     if left:
         act("@c$N@w leaves a reward behind out of respect.@n", True, ch, None, vict, act_target(act_to.actor))
@@ -732,10 +732,10 @@ def immortal(hit: Hit) -> None:
             str_format("@R{}@r manages to defeat @R{}@r in the Arena!@n\r\n", ch.display_name(), vict.display_name()),
         )
         ch.leave()
-        char_to_room(g, ch, ARENA_LOBBY)
+        char_to_room(ch, ARENA_LOBBY)
         look_at_room(ch.in_room, ch, 0)
         vict.leave()
-        char_to_room(g, vict, ARENA_LOBBY)
+        char_to_room(vict, ARENA_LOBBY)
         vict.set_current_health(1)
         look_at_room(vict.in_room, vict, 0)
         _stop_both(hit)
@@ -747,7 +747,7 @@ def immortal(hit: Hit) -> None:
     _stop_both(hit)
     vict.position = Position.SITTING
     vict.leave()
-    char_to_room(g, vict, vict.sensei.start_room())
+    char_to_room(vict, vict.sensei.start_room())
 
 
 def holds(hit: Hit) -> None:

@@ -144,9 +144,9 @@ def disarm(ch: Character, vict: Character) -> None:
     act_triple_vict_last(texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict)
     if not keeps:
         perform_remove(ch, slot)
-        if obj_get_vnum(g, weapon) != BOUND_SWORD:
+        if obj_get_vnum(weapon) != BOUND_SWORD:
             weapon.leave()
-            obj_to_room(g, weapon, ch.in_room)
+            obj_to_room(weapon, ch.in_room)
 
 
 def headshot(ch: Character) -> bool:

@@ -206,7 +206,7 @@ class ObjectOwner(_HasScripts):
         from dbat.entities.objects import obj_get_vnum
         from dbat.util.formatting import str_format
 
-        vnum = raw_or_none(obj_get_vnum(self.world, self))
+        vnum = raw_or_none(obj_get_vnum(self))
         return str_format("obj '{}' #{:d} uid {:d} in room {:d}", self.short_description, vnum, self.id,
                           raw_or_none(obj_room(self)))  # fmt: skip
 

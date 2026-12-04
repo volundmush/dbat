@@ -755,7 +755,7 @@ class CmdMeditate(Command):
         if obj is None:
             ch.send(syntax)
             return
-        if obj_get_vnum(g, obj) == obj_vnum(79):
+        if obj_get_vnum(obj) == obj_vnum(79):
             ch.send("It's frozen to the surface.\r\n")
             return
 
@@ -1055,7 +1055,7 @@ def _lava(ch: Character) -> None:
 def _player_tick(ch: Character, cash: bool) -> None:
     g = ch.world
     if rand_number(g, 1, 15) >= 14:
-        ash_burn(g, ch)
+        ash_burn(ch)
     forty_lf = int(ch.maximum_life_force() * 0.4)
     if has_flag(ch, AffFlag.CURSE) and ch.current_life_force() > forty_lf:
         ch.lose_life_force_percent(0.01, 0)

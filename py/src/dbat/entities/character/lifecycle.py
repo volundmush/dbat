@@ -193,12 +193,12 @@ class Lifecycle:
             obj = g.objects.find(self.carrying.newest())
             assert obj is not None
             obj.leave()
-            obj_to_room(g, obj, self.in_room)
+            obj_to_room(obj, self.in_room)
 
         # transfer equipment to room, if any
         for i in WearSlot:
             if self.equipment[i] is not None:
-                obj_to_room(g, self.equipment.unequip(i), self.in_room)
+                obj_to_room(self.equipment.unequip(i), self.in_room)
 
         if self.fighting is not None:
             stop_fighting(self)
@@ -248,7 +248,7 @@ class Lifecycle:
             return
         for id_ in r.contents.ids():
             obj = g.objects.find(id_)
-            if obj is None or obj_get_vnum(g, obj) not in (obj_vnum(80), obj_vnum(81)):
+            if obj is None or obj_get_vnum(obj) not in (obj_vnum(80), obj_vnum(81)):
                 continue
             if obj.target is self or obj.user is self:
                 act("$p @wloses its target and flies off into the distance.@n", True, None, obj, None,
@@ -297,7 +297,7 @@ class Lifecycle:
             self.basepl = 1000
             self.basest = 1000
 
-        set_title(g, self, "")
+        set_title(self, "")
         self.short_descr = ""
         self.long_descr = ""
         self.description = ""

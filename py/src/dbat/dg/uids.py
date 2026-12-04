@@ -315,7 +315,7 @@ def can_wear_on_pos(obj: Object, pos: WearSlot) -> bool:
     return flag is not None and flag in obj.wear_flags
 
 
-def targetable_character(g: GameWorld, ch: Character | None) -> Character | None:
+def targetable_character(ch: Character | None) -> Character | None:
     return ch if ch is not None and is_valid_target(ch, Gods.allow) else None
 
 
@@ -331,14 +331,14 @@ def get_char_near_obj(obj: Object, name: str) -> Character | None:
     """A character in the same room as the object."""
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
-        return targetable_character(g, g.character_by_uid(uid))
+        return targetable_character(g.character_by_uid(uid))
     num = obj_room(obj)
     return character_named(g, name, _people(g, g.room(num))) if num is not None else None
 
 
 def get_char_in_room(g: GameWorld, room: Room | None, name: str) -> Character | None:
     if (uid := Uid.parse(name)) is not None:
-        return targetable_character(g, g.character_by_uid(uid))
+        return targetable_character(g.character_by_uid(uid))
     return character_named(g, name, _people(g, room))
 
 
@@ -378,7 +378,7 @@ def get_char_by_obj(obj: Object, name: str) -> Character | None:
     """The first character in the world by name, starting with whoever has the object."""
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
-        return targetable_character(g, g.character_by_uid(uid))
+        return targetable_character(g.character_by_uid(uid))
     for who in (obj.carried_by, obj.worn_by):
         if who is not None and isname(name, who.name) and is_valid_target(who, Gods.allow):
             return who
@@ -389,7 +389,7 @@ def get_char_by_room(room: Room, name: str) -> Character | None:
     """The first character by name, in the room and then the world."""
     g = room.world
     if (uid := Uid.parse(name)) is not None:
-        return targetable_character(g, g.character_by_uid(uid))
+        return targetable_character(g.character_by_uid(uid))
     found = character_named(g, name, _people(g, room))
     return found if found is not None else character_named(g, name, everyone(g))
 

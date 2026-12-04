@@ -61,7 +61,7 @@ def prereset_gauntlet_zone(g: GameWorld) -> int:
                 mob = g.read_mobile(vmob)
                 if mob is not None:
                     # And put it in the room
-                    char_to_room(g, mob, vroom)
+                    char_to_room(mob, vroom)
                     mud_log("Special Reset: zone {:d}: Gauntlet mob reset ({:d}, {})", RESET_GAUNTLET, vmob,
                             mob.display_name())  # fmt: skip
     return BLOCK_NORMAL_RESET

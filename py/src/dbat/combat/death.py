@@ -168,7 +168,7 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
     else:
         g.send_to_all(str_format("@R{}@r dies in the water of the Arena and is disqualified!@n\r\n", ch.display_name()))
     ch.leave()
-    char_to_room(g, ch, ARENA_LOBBY)
+    char_to_room(ch, ARENA_LOBBY)
     ch.lose_health_percent(1, 1)
     look_at_room(ch.in_room, ch, 0)
     _let_go(ch)
@@ -250,7 +250,7 @@ def _mob_dies(ch: Character, killer: Character | None) -> None:
         _, home, ball, vnum = dragon
         setattr(g, home, None)
         g.send_to_room(ch.in_room, str_format("@YThe {} star dragon ball falls to the ground!@n\r\n", ball))
-        obj_to_room(g, nn(g.read_object(vnum)), ch.in_room)
+        obj_to_room(nn(g.read_object(vnum)), ch.in_room)
     make_corpse(ch, killer)
     ch.purge_homing()
     ch.extract()

@@ -209,7 +209,7 @@ def _catch_fish(ch: Character, quality: int) -> None:
     fish.weight = fish.weight + weight
 
     pole.value[(0)] = 0
-    obj_to_room(g, fish, ch.in_room)
+    obj_to_room(fish, ch.in_room)
     fish_weight = fish.weight  # before the get, whose triggers may take the fish
     CmdGet.run(ch, "fish")
     ch.send("@D[@cFish Weight@D: @G{:d}@D]@n\r\n", fish_weight)
@@ -427,7 +427,6 @@ def _fish_stop(ch: Character) -> None:
 
 
 def _combine_ink(ch: Character, first: str, second: str) -> None:
-    g = ch.world
     obj = find_carried(
         ch, search_target(first), "You do not have the first bottle that you were wanting to combine.\r\n"
     )
@@ -438,7 +437,7 @@ def _combine_ink(ch: Character, first: str, second: str) -> None:
     )
     if reject(obj2, ch):
         return
-    if obj_get_vnum(g, obj) != obj_vnum(3424) or obj_get_vnum(g, obj2) != obj_vnum(3424):
+    if obj_get_vnum(obj) != obj_vnum(3424) or obj_get_vnum(obj2) != obj_vnum(3424):
         ch.send("That is not an ink bottle!\r\n")
         return
     if obj.value[(6)] <= 0:
@@ -463,7 +462,7 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
         return
     bottle = None  # the last empty one carried
     for item in ch.inventory:
-        if obj_get_vnum(g, item) == obj_vnum(3423):
+        if obj_get_vnum(item) == obj_vnum(3423):
             bottle = item
     cost = int((ch.maximum_ki() * 0.35) + 500)
     if bottle is None:
@@ -709,8 +708,7 @@ _BUNDLES = tuple(obj_vnum(v) for v in (16700, 16701, 16702, 16703, 16704, 16708)
 
 def valid_silk(obj: Object) -> bool:
     """This determines of an object is a suitable bundle of silk or not"""
-    g = obj.world
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     return vnum is not None and vnum in _BUNDLES
 
 
@@ -750,8 +748,8 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
 
     _, vnum, keyword = piece
     weaved = nn(g.read_object(obj_vnum(vnum)))
-    obj_to_room(g, weaved, ch.in_room)
-    bundle = obj_get_vnum(g, obj)
+    obj_to_room(weaved, ch.in_room)
+    bundle = obj_get_vnum(obj)
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
     weaved.set_affect(0, Apply.ARMOR, 500 * grade.armor_mult)
     weaved.cost = int(weaved.cost * grade.price)
@@ -797,7 +795,7 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
     )
     if super_chance > superoll:
         obj = nn(g.read_object(obj_vnum(16708)))
-        obj_to_room(g, obj, ch.in_room)
+        obj_to_room(obj, ch.in_room)
         act(
             "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n",
             True,
@@ -839,7 +837,7 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         return
     vnum = next(v for least, v in _SILK_BUNDLES if prob >= least)
     obj = nn(g.read_object(obj_vnum(vnum)))
-    obj_to_room(g, obj, ch.in_room)
+    obj_to_room(obj, ch.in_room)
     act(
         "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@W piled at your feet!@n",
         True,
@@ -935,13 +933,12 @@ def _ingredient_of(vnum: obj_vnum) -> int:
 def _gather_ingredients(ch: Character, d: _dish, use_up: bool) -> bool:
     """Goes through what ch carries for the dish's ingredients, using them up if use_up. Returns whether ch has them
     all; if not, ch is told what's missing."""
-    g = ch.world
     needed = [0] * len(_INGREDIENT_KINDS)
     for kind, count in d.portions:
         needed[kind] += count
 
     for obj in ch.inventory:
-        v = obj_get_vnum(g, obj)
+        v = obj_get_vnum(obj)
         k = -1 if v is None or v == obj_vnum(0) else _ingredient_of(v)
         if k < 0 or needed[k] <= 0:
             continue
@@ -1052,7 +1049,7 @@ class CmdExtract(Command):
         obj = self.find_carried(search_target(arg), "You do not have that item.\r\n")
         if self.reject(obj):
             return
-        if obj_get_vnum(g, obj) != obj_vnum(3425):
+        if obj_get_vnum(obj) != obj_vnum(3425):
             ch.send("That is not something you can extract from.\r\n")
             return
         _extract_ink(ch, obj, skill, chance)
@@ -1092,10 +1089,10 @@ class CmdRunic(Command):
         bottle: Object | None = None
         amount = 0
         for obj in ch.inventory:
-            if obj_get_vnum(g, obj) == obj_vnum(3424) and obj.value[(6)] > amount:
+            if obj_get_vnum(obj) == obj_vnum(3424) and obj.value[(6)] > amount:
                 bottle = obj
                 amount = obj.value[(6)]
-        brush = any(obj_get_vnum(g, obj) == obj_vnum(3427) for obj in ch.inventory)
+        brush = any(obj_get_vnum(obj) == obj_vnum(3427) for obj in ch.inventory)
         if bottle is None:
             ch.send("You do not have a bottle with enough ink in it.\r\n")
             return
@@ -1315,7 +1312,7 @@ class CmdDig(Command):
                     act_target(act_to.room),
                 )
             obj.leave()
-            obj_to_room(g, obj, ch.in_room)
+            obj_to_room(obj, ch.in_room)
             set_flag(obj, ExtraFlag.BURIED, True)
             return
         if not str_eq_nocase(arg, "uncover"):
@@ -1632,6 +1629,6 @@ class CmdDecapitate(Command):
         head.weight = rand_number(g, 4, 10)
         head.cost_per_day = 0
         head.add_unique_id()
-        obj_to_room(g, head, ch.in_room)
+        obj_to_room(head, ch.in_room)
         head.leave()
         ch.inventory.add(head)

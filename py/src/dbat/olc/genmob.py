@@ -123,7 +123,7 @@ def _update_mobile_strings(t: Character, f: MobTemplate) -> None:
         t.description = f.description
 
 
-def free_mobile(g: GameWorld, mob: Character | None) -> bool:
+def free_mobile(mob: Character | None) -> bool:
     """Free a mobile structure that has been edited."""
     if mob is None:
         return False

@@ -187,7 +187,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         return
 
     # A mortal remodels with a droid, which is used up
-    droid = next((o for o in ch.inventory if obj_get_vnum(g, o) == REMODEL_DROID), None)
+    droid = next((o for o in ch.inventory if obj_get_vnum(o) == REMODEL_DROID), None)
     if not builder:
         if droid is None:
             ch.send("You do not have a R.A.D. Remodeling Assistance Droid.\r\n")

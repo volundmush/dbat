@@ -236,7 +236,7 @@ def _player_in(g: GameWorld, name: str, admlevel: AdminLevel, room: room_vnum) -
             fl.write("savedvar 0 a saved value\nincontext 5 in context five\n\nbare\n")
     ch = th.th_player(g, name, admlevel)
     ch.leave()
-    char_to_room(g, ch, room)
+    char_to_room(ch, room)
     th.th_take_output(ch)
     return ch
 
@@ -462,7 +462,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
             return False
         mob = g.read_mobile(mob_vnum(v))
         assert mob is not None
-        char_to_room(g, mob, s.room)
+        char_to_room(mob, s.room)
         s.owner_id = mob.id
         th.th_type(builder, str_format("detach mob {:d} all", v))
         attach = str_format("attach mob {:d} {:d}", t.vnum, v)
@@ -483,7 +483,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
     out.append(str_format("== setup: {}", th.th_output(builder)))
     th.th_take_output(builder)
     builder.leave()
-    char_to_room(g, builder, away)
+    char_to_room(builder, away)
 
     s.actor = _player_in(g, "Actor", AdminLevel.MORTAL, s.room)
     s.witness = _player_in(g, "Witness", AdminLevel.MORTAL, s.room)
@@ -511,7 +511,7 @@ def _set_stage(g: GameWorld, s: stage, out: list[str]) -> bool:
         elif carried:
             s.actor.inventory.add(obj)
         else:
-            obj_to_room(g, obj, s.room)
+            obj_to_room(obj, s.room)
     return True
 
 

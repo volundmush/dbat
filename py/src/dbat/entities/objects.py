@@ -66,7 +66,7 @@ def unique_hash_pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
     return pools  # pyright: ignore[reportUnknownVariableType]
 
 
-def obj_get_vnum(g: GameWorld, obj: ObjectTemplate | None) -> obj_vnum | None:
+def obj_get_vnum(obj: ObjectTemplate | None) -> obj_vnum | None:
     """The prototype's vnum (a prototype goes only after every copy of it), or None."""
     if obj is None:
         return None
@@ -83,9 +83,10 @@ def obj_assign(obj: Object, proto: Object) -> None:
     assign(obj, proto, pointers=_POINTERS)
 
 
-def remove_unique_id(g: GameWorld, obj: Object | None) -> None:
-    if obj is None or obj.unique_id < 0 or g.obj_unique_hash_pools is None:
+def remove_unique_id(obj: Object | None) -> None:
+    if obj is None or obj.unique_id < 0 or obj.world.obj_unique_hash_pools is None:
         return
+    g = obj.world
     pools = unique_hash_pools(g)
     i = obj.unique_id % NUM_OBJ_UNIQUE_POOLS
     prev: obj_unique_hash_elem | None = None
@@ -111,7 +112,7 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
         True,
         "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
         obj1.short_description or "<No name>",
-        raw_or_none(obj_get_vnum(g, obj1)),
+        raw_or_none(obj_get_vnum(obj1)),
         obj1.generation,
         obj1.unique_id,
     )
@@ -131,9 +132,10 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
         )
 
 
-def check_unique_id(g: GameWorld, obj: Object | None) -> None:
+def check_unique_id(obj: Object | None) -> None:
     if obj is None or obj.unique_id < 0:  # -1 for none; no real one is negative
         return
+    g = obj.world
     elem = unique_hash_pools(g)[obj.unique_id % NUM_OBJ_UNIQUE_POOLS]
     while elem is not None:
         if elem.obj is obj:
@@ -161,7 +163,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     obj.unique_id = -1
 
     obj.scripts.assign_from_prototype(proto)
-    if obj_get_vnum(g, obj) == obj_vnum(65):
+    if obj_get_vnum(obj) == obj_vnum(65):
         obj.healcharge = 20
     if obj.type_flag == ItemType.FOOD:
         if obj.value[(1)] == 0:
@@ -237,7 +239,7 @@ def sprintuniques(g: GameWorld, low: obj_vnum, high: obj_vnum) -> str:
         header = False
         q = pools[i]
         while q is not None:
-            v = raw_or_none(obj_get_vnum(g, q.obj))
+            v = raw_or_none(obj_get_vnum(q.obj))
             if low.value <= v <= high.value:
                 if not header:
                     header = True

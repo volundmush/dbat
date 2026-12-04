@@ -45,7 +45,7 @@ def unbreakable(hit: Hit) -> None:
 def glacier_wall(hit: Hit) -> None:
     """A wall of ice, whose other side is in the next room: its weight is what is left of it."""
     ch, wall = hit.attacker, hit.thing
-    if obj_get_vnum(hit.world, wall) != GLACIER_WALL:
+    if obj_get_vnum(wall) != GLACIER_WALL:
         return
     hit.end()
     if wall.weight - hit.damage <= 0:

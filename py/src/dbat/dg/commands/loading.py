@@ -50,7 +50,7 @@ def load(r: AnyRunner, argument: str) -> None:
         if loaded is None:
             r.log(r.choose("mload: bad mob vnum", "oload: bad mob vnum", "mload: bad mob vnum"))  # quirk: wload's
             return
-        char_to_room(g, loaded, rnum)
+        char_to_room(loaded, rnum)
         r.set_lastloaded(loaded)
         events.load(loaded)
         return
@@ -72,7 +72,7 @@ def load(r: AnyRunner, argument: str) -> None:
         if isinstance(r, MobRunner) and WearFlag.TAKE in object_.wear_flags:  # a mob takes what can be taken
             r.owner.inventory.add(object_)
         else:
-            obj_to_room(g, object_, room)
+            obj_to_room(object_, room)
         if room_runs:
             r.set_lastloaded(object_)
         events.load(object_)
@@ -96,7 +96,7 @@ def load(r: AnyRunner, argument: str) -> None:
         return
     # neither char nor container found - just dump it in room
     object_.add_unique_id()
-    obj_to_room(g, object_, room)
+    obj_to_room(object_, room)
     events.load(object_)
 
 
@@ -204,7 +204,7 @@ def do_mtransform(ch: Character, argument: str) -> None:
     was_worn = [(pos, ch.equipment.unequip(pos)) for pos in WearSlot if ch.equipment[pos] is not None]
 
     # put the mob in the same room as ch so extract will work
-    char_to_room(g, m, ch.in_room)
+    char_to_room(m, ch.in_room)
 
     tmpmob = Character(g)
     char_assign(tmpmob, m)

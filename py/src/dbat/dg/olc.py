@@ -260,7 +260,7 @@ class TriggerEditor(olc_session):
             trig.prototype = added
             added.vnum = self.vnum
             added.copy_from(trig)
-        report_compile_errors(g, nn(g.trigger_prototypes.find(self.vnum)), d)
+        report_compile_errors(nn(g.trigger_prototypes.find(self.vnum)), d)
         write_to_output(
             d,
             "Trigger saved to disk.\r\n"

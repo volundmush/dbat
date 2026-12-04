@@ -397,13 +397,13 @@ def Crash_load_file(ch: Character, file: text_reader) -> int:
     def loaded(temp: Object, locate: int) -> None:
         nonlocal num_objs
         num_objs += 1
-        check_unique_id(g, temp)
+        check_unique_id(temp)
         temp.add_unique_id()
         if temp.type_flag == ItemType.DRINK_CONTAINER:
-            name_from_drinkcon(g, temp)
+            name_from_drinkcon(temp)
             if temp.value[(1)] != 0:
-                name_to_drinkcon(g, temp, temp.liquid())
-        if obj_get_vnum(g, temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
+                name_to_drinkcon(temp, temp.liquid())
+        if obj_get_vnum(temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
             set_flag(temp, ExtraFlag.UNBREAKABLE, False)
         auto_equip(ch, temp, locate)
         rows.place(temp, locate)

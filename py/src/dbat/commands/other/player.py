@@ -273,7 +273,7 @@ class CmdTitle(Command):
     priority = 10
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         text = delete_doubledollar(skip_spaces(argument))
         if ch.is_npc():
             ch.send("Your title is fine... go away.\r\n")
@@ -284,7 +284,7 @@ class CmdTitle(Command):
         elif len(text) > MAX_TITLE_LENGTH:
             ch.send("Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
         else:
-            set_title(g, ch, until_nul(text))
+            set_title(ch, until_nul(text))
             ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
 
 

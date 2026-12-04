@@ -425,9 +425,9 @@ def _sell_price(obj: Object, shop: Shop, keeper: Character, seller: Character) -
     sell_cost_modifier = min(sell_cost_modifier, buy_cost_modifier)
 
     adjust = 1.0
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     for k in g.each_object():
-        if obj_get_vnum(g, k) == vnum:
+        if obj_get_vnum(k) == vnum:
             adjust -= 0.00025
     adjust = max(adjust, 0.15)
 

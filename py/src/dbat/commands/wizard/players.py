@@ -847,7 +847,7 @@ def _practices(s: _setting) -> bool:
 
 
 def _set_title(s: _setting) -> bool:
-    set_title(s.g, s.vict, s.val)
+    set_title(s.vict, s.val)
     s.ch.send("{}'s title is now: {}\r\n", s.vict.display_name(), s.vict.display_title())
     return True
 
@@ -884,7 +884,7 @@ def _set_room(s: _setting) -> bool:
         return s.says("No room exists with that number.\r\n", False)
     if s.vict.in_room is not None:  # Another Eric Green special.
         s.vict.leave()
-    char_to_room(s.g, s.vict, rnum)
+    char_to_room(s.vict, rnum)
     return True
 
 

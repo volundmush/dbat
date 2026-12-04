@@ -38,8 +38,7 @@ RUBY: Final = obj_vnum(6600)
 
 def ruby_flares(ch: Character) -> bool:
     """Whether they had a hot ruby, which aids fire; spent."""
-    g = ch.world
-    ruby = next((o for o in ch.inventory if obj_get_vnum(g, o) == RUBY and has_flag(o, ExtraFlag.HOT)), None)
+    ruby = next((o for o in ch.inventory if obj_get_vnum(o) == RUBY and has_flag(o, ExtraFlag.HOT)), None)
     if ruby is None:
         return False
     act("@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", True, ch, ruby, None,
@@ -114,7 +113,7 @@ class CmdHonoo(KiAttack):
             room_set_geffect(g, here, 0)
 
     def object_damage(self) -> int:
-        return super().object_damage() * (3 if obj_get_vnum(self.g, self.obj) == GLACIER_WALL else 1)
+        return super().object_damage() * (3 if obj_get_vnum(self.obj) == GLACIER_WALL else 1)
 
 
 class CmdPsychic(KiAttack):

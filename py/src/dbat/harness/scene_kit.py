@@ -82,7 +82,7 @@ def clear_arena(g: GameWorld, a: Character | None, b: Character | None, c: Chara
     for who in _people(g, ARENA):
         if who is not a and who is not b and who is not c:
             who.leave()
-            char_to_room(g, who, room_vnum(300))
+            char_to_room(who, room_vnum(300))
 
 
 def missile(att: Character, damtype: int = AttackType.SLASH.number(), material: int = Material.STEEL.id,
@@ -196,12 +196,11 @@ def trains(att: Character, share: float = 0.3) -> None:
 
 def with_sensei(att: Character, paid: bool = True) -> None:
     """... with their sensei (a commoner's is in the town square), who is paid."""
-    g = att.world
     from dbat.entities.relocate import char_to_room
 
     att.sensei = Sensei.COMMONER  # (it was an Assassin, now a Commoner like every old d20 class)
     att.leave()
-    char_to_room(g, att, room_vnum(300))
+    char_to_room(att, room_vnum(300))
     att.gold = 8 if paid else 7
     att.practice_points = 1
 
@@ -226,7 +225,7 @@ def to_lift(att: Character, weight: int = 1) -> Object:
 
     obj = _obj(g, 70)
     obj.weight = weight
-    obj_to_room(g, obj, att.in_room)
+    obj_to_room(obj, att.in_room)
     att.position = Position.SITTING
     return obj
 
@@ -327,7 +326,7 @@ def gardening(att: Character, skill: int, seedling: obj_vnum = obj_vnum(250)) ->
     renumber(plant, seedling)
     plant.name = "seedling"
     plant.type_flag = ItemType.PLANT
-    obj_to_room(g, plant, ARENA)
+    obj_to_room(plant, ARENA)
     return plant
 
 
@@ -338,7 +337,7 @@ def planters(g: GameWorld, count: int) -> None:
     for _ in range(count):
         plant = _obj(g, 70)
         plant.type_flag = ItemType.PLANT
-        obj_to_room(g, plant, ARENA)
+        obj_to_room(plant, ARENA)
 
 
 def toplist_of(places: int) -> None:
@@ -385,14 +384,14 @@ def at_duel_table(att: Character, cards: int) -> Object:
 
     seat = _obj(g, 70)
     renumber(seat, obj_vnum(604))
-    obj_to_room(g, seat, att.in_room)
+    obj_to_room(seat, att.in_room)
     att.sits = seat
     seat.sitting = att
     att.position = Position.SITTING
     table = _obj(g, 70)
     renumber(table, obj_vnum(600))
     table.name = "table"
-    obj_to_room(g, table, att.in_room)
+    obj_to_room(table, att.in_room)
     box = holding(att, "case")
     for _ in range(cards):
         card = _obj(g, 70)
@@ -455,7 +454,7 @@ def thing_here(g: GameWorld, name: str, type_: ItemType, values: list[tuple[int,
 
     obj = _obj(g, 70)
     obj.name = name
-    obj_to_room(g, obj, ARENA)
+    obj_to_room(obj, ARENA)
     obj.type_flag = type_
     for i, v in values or []:
         obj.value[i] = v
@@ -481,11 +480,10 @@ def scouter_on(ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> O
 
 def away(ch: Character, freq: int = -1) -> None:
     """... moved to room 300, by the arena, wearing a scouter on freq unless it's -1."""
-    g = ch.world
     from dbat.entities.relocate import char_to_room
 
     ch.leave()
-    char_to_room(g, ch, room_vnum(300))
+    char_to_room(ch, room_vnum(300))
     if freq >= 0:
         scouter_on(ch, None, freq)
 
@@ -623,7 +621,7 @@ def moved(ch: Character, to: room_vnum) -> None:
 
     room_stock(g, to)
     ch.leave()
-    char_to_room(g, ch, to)
+    char_to_room(ch, to)
 
 
 def laden(att: Character) -> None:
@@ -674,7 +672,7 @@ def first_vnum(g: GameWorld, list_: list[Object], vnum: obj_vnum) -> Object | No
     from dbat.entities.objects import obj_get_vnum
 
     for o in list_:
-        if obj_get_vnum(g, o) == vnum:
+        if obj_get_vnum(o) == vnum:
             return o
     return None
 

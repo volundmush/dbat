@@ -180,7 +180,7 @@ def read_object_records(
                     if uid < -1:
                         mud_log(
                             "SYSERR: Object #{:d} has unique id {:d}, which can't be; giving it a new one.",
-                            raw_or_none(obj_get_vnum(g, temp)),
+                            raw_or_none(obj_get_vnum(temp)),
                             uid,
                         )
                         uid = -1
@@ -213,9 +213,8 @@ def read_object_records(
 def write_object_record(out: text_writer, obj: Object, locate: int) -> None:
     """Writes obj's record, where it is being kept at locate: a wear position + 1, 0 for carried or in the room, or
     -n for n containers deep."""
-    g = obj.world
     flags = [flag_letters(obj.extra_flags.word(i)) for i in range(4)]
-    out.print("#{:d}\n{:d}", raw_or_none(obj_get_vnum(g, obj)), locate)
+    out.print("#{:d}\n{:d}", raw_or_none(obj_get_vnum(obj)), locate)
     for i in range(8):
         out.print(" {:d}", obj.value[i])
     out.print(" {} {} {} {}", flags[0], flags[1], flags[2], flags[3])
@@ -282,7 +281,7 @@ class bag_rows:
         if self.ch_ is not None:
             self.ch_.inventory.add(obj)
         else:
-            obj_to_room(self.g_, obj, self.room_)
+            obj_to_room(obj, self.room_)
 
     def take(self, obj: Object) -> None:
         if self.ch_ is not None:

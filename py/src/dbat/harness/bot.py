@@ -268,7 +268,7 @@ def _equip_bot(ch: Character, kit: int) -> None:
         n = _roll(state, g.object_prototypes.size())
         ch.inventory.add(g.read_object(vnums[n]) if n < len(vnums) else None)
     ch.leave()
-    char_to_room(g, ch, g.rooms.nth(_roll(state, g.rooms.size())))
+    char_to_room(ch, g.rooms.nth(_roll(state, g.rooms.size())))
 
 
 def _journal_lines(data: bytes) -> list[bytes]:

@@ -107,7 +107,7 @@ def _refused(ch: Character, victim: Character, spellnum: Spell, af: list[affecte
     return False
 
 
-def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
+def mag_affects(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
     """Every spell that does an affect comes through here. This determines the effect, whether it is added or
     replacement, whether it is legal or not, etc."""
     accum_affect = False
@@ -117,6 +117,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
 
     if victim is None or ch is None:
         return
+    g = ch.world
     af = _new_affects(spellnum)
     if _saved(level, ch, victim, spellnum):
         return
@@ -284,18 +285,17 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
 
 def _perform_mag_groups(level: int, ch: Character, tch: Character, spellnum: Spell) -> None:
     """Provides services to mag_groups(): the one to change to add new group spells."""
-    g = ch.world
     from dbat.systems.spells import spell_recall
 
     if spellnum == Spell.MASS_HEAL:
-        mag_points(g, level, ch, tch, Spell.HEAL)
+        mag_points(level, ch, tch, Spell.HEAL)
     elif spellnum == Spell.GROUP_ARMOR:
-        mag_affects(g, level, ch, tch, Spell.MAGE_ARMOR)
+        mag_affects(level, ch, tch, Spell.MAGE_ARMOR)
     elif spellnum == Spell.GROUP_RECALL:
         spell_recall(level, ch, tch, None, "")
 
 
-def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
+def mag_groups(level: int, ch: Character | None, spellnum: Spell) -> None:
     """Group spells affect everyone grouped with the caster who is in the room, caster last."""
     if ch is None:
         return
@@ -315,20 +315,22 @@ def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) 
     _perform_mag_groups(level, ch, ch, spellnum)
 
 
-def mag_masses(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
+def mag_masses(level: int, ch: Character | None, spellnum: Spell) -> None:
     """Mass spells affect every creature in the room except the caster. No spells of this class currently
     implemented."""
+    g = nn(ch).world
     for tch in g.room_people(nn(ch).in_room):
         if tch is ch:
             continue
 
 
-def mag_areas(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
+def mag_areas(level: int, ch: Character | None, spellnum: Spell) -> None:
     """Every spell that affects an area (room) runs through here."""
     to_char = ""
     to_room = ""
     if ch is None:
         return
+    g = ch.world
     if spellnum == Spell.EARTHQUAKE:
         to_char = "You gesture and the earth begins to shake all around you!"
         to_room = "$n gracefully gestures and the earth begins to shake violently!"
@@ -352,11 +354,12 @@ def mag_areas(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -
         mag_damage(level, ch, tch, spellnum)
 
 
-def mag_points(g: GameWorld, level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
+def mag_points(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
     """quirk: the healing is worked out and never given."""
     healing = 0
     if victim is None:
         return
+    g = victim.world
 
     if spellnum == Spell.CURE_LIGHT:
         healing = dice(g, 1, 8) + min(level, 5)
@@ -378,11 +381,12 @@ def mag_points(g: GameWorld, level: int, ch: Character | None, victim: Character
     update_position(victim)
 
 
-def mag_unaffects(g: GameWorld, level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
+def mag_unaffects(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
     msg_not_affected = True
     to_room = ""
     if victim is None:
         return
+    g = victim.world
 
     if spellnum in (Spell.HEAL, Spell.REMOVE_BLINDNESS):
         # Heal also restores health, so don't give the "no effect" message if the target isn't afflicted by the
@@ -412,10 +416,11 @@ def mag_unaffects(g: GameWorld, level: int, ch: Character | None, victim: Charac
         act(to_room, True, victim, None, ch, act_target(act_to.room))
 
 
-def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object | None, spellnum: Spell) -> None:
+def mag_alter_objs(level: int, ch: Character | None, obj: Object | None, spellnum: Spell) -> None:
     to_char = ""
     if obj is None:
         return
+    g = obj.world
 
     if spellnum == Spell.BLESSED:
         if not has_flag(obj, ExtraFlag.BLESS) and obj.weight <= 5 * level:
@@ -452,9 +457,10 @@ def mag_alter_objs(g: GameWorld, level: int, ch: Character | None, obj: Object |
         act(to_char, True, ch, obj, None, act_target(act_to.room))
 
 
-def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
+def mag_creations(level: int, ch: Character | None, spellnum: Spell) -> None:
     if ch is None:
         return
+    g = ch.world
 
     if spellnum == Spell.CREATE_FOOD:
         z = obj_vnum(10)
@@ -474,7 +480,7 @@ def mag_creations(g: GameWorld, level: int, ch: Character | None, spellnum: Spel
     events.load(tobj)
 
 
-def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
+def mag_affectsv(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
     """quirk: works the affects out and never gives them, only the messages."""
     accum_affect = False
     accum_duration = False

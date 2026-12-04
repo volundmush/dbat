@@ -102,7 +102,7 @@ class Zone(Entity):
                         for _, i in g.characters.visit():
                             if i.hometown == room_vnum(cmd.arg3) and i.mob_vnum() == mob.mob_vnum():
                                 room_max += 1
-                    char_to_room(g, mob, room_vnum(cmd.arg3))
+                    char_to_room(mob, room_vnum(cmd.arg3))
 
                     # Get rid of it if room_max has been met, ignore room_max if zero
                     if room_max and room_max >= cmd.arg4:  # (the C++'s break skips the tobj = nullptr below)
@@ -138,13 +138,11 @@ class Zone(Entity):
                             # count them if they've been removed from the room. We'll let max_in_mud handle those.").
                             # What it counts is the room's contents of this vnum, so those are what is counted (the
                             # same number, far faster).
-                            vnum = obj_get_vnum(g, obj)
-                            room_max = sum(
-                                1 for k in g.room_contents(room_vnum(cmd.arg3)) if obj_get_vnum(g, k) == vnum
-                            )
+                            vnum = obj_get_vnum(obj)
+                            room_max = sum(1 for k in g.room_contents(room_vnum(cmd.arg3)) if obj_get_vnum(k) == vnum)
 
                         obj.add_unique_id()
-                        obj_to_room(g, obj, room_vnum(cmd.arg3))
+                        obj_to_room(obj, room_vnum(cmd.arg3))
 
                         # Get rid of it if room_max has been met.
                         if room_max and room_max >= cmd.arg4:  # (the C++'s break skips the tmob = nullptr below)

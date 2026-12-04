@@ -341,10 +341,9 @@ def save_board(g: GameWorld, board: board_info | None) -> bool:
 
 def board_vnum_of(obj: Object) -> obj_vnum:
     """The board obj is, by its vnum (-1 for one with no prototype)."""
-    g = obj.world
     from dbat.entities.objects import obj_get_vnum
 
-    v = obj_get_vnum(g, obj)
+    v = obj_get_vnum(obj)
     return v if v is not None else obj_vnum(-1)
 
 

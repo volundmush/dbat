@@ -128,22 +128,21 @@ def roll_resisted(actor: Character, sact: Skill, resistor: Character, sres: Skil
 
 
 def spell_create_water(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
-    g = ch.world
     if obj is None:
         return
     if obj.type_flag == ItemType.DRINK_CONTAINER:
         if obj.liquid() is not Liquid.WATER and obj.value[VAL_DRINKCON_HOWFULL] != 0:
-            name_from_drinkcon(g, obj)
+            name_from_drinkcon(obj)
             obj.value[VAL_DRINKCON_LIQUID] = Liquid.JUICE.id
-            name_to_drinkcon(g, obj, Liquid.JUICE)
+            name_to_drinkcon(obj, Liquid.JUICE)
         else:
             water = max(obj.value[VAL_DRINKCON_CAPACITY] - obj.value[VAL_DRINKCON_HOWFULL], 0)
             if water > 0:
                 if obj.value[VAL_DRINKCON_HOWFULL] >= 0:
-                    name_from_drinkcon(g, obj)
+                    name_from_drinkcon(obj)
                 obj.value[VAL_DRINKCON_LIQUID] = Liquid.WATER.id
                 obj.value[VAL_DRINKCON_HOWFULL] = obj.value[VAL_DRINKCON_HOWFULL] + water
-                name_to_drinkcon(g, obj, Liquid.WATER)
+                name_to_drinkcon(obj, Liquid.WATER)
                 weight_change_object(obj, water)
                 act("$p is filled.", False, ch, obj, None, act_target(act_to.actor))
 
@@ -161,7 +160,7 @@ def spell_recall(level: int, ch: Character, victim: Character | None, obj: Objec
         return
     act("$n disappears.", True, victim, None, None, act_target(act_to.room))
     victim.leave()
-    char_to_room(g, victim, g.r_mortal_start_room)
+    char_to_room(victim, g.r_mortal_start_room)
     act("$n appears in the middle of the room.", True, victim, None, None, act_target(act_to.room))
     _arrive(victim)
 
@@ -178,7 +177,7 @@ def spell_teleport(level: int, ch: Character, victim: Character | None, obj: Obj
             break
     act("$n slowly fades out of existence and is gone.", False, victim, None, None, act_target(act_to.room))
     victim.leave()
-    char_to_room(g, victim, to_room)
+    char_to_room(victim, to_room)
     act("$n slowly fades into existence.", False, victim, None, None, act_target(act_to.room))
     _arrive(victim)
 
@@ -235,7 +234,7 @@ def spell_summon(level: int, ch: Character, victim: Character | None, obj: Objec
 
     act("$n disappears suddenly.", True, victim, None, None, act_target(act_to.room))
     victim.leave()
-    char_to_room(g, victim, ch.in_room)
+    char_to_room(victim, ch.in_room)
     act("$n arrives suddenly.", True, victim, None, None, act_target(act_to.room))
     act("$n has summoned you!", False, ch, None, victim, act_target(act_to.vict))
     _arrive(victim)
@@ -453,7 +452,7 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
     portal.value[VAL_PORTAL_MAXHEALTH] = 100
     portal.timer = level // 10
     portal.add_unique_id()
-    obj_to_room(g, portal, ch.in_room)
+    obj_to_room(portal, ch.in_room)
     act("$n opens a portal in thin air.", True, ch, None, None, act_target(act_to.room))
     act("You open a portal out of thin air.", True, ch, None, None, act_target(act_to.actor))
     # create the portal at the other end
@@ -463,6 +462,6 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
     tportal.value[VAL_PORTAL_MAXHEALTH] = 100
     tportal.timer = level // 10
     portal.add_unique_id()  # quirk: the first portal again, so the second has no unique id
-    obj_to_room(g, tportal, victim.in_room)
+    obj_to_room(tportal, victim.in_room)
     act("A shimmering portal appears out of thin air.", True, victim, None, None, act_target(act_to.room))
     act("A shimmering portal opens here for you.", True, victim, None, None, act_target(act_to.actor))

@@ -199,9 +199,9 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send("@YA {} soft sand is here.@n\r\n", bury)
                 return
             return
-        if obj_get_vnum(g, obj) == obj_vnum(11):
+        if obj_get_vnum(obj) == obj_vnum(11):
             ch.send("@wA gravity generator, set to {}x gravity, is built here", add_commas(obj.weight))
-        elif obj_get_vnum(g, obj) == obj_vnum(79):
+        elif obj_get_vnum(obj) == obj_vnum(79):
             ch.send(
                 "@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{}@D]@w is blocking access to the @G{}@w direction",
                 add_commas(obj.weight),
@@ -211,12 +211,12 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
             ch.send("@w")
             if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
                 if obj.posted_to is None:
-                    ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
+                    ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(obj)))
                     if obj.script and obj.proto_script:
                         ch.send("@D[@wT{:d}@D]@w ", obj.proto_script[0])
                 else:
                     if obj.posttype <= 0:
-                        ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(g, obj)))
+                        ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(obj)))
                         if obj.script and obj.proto_script:
                             ch.send("@D[@wT{:d}@D]@w ", obj.proto_script[0])
             if obj.posttype > 0:
@@ -227,9 +227,9 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 if not has_flag(obj, ExtraFlag.BURIED):
                     ch.send("{}@n", obj.description)
             if obj.type_flag == ItemType.VEHICLE:
-                if not has_flag(obj, ContainerFlag.CLOSED) and opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
+                if not has_flag(obj, ContainerFlag.CLOSED) and opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
                     ch.send("\r\n@c...its outer hatch is open@n")
-                elif not has_flag(obj, ContainerFlag.CLOSED) and opt_le(obj_get_vnum(g, obj), obj_vnum(19199)):
+                elif not has_flag(obj, ContainerFlag.CLOSED) and opt_le(obj_get_vnum(obj), obj_vnum(19199)):
                     ch.send("\r\n@c...its door is open@n")
             if obj.type_flag == ItemType.CONTAINER and not obj.is_corpse():
                 if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
@@ -250,7 +250,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                     ch.send(", and it has been ate on@n")
     elif _sw2 == ObjectDisplay.SHORT:
         if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
-            ch.send("[{:d}] ", raw_or_none(obj_get_vnum(g, obj)))
+            ch.send("[{:d}] ", raw_or_none(obj_get_vnum(obj)))
             if obj.script and obj.proto_script:
                 ch.send("[T{:d}] ", obj.proto_script[0])
         if has_flag(ch, PrefFlag.IHEALTH):
@@ -260,7 +260,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
         if obj.type_flag == ItemType.FOOD:
             if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
                 ch.send(", and it has been ate on.@n")
-        if obj_get_vnum(g, obj) == obj_vnum(255):
+        if obj_get_vnum(obj) == obj_vnum(255):
             _sw3 = obj.value[(0)]
             if _sw3 in (0, 1):
                 ch.send(" @D[@wQuality @RC@D]@n")
@@ -278,9 +278,9 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send(" @D[@wQuality @CA@D]@n")
             elif _sw3 == 8:
                 ch.send(" @D[@wQuality @GA+@D]@n")
-        if obj_get_vnum(g, obj) == obj_vnum(3424):
+        if obj_get_vnum(obj) == obj_vnum(3424):
             ch.send(" @D[@bInk Remaining@D: @w{:d}@D]@n", obj.value[(6)])
-        if obj_get_vnum(g, obj) == obj_vnum(3423):
+        if obj_get_vnum(obj) == obj_vnum(3423):
             ch.send(" @D[@B{:d}@D/@B24 Inks@D]@n", obj.value[(6)])
         if has_flag(obj, ExtraFlag.THROW):
             ch.send(" @D[@RThrow Only@D]@n")
@@ -358,7 +358,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
             ch.send("It looks like an arcane scroll.\r\n")
             display_scroll(ch, obj)
         elif _sw5 == ItemType.VEHICLE:
-            if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
+            if opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
                 ch.send("@YSyntax@D: @COpen hatch\r\n")
                 ch.send("@YSyntax@D: @CClose hatch\r\n")
@@ -369,7 +369,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send("@YSyntax@D: @CClose door\r\n")
                 ch.send("@YSyntax@D: @CEnter door\r\n")
         elif _sw5 == ItemType.HATCH:
-            if opt_gt(obj_get_vnum(g, obj), obj_vnum(19199)):
+            if opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
                 ch.send("@YSyntax@D: @COpen hatch\r\n")
                 ch.send("@YSyntax@D: @CClose hatch\r\n")
@@ -506,7 +506,7 @@ def show_obj_modifiers(obj: Object, ch: Character) -> bool:
             if not ch.is_npc() and obj.posted_to and obj.posttype <= 0:
                 obj2 = obj.posted_to
                 dvnum = ""
-                dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj_get_vnum(g, obj2)))
+                dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj_get_vnum(obj2)))
                 ch.send(
                     "\n...{}{} has been posted to it.",
                     dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else "",
@@ -546,9 +546,9 @@ def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: b
                          or (has_flag(j, ExtraFlag.DUPLICATE) and has_flag(i, ExtraFlag.DUPLICATE)))
                     and (j.posttype == 0 and i.posttype == 0)
                     and (j.fellow_wall is None and i.fellow_wall is None)
-                    and ((j.value[(0)] == i.value[(0)] and obj_get_vnum(g, j) == obj_vnum(255)
-                          and obj_get_vnum(g, i) == obj_vnum(255))
-                         or (obj_get_vnum(g, j) != obj_vnum(255) and obj_get_vnum(g, i) != obj_vnum(255)))
+                    and ((j.value[(0)] == i.value[(0)] and obj_get_vnum(j) == obj_vnum(255)
+                          and obj_get_vnum(i) == obj_vnum(255))
+                         or (obj_get_vnum(j) != obj_vnum(255) and obj_get_vnum(i) != obj_vnum(255)))
                 )  # fmt: skip
 
             # an earlier copy has already been shown, with the count

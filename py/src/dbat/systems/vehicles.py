@@ -93,7 +93,7 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
 
         was_in = vehicle.in_room
         vehicle.leave()
-        obj_to_room(g, vehicle, nn(room_get_dir_option(g, was_in, dir_)).to_room)
+        obj_to_room(vehicle, nn(room_get_dir_option(g, was_in, dir_)).to_room)
         controls = find_control(ch)
         if controls is not None:
             if controls.value[(3)] < 5:
@@ -466,7 +466,7 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
             g.send_to_room(vehicle.in_room, str_format("{} @wenters {}.\n\r", vehicle.short_description,
                                                                  vehicle_in_out.short_description))  # fmt: skip
             vehicle.leave()
-            obj_to_room(g, vehicle, is_going_to)
+            obj_to_room(vehicle, is_going_to)
             is_in = vehicle.in_room
             if ch.desc is not None:
                 act("", True, ch, None, None, act_target(act_to.room))
@@ -489,7 +489,7 @@ def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     g.send_to_room(vehicle.in_room, str_format("{} @wexits {}.\r\n", vehicle.short_description,
                                                          vehicle_in_out.short_description))  # fmt: skip
     vehicle.leave()
-    obj_to_room(g, vehicle, vehicle_in_out.in_room)
+    obj_to_room(vehicle, vehicle_in_out.in_room)
 
     roar = "@wThe @De@Wn@wg@Di@wn@We@Ds@w of the ship @rr@Ro@ra@Rr@w as it moves."
     if ch.desc is not None:
@@ -525,7 +525,7 @@ def _warp_to(ch: Character, vehicle: Object, to: room_vnum | None) -> None:
     g.send_to_room(vehicle.in_room, str_format(
         "{} @Bbegins to glow bright blue before disappearing in a flash of light!@n\r\n", vehicle.short_description))  # fmt: skip
     vehicle.leave()
-    obj_to_room(g, vehicle, to)
+    obj_to_room(vehicle, to)
     g.send_to_room(vehicle.in_room, str_format(
         "@BSuddenly in a flash of blue light @n{} @B appears instantly!@n\r\n", vehicle.short_description))  # fmt: skip
 
@@ -561,7 +561,7 @@ def do_warp(ch: Character, argument: str) -> None:
     if has_flag(g.room(room_vnum(1 if vehicle.in_room == room_vnum(0) else 0)), RoomFlag.SPACE):
         ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
-    if obj_get_vnum(g, vehicle) != obj_vnum(18400):
+    if obj_get_vnum(vehicle) != obj_vnum(18400):
         ch.send("Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n")
         return
 
@@ -715,7 +715,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
     g = ch.world
     pads_typed = ("1", "2", "3", "4")
     if not arg2:
-        if obj_vnum(46000) <= nn(obj_get_vnum(g, vehicle)) <= obj_vnum(46099):
+        if obj_vnum(46000) <= nn(obj_get_vnum(vehicle)) <= obj_vnum(46099):
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
             ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")  # fmt: skip
             _disp_ship_locations(ch, vehicle)
@@ -724,7 +724,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
         return
     land_location: room_vnum | None = room_vnum(50)
     on_pad = any(str_eq_nocase(arg2, p) for p in pads_typed)
-    if nn(obj_get_vnum(g, vehicle)) > obj_vnum(46099):
+    if nn(obj_get_vnum(vehicle)) > obj_vnum(46099):
         if not on_pad:
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
             return
@@ -750,7 +750,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
         act("@wThe ship slams into the ground and forms a small crater!@n", False, ch, None, None,
             act_target(act_to.room))  # fmt: skip
         vehicle.leave()
-        obj_to_room(g, vehicle, land_location)
+        obj_to_room(vehicle, land_location)
     else:
         where = vehicle.in_room
         orbit = _PADS.get(where.value) if where is not None else None
@@ -761,7 +761,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
             pad = next((room for typed, room in pads if str_eq_nocase(arg2, typed)), None)
             if pad is not None:
                 vehicle.leave()
-                obj_to_room(g, vehicle, room_vnum(pad))
+                obj_to_room(vehicle, room_vnum(pad))
             elif aborts:
                 act("@wLanding sequence aborted, improper coordinates.@n", False, ch, None, None,
                     act_target(act_to.actor))  # fmt: skip
@@ -807,7 +807,7 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
         if controls.value[(2)] < 0:
             controls.value[(2)] = 0
     vehicle.leave()
-    obj_to_room(g, vehicle, room_vnum(orbit))
+    obj_to_room(vehicle, room_vnum(orbit))
     look_at_room(vehicle.in_room, ch, 0)
     fuel = controls.value[(2)]
     ch.send("@RFUEL@D: {}{}@n\r\n", "@G" if fuel >= 200 else "@Y" if fuel >= 100 else "@r", add_commas(fuel))

@@ -217,7 +217,7 @@ class mob_editor(olc_session):
 
     def release(self, g: GameWorld) -> None:
         if self.has_mob:
-            free_mobile(g, self.mob)
+            free_mobile(self.mob)
             self.has_mob = False
 
     def text_done(self, d: descriptor_data, action: StringAdd) -> None:

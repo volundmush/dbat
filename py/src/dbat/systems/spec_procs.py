@@ -153,7 +153,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
             pet.name = str_format("{} {}", pet.name, pet_name)
             pet.description = str_format("{}A small sign on a chain around the neck says 'My name is {}'\r\n",
                                            pet.description, pet_name)  # fmt: skip
-        char_to_room(g, pet, ch.in_room)
+        char_to_room(pet, ch.in_room)
         pet.follow(ch)
         pet.master_id = ch.idnum
 
@@ -320,7 +320,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         obj2.aucTime = g.now()
         obj2.curBidder = -1
         obj2.leave()
-        obj_to_room(g, obj2, auct_room)
+        obj_to_room(obj2, auct_room)
         auc_save(g)
         ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
         mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
@@ -344,7 +344,7 @@ def _last_in_room(ch: Character, vnum: int) -> Object | None:
     g = ch.world
     found: Object | None = None
     for i in g.room_contents(ch.in_room):
-        if obj_get_vnum(g, i) == obj_vnum(vnum):
+        if obj_get_vnum(i) == obj_vnum(vnum):
             found = i
     return found
 

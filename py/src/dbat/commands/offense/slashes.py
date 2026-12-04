@@ -111,7 +111,7 @@ class CmdPhoenix(SwordAttack):
             set_flag(self.vict, AffFlag.ASHED, False)
 
     def object_damage(self) -> int:
-        return super().object_damage() * (3 if obj_get_vnum(self.g, self.obj) == GLACIER_WALL else 1)
+        return super().object_damage() * (3 if obj_get_vnum(self.obj) == GLACIER_WALL else 1)
 
 
 class CmdDarkness(SwordAttack):

@@ -94,7 +94,7 @@ __all__ = [
 ]
 
 
-def set_title(g: GameWorld, ch: Character | None, title: str) -> None:
+def set_title(ch: Character | None, title: str) -> None:
     """quirk: titles are disabled, and setting one only says so."""
     if ch is not None:
         ch.send("Title is disabled for the time being while Iovan works on a brand new and fancier title system.\r\n")
@@ -191,7 +191,7 @@ def gain_exp(ch: Character, gain: int) -> None:
     if gain > 0:
         gain = min(g.config_info.play.max_exp_gain, gain)  # put a cap on the max gain per kill
         obj = ch.equipment[WearSlot.SHOULDERS]
-        if obj is not None and obj_get_vnum(g, obj) == obj_vnum(1127):
+        if obj is not None and obj_get_vnum(obj) == obj_vnum(1127):
             spar = gain
             gain = int(gain + gain * 2.5)
             spar = gain - spar
@@ -417,8 +417,7 @@ def _healthy_check(ch: Character) -> None:
 
 def _wearing_stardust(ch: Character) -> bool:
     """quirk: 26 pieces of stardust armour, with only 22 places to wear them: never"""
-    g = ch.world
-    return sum(raw_or_none(obj_get_vnum(g, obj)) in range(1110, 1120) for obj in ch.equipment) == 26
+    return sum(raw_or_none(obj_get_vnum(obj)) in range(1110, 1120) for obj in ch.equipment) == 26
 
 
 def _in_regen_room(ch: Character) -> bool:
@@ -431,9 +430,8 @@ def _in_regen_room(ch: Character) -> bool:
 
 
 def _sits_on(ch: Character, vnum: int) -> bool:
-    g = ch.world
     chair = ch.sits
-    return chair is not None and obj_get_vnum(g, chair) == obj_vnum(vnum)
+    return chair is not None and obj_get_vnum(chair) == obj_vnum(vnum)
 
 
 def _standing_hoshijin_bonus(ch: Character) -> bool:
@@ -896,11 +894,11 @@ def _check_idling(ch: Character) -> None:
         ch.send("You have been idle, and are pulled into a void.\r\n")
         save_char(ch)
         ch.leave()
-        char_to_room(g, ch, room_vnum(1))
+        char_to_room(ch, room_vnum(1))
     elif ch.timer > g.config_info.play.idle_rent_time:
         if ch.in_room is not None:
             ch.leave()
-            char_to_room(g, ch, room_vnum(3))
+            char_to_room(ch, room_vnum(3))
         d = ch.desc
         if d is not None:
             ch.send("You are idle and are extracted safely from the game.\r\n")
@@ -1317,9 +1315,9 @@ def _corpse(j: Object) -> bool:
         if j.in_obj is not None:
             j.in_obj.inventory.add(jj)
         elif j.carried_by is not None:
-            obj_to_room(g, jj, nn(j.carried_by).in_room)
+            obj_to_room(jj, nn(j.carried_by).in_room)
         elif j.in_room is not None:
-            obj_to_room(g, jj, j.in_room)
+            obj_to_room(jj, j.in_room)
         else:
             mud_log("SYSERR: Assertion failed at point_update_objects()!")  # the C++'s core_dump()
     j.extract()
@@ -1366,7 +1364,7 @@ def _glacial_wall(j: Object) -> bool:
 def _ice(j: Object) -> bool:
     """Ice melts; True if it's gone."""
     g = j.world
-    if obj_get_vnum(g, j) == obj_vnum(79):
+    if obj_get_vnum(j) == obj_vnum(79):
         if j.in_room is not None and rand_number(g, 1, 2) == 2:
             return _glacial_wall(j)
         return False
@@ -1412,7 +1410,7 @@ def _point_update_objects(g: GameWorld) -> None:
     for j in g.each_object():
         # Let's get rid of dropped norent items.
         if (has_flag(j, ExtraFlag.NORENT) and j.worn_by is None and j.carried_by is None
-                and auction_obj(g) is not j and obj_get_vnum(g, j) != obj_vnum(7200)):  # fmt: skip
+                and auction_obj(g) is not j and obj_get_vnum(j) != obj_vnum(7200)):  # fmt: skip
             diff = g.now() - j.lload
             if diff > 240 and j.lload > 0:
                 mud_log(
@@ -1431,12 +1429,12 @@ def _point_update_objects(g: GameWorld) -> None:
         if j.is_corpse() and _corpse(j):
             continue
 
-        if obj_get_vnum(g, j) == obj_vnum(65) and j.healcharge < 20 and j.sitting is None:
+        if obj_get_vnum(j) == obj_vnum(65) and j.healcharge < 20 and j.sitting is None:
             j.healcharge = j.healcharge + rand_number(g, 0, 1)
         if j.type_flag == ItemType.PORTAL:
             if _burns_out(j, "A glowing portal fades from existence.", "A glowing portal fades from existence."):
                 continue
-        elif obj_get_vnum(g, j) == obj_vnum(1306):
+        elif obj_get_vnum(j) == obj_vnum(1306):
             if _burns_out(
                 j, "The $p@n settles to the ground and goes out.", "A $p@n settles to the ground and goes out."
             ):

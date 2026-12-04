@@ -63,7 +63,7 @@ def _read_trigger(g: GameWorld, reader: text_reader, vnum: trig_vnum) -> None:
     trig.program = lex(script, "* Empty script")  # an empty script gets a placeholder
     g.trigger_prototypes.insert(vnum, trig)
 
-    report_compile_errors(g, trig)
+    report_compile_errors(trig)
 
 
 def read_trigger_file(g: GameWorld, reader: text_reader) -> None:

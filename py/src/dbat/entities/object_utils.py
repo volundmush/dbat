@@ -66,7 +66,7 @@ def broken_update(g: GameWorld) -> None:
         health = k.value[VAL_ALL_HEALTH]  # Indicated the health of the object in question
         here = k.in_room
 
-        if obj_get_vnum(g, k) == obj_vnum(11):  # Gravity Generator
+        if obj_get_vnum(k) == obj_vnum(11):  # Gravity Generator
             grav_roll = rand_number(g, 0, 13)
             if (
                 health <= 10
@@ -80,7 +80,7 @@ def broken_update(g: GameWorld) -> None:
                 k.weight = _RAND_GRAVITY[grav_roll]
                 g.send_to_room(here, "@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")
 
-        if obj_get_vnum(g, k) == obj_vnum(3034) and here is not None:  # ATM
+        if obj_get_vnum(k) == obj_vnum(3034) and here is not None:  # ATM
             if health <= 10:
                 g.send_to_room(
                     here,
@@ -91,7 +91,7 @@ def broken_update(g: GameWorld) -> None:
             elif health <= 80 and dice == 4:
                 g.send_to_room(here, "@GThe damaged ATM spits out some money while flashing ERROR on its screen!@n\r\n")
                 money = g.create_money(rand_number(g, 1, 30))
-                obj_to_room(g, nn(money), here)
+                obj_to_room(nn(money), here)
             elif health <= 99 and dice < 4:
                 g.send_to_room(here, "@RThe ATM machine emits a loud grinding sound from inside.@n\r\n")
 

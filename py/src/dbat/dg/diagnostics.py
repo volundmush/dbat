@@ -133,7 +133,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         ch.send("@g[ {}{} ]\r\n@n", text, ctx)
 
 
-def report_compile_errors(g: GameWorld, trig: TriggerTemplate, d: descriptor_data | None = None) -> None:
+def report_compile_errors(trig: TriggerTemplate, d: descriptor_data | None = None) -> None:
     """Logs why trig's script doesn't compile, a line per error, and tells d too if there is one (trigedit's
     builder)."""
     from dbat.dg.program import Program

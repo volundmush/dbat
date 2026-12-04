@@ -357,8 +357,7 @@ def check_eq(ch: Character) -> None:
 
 
 def _has_scanner(ch: Character) -> bool:
-    g = ch.world
-    return any(obj_get_vnum(g, obj) == obj_vnum(13600) for obj in ch.inventory)
+    return any(obj_get_vnum(obj) == obj_vnum(13600) for obj in ch.inventory)
 
 
 def _in_pocket_dimension(room: room_vnum | None) -> bool:
@@ -614,7 +613,7 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
             or who is None
             or who is ch
             or who.race is Race.ANDROID
-            or not planet_check(g, ch, who)
+            or not planet_check(ch, who)
         ):
             continue
         pathway = ""

@@ -115,7 +115,7 @@ def place_player(d: descriptor_data) -> int:
     # registered first, as rooms and inventories list their members by id
     ch.id = ch.idnum
     register_character(ch)
-    char_to_room(g, ch, load_room)
+    char_to_room(ch, load_room)
     load_result = Crash_load(ch)
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
@@ -375,7 +375,7 @@ def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how
         # we've found a duplicate - blow him away, dumping his eq in limbo.
         if ch.in_room is not None:
             ch.leave()
-        char_to_room(g, ch, room_vnum(1))
+        char_to_room(ch, room_vnum(1))
         ch.extract()
     return target, how
 
@@ -936,10 +936,10 @@ def _settle_entered_player(ch: Character) -> None:
     low = here is None or here <= room_vnum(1)  # (none counts as below everything, as an empty optional does)
     if low and ch.load_room is not None:
         ch.leave()
-        char_to_room(g, ch, _room_or_void(g, ch.load_room))
+        char_to_room(ch, _room_or_void(g, ch.load_room))
     elif low:
         ch.leave()
-        char_to_room(g, ch, _room_or_void(g, room_vnum(300)))
+        char_to_room(ch, _room_or_void(g, room_vnum(300)))
     else:
         look_at_room(ch.in_room, ch, 0)
 

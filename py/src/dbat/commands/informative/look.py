@@ -591,7 +591,7 @@ def _look_in_direction(ch: Character, dir_: Direction) -> None:
         return
     if exit_.general_description:
         ch.send("{}", exit_.general_description)
-    elif next((o for o in ch.inventory if obj_get_vnum(g, o) == obj_vnum(17)), None) is None:
+    elif next((o for o in ch.inventory if obj_get_vnum(o) == obj_vnum(17)), None) is None:
         ch.send("You were unable to discern anything about that direction. Try looking again...\r\n")
         ch.inventory.add(g.read_object(obj_vnum(17)))
     kw = _exit_keyword(exit_)
@@ -646,7 +646,6 @@ _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 
 
 def _look_in_container(ch: Character, obj: Object, bits: object | None) -> None:
-    g = ch.world
     from dbat.commands.informative.show import list_obj_to_char
     from dbat.consts import ContainerFlag, FindFlag, act_to
     from dbat.entities.objects import obj_get_vnum
@@ -656,7 +655,7 @@ def _look_in_container(ch: Character, obj: Object, bits: object | None) -> None:
         ch.send("It is closed.\r\n")
         return
     ch.send("{}", obj.short_description)
-    v = obj_get_vnum(g, obj)
+    v = obj_get_vnum(obj)
     if obj.type_flag == ItemType.CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
         act("$n looks in $p.", True, ch, obj, None, act_target(act_to.room))
     if bits == FindFlag.OBJ_INV:

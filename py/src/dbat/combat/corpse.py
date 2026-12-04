@@ -95,7 +95,7 @@ def leave_part(vict: Character, part: Severed) -> None:
     obj.weight = rand_number(g, 4, 10)
     obj.cost_per_day = 0
     obj.add_unique_id()
-    obj_to_room(g, obj, vict.in_room)
+    obj_to_room(obj, vict.in_room)
 
 
 # How a corpse looks by how its owner died: (keywords, long description, short description), each taking the name
@@ -159,7 +159,7 @@ def _falls_to_ash(ch: Character) -> None:
     else:
         n = 1
     for _ in range(n):
-        obj_to_room(g, nn(g.read_object(ASHES)), ch.in_room)
+        obj_to_room(nn(g.read_object(ASHES)), ch.in_room)
 
 
 def _as_container(corpse: Object, ch: Character) -> None:
@@ -205,11 +205,11 @@ def make_player_corpse(ch: Character) -> None:
     corpse.timer = g.config_info.play.max_pc_corpse_time
     set_flag(corpse, ExtraFlag.UNIQUE_SAVE, True)
     for obj in ch.inventory:
-        if not _stays_with_owner(obj_get_vnum(g, obj)):
+        if not _stays_with_owner(obj_get_vnum(obj)):
             obj.leave()
             corpse.inventory.add(obj)
     _take_gold(corpse, ch)
-    obj_to_room(g, corpse, ch.in_room)
+    obj_to_room(corpse, ch.in_room)
 
 
 def _carve(ch: Character, killer: Character | None) -> None:
@@ -262,4 +262,4 @@ def make_corpse(ch: Character, killer: Character | None) -> None:
         ch.carrying.clear()
         ch.carry_items = 0
         ch.carry_weight = 0
-    obj_to_room(g, corpse, ch.in_room)
+    obj_to_room(corpse, ch.in_room)

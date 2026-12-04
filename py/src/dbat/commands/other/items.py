@@ -85,7 +85,6 @@ __all__ = [
 def _boost_obj(obj: Object, ch: Character) -> None:
     """Worn equipment made by someone level 30 or more gets their level, rounded down to ten (at most 100), and
     stats to match."""
-    g = obj.world
     level = ch.total_level()
     if level < 30:
         return
@@ -93,7 +92,7 @@ def _boost_obj(obj: Object, ch: Character) -> None:
     boost = min(level, 100) // 10 * 10
     obj.level = boost
     obj.set_affect(0, Apply.ARMOR, obj.affect_at(0).modifier + boost * level)
-    pants = obj_get_vnum(g, obj) == obj_vnum(91)
+    pants = obj_get_vnum(obj) == obj_vnum(91)
     obj.set_affect(1, Apply.STRENGTH if pants else Apply.INTELLIGENCE, boost // 20)
 
 
@@ -183,7 +182,7 @@ def _make(c: _creation) -> Callable[[Character, _form_request], None]:
         if c.boosted:
             _boost_obj(obj, ch)
         if c.on_floor:
-            obj_to_room(g, obj, ch.in_room)
+            obj_to_room(obj, ch.in_room)
         else:
             ch.inventory.add(obj)
         if c.no_rent:
@@ -298,7 +297,7 @@ def _elixir(ch: Character, req: _form_request) -> None:
         return
 
     obj = _conjure(g, obj_vnum(86))
-    obj_to_room(g, obj, ch.in_room)
+    obj_to_room(obj, ch.in_room)
     obj.size = get_size(ch)
     _created(ch, obj, cost)
     ch.lose_health_percent(1, 1)
@@ -871,8 +870,7 @@ def _between(v: obj_vnum | None, low: int, high: int) -> bool:
 
 def _unforgeable(obj: Object) -> str:
     """Why obj can't be forged, if it can't"""
-    g = obj.world
-    vnum = obj_get_vnum(g, obj)
+    vnum = obj_get_vnum(obj)
     if vnum is None:  # a corpse, money or the like: there's no prototype to make the copy from
         return "You can not make a forgery of that!\r\n"
     if opt_ge(vnum, obj_vnum(60000)) or vnum == obj_vnum(0):
@@ -886,14 +884,11 @@ def _unforgeable(obj: Object) -> str:
 
 def _usable_kit(ch: Character, vnum: obj_vnum) -> Object | None:
     """The first of ch's kits of this number that's neither broken nor fake"""
-    g = ch.world
     return next(
         (
             obj
             for obj in ch.inventory
-            if obj_get_vnum(g, obj) == vnum
-            and not has_flag(obj, ExtraFlag.BROKEN)
-            and not has_flag(obj, ExtraFlag.FORGED)
+            if obj_get_vnum(obj) == vnum and not has_flag(obj, ExtraFlag.BROKEN) and not has_flag(obj, ExtraFlag.FORGED)
         ),
         None,
     )
@@ -919,7 +914,7 @@ class CmdForgery(Command):
         if kit is None:
             ch.send("You need a forgery kit.\r\n")
             return
-        if obj_get_vnum(g, original) == obj_vnum(19):
+        if obj_get_vnum(original) == obj_vnum(19):
             ch.send("You can't duplicate a forgery kit.\r\n")
             return
         if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
@@ -973,7 +968,7 @@ class CmdForgery(Command):
             ch.wait = PULSE_2SEC
             return
 
-        fake = nn(g.read_object(nn(obj_get_vnum(g, original))))  # _unforgeable() refused one with no prototype
+        fake = nn(g.read_object(nn(obj_get_vnum(original))))  # _unforgeable() refused one with no prototype
         fake.add_unique_id()
         set_flag(fake, ExtraFlag.FORGED, True)
         # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
@@ -1140,7 +1135,7 @@ class CmdDisguise(Command):
 def _use_supply(ch: Character, item: Object) -> None:
     """use (medical supplies): each of these does its own thing; anything else isn't to be used"""
     g = ch.world
-    match raw_or_none(obj_get_vnum(g, item)):
+    match raw_or_none(obj_get_vnum(item)):
         case 381:  # stamina injector
             if ch.current_stamina() >= ch.maximum_stamina():
                 ch.send("Your stamina is full.\r\n")
@@ -1472,7 +1467,7 @@ class CmdFix(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not ch.knows_skill(Skill.FIX):
@@ -1495,7 +1490,7 @@ class CmdFix(Command):
                 ch.send(why)
                 return
         # custom gear takes an orb
-        custom = obj is not None and obj_get_vnum(g, obj) in (obj_vnum(20099), obj_vnum(20098))
+        custom = obj is not None and obj_get_vnum(obj) in (obj_vnum(20099), obj_vnum(20098))
         kit = _usable_kit(ch, obj_vnum(13593 if custom else 48))
         if kit is None:
             ch.send(

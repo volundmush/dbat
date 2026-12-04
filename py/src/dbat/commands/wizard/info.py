@@ -199,7 +199,7 @@ class CmdFinddoor(Command):
             if obj is None:
                 ch.send("What key do you want to find a door for?\r\n")
             else:
-                vnum = obj_get_vnum(g, obj)
+                vnum = obj_get_vnum(obj)
         if vnum is not None:
             assert obj is not None
             buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj.short_description)
@@ -371,10 +371,10 @@ def _do_stat_room(ch: Character) -> None:
 
 def _do_stat_object(ch: Character, j: Object) -> None:
     g = ch.world
-    vnum = raw_or_none(obj_get_vnum(g, j))  # printed: -1 for one with no prototype
+    vnum = raw_or_none(obj_get_vnum(j))  # printed: -1 for one with no prototype
     if j.lload > 0:
         ch.send("LOADED DROPPED: [{}]\r\n", asctime_text(j.lload))
-    if obj_get_vnum(g, j) == obj_vnum(65):
+    if obj_get_vnum(j) == obj_vnum(65):
         ch.send("Healing Tank Charge Level: [{:d}]\r\n", j.healcharge)
     ch.send("Name: '{}', Keywords: {}, Size: {}\r\n", j.short_description or "<None>", j.name, j.size.label)  # fmt: skip
 
@@ -748,7 +748,7 @@ def _stat_file(ch: Character, name: str) -> None:
         ch.send("There is no such player.\r\n")
         victim.free()
         return
-    char_to_room(g, victim, room_vnum(0))
+    char_to_room(victim, room_vnum(0))
     if victim.admlevel > ch.admlevel:
         ch.send("Sorry, you can't do that.\r\n")
     else:
@@ -847,7 +847,7 @@ class CmdVstat(Command):
                 ch.send("There is no monster with that number.\r\n")
                 return
             mob = nn(g.read_mobile(mr_num))
-            char_to_room(g, mob, room_vnum(0))
+            char_to_room(mob, room_vnum(0))
             _do_stat_character(ch, mob)
             mob.extract()
         elif is_abbrev(buf, "obj"):
@@ -1525,7 +1525,7 @@ class CmdZcheck(Command):
                     buf += "- has unformatted extra description\r\n"
                 # ADDITIONAL OBJ CHECKS HERE
                 if found:
-                    ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(g, obj)), obj.short_description, buf)
+                    ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(obj)), obj.short_description, buf)
                 buf = ""
                 found = False
 

@@ -153,7 +153,7 @@ def _launch(
     ball = ch.world.read_object(vnum)
     if ball is None:  # a builder deleted it
         return
-    obj_to_room(ch.world, ball, ch.in_room)
+    obj_to_room(ball, ch.in_room)
     ball.target = vict
     ball.kicharge = attack_damage(ch, kind, roll, share)
     ball.kitype = skill
@@ -229,13 +229,13 @@ class Projectile:
 
 class Homing(Projectile):
     def tick(self) -> None:
-        g, ball, vict = self.g, self.ball, self.vict
+        ball, vict = self.ball, self.vict
         if not ball.in_room:
             return
         if ball.in_room != vict.in_room:
             self.tell(texts.PURSUES_ON)
             ball.leave()
-            obj_to_room(g, ball, vict.in_room)
+            obj_to_room(ball, vict.in_room)
             return
         self.tell(texts.ROCKETS)
         self.strikes()
@@ -283,7 +283,7 @@ def homing_balls_tick(g: GameWorld) -> None:
     for ball in g.each_object():
         if ball.kicharge <= 0:
             continue
-        kind = _AFTER_SOMEONE.get(obj_get_vnum(g, ball))
+        kind = _AFTER_SOMEONE.get(obj_get_vnum(ball))
         if kind is not None and ball.target is not None and ball.user is not None:
             kind(ball, ball.user, ball.target).tick()
 
@@ -410,7 +410,7 @@ _FALLING: Final[dict[Skill | None, type[FallingBall]]] = {
 
 def charged_balls_tick(g: GameWorld) -> None:
     for obj in g.each_object():
-        if obj.kicharge <= 0 or obj_get_vnum(g, obj) not in CHARGED_BALLS:
+        if obj.kicharge <= 0 or obj_get_vnum(obj) not in CHARGED_BALLS:
             continue
         if obj.distance > 0:
             act("$p@W descends slowly towards the ground!@n", True, None, obj, None, act_target(act_to.room))

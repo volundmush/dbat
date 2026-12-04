@@ -137,7 +137,7 @@ def rooms(g: GameWorld, out: TextIO) -> None:
         for id_ in r.contents.ids():
             o = g.objects.find(id_)
             if o is not None:
-                here += str_format(" o{:d}", raw_or_none(obj_get_vnum(g, o)))
+                here += str_format(" o{:d}", raw_or_none(obj_get_vnum(o)))
         for id_ in r.people.ids():
             c = g.characters.find(id_)
             if c is not None:

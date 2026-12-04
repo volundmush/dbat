@@ -81,10 +81,9 @@ def _song_name(song: Song | None) -> str:
 
 def _held_instrument(ch: Character) -> obj_vnum | None:
     """The vnum of the last ocarina ch carries, if any"""
-    g = ch.world
     instrument = None
     for obj in ch.inventory:
-        v = obj_get_vnum(g, obj)
+        v = obj_get_vnum(obj)
         if v in (obj_vnum(8802), obj_vnum(8807)):
             instrument = v
     return instrument
@@ -219,7 +218,6 @@ def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
 
 
 def _teleport_listener(ch: Character, vict: Character, to: _destination) -> None:
-    g = ch.world
     act_triple(
         act_msgs(
             str_format("@CYour Teleportation Melody has transported @c$N@C to {} in a flash!@n", to.planet),
@@ -232,7 +230,7 @@ def _teleport_listener(ch: Character, vict: Character, to: _destination) -> None
         vict,
     )
     vict.leave()
-    char_to_room(g, vict, room_vnum(to.room))
+    char_to_room(vict, room_vnum(to.room))
 
 
 def _resolve_song(ch: Character) -> None:
@@ -303,7 +301,7 @@ def _resolve_song(ch: Character) -> None:
     if teleport is None:
         return
     ch.leave()
-    char_to_room(g, ch, room_vnum(teleport.room))
+    char_to_room(ch, room_vnum(teleport.room))
     ch.song = None
     act(
         str_format(

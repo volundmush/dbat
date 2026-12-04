@@ -89,13 +89,12 @@ class Places:
         return self.in_room is not None and room_vnum(low_rnum) <= self.in_room <= room_vnum(high_rnum)
 
     def teleport_to(self: Character, rnum: room_vnum | None) -> None:
-        g = self.world
         from dbat.combat.fighting import update_position
         from dbat.commands.informative.look import look_at_room
         from dbat.entities.relocate import char_to_room
 
         self.leave()
-        char_to_room(g, self, rnum)
+        char_to_room(self, rnum)
         look_at_room(self.in_room, self, 0)
         update_position(self)
 
@@ -133,9 +132,9 @@ class Places:
         self.leave()
         droom = self.droom
         if droom is not None and droom != room_vnum(0) and droom != room_vnum(1):
-            char_to_room(g, self, droom)
+            char_to_room(self, droom)
         else:
-            char_to_room(g, self, self.sensei.start_room())
+            char_to_room(self, self.sensei.start_room())
         look_at_room(self.in_room, self, 0)
 
         dur = 100
