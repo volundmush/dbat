@@ -5,6 +5,7 @@ call_magic() runs (mag_affects(), mag_points() and the rest)."""
 
 from __future__ import annotations
 
+from dbat.combat.fighting import update_position
 from dbat.consts import (
     VAL_FOOD_POISON,
     VAL_WEAPON_DAMSIZE,
@@ -26,7 +27,6 @@ from dbat.entities.objects import read_object
 from dbat.net.messages import act, act_target
 from dbat.skills import Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum
-from dbat.systems.fight import update_pos
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -377,7 +377,7 @@ def mag_points(g: GameWorld, level: int, ch: Character | None, victim: Character
         victim.restore(True)
     # (the C++'s ART_WHOLENESS_OF_BODY branch: 1001, past the table, never reached)
     del healing
-    update_pos(g, victim)
+    update_position(victim)
 
 
 def mag_unaffects(g: GameWorld, level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:

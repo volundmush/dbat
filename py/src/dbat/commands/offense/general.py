@@ -4,6 +4,7 @@ flee."""
 from __future__ import annotations
 
 from dbat.combat.death import raw_kill
+from dbat.combat.fighting import set_fighting, stop_fighting
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import DamageSort
 from dbat.commands.base import Command, Name
@@ -30,7 +31,6 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
-from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -304,7 +304,7 @@ class CmdRescue(Command):
                 helpee,
                 act_target(act_to.notvict),
             )
-            stop_fighting(g, opponent)
+            stop_fighting(opponent)
             Hit(ch, opponent, rand_number(g, 1, ch.total_level()), DamageSort.KI).deal()
             Hit(opponent, ch, rand_number(g, 1, ch.total_level()), DamageSort.KI).deal()
 
@@ -345,9 +345,9 @@ class CmdAssist(Command):
                 act(g, "$N assists you!", False, helpee, None, ch, act_target(act_to.actor))
                 act(g, "$n assists $N.", True, ch, None, helpee, act_target(act_to.notvict))
                 if ch.fighting is None:
-                    set_fighting(g, ch, opponent)
+                    set_fighting(ch, opponent)
                 if opponent.fighting is None:
-                    set_fighting(g, opponent, ch)
+                    set_fighting(opponent, ch)
 
 
 class CmdKill(Command):

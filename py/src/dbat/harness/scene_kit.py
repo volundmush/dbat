@@ -8,6 +8,7 @@ import os
 from collections.abc import Iterator
 from dataclasses import dataclass
 
+from dbat.combat import fighting
 from dbat.consts import (
     VAL_ALL_MATERIAL,
     VAL_WEAPON_DAMTYPE,
@@ -790,3 +791,7 @@ def zone_set_flag(zone: Zone, flag: ZoneFlag, on: bool) -> None:
 
 def room_set_flag(g: GameWorld, room: room_vnum | None, flag: RoomFlag, on: bool) -> None:
     set_flag(room_of(g, room), flag, on)
+
+
+def set_fighting(g: GameWorld, ch: Character, vict: Character) -> None:
+    fighting.set_fighting(ch, vict)

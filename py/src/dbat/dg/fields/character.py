@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
+from dbat.combat.fighting import update_position
 from dbat.consts import (
     AffFlag,
     Condition,
@@ -34,7 +35,6 @@ from dbat.net.messages import send_to_room
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import update_pos
 from dbat.systems.races import get_size
 from dbat.util.args import skip_spaces, take_quoted
 from dbat.util.stringutils import compare_nocase_n, is_number, parse_int, str_eq_nocase
@@ -233,7 +233,7 @@ def _rpp(q: FieldQuery, c: Character) -> str:
 def _hitp(q: FieldQuery, c: Character) -> str:
     _points(q, c, Character.gain_health, Character.lose_health)
     if q.has_arg():
-        update_pos(q.g, c)
+        update_position(c)
     return _number(c.current_power_level())
 
 

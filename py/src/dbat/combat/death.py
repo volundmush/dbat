@@ -34,6 +34,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+lazy from dbat.combat.fighting import stop_fighting, update_position
 lazy from dbat.combat.rewards import kill_points
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.misc.techniques import handle_multi_merge
@@ -42,7 +43,6 @@ lazy from dbat.db.etc.time_file import save_mud_time
 lazy from dbat.db.objsave import Crash_delete_crashfile
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg import events
-lazy from dbat.systems.fight import stop_fighting, update_pos
 
 __all__ = ["death_cry", "die", "raw_kill"]
 
@@ -150,7 +150,7 @@ def _wished_immortal(ch: Character) -> bool:
     ch.remove_empty_affects_setting(AffFlag.POISON)
     _fed(ch)
     if ch.fighting is not None:
-        stop_fighting(g, ch)
+        stop_fighting(ch)
     ch.position = Position.SITTING
     ch.teleport_to(ch.sensei.start_room())
     return True
@@ -226,9 +226,8 @@ def death_cry(ch: Character) -> None:
 
 def raw_kill(ch: Character, killer: Character | None) -> None:
     """ch is dead: nothing saves them now."""
-    g = ch.world
     if ch.fighting is not None:
-        stop_fighting(g, ch)
+        stop_fighting(ch)
     while ch.affected:
         ch.remove_affect(ch.affected[0])
     # To make ordinary commands work in scripts.  welcor
@@ -240,7 +239,7 @@ def raw_kill(ch: Character, killer: Character | None) -> None:
             death_cry(ch)
     else:
         death_cry(ch)
-    update_pos(g, ch)
+    update_position(ch)
     if ch.is_npc():
         _mob_dies(ch, killer)
     else:
@@ -287,10 +286,10 @@ def _player_dies(ch: Character) -> None:
             ch.inventory.add(nn(read_object(g, MAP)))
     _let_go(ch)
     if ch.fighting is not None:
-        stop_fighting(g, ch)
+        stop_fighting(ch)
     for other in g.each_fighting():
         if other.fighting is ch:
-            stop_fighting(g, other)
+            stop_fighting(other)
     afterwards = Afterwards.of(ch)
     match afterwards:
         case Afterwards.AFTERLIFE:

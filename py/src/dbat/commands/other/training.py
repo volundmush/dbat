@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.fighting import set_fighting
 from dbat.combat.groups import leader_sensei
 from dbat.commands.base import Command, Name
 from dbat.commands.misc.techniques import ash_burn
@@ -53,7 +54,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import set_fighting
 from dbat.systems.guild import do_teach
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.systems.weather import oozaru_transform
@@ -830,9 +830,9 @@ def _stop_absorbing(g: GameWorld, ch: Character, target: Character, why: str) ->
     act(g, "@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
     absorber = nn(target.absorbby)  # quirk: ch, so neither fights the other (set_fighting ignores it)
     if ch.fighting is None or ch.fighting is not target:
-        set_fighting(g, ch, absorber)
+        set_fighting(ch, absorber)
     if absorber.fighting is None or absorber.fighting is not ch:
-        set_fighting(g, absorber, ch)
+        set_fighting(absorber, ch)
     target.absorbby = None
     ch.absorbing = None
 

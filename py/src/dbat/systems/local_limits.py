@@ -9,6 +9,7 @@ import os
 import subprocess
 from collections.abc import Callable
 
+from dbat.combat.fighting import regrow_limbs, stop_fighting, update_position
 from dbat.commands.other.rp import hint_system
 from dbat.consts import (
     IMMLIST_FILE,
@@ -71,7 +72,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
-from dbat.systems.fight import mutant_limb_regen, stop_fighting, update_pos
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
@@ -879,8 +879,8 @@ def _check_idling(g: GameWorld, ch: Character) -> None:
         ch.was_in_room = ch.in_room
         fighting = ch.fighting
         if fighting is not None:
-            stop_fighting(g, fighting)
-            stop_fighting(g, ch)
+            stop_fighting(fighting)
+            stop_fighting(ch)
         _void_load_room(g, ch)
         act(g, "$n disappears into the void.", True, ch, None, None, act_target(act_to.room))
         ch.send("You have been idle, and are pulled into a void.\r\n")
@@ -1193,7 +1193,7 @@ def _awake_update(g: GameWorld, i: Character) -> None:
     if has_flag(i, PlayerFlag.AURALIGHT):
         _aura_light(g, i)
     if i.has_mutation(Mutation.LIMB_REGENERATION):
-        mutant_limb_regen(g, i)
+        regrow_limbs(i)
     _sleep_and_kaioken(g, i)
     if has_flag(i, AffFlag.BURNED) and rand_number(g, 1, 5) >= 4:
         i.send("Your burns are healed now.\r\n")
@@ -1220,7 +1220,7 @@ def _awake_update(g: GameWorld, i: Character) -> None:
     if has_flag(i, AffFlag.POISON):
         _poison(g, i)
     if i.position <= Position.STUNNED:
-        update_pos(g, i)
+        update_position(i)
 
 
 def _point_update_characters(g: GameWorld) -> None:

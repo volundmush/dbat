@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dbat.combat.arith import add_share, tier
+from dbat.combat.combos import multihit
 from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Outcome
@@ -19,7 +20,6 @@ from dbat.consts import (
 from dbat.entities.flags import has_flag
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.combat import handle_multihit
 from dbat.util.rng import rand_number
 
 __all__ = [
@@ -50,7 +50,7 @@ class CmdGalikgun(KiAttack):
 
     def landed(self) -> None:
         super().landed()
-        handle_multihit(self.g, self.ch, self.vict)
+        multihit(self.ch, self.vict)
 
 
 class CmdFinalflash(KiAttack):

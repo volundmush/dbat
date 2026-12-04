@@ -11,6 +11,7 @@ from dbat.combat.damage import attack_damage
 from dbat.combat.defence import Defences, parry_roll
 from dbat.combat.engine.ki import KiAttack
 from dbat.combat.engine.strike import Needs, Strike
+from dbat.combat.fighting import impact_sound
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Name
@@ -35,7 +36,6 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.fight import impact_sound
 from dbat.systems.techniques import (
     tech_handle_crashdown,
     tech_handle_fireshield,
@@ -158,14 +158,14 @@ class CmdSlam(Strike):
         self.tell(texts.SLAM_CRATER)
         match room_sect(g, here):
             case Sector.INSIDE:
-                impact_sound(g, self.ch, "@wA loud roar is heard nearby!@n\r\n")
+                impact_sound(self.ch, "@wA loud roar is heard nearby!@n\r\n")
                 self.show(_INSIDE[rand_number(g, 1, 8) - 1])
             case Sector.UNDERWATER:
                 self.show(_UNDERWATER[rand_number(g, 1, 3) - 1])
             case Sector.SHALLOWS | Sector.WATER:
                 self.show(_ON_WATER[rand_number(g, 1, 3) - 1])
             case _:
-                impact_sound(g, self.ch, "@wA loud roar is heard nearby!@n\r\n")
+                impact_sound(self.ch, "@wA loud roar is heard nearby!@n\r\n")
                 roll = rand_number(g, 1, 8)
                 if roll != 2:
                     self.show(_OUTDOORS[roll - 1])

@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, Condition, ConnectionState, Position, WearSlot
+lazy from dbat.combat.fighting import stop_fighting
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.consts import (
@@ -37,7 +38,6 @@ lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.structs import player_special_data
 lazy from dbat.systems.class_ import max_age
-lazy from dbat.systems.fight import stop_fighting
 lazy from dbat.systems.races import set_height_and_weight_by_race
 lazy from dbat.util.asserts import nn
 lazy from dbat.util.log import mud_log
@@ -204,11 +204,11 @@ class Lifecycle:
                 obj_to_room(g, self.equipment.unequip(i), self.in_room)
 
         if self.fighting is not None:
-            stop_fighting(g, self)
+            stop_fighting(self)
 
         for k in g.each_fighting():
             if k.fighting is self:
-                stop_fighting(g, k)
+                stop_fighting(k)
 
         self.leave()
 

@@ -4,6 +4,7 @@ snoop_check()."""
 
 from __future__ import annotations
 
+from dbat.combat.fighting import stop_fighting
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
 from dbat.commands.other.rp import log_imm_action
@@ -37,7 +38,6 @@ from dbat.entities.room_utils import room_contents_slot, room_get_zone, room_of
 from dbat.net.messages import act, act_target, send_to_all, send_to_room
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
 from dbat.structs import GameWorld, id_list, mob_vnum, obj_vnum, zone_vnum
-from dbat.systems.fight import stop_fighting
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -747,9 +747,9 @@ class CmdPeace(Command):
         for vict in room_people(g, ch.in_room):
             if vict.admlevel > ch.admlevel:
                 continue
-            stop_fighting(g, vict)
+            stop_fighting(vict)
             vict.position = Position.SITTING
-        stop_fighting(g, ch)
+        stop_fighting(ch)
         ch.position = Position.STANDING
 
 

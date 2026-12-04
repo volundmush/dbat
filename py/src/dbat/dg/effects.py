@@ -224,14 +224,14 @@ def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
 
 
 def damage(g: GameWorld, vict: Character, dam: int) -> None:
+    from dbat.combat.fighting import update_position
     from dbat.consts import AdminFlag
-    from dbat.systems.fight import update_pos
 
     if has_flag(vict, AdminFlag.NODAMAGE) and dam > 0:
         vict.send("Being the cool immortal you are, you sidestep a trap, obviously placed to kill you.\r\n")
         return
     vict.lose_health(dam, 0)
-    update_pos(g, vict)
+    update_position(vict)
     _send_char_pos(g, vict, dam)
     if vict.position == Position.DEAD:
         if not vict.is_npc():

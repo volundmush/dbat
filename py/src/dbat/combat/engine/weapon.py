@@ -42,8 +42,8 @@ from dbat.skills import Skill
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
+lazy from dbat.combat.combos import multihit
 lazy from dbat.combat.worn import damage_worn
-lazy from dbat.systems.combat import handle_multihit
 lazy from dbat.systems.guild import slot_count
 lazy from dbat.systems.techniques import tech_handle_zanzoken
 
@@ -408,7 +408,7 @@ class MainBlow(WeaponBlow):
             self.send("@GBoom headshot!@n\r\n")
 
     def followed_up(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         if not self.style.gun:
             in_main = ch.equipment[WearSlot.WIELD]
             if in_main is not None:
@@ -428,7 +428,7 @@ class MainBlow(WeaponBlow):
                 "@GYou learn the very basics of dual-wielding!@n\r\n",
             )
             self.off_hand_follows()
-        handle_multihit(g, ch, self.vict)
+        multihit(ch, self.vict)
 
 
 def _learn_or_practise(ch: Character, skill: Skill, may: bool, learnt: str) -> None:

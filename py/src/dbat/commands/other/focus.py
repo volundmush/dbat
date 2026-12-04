@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.fighting import set_fighting
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     PULSE_2SEC,
@@ -31,7 +32,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -913,7 +913,7 @@ def _poison(g: GameWorld, ch: Character, name: str) -> None:
         vict,
     )
     if vict.is_npc():
-        set_fighting(g, vict, ch)
+        set_fighting(vict, ch)
     if vict.has_mutation(Mutation.POISONOUS):
         act_triple(
             g,

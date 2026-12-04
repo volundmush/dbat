@@ -37,11 +37,11 @@ from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import obj_vnum, room_vnum
+lazy from dbat.combat.fighting import impact_sound
 lazy from dbat.dg.messages import send_to_zone
 lazy from dbat.entities.objects import obj_get_vnum, read_object
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.olc.genzon import find_zone_by_thing
-lazy from dbat.systems.fight import impact_sound
 lazy from dbat.systems.techniques import tech_impact_scenery
 
 __all__ = ["charged_balls_tick", "deflected", "goes_on", "homing_balls_tick"]
@@ -131,7 +131,7 @@ def _goes_straight(ch: Character, vict: Character) -> None:
     if has_flag(room_of(g, here), RoomFlag.SPACE):
         return
     if room_sect(g, ch.in_room) != Sector.INSIDE:
-        impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
+        impact_sound(ch, "@wA loud roar is heard nearby!@n\r\n")
         roll = rand_number(g, 1, 8)
         if roll == 2:
             if rand_number(g, 1, 4) == 4 and room_get_geffect(g, here) == 0:
@@ -145,7 +145,7 @@ def _goes_straight(ch: Character, vict: Character) -> None:
     if sector in (Sector.SHALLOWS, Sector.WATER):
         _both(ch, vict, texts.ON_WATER[rand_number(g, 1, 3) - 1])
     if room_sect(g, ch.in_room) == Sector.INSIDE:
-        impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
+        impact_sound(ch, "@wA loud roar is heard nearby!@n\r\n")
         roll = rand_number(g, 1, 8)
         if roll <= 6:
             _both(ch, vict, texts.INSIDE[roll - 1])

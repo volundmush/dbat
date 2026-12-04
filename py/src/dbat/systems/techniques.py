@@ -25,9 +25,9 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
 lazy from dbat.combat.balance import knock_down
+lazy from dbat.combat.fighting import impact_sound
 lazy from dbat.combat.hit import Hit
 lazy from dbat.net.messages import act, act_target
-lazy from dbat.systems.fight import impact_sound
 lazy from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 
 __all__ = [
@@ -206,7 +206,7 @@ def tech_impact_scenery(
     sect = room_sect(g, where)
 
     if sect != Sector.INSIDE and (water_too or sect not in (Sector.UNDERWATER, Sector.SHALLOWS, Sector.WATER)):
-        impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
+        impact_sound(ch, "@wA loud roar is heard nearby!@n\r\n")
         roll = rand_number(g, 1, 8)
         if roll != 2:
             show(_OUTDOORS[roll - 1])
@@ -218,7 +218,7 @@ def tech_impact_scenery(
     if sect in (Sector.SHALLOWS, Sector.WATER):
         show(_WATER[rand_number(g, 1, 3) - 1])
     if sect == Sector.INSIDE:
-        impact_sound(g, ch, "@wA loud roar is heard nearby!@n\r\n")
+        impact_sound(ch, "@wA loud roar is heard nearby!@n\r\n")
         show(_INSIDE[rand_number(g, 1, 8) - 1])
 
 

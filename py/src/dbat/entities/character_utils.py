@@ -273,8 +273,8 @@ def find_zone(g: GameWorld, vnum: zone_vnum) -> Zone | None:
 
 
 def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> bool:
+    from dbat.combat.fighting import stop_fighting
     from dbat.entities.relocate import char_to_room
-    from dbat.systems.fight import stop_fighting
 
     perc = axion_dice(g, 0)
 
@@ -318,9 +318,9 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
         return True
     ch.send("@RYou fail to pursue after them!@n\r\n")
     if ch.fighting is not None:
-        stop_fighting(g, ch)
+        stop_fighting(ch)
     if vict.fighting is not None:
-        stop_fighting(g, vict)
+        stop_fighting(vict)
     return False
 
 

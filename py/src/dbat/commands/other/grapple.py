@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.combat.fighting import set_fighting, stop_fighting
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import Hold
 from dbat.commands.base import Command, Name
@@ -34,7 +35,6 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum
-from dbat.systems.fight import set_fighting, stop_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, isname, search_target
 from dbat.util.args import take_arg
@@ -363,9 +363,9 @@ class CmdTrip(Command):
             ch.lose_stamina(cost, 0)
             ch.wait = PULSE_4SEC
             if ch.fighting is not vict:
-                set_fighting(g, ch, vict)
+                set_fighting(ch, vict)
             if vict.fighting is not ch:
-                set_fighting(g, vict, ch)
+                set_fighting(vict, ch)
             return
         act_triple(
             g,
@@ -384,9 +384,9 @@ class CmdTrip(Command):
         vict.position = Position.SITTING
         ch.wait = PULSE_4SEC
         if ch.fighting is None:
-            set_fighting(g, ch, vict)
+            set_fighting(ch, vict)
         if vict.fighting is None:
-            set_fighting(g, vict, ch)
+            set_fighting(vict, ch)
 
 
 class CmdRip(Command):
@@ -535,7 +535,7 @@ class CmdDrag(Command):
                 vict,
             )
             if vict.is_npc() and not vict.fighting:
-                set_fighting(g, vict, ch)
+                set_fighting(vict, ch)
             return
         if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
             act(
@@ -570,7 +570,7 @@ class CmdDrag(Command):
         if not has_flag(vict, AffFlag.KNOCKED) and not has_flag(vict, AffFlag.SLEEP) and rand_number(g, 1, 3):
             vict.send("You feel your sleeping body being moved.\r\n")
             if vict.is_npc() and not vict.fighting:
-                set_fighting(g, vict, ch)
+                set_fighting(vict, ch)
 
 
 class CmdStop(Command):
@@ -586,7 +586,7 @@ class CmdStop(Command):
             return
         act(g, "@CYou move out of your fighting posture.@n", True, ch, None, None, act_target(act_to.actor))
         act(g, "@c$n@C moves out of $s fighting posture.@n", True, ch, None, None, act_target(act_to.room))
-        stop_fighting(g, ch)
+        stop_fighting(ch)
         ch.wait = PULSE_2SEC
 
 
@@ -632,9 +632,9 @@ def _struggle(
 
 def _fight_back(g: GameWorld, ch: Character, holder: Character) -> None:
     if ch.fighting is None:
-        set_fighting(g, ch, holder)
+        set_fighting(ch, holder)
     if holder.fighting is None:
-        set_fighting(g, holder, ch)
+        set_fighting(holder, ch)
 
 
 class CmdEscape(Command):
@@ -819,7 +819,7 @@ def _caught_stealing(g: GameWorld, ch: Character, vict: Character, stands: bool)
     if vict.is_npc():
         if stands:
             vict.position = Position.STANDING
-        set_fighting(g, vict, ch)
+        set_fighting(vict, ch)
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 2)
     vict.improve_skill(Skill.SPOT, 1)
 
@@ -877,7 +877,7 @@ def _steal_zenni(g: GameWorld, ch: Character, vict: Character, prob: int, perc: 
         act(g, "@R$n@r just stole zenni from @R$N@r!@n", True, ch, None, vict, act_target(act_to.room))
         vict.send("You feel like something may be missing...\r\n")
         if vict.is_npc() and rand_number(g, 1, 3) == 3:
-            set_fighting(g, vict, ch)
+            set_fighting(vict, ch)
         vict.improve_skill(Skill.SPOT, 1)
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 1)
 
@@ -955,7 +955,7 @@ def _steal_carried(g: GameWorld, ch: Character, vict: Character, obj: Object, pr
         act(g, "@R$n@r just stole $p@r from @R$N@r!@n", True, ch, obj, vict, act_target(act_to.room))
         vict.send("You feel like something may be missing...\r\n")
         if vict.is_npc() and rand_number(g, 1, 3) == 3:
-            set_fighting(g, vict, ch)
+            set_fighting(vict, ch)
         vict.improve_skill(Skill.SPOT, 1)
     ch.improve_skill(Skill.SLEIGHT_OF_HAND, 1)
 
@@ -1051,7 +1051,7 @@ class CmdSteal(Command):
             )
             ch.wait = PULSE_3SEC
             if vict.is_npc():
-                set_fighting(g, vict, ch)
+                set_fighting(vict, ch)
             vict.improve_skill(Skill.SPOT, 1)
             return
         if str_eq_nocase(arg, "zenni"):

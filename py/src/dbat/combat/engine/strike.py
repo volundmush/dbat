@@ -17,8 +17,8 @@ from dbat.net.messages import act, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
+lazy from dbat.combat.combos import multihit
 lazy from dbat.combat.worn import damage_worn
-lazy from dbat.systems.combat import handle_multihit
 lazy from dbat.systems.techniques import tech_handle_fireshield
 
 __all__ = ["Needs", "Strike"]
@@ -167,7 +167,7 @@ class Strike(Attack):
         tech_handle_fireshield(self.g, self.ch, self.vict, self.burns)
         self.after_hit()
         self.pay(self.stcost)
-        handle_multihit(self.g, self.ch, self.vict)
+        multihit(self.ch, self.vict)
 
     def land(self) -> None:
         """Where it hit, and what that does."""

@@ -91,14 +91,14 @@ class Places:
 
     def teleport_to(self: Character, rnum: room_vnum | None) -> None:
         g = self.world
+        from dbat.combat.fighting import update_position
         from dbat.commands.informative.look import look_at_room
         from dbat.entities.relocate import char_to_room
-        from dbat.systems.fight import update_pos
 
         self.leave()
         char_to_room(g, self, rnum)
         look_at_room(g, self.in_room, self, 0)
-        update_pos(g, self)
+        update_position(self)
 
     def ghostify(self: Character) -> None:
         self.restore(True)

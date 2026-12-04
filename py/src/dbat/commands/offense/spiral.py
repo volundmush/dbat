@@ -1,4 +1,4 @@
-"""spiral: the spiral comet, blast upon blast from a vortex, each round (systems.fight) after the first."""
+"""spiral: the spiral comet, blast upon blast from a vortex, each round (combat.rounds) after the first."""
 
 from __future__ import annotations
 

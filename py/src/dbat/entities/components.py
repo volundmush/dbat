@@ -478,9 +478,9 @@ class Occupants(_CharacterList):
 
 def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None) -> None:
     """char_to_room()"""
+    from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.room_utils import room_get_light, room_of, room_set_light
-    from dbat.systems.fight import stop_fighting
 
     r = room_of(g, room)
     if ch is None or r is None:
@@ -502,8 +502,8 @@ def character_to_room(g: GameWorld, ch: Character | None, room: room_vnum | None
     # Stop fighting now, if we left.
     foe = ch.fighting
     if foe is not None and ch.in_room != foe.in_room and not has_flag(ch, AffFlag.PURSUIT):
-        stop_fighting(g, foe)
-        stop_fighting(g, ch)
+        stop_fighting(foe)
+        stop_fighting(ch)
     if not ch.is_npc() and has_flag(ch, PrefFlag.ARENAWATCH):
         set_flag(ch, PrefFlag.ARENAWATCH, False)
         ch.arenawatch = -1
@@ -658,16 +658,16 @@ class Placeable(Protocol):
 
 def character_leave(ch: Character) -> None:
     """char_from_room()"""
+    from dbat.combat.fighting import stop_fighting
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.room_utils import room_get_light, room_of, room_set_light
-    from dbat.systems.fight import stop_fighting
 
     g = ch.world
     if ch.in_room is None:
         mud_log("SYSERR: NULL character or NOWHERE in {}, char_from_room", "relocate.cpp")
         return
     if ch.fighting is not None and not has_flag(ch, AffFlag.PURSUIT):
-        stop_fighting(g, ch)
+        stop_fighting(ch)
     if has_flag(ch, AffFlag.PURSUIT) and ch.fighting is None:
         set_flag(ch, AffFlag.PURSUIT, False)
     for eq in ch.equipment:

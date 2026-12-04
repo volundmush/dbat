@@ -1,442 +1,232 @@
-"""Combos: a run of strikes, each the one asked for."""
+"""Combos: a run of strikes, each the one asked for; and the blow that follows another at once."""
 
 from __future__ import annotations
 
 import math
+from functools import cache
+from typing import Final
 
+from dbat.combat.arith import add_share, tier
 from dbat.combat.kinds import AttackKind
+from dbat.consts import PlayerFlag
 from dbat.entities import Character
+from dbat.entities.flags import set_flag
+from dbat.net.messages import act_msgs, act_triple
+from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld
-from dbat.util.rng import rand_number
+from dbat.util.rng import axion_dice, rand_number
+lazy from dbat.commands.base import Command
+lazy from dbat.commands.offense.attack import CmdAttack
+lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch, CmdRoundhouse, CmdUppercut
+lazy from dbat.commands.offense.melee_special import CmdBash, CmdHeadbutt, CmdHeeldrop, CmdSlam, CmdTailwhip
 
-__all__ = ["combo_damage", "handle_combo", "physical_mastery"]
+__all__ = ["combo_damage", "combo_goes_on", "combo_mastery", "multihit"]
 
-_PHYSICAL_SKILLS = (
-    Skill.PUNCH, Skill.KICK, Skill.KNEE, Skill.ELBOW, Skill.ROUNDHOUSE, Skill.SLAM, Skill.UPPERCUT, Skill.TAILWHIP,
-    Skill.BASH, Skill.HEADBUTT, Skill.HEELDROP,
-)  # fmt: skip
+K = AttackKind  # (for the tables)
+
+_SKILLS: Final = {
+    K.PUNCH: Skill.PUNCH, K.KICK: Skill.KICK, K.KNEE: Skill.KNEE, K.ELBOW: Skill.ELBOW, K.ROUNDHOUSE: Skill.ROUNDHOUSE,
+    K.SLAM: Skill.SLAM, K.UPPERCUT: Skill.UPPERCUT, K.TAILWHIP: Skill.TAILWHIP, K.BASH: Skill.BASH,
+    K.HEADBUTT: Skill.HEADBUTT, K.HEELDROP: Skill.HEELDROP,
+}  # fmt: skip
 
 
-def _count_physical(ch: Character) -> int:
-    return sum(1 for skill in _PHYSICAL_SKILLS if ch.skill(skill) >= 1)
-
-
-def physical_mastery(ch: Character) -> int:
-    count = 22 + sum(1 for skill in _PHYSICAL_SKILLS if ch.skill(skill) >= 100)
-
+def combo_mastery(ch: Character) -> int:
+    """How many blows a combo can have before it finishes: more for each strike mastered."""
+    count = 22 + sum(1 for skill in _SKILLS.values() if ch.skill(skill) >= 100)
     if count == 26:
-        count += 1
-    elif count >= 27:
-        count += 2
+        return count + 1
+    return count + 2 if count >= 27 else count
 
-    return count
+
+# What a combo of so many blows adds to damage: the share of it for each blow, and the times it is had again
+_DAMAGE: Final = ((30, (0.15, 12)), (20, (0.1, 10)), (10, (0.1, 5)), (6, (0.1, 1.5)), (2, (0.05, 0.2)))
 
 
 def combo_damage(ch: Character, damage: int, finishes: bool) -> int:
-    bonus = 0
-
-    if not finishes:
-        hits = ch.combhits
-
-        if hits >= 30:
-            bonus = int(bonus + damage * (hits * 0.15))
-            bonus += damage * 12
-        elif hits >= 20:
-            bonus = int(damage * (hits * 0.1))
-            bonus += damage * 10
-        elif hits >= 10:
-            bonus = int(damage * (hits * 0.1))
-            bonus += damage * 5
-        elif hits >= 6:
-            bonus = int(damage * (hits * 0.1))
-            bonus = int(bonus + damage * 1.5)
-        elif hits >= 2:
-            bonus = int(damage * (hits * 0.05))
-            bonus = int(bonus + damage * 0.2)
-    else:
-        bonus = damage * 15
-
-    return bonus
-
-
-def handle_combo(g: GameWorld, ch: Character, vict: Character) -> int:
-    success = False
-    passed = False
-    if ch.is_npc():
+    if finishes:
+        return damage * 15
+    shares = tier(ch.combhits, _DAMAGE)
+    if shares is None:
         return 0
+    each, times = shares
+    bonus = int(damage * (ch.combhits * each))
+    return bonus + damage * times if isinstance(times, int) else int(bonus + damage * times)
+
+
+# What a combo asks for next, by a roll of 1 to the die: (up to this roll, the strikes that may be, tried in order). One
+# is asked for if they know it and, for one with odds (die, needed), that comes up too; if none is, it is rolled again.
+type _Ask = tuple[AttackKind, int, int]
+type _Asks = tuple[int, tuple[tuple[int, tuple[_Ask, ...]], ...]]
+
+
+def _asks(*kinds: AttackKind, die: int = 0, needed: int = 0) -> tuple[_Ask, ...]:
+    return tuple((kind, die, needed) for kind in kinds)
+
+
+_FIRST: Final[_Asks] = (24, (
+    (5, _asks(K.PUNCH)), (10, _asks(K.KICK)), (14, _asks(K.ELBOW)), (17, _asks(K.KNEE)), (19, _asks(K.ROUNDHOUSE)),
+    (21, _asks(K.UPPERCUT)), (22, _asks(K.HEELDROP)), (23, ()), (24, _asks(K.SLAM)),
+))  # fmt: skip
+_RARE: Final = _asks(K.BASH, K.TAILWHIP, K.HEADBUTT, die=2, needed=2)
+_NEXT: Final[tuple[tuple[int, _Asks], ...]] = (  # by how many blows there have been
+    (20, (34, (
+        (8, _asks(K.ELBOW)), (16, _asks(K.KNEE)), (21, _asks(K.UPPERCUT)), (26, _asks(K.ROUNDHOUSE)),
+        (34, (*_RARE, *_asks(K.HEELDROP, K.SLAM))),
+    ))),
+    (15, (36, (
+        (10, _asks(K.ELBOW)), (20, _asks(K.KNEE)), (23, _asks(K.PUNCH)), (24, ()), (27, _asks(K.KICK)), (28, ()),
+        (30, _asks(K.UPPERCUT)), (34, _asks(K.ROUNDHOUSE)), (35, (*_RARE, *_asks(K.SLAM))),
+        (36, (*_RARE, *_asks(K.HEELDROP))),
+    ))),
+    (10, (34, (
+        (5, _asks(K.ELBOW)), (10, _asks(K.KNEE)), (18, _asks(K.PUNCH)), (26, _asks(K.KICK)), (29, _asks(K.UPPERCUT)),
+        (31, _asks(K.ROUNDHOUSE)), (33, (*_RARE, *_asks(K.SLAM))), (34, (*_RARE, *_asks(K.HEELDROP))),
+    ))),
+    (5, (30, (
+        (4, _asks(K.ELBOW)), (8, _asks(K.KNEE)), (18, _asks(K.PUNCH)), (22, _asks(K.TAILWHIP, die=3, needed=2)),
+        (23, _asks(K.BASH, die=3, needed=2)), (25, _asks(K.HEADBUTT, die=3, needed=2)),
+        (26, _asks(K.HEELDROP, die=3, needed=3)), (27, _asks(K.SLAM, die=3, needed=3)), (28, _asks(K.KICK)),
+        (29, _asks(K.UPPERCUT)), (30, _asks(K.ROUNDHOUSE)),
+    ))),
+    (0, (30, (
+        (3, _asks(K.ELBOW)), (6, _asks(K.KNEE)), (10, _asks(K.UPPERCUT, die=2, needed=2)),
+        (14, _asks(K.ROUNDHOUSE, die=2, needed=2)), (18, _asks(K.PUNCH)),
+        (22, _asks(K.BASH, K.TAILWHIP, K.HEADBUTT, K.HEELDROP, K.SLAM, die=3, needed=2)), (30, _asks(K.KICK)),
+    ))),
+)  # fmt: skip
+
+_AN: Final = (K.ELBOW, K.UPPERCUT)
+
+
+def _ask(ch: Character, asks: _Asks) -> AttackKind:
+    """A strike they know, set as the one asked for. (quirk: if they know none of them, it is asked for ever)"""
+    die, rows = asks
+    while True:
+        roll = rand_number(ch.world, 1, die)
+        for kind, odds, needed in next(kinds for upto, kinds in rows if roll <= upto):
+            if ch.skill(_SKILLS[kind]) > 0 and (not odds or rand_number(ch.world, 1, odds) == needed):
+                ch.combo = kind
+                return kind
+
+
+def _end(ch: Character) -> None:
+    ch.combo = None
+    ch.combhits = 0
+
+
+def combo_goes_on(ch: Character, vict: Character) -> bool:
+    """Whether the strike just made was the one asked for, and another is; if none was, one may be."""
+    if ch.is_npc():
+        return False
     last = ch.last_blow
-    if last is not None and last.physical:
-        passed = True
-    else:
+    if last is None or not last.physical:
         if ch.combo is not None:
             ch.send("@RYou have cut your combo short with the wrong attack!@n\r\n")
-        ch.combo = None
-        ch.combhits = 0
-        passed = False
-    if not passed:
-        return 0
-    if _count_physical(ch) < 3:
-        return 0
-    chance = 0
-    chspeed = int(ch.speed())
-    victspeed = int(vict.speed())
-    # a victim with no speed at all: the attacker is infinitely faster
-    speedPercentage = chspeed / victspeed * 100.0 if victspeed != 0 else math.inf
-    if speedPercentage < 1:
-        chance = 1
-    elif speedPercentage > 100:
-        chance = 100
-    else:
-        chance = int(speedPercentage)
-    chance = 100 - chance
-    if chance < 1:
-        chance = 1
-    chance += 25
-    if last is AttackKind.PUNCH or last is AttackKind.KICK:
-        chance -= 10
-    if last is AttackKind.ELBOW or last is AttackKind.KNEE:
-        chance -= 5
-    if ch.combo is None and rand_number(g, 1, 100) > chance:
-        while not success:
-            _sw30 = rand_number(g, 1, 24)
-            if _sw30 in (1, 2, 3, 4, 5):
-                if ch.skill(Skill.PUNCH) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try a@R punch @Gnext!@n\r\n")
-                    ch.combo = AttackKind.PUNCH
-                    success = True
-            elif _sw30 in (6, 7, 8, 9, 10):
-                if ch.skill(Skill.KICK) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try a@R kick @Gnext!@n\r\n")
-                    ch.combo = AttackKind.KICK
-                    success = True
-            elif _sw30 in (11, 12, 13, 14):
-                if ch.skill(Skill.ELBOW) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try an@R elbow @Gnext!@n\r\n")
-                    ch.combo = AttackKind.ELBOW
-                    success = True
-            elif _sw30 in (15, 16, 17):
-                if ch.skill(Skill.KNEE) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try a@R knee @Gnext!@n\r\n")
-                    ch.combo = AttackKind.KNEE
-                    success = True
-            elif _sw30 in (18, 19):
-                if ch.skill(Skill.ROUNDHOUSE) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try a@R roundhouse @Gnext!@n\r\n")
-                    ch.combo = AttackKind.ROUNDHOUSE
-                    success = True
-            elif _sw30 in (20, 21):
-                if ch.skill(Skill.UPPERCUT) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try an@R uppercut @Gnext!@n\r\n")
-                    ch.combo = AttackKind.UPPERCUT
-                    success = True
-            elif _sw30 == 22:
-                if ch.skill(Skill.HEELDROP) > 0:
-                    ch.send("@GYou have a chance for a COMBO! Try a@R heeldrop @Gnext!@n\r\n")
-                    ch.combo = AttackKind.HEELDROP
-                    success = True
-            elif _sw30 == 24 and ch.skill(Skill.SLAM) > 0:
-                ch.send("@GYou have a chance for a COMBO! Try a@R slam @Gnext!@n\r\n")
-                ch.combo = AttackKind.SLAM
-                success = True
-        return 0
-    if last is ch.combo and ch.combhits < physical_mastery(ch):
-        ch.combhits = ch.combhits + (1)
-        while not success:
-            if ch.combhits >= 20:
-                _sw31 = rand_number(g, 1, 34)
-                if _sw31 in (1, 2, 3, 4, 5, 6, 7, 8):
-                    if ch.skill(Skill.ELBOW) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ELBOW
-                        success = True
-                elif _sw31 in (9, 10, 11, 12, 13, 14, 15, 16):
-                    if ch.skill(Skill.KNEE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KNEE
-                        success = True
-                elif _sw31 in (17, 18, 19, 20, 21):
-                    if ch.skill(Skill.UPPERCUT) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.UPPERCUT
-                        success = True
-                elif _sw31 in (22, 23, 24, 25, 26):
-                    if ch.skill(Skill.ROUNDHOUSE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ROUNDHOUSE
-                        success = True
-                elif _sw31 in (27, 28, 29) or _sw31 in (30, 31, 32, 33, 34):
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                    elif ch.skill(Skill.HEELDROP) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEELDROP
-                        success = True
-                    elif ch.skill(Skill.SLAM) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.SLAM
-                        success = True
-            elif ch.combhits >= 15:
-                _sw32 = rand_number(g, 1, 36)
-                if _sw32 in (1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
-                    if ch.skill(Skill.ELBOW) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ELBOW
-                        success = True
-                elif _sw32 in (11, 12, 13, 14, 15, 16, 17, 18, 19, 20):
-                    if ch.skill(Skill.KNEE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KNEE
-                        success = True
-                elif _sw32 in (21, 22, 23):
-                    if ch.skill(Skill.PUNCH) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.PUNCH
-                        success = True
-                elif _sw32 in (25, 26, 27):
-                    if ch.skill(Skill.KICK) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KICK
-                        success = True
-                elif _sw32 in (29, 30):
-                    if ch.skill(Skill.UPPERCUT) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.UPPERCUT
-                        success = True
-                elif _sw32 in (31, 32, 33, 34):
-                    if ch.skill(Skill.ROUNDHOUSE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ROUNDHOUSE
-                        success = True
-                elif _sw32 == 35:
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                    elif ch.skill(Skill.SLAM) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.SLAM
-                        success = True
-                elif _sw32 == 36:
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                    elif ch.skill(Skill.HEELDROP) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEELDROP
-                        success = True
-            elif ch.combhits >= 10:
-                _sw33 = rand_number(g, 1, 34)
-                if _sw33 in (1, 2, 3, 4, 5):
-                    if ch.skill(Skill.ELBOW) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ELBOW
-                        success = True
-                elif _sw33 in (6, 7, 8, 9, 10):
-                    if ch.skill(Skill.KNEE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KNEE
-                        success = True
-                elif _sw33 in (11, 12, 13, 14, 15, 16, 17, 18):
-                    if ch.skill(Skill.PUNCH) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.PUNCH
-                        success = True
-                elif _sw33 in (19, 20, 21, 22, 23, 24, 25, 26):
-                    if ch.skill(Skill.KICK) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KICK
-                        success = True
-                elif _sw33 in (27, 28, 29):
-                    if ch.skill(Skill.UPPERCUT) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.UPPERCUT
-                        success = True
-                elif _sw33 in (30, 31):
-                    if ch.skill(Skill.ROUNDHOUSE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ROUNDHOUSE
-                        success = True
-                elif _sw33 in (32, 33):
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                    elif ch.skill(Skill.SLAM) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.SLAM
-                        success = True
-                elif _sw33 == 34:
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                    elif ch.skill(Skill.HEELDROP) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEELDROP
-                        success = True
-            elif ch.combhits >= 5:
-                _sw34 = rand_number(g, 1, 30)
-                if _sw34 in (1, 2, 3, 4):
-                    if ch.skill(Skill.ELBOW) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ELBOW
-                        success = True
-                elif _sw34 in (5, 6, 7, 8):
-                    if ch.skill(Skill.KNEE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KNEE
-                        success = True
-                elif _sw34 in (9, 10, 11, 12, 13, 14, 15, 16, 17, 18):
-                    if ch.skill(Skill.PUNCH) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.PUNCH
-                        success = True
-                elif _sw34 in (19, 20, 21, 22):
-                    if ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                elif _sw34 == 23:
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                elif _sw34 in (24, 25):
-                    if ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                elif _sw34 == 26:
-                    if ch.skill(Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 3:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEELDROP
-                        success = True
-                elif _sw34 == 27:
-                    if ch.skill(Skill.SLAM) > 0 and rand_number(g, 1, 3) == 3:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.SLAM
-                        success = True
-                elif _sw34 == 28:
-                    if ch.skill(Skill.KICK) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KICK
-                        success = True
-                elif _sw34 == 29:
-                    if ch.skill(Skill.UPPERCUT) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.UPPERCUT
-                        success = True
-                elif _sw34 == 30 and ch.skill(Skill.ROUNDHOUSE) > 0:
-                    ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                    ch.combo = AttackKind.ROUNDHOUSE
-                    success = True
-            else:
-                _sw35 = rand_number(g, 1, 30)
-                if _sw35 in (1, 2, 3):
-                    if ch.skill(Skill.ELBOW) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R elbow@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ELBOW
-                        success = True
-                elif _sw35 in (4, 5, 6):
-                    if ch.skill(Skill.KNEE) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rknee@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.KNEE
-                        success = True
-                elif _sw35 in (7, 8, 9, 10):
-                    if ch.skill(Skill.UPPERCUT) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try an@R uppercut@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.UPPERCUT
-                        success = True
-                elif _sw35 in (11, 12, 13, 14):
-                    if ch.skill(Skill.ROUNDHOUSE) > 0 and rand_number(g, 1, 2) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rroundhouse@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.ROUNDHOUSE
-                        success = True
-                elif _sw35 in (15, 16, 17, 18):
-                    if ch.skill(Skill.PUNCH) > 0:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rpunch@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.PUNCH
-                        success = True
-                elif _sw35 in (19, 20, 21, 22):
-                    if ch.skill(Skill.BASH) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try bash@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.BASH
-                        success = True
-                    elif ch.skill(Skill.TAILWHIP) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rtailwhip@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.TAILWHIP
-                        success = True
-                    elif ch.skill(Skill.HEADBUTT) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheadbutt@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEADBUTT
-                        success = True
-                    elif ch.skill(Skill.HEELDROP) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rheeldrop@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.HEELDROP
-                        success = True
-                    elif ch.skill(Skill.SLAM) > 0 and rand_number(g, 1, 3) == 2:
-                        ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rslam@G!@n\r\n", ch.combhits)
-                        ch.combo = AttackKind.SLAM
-                        success = True
-                elif _sw35 in (23, 24, 25, 26, 27, 28, 29, 30) and ch.skill(Skill.KICK) > 0:
-                    ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try a @Rkick@G!@n\r\n", ch.combhits)
-                    ch.combo = AttackKind.KICK
-                    success = True
-        return ch.combhits
-    if last is ch.combo and ch.combhits >= physical_mastery(ch):
-        ch.combhits = ch.combhits + (1)
+        _end(ch)
+        return False
+    if sum(1 for skill in _SKILLS.values() if ch.skill(skill) >= 1) < 3:
+        return False
+    if ch.combo is None and rand_number(ch.world, 1, 100) > _chance_of_none(ch, vict, last):
+        kind = _ask(ch, _FIRST)
+        ch.send("@GYou have a chance for a COMBO! Try {}@R {} @Gnext!@n\r\n", "an" if kind in _AN else "a", kind.label)
+        return False
+    if last is not ch.combo:
+        if ch.combo is not None:
+            ch.send("@GCombo failed! Try harder next time!@n\r\n")
+        _end(ch)
+        return False
+    ch.combhits += 1
+    if ch.combhits > combo_mastery(ch):
         ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Combo FINISHED for massive damage@G!@n\r\n", ch.combhits)
-    elif ch.combo is not last and ch.combo is not None:
-        ch.send("@GCombo failed! Try harder next time!@n\r\n")
-        ch.combo = None
-        ch.combhits = 0
-        return 0
+        return False
+    _, asks = next(row for row in _NEXT if ch.combhits >= row[0])
+    ch.send("@D(@GC-c-combo Bonus @gx{:d}@G!@D)@C Next try {}@G!@n\r\n", ch.combhits, _named(_ask(ch, asks)))
+    return True
+
+
+def _named(kind: AttackKind) -> str:
+    if kind is K.BASH:
+        return "bash"
+    return f"an@R {kind.label}" if kind in _AN else f"a @R{kind.label}"
+
+
+def _chance_of_none(ch: Character, vict: Character, last: AttackKind) -> int:
+    """What a roll of 1 to 100 must beat for one to start: the faster, and the plainer the strike, the less."""
+    mine, theirs = int(ch.speed()), int(vict.speed())
+    percent = mine / theirs * 100.0 if theirs != 0 else math.inf
+    if percent < 1:
+        faster = 1
+    elif percent > 100:
+        faster = 100
     else:
-        ch.combo = None
-        ch.combhits = 0
-        return 0
-    return 0
+        faster = int(percent)
+    chance = max(100 - faster, 1) + 25
+    if last in (K.PUNCH, K.KICK):
+        chance -= 10
+    elif last in (K.ELBOW, K.KNEE):
+        chance -= 5
+    return chance
+
+
+# ---- one blow after another ----
+
+
+# What each strike is repeated by, and whether it counts as a second throw in a combo
+@cache
+def _strikes() -> dict[AttackKind | None, tuple[type[Command], bool]]:
+    return {
+        K.PUNCH: (CmdPunch, False), K.KICK: (CmdKick, False), K.ELBOW: (CmdElbow, False), K.KNEE: (CmdKnee, False),
+        K.ROUNDHOUSE: (CmdRoundhouse, False), K.UPPERCUT: (CmdUppercut, False), K.SLAM: (CmdSlam, True),
+        K.HEELDROP: (CmdHeeldrop, True), K.BASH: (CmdBash, True), K.HEADBUTT: (CmdHeadbutt, False),
+        K.TAILWHIP: (CmdTailwhip, True),
+    }  # fmt: skip
+
+
+_AGAIN: Final = act_msgs(
+    "@Y...in a lightning flash of speed you attack @y$N@Y again!@n",
+    "@Y...in a lightning flash of speed @y$n@Y attacks YOU again!@n",
+    "@Y...in a lightning flash of speed @y$n@Y attacks @y$N@Y again!@n",
+    True,
+)
+
+
+def multihit(ch: Character, vict: Character) -> None:
+    """A blow that landed may be followed by another at once: the one a combo asks for, or the same."""
+    g = ch.world
+    theirs = vict.aff_abils.dex + rand_number(g, 1, 15)
+    mine = ch.aff_abils.dex + rand_number(g, -5, 5)
+    if ch.throws >= 3:
+        ch.throws = 0
+        return
+    if ch.throws == -1:
+        ch.throws = 0
+    if ch.race is Race.KONATSU:
+        mine = int(mine * 1.5)
+    if ch.has_genome(Race.KONATSU):
+        mine = int(mine * 1.4)
+    if ch.is_npc():
+        mine = add_share(mine, -0.3)
+    if ch.last_blow is K.WEAPON:
+        mine = int(mine * 0.75)
+    failure = 70
+    less = tier(ch.skill(Skill.FIGHTING_ARTS), ((100, 0.1), (80, 0.08), (60, 0.06), (40, 0.04), (20, 0.02)))
+    if less is not None:
+        failure = add_share(failure, -less)
+    if axion_dice(g, 0) < failure:
+        theirs += 500
+    if mine < theirs:
+        return
+    act_triple(g, _AGAIN, ch, None, vict)
+    ch.throws += 1
+    set_flag(ch, PlayerFlag.MULTIHIT, True)
+    target = vict.display_name()
+    if ch.combo is not None:
+        command, counts_twice = _strikes()[ch.combo]
+        command.run(ch, target)
+        if counts_twice:
+            ch.throws += 1
+    elif ch.last_blow is K.WEAPON:
+        CmdAttack.run(ch, target)
+    else:  # (a punch, for an attack that isn't a strike)
+        _strikes().get(ch.last_blow, (CmdPunch, False))[0].run(ch, target)

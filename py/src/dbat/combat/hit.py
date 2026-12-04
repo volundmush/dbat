@@ -43,9 +43,10 @@ from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import room_vnum
-lazy from dbat.combat.combos import combo_damage, handle_combo, physical_mastery
+lazy from dbat.combat.combos import combo_damage, combo_goes_on, combo_mastery
 lazy from dbat.combat.death import die
 lazy from dbat.combat.death_msgs import tell_death
+lazy from dbat.combat.fighting import set_fighting, stop_fighting
 lazy from dbat.combat.groups import leader_sensei
 lazy from dbat.combat.hit_object import OBJECT_STEPS
 lazy from dbat.combat.limbs import hurt_limb
@@ -55,7 +56,6 @@ lazy from dbat.commands.movement import CmdStand, carry_drop
 lazy from dbat.dg import events
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.systems.class_ import level_exp
-lazy from dbat.systems.fight import set_fighting, stop_fighting
 lazy from dbat.systems.local_limits import gain_exp
 lazy from dbat.systems.mobact import remember
 
@@ -251,12 +251,12 @@ def combo(hit: Hit) -> None:
     if hit.sort is DamageSort.COUNTER or ch.burned_back():
         return
     if ch.last_blow not in _NO_COMBO:
-        if handle_combo(hit.world, ch, hit.victim) <= 0:
+        if not combo_goes_on(ch, hit.victim):
             return
         if hit.asked <= 1:
             ch.send("@RYou have cut your combo short because you missed your last hit!@n\r\n")
         else:
-            finishes = ch.combhits >= physical_mastery(ch)
+            finishes = ch.combhits >= combo_mastery(ch)
             hit.damage += combo_damage(ch, hit.damage, finishes)
             _combo_experience(ch)
             if not finishes:
@@ -691,7 +691,7 @@ def sparring(hit: Hit) -> None:
 def _stop_both(hit: Hit) -> None:
     for who in (hit.victim, hit.attacker):
         if who.fighting:
-            stop_fighting(hit.world, who)
+            stop_fighting(who)
 
 
 def _knocked_out(hit: Hit, *, spared: bool = False) -> None:
@@ -898,13 +898,13 @@ def _last_blow(hit: Hit) -> None:
 
 
 def _wound(hit: Hit) -> None:
-    g, ch, vict = hit.world, hit.attacker, hit.victim
+    ch, vict = hit.attacker, hit.victim
     if not hit.suppressed:
         vict.lose_health(hit.damage, 0)
     if ch.fighting is None:
-        set_fighting(g, ch, vict)
+        set_fighting(ch, vict)
     if vict.fighting is None:
-        set_fighting(g, vict, ch)
+        set_fighting(vict, ch)
     hurts = hit.damage > 1
     if hurts and not hit.suppressed:
         if hit.sort is DamageSort.PHYSICAL:

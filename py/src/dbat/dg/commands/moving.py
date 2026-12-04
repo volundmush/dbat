@@ -173,8 +173,8 @@ def do_mat(g: GameWorld, ch: Character, argument: str) -> None:
 
 def do_mgoto(g: GameWorld, ch: Character, argument: str) -> None:
     """Lets the mobile goto any location it wishes that is not private."""
+    from dbat.combat.fighting import stop_fighting
     from dbat.commands.wizard.world import find_target_room
-    from dbat.systems.fight import stop_fighting
 
     if not mob_cmd_allowed(g, ch, True):
         return
@@ -190,7 +190,7 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str) -> None:
     if location is None:
         return
     if ch.fighting is not None:
-        stop_fighting(g, ch)
+        stop_fighting(ch)
     _move(g, ch, location)
 
 

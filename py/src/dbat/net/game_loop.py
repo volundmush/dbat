@@ -189,9 +189,9 @@ def _mobile_activity(g: GameWorld) -> None:
 
 
 def _fight_stack(g: GameWorld) -> None:
-    from dbat.systems.fight import fight_stack
+    from dbat.combat.rounds import fight_rounds
 
-    fight_stack(g)
+    fight_rounds(g)
 
 
 def _copyover_check(g: GameWorld) -> None:

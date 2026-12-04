@@ -11,6 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from dbat.combat.death import die
+from dbat.combat.fighting import set_fighting
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.movement import handle_teleport
@@ -56,7 +57,6 @@ from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import set_fighting
 from dbat.systems.races import (
     race_check_can_transform,
     race_check_trans_unlock,
@@ -467,9 +467,9 @@ class CmdCandy(Command):
                 vict,
             )
             if not ch.fighting:
-                set_fighting(g, ch, vict)
+                set_fighting(ch, vict)
             if not vict.fighting:
-                set_fighting(g, vict, ch)
+                set_fighting(vict, ch)
             ch.wait = PULSE_3SEC
             return
         act_triple(
@@ -1039,9 +1039,9 @@ _ABSORB_AVOIDED = act_msgs(
 
 def _fight_each_other(g: GameWorld, ch: Character, vict: Character) -> None:
     if not ch.fighting:
-        set_fighting(g, ch, vict)
+        set_fighting(ch, vict)
     if not vict.fighting:
-        set_fighting(g, vict, ch)
+        set_fighting(vict, ch)
 
 
 def _android_absorb(g: GameWorld, ch: Character, vict: Character) -> None:
@@ -1259,7 +1259,7 @@ class CmdAbsorb(Command):
                 drained,
             )
             if drained.is_npc() and not drained.fighting:
-                set_fighting(g, drained, ch)
+                set_fighting(drained, ch)
             drained.absorbby = None
             ch.absorbing = None
 

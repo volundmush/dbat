@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from dbat.combat.accuracy import cool_down
 from dbat.combat.death import die
+from dbat.combat.fighting import set_fighting
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort
 from dbat.combat.rewards import kill_gain
@@ -68,7 +69,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.fight import set_fighting
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -248,9 +248,9 @@ def _liquefy_explode(g: GameWorld, ch: Character, target: str) -> None:
         )
         ch.lose_ki(int(_liquefy_cost(g, ch)), 0)
         if not ch.fighting:
-            set_fighting(g, ch, vict)
+            set_fighting(ch, vict)
         if not vict.fighting:
-            set_fighting(g, vict, ch)
+            set_fighting(vict, ch)
         ch.wait = PULSE_3SEC
         return
     if ch.current_power_level() < vict.current_power_level() * 2:

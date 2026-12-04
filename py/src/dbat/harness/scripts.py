@@ -28,6 +28,7 @@ import traceback
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from dbat.combat.fighting import set_fighting
 from dbat.commands.objects import find_eq_pos
 from dbat.consts import (
     ALIAS_FILE,
@@ -60,7 +61,6 @@ from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.io.reader import ascii_flags
 from dbat.structs import GameWorld
-from dbat.systems.fight import set_fighting
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import circle_srandom
@@ -341,11 +341,11 @@ def _fire_mob(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(MobTrig.RECEIVE):
         return str_format("{:d}", int(T.mob_receive(g, mob, s.actor, s.prop))) if s.prop else "no prop"
     if type_ == _bit(MobTrig.FIGHT):
-        set_fighting(g, mob, s.actor)
+        set_fighting(mob, s.actor)
         T.mob_fight(g, mob)
         return "ran"
     if type_ == _bit(MobTrig.HITPRCNT):
-        set_fighting(g, mob, s.actor)
+        set_fighting(mob, s.actor)
         T.mob_hit_percent(g, mob)
         return "ran"
     if type_ == _bit(MobTrig.BRIBE):

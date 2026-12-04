@@ -14,6 +14,7 @@ from enum import Enum, IntEnum, auto
 from typing import ClassVar
 
 from dbat.combat.death import death_cry, die
+from dbat.combat.fighting import set_fighting
 from dbat.combat.groups import leader_sensei
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
@@ -88,7 +89,6 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_direction_data, room_vnum
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
-from dbat.systems.fight import set_fighting
 from dbat.systems.guild import slot_count
 from dbat.systems.local_limits import timed_dt
 from dbat.systems.races import get_size
@@ -791,7 +791,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
         if _feels_moved(g, drag):
             drag.send("You feel your sleeping body being moved.\r\n")
             if drag.is_npc() and drag.fighting is None:
-                set_fighting(g, drag, ch)
+                set_fighting(drag, ch)
     carrying = ch.carried_character()
     if carrying is not None:
         act(g, "@wYou carry @C$N@w with you.@n", True, ch, None, carrying, act_target(act_to.actor))
@@ -1757,7 +1757,7 @@ def _bring_held(g: GameWorld, ch: Character, drag_wakes_first: bool) -> None:
             if _feels_moved(g, drag):
                 drag.send("You feel your sleeping body being moved.\r\n")
                 if drag.is_npc() and drag.fighting is None:
-                    set_fighting(g, drag, ch)
+                    set_fighting(drag, ch)
 
         if drag_wakes_first:
             wakes()
