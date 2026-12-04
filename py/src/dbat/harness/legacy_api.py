@@ -1090,30 +1090,30 @@ SCENE_CONSTANTS.update(
 def command_function(name: str) -> Callable[[Character, str, int, int], None]:
     """A C++ command function, do_x(ch, argument, cmd, subcmd), as a scene calls it: the command's class, or the
     function, if no player's command is made of it."""
-    from dbat.commands import combat, communication, movement, socials
-    from dbat.commands.offense.melee_special import CmdBite
+    from dbat.commands import communication, movement, socials
+    from dbat.commands.offense.beasts import Breath, CmdBite, FangStrike, Ram
     from dbat.commands.wizard.world import CmdSwitch
 
     classes: dict[tuple[str, int], type[Command]] = {
         ("do_bite", 0): CmdBite,
+        ("do_breath", 0): Breath,
         ("do_gen_comm", SCENE_CONSTANTS["SCMD_GOSSIP"]): communication.CmdOoc,
         ("do_land", 0): movement.CmdLand,
         ("do_move", SCENE_CONSTANTS["SCMD_SOUTH"]): movement.CmdSouth,
         ("do_page", 0): communication.CmdPage,
+        ("do_ram", 0): Ram,
         ("do_respond", 0): communication.CmdRespond,
         ("do_rest", 0): movement.CmdRest,
         ("do_sit", 0): movement.CmdSit,
         ("do_sleep", 0): movement.CmdSleep,
         ("do_stand", 0): movement.CmdStand,
+        ("do_strike", 0): FangStrike,
         ("do_switch", 0): CmdSwitch,
         ("do_write", 0): communication.CmdWrite,
     }
     functions: dict[str, Callable[[GameWorld, Character, str], None]] = {
-        "do_breath": combat.do_breath,
         "do_gmote": socials.do_gmote,
         "do_insult": socials.do_insult,
-        "do_ram": combat.do_ram,
-        "do_strike": combat.do_strike,
     }
 
     def call(ch: Character, argument: str, cmd: int, subcmd: int) -> None:

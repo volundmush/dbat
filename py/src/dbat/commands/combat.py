@@ -7,28 +7,13 @@ the rest."""
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
 
-from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, speed_edge
-from dbat.combat.damage import attack_damage
+from dbat.combat.accuracy import cool_down, critical
 from dbat.combat.death import die
-from dbat.combat.defence import Defences, defences, defender_intercepts, dodge_roll, evasion
-from dbat.combat.engine.ki import charge_share
+from dbat.combat.defence import defender_intercepts
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, GroupAttack, HitSpot
 from dbat.commands.base import Command, Name
-from dbat.commands.offense.area import (
-    EXPLOSION_ESCAPE,
-    EXPLOSION_HIT,
-    EXPLOSION_VANISH,
-    area_attack,
-    area_fair_game,
-    area_fair_game_ungrouped,
-    area_knockdown,
-    area_shot,
-    area_vanishes,
-    perform_area_attack,
-)
 from dbat.consts import (
     PULSE_3SEC,
     VAL_ALL_HEALTH,
@@ -44,7 +29,6 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     PrefFlag,
-    RoomFlag,
     WearSlot,
     act_to,
 )
@@ -53,22 +37,18 @@ from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
-from dbat.entities.room_utils import room_contents_slot, room_get_gravity, room_of
+from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import act, act_msgs, act_target, act_triple, act_triple_vict_last
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, id_list, obj_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.systems.combat import (
     combine_attacks,
-    dam_eq_loc,
-    handle_knockdown,
     handle_spiral,
 )
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 from dbat.systems.techniques import (
-    tech_handle_burn,
-    tech_handle_charge,
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg, take_word
@@ -79,520 +59,13 @@ from dbat.util.stringutils import str_eq_nocase
 __all__ = [
     "CmdCombine",
     "CmdEnergize",
-    "CmdLight",
-    "CmdNova",
     "CmdSelfdestruct",
     "CmdSpiral",
     "CmdThrow",
-    "do_breath",
-    "do_ram",
-    "do_strike",
 ]
 
 
-def nova_by_day(s: area_shot) -> None:
-    if s.g.time_info.hours <= 15 or s.g.time_info.hours > 22:
-        s.skill += 5
-
-
-def nova_by_evening(s: area_shot) -> None:
-    if s.g.time_info.hours <= 15:
-        s.dmg = int(s.dmg * 1.25)
-    elif s.g.time_info.hours <= 22:
-        s.dmg = int(s.dmg * 1.4)
-
-
-STAR_NOVA = area_attack(
-    skill=Skill.STARNOVA,
-    kind=AttackKind.STAR_NOVA,
-    attperc=0.20,
-    minimum=0.1,
-    perfections=True,
-    worth=area_fair_game_ungrouped,
-    caught=area_fair_game_ungrouped,
-    cooldown_first=6,
-    dodge_low=-15,
-    vanish_hurts=True,
-    knockdown=area_knockdown.always,
-    fail=act_msgs(
-        "@WYou gather your charged energy and clench your upheld fists at either side of your body while crouching down. A hot glow of energy begins to form around your body before you lose your concentration and fail to create a @yS@Yt@Wa@wr @cN@Co@Wv@wa@W!@n",
-        "",
-        "@C$n@W gathers $s charged energy and clenches $s upheld fists at either side of $s body while crouching down. A hot glow of energy begins to form around $s body before $e seems to lose $s concentration and fail to create a @yS@Yt@Wa@wr @cN@Co@Wv@wa@W!@n",
-    ),
-    launch=act_msgs(
-        "@WYou gather your charged energy and clench your upheld fists at either side of your body while crouching down. A hot glow of energy begins to form around your body in the shape of a sphere! Suddenly a shockwave of heat and energy erupts out into the surrounding area as your glorious @yS@Yt@Wa@wr @cN@Co@Wv@wa@W is born!@n",
-        "",
-        "@C$n@W gathers $s charged energy and clenches $s upheld fists at either side of $s body while crouching down. A hot glow of energy begins to form around $s body in the shape of a sphere! Suddenly a shockwave of heat and energy erupts out into the surrounding area as @C$n's@W glorious @yS@Yt@Wa@wr @cN@Co@Wv@wa@W is born!@n",
-    ),
-    vanish=EXPLOSION_VANISH,
-    escape=EXPLOSION_ESCAPE,
-    hit=EXPLOSION_HIT,
-    before_roll=nova_by_day,
-    damage=nova_by_evening,
-)
-
-
-def beast_dmg_0(dmg: int) -> int:
-    return int(dmg * 0.8)
-
-
-def beast_dmg_1(dmg: int) -> int:
-    return dmg + dmg * 2
-
-
-def beast_dmg_2(dmg: int) -> int:
-    return int(dmg - dmg * 0.2)
-
-
-def beast_dmg_3(dmg: int) -> int:
-    return int(dmg + dmg * 1.1)
-
-
-def beast_dmg_4(dmg: int) -> int:
-    return dmg // 4
-
-
-def beast_dmg_5(dmg: int) -> int:
-    return int(dmg + dmg * 0.5)
-
-
 _NO_MSGS = act_msgs()
-
-
-@dataclass(slots=True, frozen=True, eq=False)
-class beast_attack:
-    name: str = ""  # as the zanzoken messages name it
-    stamina_share: int = 0  # it costs a 1/this share of the user's max power level in stamina
-    needs_share: int = 0  # and needs a 1/this share to be made
-    cooldown: int = 0  # cool_down()
-    kill_mode: int = 0  # can_kill()'s last argument, at a victim
-    accuracy: int = 0  # added to the roll to hit
-    blocked: Callable[[int], int] | None = None  # a block's damage, from a slam's
-    landed: Callable[[int], int] | None = None  # a hit's, from a heeldrop's, before where it lands
-    limb_hurt: int = 0  # a Hit's limb_chance, on an arm or a leg
-    hurts_legs: bool = False  # a hit on a leg can hurt one (quirk: if not, an arm)
-    parries: bool = False  # the victim can parry it with a counterblow
-    parry: act_msgs = _NO_MSGS
-    block: act_msgs = _NO_MSGS
-    dodge: act_msgs = _NO_MSGS
-    miss: act_msgs = _NO_MSGS
-    hits: tuple[act_msgs, ...] = ()  # by where roll_place() says it landed
-    obj_to_room: str = ""
-    on_block: Callable[[GameWorld, Character, Character], None] | None = None  # before a block hurts
-    after_hit: Callable[[GameWorld, Character, Character, int], None] | None = None  # after the user pays for a hit
-
-
-def beast_at_victim(g: GameWorld, ch: Character, vict: Character, atk: beast_attack, skill: int, stcost: int) -> None:
-    equipment = (HitSpot.HEAD, HitSpot.BODY, HitSpot.BODY, HitSpot.ARM, HitSpot.LEG)
-    pry = 2
-    dge = 2
-    blk = 2
-    if not ch.can_kill(vict, None, atk.kill_mode):
-        return
-    if defender_intercepts(vict, ch):
-        vict = nn(vict.defender)
-    index = evasion(vict)
-    prob = accuracy(ch, skill, ki=True)
-    perc = ch.chance_to_hit()
-    index -= speed_edge(ch, vict)
-    avo = index // 4
-    pry, blk, dge = defences(vict)
-    prob -= avo
-    (pry, blk, dge), prob = Defences(pry, blk, dge).placed(vict, prob)
-    prob += atk.accuracy
-    if not tech_handle_zanzoken(g, ch, vict, atk.name):
-        ch.pay_points(0, stcost // 2)
-        vict.pay_points(0, vict.effective_maximum_power_level() // 200)
-        return
-    if prob < perc - 20:
-        if vict.current_stamina() > 0:
-            if (
-                atk.parries
-                and pry > rand_number(g, 1, 140)
-                and (not vict.is_npc() or not has_flag(vict, MobFlag.DUMMY))
-            ):
-                act_triple(g, atk.parry, ch, None, vict)
-                vict.improve_skill(Skill.PARRY, 0)
-                ch.pay_points(0, stcost // 2)
-                vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-                dmg = attack_damage(vict, AttackKind.COUNTER, skill)
-                dmg = int(dmg * critical(ch, HitSpot.ARM))
-                Hit(vict, ch, dmg, DamageSort.COUNTER).deal()
-                return
-            if blk > axion_dice(g, 10):
-                act_triple(g, atk.block, ch, None, vict)
-                vict.improve_skill(Skill.BLOCK, 0)
-                ch.pay_points(0, stcost // 2)
-                vict.pay_points(0, vict.effective_maximum_power_level() // 500)
-                dmg = nn(atk.blocked)(attack_damage(ch, AttackKind.SLAM, skill))
-                if atk.on_block is not None:
-                    atk.on_block(g, ch, vict)
-                Hit(ch, vict, dmg).deal()
-                return
-            if dge > axion_dice(g, 10):
-                act_triple(g, atk.dodge, ch, None, vict)
-                vict.improve_skill(Skill.DODGE, 0)
-                ch.pay_points(0, stcost // 2)
-                Hit(ch, vict, 0).deal()
-                return
-        act_triple(g, atk.miss, ch, None, vict)
-        ch.pay_points(0, stcost // 2)
-        Hit(ch, vict, 0).deal()
-        return
-    dmg = nn(atk.landed)(attack_damage(ch, AttackKind.HEELDROP, skill))
-    where = roll_place(ch, vict, skill)
-    if where >= 1 and where <= 5:
-        act_triple(g, atk.hits[where - 1], ch, None, vict)
-        if where == 2:
-            dmg = int(dmg * critical(ch, HitSpot.HEAD))
-        elif where >= 4:
-            dmg = int(dmg * critical(ch, HitSpot.ARM))
-        elif ch.has_bonus(BonusTrait.SOFT):
-            dmg = int(dmg * critical(ch, HitSpot.BODY))
-        Hit(ch, vict, dmg, limb_chance=atk.limb_hurt if where >= 4 else 0, leg=atk.hurts_legs and where == 5).deal()
-        dam_eq_loc(g, vict, equipment[where - 1])
-    ch.pay_points(0, stcost)
-    if atk.after_hit is not None:
-        atk.after_hit(g, ch, vict, dmg)
-
-
-def perform_beast(g: GameWorld, ch: Character, argument: str, atk: beast_attack) -> None:
-    stcost = ch.effective_maximum_power_level() // atk.stamina_share
-    arg, _ = take_arg(argument)
-    if not ch.is_npc() or not ch.can_bear_gravity():
-        return
-    if (not arg) and not ch.fighting:
-        return
-    if not ch.has_points_for(0, ch.effective_maximum_power_level() // atk.needs_share):
-        return
-    skill = ch.skill_for_attempt(Skill.KNEE)
-    vict = None
-    obj = None
-    if not arg or (vict := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
-        foe = ch.fighting
-        if foe is not None and foe.in_room == ch.in_room:
-            vict = foe
-        elif (
-            obj := get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
-        ) is None:
-            return
-    cool_down(ch, atk.cooldown)
-    if vict:
-        beast_at_victim(g, ch, vict, atk, skill, stcost)
-        return
-    if not ch.can_kill(None, obj, 0):
-        return
-    dmg = ch.current_power_level() // 10000 + ch.aff_abils.str
-    act(g, atk.obj_to_room, True, ch, obj, None, act_target(act_to.room))
-    Hit(ch, obj, dmg).deal()
-    ch.pay_points(0, stcost)
-
-
-def breath_burn(g: GameWorld, ch: Character, vict: Character) -> None:
-    tech_handle_burn(g, ch, vict, 3)
-
-
-def breath_burn_after(g: GameWorld, ch: Character, vict: Character, dmg: int) -> None:
-    tech_handle_burn(g, ch, vict, 3)
-
-
-def fang_strike_tires(g: GameWorld, ch: Character, vict: Character, dmg: int) -> None:
-    vict.lose_stamina(int(dmg * 0.25), 0)
-
-
-BREATH = beast_attack(
-    name="breath",
-    stamina_share=5000,
-    needs_share=200,
-    cooldown=10,
-    kill_mode=1,
-    accuracy=15,
-    blocked=beast_dmg_0,
-    landed=beast_dmg_1,
-    block=act_msgs(
-        "",
-        "@WYou move quickly and block @C$n's@W fiery breath!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W fiery breath!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "",
-        "@WYou dodge the fiery jets of flames coming from @C$n's@W mouth!@n",
-        "@C$N@W manages to dodge the fiery jets of flames coming from @c$n's@W mouth!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "",
-        "@C$n@W moves to breath flames on you, but misses!@n",
-        "@c$n@W moves to breath flames on @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "",
-            "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
-            "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR face!@n",
-            "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W face!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
-            "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR arm!@n",
-            "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W arm!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR leg!@n",
-            "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W leg!@n",
-            True,
-        ),
-    ),
-    obj_to_room="@C$n@W breathes flames on $p@W!@n",
-    on_block=breath_burn,
-    after_hit=breath_burn_after,
-)
-
-RAM = beast_attack(
-    name="ram",
-    stamina_share=200,
-    needs_share=200,
-    cooldown=4,
-    accuracy=-5,
-    blocked=beast_dmg_2,
-    landed=beast_dmg_3,
-    limb_hurt=190,
-    hurts_legs=True,
-    block=act_msgs(
-        "",
-        "@WYou move quickly and block @C$n's@W body as $e tries to ram YOU!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W body as $e tries to ram $M!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "", "@WYou dodge @C$n's@W attempted ram!@n", "@C$N@W manages to dodge @c$n's@W attempted ram!@n", True
-    ),
-    miss=act_msgs(
-        "", "@C$n@W moves to ram you, but misses!@n", "@c$n@W moves to ram @C$N@W, but somehow misses!@n", True
-    ),
-    hits=(
-        act_msgs(
-            "",
-            "@C$n@W aims $s body at YOU and rams into YOUR body!@n",
-            "@c$n@W aims $s body at @C$N@W and rams into $S body!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s body at YOU and rams into YOUR face!@n",
-            "@c$n@W aims $s body at @C$N@W and rams into $S face!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s body at YOU and rams into YOUR body!@n",
-            "@c$n@W aims $s body at @C$N@W and rams into $S body!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s body at YOU and rams into YOUR arm!@n",
-            "@c$n@W aims $s body at @C$N@W and rams into $S arm!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W aims $s body at YOU and rams into YOUR leg!@n",
-            "@c$n@W aims $s body at @C$N@W and rams into $S leg!@n",
-            True,
-        ),
-    ),
-    obj_to_room="@C$n@W rams $p@W extremely hard!@n",
-)
-
-FANG_STRIKE = beast_attack(
-    name="fang strike",
-    stamina_share=400,
-    needs_share=400,
-    cooldown=4,
-    accuracy=5,
-    blocked=beast_dmg_4,
-    landed=beast_dmg_5,
-    parries=True,
-    parry=act_msgs(
-        "",
-        "@WYou parry @C$n's@W fang strike with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W fang strike with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "",
-        "@WYou move quickly and block @C$n's@W fang strike!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W fang strike!@n",
-        True,
-    ),
-    dodge=act_msgs("", "@WYou dodge @C$n's@W fang strike!@n", "@C$N@W manages to dodge @c$n's@W fang strike!@n", True),
-    miss=act_msgs(
-        "",
-        "@C$n@W moves to fang strike you, but misses!@n",
-        "@c$n@W moves to fang strike @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "",
-            "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR body!@n",
-            "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S body!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR face!@n",
-            "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S face!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR body!@n",
-            "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S body!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR arm!@n",
-            "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S arm!@n",
-            True,
-        ),
-        act_msgs(
-            "",
-            "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR leg!@n",
-            "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S leg!@n",
-            True,
-        ),
-    ),
-    obj_to_room="@C$n@W fang strikes $p@W extremely hard!@n",
-    after_hit=fang_strike_tires,
-)
-
-
-class CmdLight(Command):
-    names = (Name("light", "ligh"),)
-    priority = 10
-    min_position = Position.STANDING
-
-    def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
-        fail = act_msgs(
-            "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Your concentration waivers however and the energy slips away from your control harmlessly!@n",
-            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
-            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. Suddenly $s concentration seems to waiver and the energy slips away from $s control harmlessly!@n",
-            True,
-        )
-        launch = act_msgs(
-            "@WYou quickly bring your hands in front of your body and cup them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as your ki is condensed between your hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. You shout @r'@YLIGHT GRENADE@r'@W as the orb launches from your hands at @C$N@W!@n",
-            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. @C$n shouts @r'@YLIGHT GRENADE@r'@W as the orb launches from $s hands at YOU!@n",
-            "@C$n@W quickly brings $s hands in front of $s body and cups them a short distance from each other. A flash of @Ggreen @Ylight@W can be seen as ki is condensed between $s hands before a @Yg@yo@Yl@yd@Ye@yn@W orb of ki replaces the green light. @C$n shouts @r'@YLIGHT GRENADE@r'@W as the orb launches from $s hands at @c$N@W!@n",
-            True,
-        )
-        dodged = act_msgs(
-            "@c$N@W manages to dodge the light grenade!@n",
-            "@WYou manages to dodge the light grenade!@n",
-            "@c$N@W manages to dodge the light grenade!@n",
-            True,
-        )
-        hit = act_msgs(
-            "@R$N@r is hit by the light grenade which explodes all around $m!@n",
-            "@RYou are hit by the light grenade which explodes all around you!@n",
-            "@R$N@r is hit by the light grenade which explodes all around $m!@n",
-            True,
-        )
-        caught = act_msgs(
-            "@R$N@r is caught by the light grenade's explosion!@n",
-            "@RYou are caught by the light grenade's explosion!@n",
-            "@R$N@r is caught by the light grenade's explosion!@n",
-            True,
-        )
-        attperc = 0.35
-        minimum = 0.15
-        arg, rest = take_arg(argument)
-        arg2, rest = take_arg(rest)
-        targ = None
-        if not ch.can_bear_gravity() or not ch.check_skill(Skill.LIGHT_GRENADE) or not ch.limbs_usable(0):
-            return
-        ok, attperc = tech_handle_charge(g, ch, arg2, minimum, attperc)
-        if not ok:
-            return
-        if ch.maximum_ki() * attperc > ch.charge:
-            attperc = charge_share(ch)
-        if not ch.has_points_for(int(ch.maximum_ki() * minimum), 0):
-            return
-        if has_flag(room_of(g, ch.in_room), RoomFlag.PEACEFUL):
-            ch.send("This room just has such a peaceful, easy feeling...\r\n")
-            return
-        if not arg or (targ := get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)) is None:
-            foe = ch.fighting
-            if foe is None or foe.in_room != ch.in_room:
-                ch.send("Nobody around here by that name.\r\n")
-                return
-            targ = foe
-        skill = ch.skill_for_attempt(Skill.LIGHT_GRENADE)
-        if skill < ch.chance_to_hit():
-            act_triple(g, fail, ch, None, targ)
-            ch.pay_points(attperc, 0)
-            ch.improve_skill(Skill.LIGHT_GRENADE, 0)
-            return
-        act_triple(g, launch, ch, None, targ)
-        dmg = attack_damage(ch, AttackKind.LIGHT_GRENADE, skill, attperc)
-        for vict in room_people(g, ch.in_room):
-            if vict == ch or has_flag(vict, MobFlag.NOKILL):
-                continue
-            if has_flag(vict, AffFlag.GROUP) and (vict.master == ch or ch.master == vict or ch.master == vict.master):
-                if vict == targ:
-                    ch.send("Leave the group if you want to murder them.\r\n")
-                continue
-            if not area_fair_game(g, ch, vict):
-                continue
-            dge = dodge_roll(vict)
-            if area_vanishes(g, ch, vict, EXPLOSION_VANISH):
-                if vict == targ:
-                    ch.pay_points(attperc, 0)
-                    cool_down(ch, 9)
-                    return
-                continue
-            if dge > axion_dice(g, int(skill * 0.5)) and vict is targ:
-                ch.send("DGE: {:d}\n", dge)
-                act_triple(g, dodged, ch, None, vict)
-                Hit(ch, vict, 0, DamageSort.KI).deal()
-                vict.improve_skill(Skill.DODGE, 0)
-                ch.pay_points(attperc, 0)
-                cool_down(ch, 9)
-                return
-            if dge > axion_dice(g, int(skill * 0.5)) and vict is not targ:
-                act_triple(g, EXPLOSION_ESCAPE, ch, None, vict)
-                Hit(ch, vict, 0, DamageSort.KI).deal()
-                vict.improve_skill(Skill.DODGE, 0)
-                continue
-            act_triple(g, hit if vict is targ else caught, ch, None, vict)
-            if not has_flag(vict, AffFlag.FLYING) and vict.position == Position.STANDING and rand_number(g, 1, 4) == 4:
-                handle_knockdown(g, vict)
-            if vict == targ:
-                Hit(ch, vict, dmg, DamageSort.KI).deal()
-            else:
-                Hit(ch, vict, int(dmg * 0.5), DamageSort.KI).deal()
-        ch.pay_points(attperc, 0)
-        ch.improve_skill(Skill.LIGHT_GRENADE, 0)
-        cool_down(ch, 9)
 
 
 class CmdEnergize(Command):
@@ -622,18 +95,6 @@ class CmdEnergize(Command):
             else "You stop focusing ki into your fingertips.",
         )
         set_flag(ch, PrefFlag.ENERGIZE, on)
-
-
-def do_breath(g: GameWorld, ch: Character, argument: str) -> None:
-    perform_beast(g, ch, argument, BREATH)
-
-
-def do_ram(g: GameWorld, ch: Character, argument: str) -> None:
-    perform_beast(g, ch, argument, RAM)
-
-
-def do_strike(g: GameWorld, ch: Character, argument: str) -> None:
-    perform_beast(g, ch, argument, FANG_STRIKE)
 
 
 def combine_syntax(g: GameWorld, ch: Character, cancel: str) -> None:
@@ -756,15 +217,6 @@ class CmdCombine(Command):
 
         tell_group(g, ch, _tell_2)
         ch.combine = attack
-
-
-class CmdNova(Command):
-    names = (Name("nova", "nov"),)
-    min_position = Position.STANDING
-
-    def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
-        perform_area_attack(g, ch, argument, STAR_NOVA)
 
 
 # A thrown object's weapon level adds a share of its damage, and later a flat amount

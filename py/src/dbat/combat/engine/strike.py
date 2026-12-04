@@ -39,6 +39,7 @@ class Strike(Attack):
     burns: ClassVar[str]  # what of the attacker a fire shield burns when it hits
     needs: ClassVar[Needs] = Needs.HANDS
     not_while_singing: ClassVar[bool] = False
+    counter_kind: ClassVar[AttackKind] = AttackKind.COUNTER
     counter_spot: ClassVar[HitSpot] = HitSpot.ARM  # where a counterblow counts as landing
     block_kind: ClassVar[AttackKind | None] = None  # what it counts as when blocked, if not kind
     limb_chance: ClassVar[int] = 0  # a Hit's, on an arm or a leg
@@ -133,7 +134,7 @@ class Strike(Attack):
         self.vict.improve_skill(Skill.PARRY, 0)
         self.pay(self.stcost // 2)
         self.tire_victim(500)
-        damage = attack_damage(self.vict, AttackKind.COUNTER, self.roll)
+        damage = attack_damage(self.vict, self.counter_kind, self.roll)
         damage = int(damage * critical(self.ch, self.counter_spot))
         Hit(self.vict, self.ch, damage, DamageSort.COUNTER).deal()
 
@@ -143,7 +144,11 @@ class Strike(Attack):
         self.pay(self.stcost // 2)
         self.tire_victim(500)
         kind = self.block_kind if self.block_kind is not None else self.kind
-        Hit(self.ch, self.vict, attack_damage(self.ch, kind, self.roll) // 4).deal()
+        Hit(self.ch, self.vict, self.blocked_damage(attack_damage(self.ch, kind, self.roll))).deal()
+
+    def blocked_damage(self, damage: int) -> int:
+        """What gets past a block."""
+        return damage // 4
 
     def dodged(self) -> None:
         self.tell(self.text.dodge)
@@ -182,7 +187,11 @@ class Strike(Attack):
             limb_chance=self.limb_chance if on_limb else 0,
             leg=self.hurts_legs and self.spot is HitSpot.LEG,
         ).deal()
-        dam_eq_loc(self.g, self.vict, self.spot)
+        dam_eq_loc(self.g, self.vict, self.worn_spot())
+
+    def worn_spot(self) -> HitSpot:
+        """Where what they wear is damaged."""
+        return self.spot
 
     # What a strike may have of its own
 

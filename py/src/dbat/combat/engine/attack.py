@@ -104,12 +104,15 @@ class Attack(Command):
             return
         if defender_intercepts(self.vict, self.ch):
             self.vict = nn(self.vict.defender)
-        self.ch.improve_skill(self.skill, self.improve_mode)
+        self.practise()
         self.aim()
         if not tech_handle_zanzoken(self.g, self.ch, self.vict, self.title):
             self.vanished()
         else:
             self.resolve()
+
+    def practise(self) -> None:
+        self.ch.improve_skill(self.skill, self.improve_mode)
 
     def may_attack(self) -> bool:
         return bool(self.ch.can_kill(self.vict, None, self.kill_mode))

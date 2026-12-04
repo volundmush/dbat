@@ -43,8 +43,8 @@ from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.movement import CmdFly, CmdWake
+lazy from dbat.commands.offense.beasts import CmdBite
 lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdPunch
-lazy from dbat.commands.offense.melee_special import CmdBite
 lazy from dbat.commands.other.grapple import CmdEscape
 
 __all__ = ["clearMemory", "mobile_activity", "remember"]

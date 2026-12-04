@@ -11,13 +11,12 @@ from dbat.combat.accuracy import critical, roll_place
 from dbat.combat.arith import add_share, tier
 from dbat.combat.corpse import Severed, leave_part
 from dbat.combat.damage import attack_damage
-from dbat.combat.death import die
 from dbat.combat.engine.attack import Attack
 from dbat.combat.engine.text import CutText, SeverText
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
-from dbat.combat.rewards import kill_gain
-from dbat.consts import AffFlag, AttackType, BonusTrait, DeathType, Limb, PrefFlag, WearSlot, act_to
+from dbat.combat.rewards import slay
+from dbat.consts import AffFlag, AttackType, BonusTrait, DeathType, Limb, WearSlot, act_to
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
@@ -26,7 +25,6 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.args import take_arg
 from dbat.util.rng import rand_number
-lazy from dbat.commands.objects import CmdGet
 lazy from dbat.systems.combat import dam_eq_loc, dodge_ki, parry_ki
 lazy from dbat.systems.techniques import tech_handle_android_absorb, tech_handle_arms, tech_handle_charge
 
@@ -466,19 +464,8 @@ class Cutter(KiAttack):
             vict.death_type = DeathType.HEAD
             if vict.race not in _CUTS_REGENERATE:
                 leave_part(vict, Severed.HEAD)
-        self.slay()
+        slay(self.ch, vict)
         return False
-
-    def slay(self) -> None:
-        ch, vict = self.ch, self.vict
-        die(vict, ch)
-        kill_gain(ch, vict)
-        if ch.is_npc() or ch is vict:
-            return
-        if has_flag(ch, PrefFlag.AUTOGOLD):
-            CmdGet.run(ch, "all.zenni corpse")
-        if has_flag(ch, PrefFlag.AUTOLOOT):
-            CmdGet.run(ch, "all corpse")
 
     def sever(self, text: SeverText, left: Limb, right: Limb) -> None:
         """Perhaps takes off one of a player's limbs."""

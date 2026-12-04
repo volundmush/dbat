@@ -15,8 +15,8 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
+lazy from dbat.commands.offense.beasts import CmdBite
 lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch
-lazy from dbat.commands.offense.melee_special import CmdBite
 lazy from dbat.dg.dispatch import Gods, is_valid_target
 
 __all__ = ["damage", "do_mdamage", "do_mforce", "do_mforget", "do_mheal", "do_mkill", "do_mremember", "force"]

@@ -20,11 +20,30 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import large_rand, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
+lazy from dbat.combat.death import die
+lazy from dbat.commands.objects import CmdGet
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.systems.class_ import level_exp
 lazy from dbat.systems.local_limits import gain_exp
 
-__all__ = ["kill_gain", "kill_points", "saiyan_gain", "solo_gain", "spar_gain"]
+__all__ = ["kill_gain", "kill_points", "saiyan_gain", "slay", "solo_gain", "spar_gain", "take_spoils"]
+
+
+def slay(ch: Character, vict: Character) -> None:
+    """ch kills vict outright, and has what comes of it."""
+    die(vict, ch)
+    kill_gain(ch, vict)
+    take_spoils(ch, vict)
+
+
+def take_spoils(ch: Character, vict: Character) -> None:
+    """A player's autogold and autoloot, after a kill."""
+    if ch.is_npc() or ch is vict:
+        return
+    if has_flag(ch, PrefFlag.AUTOGOLD):
+        CmdGet.run(ch, "all.zenni corpse")
+    if has_flag(ch, PrefFlag.AUTOLOOT):
+        CmdGet.run(ch, "all corpse")
 
 
 def kill_gain(ch: Character, victim: Character) -> None:

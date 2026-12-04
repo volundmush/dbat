@@ -1,7 +1,5 @@
 """The ki blasts."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.combat.arith import tier
@@ -9,17 +7,6 @@ from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot, Outcome
 from dbat.commands.base import Name
-from dbat.commands.offense.area import (
-    EXPLOSION_ESCAPE,
-    EXPLOSION_HIT,
-    EXPLOSION_VANISH,
-    AreaAttack,
-    area_attack,
-    area_fair_game_no_group,
-    area_fair_game_ungrouped,
-    area_knockdown,
-    area_shot,
-)
 from dbat.commands.offense.texts import kiblasts as texts
 from dbat.consts import (
     AffFlag,
@@ -27,7 +14,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_msgs, act_target
+from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -37,7 +24,6 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 
 __all__ = [
-    "CmdBakuhatsuha",
     "CmdBalefire",
     "CmdBigbang",
     "CmdEraser",
@@ -49,56 +35,6 @@ __all__ = [
     "CmdStarbreaker",
     "CmdSunder",
 ]
-
-
-def bakuhatsuha_damage(s: area_shot) -> None:
-    if s.ch.skill(Skill.BAKUHATSUHA) >= 100:
-        s.dmg = int(s.dmg + s.ch.effective_maximum_power_level() * 0.08)
-    elif s.ch.skill(Skill.BAKUHATSUHA) >= 60:
-        s.dmg = int(s.dmg + s.ch.effective_maximum_power_level() * 0.04)
-    elif s.ch.skill(Skill.BAKUHATSUHA) >= 40:
-        s.dmg = int(s.dmg + s.ch.effective_maximum_power_level() * 0.02)
-    if s.count == 2:
-        s.dmg = s.dmg // 100 * 75
-    elif s.count == 3:
-        s.dmg = s.dmg // 100 * 50
-    elif s.count > 3:
-        s.dmg = s.dmg // 100 * 25
-
-
-BAKUHATSUHA = area_attack(
-    skill=Skill.BAKUHATSUHA,
-    kind=AttackKind.BAKUHATSUHA,
-    attperc=0.15,
-    minimum=0.05,
-    worth=area_fair_game_ungrouped,
-    caught=area_fair_game_no_group,
-    cooldown_first=6,
-    dodge_low=-15,
-    vanish_hurts=True,
-    knockdown=area_knockdown.always,
-    fail=act_msgs(
-        "@WYou raise your hand with index and middle fingers extended upwards. You try releasing your charged ki in a @yB@Ya@Wk@wuh@ya@Yt@Ws@wuh@ya@W but mess up and waste the ki!@n",
-        "",
-        "@C$n@W raises $s hand with index and middle fingers extended upwards. @C$n@W tries releasing $s charged ki in a @yB@Ya@Wk@wuh@ya@Yt@Ws@wuh@ya@W but messes up and wastes the ki!@n",
-    ),
-    launch=act_msgs(
-        "@WYou raise your hand with index and middle fingers extended upwards. A sudden burst rushes up from the ground as your charged ki explodes in the form of a @yB@Ya@Wk@wuh@ya@Yt@Ws@wuh@ya@W!@n",
-        "",
-        "@C$n@W raises $s hand with index and middle fingers extended upwards. A sudden burst rushes up from the ground as $s charged ki explodes in the form of a @yB@Ya@Wk@wuh@ya@Yt@Ws@wuh@ya@W!@n",
-    ),
-    vanish=EXPLOSION_VANISH,
-    escape=EXPLOSION_ESCAPE,
-    hit=EXPLOSION_HIT,
-    damage=bakuhatsuha_damage,
-)
-
-
-class CmdBakuhatsuha(AreaAttack):
-    names = (Name("bakuhatsuha", "baku"),)
-    priority = 10
-    min_position = Position.FIGHTING
-    attack = BAKUHATSUHA
 
 
 class CmdEraser(KiAttack):

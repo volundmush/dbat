@@ -1,7 +1,5 @@
 """The barrages."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.combat.arith import tier
@@ -9,120 +7,20 @@ from dbat.combat.engine.ki import Absorbed, KiAttack, Scatter
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, Outcome
 from dbat.commands.base import Name
-from dbat.commands.offense.area import (
-    AreaAttack,
-    area_attack,
-    area_fair_game,
-    area_fair_game_ungrouped,
-    area_shot,
-)
 from dbat.commands.offense.special_beams import shock_mind
 from dbat.commands.offense.texts import barrages as texts
 from dbat.consts import (
     AffFlag,
     Position,
-    RoomFlag,
     act_to,
 )
-from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.room_utils import room_get_dmg, room_of, room_set_dmg
-from dbat.net.messages import act, act_msgs, act_target, send_to_room
+from dbat.net.messages import act, act_target
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld
-from dbat.systems.techniques import tech_impact_scenery
 from dbat.util.rng import rand_number
 
-__all__ = ["CmdBarrage", "CmdKakusanha", "CmdRenzokou", "CmdScatter", "CmdTsuihidan"]
-
-
-def kakusanha_worth(g: GameWorld, ch: Character, vict: Character) -> bool:
-    if vict.current_power_level() <= 0:
-        return False
-    if (
-        has_flag(vict, AffFlag.GROUP)
-        and not vict.is_npc()
-        and (vict.master == ch or ch.master == vict or vict.master == ch.master)
-    ):
-        return False
-    return area_fair_game(g, ch, vict)
-
-
-def kakusanha_caught(g: GameWorld, ch: Character, vict: Character) -> bool:
-    return area_fair_game_ungrouped(g, ch, vict) and vict.current_power_level() > 0
-
-
-def kakusanha_damage(s: area_shot) -> None:
-    if s.count >= 3:
-        s.dmg = s.dmg // 100 * 40
-    elif s.count > 1:
-        s.dmg = s.dmg // 100 * 60
-
-
-def kakusanha_impacts(s: area_shot) -> None:
-    here = s.ch.in_room
-    missed = 5 - s.count
-    if s.count >= 5 or has_flag(room_of(s.g, here), RoomFlag.SPACE):
-        return
-    send_to_room(s.g, here, "The rest of the beams slam into the ground!@n\r\n")
-    send_to_room(s.g, here, "@wBright explosions erupt from the impacts!\r\n")
-    tech_impact_scenery(s.g, s.ch, None, here, 5, True)
-    if room_get_dmg(s.g, here) <= 100 - missed * 5:
-        room_set_dmg(s.g, here, room_get_dmg(s.g, here) + missed * 5)
-
-
-KAKUSANHA = area_attack(
-    skill=Skill.KAKUSANHA,
-    kind=AttackKind.KAKUSANHA,
-    attperc=0.3,
-    minimum=0.10,
-    in_peace=True,
-    worth=kakusanha_worth,
-    caught=kakusanha_caught,
-    cooldown_first=5,
-    cooldown_last=5,
-    cooldown_first_early=True,
-    dodge_low=-10,
-    dodge_improves_first=True,
-    vanish_hurts=True,
-    max_hits=5,
-    fail=act_msgs(
-        "@WYou pour your charged ki into your hands and bring them both forward quickly. @yG@Yo@Wl@wden@W orbs of energy form at the extent of your palms. You fire one massive beam of @yg@Yo@Wl@wden @Wenergy from combining both orbs. The beam flies forward a short distance before you swing your arms upward and the beam follows suit. The beam flies off harmlessly through the air as you lose control over it!@n",
-        "",
-        "@C$n@W pours $s charged ki into $s hands and brings them both forward quickly. @yG@Yo@Wl@wden@W orbs of energy form at the extent of $s palms. @C$n@W fires one massive beam of @yg@Yo@Wl@wden @Wenergy from combining both orbs. The beam flies forward a short distance before $e swings $s arms upward and the beam follows suit. The beam flies off harmlessly through the air as $e loses control over it!@n",
-    ),
-    launch=act_msgs(
-        "@WYou pour your charged ki into your hands and bring them both forward quickly. @yG@Yo@Wl@wden@W orbs of energy form at the extent of your palms. You fire one massive beam of @yg@Yo@Wl@wden @Wenergy from combining both orbs. The beam flies forward a short distance before you swing your arms upward and the beam follows suit. Above your targets the beam breaks apart into five seperate pieces that follow their victims!@n",
-        "",
-        "@C$n@W pours $s charged ki into $s hands and brings them both forward quickly. @yG@Yo@Wl@wden@W orbs of energy form at the extent of $s palms. @C$n@W fires one massive beam of @yg@Yo@Wl@wden @Wenergy from combining both orbs. The beam flies forward a short distance before $e swings $s arms upward and the beam follows suit. Above you the beam breaks apart into five seperate pieces that follow their victims!@n",
-    ),
-    vanish=act_msgs(
-        "@C$N@c disappears, avoiding the beam chasing $M!@n",
-        "@cYou disappear, avoiding the beam chasing you!@n",
-        "@C$N@c disappears, avoiding the beam chasing $M!@n",
-    ),
-    escape=act_msgs(
-        "@c$N@W manages to escape the attack!@n",
-        "@WYou manage to escape the attack!@n",
-        "@c$N@W manages to escape the attack!@n",
-        True,
-    ),
-    hit=act_msgs(
-        "@R$N@r is slammed by one of the beams!@n",
-        "@RYou are slammed by one of the beams!@n",
-        "@R$N@r is slammed by one of the beams!@n",
-        True,
-    ),
-    damage=kakusanha_damage,
-    after=kakusanha_impacts,
-)
-
-
-class CmdKakusanha(AreaAttack):
-    names = (Name("kakusanha", "kakusan"),)
-    min_position = Position.FIGHTING
-    attack = KAKUSANHA
+__all__ = ["CmdBarrage", "CmdRenzokou", "CmdScatter", "CmdTsuihidan"]
 
 
 class CmdBarrage(KiAttack):

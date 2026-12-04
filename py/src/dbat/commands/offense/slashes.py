@@ -7,12 +7,12 @@ from typing import Final
 from dbat.combat.engine.ki import Cutter, Scatter, SwordAttack
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, Outcome
+from dbat.combat.weapons import weapon_level
 from dbat.commands.base import Name
 from dbat.commands.offense.special_beams import in_flames
 from dbat.commands.offense.texts import slashes as texts
 from dbat.consts import (
     AffFlag,
-    ExtraFlag,
     Limb,
     Position,
     WearSlot,
@@ -30,9 +30,6 @@ from dbat.vnum import obj_vnum
 __all__ = ["CmdDarkness", "CmdKienzan", "CmdPhoenix", "CmdTwinslash", "CmdZen"]
 
 
-WEAPON_LEVELS: Final = (
-    ExtraFlag.WEAPLVL1, ExtraFlag.WEAPLVL2, ExtraFlag.WEAPLVL3, ExtraFlag.WEAPLVL4, ExtraFlag.WEAPLVL5,
-)  # fmt: skip
 GLACIER_WALL: Final = obj_vnum(79)
 
 
@@ -83,7 +80,7 @@ class CmdTwinslash(TwinCut):
     def bonus_damage(self) -> None:
         """What the sword's level adds, by their skill."""
         sword = nn(self.ch.equipment[WearSlot.WIELD])
-        level = next((n for n, flag in enumerate(WEAPON_LEVELS, 1) if has_flag(sword, flag)), 0)
+        level = weapon_level(sword)
         share = self.by_skill(0.05, 0.02, 0.01)
         if share is not None:
             self.dmg = int(self.dmg + (self.dmg * share) * level)

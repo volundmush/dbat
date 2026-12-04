@@ -40,18 +40,15 @@ from dbat.util.stringutils import add_commas
 lazy from dbat.combat.hit import Hit
 lazy from dbat.commands.base import Command
 lazy from dbat.commands.combat import (
-    CmdNova,
     CmdSpiral,
     CmdThrow,
-    do_breath,
-    do_ram,
-    do_strike,
 )
 lazy from dbat.commands.misc.techniques import CmdEnsnare, CmdFireshield
 lazy from dbat.commands.movement import CmdFly, CmdStand, CmdWake
 lazy from dbat.commands.objects import CmdGet
+lazy from dbat.commands.offense.areas import CmdHellspear, CmdKakusanha, CmdNova
 lazy from dbat.commands.offense.attack import CmdAttack
-lazy from dbat.commands.offense.barrages import CmdBarrage, CmdKakusanha, CmdRenzokou, CmdScatter, CmdTsuihidan
+lazy from dbat.commands.offense.barrages import CmdBarrage, CmdRenzokou, CmdScatter, CmdTsuihidan
 lazy from dbat.commands.offense.beams import (
     CmdBeam,
     CmdDodonpa,
@@ -62,8 +59,9 @@ lazy from dbat.commands.offense.beams import (
     CmdMasenko,
     CmdTribeam,
 )
+lazy from dbat.commands.offense.beasts import Breath, CmdBite, FangStrike, Ram
 lazy from dbat.commands.offense.general import CmdFlee, CmdPowerup
-lazy from dbat.commands.offense.kiballs import CmdCrusher, CmdDeathball, CmdHellspear, CmdKiball
+lazy from dbat.commands.offense.kiballs import CmdCrusher, CmdDeathball, CmdKiball
 lazy from dbat.commands.offense.kiblasts import (
     CmdBalefire,
     CmdBigbang,
@@ -74,7 +72,7 @@ lazy from dbat.commands.offense.kiblasts import (
     CmdStarbreaker,
 )
 lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch, CmdRoundhouse, CmdUppercut
-lazy from dbat.commands.offense.melee_special import CmdBite, CmdHeadbutt, CmdHeeldrop, CmdSlam, CmdTailwhip
+lazy from dbat.commands.offense.melee_special import CmdHeadbutt, CmdHeeldrop, CmdSlam, CmdTailwhip
 lazy from dbat.commands.offense.slashes import CmdDarkness, CmdKienzan, CmdPhoenix, CmdTwinslash
 lazy from dbat.commands.offense.special_beams import (
     CmdDeathbeam,
@@ -503,29 +501,29 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                 if special > 80:
                     CmdZanzoken.run(ch, buf)
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    do_breath(g, ch, buf)
+                    Breath.run(ch, buf)
                 else:
                     _charged_attack(g, ch, buf, CmdBeam)
             elif power <= 14:
                 if special > 80:
                     CmdZanzoken.run(ch, buf)
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    do_breath(g, ch, buf)
+                    Breath.run(ch, buf)
                 else:
                     _charged_attack(g, ch, buf, CmdRenzokou)
             elif power <= 16:
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    do_breath(g, ch, buf)
+                    Breath.run(ch, buf)
                 else:
                     _charged_attack(g, ch, buf, CmdTsuihidan)
             elif power <= 18:
                 if ch.race is Race.DRAGON and rand_number(g, 1, 4) == 4:
-                    do_breath(g, ch, buf)
+                    Breath.run(ch, buf)
                 else:
                     _charged_attack(g, ch, buf, CmdShogekiha)
             else:
                 if ch.race is Race.DRAGON:
-                    do_breath(g, ch, buf)
+                    Breath.run(ch, buf)
                 if ch.mobcharge == 7:
                     ch.mobcharge = 0
                     for least, cmd, arg in _class_specials().get(ch.sensei, ()):
@@ -534,11 +532,11 @@ def _mob_attack(g: GameWorld, ch: Character, buf: str) -> None:
                             break
     else:  # Is not a humanoid mob
         if ch.race is Race.SERPENT and rand_number(g, 1, 5) == 5:
-            do_strike(g, ch, buf)
+            FangStrike.run(ch, buf)
         elif ch.race is Race.DRAGON and rand_number(g, 1, 12) >= 10 and ch.mob_vnum() != mob_vnum(17917):
-            do_breath(g, ch, buf)
+            Breath.run(ch, buf)
         elif rand_number(g, 1, 10) >= 7 and ch.total_level() >= 10:
-            do_ram(g, ch, buf)
+            Ram.run(ch, buf)
         else:
             CmdBite.run(ch, buf)
 

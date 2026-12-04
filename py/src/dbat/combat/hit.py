@@ -49,10 +49,9 @@ lazy from dbat.combat.death_msgs import tell_death
 lazy from dbat.combat.groups import leader_sensei
 lazy from dbat.combat.hit_object import OBJECT_STEPS
 lazy from dbat.combat.limbs import hurt_limb
-lazy from dbat.combat.rewards import kill_gain, saiyan_gain, solo_gain, spar_gain
+lazy from dbat.combat.rewards import kill_gain, saiyan_gain, solo_gain, spar_gain, take_spoils
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.movement import CmdStand, carry_drop
-lazy from dbat.commands.objects import CmdGet
 lazy from dbat.dg import events
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.systems.class_ import level_exp
@@ -986,12 +985,8 @@ def arlian_evolves(hit: Hit) -> None:
 
 def loot(hit: Hit) -> None:
     ch = hit.attacker
-    if not hit.killed or has_flag(ch, PlayerFlag.SELFD2) or ch.is_npc() or ch == hit.victim:
-        return
-    if has_flag(ch, PrefFlag.AUTOGOLD):
-        CmdGet.run(ch, "all.zenni corpse")
-    if has_flag(ch, PrefFlag.AUTOLOOT):
-        CmdGet.run(ch, "all corpse")
+    if hit.killed and not has_flag(ch, PlayerFlag.SELFD2):
+        take_spoils(ch, hit.victim)
 
 
 ATTACKER_STEPS: Final[tuple[Step, ...]] = (blow_bonus, ki_bonus, infused)
