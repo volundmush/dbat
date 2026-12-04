@@ -265,7 +265,7 @@ class mob_editor(olc_session):
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
         self.release(g)
         self.mob = Character(g)
-        copy_mobile(g, self.mob, proto)
+        copy_mobile(self.mob, proto)
         self.has_mob = True
         self.script.triggers = list(self.mob.proto_script)
         self.mob.script = None
@@ -405,7 +405,7 @@ class mob_editor(olc_session):
             return
         ch = nn(d.character)
         if save:
-            if add_mobile(g, self.mob, self.vnum) == mob_vnum(-1):  # add_mobile gives back the vnum: only ever for -1
+            if add_mobile(self.mob, self.vnum) == mob_vnum(-1):  # add_mobile gives back the vnum: only ever for -1
                 mud_log("medit_save_internally: add_mobile failed.")
             else:
                 proto = nn(mob_proto_of(g, self.vnum))

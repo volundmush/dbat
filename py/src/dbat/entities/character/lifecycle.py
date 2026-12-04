@@ -228,7 +228,7 @@ class Lifecycle:
         if self.is_npc() or self.desc is None:
             self.free()
         else:
-            unregister_character(g, self)
+            unregister_character(self)
 
     def free(self: Character) -> None:
         """(characters.cpp) What is left of an extracted character, released."""
@@ -239,7 +239,7 @@ class Lifecycle:
         self.scripts.extract()
         if self.desc is not None:
             self.desc.character = None
-        unregister_character(g, self)  # if it is the one registered under its id
+        unregister_character(self)  # if it is the one registered under its id
         g.combat_list.remove(self.id, self)
         self.unlink_from_affect_list()
 

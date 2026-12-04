@@ -9,7 +9,6 @@ from dbat.consts import Direction, act_to
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import str_format
@@ -79,7 +78,7 @@ def send(r: ObjectRunner | RoomRunner, argument: str, around: bool = False) -> N
     elif around:
         r.echo_around(msg, ch)
     else:
-        write_with_names(r.g, msg, ch, act_to.actor)
+        write_with_names(msg, ch, act_to.actor)
 
 
 def zoneecho(r: AnyRunner, argument: str) -> None:
@@ -95,7 +94,7 @@ def zoneecho(r: AnyRunner, argument: str) -> None:
     if zone is None:
         r.log(str_format("{}zoneecho called for nonexistant zone", r.letter))
     else:
-        send_to_zone(r.g, msg + "\r\n", zone)
+        send_to_zone(msg + "\r\n", zone)
 
 
 def recho(r: AnyRunner, argument: str) -> None:
@@ -114,19 +113,20 @@ def recho(r: AnyRunner, argument: str) -> None:
 # ---- a mob's --------------------------------------------------------------------------------------------------------
 
 
-def do_mecho(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mecho(ch: Character, argument: str) -> None:
     """The message to the room at large."""
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     if not argument:
         MobRunner(ch).log("mecho called with no arguments")
         return
-    write_with_names(g, skip_spaces(argument), ch, act_to.room)
+    write_with_names(skip_spaces(argument), ch, act_to.room)
 
 
-def do_masound(g: GameWorld, ch: Character, argument: str) -> None:
+def do_masound(ch: Character, argument: str) -> None:
     """The message to all the rooms around the mob."""
-    if not mob_cmd_allowed(g, ch, True):
+    g = ch.world
+    if not mob_cmd_allowed(ch, True):
         return
     if not argument:
         MobRunner(ch).log("masound called with no argument")
@@ -138,11 +138,11 @@ def do_masound(g: GameWorld, ch: Character, argument: str) -> None:
         newexit = r.exit(door) if r is not None else None
         if newexit is not None and newexit.to_room is not None and newexit.to_room != was_in_room:
             ch.in_room = newexit.to_room
-            write_with_names(g, text, ch, act_to.room)
+            write_with_names(text, ch, act_to.room)
     ch.in_room = was_in_room
 
 
-def _named(g: GameWorld, ch: Character, argument: str, command: str) -> tuple[Character | None, str]:
+def _named(ch: Character, argument: str, command: str) -> tuple[Character | None, str]:
     """msend's and mechoaround's victim and message, the victim logged if there's none."""
     r = MobRunner(ch)
     arg, rest = take_arg(argument)
@@ -157,29 +157,29 @@ def _named(g: GameWorld, ch: Character, argument: str, command: str) -> tuple[Ch
     return victim, msg
 
 
-def do_msend(g: GameWorld, ch: Character, argument: str) -> None:
+def do_msend(ch: Character, argument: str) -> None:
     """The message to the victim only."""
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
-    victim, msg = _named(g, ch, argument, "msend")
+    victim, msg = _named(ch, argument, "msend")
     if victim is not None:
-        write_with_names(g, msg, victim, act_to.actor)
+        write_with_names(msg, victim, act_to.actor)
 
 
-def do_mechoaround(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mechoaround(ch: Character, argument: str) -> None:
     """The message to everyone in the room other than the mob and victim."""
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
-    victim, msg = _named(g, ch, argument, "mechoaround")
+    victim, msg = _named(ch, argument, "mechoaround")
     if victim is not None:
-        echo_around(g, msg, victim)
+        echo_around(msg, victim)
 
 
-def do_mzoneecho(g: GameWorld, ch: Character, argument: str) -> None:
-    if mob_cmd_allowed(g, ch, True):
+def do_mzoneecho(ch: Character, argument: str) -> None:
+    if mob_cmd_allowed(ch, True):
         zoneecho(MobRunner(ch), argument)
 
 
-def do_mrecho(g: GameWorld, ch: Character, argument: str) -> None:
-    if mob_cmd_allowed(g, ch, False):
+def do_mrecho(ch: Character, argument: str) -> None:
+    if mob_cmd_allowed(ch, False):
         recho(MobRunner(ch), argument)

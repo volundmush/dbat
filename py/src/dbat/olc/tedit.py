@@ -163,8 +163,9 @@ TEDIT_FILES = {
 }  # fmt: skip
 
 
-def start_text_file_editor(g: GameWorld, ch: Character, which: str) -> None:
+def start_text_file_editor(ch: Character, which: str) -> None:
     """The end of do_tedit(): the text file named by which, opened in the text editor."""
+    g = ch.world
     d = nn(ch.desc)
     attr, size, filename = TEDIT_FILES[which]
     send_editor_help(g, d)

@@ -10,7 +10,6 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import room_people
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
@@ -26,8 +25,9 @@ __all__ = ["at", "do_mat", "do_mfollow", "do_mgoto", "do_mteleport", "ogoto", "t
 _UID = chr(UID_CHAR)
 
 
-def _move(g: GameWorld, ch: Character, to: room_vnum) -> None:
+def _move(ch: Character, to: room_vnum) -> None:
     """ch taken to the room to, which greets them."""
+    g = ch.world
     ch.leave()
     char_to_room(g, ch, to)
     there = room_of(g, ch.in_room)
@@ -53,14 +53,14 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
             if isinstance(r, RoomRunner):  # quirk: an object teleports them all the same
                 return
         for tch in room_people(g, rm):
-            if is_valid_target(g, tch, Gods.allow):
-                _move(g, tch, target)
+            if is_valid_target(tch, Gods.allow):
+                _move(tch, target)
     else:
         ch, _ = r.target(arg1)
         if ch is None:
             r.log(str_format("{}teleport: no target found", r.letter))
-        elif is_valid_target(g, ch, Gods.allow):
-            _move(g, ch, target)
+        elif is_valid_target(ch, Gods.allow):
+            _move(ch, target)
 
 
 def at(r: ObjectRunner | RoomRunner, argument: str) -> None:
@@ -109,12 +109,13 @@ def ogoto(r: ObjectRunner, argument: str) -> None:
 # ---- a mob's --------------------------------------------------------------------------------------------------------
 
 
-def do_mteleport(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mteleport(ch: Character, argument: str) -> None:
     """Lets the mobile transfer people. The all argument transfers everyone in the current room to the specified
     location."""
+    g = ch.world
     from dbat.commands.wizard.world import find_target_room
 
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     r = MobRunner(ch)
     arg1, rest = take_arg(argument)
@@ -131,7 +132,7 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str) -> None:
             r.log("mteleport all target is itself")
             return
         for tch in room_people(g, ch.in_room):
-            if is_valid_target(g, tch, Gods.allow):
+            if is_valid_target(tch, Gods.allow):
                 tch.leave()
                 char_to_room(g, tch, target)
                 to = room_of(g, ch.in_room)  # quirk: the mob's room, and the mob, not the one teleported
@@ -143,15 +144,16 @@ def do_mteleport(g: GameWorld, ch: Character, argument: str) -> None:
         if vict is None:
             r.log(str_format("mteleport: victim ({}) does not exist", t.name))
             return
-        if is_valid_target(g, vict, Gods.allow):
-            _move(g, vict, target)
+        if is_valid_target(vict, Gods.allow):
+            _move(vict, target)
 
 
-def do_mat(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mat(ch: Character, argument: str) -> None:
     """Lets the mobile do a command at another location. Very useful."""
+    g = ch.world
     from dbat.commands.wizard.world import find_target_room
 
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     arg, rest = take_arg(argument)
     if not arg or not rest:
@@ -171,12 +173,12 @@ def do_mat(g: GameWorld, ch: Character, argument: str) -> None:
         char_to_room(g, ch, original)
 
 
-def do_mgoto(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mgoto(ch: Character, argument: str) -> None:
     """Lets the mobile goto any location it wishes that is not private."""
     from dbat.combat.fighting import stop_fighting
     from dbat.commands.wizard.world import find_target_room
 
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     arg, _ = take_arg(argument)
     if not arg:
@@ -191,11 +193,12 @@ def do_mgoto(g: GameWorld, ch: Character, argument: str) -> None:
         return
     if ch.fighting is not None:
         stop_fighting(ch)
-    _move(g, ch, location)
+    _move(ch, location)
 
 
-def do_mfollow(g: GameWorld, ch: Character, argument: str) -> None:
-    if not mob_cmd_allowed(g, ch, True):
+def do_mfollow(ch: Character, argument: str) -> None:
+    g = ch.world
+    if not mob_cmd_allowed(ch, True):
         return
     r = MobRunner(ch)
     buf, _ = take_arg(argument)

@@ -41,7 +41,8 @@ def set_npc_message(g: GameWorld, d: descriptor_data, message: str, text: str, a
     return wanted
 
 
-def add_shop(g: GameWorld, nshp: Shop) -> Shop:
+def add_shop(nshp: Shop) -> Shop:
+    g = nshp.world
     rznum = find_zone_by_thing(g, nshp.vnum.value)
     shop = find_shop(g, nshp.vnum)
     if shop is None:  # Otherwise the shop already exists: just update it.

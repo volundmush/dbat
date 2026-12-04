@@ -175,7 +175,7 @@ def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
         mud_log("SYSERR: no zone given.")
         return False
     out = text_writer(f"{GLD_PREFIX}{zone.number.value:d}.gld")
-    for vnum in g.guilds.vnums_in(guild_vnum(genolc_zone_bottom(g, zone)), guild_vnum(zone.top)):
+    for vnum in g.guilds.vnums_in(guild_vnum(genolc_zone_bottom(zone)), guild_vnum(zone.top)):
         guild = g.guilds.find(vnum)
         if guild is None:
             continue

@@ -309,7 +309,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     proto.number += 1
 
     mob.id = new_mob_id(g)
-    register_character(g, mob)
+    register_character(mob)
 
     mob.scripts.assign_from_prototype(proto)
     racial_body_parts(mob)

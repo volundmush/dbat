@@ -16,7 +16,6 @@ lazy from dbat.util.log import mud_log, mudlog
 if TYPE_CHECKING:
     from dbat.dg.scheduler import Event
     from dbat.entities import Character, Object, ObjectTemplate, Room
-    from dbat.structs import GameWorld
 
 __all__ = ["Trigger", "TriggerPrototype", "TriggerTemplate", "owner_type", "read_trigger_line"]
 
@@ -118,8 +117,9 @@ def owner_type(owner: owner_ptr | ObjectTemplate) -> ScriptType:
     return owner.trigger_kind()
 
 
-def read_trigger_line(g: GameWorld, line: str, proto: Character | ObjectTemplate | Room) -> None:
+def read_trigger_line(line: str, proto: Character | ObjectTemplate | Room) -> None:
     """A prototype's "T <vnum>" line: the trigger added to its proto_script, and a room's attached at once."""
+    g = proto.world
     type_ = owner_type(proto)
     f = fields(line)
     f.word("", 7)

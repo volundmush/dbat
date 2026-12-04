@@ -21,7 +21,7 @@ class CmdMdamage(MobCommand):
     names = ("mdamage",)
 
     def execute(self) -> None:
-        do_mdamage(self.g, self.ch, self.args)
+        do_mdamage(self.ch, self.args)
 
 
 class CmdMforce(MobCommand):
@@ -29,14 +29,14 @@ class CmdMforce(MobCommand):
     priority = 10
 
     def execute(self) -> None:
-        do_mforce(self.g, self.ch, self.args)
+        do_mforce(self.ch, self.args)
 
 
 class CmdMforget(MobCommand):
     names = ("mforget",)
 
     def execute(self) -> None:
-        do_mforget(self.g, self.ch, self.args)
+        do_mforget(self.ch, self.args)
 
 
 class CmdMheal(MobCommand):
@@ -44,7 +44,7 @@ class CmdMheal(MobCommand):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        do_mheal(self.g, self.ch, self.args)
+        do_mheal(self.ch, self.args)
 
 
 class CmdMkill(MobCommand):
@@ -52,7 +52,7 @@ class CmdMkill(MobCommand):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        do_mkill(self.g, self.ch, self.args)
+        do_mkill(self.ch, self.args)
 
 
 class CmdMremember(MobCommand):
@@ -60,7 +60,7 @@ class CmdMremember(MobCommand):
     priority = 10
 
     def execute(self) -> None:
-        do_mremember(self.g, self.ch, self.args)
+        do_mremember(self.ch, self.args)
 
 
 class CmdMjunk(MobCommand):
@@ -68,28 +68,28 @@ class CmdMjunk(MobCommand):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        do_mjunk(self.g, self.ch, self.args)
+        do_mjunk(self.ch, self.args)
 
 
 class CmdMload(MobCommand):
     names = ("mload",)
 
     def execute(self) -> None:
-        do_mload(self.g, self.ch, self.args)
+        do_mload(self.ch, self.args)
 
 
 class CmdMpurge(MobCommand):
     names = ("mpurge",)
 
     def execute(self) -> None:
-        do_mpurge(self.g, self.ch, self.args)
+        do_mpurge(self.ch, self.args)
 
 
 class CmdMtransform(MobCommand):
     names = ("mtransform",)
 
     def execute(self) -> None:
-        do_mtransform(self.g, self.ch, self.args)
+        do_mtransform(self.ch, self.args)
 
 
 class CmdMasound(MobCommand):
@@ -97,74 +97,74 @@ class CmdMasound(MobCommand):
     priority = 10
 
     def execute(self) -> None:
-        do_masound(self.g, self.ch, self.args)
+        do_masound(self.ch, self.args)
 
 
 class CmdMecho(MobCommand):
     names = ("mecho",)
 
     def execute(self) -> None:
-        do_mecho(self.g, self.ch, self.args)
+        do_mecho(self.ch, self.args)
 
 
 class CmdMechoaround(MobCommand):
     names = ("mechoaround",)
 
     def execute(self) -> None:
-        do_mechoaround(self.g, self.ch, self.args)
+        do_mechoaround(self.ch, self.args)
 
 
 class CmdMrecho(MobCommand):
     names = ("mrecho",)
 
     def execute(self) -> None:
-        do_mrecho(self.g, self.ch, self.args)
+        do_mrecho(self.ch, self.args)
 
 
 class CmdMsend(MobCommand):
     names = ("msend",)
 
     def execute(self) -> None:
-        do_msend(self.g, self.ch, self.args)
+        do_msend(self.ch, self.args)
 
 
 class CmdMzoneecho(MobCommand):
     names = ("mzoneecho",)
 
     def execute(self) -> None:
-        do_mzoneecho(self.g, self.ch, self.args)
+        do_mzoneecho(self.ch, self.args)
 
 
 class CmdMat(MobCommand):
     names = ("mat",)
 
     def execute(self) -> None:
-        do_mat(self.g, self.ch, self.args)
+        do_mat(self.ch, self.args)
 
 
 class CmdMfollow(MobCommand):
     names = ("mfollow",)
 
     def execute(self) -> None:
-        do_mfollow(self.g, self.ch, self.args)
+        do_mfollow(self.ch, self.args)
 
 
 class CmdMgoto(MobCommand):
     names = ("mgoto",)
 
     def execute(self) -> None:
-        do_mgoto(self.g, self.ch, self.args)
+        do_mgoto(self.ch, self.args)
 
 
 class CmdMteleport(MobCommand):
     names = ("mteleport",)
 
     def execute(self) -> None:
-        do_mteleport(self.g, self.ch, self.args)
+        do_mteleport(self.ch, self.args)
 
 
 class CmdMdoor(MobCommand):
     names = ("mdoor",)
 
     def execute(self) -> None:
-        do_mdoor(self.g, self.ch, self.args)
+        do_mdoor(self.ch, self.args)

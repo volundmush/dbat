@@ -96,7 +96,7 @@ class Runner[O: Character | Object | Room]:
             sc.global_vars.set("lastloaded", uid_text(thing), 0)
 
 
-def mob_cmd_allowed(g: GameWorld, ch: Character, check_charm: bool) -> bool:
+def mob_cmd_allowed(ch: Character, check_charm: bool) -> bool:
     """The check every mob command starts with: only NPCs may use them, and a player switched into one only if an
     implementor. check_charm also refuses a charmed mob, so players can't order their followers to run these."""
     desc = ch.desc
@@ -120,7 +120,7 @@ def first_char(s: str) -> str:
     return s[0] if s else "\0"
 
 
-def echo_around(g: GameWorld, msg: str, ch: Character) -> None:
+def echo_around(msg: str, ch: Character) -> None:
     """msg to everyone in ch's room but ch, with ch's name in it made $n."""
     from dbat.net.messages import act, act_target
     from dbat.util.stringutils import search_replace
@@ -181,17 +181,17 @@ class ObjectRunner(Runner["Object"]):
         return obj_room(self.owner)
 
     def target(self, name: str) -> tuple[Character | None, str]:
-        return get_char_by_obj(self.g, self.owner, name), name
+        return get_char_by_obj(self.owner, name), name
 
     def nearby(self, name: str) -> Character | Object | None:
         """Someone in the object's room, then something in, around, or in the room of, it."""
-        who = get_char_near_obj(self.g, self.owner, name)
-        return who if who is not None else get_obj_near_obj(self.g, self.owner, name)
+        who = get_char_near_obj(self.owner, name)
+        return who if who is not None else get_obj_near_obj(self.owner, name)
 
     def nearby_for_purge(self, name: str) -> Character | Object | None:
         """purge's victim: someone, then something, searched from the object outward, and then the world."""
-        who = get_char_by_obj(self.g, self.owner, name)
-        return who if who is not None else get_obj_by_obj(self.g, self.owner, name)
+        who = get_char_by_obj(self.owner, name)
+        return who if who is not None else get_obj_by_obj(self.owner, name)
 
     def echo_to(self, room: room_vnum, text: str) -> None:
         """text to everyone in room, as its first occupant sees it and the rest."""
@@ -202,13 +202,13 @@ class ObjectRunner(Runner["Object"]):
             return
         first = r.occupants.first()
         assert first is not None
-        write_with_names(self.g, text, first, act_to.room)
+        write_with_names(text, first, act_to.room)
         first = r.occupants.first()  # (looked up again, as the C++ does)
         assert first is not None
-        write_with_names(self.g, text, first, act_to.actor)
+        write_with_names(text, first, act_to.actor)
 
     def echo_around(self, msg: str, ch: Character) -> None:
-        echo_around(self.g, msg, ch)
+        echo_around(msg, ch)
 
     def destination(self, word: str) -> room_vnum | None:
         """The room a teleport names (a vnum, or where a character or object is), or None if not found, invalid, or a
@@ -223,11 +223,11 @@ class ObjectRunner(Runner["Object"]):
             if room_of(g, location) is None:
                 return None
         else:
-            target_mob = get_char_by_obj(g, obj, roomstr)
+            target_mob = get_char_by_obj(obj, roomstr)
             if target_mob is not None:
                 location = target_mob.in_room
             else:
-                target_obj = get_obj_by_obj(g, obj, roomstr)
+                target_obj = get_obj_by_obj(obj, roomstr)
                 if target_obj is None or target_obj.in_room is None:
                     return None
                 location = target_obj.in_room
@@ -264,12 +264,12 @@ class RoomRunner(Runner["Room"]):
         return self.owner.number
 
     def target(self, name: str) -> tuple[Character | None, str]:
-        return get_char_by_room(self.g, self.owner, name), name
+        return get_char_by_room(self.owner, name), name
 
     def nearby(self, name: str) -> Character | Object | None:
         """Someone, then something, in the room."""
         who = get_char_in_room(self.g, self.owner, name)
-        return who if who is not None else get_obj_in_room(self.g, self.owner, name)
+        return who if who is not None else get_obj_in_room(self.owner, name)
 
     def nearby_for_purge(self, name: str) -> Character | Object | None:
         """purge's victim: by UID anywhere, or in the room."""
@@ -278,7 +278,7 @@ class RoomRunner(Runner["Room"]):
         who = find_character_anywhere(g, name) if uid else get_char_in_room(g, room, name)
         if who is not None:
             return who
-        return find_object_anywhere(g, name) if uid else get_obj_in_room(g, room, name)
+        return find_object_anywhere(g, name) if uid else get_obj_in_room(room, name)
 
     def door_direction(self, word: str) -> Direction | None:
         return Direction.by_id(parse_int(word))
@@ -299,7 +299,7 @@ class RoomRunner(Runner["Room"]):
         """quirk: a room's echoaround is write_with_names(), so the name isn't made $n"""
         from dbat.dg.messages import write_with_names
 
-        write_with_names(self.g, msg, ch, act_to.room)
+        write_with_names(msg, ch, act_to.room)
 
     def destination(self, word: str) -> room_vnum | None:
         """The room a teleport numbers, None if there's none."""

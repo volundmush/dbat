@@ -21,12 +21,13 @@ from dbat.vnum import raw_or_none
 __all__ = ["add_mobile", "copy_mobile", "delete_mobile", "free_mobile"]
 
 
-def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
+def add_mobile(mob: Character, vnum: mob_vnum) -> mob_vnum:
+    g = mob.world
     rnum = vnum
     proto = mob_proto_of(g, rnum)
     if proto is not None:
         # Copy over the mobile.
-        copy_mobile(g, proto, mob)
+        copy_mobile(proto, mob)
         proto.nr = rnum  # medit's copy option can bring another mob's number
         # Now give all existing mobiles its strings.
         for live_mob in g.each_character():
@@ -46,9 +47,10 @@ def add_mobile(g: GameWorld, mob: Character, vnum: mob_vnum) -> mob_vnum:
     return vnum
 
 
-def copy_mobile(g: GameWorld, to: Character | MobPrototype, frm: Character | MobPrototype) -> bool:
+def copy_mobile(to: Character | MobPrototype, frm: Character | MobPrototype) -> bool:
     """*to = *frm. Into a prototype goes the template part; from one, a character gets the template and a fresh
     character's other fields, as the prototype's were; character to character, all."""
+    g = to.world
     check_mobile_strings(g, frm)
     if isinstance(to, MobPrototype):
         to.copy_template(frm)

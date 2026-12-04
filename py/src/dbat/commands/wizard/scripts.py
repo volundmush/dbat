@@ -12,7 +12,7 @@ class CmdAttach(Command):
     min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
-        do_attach(self.g, self.ch, self.args)
+        do_attach(self.ch, self.args)
 
 
 class CmdDetach(Command):
@@ -20,7 +20,7 @@ class CmdDetach(Command):
     min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
-        do_detach(self.g, self.ch, self.args)
+        do_detach(self.ch, self.args)
 
 
 class CmdVdelete(Command):
@@ -28,7 +28,7 @@ class CmdVdelete(Command):
     min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
-        do_vdelete(self.g, self.ch, self.args)
+        do_vdelete(self.ch, self.args)
 
 
 class CmdTstat(Command):
@@ -36,7 +36,7 @@ class CmdTstat(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        do_tstat(self.g, self.ch, self.args)
+        do_tstat(self.ch, self.args)
 
 
 class CmdTcheck(Command):
@@ -44,4 +44,4 @@ class CmdTcheck(Command):
     min_admin = AdminLevel.BUILDER
 
     def execute(self) -> None:
-        do_tcheck(self.g, self.ch, self.args)
+        do_tcheck(self.ch, self.args)

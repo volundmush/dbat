@@ -379,7 +379,7 @@ def _do_stat_room(ch: Character) -> None:
         ch.send("Exit @c{:<5}@n:  To: [{}], Key: [{:>5d}], Keywrd: {}, Type: {}\r\n  DC Lock: [{:>2d}], DC Hide: [{:>2d}], DC Skill: [{:>4}], DC Move: [{:>2d}]\r\n{}", i.label, buf1, raw_or_none(ex.key), ex.keyword or "None", buf2, ex.dclock, ex.dchide, "None" if ex.dcskill is None else ex.dcskill.label, ex.dcmove, ex.general_description or "  No exit description.\r\n")  # fmt: skip
 
     # check the room for a script
-    stat_room_scripts(g, ch, rm)
+    stat_room_scripts(ch, rm)
 
     _list_zone_commands_room(ch, rm.number)
 
@@ -511,7 +511,7 @@ def _do_stat_object(ch: Character, j: Object) -> None:
     ch.send("\r\n")
 
     # check the object for a script
-    stat_object_scripts(g, ch, j)
+    stat_object_scripts(ch, j)
 
 
 def _do_stat_character(ch: Character, k: Character) -> None:
@@ -666,7 +666,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
 
     # check mobiles for a script
     if k.is_npc():
-        stat_character_scripts(g, ch, k)
+        stat_character_scripts(ch, k)
         if k.memory:
             ch.send("Script memory:\r\n  Remember             Command\r\n")
             for mem in k.memory:
@@ -783,11 +783,10 @@ def _stat_object(ch: Character, name: str) -> None:
 
 
 def _stat_zone(ch: Character, name: str) -> None:
-    g = ch.world
     if not name:
         ch.send("Stats on which zone?\r\n")
     else:
-        print_zone(g, ch, zone_vnum(parse_int(name)))
+        print_zone(ch, zone_vnum(parse_int(name)))
 
 
 def _stat_room(ch: Character, name: str) -> None:

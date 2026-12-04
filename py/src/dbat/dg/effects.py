@@ -21,8 +21,9 @@ lazy from dbat.combat.death import die
 __all__ = ["affect", "cast", "change_door", "damage", "dg_room_of_obj"]
 
 
-def dg_room_of_obj(g: GameWorld, obj: Object) -> Room | None:
+def dg_room_of_obj(obj: Object) -> Room | None:
     """The room obj is in, or that its carrier, wearer or container is in."""
+    g = obj.world
     from dbat.entities.room_utils import room_of
 
     if obj.in_room is not None:
@@ -32,7 +33,7 @@ def dg_room_of_obj(g: GameWorld, obj: Object) -> Room | None:
     if obj.worn_by is not None:
         return room_of(g, obj.worn_by.in_room)
     if obj.in_obj is not None:
-        return dg_room_of_obj(g, obj.in_obj)
+        return dg_room_of_obj(obj.in_obj)
     return None
 
 
@@ -72,7 +73,7 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
     victim: str | None = None  # the target's name, if anything follows the spell
 
     # need to get the caster or the room of the temporary caster
-    caster, caster_room = go.cast_origin(g)
+    caster, caster_room = go.cast_origin()
     if caster is None and caster_room is None:  # an object nowhere
         script_log(g, "dg_do_cast: unknown room for object-caster!")
         return
@@ -199,7 +200,7 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
     ch.add_affect(af)
 
 
-def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
+def _send_char_pos(ch: Character, dam: int) -> None:
     from dbat.consts import act_to
     from dbat.net.messages import act, act_target
 
@@ -223,7 +224,8 @@ def _send_char_pos(g: GameWorld, ch: Character, dam: int) -> None:
             ch.send("@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
 
 
-def damage(g: GameWorld, vict: Character, dam: int) -> None:
+def damage(vict: Character, dam: int) -> None:
+    g = vict.world
     from dbat.combat.fighting import update_position
     from dbat.consts import AdminFlag
 
@@ -232,7 +234,7 @@ def damage(g: GameWorld, vict: Character, dam: int) -> None:
         return
     vict.lose_health(dam, 0)
     update_position(vict)
-    _send_char_pos(g, vict, dam)
+    _send_char_pos(vict, dam)
     if vict.position == Position.DEAD:
         if not vict.is_npc():
             mudlog(
@@ -247,9 +249,10 @@ def damage(g: GameWorld, vict: Character, dam: int) -> None:
         die(vict, None)
 
 
-def change_door(g: GameWorld, rm: Room, dir_: Direction, field: int, value: str) -> bool:
+def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
+    g = rm.world
     from dbat.entities.room_utils import room_of
     from dbat.io.reader import ascii_flags
     from dbat.structs import room_direction_data

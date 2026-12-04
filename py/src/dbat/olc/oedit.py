@@ -483,7 +483,7 @@ class object_editor(olc_session):
 
     def edit_copy_of(self, g: GameWorld, proto: ObjectPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
-        copy_object(g, self.obj, proto)
+        copy_object(self.obj, proto)
         self.script.triggers = list(self.obj.proto_script)
         self.obj.script = None
         self.obj.proto_script = []
@@ -650,7 +650,7 @@ class object_editor(olc_session):
         c = line[:1]
         ch = nn(d.character)
         if c in ("y", "Y"):
-            if add_object(g, self.obj, self.vnum) is None:
+            if add_object(self.obj, self.vnum) is None:
                 mud_log("oedit_save_internally: add_object failed.")
             else:
                 proto = nn(obj_proto_of(g, self.vnum))
@@ -1019,7 +1019,7 @@ def start_iedit(g: GameWorld, d: descriptor_data, k: Object) -> None:
     open_session(g, d, editor, "")
     set_flag(k, ExtraFlag.UNIQUE_SAVE, True)
     set_flag(ch, PlayerFlag.WRITING, True)
-    copy_object(g, editor.obj, k)
+    copy_object(editor.obj, k)
     editor.obj.script = None
     editor.individual = True
     editor.individual_id = k.id

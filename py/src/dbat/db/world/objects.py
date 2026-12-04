@@ -199,7 +199,7 @@ def _read_object(g: GameWorld, reader: text_reader, vnum: obj_vnum) -> None:
                 obj.set_spell(slot, *s)
                 slot += 1
             case "T":
-                read_trigger_line(g, line, obj)
+                read_trigger_line(line, obj)
             case "Z":
                 z = [0]
                 _read_after(reader, vnum, "Z", z, 1, "its size")
@@ -256,7 +256,7 @@ def save_objects(g: GameWorld, zone: Zone | None) -> bool:
         mud_log("SYSERR: no zone given.")
         return False
     out = text_writer(f"{OBJ_PREFIX}{zone.number.value:d}.obj")
-    for vnum in g.object_prototypes.vnums_in(obj_vnum(genolc_zone_bottom(g, zone)), obj_vnum(zone.top)):
+    for vnum in g.object_prototypes.vnums_in(obj_vnum(genolc_zone_bottom(zone)), obj_vnum(zone.top)):
         obj = g.object_prototypes.find(vnum)
         if obj is not None:
             _write_object(g, out, obj)

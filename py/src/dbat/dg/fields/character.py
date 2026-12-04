@@ -33,7 +33,6 @@ from dbat.flags import GameFlag
 from dbat.io.reader import c_atoll
 from dbat.net.messages import send_to_room
 from dbat.skills import Skill
-from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size
 from dbat.util.args import skip_spaces, take_quoted
@@ -94,9 +93,10 @@ def _points(q: FieldQuery, c: Character, inc: Callable[[Character, int, bool], i
             dec(c, addition, 0)
 
 
-def _char_has_item(g: GameWorld, item: str, ch: Character) -> bool:
+def _char_has_item(item: str, ch: Character) -> bool:
     """Whether ch has item, worn or carried, by UID, vnum or name, looking in containers too."""
-    if get_object_in_equip(g, ch, item) is not None:
+    g = ch.world
+    if get_object_in_equip(ch, item) is not None:
         return True
     return count_items(g, item, ch.carrying) != 0
 
@@ -164,7 +164,7 @@ def _skillset(q: FieldQuery, c: Character) -> str:
     return ""
 
 
-def _skill_percent(g: GameWorld, ch: Character, skill: str) -> str:
+def _skill_percent(ch: Character, skill: str) -> str:
     """What a skill is at, by name."""
     skillnum = Skill.find(skill)
     if skillnum is None:
@@ -298,7 +298,7 @@ fields("flying", lambda q, c: _yes_no(has_flag(c, AffFlag.FLYING)))
 fields("follower", lambda q, c: character_uid(c.follower_ids.newest()) if c.follower_ids else "")
 fields("global", _global_char)
 fields("gold", _zenni)
-fields("has_item", lambda q, c: _number(int(_char_has_item(q.g, q.subfield, c))) if q.has_arg() else "")
+fields("has_item", lambda q, c: _number(int(_char_has_item(q.subfield, c))) if q.has_arg() else "")
 fields("heshe", lambda q, c: c.sex.he)
 fields("himher", lambda q, c: c.sex.him)
 fields("hisher", lambda q, c: c.sex.his)
@@ -329,7 +329,7 @@ fields("room", lambda q, c: room_uid(c.in_room))
 fields("rpp", _rpp)
 fields("sex", lambda q, c: c.sex.label)
 fields("size", _size)
-fields("skill", lambda q, c: _skill_percent(q.g, c, q.subfield))
+fields("skill", lambda q, c: _skill_percent(c, q.subfield))
 fields("skillset", _skillset)
 fields("str", lambda q, c: _ability(q, c, "str"))
 fields("thirst", lambda q, c: _condition(q, c, Condition.THIRST))

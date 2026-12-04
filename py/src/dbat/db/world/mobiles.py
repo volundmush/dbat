@@ -308,7 +308,7 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
             raise reader.fail(f"mob #{vnum.value:d}: there is no mob type '{kind}', only S and E")
 
     while reader.peek_letter() == "T":
-        read_trigger_line(g, reader.line() or "", mob)
+        read_trigger_line(reader.line() or "", mob)
 
     mob.reset_affected_abilities()
     proto.copy_template(mob)
@@ -366,7 +366,7 @@ def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
         mud_log("SYSERR: no zone given.")
         return False
     out = text_writer(f"{MOB_PREFIX}{zone.number.value:d}.mob")
-    for vnum in g.mob_prototypes.vnums_in(mob_vnum(genolc_zone_bottom(g, zone)), mob_vnum(zone.top)):
+    for vnum in g.mob_prototypes.vnums_in(mob_vnum(genolc_zone_bottom(zone)), mob_vnum(zone.top)):
         mob = g.mob_prototypes.find(vnum)
         if mob is not None:
             _write_mob(g, out, vnum, mob)

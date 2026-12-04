@@ -360,7 +360,7 @@ class Object(ObjectTemplate):
     def retire(self) -> None:
         g = self.world
         remove_unique_id(g, self)
-        unregister_object(g, self)
+        unregister_object(self)
 
     def add_unique_id(self) -> None:
         g = self.world
@@ -409,7 +409,7 @@ class Object(ObjectTemplate):
             assert inner is not None
             inner.extract()
 
-        unregister_object(g, self)
+        unregister_object(self)
 
         if self.item_number is not None:
             index = obj_proto_of(g, self.item_number)
@@ -427,7 +427,7 @@ class Object(ObjectTemplate):
         g = self.world
         remove_unique_id(g, self)
         self.scripts.extract()
-        unregister_object(g, self)
+        unregister_object(self)
 
     def exit(self, door: Direction) -> room_direction_data | None:
         """(object_utils.cpp)"""

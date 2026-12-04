@@ -158,7 +158,7 @@ def create_obj(g: GameWorld) -> Object:
     obj = Object(g)
     clear_object(obj)
     obj.id = new_object_id(g)
-    register_object(g, obj)
+    register_object(obj)
     obj.generation = game_now(g)
     obj.unique_id = -1
     obj.scripts.assign_from_prototype()
@@ -184,7 +184,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     proto.number += 1
 
     obj.id = new_object_id(g)
-    register_object(g, obj)
+    register_object(obj)
 
     obj.generation = game_now(g)
     obj.unique_id = -1

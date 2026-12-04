@@ -293,7 +293,7 @@ def run(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int) -> RunResult:
     result = RunResult()
     if trig.extracted:  # an earlier trigger on the same thing removed this one
         return result
-    begin(g, go, trig)
+    begin(go, trig)
     gone = [False]
     result.value = _run_trigger(g, go, trig, mode, gone)
     result.owner_gone = gone[0]

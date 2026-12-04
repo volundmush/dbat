@@ -44,7 +44,7 @@ def flag_letters(bits: int) -> str:
     return out or "0"
 
 
-def genolc_zone_bottom(g: GameWorld, zone: Zone) -> int:
+def genolc_zone_bottom(zone: Zone) -> int:
     return zone.bot
 
 
@@ -96,8 +96,9 @@ def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
     return None
 
 
-def can_edit_zone(g: GameWorld, ch: Character, rnum: Zone | None) -> bool:
+def can_edit_zone(ch: Character, rnum: Zone | None) -> bool:
     """(oasis.cpp) Whether ch may edit the zone: a high enough admin, one of its builders, or its assigned builder."""
+    g = ch.world
     from dbat.systems.search import is_name
 
     # no access if called with bad arguments
@@ -176,7 +177,8 @@ def add_to_save_list(g: GameWorld, zone: zone_vnum | None, type_: SaveKind) -> b
     return True
 
 
-def do_show_save_list(g: GameWorld, ch: Character, argument: str) -> None:
+def do_show_save_list(ch: Character, argument: str) -> None:
+    g = ch.world
     if not g.save_list:
         ch.send("All world files are up to date.\r\n")
         return

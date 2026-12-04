@@ -438,7 +438,7 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
         return
 
     zone = rm.zone
-    if not can_edit_zone(g, ch, zone) and has_flag(nn(zone), ZoneFlag.QUEST):
+    if not can_edit_zone(ch, zone) and has_flag(nn(zone), ZoneFlag.QUEST):
         ch.send("That target is in a quest zone.\r\n")
         return
     if has_flag(nn(zone), ZoneFlag.CLOSED) and ch.admlevel < AdminLevel.IMMORTAL:

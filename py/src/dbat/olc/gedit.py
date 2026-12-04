@@ -184,7 +184,7 @@ class guild_editor(olc_session):
         if save:
             ch.send("Saving Guild to memory.\r\n")
             self.guild.vnum = self.number
-            add_guild(g, self.guild)
+            add_guild(self.guild)
             mudlog(
                 g,
                 LogLevel.COMPLETE,

@@ -272,7 +272,7 @@ def find_in_list(g: GameWorld, name: str, list_: id_list) -> Object | None:
     return next((i for i in _objs(g, list_) if isname(name, i.name)), None)
 
 
-def get_object_in_equip(g: GameWorld, ch: Character, name: str) -> Object | None:
+def get_object_in_equip(ch: Character, name: str) -> Object | None:
     if (uid := Uid.parse(name)) is not None:
         return next((o for o in ch.equipment if _is_object(uid, o)), None)
     if is_number(name):
@@ -360,11 +360,11 @@ def can_wear_on_pos(obj: Object, pos: WearSlot) -> bool:
 
 
 def _targetable(g: GameWorld, ch: Character | None) -> Character | None:
-    return ch if ch is not None and is_valid_target(g, ch, Gods.allow) else None
+    return ch if ch is not None and is_valid_target(ch, Gods.allow) else None
 
 
 def _named(g: GameWorld, name: str, chars: list[Character]) -> Character | None:
-    return next((c for c in chars if isname(name, c.name) and is_valid_target(g, c, Gods.allow)), None)
+    return next((c for c in chars if isname(name, c.name) and is_valid_target(c, Gods.allow)), None)
 
 
 def _everyone(g: GameWorld) -> list[Character]:
@@ -378,8 +378,9 @@ def find_character_anywhere(g: GameWorld, name: str) -> Character | None:
     return _named(g, name, _everyone(g))
 
 
-def get_char_near_obj(g: GameWorld, obj: Object, name: str) -> Character | None:
+def get_char_near_obj(obj: Object, name: str) -> Character | None:
     """A character in the same room as the object."""
+    g = obj.world
     if (uid := Uid.parse(name)) is not None:
         return _targetable(g, character_by_uid(g, uid))
     num = obj_room(obj)
@@ -392,8 +393,9 @@ def get_char_in_room(g: GameWorld, room: Room | None, name: str) -> Character | 
     return _named(g, name, _people(g, room))
 
 
-def get_obj_near_obj(g: GameWorld, obj: Object, name: str) -> Object | None:
+def get_obj_near_obj(obj: Object, name: str) -> Object | None:
     """An object in, around, or in the room of, obj."""
+    g = obj.world
     if str_eq_nocase(name, "self") or str_eq_nocase(name, "me"):
         return obj
     if obj.contains:  # is it inside ?
@@ -406,7 +408,7 @@ def get_obj_near_obj(g: GameWorld, obj: Object, name: str) -> Object | None:
                 return obj.in_obj
         elif isname(name, obj.in_obj.name):
             return obj.in_obj
-    elif obj.worn_by is not None and (i := get_object_in_equip(g, obj.worn_by, name)) is not None:  # or worn ?
+    elif obj.worn_by is not None and (i := get_object_in_equip(obj.worn_by, name)) is not None:  # or worn ?
         return i
     elif obj.carried_by is not None and (i := find_in_list(g, name, obj.carried_by.carrying)) is not None:
         return i  # or carried ?
@@ -417,7 +419,7 @@ def get_obj_near_obj(g: GameWorld, obj: Object, name: str) -> Object | None:
             if i is not None:
                 return i
         for ch in _people(g, room):  # check peoples' inventory
-            i = get_object_in_equip(g, ch, name)
+            i = get_object_in_equip(ch, name)
             if i is not None:
                 return i
     return None
@@ -437,26 +439,29 @@ def find_room(g: GameWorld, name: str) -> Room | None:
     return room_of(g, room_vnum(parse_int(name)))
 
 
-def get_char_by_obj(g: GameWorld, obj: Object, name: str) -> Character | None:
+def get_char_by_obj(obj: Object, name: str) -> Character | None:
     """The first character in the world by name, starting with whoever has the object."""
+    g = obj.world
     if (uid := Uid.parse(name)) is not None:
         return _targetable(g, character_by_uid(g, uid))
     for who in (obj.carried_by, obj.worn_by):
-        if who is not None and isname(name, who.name) and is_valid_target(g, who, Gods.allow):
+        if who is not None and isname(name, who.name) and is_valid_target(who, Gods.allow):
             return who
     return _named(g, name, _everyone(g))
 
 
-def get_char_by_room(g: GameWorld, room: Room, name: str) -> Character | None:
+def get_char_by_room(room: Room, name: str) -> Character | None:
     """The first character by name, in the room and then the world."""
+    g = room.world
     if (uid := Uid.parse(name)) is not None:
         return _targetable(g, character_by_uid(g, uid))
     found = _named(g, name, _people(g, room))
     return found if found is not None else _named(g, name, _everyone(g))
 
 
-def get_obj_by_obj(g: GameWorld, obj: Object, name: str) -> Object | None:
+def get_obj_by_obj(obj: Object, name: str) -> Object | None:
     """An object by name, searched from obj outward, and then the world."""
+    g = obj.world
     if (uid := Uid.parse(name)) is not None:
         return object_by_uid(g, uid)
     if str_eq_nocase(name, "self") or str_eq_nocase(name, "me"):
@@ -465,7 +470,7 @@ def get_obj_by_obj(g: GameWorld, obj: Object, name: str) -> Object | None:
         return i
     if obj.in_obj is not None and isname(name, obj.in_obj.name):
         return obj.in_obj
-    if obj.worn_by is not None and (i := get_object_in_equip(g, obj.worn_by, name)) is not None:
+    if obj.worn_by is not None and (i := get_object_in_equip(obj.worn_by, name)) is not None:
         return i
     if obj.carried_by is not None and (i := find_in_list(g, name, obj.carried_by.carrying)) is not None:
         return i
@@ -476,15 +481,17 @@ def get_obj_by_obj(g: GameWorld, obj: Object, name: str) -> Object | None:
     return find_object_anywhere(g, name)
 
 
-def get_obj_in_room(g: GameWorld, room: Room, name: str) -> Object | None:
+def get_obj_in_room(room: Room, name: str) -> Object | None:
     """An object in the room only."""
+    g = room.world
     if (uid := Uid.parse(name)) is not None:
         return next((o for o in _objs(g, room.contents) if _is_object(uid, o)), None)
     return next((o for o in _objs(g, room.contents) if isname(name, o.name)), None)
 
 
-def get_obj_by_room(g: GameWorld, room: Room, name: str) -> Object | None:
+def get_obj_by_room(room: Room, name: str) -> Object | None:
     """An object by name, in the room and then the world."""
+    g = room.world
     if (uid := Uid.parse(name)) is not None:
         return object_by_uid(g, uid)
     found = next((o for o in _objs(g, room.contents) if isname(name, o.name)), None)

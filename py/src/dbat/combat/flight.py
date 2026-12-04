@@ -61,7 +61,7 @@ def _shake_zone(ch: Character, text: str) -> None:
     g = ch.world
     zone = find_zone_by_thing(g, ch.in_room)
     if zone is not None:
-        send_to_zone(g, text, zone)
+        send_to_zone(text, zone)
 
 
 # ---- once parried ----

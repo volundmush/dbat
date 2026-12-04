@@ -117,7 +117,7 @@ def place_player(g: GameWorld, d: descriptor_data) -> int:
     load_room = start_room(g, ch)
     # registered first, as rooms and inventories list their members by id
     ch.id = ch.idnum
-    register_character(g, ch)
+    register_character(ch)
     char_to_room(g, ch, load_room)
     load_result = Crash_load(g, ch)
     assert ch.player_specials is not None

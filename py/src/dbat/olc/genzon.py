@@ -122,7 +122,7 @@ def delete_zone_command(zone: Zone, pos: int) -> None:
     del zone.cmd[pos]
 
 
-def remove_room_zone_commands(g: GameWorld, zone: Zone, room_num: room_vnum) -> None:
+def remove_room_zone_commands(zone: Zone, room_num: room_vnum) -> None:
     """Delete all entries in zone_table that relate to this room so we can add all the ones we have in their place."""
     subcmd = 0
     cmd_room = room_vnum(-2)

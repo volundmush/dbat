@@ -59,8 +59,9 @@ def _find_actor(g: GameWorld, trig: Trigger) -> None:
     ctx.actor_uid = uid.id
 
 
-def begin(g: GameWorld, go: Character | Object | Room, trig: Trigger) -> None:
+def begin(go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
+    g = go.world
     from dbat.dg.triggers import owner_type
     from dbat.entities.room_utils import room_of
     from dbat.structs import dg_run_ctx

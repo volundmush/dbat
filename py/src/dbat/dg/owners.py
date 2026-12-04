@@ -21,7 +21,6 @@ if TYPE_CHECKING:
     from dbat.dg.triggers import TriggerPrototype
     from dbat.dg.uids import OwnerKind
     from dbat.entities import Character, Object, ObjectTemplate, Room
-    from dbat.structs import GameWorld
     from dbat.vnum import room_vnum, trig_vnum
 
 __all__ = ["CharacterOwner", "ObjectOwner", "RoomOwner", "ScriptOwner"]
@@ -109,7 +108,7 @@ class CharacterOwner(_HasScripts):
         g = self.world
         room = g.rooms.find(self.in_room) if self.in_room is not None else None
         for found in (
-            lambda: F.get_object_in_equip(g, self, name),
+            lambda: F.get_object_in_equip(self, name),
             lambda: F.find_in_list(g, name, self.carrying),
             lambda: F.get_char_in_room(g, room, name) if self.in_room is not None else None,
             lambda: F.find_in_list(g, name, room.contents) if room is not None else None,
@@ -146,7 +145,7 @@ class CharacterOwner(_HasScripts):
         """%random.char%: someone else the mob sees."""
         from dbat.dg.dispatch import Gods, is_valid_target
 
-        return who is not self and is_valid_target(self.world, who, Gods.allow) and self.can_see(who)
+        return who is not self and is_valid_target(who, Gods.allow) and self.can_see(who)
 
     def log_missing_trigger(self: Character, vnum: trig_vnum) -> None:
         """A trigger of its prototype's that no longer exists."""
@@ -169,7 +168,7 @@ class CharacterOwner(_HasScripts):
                "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (mob: {} - {:d})",
                vnum, self.name, raw_or_none(self.nr))  # fmt: skip
 
-    def cast_origin(self: Character, g: GameWorld) -> tuple[Character | None, Room | None]:
+    def cast_origin(self: Character) -> tuple[Character | None, Room | None]:
         """dg_cast's caster, or the room a stand-in caster is made in: the mob itself."""
         return self, None
 
@@ -215,28 +214,28 @@ class ObjectOwner(_HasScripts):
         """Runs a line as the object's script command (oecho, oforce, ...)."""
         from dbat.dg.commands.tables import obj_command_interpreter
 
-        obj_command_interpreter(self.world, self, line)
+        obj_command_interpreter(self, line)
 
     def find_for_script(self: Object, name: str) -> Character | Object | Room | None:
         from dbat.dg import uids as F
 
         g = self.world
-        return F.get_char_by_obj(g, self, name) or F.get_obj_by_obj(g, self, name) or F.find_room(g, name)
+        return F.get_char_by_obj(self, name) or F.get_obj_by_obj(self, name) or F.find_room(g, name)
 
     def makeuid_character(self: Object, name: str) -> Character | None:
         from dbat.dg import uids as F
 
-        return F.get_char_near_obj(self.world, self, name)
+        return F.get_char_near_obj(self, name)
 
     def makeuid_object(self: Object, name: str) -> Object | None:
         from dbat.dg import uids as F
 
-        return F.get_obj_near_obj(self.world, self, name)
+        return F.get_obj_near_obj(self, name)
 
     def may_pick_randomly(self: Object, who: Character) -> bool:
         from dbat.dg.dispatch import Gods, is_valid_target
 
-        return is_valid_target(self.world, who, Gods.allow)
+        return is_valid_target(who, Gods.allow)
 
     def log_missing_trigger(self: Object, vnum: trig_vnum) -> None:
         g = self.world
@@ -249,12 +248,12 @@ class ObjectOwner(_HasScripts):
                "SYSERR: Trigger vnum #{:d} asked for but non-existant! (Object: {} - {:d})",
                vnum, self.short_description, raw_or_none(self.item_number))  # fmt: skip
 
-    def cast_origin(self: Object, g: GameWorld) -> tuple[Character | None, Room | None]:
+    def cast_origin(self: Object) -> tuple[Character | None, Room | None]:
         """A stand-in caster, made in the object's room."""
         from dbat.dg.diagnostics import obj_room
 
         r = obj_room(self)
-        return None, g.rooms.find(r) if r is not None else None
+        return None, self.world.rooms.find(r) if r is not None else None
 
     def stand_in_caster_name(self: Object) -> str | None:
         """The stand-in caster takes the object's name."""
@@ -293,13 +292,13 @@ class RoomOwner(_HasScripts):
         """Runs a line as the room's script command (wecho, wforce, ...)."""
         from dbat.dg.commands.tables import wld_command_interpreter
 
-        wld_command_interpreter(self.world, self, line)
+        wld_command_interpreter(self, line)
 
     def find_for_script(self: Room, name: str) -> Character | Object | Room | None:
         from dbat.dg import uids as F
 
         g = self.world
-        return F.get_char_by_room(g, self, name) or F.get_obj_by_room(g, self, name) or F.find_room(g, name)
+        return F.get_char_by_room(self, name) or F.get_obj_by_room(self, name) or F.find_room(g, name)
 
     def makeuid_character(self: Room, name: str) -> Character | None:
         from dbat.dg import uids as F
@@ -309,12 +308,12 @@ class RoomOwner(_HasScripts):
     def makeuid_object(self: Room, name: str) -> Object | None:
         from dbat.dg import uids as F
 
-        return F.get_obj_in_room(self.world, self, name)
+        return F.get_obj_in_room(self, name)
 
     def may_pick_randomly(self: Room, who: Character) -> bool:
         from dbat.dg.dispatch import Gods, is_valid_target
 
-        return is_valid_target(self.world, who, Gods.allow)
+        return is_valid_target(who, Gods.allow)
 
     def log_missing_trigger(self: Room, vnum: trig_vnum) -> None:
         mudlog(
@@ -332,7 +331,7 @@ class RoomOwner(_HasScripts):
                "SYSERR: dg_read_trigger: Trigger vnum #{:d} asked for but non-existant! (room:{:d})",
                vnum, self.number)  # fmt: skip
 
-    def cast_origin(self: Room, g: GameWorld) -> tuple[Character | None, Room | None]:
+    def cast_origin(self: Room) -> tuple[Character | None, Room | None]:
         """A stand-in caster, made here."""
         return None, self
 

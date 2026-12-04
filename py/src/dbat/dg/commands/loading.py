@@ -10,7 +10,6 @@ from dbat.entities import Character, Object
 from dbat.entities.flags import set_flag
 from dbat.entities.iterate import room_contents, room_people
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld
 from dbat.systems.search import get_obj_in_list_vis, get_obj_pos_in_equip_vis, isname, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -136,24 +135,24 @@ def purge(r: AnyRunner, argument: str) -> None:
 # ---- a mob's --------------------------------------------------------------------------------------------------------
 
 
-def do_mload(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mload(ch: Character, argument: str) -> None:
     """All objects are loaded into inventory, unless it is NO-TAKE."""
-    if mob_cmd_allowed(g, ch, True):
+    if mob_cmd_allowed(ch, True):
         load(MobRunner(ch), argument)
 
 
-def do_mpurge(g: GameWorld, ch: Character, argument: str) -> None:
-    if mob_cmd_allowed(g, ch, True):
+def do_mpurge(ch: Character, argument: str) -> None:
+    if mob_cmd_allowed(ch, True):
         purge(MobRunner(ch), argument)
 
 
-def do_mjunk(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mjunk(ch: Character, argument: str) -> None:
     """Lets the mobile destroy an object in its inventory; it can also destroy a worn object, and items using
     all.xxxxx or just plain all of them."""
     from dbat.dg.commands.runner import search_again
     from dbat.systems.search import find_all_dots
 
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     arg, _ = take_arg(argument)
     if not arg:
@@ -180,13 +179,14 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str) -> None:
         ch.equipment.unequip(pos).extract()
 
 
-def do_mtransform(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mtransform(ch: Character, argument: str) -> None:
     """Transforms into a different mobile."""
+    g = ch.world
     from dbat.entities.characters import char_assign, read_mobile
     from dbat.entities.relocate import char_to_room
 
     this_rnum = ch.nr
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     if ch.desc is not None:
         ch.send("You've got no VNUM to return to, dummy! try 'switch'\r\n")

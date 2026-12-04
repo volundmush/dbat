@@ -9,7 +9,6 @@ from dbat.dg.uids import find_room
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
-from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
@@ -42,12 +41,12 @@ def door(r: AnyRunner, argument: str) -> None:
     if fd == -1:
         r.log(r.choose("odoor: invalid field", "odoor: invalid field", "wdoor: invalid field"))  # quirk: mdoor's
         return
-    if not change_door(r.g, rm, dir_, fd, value):
+    if not change_door(rm, dir_, fd, value):
         r.log(str_format("{}door: invalid door target", r.letter))
 
 
-def do_mdoor(g: GameWorld, ch: Character, argument: str) -> None:
-    if mob_cmd_allowed(g, ch, True):
+def do_mdoor(ch: Character, argument: str) -> None:
+    if mob_cmd_allowed(ch, True):
         door(MobRunner(ch), argument)
 
 

@@ -24,7 +24,8 @@ def find_guild(g: GameWorld, vnum: guild_vnum) -> Guild | None:
     return g.guilds.find(vnum)
 
 
-def add_guild(g: GameWorld, ngld: Guild) -> Guild:
+def add_guild(ngld: Guild) -> Guild:
+    g = ngld.world
     rznum = find_zone_by_thing(g, ngld.vnum.value)
     guild = find_guild(g, ngld.vnum)
     if guild is None:  # otherwise it exists, and is updated

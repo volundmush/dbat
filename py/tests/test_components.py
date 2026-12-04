@@ -23,7 +23,7 @@ def _char(g: GameWorld, id_: int) -> Character:
     ch = Character(g)
     ch.id = id_
     ch.player_specials = player_special_data()
-    register_character(g, ch)
+    register_character(ch)
     return ch
 
 

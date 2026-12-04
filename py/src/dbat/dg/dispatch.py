@@ -187,7 +187,7 @@ def add_obj_uid_var(trig: Trigger, name: str, o: Object, context: int) -> None:
     trig.var_list.set(name, uid_text(o), context)
 
 
-def is_valid_target(g: GameWorld, ch: Character, gods: Gods) -> bool:
+def is_valid_target(ch: Character, gods: Gods) -> bool:
     """(dg_misc.cpp) Whether a script may act on ch: anyone in a room but the gods it isn't to force, and those with
     nohassle on."""
     if ch.in_room is None:
@@ -315,7 +315,7 @@ def _speech_matches(t: Trigger, said: str) -> bool:
     return word_matches(said, t.arglist) if t.narg else is_substring(t.arglist, said)
 
 
-def _inattentive(g: GameWorld, ch: Character, actor: Character) -> bool:
+def _inattentive(ch: Character, actor: Character) -> bool:
     """A mob too charmed, asleep or busy to notice actor, or actor itself."""
     return not ch.is_awake() or ch.fighting is not None or ch is actor or has_flag(ch, AffFlag.CHARM)
 
@@ -336,14 +336,16 @@ def _memory_of(ch: Character) -> list[script_memory]:
 # ---- mob triggers ----------------------------------------------------------------------------------------------
 
 
-def mob_random(g: GameWorld, ch: Character) -> None:
+def mob_random(ch: Character) -> None:
     """Called only while someone without nohassle is in the zone."""
+    g = ch.world
     if has_flag(ch, AffFlag.CHARM):
         return
     _fire(g, ch, _bits(MobTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def mob_bribe(g: GameWorld, ch: Character, actor: Character, amount: int) -> None:
+def mob_bribe(ch: Character, actor: Character, amount: int) -> None:
+    g = ch.world
     if has_flag(ch, AffFlag.CHARM):
         return
 
@@ -354,12 +356,13 @@ def mob_bribe(g: GameWorld, ch: Character, actor: Character, amount: int) -> Non
     _fire(g, ch, _bits(MobTrig.BRIBE), lambda t: _ready(g, t) and amount >= t.narg, vars_, _stop_at_first)
 
 
-def mob_greet_remembered(g: GameWorld, actor: Character) -> None:
-    if not is_valid_target(g, actor, Gods.allow):
+def mob_greet_remembered(actor: Character) -> None:
+    g = actor.world
+    if not is_valid_target(actor, Gods.allow):
         return
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or not ch.memory or _inattentive(g, ch, actor):
+        if ch is None or not ch.memory or _inattentive(ch, actor):
             continue
         # find memory line with command only
         mem = next((m for m in ch.memory if m.id == actor.id), None)
@@ -384,14 +387,15 @@ def mob_greet_remembered(g: GameWorld, actor: Character) -> None:
             ch.memory.remove(link)
 
 
-def mob_greet(g: GameWorld, actor: Character, dir_: Direction | None) -> bool:
+def mob_greet(actor: Character, dir_: Direction | None) -> bool:
+    g = actor.world
     final = True
-    if not is_valid_target(g, actor, Gods.allow):
+    if not is_valid_target(actor, Gods.allow):
         return True
     greet, greet_all = _bits(MobTrig.GREET), _bits(MobTrig.GREET_ALL)
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(g, ch, actor):
+        if ch is None or not _has_type(ch, greet | greet_all) or _inattentive(ch, actor):
             continue
         if not _has_type(ch, greet_all) and actor.is_npc():
             continue
@@ -418,7 +422,8 @@ def mob_greet(g: GameWorld, actor: Character, dir_: Direction | None) -> bool:
     return final
 
 
-def mob_entry_remembered(g: GameWorld, ch: Character) -> None:
+def mob_entry_remembered(ch: Character) -> None:
+    g = ch.world
     if not ch.memory or has_flag(ch, AffFlag.CHARM):
         return
     for id_ in _each(g, room_of(g, ch.in_room)):
@@ -456,16 +461,18 @@ def mob_entry_remembered(g: GameWorld, ch: Character) -> None:
             mem = next_mem if next_mem is not None and next_mem in ch.memory else None
 
 
-def mob_entry(g: GameWorld, ch: Character) -> bool:
+def mob_entry(ch: Character) -> bool:
+    g = ch.world
     if has_flag(ch, AffFlag.CHARM):
         return True
     r = _fire(g, ch, _bits(MobTrig.ENTRY), _ready_and_chance(g), _no_vars, _stop_at_first)
     return r is None or r.value != 0
 
 
-def mob_command(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool:
+def mob_command(actor: Character, cmd: str, argument: str) -> bool:
     # prevent people we like from becoming trapped :P
-    if not is_valid_target(g, actor, Gods.refuse):
+    g = actor.world
+    if not is_valid_target(actor, Gods.refuse):
         return False
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
@@ -485,7 +492,8 @@ def mob_command(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool
     return False
 
 
-def mob_speech(g: GameWorld, actor: Character, str_: str) -> None:
+def mob_speech(actor: Character, str_: str) -> None:
+    g = actor.world
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
         if ch is None or not ch.is_awake() or has_flag(ch, AffFlag.CHARM) or actor is ch:
@@ -506,7 +514,6 @@ def mob_speech(g: GameWorld, actor: Character, str_: str) -> None:
 
 
 def mob_act(
-    g: GameWorld,
     ch: Character,
     str_: str,
     actor: Character | None,
@@ -516,6 +523,7 @@ def mob_act(
     arg: str = "",
 ) -> None:
     """str_ is what ch saw, ending in "\\r\\n"; arg is unused."""
+    g = ch.world
     if has_flag(ch, AffFlag.CHARM) or actor is ch:
         return
 
@@ -546,7 +554,8 @@ def mob_act(
     )
 
 
-def mob_fight(g: GameWorld, ch: Character) -> None:
+def mob_fight(ch: Character) -> None:
+    g = ch.world
     if ch.fighting is None or has_flag(ch, AffFlag.CHARM):
         return
 
@@ -560,8 +569,9 @@ def mob_fight(g: GameWorld, ch: Character) -> None:
     _fire(g, ch, _bits(MobTrig.FIGHT), _ready_and_chance(g), vars_, _stop_at_first)
 
 
-def mob_hit_percent(g: GameWorld, ch: Character) -> None:
+def mob_hit_percent(ch: Character) -> None:
     """Fires when the mob's health is down to the percentage in the trigger's number."""
+    g = ch.world
     if ch.fighting is None or has_flag(ch, AffFlag.CHARM):
         return
 
@@ -580,7 +590,8 @@ def mob_hit_percent(g: GameWorld, ch: Character) -> None:
     _fire(g, ch, _bits(MobTrig.HITPRCNT), test, vars_, _stop_at_first)
 
 
-def mob_receive(g: GameWorld, ch: Character, actor: Character, obj: Object) -> bool:
+def mob_receive(ch: Character, actor: Character, obj: Object) -> bool:
+    g = ch.world
     id_ = obj.id
     if has_flag(ch, AffFlag.CHARM):
         return True
@@ -601,7 +612,8 @@ def mob_receive(g: GameWorld, ch: Character, actor: Character, obj: Object) -> b
     return r.value != 0
 
 
-def mob_death(g: GameWorld, ch: Character, actor: Character | None) -> bool:
+def mob_death(ch: Character, actor: Character | None) -> bool:
+    g = ch.world
     if has_flag(ch, AffFlag.CHARM):
         return True
 
@@ -613,7 +625,8 @@ def mob_death(g: GameWorld, ch: Character, actor: Character | None) -> bool:
     return r is None or r.value != 0
 
 
-def mob_load(g: GameWorld, ch: Character) -> None:
+def mob_load(ch: Character) -> None:
+    g = ch.world
     r = _fire(g, ch, _bits(MobTrig.LOAD), _ready_and_chance(g), _no_vars, _stop_at_first)
     # recursed beyond reasonable depth: make sure this mob is the last one in the load chain
     if r is not None and r.value == SCRIPT_ERROR_CODE and ch.nr is not None:
@@ -622,7 +635,8 @@ def mob_load(g: GameWorld, ch: Character) -> None:
         proto.proto_script.clear()
 
 
-def mob_cast(g: GameWorld, actor: Character, ch: Character | None, spellnum: int) -> bool:
+def mob_cast(actor: Character, ch: Character | None, spellnum: int) -> bool:
+    g = actor.world
     if ch is None or has_flag(ch, AffFlag.CHARM):
         return True
 
@@ -634,12 +648,13 @@ def mob_cast(g: GameWorld, actor: Character, ch: Character | None, spellnum: int
     return r is None or r.value != 0
 
 
-def mob_leave(g: GameWorld, actor: Character, dir_: Direction | None) -> bool:
-    if not is_valid_target(g, actor, Gods.allow):
+def mob_leave(actor: Character, dir_: Direction | None) -> bool:
+    g = actor.world
+    if not is_valid_target(actor, Gods.allow):
         return True
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or _inattentive(g, ch, actor):
+        if ch is None or _inattentive(ch, actor):
             continue
 
         def vars_(t: Trigger) -> None:
@@ -652,10 +667,11 @@ def mob_leave(g: GameWorld, actor: Character, dir_: Direction | None) -> bool:
     return True
 
 
-def mob_door(g: GameWorld, actor: Character, subcmd: int, dir_: Direction | None) -> bool:
+def mob_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
+    g = actor.world
     for id_ in _each(g, room_of(g, actor.in_room)):
         ch = _person(g, id_)
-        if ch is None or _inattentive(g, ch, actor):
+        if ch is None or _inattentive(ch, actor):
             continue
 
         def vars_(t: Trigger) -> None:
@@ -686,7 +702,8 @@ def _set_time(g: GameWorld) -> Callable[[Trigger], None]:
     return lambda t: t.var_list.set("time", str_format("{:d}", g.time_info.hours), 0)
 
 
-def mob_hour(g: GameWorld, ch: Character) -> None:
+def mob_hour(ch: Character) -> None:
+    g = ch.world
     if has_flag(ch, AffFlag.CHARM):
         return
     _fire(g, ch, _bits(MobTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
@@ -695,16 +712,19 @@ def mob_hour(g: GameWorld, ch: Character) -> None:
 # ---- object triggers -------------------------------------------------------------------------------------------
 
 
-def object_random(g: GameWorld, obj: Object) -> None:
+def object_random(obj: Object) -> None:
+    g = obj.world
     _fire(g, obj, _bits(ObjTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def object_timer(g: GameWorld, obj: Object) -> None:
+def object_timer(obj: Object) -> None:
     """Every timer trigger runs."""
+    g = obj.world
     _fire(g, obj, _bits(ObjTrig.TIMER), _ready_only(g), _no_vars, _go_on)
 
 
-def object_get(g: GameWorld, obj: Object, actor: Character) -> bool:
+def object_get(obj: Object, actor: Character) -> bool:
+    g = obj.world
     r = _fire(
         g,
         obj,
@@ -725,8 +745,9 @@ def _narg_hears(narg: int, where: OcmdWhere) -> bool:
     return bool((narg & 0xFFFFFFFF) & where.word(0))
 
 
-def _cmd_otrig(g: GameWorld, obj: Object | None, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
+def _cmd_otrig(obj: Object | None, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
     """Runs obj's command triggers for where the actor has it (type_), until one takes the command or purges obj."""
+    g = actor.world
     if obj is None:
         return False
     r = _fire(
@@ -742,35 +763,37 @@ def _cmd_otrig(g: GameWorld, obj: Object | None, actor: Character, cmd: str, arg
     return r is not None and (bool(r.value) or r.owner_gone)
 
 
-def _cmd_otrig_list(g: GameWorld, list_: id_list, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
+def _cmd_otrig_list(list_: id_list, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
     """Runs the command triggers on a list of objects, returning True if one of them took the command. (A script can
     purge any object at all: the loop passes over whatever goes.)"""
+    g = actor.world
     for id_ in list_.ids():
         o = g.objects.find(id_)
         if o is None:
             continue
         forged = ExtraFlag.FORGED in o.extra_flags
-        if _cmd_otrig(g, o, actor, cmd, argument, type_) and not forged:
+        if _cmd_otrig(o, actor, cmd, argument, type_) and not forged:
             return True
         if actor.is_dead():
             return True
     return False
 
 
-def object_command(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool:
+def object_command(actor: Character, cmd: str, argument: str) -> bool:
     # prevent people we like from becoming trapped :P
-    if not is_valid_target(g, actor, Gods.refuse):
+    g = actor.world
+    if not is_valid_target(actor, Gods.refuse):
         return False
     for i in WearSlot:
         obj = actor.equipment[i]
         if obj is not None:
             forged = ExtraFlag.FORGED in obj.extra_flags
-            if (_cmd_otrig(g, obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or actor.is_dead():
+            if (_cmd_otrig(obj, actor, cmd, argument, OcmdWhere.EQUIP) and not forged) or actor.is_dead():
                 return True
-    if _cmd_otrig_list(g, actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
+    if _cmd_otrig_list(actor.carrying, actor, cmd, argument, OcmdWhere.INVEN):
         return True
     room = room_of(g, actor.in_room)
-    return room is not None and _cmd_otrig_list(g, room.contents, actor, cmd, argument, OcmdWhere.ROOM)
+    return room is not None and _cmd_otrig_list(room.contents, actor, cmd, argument, OcmdWhere.ROOM)
 
 
 def _run_unless_purged(r: RunResult | None) -> bool:
@@ -781,7 +804,8 @@ def _run_unless_purged(r: RunResult | None) -> bool:
     return not r.owner_gone and r.value != 0
 
 
-def object_wear(g: GameWorld, obj: Object, actor: Character, where: WearSlot) -> bool:
+def object_wear(obj: Object, actor: Character, where: WearSlot) -> bool:
+    g = obj.world
     return _run_unless_purged(
         _fire(
             g,
@@ -794,8 +818,9 @@ def object_wear(g: GameWorld, obj: Object, actor: Character, where: WearSlot) ->
     )
 
 
-def object_remove(g: GameWorld, obj: Object, actor: Character) -> bool:
-    if not is_valid_target(g, actor, Gods.refuse):
+def object_remove(obj: Object, actor: Character) -> bool:
+    g = obj.world
+    if not is_valid_target(actor, Gods.refuse):
         return True
     return _run_unless_purged(
         _fire(
@@ -809,8 +834,9 @@ def object_remove(g: GameWorld, obj: Object, actor: Character) -> bool:
     )
 
 
-def object_drop(g: GameWorld, obj: Object, actor: Character) -> bool:
+def object_drop(obj: Object, actor: Character) -> bool:
     """A purged object leaves nothing to drop."""
+    g = obj.world
     return _run_unless_purged(
         _fire(
             g,
@@ -823,7 +849,9 @@ def object_drop(g: GameWorld, obj: Object, actor: Character) -> bool:
     )
 
 
-def object_give(g: GameWorld, obj: Object, actor: Character, victim: Character) -> bool:
+def object_give(obj: Object, actor: Character, victim: Character) -> bool:
+    g = obj.world
+
     def vars_(t: Trigger) -> None:
         add_char_uid_var(t, "actor", actor, 0)
         add_char_uid_var(t, "victim", victim, 0)
@@ -837,8 +865,9 @@ def object_give(g: GameWorld, obj: Object, actor: Character, victim: Character) 
     return r.value != 0
 
 
-def object_load(g: GameWorld, obj: Object) -> bool:
+def object_load(obj: Object) -> bool:
     """False if a load trigger purged obj."""
+    g = obj.world
     r = _fire(g, obj, _bits(ObjTrig.LOAD), _ready_and_chance(g), _no_vars, _stop_at_first)
     if r is None:
         return True
@@ -852,7 +881,8 @@ def object_load(g: GameWorld, obj: Object) -> bool:
     return True
 
 
-def object_cast(g: GameWorld, actor: Character, obj: Object | None, spellnum: int) -> bool:
+def object_cast(actor: Character, obj: Object | None, spellnum: int) -> bool:
+    g = actor.world
     if obj is None:
         return True
 
@@ -869,10 +899,11 @@ def object_cast(g: GameWorld, actor: Character, obj: Object | None, spellnum: in
     return r.value != 0
 
 
-def object_leave(g: GameWorld, room: Room | None, actor: Character, dir_: Direction | None) -> bool:
+def object_leave(room: Room | None, actor: Character, dir_: Direction | None) -> bool:
     """Every leave trigger on every object in the room runs, and any one of them can stop the actor."""
+    g = actor.world
     final = True
-    if not is_valid_target(g, actor, Gods.allow):
+    if not is_valid_target(actor, Gods.allow):
         return True
     if room is None:
         return True
@@ -894,7 +925,9 @@ def object_leave(g: GameWorld, room: Room | None, actor: Character, dir_: Direct
     return final
 
 
-def object_consume(g: GameWorld, obj: Object, actor: Character, cmd: consume_cmd) -> bool:
+def object_consume(obj: Object, actor: Character, cmd: consume_cmd) -> bool:
+    g = obj.world
+
     def vars_(t: Trigger) -> None:
         add_char_uid_var(t, "actor", actor, 0)
         t.var_list.set(
@@ -906,22 +939,27 @@ def object_consume(g: GameWorld, obj: Object, actor: Character, cmd: consume_cmd
     return _run_unless_purged(_fire(g, obj, _bits(ObjTrig.CONSUME), _ready_only(g), vars_, _stop_at_first))
 
 
-def object_hour(g: GameWorld, obj: Object) -> None:
+def object_hour(obj: Object) -> None:
+    g = obj.world
     _fire(g, obj, _bits(ObjTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)
 
 
 # ---- world triggers --------------------------------------------------------------------------------------------
 
 
-def room_reset(g: GameWorld, room: Room) -> None:
+def room_reset(room: Room) -> None:
+    g = room.world
     _fire(g, room, _bits(WldTrig.RESET), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def room_random(g: GameWorld, room: Room) -> None:
+def room_random(room: Room) -> None:
+    g = room.world
     _fire(g, room, _bits(WldTrig.RANDOM), _ready_and_chance(g), _no_vars, _stop_at_first)
 
 
-def room_enter(g: GameWorld, room: Room, actor: Character, dir_: Direction | None) -> bool:
+def room_enter(room: Room, actor: Character, dir_: Direction | None) -> bool:
+    g = room.world
+
     def vars_(t: Trigger) -> None:
         _set_direction(t, dir_, True)
         add_char_uid_var(t, "actor", actor, 0)
@@ -940,10 +978,11 @@ def _actor_room_with(g: GameWorld, actor: Character | None, type_: WldTrig) -> R
     return room
 
 
-def room_command(g: GameWorld, actor: Character, cmd: str, argument: str) -> bool:
+def room_command(actor: Character, cmd: str, argument: str) -> bool:
+    g = actor.world
     room = _actor_room_with(g, actor, WldTrig.COMMAND)
     # prevent people we like from becoming trapped :P
-    if room is None or not is_valid_target(g, actor, Gods.refuse):
+    if room is None or not is_valid_target(actor, Gods.refuse):
         return False
     r = _fire(
         g,
@@ -956,7 +995,8 @@ def room_command(g: GameWorld, actor: Character, cmd: str, argument: str) -> boo
     return r is not None and r.value != 0
 
 
-def room_speech(g: GameWorld, actor: Character, str_: str) -> None:
+def room_speech(actor: Character, str_: str) -> None:
+    g = actor.world
     room = _actor_room_with(g, actor, WldTrig.SPEECH)
     if room is None:
         return
@@ -975,7 +1015,8 @@ def room_speech(g: GameWorld, actor: Character, str_: str) -> None:
     )
 
 
-def room_drop(g: GameWorld, obj: Object, actor: Character) -> bool:
+def room_drop(obj: Object, actor: Character) -> bool:
+    g = obj.world
     room = _actor_room_with(g, actor, WldTrig.DROP)
     if room is None:
         return True
@@ -990,7 +1031,8 @@ def room_drop(g: GameWorld, obj: Object, actor: Character) -> bool:
     return obj.carried_by is actor and r.value != 0
 
 
-def room_cast(g: GameWorld, actor: Character, vict: Character | None, obj: Object | None, spellnum: int) -> bool:
+def room_cast(actor: Character, vict: Character | None, obj: Object | None, spellnum: int) -> bool:
+    g = actor.world
     room = _actor_room_with(g, actor, WldTrig.CAST)
     if room is None:
         return True
@@ -1007,8 +1049,9 @@ def room_cast(g: GameWorld, actor: Character, vict: Character | None, obj: Objec
     return r is None or r.value != 0
 
 
-def room_leave(g: GameWorld, room: Room, actor: Character, dir_: Direction | None) -> bool:
-    if not is_valid_target(g, actor, Gods.allow):
+def room_leave(room: Room, actor: Character, dir_: Direction | None) -> bool:
+    g = room.world
+    if not is_valid_target(actor, Gods.allow):
         return True
 
     def vars_(t: Trigger) -> None:
@@ -1019,7 +1062,8 @@ def room_leave(g: GameWorld, room: Room, actor: Character, dir_: Direction | Non
     return r is None or r.value != 0
 
 
-def room_door(g: GameWorld, actor: Character, subcmd: int, dir_: Direction | None) -> bool:
+def room_door(actor: Character, subcmd: int, dir_: Direction | None) -> bool:
+    g = actor.world
     room = _actor_room_with(g, actor, WldTrig.DOOR)
     if room is None:
         return True
@@ -1033,5 +1077,6 @@ def room_door(g: GameWorld, actor: Character, subcmd: int, dir_: Direction | Non
     return r is None or r.value != 0
 
 
-def room_hour(g: GameWorld, room: Room) -> None:
+def room_hour(room: Room) -> None:
+    g = room.world
     _fire(g, room, _bits(WldTrig.TIME), _at_its_hour(g), _set_time(g), _stop_at_first)

@@ -447,7 +447,7 @@ class zone_editor(olc_session):
         if room_of(g, self.room) is None:
             mud_log("SYSERR: zedit_save_internally: OLC_NUM(d) room {:d} not found.", self.room)
             return
-        remove_room_zone_commands(g, zone, self.room)
+        remove_room_zone_commands(zone, self.room)
         mob_loaded = obj_loaded = False
         subcmd = 0
         while (k := _letter(c := edit.cmd[subcmd])) != "S":
@@ -710,7 +710,8 @@ class zone_editor(olc_session):
         return _CONTEXTS.get(self.asking)
 
 
-def new_zone(g: GameWorld, ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:
+def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:
+    g = ch.world
     result = create_new_zone(g, vzone_num, bottom, top)
     d = nn(ch.desc)
     if isinstance(result, str):

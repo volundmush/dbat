@@ -63,7 +63,7 @@ def _word_has(sc: script_data | None, bits: int) -> bool:
     return sc is not None and bool(sc.types & bits)
 
 
-def _run_object_triggers(g: GameWorld, bits: int, run: Callable[[GameWorld, Object], None]) -> None:
+def _run_object_triggers(g: GameWorld, bits: int, run: Callable[[Object], None]) -> None:
     """By id, because a trigger can purge any object at all, including the next one in the list."""
     from dbat.dg.uids import object_by_id
 
@@ -71,15 +71,15 @@ def _run_object_triggers(g: GameWorld, bits: int, run: Callable[[GameWorld, Obje
     for id_ in ids:
         obj = object_by_id(g, id_)
         if obj is not None and _word_has(obj.script, bits):
-            run(g, obj)
+            run(obj)
 
 
 def _check(
     g: GameWorld,
     kind: str,
-    run_mob: Callable[[GameWorld, Character], None],
-    run_obj: Callable[[GameWorld, Object], None],
-    run_room: Callable[[GameWorld, Room], None],
+    run_mob: Callable[[Character], None],
+    run_obj: Callable[[Object], None],
+    run_room: Callable[[Room], None],
 ) -> None:
     """script_trigger_check() and check_time_triggers(), which are the same but for the type (random or time). A
     mob's script is asked for them by the room types' names, which are the same bits."""
@@ -100,7 +100,7 @@ def _check(
         if sc.types & mob_bits:
             room = room_of(g, ch.in_room)
             if not is_empty(g, room.zone if room is not None else None) or sc.types & global_bits:
-                run_mob(g, ch)
+                run_mob(ch)
 
     _run_object_triggers(g, obj_bits, run_obj)
 
@@ -109,7 +109,7 @@ def _check(
         if room is not None and room.script is not None:
             sc = room.script
             if sc.types & wld_bits and (not is_empty(g, room.zone) or sc.types & global_bits):
-                run_room(g, room)
+                run_room(room)
 
 
 def check_random_triggers(g: GameWorld) -> None:

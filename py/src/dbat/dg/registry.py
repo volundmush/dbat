@@ -19,8 +19,9 @@ __all__ = [
 ]
 
 
-def register_character(g: GameWorld, ch: Character) -> None:
+def register_character(ch: Character) -> None:
     """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
+    g = ch.world
     id_ = ch.id
     if g.characters.add(id_, ch):
         return
@@ -33,12 +34,14 @@ def register_character(g: GameWorld, ch: Character) -> None:
     g.characters.add(id_, ch)
 
 
-def unregister_character(g: GameWorld, ch: Character) -> None:
+def unregister_character(ch: Character) -> None:
+    g = ch.world
     g.characters.remove(ch.id, ch)
 
 
-def register_object(g: GameWorld, obj: Object) -> None:
+def register_object(obj: Object) -> None:
     """Never keep two entities under one id: the newcomer replaces the other, which can no longer be found."""
+    g = obj.world
     id_ = obj.id
     if g.objects.add(id_, obj):
         return
@@ -51,7 +54,8 @@ def register_object(g: GameWorld, obj: Object) -> None:
     g.objects.add(id_, obj)
 
 
-def unregister_object(g: GameWorld, obj: Object) -> None:
+def unregister_object(obj: Object) -> None:
+    g = obj.world
     g.objects.remove(obj.id, obj)
 
 

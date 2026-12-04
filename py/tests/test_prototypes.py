@@ -61,15 +61,15 @@ def test_copies_go_by_kind() -> None:
     work = Object(g)
     work.in_room = None
     work.foob = 9  # a live field the editor's copy happens to have
-    copy_object(g, work, proto)  # from a prototype: a fresh object's own fields
+    copy_object(work, proto)  # from a prototype: a fresh object's own fields
     assert work.name == "sword" and work.foob == 0 and work.worn_on is None
     work.name = "blade"
-    copy_object(g, proto, work)  # into a prototype: the template part
+    copy_object(proto, work)  # into a prototype: the template part
     assert proto.name == "blade"
 
     mproto = g.mob_prototypes.emplace(mob_vnum(310))
     mproto.nr, mproto.short_descr, mproto.name = mob_vnum(310), "a critter", "critter"
     mproto.long_descr, mproto.description = "A critter is here.", "It's small."
     mwork = Character(g)
-    copy_mobile(g, mwork, mproto)
+    copy_mobile(mwork, mproto)
     assert mwork.short_descr == "a critter" and mwork.in_room is None

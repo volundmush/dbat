@@ -37,7 +37,8 @@ lazy from dbat.systems.guild import print_skills_by_type
 __all__ = ["do_skillset", "smash_tilde", "string_add", "string_edit_begin", "string_write", "text_slot"]
 
 
-def do_skillset(g: GameWorld, ch: Character, argument: str) -> None:
+def do_skillset(ch: Character, argument: str) -> None:
+    g = ch.world
     name, rest = take_arg(argument)
 
     if not name:  # no arguments. print an informative text

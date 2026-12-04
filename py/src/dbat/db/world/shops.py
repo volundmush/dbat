@@ -287,7 +287,7 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
         return False
     out = text_writer(f"{SHP_PREFIX}{zone.number.value:d}.shp")
     out.write("CircleMUD v3.0 Shop File~\n")
-    for vnum in g.shops.vnums_in(shop_vnum(genolc_zone_bottom(g, zone)), shop_vnum(zone.top)):
+    for vnum in g.shops.vnums_in(shop_vnum(genolc_zone_bottom(zone)), shop_vnum(zone.top)):
         shop = g.shops.find(vnum)
         if shop is None:
             continue

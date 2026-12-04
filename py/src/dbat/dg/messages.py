@@ -7,7 +7,6 @@ from dataclasses import dataclass
 
 from dbat.consts import ConnectionState, act_to
 from dbat.entities import Character, Object, Zone
-from dbat.structs import GameWorld
 
 __all__ = ["send_to_zone", "write_with_names"]
 
@@ -35,7 +34,7 @@ def _take_name(text: str, p: int) -> tuple[str, int]:
     return "".join(name), p
 
 
-def _sub_write_to_char(g: GameWorld, ch: Character, pieces: list[_sub_piece]) -> None:
+def _sub_write_to_char(ch: Character, pieces: list[_sub_piece]) -> None:
     """The message as ch sees it."""
     from dbat.util.ctype import to_upper
 
@@ -67,11 +66,12 @@ def _sub_write_to_char(g: GameWorld, ch: Character, pieces: list[_sub_piece]) ->
     ch.send("{}", text)
 
 
-def write_with_names(g: GameWorld, arg: str, ch: Character, targets: act_to) -> None:
+def write_with_names(arg: str, ch: Character, targets: act_to) -> None:
     """Sends arg to ch (act_to.actor) and to the others in ch's room (act_to.room), each seeing the characters and
     objects it names as they see them: ~name is the character's name (you), |name its possessive (your), ^name
     his/her/its, &name he/she/it, *name him/her/it, and _name an object's short description. They are found in ch's
     room whether or not ch can see them. A backslash gives the character after it as it is."""
+    g = ch.world
     from dbat.dg.uids import get_char_in_room, get_obj_in_room
     from dbat.entities.iterate import room_people
     from dbat.entities.room_utils import room_of
@@ -95,7 +95,7 @@ def write_with_names(g: GameWorld, arg: str, ch: Character, targets: act_to) -> 
             piece.type = c
             name, p = _take_name(arg, p + 1)
             assert room is not None
-            piece.obj = get_obj_in_room(g, room, name)
+            piece.obj = get_obj_in_room(room, name)
             pieces.append(_sub_piece())
         elif c == "\\":  # the next character as it is, if there is one
             p += 1
@@ -107,15 +107,16 @@ def write_with_names(g: GameWorld, arg: str, ch: Character, targets: act_to) -> 
             p += 1
 
     if (targets.value & act_to.actor.value) and sendok(ch, to_sleeping):
-        _sub_write_to_char(g, ch, pieces)
+        _sub_write_to_char(ch, pieces)
 
     if targets.value & act_to.room.value:
         for to in room_people(g, ch.in_room):
             if to is not ch and sendok(to, to_sleeping):
-                _sub_write_to_char(g, to, pieces)
+                _sub_write_to_char(to, pieces)
 
 
-def send_to_zone(g: GameWorld, messg: str, zone: Zone) -> None:
+def send_to_zone(messg: str, zone: Zone) -> None:
+    g = zone.world
     from dbat.entities.room_utils import room_of
     from dbat.net.output import write_to_output
 

@@ -345,7 +345,7 @@ class room_editor(olc_session):
                 ch.inventory.add(read_object(g, REMODEL_DROID))
             return
 
-        redit_save_internally(g, self.room, self.vnum, nn(self.zone), self.script.triggers)
+        redit_save_internally(self.room, self.vnum, nn(self.zone), self.script.triggers)
         mudlog(
             g,
             LogLevel.COMPLETE,
@@ -490,10 +490,11 @@ _CONTEXTS = {
 }  # fmt: skip
 
 
-def redit_save_internally(g: GameWorld, room: Room, vnum: room_vnum, zone: Zone, triggers: list[trig_vnum]) -> None:
+def redit_save_internally(room: Room, vnum: room_vnum, zone: Zone, triggers: list[trig_vnum]) -> None:
+    g = room.world
     room.number = vnum
     room.zone = zone
-    add_room(g, room)
+    add_room(room)
     there = nn(room_of(g, vnum))
     there.proto_script = list(triggers)
     there.scripts.assign_from_prototype()

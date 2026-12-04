@@ -51,9 +51,10 @@ class _room_maker(olc_session):
         log_stops_editing(g, d, self.zone.number)
 
 
-def _redit_find_new_vnum(g: GameWorld, zone: Zone) -> room_vnum | None:
+def _redit_find_new_vnum(zone: Zone) -> room_vnum | None:
     """For buildwalk. Finds the next free vnum in the zone"""
-    vnum = room_vnum(genolc_zone_bottom(g, zone))
+    g = zone.world
+    vnum = room_vnum(genolc_zone_bottom(zone))
     if room_of(g, vnum) is None:
         return None
     while room_of(g, vnum) is not None:
@@ -61,15 +62,16 @@ def _redit_find_new_vnum(g: GameWorld, zone: Zone) -> room_vnum | None:
     return None if vnum.value > zone.top else vnum
 
 
-def buildwalk(g: GameWorld, ch: Character, dir_: Direction) -> bool:
+def buildwalk(ch: Character, dir_: Direction) -> bool:
     """A new room made that way, for an immortal walking with buildwalk on; whether one was."""
+    g = ch.world
     from dbat.olc.oasis import send_cannot_edit
 
     if not ch.is_npc() and has_flag(ch, PrefFlag.BUILDWALK) and ch.admlevel >= AdminLevel.IMMORTAL:
         here_zone = nn(room_get_zone(g, ch.in_room))
-        if not can_edit_zone(g, ch, here_zone):
-            send_cannot_edit(g, ch, here_zone.number)
-        elif (vnum := _redit_find_new_vnum(g, here_zone)) is None:
+        if not can_edit_zone(ch, here_zone):
+            send_cannot_edit(ch, here_zone.number)
+        elif (vnum := _redit_find_new_vnum(here_zone)) is None:
             ch.send("No free vnums are available in this zone!\r\n")
         else:
             d = nn(ch.desc)
@@ -77,7 +79,7 @@ def buildwalk(g: GameWorld, ch: Character, dir_: Direction) -> bool:
             room = Room(g)
             room.name = "New BuildWalk Room"
             room.description = str_format("This unfinished room was created by {}.\r\n", ch.display_name())
-            redit_save_internally(g, room, vnum, here_zone, [])  # a free one was found
+            redit_save_internally(room, vnum, here_zone, [])  # a free one was found
             # Link rooms
             room_set_dir_option(g, ch.in_room, dir_, room_direction_data())  # char_set_exit()
             nn(ch.exit(dir_)).to_room = vnum
@@ -91,7 +93,8 @@ def buildwalk(g: GameWorld, ch: Character, dir_: Direction) -> bool:
     return False
 
 
-def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
+def do_dig(ch: Character, argument: str) -> None:
+    g = ch.world
     from dbat.olc.oasis import send_cannot_edit
 
     # Grab the room's name (if available).
@@ -115,8 +118,8 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Cannot create an exit to the '{}'.\r\n", sdir)
         return
     # Make sure that the builder has access to the zone he's in.
-    if zone is None or not can_edit_zone(g, ch, zone):
-        send_cannot_edit(g, ch, zone.number if zone is not None else None)
+    if zone is None or not can_edit_zone(ch, zone):
+        send_cannot_edit(ch, zone.number if zone is not None else None)
         return
     # Lets not allow digging to limbo. After all, it'd just get us more errors on 'show errors'
     if rvnum == room_vnum(0):
@@ -141,8 +144,8 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
     if zone is None:
         ch.send("You cannot link to a non-existing zone!\r\n")
         return
-    if not can_edit_zone(g, ch, zone):
-        send_cannot_edit(g, ch, zone.number)
+    if not can_edit_zone(ch, zone):
+        send_cannot_edit(ch, zone.number)
         return
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
     if room_of(g, rrnum) is None:
@@ -151,7 +154,7 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
         room = Room(g)
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
-        redit_save_internally(g, room, nn(rvnum), zone, [])  # a number was given
+        redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
         ch.send("New room ({:d}) created.\r\n", raw_or_none(rvnum))
         leave_olc(g, d)
         update_space(g)
@@ -180,7 +183,8 @@ def do_dig(g: GameWorld, ch: Character, argument: str) -> None:
         save_rooms(g, room_get_zone(g, rrnum))
 
 
-def do_rcopy(g: GameWorld, ch: Character, argument: str) -> None:
+def do_rcopy(ch: Character, argument: str) -> None:
+    g = ch.world
     from dbat.olc.oasis import send_cannot_edit
 
     arg, rest = take_arg(argument)
@@ -215,9 +219,9 @@ def do_rcopy(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     zone = room_get_zone(g, rrnum)
-    if zone is None or not can_edit_zone(g, ch, zone):
+    if zone is None or not can_edit_zone(ch, zone):
         ch.send("\r\n")
-        send_cannot_edit(g, ch, zone.number if zone is not None else None)
+        send_cannot_edit(ch, zone.number if zone is not None else None)
         return
 
     base = nn(room_of(g, trnum))

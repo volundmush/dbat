@@ -146,7 +146,7 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
                 room.ex_description.insert(0, descr)  # push_front: newest first
             case "S":  # the end of the room, and then its triggers
                 while reader.peek_letter() == "T":
-                    read_trigger_line(g, reader.line() or "", room)
+                    read_trigger_line(reader.line() or "", room)
                 return
             case _:
                 raise reader.fail(
@@ -166,11 +166,11 @@ def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
     mud_log(
         "GenOLC: save_rooms: Saving rooms in zone #{:d} ({:d}-{:d}).",
         zone_num.number,
-        genolc_zone_bottom(g, zone_num),
+        genolc_zone_bottom(zone_num),
         zone_num.top,
     )
     out = text_writer(f"{WLD_PREFIX}{zone_num.number.value:d}.wld")
-    for n in range(genolc_zone_bottom(g, zone_num), zone_num.top + 1):
+    for n in range(genolc_zone_bottom(zone_num), zone_num.top + 1):
         room = g.rooms.find(room_vnum(n))
         if room is None:
             continue

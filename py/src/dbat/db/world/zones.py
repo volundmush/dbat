@@ -204,7 +204,7 @@ def save_zone(g: GameWorld, zone: Zone | None) -> bool:
         zone.number,
         zone.builders or "None.",
         zone.name or "undefined",
-        genolc_zone_bottom(g, zone),
+        genolc_zone_bottom(zone),
         zone.top,
         zone.lifespan,
         zone.reset_mode,

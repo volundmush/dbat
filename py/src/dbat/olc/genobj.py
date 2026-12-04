@@ -20,7 +20,7 @@ from dbat.vnum import raw_or_none
 __all__ = ["add_object", "copy_object", "delete_object"]
 
 
-def copy_object(g: GameWorld, to: Object | ObjectPrototype, frm: Object | ObjectPrototype) -> bool:
+def copy_object(to: Object | ObjectPrototype, frm: Object | ObjectPrototype) -> bool:
     """*to = *from (strings and extra descriptions included). Into a prototype goes the template part; from one, an
     object gets the template and a fresh object's own fields, as the prototype's were; object to object, all."""
     if isinstance(to, ObjectPrototype):
@@ -32,20 +32,21 @@ def copy_object(g: GameWorld, to: Object | ObjectPrototype, frm: Object | Object
     return True
 
 
-def add_object(g: GameWorld, newobj: Object, ovnum: obj_vnum) -> obj_vnum | None:
+def add_object(newobj: Object, ovnum: obj_vnum) -> obj_vnum | None:
+    g = newobj.world
     rznum = nn(find_zone_by_thing(g, ovnum.value))
     # Write object to internal tables.
     newobj.item_number = ovnum if obj_proto_of(g, ovnum) is not None else None
     if newobj.item_number is not None:
         free_extracted_objects(g, ovnum)  # they share the trigger list copy_object() replaces
         proto = nn(obj_proto_of(g, newobj.item_number))
-        copy_object(g, proto, newobj)
+        copy_object(proto, newobj)
         _update_objects(g, proto)
         add_to_save_list(g, rznum.number, SaveKind.OBJ)
         return newobj.item_number
 
     g.object_prototypes.emplace(ovnum)
-    found = _index_object(g, newobj, ovnum, ovnum)
+    found = _index_object(newobj, ovnum, ovnum)
     add_to_save_list(g, rznum.number, SaveKind.OBJ)
     return found
 
@@ -82,14 +83,15 @@ def _update_objects(g: GameWorld, refobj: ObjectPrototype) -> int:
     return count
 
 
-def _index_object(g: GameWorld, obj: Object, ovnum: obj_vnum, ornum: obj_vnum) -> obj_vnum | None:
+def _index_object(obj: Object, ovnum: obj_vnum, ornum: obj_vnum) -> obj_vnum | None:
+    g = obj.world
     proto = obj_proto_of(g, ornum)
     if ovnum.value < 0 or proto is None:
         return None
     obj.item_number = ornum  # its vnum (ovnum is ornum: add_object() passes the one number twice)
     proto.number = 0
     proto.func = None
-    copy_object(g, proto, obj)  # copy_object_preserve(); a prototype is nowhere, having no place at all
+    copy_object(proto, obj)  # copy_object_preserve(); a prototype is nowhere, having no place at all
     return ornum
 
 

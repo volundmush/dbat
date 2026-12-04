@@ -292,7 +292,7 @@ class shop_editor(olc_session):
         ch = nn(d.character)
         if save:
             self.shop.vnum = self.number
-            add_shop(g, self.shop)
+            add_shop(self.shop)
             mudlog(
                 g,
                 LogLevel.COMPLETE,

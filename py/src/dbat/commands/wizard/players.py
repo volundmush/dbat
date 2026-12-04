@@ -1404,4 +1404,4 @@ class CmdSkillset(Command):
     min_admin = AdminLevel.GREATER_GOD
 
     def execute(self) -> None:
-        do_skillset(self.g, self.ch, self.args)
+        do_skillset(self.ch, self.args)

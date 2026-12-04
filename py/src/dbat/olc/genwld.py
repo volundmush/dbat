@@ -56,9 +56,10 @@ def _copy_room_strings(dest: Room, source: Room) -> None:
     # exits and extra descriptions are copied with the room
 
 
-def add_room(g: GameWorld, room: Room) -> room_vnum | None:
+def add_room(room: Room) -> room_vnum | None:
     """The room put into the world: over the one with its number, which keeps who and what is in it, or as a new
     one."""
+    g = room.world
     vnum = room.number
     slot = room_of(g, vnum)
     if slot is not None:

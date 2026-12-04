@@ -117,7 +117,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     assert rm is not None
     zone = rm.zone
     assert zone is not None
-    if not can_edit_zone(g, ch, zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
+    if not can_edit_zone(ch, zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
         ch.send("This target is in a quest zone.\r\n")
         return None
     if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
@@ -717,7 +717,7 @@ class CmdZreset(Command):
             return
 
         zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else find_zone(g, zone_vnum(parse_int(arg)))
-        if zone is None or (not can_edit_zone(g, ch, zone) and ch.admlevel <= AdminLevel.IMMORTAL):
+        if zone is None or (not can_edit_zone(ch, zone) and ch.admlevel <= AdminLevel.IMMORTAL):
             ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
         zone.reset()
@@ -787,10 +787,10 @@ class CmdZpurge(Command):
         zone = nn(room_get_zone(g, ch.in_room)).number if not arg else zone_vnum(parse_int(arg))
         stored = find_zone(g, zone)
 
-        if stored is None or not can_edit_zone(g, ch, stored):
+        if stored is None or not can_edit_zone(ch, stored):
             ch.send("You cannot purge that zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
-        room = genolc_zone_bottom(g, stored)
+        room = genolc_zone_bottom(stored)
         while room <= stored.top:
             if room_of(g, room_vnum(room)) is not None:
                 for mob in room_people(g, room_vnum(room)):

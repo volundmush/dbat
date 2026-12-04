@@ -9,7 +9,7 @@ from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunn
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import room_people
-from dbat.structs import GameWorld, script_memory
+from dbat.structs import script_memory
 from dbat.systems.search import search_target
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
@@ -40,7 +40,7 @@ def damage(r: AnyRunner, argument: str) -> None:
         r.log(r.choose(str_format("mdamage: victim ({}) does not exist", shown), "odamage: target not found",
                        "wdamage: target not found"))  # fmt: skip
         return
-    hurt(r.g, victim, dam)
+    hurt(victim, dam)
 
 
 def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
@@ -56,28 +56,29 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
             r.log("oforce called by object in NOWHERE")
             return
         for tch in room_people(g, room):
-            if is_valid_target(g, tch, Gods.refuse):
+            if is_valid_target(tch, Gods.refuse):
                 tch.execute_command(line)
         return
     ch, _ = r.target(arg1)
     if ch is None:
         r.log(str_format("{}force: no target found", r.letter))
-    elif is_valid_target(g, ch, Gods.refuse):
+    elif is_valid_target(ch, Gods.refuse):
         ch.execute_command(line)
 
 
 # ---- a mob's --------------------------------------------------------------------------------------------------------
 
 
-def do_mdamage(g: GameWorld, ch: Character, argument: str) -> None:
-    if mob_cmd_allowed(g, ch, True):
+def do_mdamage(ch: Character, argument: str) -> None:
+    if mob_cmd_allowed(ch, True):
         damage(MobRunner(ch), argument)
 
 
-def do_mforce(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mforce(ch: Character, argument: str) -> None:
     """Lets the mobile force someone to do something. Must be mortal level, and the all argument only affects those
     in the room with the mobile."""
-    if not mob_cmd_allowed(g, ch, True):
+    g = ch.world
+    if not mob_cmd_allowed(ch, True):
         return
     r = MobRunner(ch)
     arg, rest = take_arg(argument)
@@ -95,7 +96,7 @@ def do_mforce(g: GameWorld, ch: Character, argument: str) -> None:
                 and vch.in_room == ch.in_room
                 and vch.total_level() < ch.total_level()
                 and ch.can_see(vch)
-                and is_valid_target(g, vch, Gods.refuse)
+                and is_valid_target(vch, Gods.refuse)
             ):
                 vch.execute_command(rest)
         return
@@ -108,13 +109,14 @@ def do_mforce(g: GameWorld, ch: Character, argument: str) -> None:
     if victim is ch:
         r.log("mforce: forcing self")
         return
-    if is_valid_target(g, victim, Gods.refuse):
+    if is_valid_target(victim, Gods.refuse):
         victim.execute_command(rest)
 
 
-def do_mkill(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mkill(ch: Character, argument: str) -> None:
     """Lets the mobile kill any player or mobile without murder."""
-    if not mob_cmd_allowed(g, ch, True):
+    g = ch.world
+    if not mob_cmd_allowed(ch, True):
         return
     r = MobRunner(ch)
     arg, _ = take_arg(argument)
@@ -140,9 +142,9 @@ def do_mkill(g: GameWorld, ch: Character, argument: str) -> None:
     attack.run(ch, buf)
 
 
-def do_mheal(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mheal(ch: Character, argument: str) -> None:
     """Heals a stat of the mob."""
-    if not mob_cmd_allowed(g, ch, False):
+    if not mob_cmd_allowed(ch, False):
         return
     r = MobRunner(ch)
     arg, rest = take_arg(argument)
@@ -161,9 +163,9 @@ def do_mheal(g: GameWorld, ch: Character, argument: str) -> None:
         r.log("mheal called with wrong argument [pl | ki | st]")
 
 
-def do_mremember(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mremember(ch: Character, argument: str) -> None:
     """Places someone into the mob's memory list."""
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     r = MobRunner(ch)
     arg, rest = take_arg(argument)
@@ -184,9 +186,9 @@ def do_mremember(g: GameWorld, ch: Character, argument: str) -> None:
         mem.cmd = rest
 
 
-def do_mforget(g: GameWorld, ch: Character, argument: str) -> None:
+def do_mforget(ch: Character, argument: str) -> None:
     """Removes someone from the list."""
-    if not mob_cmd_allowed(g, ch, True):
+    if not mob_cmd_allowed(ch, True):
         return
     r = MobRunner(ch)
     arg, _ = take_arg(argument)

@@ -116,7 +116,8 @@ def clear_screen(g: GameWorld, d: descriptor_data) -> None:
         write_to_output(g, d, "\x1b[H\x1b[J")
 
 
-def send_cannot_edit(g: GameWorld, ch: Character, zone: zone_vnum | None) -> None:
+def send_cannot_edit(ch: Character, zone: zone_vnum | None) -> None:
+    g = ch.world
     ch.send("You do not have permission to edit zone {:d}.", raw_or_none(zone))
     own = ch.olc_zone
     if own is not None:
@@ -126,8 +127,9 @@ def send_cannot_edit(g: GameWorld, ch: Character, zone: zone_vnum | None) -> Non
            raw_or_none(zone), raw_or_none(ch.olc_zone))  # fmt: skip
 
 
-def zone_to_save(g: GameWorld, ch: Character, named: str, lowest_own: zone_vnum | None = None) -> int | None:
+def zone_to_save(ch: Character, named: str, lowest_own: zone_vnum | None = None) -> int | None:
     """The zone "save" names: a number, or the builder's own zone (from lowest_own up)."""
+    g = ch.world
     lowest = lowest_own if lowest_own is not None else zone_vnum(0)
     number: int | None = None
     if is_number(named):
@@ -137,7 +139,7 @@ def zone_to_save(g: GameWorld, ch: Character, named: str, lowest_own: zone_vnum 
         if own is not None and own >= lowest:
             zone = find_zone(g, own)
             if zone is not None:
-                number = genolc_zone_bottom(g, zone)  # quirk: a room vnum, which the save then reads as a zone number
+                number = genolc_zone_bottom(zone)  # quirk: a room vnum, which the save then reads as a zone number
     if number == -1:  # quirk: a number that wraps to -1, as 4294967295 does, names none
         number = None
     if number is None:
@@ -145,37 +147,40 @@ def zone_to_save(g: GameWorld, ch: Character, named: str, lowest_own: zone_vnum 
     return number
 
 
-def zone_to_edit(g: GameWorld, ch: Character, number: int, by_zone_number: bool) -> Zone | None:
+def zone_to_edit(ch: Character, number: int, by_zone_number: bool) -> Zone | None:
+    g = ch.world
     zone = find_zone(g, zone_vnum(number)) if by_zone_number else find_zone_by_thing(g, number)
     if zone is None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         return None
-    if not can_edit_zone(g, ch, zone):
-        send_cannot_edit(g, ch, zone.number)
+    if not can_edit_zone(ch, zone):
+        send_cannot_edit(ch, zone.number)
         return None
     return zone
 
 
-def save_zone_files(g: GameWorld, ch: Character, zone: Zone, things: str, info: str,
+def save_zone_files(ch: Character, zone: Zone, things: str, info: str,
                     save: Callable[[GameWorld, Zone], bool]) -> None:  # fmt: skip
+    g = ch.world
     ch.send("Saving all {} in zone {:d}.\r\n", things, zone.number)
     mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves {} for zone {:d}.",
            ch.display_name(), info, zone.number)  # fmt: skip
     save(g, zone)
 
 
-def _number_or_save(g: GameWorld, ch: Character, buf1: str, buf2: str) -> tuple[bool, int | None, bool]:
+def _number_or_save(ch: Character, buf1: str, buf2: str) -> tuple[bool, int | None, bool]:
     """A number typed, or "save" and a zone: (going on, the number from "save" if any, whether it was "save")."""
     if not buf1[0].isdigit():
         if not str_eq_nocase("save", buf1):
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return False, None, False
-        chosen = zone_to_save(g, ch, buf2)
+        chosen = zone_to_save(ch, buf2)
         return chosen is not None, chosen, True
     return True, None, False
 
 
-def do_oasis_redit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_redit(ch: Character, argument: str) -> None:
+    g = ch.world
     builder = ch.admlevel >= AdminLevel.IMMORTAL
     buf1 = buf2 = ""
     if builder:
@@ -208,7 +213,7 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str) -> None:
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
         save = True
-        chosen = zone_to_save(g, ch, buf2, zone_vnum(0))
+        chosen = zone_to_save(ch, buf2, zone_vnum(0))
         if chosen is None:
             return
     number = chosen if chosen is not None else parse_int(buf1)
@@ -233,26 +238,27 @@ def do_oasis_redit(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Sorry, there is no zone for that number!\r\n")
         d.olc = None
         return
-    if builder and not can_edit_zone(g, ch, editor.zone):
-        send_cannot_edit(g, ch, editor.zone.number)
+    if builder and not can_edit_zone(ch, editor.zone):
+        send_cannot_edit(ch, editor.zone.number)
         d.olc = None
         return
 
     if save:
-        save_zone_files(g, ch, editor.zone, "rooms", "room info", save_rooms)
+        save_zone_files(ch, editor.zone, "rooms", "room info", save_rooms)
         d.olc = None
         return
     start_room_editor(g, d, editor, number)
 
 
-def do_oasis_oedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_oedit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
     if not buf1:
         ch.send("Specify an object VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(g, ch, buf1, buf2)
+    going, chosen, save = _number_or_save(ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
@@ -270,18 +276,19 @@ def do_oasis_oedit(g: GameWorld, ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = object_editor(g)
     open_session(g, d, editor, "do_oasis")
-    editor.zone = zone_to_edit(g, ch, number, save)
+    editor.zone = zone_to_edit(ch, number, save)
     if editor.zone is None:
         d.olc = None
         return
     if save:
-        save_zone_files(g, ch, editor.zone, "objects", "object info", save_objects)
+        save_zone_files(ch, editor.zone, "objects", "object info", save_objects)
         d.olc = None
         return
     start_object_editor(g, d, editor, number)
 
 
-def do_iedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_iedit(ch: Character, argument: str) -> None:
+    g = ch.world
     arg, _ = take_arg(argument)
 
     if not arg or not argument:  # quirk: and looks for it all the same
@@ -301,14 +308,15 @@ def do_iedit(g: GameWorld, ch: Character, argument: str) -> None:
     start_iedit(g, nn(ch.desc), k)
 
 
-def do_oasis_medit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_medit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
     if not buf1:
         ch.send("Specify a mobile VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(g, ch, buf1, buf2)
+    going, chosen, save = _number_or_save(ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
@@ -326,18 +334,19 @@ def do_oasis_medit(g: GameWorld, ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = mob_editor(g)
     open_session(g, d, editor, "do_oasis_medit")
-    editor.zone = zone_to_edit(g, ch, number, save)
+    editor.zone = zone_to_edit(ch, number, save)
     if editor.zone is None:
         d.olc = None
         return
     if save:
-        save_zone_files(g, ch, editor.zone, "mobiles", "mobile info", save_mobiles)
+        save_zone_files(ch, editor.zone, "mobiles", "mobile info", save_mobiles)
         d.olc = None
         return
     start_mob_editor(g, d, editor, number)
 
 
-def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_zedit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
@@ -349,7 +358,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
     elif not buf1[0].isdigit():
         if str_eq_nocase("save", buf1):
             save = True
-            chosen = zone_to_save(g, ch, buf2)
+            chosen = zone_to_save(ch, buf2)
             if chosen is None:
                 return
         elif ch.admlevel >= AdminLevel.IMPLEMENTOR:
@@ -361,7 +370,6 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
                 zone_number = parse_int(buf2)
                 # any negative, refused as -1
                 new_zone(
-                    g,
                     ch,
                     zone_vnum(-1 if zone_number < 0 else zone_number),
                     room_vnum(parse_int(bottom)),
@@ -387,7 +395,7 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = zone_editor(g)
     open_session(g, d, editor, "do_oasis_zedit")
-    zone = editor.zone = zone_to_edit(g, ch, number, save)
+    zone = editor.zone = zone_to_edit(ch, number, save)
     if zone is None:
         d.olc = None
         return
@@ -401,14 +409,15 @@ def do_oasis_zedit(g: GameWorld, ch: Character, argument: str) -> None:
     start_zone_editor(g, d, editor, number)
 
 
-def do_oasis_sedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_sedit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
     if not buf1:
         ch.send("Specify a shop VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(g, ch, buf1, buf2)
+    going, chosen, save = _number_or_save(ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
@@ -426,25 +435,26 @@ def do_oasis_sedit(g: GameWorld, ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = shop_editor(g)
     open_session(g, d, editor, "do_oasis_sedit")
-    zone = editor.zone = zone_to_edit(g, ch, number, save)
+    zone = editor.zone = zone_to_edit(ch, number, save)
     if zone is None:
         d.olc = None
         return
     if save:
-        save_zone_files(g, ch, zone, "shops", "shop info", save_shops)
+        save_zone_files(ch, zone, "shops", "shop info", save_shops)
         d.olc = None
         return
     start_shop_editor(g, d, editor, number)
 
 
-def do_oasis_gedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_gedit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
 
     if not buf1:
         ch.send("Specify a guild VNUM to edit.\r\n")
         return
-    going, chosen, save = _number_or_save(g, ch, buf1, buf2)
+    going, chosen, save = _number_or_save(ch, buf1, buf2)
     if not going:
         return
     number = chosen if chosen is not None else parse_int(buf1)
@@ -463,18 +473,19 @@ def do_oasis_gedit(g: GameWorld, ch: Character, argument: str) -> None:
     editor = guild_editor(g)
     open_session(g, d, editor, "do_oasis_gedit")
     # quirk: even "gedit save <zone>" finds the zone holding vnum <zone>, not zone <zone>
-    zone = editor.zone = zone_to_edit(g, ch, number, False)
+    zone = editor.zone = zone_to_edit(ch, number, False)
     if zone is None:
         d.olc = None
         return
     if save:
-        save_zone_files(g, ch, zone, "guilds", "guild info", save_guilds)
+        save_zone_files(ch, zone, "guilds", "guild info", save_guilds)
         d.olc = None
         return
     start_guild_editor(g, d, editor, number)
 
 
-def do_oasis_hedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_hedit(ch: Character, argument: str) -> None:
+    g = ch.world
     d = ch.desc
 
     # No building as a mob or while being forced.
@@ -510,7 +521,8 @@ def do_oasis_hedit(g: GameWorld, ch: Character, argument: str) -> None:
     start_help_editor(g, d, arg)
 
 
-def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_hsedit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, rest = take_arg(argument)
     buf2, rest = take_arg(rest)
     chosen: int | None = None  # a house's room, or after "save" a zone's number
@@ -525,7 +537,7 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
         save = True
-        chosen = zone_to_save(g, ch, buf2)
+        chosen = zone_to_save(ch, buf2)
         if chosen is None:
             return
     number = chosen if chosen is not None else parse_int(buf1)
@@ -552,7 +564,7 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
         d.olc = None
         return
     # Everyone but IMPLs can only edit zones they have been assigned.
-    if not can_edit_zone(g, ch, zone):
+    if not can_edit_zone(ch, zone):
         ch.send(" You do not have permission to edit zone {:d}. Try zone {:d}.\r\n", zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
         mudlog(g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "OLC: {} tried to edit zone {:d} allowed zone {:d}", ch.display_name(),
                zone.number, raw_or_none(ch.olc_zone))  # fmt: skip
@@ -568,7 +580,8 @@ def do_oasis_hsedit(g: GameWorld, ch: Character, argument: str) -> None:
     start_house_editor(g, d, editor, number)
 
 
-def do_oasis_aedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_aedit(ch: Character, argument: str) -> None:
+    g = ch.world
     if not g.config_info.operation.use_new_socials:
         ch.send("Socials cannot be edited at the moment.\r\n")
         return
@@ -616,7 +629,8 @@ _MESSAGES = (
 )
 
 
-def do_astat(g: GameWorld, ch: Character, argument: str) -> None:
+def do_astat(ch: Character, argument: str) -> None:
+    g = ch.world
     if ch.is_npc():
         return
     arg, _ = take_arg(argument)
@@ -639,7 +653,8 @@ def do_astat(g: GameWorld, ch: Character, argument: str) -> None:
     ch.send("n) Command         : @y{:<15.15}@n 1) Sort as Command : @y{:<15.15}@n\r\n2) Min Position[CH]: @c{:<8.8}@n        3) Min Position[VT]: @c{:<8.8}@n\r\n4) Min Level   [CH]: @c{:<3d}@n             5) Show if Invis   : @c{}@n\r\n{}", social.command, social.sort_as, social.min_char_position.label, social.min_victim_position.label, social.min_level_char, "HIDDEN" if social.hide else "NOT HIDDEN", messages)  # fmt: skip
 
 
-def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_trigedit(ch: Character, argument: str) -> None:
+    g = ch.world
     argument = skip_spaces(argument)
     if not argument or not argument[0].isdigit():
         ch.send("Specify a trigger VNUM to edit.\r\n")
@@ -655,14 +670,15 @@ def do_oasis_trigedit(g: GameWorld, ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = TriggerEditor()
     open_session(g, d, editor, "do_oasis_trigedit")
-    editor.zone = zone_to_edit(g, ch, number.value, False)
+    editor.zone = zone_to_edit(ch, number.value, False)
     if editor.zone is None:
         d.olc = None
         return
     start_trigger_editor(g, d, editor, number)
 
 
-def do_oasis_cedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_oasis_cedit(ch: Character, argument: str) -> None:
+    g = ch.world
     buf1, _ = take_arg(argument)
 
     if ch.admlevel < AdminLevel.GREATER_GOD:
@@ -687,7 +703,8 @@ def _assedit_usage(g: GameWorld, d: descriptor_data) -> None:
     nn(d.character).send("     : assedit delete <vnum>\r\n")
 
 
-def do_assedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_assedit(ch: Character, argument: str) -> None:
+    g = ch.world
     if ch.is_npc():
         return
     for dd in g.each_connection():
@@ -721,8 +738,9 @@ def do_assedit(g: GameWorld, ch: Character, argument: str) -> None:
     start_assembly_editor(g, d, obj_vnum(parse_int(buf)))
 
 
-def do_tedit(g: GameWorld, ch: Character, argument: str) -> None:
+def do_tedit(ch: Character, argument: str) -> None:
     # (cmd, level): edit the lvls to your own needs
+    g = ch.world
     fields = (
         ("credits", AdminLevel.IMPLEMENTOR),
         ("donottouch", 6),
@@ -764,10 +782,11 @@ def do_tedit(g: GameWorld, ch: Character, argument: str) -> None:
 
     # set up editor stats
     clear_screen(g, nn(ch.desc))
-    start_text_file_editor(g, ch, found[0])
+    start_text_file_editor(ch, found[0])
 
 
-def do_helpcheck(g: GameWorld, ch: Character, argument: str) -> None:
+def do_helpcheck(ch: Character, argument: str) -> None:
+    g = ch.world
     buf = ""
     count = 0
     ch.send("Commands without help entries:\r\n")
@@ -781,7 +800,8 @@ def do_helpcheck(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send(buf)
 
 
-def do_hindex(g: GameWorld, ch: Character, argument: str) -> None:
+def do_hindex(ch: Character, argument: str) -> None:
+    g = ch.world
     text = skip_spaces(argument)
     if not text:
         ch.send("Usage: hindex <string>\r\n")

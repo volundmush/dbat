@@ -2146,7 +2146,7 @@ class CmdTransform(Command):
         if ch.race.noisy_transformations:
             zone = find_zone_by_thing(g, ch.in_room)
             if zone is not None:
-                send_to_zone(g, "An explosion of power ripples through the surrounding area!\r\n", zone)
+                send_to_zone("An explosion of power ripples through the surrounding area!\r\n", zone)
         send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)
         send_to_scouter(
             str_format("@D[@GBlip@D]@r Transformed Powerlevel@D: [@Y{}@D]", add_commas(ch.current_power_level())),

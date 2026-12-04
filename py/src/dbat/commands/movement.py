@@ -714,7 +714,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     # No low level immortal scouting
     if (
         AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GOD
-        and not can_edit_zone(g, ch, zone)
+        and not can_edit_zone(ch, zone)
         and has_flag(zone, ZoneFlag.QUEST)
     ):
         ch.send("This is a Quest zone.\r\n")
@@ -882,7 +882,7 @@ def perform_move(ch: Character, dir_: Direction, need_specials_check: bool) -> b
 
     ex = ch.exit(dir_)
     if (
-        (ex is None and not buildwalk(g, ch, dir_))
+        (ex is None and not buildwalk(ch, dir_))
         or (ex := ch.exit(dir_)) is None
         or ex.to_room is None
         or (has_flag(ex, ExitFlag.SECRET) and has_flag(ex, ExitFlag.CLOSED))
