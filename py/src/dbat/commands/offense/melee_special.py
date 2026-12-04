@@ -1,23 +1,28 @@
-"""The special strikes, as libs/dbat/src/commands/offense/melee_special.cpp."""
+"""The special strikes: heeldrop, slam, tailwhip, headbutt and bash; and rogafufuken and bite."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
 from __future__ import annotations
 
+from typing import ClassVar, Final
+
 from dbat.combat.accuracy import accuracy, cool_down, critical, roll_place, speed_edge
+from dbat.combat.arith import add_share
 from dbat.combat.damage import attack_damage
 from dbat.combat.defence import Defences, defences, defender_intercepts, evasion, parry_roll
+from dbat.combat.engine.strike import Needs, Strike
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.ki_attack import KiAttack, ki_attack, ki_shot
-from dbat.commands.offense.strike import Strike, strike_attack, strike_needs, strike_shot
+from dbat.commands.offense.texts import strikes as texts
 from dbat.consts import (
     AffFlag,
     BonusTrait,
     FindFlag,
     MobFlag,
     Mutation,
+    PlayerFlag,
     Position,
     RoomFlag,
     Sector,
@@ -37,7 +42,7 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, id_list, room_vnum
+from dbat.structs import GameWorld, id_list
 from dbat.systems.combat import (
     dam_eq_loc,
     handle_knockdown,
@@ -53,154 +58,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
-__all__ = ["CmdBite", "CmdHeeldrop", "CmdRogafufuken", "CmdSlam", "CmdTailwhip"]
-
-
-def heeldrop_cooldown(s: strike_shot) -> int:
-    return 7 if s.ch.sensei is Sensei.PICCOLO and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 9
-
-
-def heeldrop_defense(s: strike_shot) -> tuple[int, int, int]:
-    # (level, lo, hi): the least and most a mob rolls, by the attacker's level. quirk: there was a second, unreachable, entry for 40
-    mobs = (
-        (10, 20, 40),
-        (20, 20, 60),
-        (30, 20, 70),
-        (40, 30, 70),
-        (60, 40, 80),
-        (70, 50, 80),
-        (80, 50, 90),
-        (90, 60, 90),
-        (100, 70, 100),
-    )
-    pry = blk = dge = 0
-    if not nn(s.vict).is_npc():
-        pry = parry_roll(nn(s.vict))
-        blk = nn(s.vict).skill(Skill.BLOCK)
-        dge = nn(s.vict).skill(Skill.DODGE)
-        return pry, blk, dge
-    for level, lo, hi in mobs:
-        if s.ch.total_level() > level:
-            continue
-        if nn(s.vict).is_humanoid():
-            pry = rand_number(s.g, lo, hi)
-            blk = rand_number(s.g, lo, hi)
-        dge = rand_number(s.g, lo, hi)
-        return pry, blk, dge
-    return pry, blk, dge
-
-
-def heeldrop_crashdown(s: strike_shot, where: int) -> None:
-    if where == 1 or where == 2:
-        tech_handle_crashdown(s.g, s.ch, nn(s.vict))
-
-
-def slam_cooldown(s: strike_shot) -> int:
-    return 7 if s.ch.sensei is Sensei.BARDOCK and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 9
-
-
-# What the room shows of an impact: (to_char, to_room if not to_char); an empty one is nothing
-def show(s: strike_shot, sc: tuple[str, str]) -> None:
-    act(s.g, sc[0], True, s.ch, None, nn(s.vict), act_target(act_to.actor))
-    act(s.g, sc[1] or sc[0], True, s.ch, None, nn(s.vict), act_target(act_to.room))
-
-
-def slam_crater(s: strike_shot, where: int) -> None:
-    outdoors = (
-        ("Debris is thrown into the air and showers down thunderously!", ""),
-        ("Lava leaks up through cracks in the crater!", ""),
-        ("A cloud of dust envelopes the entire area!", ""),
-        ("The surrounding area roars and shudders from the impact!", ""),
-        ("The ground shatters apart from the stress of the impact!", ""),
-        ("", ""), ("", ""), ("", ""),
-    )  # fmt: skip
-    underwater = (
-        ("The water churns violently!", ""),
-        ("Large bubbles rise from the movement!", ""),
-        ("The water collapses in on the hole created!", "The water collapses in on the hole create!"),
-    )
-    water = (
-        ("A huge column of water erupts from the impact!", ""),
-        ("The impact briefly causes a swirling vortex of water!", ""),
-        ("A huge depression forms in the water and erupts into a wave from the impact!", ""),
-    )
-    inside = (
-        ("Debris is thrown into the air and showers down thunderously!", ""),
-        ("The structure of the surrounding room cracks and quakes from the impact!", ""),
-        ("Parts of the ceiling collapse, crushing into the floor!", ""),
-        ("The surrounding area roars and shudders from the impact!", ""),
-        ("The ground shatters apart from the stress of the impact!", ""),
-        ("The walls of the surrounding room crack in the same instant!", ""),
-        ("", ""), ("", ""),
-    )  # fmt: skip
-    g = s.g
-    vict = nn(s.vict)
-
-    def here() -> room_vnum | None:
-        return vict.in_room
-
-    def sect() -> Sector:
-        return room_sect(g, here())
-
-    if where != 2:
-        return
-    if not has_flag(vict, AffFlag.KNOCKED) and (
-        rand_number(g, 1, 4) >= 3
-        and (vict.current_power_level() > s.ch.current_power_level() // 5)
-        and not has_flag(vict, AffFlag.SANCTUARY)
-    ):
-        act_triple(
-            g,
-            act_msgs("@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True),
-            s.ch,
-            None,
-            vict,
-        )
-        vict.knock_out()
-    elif (vict.position == Position.STANDING or vict.position == Position.FIGHTING) and not has_flag(
-        vict, AffFlag.KNOCKED
-    ):
-        vict.position = Position.SITTING
-    if room_get_dmg(g, here()) > 95 or has_flag(room_of(g, here()), RoomFlag.SPACE):
-        return
-    act_triple(
-        g,
-        act_msgs(
-            "@W$N@W slams into the ground forming a large crater with $S body!@n",
-            "@WYou slam into the ground forming a large crater with your body!@n",
-            "@W$N@W slams into the ground forming a large crater with $S body!@n",
-            True,
-        ),
-        s.ch,
-        None,
-        vict,
-    )
-    if sect() != Sector.INSIDE and sect() != Sector.UNDERWATER and sect() != Sector.SHALLOWS and sect() != Sector.WATER:
-        impact_sound(g, s.ch, "@wA loud roar is heard nearby!@n\r\n")
-        roll = rand_number(g, 1, 8)
-        if roll != 2:
-            show(s, outdoors[roll - 1])
-        elif rand_number(g, 1, 4) == 4 and room_get_geffect(g, here()) == 0:
-            room_set_geffect(g, here(), 1)
-            show(s, outdoors[1])
-    if sect() == Sector.UNDERWATER:
-        show(s, underwater[rand_number(g, 1, 3) - 1])
-    if sect() == Sector.SHALLOWS or sect() == Sector.WATER:
-        show(s, water[rand_number(g, 1, 3) - 1])
-    if sect() == Sector.INSIDE:
-        impact_sound(g, s.ch, "@wA loud roar is heard nearby!@n\r\n")
-        show(s, inside[rand_number(g, 1, 8) - 1])
-    room_set_dmg(g, here(), room_get_dmg(g, here()) + 5)
-
-
-def tailwhip_knockdown(s: strike_shot, where: int) -> None:
-    if (
-        where <= 3
-        and not has_flag(nn(s.vict), AffFlag.FLYING)
-        and nn(s.vict).position == Position.STANDING
-        and rand_number(s.g, 1, 8) >= (6 if where == 2 else 7)
-    ):
-        handle_knockdown(s.g, nn(s.vict))
+__all__ = ["CmdBash", "CmdBite", "CmdHeadbutt", "CmdHeeldrop", "CmdRogafufuken", "CmdSlam", "CmdTailwhip"]
 
 
 def rogafufuken_counterblow(s: ki_shot) -> None:
@@ -215,246 +73,6 @@ def rogafufuken_counterblow(s: ki_shot) -> None:
 def rogafufuken_fireshield(s: ki_shot) -> None:
     tech_handle_fireshield(s.g, s.ch, nn(s.vict), "hands and feet")
 
-
-HEELDROP = strike_attack(
-    skill=Skill.HEELDROP,
-    name="Heeldrop",
-    kind=AttackKind.HEELDROP,
-    stamina_share=90,
-    improve_mode=1,
-    needs=strike_needs.nothing,
-    not_while_singing=True,
-    skill_before_grav=True,
-    parry_crit=HitSpot.HEAD,
-    limb_hurt=180,
-    hurts_legs=True,
-    fireshield="leg",
-    parry=act_msgs(
-        "@C$N@W parries your heeldrop with a punch of $S own!@n",
-        "@WYou parry @C$n's@W heeldrop with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W heeldrop with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your heeldrop!@n",
-        "@WYou move quickly and block @C$n's@W heeldrop!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W heeldrop!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your heeldrop!@n",
-        "@WYou dodge @C$n's@W heeldrop!@n",
-        "@C$N@W manages to dodge @c$n's@W heeldrop!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your heeldrop misses!@n",
-        "@C$n@W moves to heeldrop you, but misses!@n",
-        "@c$n@W moves to heeldrop @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your heeldrop misses!@n",
-        "@C$n@W moves to heeldrop you, but misses!@n",
-        "@c$n@W moves to heeldrop @C$N@W, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou disappear, appearing above @C$N@W you spin and heeldrop $M in the face!@n",
-            "@C$n@W disappears, only to appear above you, spinning quickly and heeldropping you in the face!@n",
-            "@c$n@W disappears, only to appear above @C$N@W, spinning quickly and heeldropping $M in the face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou disappear, reappearing in front of @C$N@W, you flip upside down and slam your heel into the top of $S head!@n",
-            "@C$n@W disappears, reappearing in front of you, $e flips upside down and slams $s heel into the top of your head!@n",
-            "@c$n@W disappears, reappearing in front of @C$N@W, $e flips upside down and slams $s heel into the top of @C$N@W's head!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou fly at @C$N@W, heeldropping $S gut as you fly!@n",
-            "@C$n@W flies at you, heeldropping your gut as $e flies!@n",
-            "@c$n@W flies at @C$N@W, heeldropping $S gut as $e flies!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou heeldrop @C$N@W, hitting $M in the arm!@n",
-            "@C$n@W heeldrops you, hitting you in the arm!@n",
-            "@c$n@W heeldrops @C$N@W, hitting $M in the arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou heeldrop @C$N's@W leg!@n", "@C$n@W heeldrops your leg!@n", "@c$n@W heeldrops @C$N's@W leg!@n", True
-        ),
-    ),
-    obj_to_char="@WYou heeldrop $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W heeldrops $p@W extremely hard!@n",
-    obj_hide=True,
-    cooldown_for=heeldrop_cooldown,
-    defend=heeldrop_defense,
-    on_spot=heeldrop_crashdown,
-)
-
-SLAM = strike_attack(
-    skill=Skill.SLAM,
-    name="slam",
-    kind=AttackKind.SLAM,
-    stamina_share=100,
-    improve_mode=1,
-    limb_hurt=195,
-    hurts_legs=True,
-    fireshield="hands",
-    parry=act_msgs(
-        "@C$N@W parries your slam with a punch of $S own!@n",
-        "@WYou parry @C$n's@W slam with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W slam with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your slam!@n",
-        "@WYou move quickly and block @C$n's@W slam!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W slam!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your slam!@n",
-        "@WYou dodge @C$n's@W slam!@n",
-        "@C$N@W manages to dodge @c$n's@W slam!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your slam misses!@n",
-        "@C$n@W moves to slam you with both $s fists, but misses!@n",
-        "@c$n@W moves to slam @C$N@W with both $s fists, but somehow misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your slam misses!@n",
-        "@C$n@W moves to slam you with both $s fists, but misses!@n",
-        "@c$n@W moves to slam @C$N@W with both $s fists, but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou disappear, appearing above @C$N@W and slam a double fisted blow into $M!@n",
-            "@C$n@W disappears, only to appear above you, slamming a double fisted blow into you!@n",
-            "@c$n@W disappears, only to appear above @C$N@W, slamming a double fisted blow into $M!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou disappear, reappearing in front of @C$N@W, you grab $M! Spinning you send $M flying into the ground!@n",
-            "@C$n@W disappears, reappearing in front of you, and $e grabs you! Spinning quickly $e sends you flying into the ground!@n",
-            "@c$n@W disappears, reappearing in front of @C$N@W, and grabs $M! Spinning quickly $e sends $M flying into the ground!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou fly at @C$N@W, slamming both your fists into $S gut as you fly!@n",
-            "@C$n@W flies at you, slamming both $s fists into your gut as $e flies!@n",
-            "@c$n@W flies at @C$N@W, slamming both $s fists into $S gut as $e flies!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam both your fists into @C$N@W, hitting $M in the arm!@n",
-            "@C$n@W slams both $s fists into you, hitting you in the arm!@n",
-            "@c$n@W slams both $s fists into @C$N@W, hitting $M in the arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam both your fists into @C$N's@W leg!@n",
-            "@C$n@W slams both $s fists into your leg!@n",
-            "@c$n@W slams both $s fists into @C$N's@W leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou slam $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W slams $p@W extremely hard!@n",
-    obj_hide=True,
-    cooldown_for=slam_cooldown,
-    before_damage=slam_crater,
-)
-
-TAILWHIP = strike_attack(
-    skill=Skill.TAILWHIP,
-    name="tailwhip",
-    kind=AttackKind.TAILWHIP,
-    cooldown=7,
-    stamina_share=120,
-    improve_mode=1,
-    needs=strike_needs.tail,
-    not_while_singing=True,
-    keeps_combo=True,
-    block_kind=AttackKind.KNEE,
-    limb_hurt=195,
-    hurts_legs=True,
-    fireshield="tail",
-    parry=act_msgs(
-        "@C$N@W parries your tailwhip with a punch of $S own!@n",
-        "@WYou parry @C$n's@W tailwhip with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W tailwhip with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your tailwhip!@n",
-        "@WYou move quickly and block @C$n's@W tailwhip!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W tailwhip!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your tailwhip!@n",
-        "@WYou dodge @C$n's@W tailwhip!@n",
-        "@C$N@W manages to dodge @c$n's@W tailwhip!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your tailwhip misses!@n",
-        "@C$n@W throws a tailwhip at you but somehow misses!@n",
-        "@c$n@W throws a tailwhip at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your tailwhip misses!@n",
-        "@C$n@W throws a tailwhip at you but somehow misses!@n",
-        "@c$n@W throws a tailwhip at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou spin to swing your tail and slam it into @c$N@W's body!@n",
-            "@C$n@W spins to swing $s tail and slams it into YOUR body!@n",
-            "@C$n@W spins to swing $s tail and slams it into @c$N@W's body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou flip forward and slam your tail into the top of @c$N@W's head brutally!@n",
-            "@C$n@W flips forward and slams $s tail into the top of YOUR head brutally!@n",
-            "@C$n@W flips forward and slams $s tail into the top of @c$N@W's head brutally!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou swing your tail and manage to slam it into @c$N@W's gut!@n",
-            "@C$n@W swings $s tail and manages to slam it into YOUR gut!@n",
-            "@C$n@W swings $s tail and manages to slam it into @c$N@W's gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou swing your tail and manage to slam it into @c$N@W's arm!@n",
-            "@C$n@W swings $s tail and manages to slam it into YOUR arm!@n",
-            "@C$n@W swings $s tail and manages to slam it into @c$N@W's arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou swing your tail and manage to slam it into @c$N@W's leg!@n",
-            "@C$n@W swings $s tail and manages to slam it into YOUR leg!@n",
-            "@C$n@W swings $s tail and manages to slam it into @c$N@W's leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou tailwhip $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W tailwhips $p@W extremely hard!@n",
-    obj_hide=True,
-    on_spot=tailwhip_knockdown,
-)
 
 ROGAFUFUKEN = ki_attack(
     skill=Skill.ROGAFUFUKEN,
@@ -707,12 +325,6 @@ class CmdRogafufuken(KiAttack):
     attack = ROGAFUFUKEN
 
 
-class CmdHeeldrop(Strike):
-    names = (Name("heeldrop", "heeldr"),)
-    min_position = Position.FIGHTING
-    attack = HEELDROP
-
-
 class CmdBite(Command):
     names = (Name("bite", "bit"),)
     min_position = Position.FIGHTING
@@ -758,14 +370,243 @@ class CmdBite(Command):
         ch.pay_points(0, stcost)
 
 
+class CmdHeeldrop(Strike):
+    names = (Name("heeldrop", "heeldr"),)
+    min_position = Position.FIGHTING
+    skill = Skill.HEELDROP
+    kind = AttackKind.HEELDROP
+    title = "Heeldrop"
+    text = texts.HEELDROP
+    stamina_share = 90
+    improve_mode = 1
+    needs = Needs.NOTHING
+    not_while_singing = True
+    counter_spot = HitSpot.HEAD
+    limb_chance = 180
+    hurts_legs = True
+    burns = "leg"
+
+    # What a mob's defences roll, by the attacker's level: (up to this, from, to)
+    MOBS_AVOID: ClassVar = (
+        (10, 20, 40), (20, 20, 60), (30, 20, 70), (40, 30, 70), (60, 40, 80), (70, 50, 80), (80, 50, 90), (90, 60, 90),
+        (100, 70, 100),
+    )  # fmt: skip
+
+    def able(self) -> bool:
+        """quirk: the skill is checked before gravity"""
+        return not self.ch.is_playing_song() and self.ch.check_skill(self.skill) and self.ch.can_bear_gravity()
+
+    def cooldown_time(self) -> int:
+        return 7 if self.ch.sensei is Sensei.PICCOLO and self.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 9
+
+    def defences(self) -> Defences:
+        vict = self.vict
+        if not vict.is_npc():
+            return Defences(parry_roll(vict), vict.skill(Skill.BLOCK), vict.skill(Skill.DODGE))
+        level = self.ch.total_level()
+        low, high = next(((low, high) for most, low, high in self.MOBS_AVOID if level <= most), (0, 0))
+        if not high:
+            return Defences(0, 0, 0)
+        parry = block = 0
+        if vict.is_humanoid():
+            parry = rand_number(self.g, low, high)
+            block = rand_number(self.g, low, high)
+        return Defences(parry, block, rand_number(self.g, low, high))
+
+    def on_landing(self) -> None:
+        if self.place in (1, 2):  # (the face and the head, as it's told)
+            tech_handle_crashdown(self.g, self.ch, self.vict)
+
+
+# What the room shows of an impact: to the attacker, and to the room if that differs; an empty one is nothing
+_NOTHING: Final = ("", "")
+_OUTDOORS: Final = (
+    ("Debris is thrown into the air and showers down thunderously!", ""),
+    ("Lava leaks up through cracks in the crater!", ""),
+    ("A cloud of dust envelopes the entire area!", ""),
+    ("The surrounding area roars and shudders from the impact!", ""),
+    ("The ground shatters apart from the stress of the impact!", ""),
+    _NOTHING, _NOTHING, _NOTHING,
+)  # fmt: skip
+_UNDERWATER: Final = (
+    ("The water churns violently!", ""),
+    ("Large bubbles rise from the movement!", ""),
+    ("The water collapses in on the hole created!", "The water collapses in on the hole create!"),
+)
+_ON_WATER: Final = (
+    ("A huge column of water erupts from the impact!", ""),
+    ("The impact briefly causes a swirling vortex of water!", ""),
+    ("A huge depression forms in the water and erupts into a wave from the impact!", ""),
+)
+_INSIDE: Final = (
+    ("Debris is thrown into the air and showers down thunderously!", ""),
+    ("The structure of the surrounding room cracks and quakes from the impact!", ""),
+    ("Parts of the ceiling collapse, crushing into the floor!", ""),
+    ("The surrounding area roars and shudders from the impact!", ""),
+    ("The ground shatters apart from the stress of the impact!", ""),
+    ("The walls of the surrounding room crack in the same instant!", ""),
+    _NOTHING, _NOTHING,
+)  # fmt: skip
+
+
 class CmdSlam(Strike):
     names = (Name("slam", "sla"),)
     priority = 10
     min_position = Position.FIGHTING
-    attack = SLAM
+    skill = Skill.SLAM
+    kind = AttackKind.SLAM
+    title = "slam"
+    text = texts.SLAM
+    stamina_share = 100
+    improve_mode = 1
+    limb_chance = 195
+    hurts_legs = True
+    burns = "hands"
+
+    def cooldown_time(self) -> int:
+        return 7 if self.ch.sensei is Sensei.BARDOCK and self.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 9
+
+    def before_damage(self) -> None:
+        """A slam on the head floors them, and leaves a crater."""
+        vict = self.vict
+        if self.spot is not HitSpot.HEAD:
+            return
+        if (
+            not self.knock_out(die=4, least=3)
+            and vict.position in (Position.STANDING, Position.FIGHTING)
+            and not has_flag(vict, AffFlag.KNOCKED)
+        ):
+            vict.position = Position.SITTING
+        g, here = self.g, vict.in_room
+        if room_get_dmg(g, here) > 95 or has_flag(room_of(g, here), RoomFlag.SPACE):
+            return
+        self.tell(texts.SLAM_CRATER)
+        match room_sect(g, here):
+            case Sector.INSIDE:
+                impact_sound(g, self.ch, "@wA loud roar is heard nearby!@n\r\n")
+                self.show(_INSIDE[rand_number(g, 1, 8) - 1])
+            case Sector.UNDERWATER:
+                self.show(_UNDERWATER[rand_number(g, 1, 3) - 1])
+            case Sector.SHALLOWS | Sector.WATER:
+                self.show(_ON_WATER[rand_number(g, 1, 3) - 1])
+            case _:
+                impact_sound(g, self.ch, "@wA loud roar is heard nearby!@n\r\n")
+                roll = rand_number(g, 1, 8)
+                if roll != 2:
+                    self.show(_OUTDOORS[roll - 1])
+                elif rand_number(g, 1, 4) == 4 and room_get_geffect(g, here) == 0:
+                    room_set_geffect(g, here, 1)
+                    self.show(_OUTDOORS[1])
+        room_set_dmg(g, here, room_get_dmg(g, here) + 5)
+
+    def show(self, scenery: tuple[str, str]) -> None:
+        to_char, to_room = scenery
+        act(self.g, to_char, True, self.ch, None, self.vict, act_target(act_to.actor))
+        act(self.g, to_room or to_char, True, self.ch, None, self.vict, act_target(act_to.room))
 
 
 class CmdTailwhip(Strike):
     names = (Name("tailwhip", "tailw"),)
     min_position = Position.FIGHTING
-    attack = TAILWHIP
+    skill = Skill.TAILWHIP
+    kind = AttackKind.TAILWHIP
+    title = "tailwhip"
+    text = texts.TAILWHIP
+    cooldown = 7
+    stamina_share = 120
+    improve_mode = 1
+    not_while_singing = True
+    block_kind = AttackKind.KNEE
+    limb_chance = 195
+    hurts_legs = True
+    burns = "tail"
+
+    def body_ready(self) -> bool:
+        if not has_flag(self.ch, PlayerFlag.TAIL) and not self.ch.is_npc():
+            self.send("You have no tail!\r\n")
+            return False
+        return True
+
+    def vanished(self) -> None:
+        """quirk: their combo doesn't end"""
+        self.pay(self.stcost // 2)
+        self.tire_victim(200)
+
+    def on_landing(self) -> None:
+        if (
+            self.spot in (HitSpot.BODY, HitSpot.HEAD)
+            and not has_flag(self.vict, AffFlag.FLYING)
+            and self.vict.position == Position.STANDING
+            and rand_number(self.g, 1, 8) >= (6 if self.spot is HitSpot.HEAD else 7)
+        ):
+            handle_knockdown(self.g, self.vict)
+
+
+class CmdHeadbutt(Strike):
+    names = (Name("headbutt", "headbut"),)
+    priority = 10
+    min_position = Position.FIGHTING
+    skill = Skill.HEADBUTT
+    kind = AttackKind.HEADBUTT
+    title = "headbutt"
+    text = texts.HEADBUTT
+    stamina_share = 100
+    needs = Needs.NOTHING
+    not_while_singing = True
+    block_kind = AttackKind.KNEE
+    avoid_die = 130
+    burns = "head"
+    spent_hurts_first = True
+    spent_free = True
+
+    def cooldown_time(self) -> int:
+        return 5 if self.ch.sensei is Sensei.KURZAK and self.ch.skill(Skill.HEADBUTT) >= 100 else 6
+
+    def bonus_damage(self) -> None:
+        """What Kurzak teaches."""
+        if self.ch.sensei is Sensei.KURZAK:
+            if self.ch.skill(Skill.HEADBUTT) >= 60:
+                self.dmg = add_share(self.dmg, 0.1)
+            elif self.ch.skill(Skill.HEADBUTT) >= 40:
+                self.dmg = add_share(self.dmg, 0.05)
+
+    def on_landing(self) -> None:
+        if self.spot is HitSpot.HEAD:
+            self.knock_out(die=7, least=4)
+
+    def critical(self) -> float:
+        times = super().critical()
+        ch = self.ch
+        if (
+            self.spot is HitSpot.HEAD
+            and ch.sensei is Sensei.KURZAK
+            and not ch.is_npc()
+            and ch.skill_base(Skill.FIGHTING_ARTS) >= 75
+        ):
+            times += 1
+        return times
+
+
+class CmdBash(Strike):
+    names = (Name("bash", "bas"),)
+    min_position = Position.FIGHTING
+    skill = Skill.BASH
+    kind = AttackKind.BASH
+    title = "bash"
+    text = texts.BASH
+    cooldown = 6
+    stamina_share = 70
+    needs = Needs.NOTHING
+    not_while_singing = True
+    block_kind = AttackKind.KNEE
+    avoid_die = 130
+    burns = "body"
+    spent_hurts_first = True
+    spent_free = True
+
+    def after_hit(self) -> None:
+        """Either may be brought down by it."""
+        if rand_number(self.g, 1, 5) >= 4:
+            tech_handle_crashdown(self.g, self.vict, self.ch)
+        if rand_number(self.g, 1, 5) >= 5:
+            tech_handle_crashdown(self.g, self.ch, self.vict)

@@ -29,7 +29,6 @@ from dbat.commands.offense.area import (
     perform_area_attack,
 )
 from dbat.commands.offense.ki_attack import charge_share, ki_attack, ki_refund, ki_shot, perform_ki_attack
-from dbat.commands.offense.strike import LEG_THEN_ARM, perform_strike, strike_attack, strike_needs, strike_shot
 from dbat.consts import (
     PULSE_3SEC,
     VAL_ALL_HEALTH,
@@ -71,7 +70,6 @@ from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 from dbat.systems.techniques import (
     tech_handle_burn,
     tech_handle_charge,
-    tech_handle_crashdown,
     tech_handle_zanzoken,
 )
 from dbat.util.args import take_arg, take_word
@@ -80,10 +78,8 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, str_eq_nocase
 
 __all__ = [
-    "CmdBash",
     "CmdCombine",
     "CmdEnergize",
-    "CmdHeadbutt",
     "CmdHspiral",
     "CmdKoteiru",
     "CmdLight",
@@ -101,52 +97,6 @@ __all__ = [
     "do_ram",
     "do_strike",
 ]
-
-
-def headbutt_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.KURZAK and s.ch.skill(Skill.HEADBUTT) >= 100 else 6
-
-
-def kurzak_headbutt(s: strike_shot) -> None:
-    if s.ch.sensei is not Sensei.KURZAK:
-        return
-    if s.ch.skill(Skill.HEADBUTT) >= 60:
-        s.dmg = int(s.dmg + s.dmg * 0.1)
-    elif s.ch.skill(Skill.HEADBUTT) >= 40:
-        s.dmg = int(s.dmg + s.dmg * 0.05)
-
-
-def headbutt_knockout(s: strike_shot, where: int) -> None:
-    vict = nn(s.vict)
-    if where != 2:
-        return
-    if not has_flag(vict, AffFlag.KNOCKED) and (
-        rand_number(s.g, 1, 7) >= 4
-        and (vict.current_power_level() > s.ch.current_power_level() // 5)
-        and not has_flag(vict, AffFlag.SANCTUARY)
-    ):
-        act_triple(
-            s.g,
-            act_msgs("@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True),
-            s.ch,
-            None,
-            vict,
-        )
-        vict.knock_out()
-
-
-def headbutt_crit(s: strike_shot) -> float:
-    mult = critical(s.ch, HitSpot.HEAD)
-    if s.ch.sensei is Sensei.KURZAK and not s.ch.is_npc() and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75:
-        mult += 1
-    return mult
-
-
-def bash_crashdown(s: strike_shot) -> None:
-    if nn(s.vict) and rand_number(s.g, 1, 5) >= 4:
-        tech_handle_crashdown(s.g, nn(s.vict), s.ch)
-    if rand_number(s.g, 1, 5) >= 5:
-        tech_handle_crashdown(s.g, s.ch, nn(s.vict))
 
 
 def sunder_to_hit(s: ki_shot) -> int:
@@ -325,160 +275,6 @@ def star_breaker_blessing(s: ki_shot) -> None:
         ch.send("The returning Eldritch energy blesses you with some experience. @D[@G{}@D]@n\r\n", add_commas(s.extra))
         ch.exp = ch.exp + (s.extra * 2)
 
-
-HEADBUTT = strike_attack(
-    skill=Skill.HEADBUTT,
-    name="headbutt",
-    kind=AttackKind.HEADBUTT,
-    stamina_share=100,
-    needs=strike_needs.nothing,
-    not_while_singing=True,
-    block_kind=AttackKind.KNEE,
-    avoid_die=130,
-    fireshield="head",
-    spent_hurts_first=True,
-    spent_free=True,
-    parry=act_msgs(
-        "@C$N@W parries your headbutt with an attack of $S own!@n",
-        "@WYou parry @C$n's@W headbutt with an attack of your own!@n",
-        "@C$N@W parries @c$n's@W headbutt with an attack of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W blocks your headbutt!@n", "@WYou block @C$n's@W headbutt!@n", "@C$N@W blocks @c$n's@W headbutt!@n", True
-    ),
-    dodge=act_msgs(
-        "@C$N@W dodges your headbutt!@n", "@WYou dodge @C$n's@W headbutt!@n", "@C$N@W dodges @c$n's@W headbutt!@n", True
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it, your headbutt misses!@n",
-        "@C$n@W throws a headbutt at you, but thankfully misses!@n",
-        "@c$n@W throws a headbutt at @C$N@W, but misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it, your headbutt misses!@n",
-        "@C$n@W throws a headbutt at you, but thankfully misses!@n",
-        "@c$n@W throws a headbutt at @C$N@W, but misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou grab @c$N@W by the shoulders and slam your head into $S chest!@n",
-            "@C$n@W grabs YOU by the shoulders and slams $s head into YOUR chest!@n",
-            "@C$n@W grabs @c$N@W by the shoulders and slams $s head into @c$N's@W chest!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grab @c$N@W by the shoulders and slam your head into $S face!@n",
-            "@C$n@W grabs YOU by the shoulders and slams $s head into YOUR face!@n",
-            "@C$n@W grabs @c$N@W by the shoulders and slams $s head into @c$N's@W face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grab @c$N@W by the shoulders and slam your head into $S chest!@n",
-            "@C$n@W grabs YOU by the shoulders and slams $s head into YOUR chest!@n",
-            "@C$n@W grabs @c$N@W by the shoulders and slams $s head into @c$N's@W chest!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grab @c$N@W and barely manage to slam your head into $S leg!@n",
-            "@C$n@W grabs YOU and barely manages to slam $s head into YOUR leg!@n",
-            "@C$n@W grabs @c$N@W and barely manages to slam $s head into @c$N's@W leg!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou grab @c$N@W and barely manage to slam your head into $S arm!@n",
-            "@C$n@W grabs YOU and barely manages to slam $s head into YOUR arm!@n",
-            "@C$n@W grabs @c$N@W and barely manages to slam $s head into @c$N's@W arm!@n",
-            True,
-        ),
-    ),
-    spots=LEG_THEN_ARM,
-    obj_to_char="@WYou headbutt $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W headbutt $p@W extremely hard!@n",
-    obj_hide=True,
-    cooldown_for=headbutt_cooldown,
-    bonus_damage=kurzak_headbutt,
-    on_spot=headbutt_knockout,
-    head_crit=headbutt_crit,
-)
-
-BASH = strike_attack(
-    skill=Skill.BASH,
-    name="bash",
-    kind=AttackKind.BASH,
-    cooldown=6,
-    stamina_share=70,
-    needs=strike_needs.nothing,
-    not_while_singing=True,
-    block_kind=AttackKind.KNEE,
-    avoid_die=130,
-    fireshield="body",
-    spent_hurts_first=True,
-    spent_free=True,
-    parry=act_msgs(
-        "@C$N@W parries your bash with an attack of $S own!@n",
-        "@WYou parry @C$n's@W bash with an attack of your own!@n",
-        "@C$N@W parries @c$n's@W bash with an attack of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W blocks your bash!@n", "@WYou block @C$n's@W bash!@n", "@C$N@W blocks @c$n's@W bash!@n", True
-    ),
-    dodge=act_msgs(
-        "@C$N@W dodges your bash!@n", "@WYou dodge @C$n's@W bash!@n", "@C$N@W dodges @c$n's@W bash!@n", True
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it, your bash misses!@n",
-        "@C$n@W throws a bash at you, but thankfully misses!@n",
-        "@c$n@W throws a bash at @C$N@W, but misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it, your bash misses!@n",
-        "@C$n@W throws a bash at you, but thankfully misses!@n",
-        "@c$n@W throws a bash at @C$N@W, but misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S body with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR body with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S body with a crashing impact!@n",
-            True,
-        ),
-        act_msgs(
-            "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S head with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR head with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S head with a crashing impact!@n",
-            True,
-        ),
-        act_msgs(
-            "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S gut with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR gut with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S gut with a crashing impact!@n",
-            True,
-        ),
-        act_msgs(
-            "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S leg with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR leg with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S leg with a crashing impact!@n",
-            True,
-        ),
-        act_msgs(
-            "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S arm with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR arm with a crashing impact!@n",
-            "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S arm with a crashing impact!@n",
-            True,
-        ),
-    ),
-    spots=LEG_THEN_ARM,
-    obj_to_char="@WYou bash $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W bash $p@W extremely hard!@n",
-    obj_hide=True,
-    after_hit=bash_crashdown,
-)
 
 SUNDER = ki_attack(
     skill=Skill.SUNDERING_FORCE,
@@ -1719,25 +1515,6 @@ class CmdNova(Command):
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         perform_area_attack(g, ch, argument, STAR_NOVA)
-
-
-class CmdHeadbutt(Command):
-    names = (Name("headbutt", "headbut"),)
-    priority = 10
-    min_position = Position.FIGHTING
-
-    def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
-        perform_strike(g, ch, argument, HEADBUTT)
-
-
-class CmdBash(Command):
-    names = (Name("bash", "bas"),)
-    min_position = Position.FIGHTING
-
-    def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
-        perform_strike(g, ch, argument, BASH)
 
 
 class CmdSeishou(Command):

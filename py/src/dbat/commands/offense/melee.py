@@ -1,551 +1,119 @@
-"""The basic strikes, as libs/dbat/src/commands/offense/melee.cpp: uppercut, roundhouse, elbow, kick, knee, punch."""
+"""The basic strikes: uppercut, roundhouse, elbow, kick, knee, punch."""
 
 from __future__ import annotations
 
-from dbat.combat.kinds import AttackKind
+from dbat.combat.engine.strike import Needs, Strike
+from dbat.combat.kinds import AttackKind, HitSpot
 from dbat.commands.base import Name
-from dbat.commands.offense.strike import LEG_THEN_ARM, Strike, strike_attack, strike_needs, strike_shot
-from dbat.consts import (
-    AffFlag,
-    Position,
-)
+from dbat.commands.offense.texts import strikes as texts
+from dbat.consts import AffFlag, Position
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act_msgs, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.systems.combat import handle_knockdown
-from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 
 __all__ = ["CmdElbow", "CmdKick", "CmdKnee", "CmdPunch", "CmdRoundhouse", "CmdUppercut"]
 
 
-def uppercut_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.FRIEZA and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 7
-
-
-def uppercut_knockout(s: strike_shot, where: int) -> None:
-    vict = nn(s.vict)
-    if where != 2:
-        return
-    if not has_flag(vict, AffFlag.KNOCKED) and (
-        rand_number(s.g, 1, 8) >= 7
-        and (vict.current_power_level() > s.ch.current_power_level() // 5)
-        and not has_flag(vict, AffFlag.SANCTUARY)
-    ):
-        act_triple(
-            s.g,
-            act_msgs("@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True),
-            s.ch,
-            None,
-            vict,
-        )
-        vict.knock_out()
-
-
-def roundhouse_cooldown(s: strike_shot) -> int:
-    return 5 if s.ch.sensei is Sensei.NAIL and s.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 7
-
-
-def roundhouse_knockdown(s: strike_shot, where: int) -> None:
-    if (
-        where == 2
-        and not has_flag(nn(s.vict), AffFlag.FLYING)
-        and nn(s.vict).position == Position.STANDING
-        and rand_number(s.g, 1, 8) >= 7
-    ):
-        handle_knockdown(s.g, nn(s.vict))
-
-
-UPPERCUT = strike_attack(
-    skill=Skill.UPPERCUT,
-    name="uppercut",
-    kind=AttackKind.UPPERCUT,
-    stamina_share=200,
-    improve_mode=1,
-    limb_hurt=195,
-    hurts_legs=True,
-    fireshield="hand",
-    parry=act_msgs(
-        "@C$N@W parries your uppercut with a punch of $S own!@n",
-        "@WYou parry @C$n's@W uppercut with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W uppercut with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your uppercut!@n",
-        "@WYou move quickly and block @C$n's@W uppercut!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W uppercut!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your uppercut!@n",
-        "@WYou dodge @C$n's@W uppercut!@n",
-        "@C$N@W manages to dodge @c$n's@W uppercut!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your uppercut misses!@n",
-        "@C$n@W throws an uppercut at you but somehow misses!@n",
-        "@c$n@W throws an uppercut at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your uppercut misses!@n",
-        "@C$n@W throws an uppercut at you but somehow misses!@n",
-        "@c$n@W throws an uppercut at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou leap up and launch an uppercut into @C$N's@W body!@n",
-            "@C$n@W leaps up and launches an uppercut into your body!@n",
-            "@c$n@W leaps up and launches an uppercut into @C$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou smash an uppercut into @C$N's@W chin!@n",
-            "@C$n@W smashes an uppercut into your chin!@n",
-            "@c$n@W smashes an uppercut into @C$N's@W chin!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou uppercut @C$N@W, hitting $M directly in chest!@n",
-            "@C$n@W uppercuts you, hitting you directly in the chest!@n",
-            "@c$n@W uppercuts @C$N@W, hitting $M directly in the chest!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYour poorly aimed uppercut hits @C$N@W in the arm!@n",
-            "@C$n@W poorly aims an uppercut and hits you in the arm!@n",
-            "@c$n@W poorly aims an uppercut and hits @C$N@W in the arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam an uppercut into @C$N's@W leg!@n",
-            "@C$n@W slams an uppercut into your leg!@n",
-            "@c$n@W slams an uppercut into @C$N's@W leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou uppercut $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W uppercuts $p@W extremely hard!@n",
-    obj_hide=True,
-    cooldown_for=uppercut_cooldown,
-    on_spot=uppercut_knockout,
-)
-
-ROUNDHOUSE = strike_attack(
-    skill=Skill.ROUNDHOUSE,
-    name="roundhouse",
-    kind=AttackKind.ROUNDHOUSE,
-    stamina_share=180,
-    improve_mode=1,
-    needs=strike_needs.legs,
-    limb_hurt=195,
-    hurts_legs=True,
-    fireshield="leg",
-    parry=act_msgs(
-        "@C$N@W parries your roundhouse with a punch of $S own!@n",
-        "@WYou parry @C$n's@W roundhouse with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W roundhouse with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your roundhouse!@n",
-        "@WYou move quickly and block @C$n's@W roundhouse!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W roundhouse!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your roundhouse!@n",
-        "@WYou dodge @C$n's@W roundhouse!@n",
-        "@C$N@W manages to dodge @c$n's@W roundhouse!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your roundhouse misses!@n",
-        "@C$n@W throws a roundhouse at you but somehow misses!@n",
-        "@c$n@W throws a roundhouse at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your roundhouse misses!@n",
-        "@C$n@W throws a roundhouse at you but somehow misses!@n",
-        "@c$n@W throws a roundhouse at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou spin in mid air and land a kick into @C$N's@W body!@n",
-            "@C$n@W spins in mid air and lands a kick into your body!@n",
-            "@c$n@W spins in mid air and lands a kick into @C$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou spin a fierce roundhouse into @C$N's@W gut!@n",
-            "@C$n@W spins a fierce roundhouse into your gut!@n",
-            "@c$n@W spins a fierce roundhouse into @C$N's@W gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou throw a roundhouse at @C$N@W, hitting $M directly in the neck!@n",
-            "@C$n@W throws a roundhouse at you, hitting YOU directly in the neck!@n",
-            "@c$n@W throws a roundhouse at @C$N@W, hitting $M directly in the face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYour poorly aimed roundhouse hits @C$N@W in the arm!@n",
-            "@C$n@W poorly aims a roundhouse and hits you in the arm!@n",
-            "@c$n@W poorly aims a roundhouse and hits @C$N@W in the arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam a roundhouse into @C$N's@W leg!@n",
-            "@C$n@W slams a roundhouse into your leg!@n",
-            "@c$n@W slams a roundhouse into @C$N's@W leg!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou roundhouse $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W roundhouses $p@W extremely hard!@n",
-    obj_hide=True,
-    cooldown_for=roundhouse_cooldown,
-    on_spot=roundhouse_knockdown,
-)
-
-ELBOW = strike_attack(
-    skill=Skill.ELBOW,
-    name="elbow",
-    kind=AttackKind.ELBOW,
-    cooldown=6,
-    stamina_share=300,
-    fireshield="elbow",
-    spent_hurts_first=True,
-    spent_free=True,
-    parry=act_msgs(
-        "@C$N@W parries your elbow with an elbow of $S own!@n",
-        "@WYou parry @C$n's@W elbow with one of your own!@n",
-        "@C$N@W parries @c$n's@W elbow with an elbow of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W blocks your elbow strike!@n",
-        "@WYou block @C$n's@W elbow strike!@n",
-        "@C$N@W blocks @c$n's@W elbow strike!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W dodges your elbow strike!@n",
-        "@WYou dodge @C$n's@W elbow strike!@n",
-        "@C$N@W dodges @c$n's@W elbow strike!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it, your elbow strike misses!@n",
-        "@C$n@W throws an elbow strike at you, but thankfully misses!@n",
-        "@c$n@W throws an elbow strike at @C$N@W, but misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it, your elbow strike misses!@n",
-        "@C$n@W throws an elbow stike at you, but thankfully misses!@n",
-        "@c$n@W throws an elbow strike at @C$N@W, but misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou slam your elbow into @C$N's@W body!@n",
-            "@C$n@W slams $s elbow into your body!@n",
-            "@c$n@W slams $s elbow into @C$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam your elbow into @C$N's@W face!@n",
-            "@C$n@W slams $s elbow into your face!@n",
-            "@c$n@W slams $s elbow into @C$N's@W face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your elbow against @C$N's@W gut!@n",
-            "@C$n@W lands $s elbow against your gut!@n",
-            "@C$n@W lands $s elbow against @C$N's@W gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your elbow against @C$N's@W leg!@n",
-            "@C$n@W lands $s elbow against your leg!@n",
-            "@C$n@W lands $s elbow against @C$N's@W leg!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your elbow against @C$N's@W arm!@n",
-            "@C$n@W lands $s elbow against your arm!@n",
-            "@C$n@W lands $s elbow against @C$N's@W arm!@n",
-            True,
-        ),
-    ),
-    spots=LEG_THEN_ARM,
-    obj_to_char="@WYou elbow stike $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W elbow strikes $p@W extremely hard!@n",
-    obj_hide=True,
-)
-
-KICK = strike_attack(
-    skill=Skill.KICK,
-    name="kick",
-    kind=AttackKind.KICK,
-    cooldown=5,
-    stamina_share=400,
-    needs=strike_needs.legs,
-    fireshield="leg",
-    spent_hurts_first=True,
-    parry=act_msgs(
-        "@C$N@W parries your kick with a kick of $S own!@n",
-        "@WYou parry @C$n's@W kick with one of your own!@n",
-        "@C$N@W parries @c$n's@W kick with a kick of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W blocks your kick!@n", "@WYou block @C$n's@W kick!@n", "@C$N@W blocks @c$n's@W kick!@n", True
-    ),
-    dodge=act_msgs(
-        "@C$N@W dodges your kick!@n", "@WYou dodge @C$n's@W kick!@n", "@C$N@W dodges @c$n's@W kick!@n", True
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it, your kick misses!@n",
-        "@C$n@W throws a kick at you, but thankfully misses!@n",
-        "@c$n@W throws a kick at @C$N@W, but misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it, your kick misses!@n",
-        "@C$n@W throws a kick at you, but thankfully misses!@n",
-        "@c$n@W throws a kick at @C$N@W, but misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou slam your foot into @C$N's@W body!@n",
-            "@C$n@W slams $s foot into your body!@n",
-            "@c$n@W slams $s foot into @C$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam your foot into @C$N's@W face!@n",
-            "@C$n@W slams $s foot into your face!@n",
-            "@c$n@W slams $s foot into @C$N's@W face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your foot against @C$N's@W gut!@n",
-            "@C$n@W lands $s foot against your gut!@n",
-            "@C$n@W lands $s foot against @C$N's@W gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your foot against @C$N's@W leg!@n",
-            "@C$n@W lands $s foot against your leg!@n",
-            "@C$n@W lands $s foot against @C$N's@W leg!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your foot against @C$N's@W arm!@n",
-            "@C$n@W lands $s foot against your arm!@n",
-            "@C$n@W lands $s foot against @C$N's@W arm!@n",
-            True,
-        ),
-    ),
-    spots=LEG_THEN_ARM,
-    obj_to_char="@WYou kick $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W kicks $p@W extremely hard!@n",
-    obj_hide=True,
-)
-
-KNEE = strike_attack(
-    skill=Skill.KNEE,
-    name="knee strike",
-    kind=AttackKind.KNEE,
-    cooldown=6,
-    stamina_share=250,
-    needs=strike_needs.legs,
-    fireshield="knee",
-    spent_hurts_first=True,
-    spent_free=True,
-    parry=act_msgs(
-        "@C$N@W parries your knee with a knee of $S own!@n",
-        "@WYou parry @C$n's@W knee with one of your own!@n",
-        "@C$N@W parries @c$n's@W knee with a knee of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W blocks your knee strike!@n",
-        "@WYou block @C$n's@W knee strike!@n",
-        "@C$N@W blocks @c$n's@W knee strike!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W dodges your knee strike!@n",
-        "@WYou dodge @C$n's@W knee strike!@n",
-        "@C$N@W dodges @c$n's@W knee strike!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it, your knee strike misses!@n",
-        "@C$n@W throws a knee strike at you, but thankfully misses!@n",
-        "@c$n@W throws a knee strike at @C$N@W, but misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it, your  knee strike misses!@n",
-        "@C$n@W throws a knee stike at you, but thankfully misses!@n",
-        "@c$n@W throws a knee strike at @C$N@W, but misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou slam your knee into @C$N's@W body!@n",
-            "@C$n@W slams $s knee into your body!@n",
-            "@c$n@W slams $s knee into @C$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam your knee into @C$N's@W face!@n",
-            "@C$n@W slams $s knee into your face!@n",
-            "@c$n@W slams $s knee into @C$N's@W face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your knee against @C$N's@W gut!@n",
-            "@C$n@W lands $s knee against your gut!@n",
-            "@C$n@W lands $s knee against @C$N's@W gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your knee against @C$N's@W leg!@n",
-            "@C$n@W lands $s knee against your leg!@n",
-            "@C$n@W lands $s knee against @C$N's@W leg!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou land your knee against @C$N's@W arm!@n",
-            "@C$n@W lands $s knee against your arm!@n",
-            "@C$n@W lands $s knee against @C$N's@W arm!@n",
-            True,
-        ),
-    ),
-    spots=LEG_THEN_ARM,
-    obj_to_char="@WYou knee stike $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W knee strikes $p@W extremely hard!@n",
-    obj_hide=True,
-)
-
-PUNCH = strike_attack(
-    skill=Skill.PUNCH,
-    name="punch",
-    kind=AttackKind.PUNCH,
-    cooldown=4,
-    stamina_share=500,
-    fireshield="hand",
-    parry=act_msgs(
-        "@C$N@W parries your punch with a punch of $S own!@n",
-        "@WYou parry @C$n's@W punch with a punch of your own!@n",
-        "@C$N@W parries @c$n's@W punch with a punch of $S own!@n",
-        True,
-    ),
-    block=act_msgs(
-        "@C$N@W moves quickly and blocks your punch!@n",
-        "@WYou move quickly and block @C$n's@W punch!@n",
-        "@C$N@W moves quickly and blocks @c$n's@W punch!@n",
-        True,
-    ),
-    dodge=act_msgs(
-        "@C$N@W manages to dodge your punch!@n",
-        "@WYou dodge @C$n's@W punch!@n",
-        "@C$N@W manages to dodge @c$n's@W punch!@n",
-        True,
-    ),
-    miss=act_msgs(
-        "@WYou can't believe it but your punch misses!@n",
-        "@C$n@W throws a punch at you but somehow misses!@n",
-        "@c$n@W throws a punch at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    miss_spent=act_msgs(
-        "@WYou can't believe it but your punch misses!@n",
-        "@C$n@W throws a punch at you but somehow misses!@n",
-        "@c$n@W throws a punch at @C$N@W but somehow misses!@n",
-        True,
-    ),
-    hits=(
-        act_msgs(
-            "@WYou slam your fist into @C$N's@W body!@n",
-            "@C$n@W slams $s fist into your body!@n",
-            "@c$n@W slams $s fist into @C$N's@W body!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou slam your fist into @C$N's@W face!@n",
-            "@C$n@W slams $s fist into your face!@n",
-            "@c$n@W slams $s fist into @C$N's@W face!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou punch @C$N@W directly in the gut!@n",
-            "@C$n@W punches you directly in the gut!@n",
-            "@c$n@W punches @C$N@W directly in the gut!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou punch @C$N@W in the arm!@n",
-            "@C$n@W punches you in the arm!@n",
-            "@c$n@W punches @C$N@W in the arm!@n",
-            True,
-        ),
-        act_msgs(
-            "@WYou punch @C$N@W in the leg!@n",
-            "@C$n@W punches you in the leg!@n",
-            "@c$n@W punches @C$N@W in the arm!@n",
-            True,
-        ),
-    ),
-    obj_to_char="@WYou punch $p@W as hard as you can!@n",
-    obj_to_room="@C$n@W punches $p@W extremely hard!@n",
-    obj_hide=True,
-)
-
-
 class CmdUppercut(Strike):
     names = (Name("uppercut", "upperc"),)
     min_position = Position.FIGHTING
-    attack = UPPERCUT
+    skill = Skill.UPPERCUT
+    kind = AttackKind.UPPERCUT
+    title = "uppercut"
+    text = texts.UPPERCUT
+    stamina_share = 200
+    improve_mode = 1
+    limb_chance = 195
+    hurts_legs = True
+    burns = "hand"
+
+    def cooldown_time(self) -> int:
+        return 5 if self.ch.sensei is Sensei.FRIEZA and self.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 7
+
+    def on_landing(self) -> None:
+        if self.spot is HitSpot.HEAD:
+            self.knock_out(die=8, least=7)
 
 
 class CmdRoundhouse(Strike):
     names = (Name("roundhouse", "roundhou"),)
     min_position = Position.FIGHTING
-    attack = ROUNDHOUSE
+    skill = Skill.ROUNDHOUSE
+    kind = AttackKind.ROUNDHOUSE
+    title = "roundhouse"
+    text = texts.ROUNDHOUSE
+    stamina_share = 180
+    improve_mode = 1
+    needs = Needs.LEGS
+    limb_chance = 195
+    hurts_legs = True
+    burns = "leg"
+
+    def cooldown_time(self) -> int:
+        return 5 if self.ch.sensei is Sensei.NAIL and self.ch.skill_base(Skill.FIGHTING_ARTS) >= 75 else 7
+
+    def on_landing(self) -> None:
+        if (
+            self.spot is HitSpot.HEAD
+            and not has_flag(self.vict, AffFlag.FLYING)
+            and self.vict.position == Position.STANDING
+            and rand_number(self.g, 1, 8) >= 7
+        ):
+            handle_knockdown(self.g, self.vict)
 
 
 class CmdElbow(Strike):
     names = (Name("elbow", "elb"),)
     min_position = Position.FIGHTING
-    attack = ELBOW
+    skill = Skill.ELBOW
+    kind = AttackKind.ELBOW
+    title = "elbow"
+    text = texts.ELBOW
+    cooldown = 6
+    stamina_share = 300
+    burns = "elbow"
+    spent_hurts_first = True
+    spent_free = True
 
 
 class CmdKick(Strike):
     names = (Name("kick", "kic"),)
     min_position = Position.FIGHTING
-    attack = KICK
+    skill = Skill.KICK
+    kind = AttackKind.KICK
+    title = "kick"
+    text = texts.KICK
+    cooldown = 5
+    stamina_share = 400
+    needs = Needs.LEGS
+    burns = "leg"
+    spent_hurts_first = True
 
 
 class CmdKnee(Strike):
     names = (Name("knee", "kne"),)
     min_position = Position.FIGHTING
-    attack = KNEE
+    skill = Skill.KNEE
+    kind = AttackKind.KNEE
+    title = "knee strike"
+    text = texts.KNEE
+    cooldown = 6
+    stamina_share = 250
+    needs = Needs.LEGS
+    burns = "knee"
+    spent_hurts_first = True
+    spent_free = True
 
 
 class CmdPunch(Strike):
     names = (Name("punch", "punc"),)
     min_position = Position.FIGHTING
-    attack = PUNCH
+    skill = Skill.PUNCH
+    kind = AttackKind.PUNCH
+    title = "punch"
+    text = texts.PUNCH
+    cooldown = 4
+    stamina_share = 500
+    burns = "hand"

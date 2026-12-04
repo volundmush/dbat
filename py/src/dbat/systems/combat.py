@@ -56,11 +56,10 @@ lazy from dbat.combat.death import die
 lazy from dbat.combat.hit import Hit
 lazy from dbat.combat.rewards import kill_gain
 lazy from dbat.commands.base import Command
-lazy from dbat.commands.combat import CmdBash, CmdHeadbutt
 lazy from dbat.commands.objects import CmdGet, perform_remove
 lazy from dbat.commands.offense.attack import CmdAttack
 lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch, CmdRoundhouse, CmdUppercut
-lazy from dbat.commands.offense.melee_special import CmdHeeldrop, CmdSlam, CmdTailwhip
+lazy from dbat.commands.offense.melee_special import CmdBash, CmdHeadbutt, CmdHeeldrop, CmdSlam, CmdTailwhip
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg.messages import send_to_zone
 lazy from dbat.entities.objects import obj_get_vnum, read_object
