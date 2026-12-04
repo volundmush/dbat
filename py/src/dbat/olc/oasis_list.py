@@ -247,4 +247,4 @@ def list_triggers(g: GameWorld, ch: Character, range_: _listing) -> None:
 
 
 def list_guilds_in(g: GameWorld, ch: Character, range_: _listing) -> None:
-    list_guilds(g, ch, range_.zone, vnum_range(range_.asked_min, range_.asked_max))
+    list_guilds(ch, range_.zone, vnum_range(range_.asked_min, range_.asked_max))

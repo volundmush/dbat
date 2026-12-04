@@ -147,7 +147,7 @@ class KiAttack(Attack):
             case _:
                 pass
         asked, _ = take_arg(self.rest)
-        ok, self.uses = tech_handle_charge(self.g, ch, asked, self.minimum, self.uses)
+        ok, self.uses = tech_handle_charge(ch, asked, self.minimum, self.uses)
         if not ok:
             return False
         if ch.maximum_ki() * self.uses > ch.charge:
@@ -241,7 +241,7 @@ class KiAttack(Attack):
         goes_on(self.ch, self.vict, flight, kind, self.roll, self.skill)
 
     def absorbed(self) -> bool:
-        if self.absorbed_costs is None or not tech_handle_android_absorb(self.g, self.ch, self.vict):
+        if self.absorbed_costs is None or not tech_handle_android_absorb(self.ch, self.vict):
             return False
         if self.absorbed_costs is Absorbed.ONE:
             self.ch.pay_points(1, 0)
@@ -415,7 +415,7 @@ class SwordAttack(KiAttack):
     sword_first: ClassVar[bool] = False  # the sword is checked before the charge is, rather than after
 
     def body_ready(self) -> bool:
-        return bool(tech_handle_arms(self.g, self.ch))
+        return bool(tech_handle_arms(self.ch))
 
     def armed_first(self) -> bool:
         return not self.sword_first or self.holds_sword()

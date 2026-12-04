@@ -183,9 +183,9 @@ def reset_session_state(g: GameWorld, ch: Character) -> None:
 def apply_race(g: GameWorld, ch: Character) -> None:
     """What the race brings with it: the moon's and the stars' forms, and the skills it starts with."""
     if ch.moon_ok():
-        oozaru_transform(g, ch)
+        oozaru_transform(ch)
     else:
-        oozaru_revert(g, ch)
+        oozaru_revert(ch)
     if ch.race is Race.HOSHIJIN:
         day = g.time_info.day
         star_phase(g, ch, 1 if day <= 14 else 2 if day <= 21 else 0)
@@ -946,15 +946,15 @@ def _enter_game(g: GameWorld, d: descriptor_data) -> None:
     _pay_player_count_rewards(g, oldcount)
 
     if ch.total_level() == 0:
-        do_start(g, ch)
+        do_start(ch)
         ch.send(g.config_info.operation.START_MESSG)
     _settle_entered_player(g, ch)
     _login_notices(g, d, False)
     if ch.race is not Race.ANDROID:
-        send_to_sense(g, 0, "You sense someone appear suddenly", ch)
+        send_to_sense(0, "You sense someone appear suddenly", ch)
         blip = str_format("@D[@GBlip@D]@Y {}\r\n@RSomeone has suddenly entered your scouter detection range!@n.",
                           add_commas(ch.current_power_level()))  # fmt: skip
-        send_to_scouter(g, blip, ch, 0, 0)
+        send_to_scouter(blip, ch, 0, 0)
     if load_result == 2:  # rented items lost
         ch.send(
             "\r\n\007You could not afford your rent!\r\nYour possesions have been donated to the Salvation Army!\r\n"

@@ -211,7 +211,7 @@ def do_mfollow(g: GameWorld, ch: Character, argument: str) -> None:
             r.log(str_format("mfollow: victim ({}) does not exist", t.name))
             return
     else:
-        leader = get_char_vis(g, ch, search_again(t), FindFlag.CHAR_ROOM)
+        leader = get_char_vis(ch, search_again(t), FindFlag.CHAR_ROOM)
         if leader is None:
             r.log(str_format("mfollow: victim ({}) not found", t.name))
             return

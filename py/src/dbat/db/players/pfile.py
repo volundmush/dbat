@@ -939,7 +939,7 @@ def load_char(g: GameWorld, name: str, ch: Character) -> int:
         ch.time.created = game_now(g)
     if not ch.time.birth:
         mud_log("No birthday for user {}, using standard starting age determination", ch.display_name())
-        ch.time.birth = game_now(g) - birth_age(g, ch)
+        ch.time.birth = game_now(g) - birth_age(ch)
     if not ch.time.maxage:
         mud_log("No max age for user {}, using standard max age determination", ch.display_name())
         ch.time.maxage = ch.time.birth + max_age(ch)

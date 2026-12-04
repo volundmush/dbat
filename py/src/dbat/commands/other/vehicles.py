@@ -12,7 +12,7 @@ class CmdPilot(Command):
     min_position = Position.SITTING
 
     def execute(self) -> None:
-        do_drive(self.g, self.ch, self.args)
+        do_drive(self.ch, self.args)
 
 
 class CmdIwarp(Command):
@@ -20,4 +20,4 @@ class CmdIwarp(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        do_warp(self.g, self.ch, self.args)
+        do_warp(self.ch, self.args)

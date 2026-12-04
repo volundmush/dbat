@@ -48,24 +48,24 @@ def _found[T](it: T | None, why: str) -> T | Rejected:
 
 def find_carried(g: GameWorld, ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch carries."""
-    return _found(get_obj_in_list_vis(g, ch, word, ch.carrying), why)
+    return _found(get_obj_in_list_vis(ch, word, ch.carrying), why)
 
 
 def find_in_room(g: GameWorld, ch: Character, word: search_target, why: str) -> Object | Rejected:
     """Something ch sees in the room."""
-    return _found(get_obj_in_list_vis(g, ch, word, room_contents_slot(g, ch.in_room) or id_list()), why)
+    return _found(get_obj_in_list_vis(ch, word, room_contents_slot(g, ch.in_room) or id_list()), why)
 
 
 def find_inside(g: GameWorld, ch: Character, word: search_target, container: Object, why: str) -> Object | Rejected:
     """Something ch sees inside the container."""
-    return _found(get_obj_in_list_vis(g, ch, word, container.contains), why)
+    return _found(get_obj_in_list_vis(ch, word, container.contains), why)
 
 
 def find_char(g: GameWorld, ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
     """Someone ch can see, where find_flag.char_room or find_flag.char_world says."""
-    return _found(get_char_vis(g, ch, word, where), why)
+    return _found(get_char_vis(ch, word, where), why)
 
 
 def find_player(g: GameWorld, ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
     """A player ch can see, where find_flag.char_room or find_flag.char_world says."""
-    return _found(get_player_vis(g, ch, word, where), why)
+    return _found(get_player_vis(ch, word, where), why)

@@ -258,7 +258,7 @@ def _do_auto_exits(g: GameWorld, target_room: room_vnum | None, ch: Character, e
         ch.send("@D------------------------------------------------------------------------@n\r\n")
     if exit_mode == ExitDisplay.NORMAL and space:
         ch.send("@D------------------------------[@CRadar@D]---------------------------------@n\r\n")
-        printmap(g, target_room, ch, 1, None)
+        printmap(target_room, ch, 1, None)
         ch.send("     @D[@wTurn autoexit complete on for directions instead of radar@D]@n\r\n")
         ch.send("@D------------------------------------------------------------------------@n\r\n")
     if exit_mode != ExitDisplay.COMPLETE and not (
@@ -695,7 +695,7 @@ def _look_in_obj(g: GameWorld, ch: Character, arg: str) -> None:
     if not arg:
         ch.send("Look in what?\r\n")
         return
-    bits, _, obj = generic_find(g, arg, c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_EQUIP, ch)
+    bits, _, obj = generic_find(arg, c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_EQUIP, ch)
     if bits is None or obj is None:
         ch.send("There doesn't seem to be {} {} here.\r\n", AN(arg), arg)
         return
@@ -824,7 +824,7 @@ def _look_at_target(g: GameWorld, ch: Character, arg: str, cmread: bool) -> None
         return
 
     where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_EQUIP | c.FindFlag.CHAR_ROOM
-    bits, found_char, found_obj = generic_find(g, arg, where, ch)
+    bits, found_char, found_obj = generic_find(arg, where, ch)
 
     # Is the target a character?
     if found_char is not None:
@@ -926,7 +926,7 @@ def look_out_window(g: GameWorld, ch: Character, arg: str) -> None:
     viewport: Object | None = None
     # First, lets find something to look out of or through.
     if arg:
-        bits, _, viewport = generic_find(g, arg, c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_INV | c.FindFlag.OBJ_EQUIP, ch)
+        bits, _, viewport = generic_find(arg, c.FindFlag.OBJ_ROOM | c.FindFlag.OBJ_INV | c.FindFlag.OBJ_EQUIP, ch)
         if bits is None or viewport is None:
             ch.send("You don't see that here.\r\n")
             return
@@ -1100,7 +1100,7 @@ class CmdExamine(Command):
         # look_at_target() eats the number.
         _look_at_target(g, ch, arg, False)
         where = c.FindFlag.OBJ_INV | c.FindFlag.OBJ_ROOM | c.FindFlag.CHAR_ROOM | c.FindFlag.OBJ_EQUIP
-        _, _, tmp_object = generic_find(g, arg, where, ch)
+        _, _, tmp_object = generic_find(arg, where, ch)
         if tmp_object is not None and tmp_object.type_flag in (
             ItemType.DRINK_CONTAINER,
             ItemType.FOUNTAIN,

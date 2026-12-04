@@ -287,13 +287,13 @@ def do_iedit(g: GameWorld, ch: Character, argument: str) -> None:
     if not arg or not argument:  # quirk: and looks for it all the same
         ch.send("You must supply an object name.\r\n")
 
-    k = get_obj_in_equip_vis(g, ch, search_target(arg), ch.equipment)
+    k = get_obj_in_equip_vis(ch, search_target(arg), ch.equipment)
     if k is None:
-        k = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
+        k = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
     if k is None:
-        k = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        k = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
     if k is None:
-        k = get_obj_vis(g, ch, search_target(arg))
+        k = get_obj_vis(ch, search_target(arg))
     if k is None:
         ch.send("Couldn't find that object. Sorry.\r\n")
         return

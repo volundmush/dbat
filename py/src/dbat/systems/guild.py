@@ -122,7 +122,7 @@ def slot_count(ch: Character) -> int:
     return skills
 
 
-def _calculate_skill_cost(g: GameWorld, ch: Character, skill: Skill) -> int:
+def _calculate_skill_cost(ch: Character, skill: Skill) -> int:
     """The practice sessions a step in the skill costs: by its tier and how well it is known."""
     flags = skill.flags
     base = ch.skill_base(skill)
@@ -181,8 +181,9 @@ def _calculate_skill_cost(g: GameWorld, ch: Character, skill: Skill) -> int:
     return cost
 
 
-def handle_ingest_learn(g: GameWorld, ch: Character, vict: Character) -> None:
+def handle_ingest_learn(ch: Character, vict: Character) -> None:
     """A majin ingesting vict: ch's skills that vict knows too improve, and some of vict's ki skills are learned."""
+    g = ch.world
     ch.send("@YAll your current skills improve somewhat!@n\r\n")
     for i in Skill:  # (the C++ also left out 141, common speech: never a skill)
         if ch.skill_base(i) > 0 and vict.skill_base(i) > 0:
@@ -200,7 +201,8 @@ def handle_ingest_learn(g: GameWorld, ch: Character, vict: Character) -> None:
             ch.ingestLearned = 1
 
 
-def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
+def do_teach(ch: Character, argument: str) -> None:
+    g = ch.world
     if ch.is_npc():
         return
 
@@ -222,13 +224,13 @@ def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("@wWho are you wanting to teach @C{}@w to?@n\r\n", skill.label)
         ch.send("@wSyntax: teach (skill) (target)@n\r\n")
         return
-    vict = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, search_target(arg2), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("@wTeach who?@n\r\n")
         ch.send("@wSyntax: teach (skill) (target)@n\r\n")
         return
 
-    cost = _calculate_skill_cost(g, vict, skill)
+    cost = _calculate_skill_cost(vict, skill)
     free = False
     if ch.skill_base(skill) >= 103:
         cost = int(cost * 0.5)
@@ -289,7 +291,7 @@ def do_teach(g: GameWorld, ch: Character, argument: str) -> None:
         vict.send("@GYour teacher taught you the lesson so well that it cost you nothing!@n\r\n")
 
 
-def print_skills_by_type(g: GameWorld, ch: Character, sktype: SkillKind, argument: str) -> str:
+def print_skills_by_type(ch: Character, sktype: SkillKind, argument: str) -> str:
     """The skills ch knows, those named by part, or known at least so well. (Only SKILL lists anything: a character
     holds no spells, and no entry was ever of another kind, the languages included.)"""
     buf = ""
@@ -321,12 +323,12 @@ def print_skills_by_type(g: GameWorld, ch: Character, sktype: SkillKind, argumen
     return buf
 
 
-def list_skills(g: GameWorld, ch: Character, arg: str) -> None:
+def list_skills(ch: Character, arg: str) -> None:
     """What ch knows, as practice shows it away from a guild."""
     points = ch.practice_points
     buf2 = str_format("You have {:d} practice session{} remaining.\r\n", points, "" if points == 1 else "s")
     buf2 += "\r\nYou know the following skills:     @CKnown@D/@cPrac. Max@n\r\n@w-------------------------------------------------------@n\r\n"
-    buf2 += print_skills_by_type(g, ch, SkillKind.SKILL, arg)
+    buf2 += print_skills_by_type(ch, SkillKind.SKILL, arg)
     buf2 += str_format("\r\n@DSkill Slots@W: @M{:d}@W/@m{:d}", slot_count(ch), ch.skill_slots)
     ch.send(buf2)
 
@@ -335,11 +337,12 @@ def _trade_flagged(guild: Guild, flag: TradeFlag) -> bool:
     return flag in guild.with_who
 
 
-def _tell(g: GameWorld, keeper: Character, text: str) -> None:
+def _tell(keeper: Character, text: str) -> None:
     CmdTell.run(keeper, text)
 
 
-def _is_guild_open(g: GameWorld, keeper: Character, guild: Guild, msg: bool) -> bool:
+def _is_guild_open(keeper: Character, guild: Guild, msg: bool) -> bool:
+    g = keeper.world
     if not (guild.open > g.time_info.hours and guild.close < g.time_info.hours):
         return True
     if msg:
@@ -347,19 +350,19 @@ def _is_guild_open(g: GameWorld, keeper: Character, guild: Guild, msg: bool) -> 
     return False
 
 
-def _is_guild_ok_char(g: GameWorld, keeper: Character, ch: Character, guild: Guild) -> bool:
+def _is_guild_ok_char(keeper: Character, ch: Character, guild: Guild) -> bool:
     if not keeper.can_see(ch):
         CmdSay.run(keeper, MSG_TRAINER_NO_SEE_CH)
         return False
     if ch.total_level() < guild.minlvl:
-        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_MINLVL))
+        _tell(keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_MINLVL))
         return False
     if (
         (ch.is_good() and _trade_flagged(guild, TradeFlag.NOGOOD))
         or (ch.is_evil() and _trade_flagged(guild, TradeFlag.NOEVIL))
         or (ch.is_neutral() and _trade_flagged(guild, TradeFlag.NONEUTRAL))
     ):
-        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_DISLIKE_ALIGN))
+        _tell(keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_DISLIKE_ALIGN))
         return False
     if ch.is_npc():
         return False
@@ -394,7 +397,7 @@ def _is_guild_ok_char(g: GameWorld, keeper: Character, ch: Character, guild: Gui
     if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in noes) or any(
         not is_(ch) and _trade_flagged(guild, flag) for is_, flag in onlies
     ):
-        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_DISLIKE_CLASS))
+        _tell(keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_DISLIKE_CLASS))
         return False
     races = (
         (Race.HUMAN.matches, TradeFlag.NOHUMAN), (Race.SAIYAN.matches, TradeFlag.NOSAIYAN), (Race.ICER.matches, TradeFlag.NOICER),
@@ -406,36 +409,37 @@ def _is_guild_ok_char(g: GameWorld, keeper: Character, ch: Character, guild: Gui
         (Race.HALFBREED.matches, TradeFlag.NOHALFBREED), (Race.YARDRATIAN.matches, TradeFlag.NOMINOTAUR), (Race.ARLIAN.matches, TradeFlag.NOKOBOLD),
     )  # fmt: skip
     if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in races):
-        _tell(g, keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_DISLIKE_RACE))
+        _tell(keeper, str_format("{} {}", ch.display_name(), MSG_TRAINER_DISLIKE_RACE))
         return False
     return True
 
 
-def _is_guild_ok(g: GameWorld, keeper: Character, ch: Character, guild: Guild) -> bool:
-    return _is_guild_open(g, keeper, guild, True) and _is_guild_ok_char(g, keeper, ch, guild)
+def _is_guild_ok(keeper: Character, ch: Character, guild: Guild) -> bool:
+    return _is_guild_open(keeper, guild, True) and _is_guild_ok_char(keeper, ch, guild)
 
 
-def _does_guild_know(g: GameWorld, guild: Guild, skill: Skill) -> bool:
+def _does_guild_know(guild: Guild, skill: Skill) -> bool:
     return guild.teaches(skill)
 
 
-def _does_guild_know_feat(g: GameWorld, guild: Guild, i: int) -> bool:
+def _does_guild_know_feat(guild: Guild, i: int) -> bool:
     return guild.teaches_feat(i)
 
 
-def _what_does_guild_know(g: GameWorld, guild: Guild, ch: Character) -> None:
+def _what_does_guild_know(guild: Guild, ch: Character) -> None:
+    g = guild.world
     points = ch.practice_points
     buf2 = str_format("You have {:d} practice session{} remaining.\r\n", points, "" if points == 1 else "s")
     buf2 += "You can practice these skills:     @CKnown@D/@cPrac. Max    @GPS Cost@n\r\n@w-------------------------------------------------------------@n\r\n"
 
     count = 0
     for i in Skill:  # not spell_sort_info[]
-        if _does_guild_know(g, guild, i):
+        if _does_guild_know(guild, i):
             # every skill was learnable cross-class by every class (the old table's only value)
             k = SKLEARN_CROSSCLASS if any(ch.sensei_ranks(j) > 0 for j in range(NUM_CLASSES)) else 0
             canknow = highest_skill_value(ch.total_level(), k)
             count += 1
-            cost = _calculate_skill_cost(g, ch, i)
+            cost = _calculate_skill_cost(ch, i)
             buf2 += str_format(
                 "@y(@Y{:>2d}@y) @W{:<30} @y(@Y{:>2d}@y) @C{:d}@D/@c{:>3d}        @g{:d}{}@n\r\n",
                 count,
@@ -450,7 +454,7 @@ def _what_does_guild_know(g: GameWorld, guild: Guild, ch: Character) -> None:
     for sortpos in range(1, NUM_FEATS_DEFINED + 1):
         i = g.feat_sort_info[sortpos]
         if (
-            _does_guild_know_feat(g, guild, i)
+            _does_guild_know_feat(guild, i)
             and feat_is_available(ch, i, 0)
             and g.feat_list[i].in_game
             and g.feat_list[i].can_learn
@@ -478,7 +482,7 @@ _TIER4_NEEDS: tuple[tuple[Callable[[Character], bool], tuple[Skill, ...], str], 
 )
 
 
-def _prereq_pass(g: GameWorld, ch: Character, snum: Skill) -> bool:
+def _prereq_pass(ch: Character, snum: Skill) -> bool:
     """Whether ch has trained what the skill needs first, saying what if not."""
 
     def below(*skills_at: tuple[Skill, int]) -> bool:
@@ -537,7 +541,7 @@ def _prereq_pass(g: GameWorld, ch: Character, snum: Skill) -> bool:
     return True
 
 
-def _handle_forget(g: GameWorld, keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
+def _handle_forget(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
     text = skip_spaces(argument)
     if not text:
         ch.send("What skill do you want to start to forget?\r\n")
@@ -569,7 +573,7 @@ def _handle_forget(g: GameWorld, keeper: Character, guild: Guild, ch: Character,
         ch.forgeting = skill_num
 
 
-def _handle_grand(g: GameWorld, keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
+def _handle_grand(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
     text = skip_spaces(argument)
     if not ch.can_grand_master():
         ch.send("Your race can not become a Grand Master in a skill through this process.\r\n")
@@ -581,8 +585,8 @@ def _handle_grand(g: GameWorld, keeper: Character, guild: Guild, ch: Character, 
     if skill_num is None:
         ch.send("@MThat is not a valid skill!@n\r\n")
         return
-    if not _does_guild_know(g, guild, skill_num):
-        _tell(g, keeper, npc_message(guild.no_such_skill, ch.display_name()))
+    if not _does_guild_know(guild, skill_num):
+        _tell(keeper, npc_message(guild.no_such_skill, ch.display_name()))
         return
     base = ch.skill_base(skill_num)
     if base <= 0:
@@ -612,8 +616,9 @@ _SENSE_LIMITS: tuple[tuple[Callable[[Character], bool], int], ...] = (
 )  # fmt: skip
 
 
-def _forgetting_along(g: GameWorld, ch: Character) -> None:
+def _forgetting_along(ch: Character) -> None:
     """A step more forgotten of what ch is trying to forget, and it gone at the fifth."""
+    g = ch.world
     ch.forgetcount = ch.forgetcount + 1
     forgetting = ch.forgeting
     if ch.forgetcount >= 5 and forgetting is not None:
@@ -624,10 +629,11 @@ def _forgetting_along(g: GameWorld, ch: Character) -> None:
         save_char(g, ch)
 
 
-def _handle_practice(g: GameWorld, keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
+def _handle_practice(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
+    g = keeper.world
     text = skip_spaces(argument)
     if not text:
-        _what_does_guild_know(g, guild, ch)
+        _what_does_guild_know(guild, ch)
         return
     if ch.practice_points <= 0:
         ch.send("You do not seem to be able to practice now.\r\n")
@@ -646,18 +652,18 @@ def _handle_practice(g: GameWorld, keeper: Character, guild: Guild, ch: Characte
         return
 
     # Does the GM know the skill the player wants to learn?
-    if not _does_guild_know(g, guild, skill_num):
-        _tell(g, keeper, npc_message(guild.no_such_skill, ch.display_name()))
+    if not _does_guild_know(guild, skill_num):
+        _tell(keeper, npc_message(guild.no_such_skill, ch.display_name()))
         return
     learntype = SKLEARN_CROSSCLASS  # every skill's, in the old table
     highest = highest_skill_value(ch.total_level(), learntype)
-    pointcost = _calculate_skill_cost(g, ch, skill_num)
+    pointcost = _calculate_skill_cost(ch, skill_num)
     if ch.practice_points < pointcost:
         ch.send(
             "You need {:d} practice session{} to increase that skill.\r\n", pointcost, "" if pointcost == 1 else "s"
         )
         return
-    if not _prereq_pass(g, ch, skill_num):
+    if not _prereq_pass(ch, skill_num):
         return
     base = ch.skill_base(skill_num)
     if base >= highest:
@@ -689,7 +695,7 @@ def _handle_practice(g: GameWorld, keeper: Character, guild: Guild, ch: Characte
         forgetting = ch.forgeting
         # (the C++ also "stopped" forgetting skill 0 when it forgot nothing: no change)
         if forgetting is not None and ch.skill_base(forgetting) < 30:
-            _forgetting_along(g, ch)
+            _forgetting_along(ch)
         return
     if skill_num is not Skill.FIGHTING_ARTS:
         ch.send("You practice for a while and manage to advance your technique. ({:d})\r\n", base + 1)
@@ -701,12 +707,12 @@ def _handle_practice(g: GameWorld, keeper: Character, guild: Guild, ch: Characte
         ch.send("You learned a lot by mastering that skill.\r\n")
         if ch.race is Race.KONATSU and skill_num == Skill.PARRY:
             ch.set_skill_base(skill_num, ch.skill_base(skill_num) + 5)
-        gain_exp(g, ch, level_exp(ch, ch.total_level() + 1) // 20)
+        gain_exp(ch, level_exp(ch, ch.total_level() + 1) // 20)
     if ch.forgeting is not None:
-        _forgetting_along(g, ch)
+        _forgetting_along(ch)
 
 
-def _handle_gain(g: GameWorld, keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
+def _handle_gain(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
     whichclass = ch.sensei
     rpp_cost = rpp_to_level(ch)
     if ch.total_level() < 100 and ch.exp >= level_exp(ch, ch.total_level() + 1):
@@ -717,12 +723,12 @@ def _handle_gain(g: GameWorld, keeper: Character, guild: Guild, ch: Character, a
             nn(ch.desc).acct.rpp = ch.rp
             save_account(ch.desc)
             ch.send("@D(@cRPP@W: @w-{:d}@D)@n\n\n", rpp_cost)
-            gain_level(g, ch, whichclass)
+            gain_level(ch, whichclass)
     else:
         ch.send("You are not yet ready for further advancement.\r\n")
 
 
-def _handle_study(g: GameWorld, keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
+def _handle_study(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:
     expcost, goldcost, reward = 25000, 750, 25
     level = ch.total_level()
     goldadjust = expadjust = 0
@@ -770,7 +776,7 @@ def _handle_study(g: GameWorld, keeper: Character, guild: Guild, ch: Character, 
     )
 
 
-_GUILD_COMMANDS: dict[str, Callable[[GameWorld, Character, Guild, Character, str], None]] = {
+_GUILD_COMMANDS: dict[str, Callable[[Character, Guild, Character, str], None]] = {
     "practice": _handle_practice,
     "gain": _handle_gain,
     "forget": _handle_forget,
@@ -779,20 +785,18 @@ _GUILD_COMMANDS: dict[str, Callable[[GameWorld, Character, Guild, Character, str
 }
 
 
-def guild_command(
-    g: GameWorld, ch: Character, keeper: Character, guild: Guild, cmd: Match | None, argument: str
-) -> bool:
+def guild_command(ch: Character, keeper: Character, guild: Guild, cmd: Match | None, argument: str) -> bool:
     """What guild() does with a command once the master is found awake: whether it took it."""
     handle = _GUILD_COMMANDS.get(cmd.name if cmd else "")
     if handle is None:
         return False
-    if not _is_guild_ok(g, keeper, ch, guild):
+    if not _is_guild_ok(keeper, ch, guild):
         return True
-    handle(g, keeper, guild, ch, argument)
+    handle(keeper, guild, ch, argument)
     return True
 
 
-def _guild_customer_string(g: GameWorld, guild: Guild, detailed: bool) -> str:
+def _guild_customer_string(guild: Guild, detailed: bool) -> str:
 
     buf = ""
     for gindex in range(NUM_TRADER_NAMES):
@@ -805,7 +809,8 @@ def _guild_customer_string(g: GameWorld, guild: Guild, detailed: bool) -> str:
     return buf
 
 
-def _list_all_guilds(g: GameWorld, ch: Character) -> None:
+def _list_all_guilds(ch: Character) -> None:
+    g = ch.world
     buf = "Virtual   G.Master\tCharge   Members\r\n----------------------------------------------------------------------\r\n"
     for gm_nr in g.guilds.all():
         buf1 = "<NONE>" if gm_nr.gm is None else str_format("{:>6d}", raw_or_none(nn(mob_proto_of(g, gm_nr.gm)).vnum))
@@ -814,12 +819,13 @@ def _list_all_guilds(g: GameWorld, ch: Character) -> None:
             raw_or_none(gm_nr.vnum),
             buf1,
             gm_nr.charge,
-            _guild_customer_string(g, gm_nr, False),
+            _guild_customer_string(gm_nr, False),
         )
     ch.send(buf)
 
 
-def _list_detailed_guild(g: GameWorld, ch: Character, gm_nr: Guild) -> None:
+def _list_detailed_guild(ch: Character, gm_nr: Guild) -> None:
+    g = ch.world
     master = mob_proto_of(g, gm_nr.gm)
     buf1 = (
         str_format("{:>6d}   ", raw_or_none(master.vnum)) if master is not None else "<NONE>"
@@ -827,17 +833,18 @@ def _list_detailed_guild(g: GameWorld, ch: Character, gm_nr: Guild) -> None:
     buf = str_format(" Guild Master: {}\r\n", buf1)
     buf += str_format(" Hours: {:>4d} to {:>4d},  Surcharge: {:>5.2f}\r\n", gm_nr.open, gm_nr.close, gm_nr.charge)
     buf += str_format(" Min Level will train: {:d}\r\n", gm_nr.minlvl)
-    buf += str_format(" Whom will train: {}\r\n", _guild_customer_string(g, gm_nr, True))
+    buf += str_format(" Whom will train: {}\r\n", _guild_customer_string(gm_nr, True))
     # now for the REAL reason why someone would want to see a Guild :)
     buf += " The GM can teach the following:\r\n"
     buf += "".join(str_format(" {} \r\n", i.label) for i in Skill if gm_nr.teaches(i))
     ch.send(buf)
 
 
-def show_guild(g: GameWorld, ch: Character, arg: str) -> None:
+def show_guild(ch: Character, arg: str) -> None:
     """The list of guilds, or one in detail, by its vnum."""
+    g = ch.world
     if not arg:
-        _list_all_guilds(g, ch)
+        _list_all_guilds(ch)
         return
     number = guild_vnum(parse_int(arg)) if is_number(arg) else None  # parse_vnum(), strict
     if number is not None and number.value > 0:
@@ -845,11 +852,12 @@ def show_guild(g: GameWorld, ch: Character, arg: str) -> None:
         if guild is None:
             ch.send("Illegal guild master number.\n\r")
             return
-        _list_detailed_guild(g, ch, guild)
+        _list_detailed_guild(ch, guild)
 
 
-def list_guilds(g: GameWorld, ch: Character, rnum: Zone | None, asked: vnum_range) -> None:
+def list_guilds(ch: Character, rnum: Zone | None, asked: vnum_range) -> None:
     """List all guilds in a zone."""
+    g = ch.world
     range_ = vnum_range(rnum.bot, rnum.top) if rnum is not None else asked
     counter = 0
     ch.send("Index VNum    Guild Master\r\n----- ------- ---------------------------------------------\r\n")

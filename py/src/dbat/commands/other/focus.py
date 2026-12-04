@@ -62,7 +62,7 @@ def _has_ki_for(g: GameWorld, ch: Character, cost: int, msg: str) -> bool:
 
 def _focus_target(g: GameWorld, ch: Character, name: str, who: str, kill_flag: int) -> Character | None:
     """Another to focus on, in the room: or no one, having been told why"""
-    vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("{}", who)
         return None
@@ -595,7 +595,7 @@ def _buff(b: _focus_buff) -> Callable[[GameWorld, Character, str], None]:
 def _wither(g: GameWorld, ch: Character, name: str) -> None:
     if not ch.knows_skill(Skill.WITHER):
         return
-    vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("Focus your ki into who's muscles?\r\n")
         return

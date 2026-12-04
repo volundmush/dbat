@@ -38,7 +38,7 @@ from dbat.util.rng import dice
 __all__ = ["oozaru_revert", "oozaru_transform", "star_phase", "weather_and_time"]
 
 
-def oozaru_transform(g: GameWorld, ch: Character) -> None:
+def oozaru_transform(ch: Character) -> None:
     if has_flag(ch, PlayerFlag.OOZARU):
         return
     act("@rLooking up at the moon your heart begins to beat loudly. Sudden rage begins to fill your mind while your "
@@ -50,7 +50,7 @@ def oozaru_transform(g: GameWorld, ch: Character) -> None:
     set_flag(ch, PlayerFlag.OOZARU, True)
 
 
-def oozaru_revert(g: GameWorld, ch: Character) -> None:
+def oozaru_revert(ch: Character) -> None:
     if not has_flag(ch, PlayerFlag.OOZARU):
         return
     act("@CYour body begins to shrink back to its normal form as the power of the Oozaru leaves you. You fall "
@@ -61,7 +61,8 @@ def oozaru_revert(g: GameWorld, ch: Character) -> None:
     set_flag(ch, PlayerFlag.OOZARU, False)
 
 
-def _check_hoshi_phase(g: GameWorld, ch: Character, type_: int) -> None:
+def _check_hoshi_phase(ch: Character, type_: int) -> None:
+    g = ch.world
     if ch.is_npc() or ch.total_level() < 2 or ch.race is not Race.HOSHIJIN:
         return
     if type_ == 0:
@@ -70,27 +71,28 @@ def _check_hoshi_phase(g: GameWorld, ch: Character, type_: int) -> None:
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
             act("@c$n@W's eyes and the glyphs on $s skin slowly start to lose their glow. You notice that $e seems weaker now for some reason.@n",
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
-            _phase_powerup(g, ch, 0)
+            _phase_powerup(ch, 0)
     elif type_ == 1:
         if ch.starphase != 1:
             act("@WYou suddenly feel a @RSURGE@W of power through your body. You feel the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W come into its @CBirth Phase@W and its power is flowing into your body! Finally your eyes and the glyphs on your skin begin to glow an electric @bb@Bl@Cue@W!@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
             act("@c$n@W suddenly seems to grow stronger for some reason. You notice $s eyes begin to glow an electric @bb@Bl@Cue@W. Suddenly glyphs start to appear all over $s skin and glow with the same light!@n",
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
-            _phase_powerup(g, ch, 1)
+            _phase_powerup(ch, 1)
     elif type_ == 2:
         if ch.starphase != 2:
             act("@WYou suddenly feel a @RSURGE@W of power through your body. You feel the @GE@gl@Dd@wri@Dt@gc@Gh @YS@yta@Yr@W come into its @GLife Phase@W and its power is flowing into your body! Finally your eyes and the glyphs on your skin begin to glow an fiery @Rr@re@Rd@W!@n",
                 True, ch, None, None, act_target(act_to.actor))  # fmt: skip
             act("@c$n@W suddenly seems to grow stronger for some reason. You notice $s eyes begin to glow a fiery @rR@Re@rd@W. Suddenly glyphs start to appear all over $s skin and glow with the same light!@n",
                 True, ch, None, None, act_target(act_to.room))  # fmt: skip
-            _phase_powerup(g, ch, 2)
+            _phase_powerup(ch, 2)
     else:
         send_to_imm(g, str_format("Strange Error in star_phase by: {}", ch.display_name()))
 
 
-def _phase_powerup(g: GameWorld, ch: Character, phase: int) -> None:
+def _phase_powerup(ch: Character, phase: int) -> None:
     """quirk: the death phase takes the bonus away and returns before the phase is set, so it stays where it was"""
+    g = ch.world
     if ch.is_npc():
         return
     # clear existing bonus...
@@ -113,12 +115,12 @@ def _phase_powerup(g: GameWorld, ch: Character, phase: int) -> None:
 def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:
     """The Eldritch Star's phase, felt by ch (or every player in the game)."""
     if ch is not None:
-        _check_hoshi_phase(g, ch, type_)
+        _check_hoshi_phase(ch, type_)
         return
     for d in g.each_connection():
         if not desc_is_playing(d):
             continue
-        _check_hoshi_phase(g, nn(d.character), type_)
+        _check_hoshi_phase(nn(d.character), type_)
 
 
 def _grow_plants(g: GameWorld) -> None:
@@ -208,14 +210,14 @@ def _oozaru_add(g: GameWorld) -> None:
             continue
         ch = nn(d.character)
         if ch.moon_ok() and not has_flag(ch, PlayerFlag.OOZARU):
-            oozaru_transform(g, ch)
+            oozaru_transform(ch)
 
 
 def _oozaru_drop(g: GameWorld) -> None:
     for d in g.each_connection():
         if not desc_is_playing(d):
             continue
-        oozaru_revert(g, nn(d.character))
+        oozaru_revert(nn(d.character))
 
 
 # How the sky changes, by its number in weather_change(): (what's said, the sky after)

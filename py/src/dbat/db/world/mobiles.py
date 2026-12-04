@@ -239,7 +239,7 @@ def _read_mob_numbers(g: GameWorld, reader: text_reader, mob: Character, vnum: m
     mob.sex = member_or(Sex, three[2], Sex.NEUTRAL, f"mob #{vnum.value:d}")
 
     mob.set_speaking(MIN_LANGUAGES)
-    set_height_and_weight_by_race(g, mob)
+    set_height_and_weight_by_race(mob)
     autobalance_starts_bare(mob)
 
 

@@ -462,7 +462,7 @@ class CmdTell(Command):
                 ch.send("No user around with that name.")
                 return
         else:
-            vict = get_player_vis(g, ch, search_target(who), FindFlag.CHAR_WORLD)
+            vict = get_player_vis(ch, search_target(who), FindFlag.CHAR_WORLD)
             if vict is None:
                 ch.send(g.config_info.play.NOPERSON)
                 return
@@ -569,7 +569,7 @@ class PrivateSay(Command):
         if not who or not what[0]:
             ch.send("Whom do you want to {}.. and what??\r\n", self.sing)
             return
-        vict = get_char_vis(g, ch, search_target(who), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(who), FindFlag.CHAR_ROOM)
         if vict is None:
             ch.send(g.config_info.play.NOPERSON)
             return
@@ -629,17 +629,17 @@ def _writing_things(
     """The paper and pen for write, from what was named and what's held; None if they can't be found, having said
     why. (The names are the C++'s, by reference: what the searches leave of them is what the messages show.)"""
     if penname.name:  # both named
-        paper = get_obj_in_list_vis(g, ch, papername, ch.carrying)
+        paper = get_obj_in_list_vis(ch, papername, ch.carrying)
         if paper is None:
             ch.send("You have no {}.\r\n", papername.name)
             return None
-        pen = get_obj_in_list_vis(g, ch, penname, ch.carrying)
+        pen = get_obj_in_list_vis(ch, penname, ch.carrying)
         if pen is None:
             ch.send("You have no {}.\r\n", penname.name)
             return None
         return paper, pen
     # one named, the other held
-    paper = get_obj_in_list_vis(g, ch, papername, ch.carrying)
+    paper = get_obj_in_list_vis(ch, papername, ch.carrying)
     if paper is None:
         ch.send("There is no {} in your inventory.\r\n", papername.name)
         return None
@@ -719,7 +719,7 @@ class CmdPage(Command):
                 if d.connected == ConnectionState.PLAYING and d.character is not None:
                     act(buf, False, ch, None, d.character, act_target(act_to.vict))
             return
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("There is no such person in the game!\r\n")
             return

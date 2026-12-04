@@ -46,8 +46,7 @@ class Vitals:
         return self.basepl
 
     def maximum_power_level_in_form(self: Character) -> int:
-        g = self.world
-        form = race_current_form(g, self)
+        form = race_current_form(self)
         if form.flag is not None:
             total = int((form.bonus + self.effective_base_power_level()) * form.mult)
         else:
@@ -87,8 +86,7 @@ class Vitals:
         return self.baseki
 
     def maximum_ki(self: Character) -> int:
-        g = self.world
-        form = race_current_form(g, self)
+        form = race_current_form(self)
         if form.flag is not None:
             total = int((form.bonus + self.effective_base_ki()) * form.mult)
         else:
@@ -117,8 +115,7 @@ class Vitals:
         return self.basest
 
     def maximum_stamina(self: Character) -> int:
-        g = self.world
-        form = race_current_form(g, self)
+        form = race_current_form(self)
         if form.flag is not None:
             total = int((form.bonus + self.effective_base_stamina()) * form.mult)
         else:

@@ -284,7 +284,7 @@ def _combo_experience(ch: Character) -> None:
         share = next((share for least, share in _ARTS_SHARES if arts >= least), None)
         if share is not None:
             gain = add_share(gain, share)
-    gain_exp(ch.world, ch, gain)
+    gain_exp(ch, gain)
     ch.send("@D[@mExp@W: @G{}@D]@n\r\n", add_commas(gain))
 
 
@@ -552,7 +552,7 @@ def noticed(hit: Hit) -> None:
         return
     events.hit_percent(vict)
     if vict.is_humanoid() and not ch.is_npc() and (not ch.is_sparring() or not vict.is_sparring()):
-        remember(hit.world, vict, ch)
+        remember(vict, ch)
     if vict.current_power_level() > vict.effective_maximum_power_level() // 4:
         vict.lasthit = ch.idnum
 
@@ -860,7 +860,7 @@ def _last_blow(hit: Hit) -> None:
             bonus = int(vict.exp * 0.05) + 1
             gained = "@YY@yo@Yu @yg@Ya@yi@Yn@y s@Yo@ym@Ye @yb@Yo@yn@Yu@ys @Ye@yx@Yp@ye@Yr@yi@Ye@yn@Yc@ye@Y!"
             ch.send("{} @D[@G+{}@D]@n\r\n", gained, add_commas(bonus))
-            gain_exp(g, ch, bonus)
+            gain_exp(ch, bonus)
     if vict.has_affect_setting(AffFlag.ECHAINS) and hit.sort is DamageSort.PHYSICAL:
         chains = "@CEthereal chains burn into existence! They quickly latch onto "
         hampers = " body and begin temporarily hampering $s actions!@n"

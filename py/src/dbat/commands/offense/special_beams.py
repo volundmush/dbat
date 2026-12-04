@@ -90,7 +90,7 @@ class CmdHonoo(KiAttack):
         return place
 
     def after_hit(self) -> None:
-        tech_handle_burn(self.g, self.ch, self.vict, 3)
+        tech_handle_burn(self.ch, self.vict, 3)
 
     def paid(self, outcome: Outcome) -> None:
         if outcome in (Outcome.SPENT, Outcome.HIT):

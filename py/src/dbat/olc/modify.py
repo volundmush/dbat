@@ -54,7 +54,7 @@ def do_skillset(g: GameWorld, ch: Character, argument: str) -> None:
             ch.send("\r\n")
         return
 
-    vict = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
+    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
     if vict is None:
         ch.send(g.config_info.play.NOPERSON)
         return
@@ -66,12 +66,12 @@ def do_skillset(g: GameWorld, ch: Character, argument: str) -> None:
     # If there is no chars in argument
     if not rest:
         text = "\r\nSkills:\r\n"
-        text += print_skills_by_type(g, vict, SkillKind.SKILL, "")
+        text += print_skills_by_type(vict, SkillKind.SKILL, "")
         text += "\r\nSpells:\r\n"
-        text += print_skills_by_type(g, vict, SkillKind.SPELL, "")
+        text += print_skills_by_type(vict, SkillKind.SPELL, "")
         if g.config_info.play.enable_languages:
             text += "\r\nLanguages:\r\n"
-            text += print_skills_by_type(g, vict, SkillKind.SKILL | SkillKind.LANG, "")
+            text += print_skills_by_type(vict, SkillKind.SKILL | SkillKind.LANG, "")
         ch.send(text)
         return
 

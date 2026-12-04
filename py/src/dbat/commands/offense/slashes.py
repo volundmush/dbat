@@ -104,7 +104,7 @@ class CmdPhoenix(SwordAttack):
         in_flames(self)
 
     def after_hit(self) -> None:
-        tech_handle_burn(self.g, self.ch, self.vict, 4)
+        tech_handle_burn(self.ch, self.vict, 4)
 
     def paid(self, outcome: Outcome) -> None:
         if outcome is Outcome.HIT:

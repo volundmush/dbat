@@ -252,7 +252,7 @@ def _exp(q: FieldQuery, c: Character) -> str:
         from dbat.io.reader import c_atoll
         from dbat.systems.local_limits import gain_exp
 
-        gain_exp(q.g, c, min(c_atoll(q.subfield), 2100000000))
+        gain_exp(c, min(c_atoll(q.subfield), 2100000000))
     return _number(c.exp)
 
 

@@ -1415,7 +1415,7 @@ def _list_one_char(g: GameWorld, i: Character, ch: Character) -> None:
 def list_char_to_char(g: GameWorld, list_: id_list, ch: Character) -> None:
     hidden: list[Character] = []
     for i in char_list(g, list_):
-        if has_flag(i, AffFlag.HIDE) and roll_resisted(g, i, Skill.HIDE, ch, Skill.SPOT):
+        if has_flag(i, AffFlag.HIDE) and roll_resisted(i, Skill.HIDE, ch, Skill.SPOT):
             if i.skill(Skill.HIDE) and not ch.is_npc() and i is not ch:
                 i.improve_skill(Skill.HIDE, 1)
             hidden.append(i)

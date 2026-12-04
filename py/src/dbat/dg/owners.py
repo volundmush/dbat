@@ -126,7 +126,7 @@ class CharacterOwner(_HasScripts):
         """makeuid mob: someone the mob sees in its room."""
         from dbat.systems.search import get_char_room_vis, search_target
 
-        return get_char_room_vis(self.world, self, search_target(name))
+        return get_char_room_vis(self, search_target(name))
 
     def makeuid_object(self: Character, name: str) -> Object | None:
         """makeuid obj: something the mob carries, then in its room (the second search reads the name as the first
@@ -135,11 +135,11 @@ class CharacterOwner(_HasScripts):
 
         g = self.world
         t = search_target(name)
-        o = get_obj_in_list_vis(g, self, t, self.carrying)
+        o = get_obj_in_list_vis(self, t, self.carrying)
         if o is None:
             room = g.rooms.find(self.in_room) if self.in_room is not None else None
             if room is not None:
-                o = get_obj_in_list_vis(g, self, search_target(t.name), room.contents)
+                o = get_obj_in_list_vis(self, search_target(t.name), room.contents)
         return o
 
     def may_pick_randomly(self: Character, who: Character) -> bool:

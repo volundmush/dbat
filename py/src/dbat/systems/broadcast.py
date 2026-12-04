@@ -28,8 +28,9 @@ __all__ = [
 ]
 
 
-def fly_zone(g: GameWorld, zone: Zone, messg: str, ch: Character) -> None:
+def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
     """Those awake and outside in the zone (but ch) see ch, as messg says."""
+    g = zone.world
     if not messg:
         return
 
@@ -52,7 +53,7 @@ def fly_zone(g: GameWorld, zone: Zone, messg: str, ch: Character) -> None:
                 )
 
 
-def _stronger_or_weaker(g: GameWorld, ch: Character, tch: Character) -> str:
+def _stronger_or_weaker(ch: Character, tch: Character) -> str:
     pl, theirs = ch.current_power_level(), tch.current_power_level()
     if pl > theirs * 10:
         return ", who is @Runbelievably stronger@Y than you"
@@ -92,9 +93,10 @@ def _aura(ch: Character) -> str:
     return ", with a @rd@De@Wv@wil@Wi@Ds@rh@Y aura,"
 
 
-def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
+def send_to_sense(type_: int, messg: str, ch: Character) -> None:
     """Those who can sense, and are awake and elsewhere, feel ch's power: nearby in the zone (type 0), or anywhere on
     the planet (otherwise), as messg says."""
+    g = ch.world
     if not messg:
         return
 
@@ -138,7 +140,7 @@ def send_to_sense(g: GameWorld, type_: int, messg: str, ch: Character) -> None:
                 write_to_output(g, i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
         elif planet_check(g, ch, tch):
             blah = ch.sense_location()
-            power = _stronger_or_weaker(g, ch, tch)
+            power = _stronger_or_weaker(ch, tch)
             align = _aura(ch)
             who = tch.introduced_name(ch) if readIntro(tch, ch) == 1 else "someone"
             if "land" in messg:
@@ -185,7 +187,7 @@ def _off_planet(g: GameWorld, here: room_vnum | None, there: room_vnum | None) -
     return False
 
 
-def _hidden_power(g: GameWorld, obj: Object, ch: Character) -> bool:
+def _hidden_power(obj: Object, ch: Character) -> bool:
     """Whether ch's power is past what the scouter can read."""
     pl = ch.current_power_level()
     return (
@@ -195,9 +197,10 @@ def _hidden_power(g: GameWorld, obj: Object, ch: Character) -> bool:
     )
 
 
-def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: int) -> None:
+def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
     """Scouters on the planet pick up ch: nearby in the zone (type 0; rising if num is 1), anywhere (type 1), or with
     where ch is (type 2). Those that can't read so much power show question marks."""
+    g = ch.world
     if not messg:
         return
 
@@ -222,7 +225,7 @@ def send_to_scouter(g: GameWorld, messg: str, ch: Character, num: int, type_: in
             continue
         if ch.in_room == tch.in_room:
             continue
-        hidden = _hidden_power(g, obj, ch)
+        hidden = _hidden_power(obj, ch)
         if type_ == 0:
             if num == 1:
                 if hidden:
@@ -266,7 +269,8 @@ _QUAKE_PLANETS = (
 )  # fmt: skip
 
 
-def send_to_worlds(g: GameWorld, ch: Character) -> None:
+def send_to_worlds(ch: Character) -> None:
+    g = ch.world
     pl = ch.effective_maximum_power_level()
     if pl > 2000000000:
         message = "@RThe whole planet begins to quake violently as if the world is ending!@n\r\n"

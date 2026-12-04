@@ -382,7 +382,7 @@ class CmdLockout(Command):
             _print_lockout(g, ch)
             return
 
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             _lock_write(g, ch, arg)
             return
@@ -408,7 +408,7 @@ class CmdAdvance(Command):
         if not name:
             ch.send("Advance who?\r\n")
             return
-        victim = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
+        victim = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
         if victim is None:
             ch.send("That player is not here.\r\n")
             return
@@ -469,7 +469,7 @@ class CmdAdvance(Command):
                 oldlevel,
             )
 
-        gain_exp_regardless(g, victim, level_exp(victim, newlevel) - victim.exp)
+        gain_exp_regardless(victim, level_exp(victim, newlevel) - victim.exp)
         save_char(g, victim)
 
 
@@ -1279,13 +1279,13 @@ class CmdSet(Command):
         # find the target
         player_i = 0
         if is_player:
-            found = get_player_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
+            found = get_player_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
             if found is None:
                 ch.send("There is no such player.\r\n")
                 return
             vict = found
         elif not is_file:
-            found = get_char_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
+            found = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
             if found is None:
                 ch.send("There is no such creature.\r\n")
                 return
@@ -1355,7 +1355,7 @@ class CmdChown(Command):
                 taken_off = True
         # then it's looked for, as the victim sees, among what they carry
         t = search_target(buf2)
-        obj = get_obj_in_list_vis(g, victim, t, victim.carrying)
+        obj = get_obj_in_list_vis(victim, t, victim.carrying)
         buf2 = t.name  # the finder took off any "2."
         if obj is None and not taken_off:
             ch.send("{} does not appear to have the {}.\r\n", victim.display_name(), buf2)

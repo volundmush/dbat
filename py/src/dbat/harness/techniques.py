@@ -222,7 +222,7 @@ class Driver:
         from dbat.vnum import mob_vnum
 
         g, victim, attack = self.g, self.victim, self.grid.attacks[a]
-        dummy = get_char_room_vis(g, att, search_target("dummy"))
+        dummy = get_char_room_vis(att, search_target("dummy"))
         beast = None
         if attack.beast:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
             beast = att = read_mobile(g, mob_vnum(310))  # type: ignore[assignment]
@@ -274,7 +274,7 @@ class Driver:
         from dbat.vnum import mob_vnum
 
         g, victim = self.g, self.victim
-        dummy = get_char_room_vis(g, att, search_target("dummy"))
+        dummy = get_char_room_vis(att, search_target("dummy"))
         chars: list[Character | None] = [att, victim, cast.helper]
         if sc.by_mob:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
             mob = read_mobile(g, mob_vnum(310))

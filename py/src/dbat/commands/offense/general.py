@@ -249,7 +249,7 @@ class CmdRescue(Command):
         if not arg:
             ch.send("Whom do you wish to rescue?\r\n")
             return
-        helpee = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        helpee = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
         if helpee is None:
             ch.send(g.config_info.play.NOPERSON)
         elif helpee is ch:
@@ -319,7 +319,7 @@ class CmdAssist(Command):
         if not arg:
             ch.send("Whom do you wish to assist?\r\n")
             return
-        helpee = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        helpee = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
         if helpee is None:
             ch.send(g.config_info.play.NOPERSON)
         elif helpee is ch:
@@ -352,7 +352,7 @@ class CmdKill(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if ch.is_npc() or not has_flag(ch, AdminFlag.INSTANTKILL):
             return
         arg, _ = take_arg(argument)
@@ -360,7 +360,7 @@ class CmdKill(Command):
         if not arg:
             ch.send("Kill who?\r\n")
             return
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
         if vict is None:
             ch.send("They aren't here.\r\n")
         elif ch is vict:

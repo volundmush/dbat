@@ -87,16 +87,16 @@ class Social(Command):
             arg = ""
 
         t = search_target(arg)
-        vict = get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, t, FindFlag.CHAR_ROOM)
         if vict is None:
             if action.char_obj_found:
                 t.number = None
-                targ = get_obj_in_list_vis(g, ch, t, ch.carrying)
+                targ = get_obj_in_list_vis(ch, t, ch.carrying)
                 if targ is None:
                     room = room_of(g, ch.in_room)
                     if room is not None:
                         t.number = None
-                        targ = get_obj_in_list_vis(g, ch, t, room.contents)
+                        targ = get_obj_in_list_vis(ch, t, room.contents)
                 if targ is not None:
                     act(_message_text(action.char_obj_found), hide, ch, targ, None, act_target(act_to.actor))
                     act(_message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
@@ -151,7 +151,7 @@ def do_insult(g: GameWorld, ch: Character, argument: str) -> None:
     if not arg:
         ch.send("I'm sure you don't want to insult *everybody*...\r\n")
         return
-    victim = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+    victim = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
     if victim is None:
         ch.send("Can't hear you!\r\n")
         return
@@ -196,7 +196,7 @@ def do_gmote(g: GameWorld, ch: Character, argument: str) -> None:
             return
         seen = _message_text(action.others_no_arg)
     else:
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("{}\r\n", _message_text(action.not_found))
             return

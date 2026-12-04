@@ -1539,7 +1539,7 @@ class CmdFeed(Command):
             obj,
             vict,
         )
-        mag_objectmagic(g, vict, obj, "")
+        mag_objectmagic(vict, obj, "")
 
 
 class CmdDecapitate(Command):

@@ -751,7 +751,7 @@ class CmdMeditate(Command):
             _break_mind_link(g, ch)
             return
 
-        obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        obj = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
         if obj is None:
             ch.send(syntax)
             return
@@ -1103,7 +1103,7 @@ def _player_tick(g: GameWorld, ch: Character, cash: bool) -> None:
         ch.combo = None
         ch.combhits = 0
     if ch.moon_ok():
-        oozaru_transform(g, ch)
+        oozaru_transform(ch)
     if cash and ch.bank_gold > 0:
         inc = ch.bank_interest()
         ch.lastint = g.LASTINTEREST
@@ -1168,4 +1168,4 @@ class CmdTeach(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        do_teach(self.g, self.ch, self.args)
+        do_teach(self.ch, self.args)

@@ -78,8 +78,8 @@ __all__ = [
     "shop_keeper",
 ]
 
-# SPECIAL(name): bool name(GameWorld *g, Character *ch, void *me, int cmd, std::string_view argument)
-type SPECIAL = Callable[[GameWorld, Character, object, Match | None, str], bool]
+# SPECIAL(name): bool name(Character *ch, void *me, int cmd, std::string_view argument) (the C++'s took the world first)
+type SPECIAL = Callable[[Character, object, Match | None, str], bool]
 
 
 # ********************************************************************
@@ -87,7 +87,8 @@ type SPECIAL = Callable[[GameWorld, Character, object, Match | None, str], bool]
 # ********************************************************************
 
 
-def dump(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+    g = ch.world
     while (k := first_obj(g, room_contents_slot(g, ch.in_room) or id_list())) is not None:
         act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
         k.extract()
@@ -107,7 +108,7 @@ def dump(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
         ch.send("You are awarded for outstanding performance.\r\n")
         act("$n has been awarded for being a good citizen.", True, ch, None, None, act_target(act_to.room))
         if ch.total_level() < 3:
-            gain_exp(g, ch, value)
+            gain_exp(ch, value)
         else:
             ch.gold = ch.gold + value
     return True
@@ -147,8 +148,9 @@ def _pet_price(pet: Character) -> int:
     return pet.total_level() * 300
 
 
-def pet_shops(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     # The pets wait in the room after this one.
+    g = ch.world
     here = ch.in_room
     following = g.rooms.after(here if here is not None else room_vnum(-1))  # nowhere, as -1: before every room
     pet_room = following.number if following is not None else None
@@ -203,8 +205,9 @@ def _plural(n: int) -> str:
     return "s" if n > 1 else ""
 
 
-def _scouter_news(g: GameWorld, ch: Character, text: str) -> None:
+def _scouter_news(ch: Character, text: str) -> None:
     """text to everyone else playing who wears a scouter."""
+    g = ch.world
     for d in g.each_connection():
         if d.connected != ConnectionState.PLAYING or nn(d.character).is_npc():
             continue
@@ -226,7 +229,8 @@ def expire_auction_lots(g: GameWorld) -> None:
             obj.extract()
 
 
-def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+    g = ch.world
     found = False
     auct_room = AUCTION_ROOM
 
@@ -246,7 +250,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
                 continue
 
             ch.send("@wYou cancel the auction of {}@w and it is returned to you.@n\r\n", obj.short_description)  # fmt: skip
-            _scouter_news(g, ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
+            _scouter_news(ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
                                             obj.short_description))  # fmt: skip
             obj.leave()
             ch.inventory.add(obj)
@@ -322,7 +326,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
 
         value = parse_int(arg2)
 
-        obj2 = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
+        obj2 = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
         if obj2 is None:
             ch.send("You don't have that item to auction.\r\n")
             return True
@@ -353,7 +357,7 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
         ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
         mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
                            obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
-        _scouter_news(g, ch, str_format(
+        _scouter_news(ch, str_format(
             "@RScouter Auction News@D: @GThe item, @w{}@G, has been placed on auction for @Y{}@G zenni.@n\r\n",
             obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
         return True
@@ -367,8 +371,9 @@ def auction(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
 # ********************************************************************
 
 
-def _last_in_room(g: GameWorld, ch: Character, vnum: int) -> Object | None:
+def _last_in_room(ch: Character, vnum: int) -> Object | None:
     """The last object of that vnum lying in ch's room."""
+    g = ch.world
     found: Object | None = None
     for i in room_contents(g, ch.in_room):
         if obj_get_vnum(g, i) == obj_vnum(vnum):
@@ -379,9 +384,9 @@ def _last_in_room(g: GameWorld, ch: Character, vnum: int) -> Object | None:
 _HTANK_HELP = "@WHealing Tank Commands:\r\nhtank [ enter | exit | check ]@n"
 
 
-def healtank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     arg, _ = take_arg(argument)
-    htank = _last_in_room(g, ch, 65)
+    htank = _last_in_room(ch, 65)
 
     if not cmd_is(cmd, "htank"):
         return False
@@ -469,8 +474,9 @@ _AUGMENTS = (
 )  # fmt: skip
 
 
-def augmenter(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """This controls stat augmenter functions."""
+    g = ch.world
     arg, _ = take_arg(argument)
 
     if not cmd_is(cmd, "augment"):  # They are not using the right command, ignore them.
@@ -520,7 +526,8 @@ _GRAVITY_HUM = "It hums for a moment\r\nbefore you feel the pressure on your bod
 _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you feel a change in pressure on your body.@n"
 
 
-def _gravity_set(g: GameWorld, ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
+def _gravity_set(ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
+    g = ch.world
     ch.send("You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
     act(_GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
     room = ch.in_room
@@ -531,10 +538,11 @@ def _gravity_set(g: GameWorld, ch: Character, obj: Object, how: str, gravity: in
     obj.weight = weight
 
 
-def gravity(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """This controls gravity generator functions."""
+    g = ch.world
     arg, _ = take_arg(argument)
-    found = _last_in_room(g, ch, 11)
+    found = _last_in_room(ch, 11)
     if not (cmd_is(cmd, "gravity") or cmd_is(cmd, "generator")):
         return False
     if not arg:
@@ -552,7 +560,7 @@ def gravity(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
         if obj.weight == 0:
             ch.send("The gravity generator is already set to that.\r\n")
             return True
-        _gravity_set(g, ch, obj, "normal", 10 if heavy_world else 0, 0, False)
+        _gravity_set(ch, obj, "normal", 10 if heavy_world else 0, 0, False)
         return True
     if str_eq_nocase("10", arg):
         if obj.weight == 10:
@@ -562,16 +570,16 @@ def gravity(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
             ch.send("The gravity around you is already at that.\r\n")
             return True
         if heavy_world:
-            _gravity_set(g, ch, obj, "normal", 10, 0, True)
+            _gravity_set(ch, obj, "normal", 10, 0, True)
         else:
-            _gravity_set(g, ch, obj, "ten times", 10, 10, False)
+            _gravity_set(ch, obj, "ten times", 10, 10, False)
         return True
     for setting, said in _GRAVITIES:
         if str_eq_nocase(str(setting), arg):
             if obj.weight == setting:
                 ch.send("The gravity generator is already set to that.\r\n")
                 return True
-            _gravity_set(g, ch, obj, said + " times", setting, setting, True)
+            _gravity_set(ch, obj, said + " times", setting, setting, True)
             return True
     ch.send("That is not a proper command for this device.\r\n")
     for line in _GRAVITY_HELP:
@@ -579,9 +587,10 @@ def gravity(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument
     return True
 
 
-def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+    g = ch.world
     num = 0
-    obj = _last_in_room(g, ch, 3034)  # an ATM here, if any: this also runs for a carried cashcard
+    obj = _last_in_room(ch, 3034)  # an ATM here, if any: this also runs for a carried cashcard
     broken = obj is not None and has_flag(obj, ExtraFlag.BROKEN)
 
     if cmd_is(cmd, "balance"):
@@ -611,7 +620,7 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
         if not arg2:
             ch.send("You want to transfer it to who?!\r\n")
             return True
-        vict = get_player_vis(g, ch, search_target(arg2), FindFlag.CHAR_WORLD)
+        vict = get_player_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if vict is None:
             vict = Character(g)
             clear_char(vict)
@@ -703,16 +712,18 @@ def bank(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: s
     return False
 
 
-def postmaster(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def postmaster(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """(mail.cpp) The postmaster: mail, check, receive (dbat.db.mail does them)."""
+    g = ch.world
     from dbat.db.mail import postmaster as _postmaster
 
     return _postmaster(g, ch, me, cmd, argument)
 
 
-def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def shop_keeper(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """(shop.cpp) A shopkeeper's commands: buying, selling, valuing, listing, appraising, and stealing (systems.shop
     does them)."""
+    g = ch.world
     from dbat.entities import Character as _char_data
 
     keeper = me
@@ -720,7 +731,7 @@ def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: Match | None, argu
     shop = next((s for s in g.shops.all() if s.keeper == keeper.nr), None)
     if shop is None:
         return False
-    if shop.func is not None and shop.func(g, ch, me, cmd, argument):  # type: ignore[operator] (secondary function)
+    if shop.func is not None and shop.func(ch, me, cmd, argument):  # type: ignore[operator] (secondary function)
         return True
     if keeper is ch:
         if cmd:
@@ -732,11 +743,12 @@ def shop_keeper(g: GameWorld, ch: Character, me: object, cmd: Match | None, argu
         return False
     from dbat.systems.shop import shop_command  # shop assigns this as the keepers' procedure
 
-    return shop_command(g, ch, keeper, shop, cmd, argument)
+    return shop_command(ch, keeper, shop, cmd, argument)
 
 
-def guild(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+def guild(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     """(guild.cpp) A guildmaster's commands: practice, gain, forget, study, grand (systems.guild does them)."""
+    g = ch.world
     from dbat.entities import Character as _char_data
 
     keeper = me
@@ -744,17 +756,18 @@ def guild(g: GameWorld, ch: Character, me: object, cmd: Match | None, argument: 
     guild_nr = next((gd for gd in g.guilds.all() if gd.gm == keeper.nr), None)
     if guild_nr is None:
         return False
-    if guild_nr.func is not None and guild_nr.func(g, ch, me, cmd, argument):  # type: ignore[operator]
+    if guild_nr.func is not None and guild_nr.func(ch, me, cmd, argument):  # type: ignore[operator]
         return True  # the mob's own special
     # Is the GM able to train?
     if not keeper.is_awake():
         return False
     from dbat.systems.guild import guild_command  # guild assigns this as the masters' procedure
 
-    return guild_command(g, ch, keeper, guild_nr, cmd, argument)
+    return guild_command(ch, keeper, guild_nr, cmd, argument)
 
 
-def npc_steal(g: GameWorld, ch: Character, victim: Character) -> None:
+def npc_steal(ch: Character, victim: Character) -> None:
+    g = ch.world
     if victim.is_npc():
         return
     if ch.is_npc():

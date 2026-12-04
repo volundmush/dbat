@@ -157,7 +157,7 @@ class Skills:
                 else:
                     from dbat.systems.local_limits import gain_exp
 
-                    gain_exp(g, self, 5000000)
+                    gain_exp(self, 5000000)
 
     def check_skill(self: Character, skill: Skill) -> bool:
         """Whether they know the skill they are trying to use (an NPC always does)"""

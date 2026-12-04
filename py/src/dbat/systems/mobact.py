@@ -50,7 +50,8 @@ lazy from dbat.commands.other.grapple import CmdEscape
 __all__ = ["clearMemory", "mobile_activity", "remember"]
 
 
-def _player_present(g: GameWorld, ch: Character) -> bool:
+def _player_present(ch: Character) -> bool:
+    g = ch.world
     if not ch.in_room:
         return False
     found = False
@@ -81,7 +82,7 @@ def mobile_activity(g: GameWorld) -> None:
                 mud_log(str_format("SYSERR: {} (#{:d}): Attempting to call non-existing mob function.",
                                    ch.display_name(), raw_or_none(ch.mob_vnum())))  # fmt: skip
                 set_flag(ch, MobFlag.SPEC, False)
-            elif index.func(g, ch, ch, None, ""):  # type: ignore[operator]
+            elif index.func(ch, ch, None, ""):  # type: ignore[operator]
                 continue  # go to next char
 
         # If the mob has no specproc, do the default actions
@@ -95,7 +96,7 @@ def mobile_activity(g: GameWorld) -> None:
             and ch.is_awake()
             and not has_flag(ch, MobFlag.NOSCAVENGER)
             and not has_flag(ch, MobFlag.NOKILL)
-            and (not _player_present(g, ch) or axion_dice(g, 0) > 118)
+            and (not _player_present(ch) or axion_dice(g, 0) > 118)
             and room_contents_slot(g, ch.in_room)
             and rand_number(g, 1, 100) >= 95
         ):
@@ -256,7 +257,7 @@ def mobile_activity(g: GameWorld) -> None:
                         shopnr = shop
                 for sobj in ch.inventory:
                     if shopnr is not None and not shop_producing(
-                        g, sobj, shopnr
+                        sobj, shopnr
                     ):  # a builder can take a keeper's shop away
                         ch.gold = ch.gold + sobj.cost
                         sobj.extract()
@@ -282,7 +283,7 @@ def mobile_activity(g: GameWorld) -> None:
                     break  # found
 
         if ch.fighting and rand_number(g, 1, 30) >= 25:
-            _mob_taunt(g, ch)
+            _mob_taunt(ch)
 
         # Helper Mobs
         if has_flag(ch, MobFlag.HELPER) and not has_flag(ch, AffFlag.BLIND) and not has_flag(ch, AffFlag.CHARM):
@@ -311,7 +312,7 @@ def mobile_activity(g: GameWorld) -> None:
                     # Is the shopkeeper in his shop? Does the shopkeeper prevent stealing?
                     if (
                         shop is not None
-                        and ok_shop_room(g, shop, vict.in_room)
+                        and ok_shop_room(shop, vict.in_room)
                         and ShopFlag.ALLOW_STEAL not in shop.bitvector
                     ):
                         found = True
@@ -330,8 +331,8 @@ def mobile_activity(g: GameWorld) -> None:
                     continue
                 if ch.mob_vnum() == vict.mob_vnum():
                     continue
-                if ch.total_level() >= vict.total_level() and roll_skill(g, ch, Skill.SLEIGHT_OF_HAND):
-                    npc_steal(g, ch, vict)
+                if ch.total_level() >= vict.total_level() and roll_skill(ch, Skill.SLEIGHT_OF_HAND):
+                    npc_steal(ch, vict)
                     found = True
 
 
@@ -407,13 +408,14 @@ _STANDING_TAUNTS = (
 )  # fmt: skip
 
 
-def _taunt(g: GameWorld, ch: Character, vict: Character, lines: tuple[str, str]) -> None:
+def _taunt(ch: Character, vict: Character, lines: tuple[str, str]) -> None:
     act(lines[0], True, ch, None, vict, act_target(act_to.notvict))
     act(lines[1], True, ch, None, vict, act_target(act_to.vict))
 
 
-def _mob_taunt(g: GameWorld, ch: Character) -> None:
+def _mob_taunt(ch: Character) -> None:
     """This handles NPCs taunting opponents or reacting to combat."""
+    g = ch.world
     if has_flag(room_of(g, ch.in_room), RoomFlag.SPACE):  # In space.... nobody cares.
         return
     vict = ch.fighting
@@ -422,26 +424,26 @@ def _mob_taunt(g: GameWorld, ch: Character) -> None:
 
     if not ch.is_humanoid() and not room_sunken(g, ch.in_room):
         # They are an animal and they are not in the water.
-        _taunt(g, ch, vict, _ANIMAL_TAUNTS[rand_number(g, 1, 12) - 1])
+        _taunt(ch, vict, _ANIMAL_TAUNTS[rand_number(g, 1, 12) - 1])
     elif not ch.is_humanoid():  # Animal under water
-        _taunt(g, ch, vict, _UNDERWATER_TAUNTS[rand_number(g, 1, 7) - 1])
+        _taunt(ch, vict, _UNDERWATER_TAUNTS[rand_number(g, 1, 7) - 1])
     elif not has_flag(ch, MobFlag.DUMMY):  # They are intelligent
         message = rand_number(g, 1, 10)
         if not room_sunken(g, ch.in_room):
             if has_flag(ch, AffFlag.FLYING):  # They are flying
-                _taunt(g, ch, vict, _FLYING_TAUNTS[message - 1])
+                _taunt(ch, vict, _FLYING_TAUNTS[message - 1])
             else:  # They are not flying.
                 message = rand_number(g, 1, 13)
                 if message == 3 and ch.race is Race.ANDROID:
-                    _taunt(g, ch, vict, _ANDROID_SPARKS)
+                    _taunt(ch, vict, _ANDROID_SPARKS)
                 else:
-                    _taunt(g, ch, vict, _STANDING_TAUNTS[message - 1])
+                    _taunt(ch, vict, _STANDING_TAUNTS[message - 1])
 
 
 # Mob Memory Routines
 
 
-def remember(g: GameWorld, ch: Character, victim: Character) -> None:
+def remember(ch: Character, victim: Character) -> None:
     """make ch remember victim"""
     if not ch.is_npc() or victim.is_npc() or has_flag(victim, PrefFlag.NOHASSLE):
         return

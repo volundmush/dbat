@@ -120,7 +120,7 @@ def do_attach(g: GameWorld, ch: Character, argument: str) -> None:
     here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
 
     if is_abbrev(arg, "mobile") or is_abbrev(arg, "mtr"):
-        victim = get_char_vis(g, ch, search_target(targ_name), FindFlag.CHAR_WORLD)
+        victim = get_char_vis(ch, search_target(targ_name), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(g, ch, num_arg)
             if victim is None:
@@ -138,7 +138,7 @@ def do_attach(g: GameWorld, ch: Character, argument: str) -> None:
         ch.send("Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, victim.short_descr, raw_or_none(victim.mob_vnum()))  # fmt: skip
 
     elif is_abbrev(arg, "object") or is_abbrev(arg, "otr"):
-        obj = get_obj_vis(g, ch, search_target(targ_name))
+        obj = get_obj_vis(ch, search_target(targ_name))
         if obj is None:  # search room for one with this vnum
             obj = _first_obj_numbered(g, _room_ids(g, ch), num_arg)
             if obj is None:  # search inventory for one with this vnum
@@ -219,7 +219,7 @@ def do_detach(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     if is_abbrev(arg1, "mobile") or str_eq_nocase(arg1, "mtr"):
-        victim = get_char_vis(g, ch, search_target(arg2), FindFlag.CHAR_WORLD)
+        victim = get_char_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(g, ch, num_arg)
             if victim is None:
@@ -230,7 +230,7 @@ def do_detach(g: GameWorld, ch: Character, argument: str) -> None:
         else:
             trigger = arg3
     elif is_abbrev(arg1, "object") or str_eq_nocase(arg1, "otr"):
-        obj = get_obj_vis(g, ch, search_target(arg2))
+        obj = get_obj_vis(ch, search_target(arg2))
         if obj is None:  # search room for one with this vnum
             obj = _first_obj_numbered(g, _room_ids(g, ch), num_arg)
             if obj is None:  # search inventory for one with this vnum
@@ -245,17 +245,17 @@ def do_detach(g: GameWorld, ch: Character, argument: str) -> None:
     else:
         here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
         # Thanks to Carlos Myers for fixing the line below: the first of these that finds something
-        obj = get_obj_in_equip_vis(g, ch, search_target(arg1), ch.equipment)
+        obj = get_obj_in_equip_vis(ch, search_target(arg1), ch.equipment)
         if obj is None:
-            obj = get_obj_in_list_vis(g, ch, search_target(arg1), ch.carrying)
+            obj = get_obj_in_list_vis(ch, search_target(arg1), ch.carrying)
         if obj is None:
-            victim = get_char_room_vis(g, ch, search_target(arg1))
+            victim = get_char_room_vis(ch, search_target(arg1))
         if obj is None and victim is None and here is not None:
-            obj = get_obj_in_list_vis(g, ch, search_target(arg1), here.contents)
+            obj = get_obj_in_list_vis(ch, search_target(arg1), here.contents)
         if obj is None and victim is None:
-            victim = get_char_vis(g, ch, search_target(arg1), FindFlag.CHAR_WORLD)
+            victim = get_char_vis(ch, search_target(arg1), FindFlag.CHAR_WORLD)
         if obj is None and victim is None:
-            obj = get_obj_vis(g, ch, search_target(arg1))
+            obj = get_obj_vis(ch, search_target(arg1))
         if obj is None and victim is None:
             ch.send("Nothing around by that name.\r\n")
         trigger = arg2

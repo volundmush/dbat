@@ -164,11 +164,11 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str) -> None:
 
     if dotmode == find_dots.indiv:
         # Thanks to Carlos Myers for fixing the line below
-        pos = get_obj_pos_in_equip_vis(g, ch, search_again(t), ch.equipment)
+        pos = get_obj_pos_in_equip_vis(ch, search_again(t), ch.equipment)
         if pos is not None:
             ch.equipment.unequip(pos).extract()
             return
-        obj = get_obj_in_list_vis(g, ch, search_again(t), ch.carrying)
+        obj = get_obj_in_list_vis(ch, search_again(t), ch.carrying)
         if obj is not None:
             obj.extract()
         return
@@ -176,7 +176,7 @@ def do_mjunk(g: GameWorld, ch: Character, argument: str) -> None:
         if dotmode == find_dots.all or isname(t.name, item.name):
             item.extract()
     # Thanks to Carlos Myers for fixing the line below
-    while (pos := get_obj_pos_in_equip_vis(g, ch, search_again(t), ch.equipment)) is not None:
+    while (pos := get_obj_pos_in_equip_vis(ch, search_again(t), ch.equipment)) is not None:
         ch.equipment.unequip(pos).extract()
 
 

@@ -129,12 +129,12 @@ class CmdThrow(Command):
         if ch.is_sparring():
             self.send("You can not spar with throw.\r\n")
             return
-        obj = get_obj_in_list_vis(g, ch, search_target(what), ch.carrying)
-        who = None if obj is not None else get_char_vis(g, ch, search_target(what), FindFlag.CHAR_ROOM)
+        obj = get_obj_in_list_vis(ch, search_target(what), ch.carrying)
+        who = None if obj is not None else get_char_vis(ch, search_target(what), FindFlag.CHAR_ROOM)
         if obj is None and who is None:
             self.send("You do not have that object or character to throw!\r\n")
             return
-        vict = get_char_vis(g, ch, search_target(target), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(target), FindFlag.CHAR_ROOM)
         if vict is None:
             vict = ch.fighting
             if vict is None or vict.in_room != ch.in_room:
@@ -168,7 +168,7 @@ class CmdThrow(Command):
                 )
                 return
             self.multithrow = False
-        if not tech_handle_zanzoken(g, ch, vict, "$p"):
+        if not tech_handle_zanzoken(ch, vict, "$p"):
             ch.combo = None
             ch.combhits = 0
             set_flag(vict, AffFlag.ZANZOKEN, False)

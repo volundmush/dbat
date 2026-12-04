@@ -72,7 +72,7 @@ class SpiralBlast(KiAttack):
 
     def at_victim(self) -> None:
         self.aim()
-        if tech_handle_zanzoken(self.g, self.ch, self.vict, self.title):
+        if tech_handle_zanzoken(self.ch, self.vict, self.title):
             self.resolve()
         else:
             self.vanished()
@@ -121,7 +121,7 @@ class CmdSpiral(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         word, _ = take_arg(self.args)
         if not ch.can_bear_gravity() or not ch.check_skill(Skill.SPIRAL_COMET) or not ch.limbs_usable(0):
             return
@@ -131,7 +131,7 @@ class CmdSpiral(Command):
         if not ch.has_points_for(int(ch.maximum_ki() * 0.5), 0):
             return
         roll = ch.skill_for_attempt(Skill.SPIRAL_COMET)
-        vict = get_char_vis(g, ch, search_target(word), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(word), FindFlag.CHAR_ROOM)
         if vict is None and (vict := ch.fighting) is None:
             self.send("Nothing around here by that name.")
             return

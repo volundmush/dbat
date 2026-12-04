@@ -1462,7 +1462,7 @@ class CmdShimmer(Command):
         if place is not None:
             location = room_vnum(place)
         else:
-            tar = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+            tar = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
             if tar is None:
                 ch.send("@RThat target doesn't exist.@n\r\n")
                 _shimmer_usage(g, ch)

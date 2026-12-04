@@ -267,7 +267,7 @@ def _clothesbeam(g: GameWorld, ch: Character, req: _form_request) -> None:
         ch.send("Who do you want to hit with clothesbeam?\r\nSyntax: create clothesbeam (target)\r\n")
         return
 
-    vict = get_char_vis(g, ch, search_target(req.arg2), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, search_target(req.arg2), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("Clothesbeam who?\r\nSyntax: create clothesbeam (target)\r\n")
         return
@@ -531,7 +531,7 @@ def _augment(g: GameWorld, ch: Character, what: str) -> None:
     if ch.total_level() < 80:
         ch.send("You need to be at least level 80 to use these kits.\r\n")
         return
-    kit = get_obj_in_list_vis(g, ch, search_target("Augmentation"), ch.carrying)
+    kit = get_obj_in_list_vis(ch, search_target("Augmentation"), ch.carrying)
     if kit is None:
         ch.send("You don't have a Circuit Augmentation Kit.\r\n")
         return
@@ -753,7 +753,7 @@ class CmdIngest(Command):
             add_commas(stam),
         )
         _takes_after(g, ch, vict)
-        handle_ingest_learn(g, ch, vict)
+        handle_ingest_learn(ch, vict)
         die(vict, None)
 
 
@@ -779,9 +779,9 @@ class CmdPlant(Command):
             ch.send("That isn't such a good idea...\r\n")
             return
 
-        roll = roll_skill(g, ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
+        roll = roll_skill(ch, Skill.SLEIGHT_OF_HAND) + rand_number(g, 1, 3)
         fail = rand_number(g, 1, 105)
-        detect = 0 if vict.position < Position.SLEEPING else roll_skill(g, vict, Skill.SPOT) + rand_number(g, 1, 3)
+        detect = 0 if vict.position < Position.SLEEPING else roll_skill(vict, Skill.SPOT) + rand_number(g, 1, 3)
         # NO NO With Imp's and Shopkeepers, and if player planting is not allowed
         if (
             has_flag(vict, AdminFlag.NOSTEAL) or vict.special_procedure() is shop_keeper
@@ -1238,7 +1238,7 @@ class UseBase(Command):
     """Use, or swallow, something carried. What isn't refused here works its magic."""
 
     def execute(self) -> None:
-        g, ch = self.g, self.ch
+        ch = self.ch
         arg, rest = take_word(self.args)
         buf = skip_spaces(rest)
 
@@ -1246,7 +1246,7 @@ class UseBase(Command):
             ch.send("What do you want to {}?\r\n", self.name)
             return
         t = search_target(arg)
-        mag_item = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        mag_item = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name  # the finder took off any "2."
         if mag_item is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -1287,7 +1287,7 @@ class CmdSwallow(UseBase):
         if refusal:
             ch.send(refusal)
             return
-        mag_objectmagic(self.g, ch, item, rest)
+        mag_objectmagic(ch, item, rest)
 
 
 class CmdWimpy(Command):
@@ -1339,15 +1339,15 @@ class CmdCompare(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg1, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
         if not arg1 or not arg2:
             ch.send("Compare what to what?\n\r")
             return
-        o1, _, obj1 = generic_find(g, arg1, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
-        o2, _, obj2 = generic_find(g, arg2, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
+        o1, _, obj1 = generic_find(arg1, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
+        o2, _, obj2 = generic_find(arg2, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
         if o1 is None or o2 is None:
             ch.send("You do not have that item.\r\n")
             return
@@ -1372,13 +1372,13 @@ class CmdBreak(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
         if not arg:
             ch.send("Usually you break SOMETHING.\r\n")
             return
-        found, _, obj = generic_find(g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
+        found, _, obj = generic_find(arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP, ch)
         if found is None or obj is None:
             ch.send("Can't seem to find what you want to break!\r\n")
             return
@@ -1429,7 +1429,7 @@ def _fix_thing(g: GameWorld, ch: Character, obj: Object, kit: Object) -> None:
         gain = int((level_exp(ch, ch.total_level() + 1) * 0.0003) * ch.skill(Skill.FIX))
         ch.send("@mYou've learned a bit from repairing it. @D[@gEXP@W: @G+{}@D]@n\r\n", add_commas(gain))
         set_flag(ch, PlayerFlag.REPLEARN, True)
-        gain_exp(g, ch, gain)
+        gain_exp(ch, gain)
     elif rand_number(g, 2, 12) >= 10 and has_flag(ch, PlayerFlag.REPLEARN):
         set_flag(ch, PlayerFlag.REPLEARN, False)
         ch.send("@mYou think you might be on to something...@n\r\n")
@@ -1480,7 +1480,7 @@ class CmdFix(Command):
             return
         obj: Object | None = None
         if not self:
-            found, _, obj = generic_find(g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
+            found, _, obj = generic_find(arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
             if found is None or obj is None:
                 ch.send("Can't seem to find what you want to fix!\r\n")
                 return

@@ -739,7 +739,7 @@ def get_char_room_vis(g: GameWorld, ch: Character, name: str, number: int | None
     from dbat.systems.search import get_char_room_vis as find
     from dbat.systems.search import search_target
 
-    return find(g, ch, search_target(name, number))
+    return find(ch, search_target(name, number))
 
 
 def remove(path: str) -> int:

@@ -56,14 +56,14 @@ class BeastAttack(Strike):
         """(saying nothing if there is none)"""
         g, ch = self.g, self.ch
         self.obj = None
-        vict = get_char_vis(g, ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
+        vict = get_char_vis(ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             foe = ch.fighting
             vict = foe if foe is not None and foe.in_room == ch.in_room else None
         if vict is not None:
             self.vict = vict
             return True
-        self.obj = get_obj_in_list_vis(g, ch, search_target(self.word), room_contents_slot(g, ch.in_room) or id_list())
+        self.obj = get_obj_in_list_vis(ch, search_target(self.word), room_contents_slot(g, ch.in_room) or id_list())
         return self.obj is not None
 
     # ---- at someone ----

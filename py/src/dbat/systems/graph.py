@@ -129,7 +129,8 @@ def _launched(buoy: room_vnum | None) -> bool:
     return buoy is not None and buoy > room_vnum(0)
 
 
-def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
+def do_sradar(ch: Character, argument: str) -> None:
+    g = ch.world
     vehicle: Object | None = None
     noship = False
     arg, _ = take_arg(argument)
@@ -137,7 +138,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("You are not flying a ship, maybe you want detect?\r\n")
         return
-    controls = find_control(g, ch)
+    controls = find_control(ch)
     if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
         ch.send("@wYou have nothing to control here!\r\n")
         return
@@ -158,9 +159,9 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
 
     if not arg:
         if ch.admlevel >= AdminLevel.IMMORTAL and noship:
-            printmap(g, ch.in_room, ch, 0, None)
+            printmap(ch.in_room, ch, 0, None)
         else:
-            printmap(g, nn(vehicle).in_room, ch, 0, obj_get_vnum(g, nn(vehicle)))
+            printmap(nn(vehicle).in_room, ch, 0, obj_get_vnum(g, nn(vehicle)))
         return
 
     if ch.ping > 0:
@@ -203,7 +204,7 @@ def do_sradar(g: GameWorld, ch: Character, argument: str) -> None:
 _DRAGONBALLS = tuple(obj_vnum(v) for v in range(20, 27))
 
 
-def _radar_report(g: GameWorld, ch: Character, dir_: Direction | SearchResult, fcount: int) -> None:
+def _radar_report(ch: Character, dir_: Direction | SearchResult, fcount: int) -> None:
     if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ is SearchResult.ALREADY_THERE:
@@ -214,7 +215,8 @@ def _radar_report(g: GameWorld, ch: Character, dir_: Direction | SearchResult, f
         ch.send("@D<@G{:d}@D>@w The radar detects a dragonball {} of here.\r\n", fcount, dir_.label)
 
 
-def do_radar(g: GameWorld, ch: Character, argument: str) -> None:
+def do_radar(ch: Character, argument: str) -> None:
+    g = ch.world
     found2 = any(
         obj_get_vnum(g, o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
         for o in ch.inventory
@@ -240,7 +242,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str) -> None:
             if obj_get_vnum(g, obj) in _DRAGONBALLS:
                 dir_ = find_first_step(g, ch.in_room, obj.in_room)
                 fcount += 1
-                _radar_report(g, ch, dir_, fcount)
+                _radar_report(ch, dir_, fcount)
                 found = True
         for tch in room_people(g, room):
             if tch is ch:
@@ -251,7 +253,7 @@ def do_radar(g: GameWorld, ch: Character, argument: str) -> None:
                 if obj_get_vnum(g, obj) in _DRAGONBALLS:
                     dir_ = find_first_step(g, ch.in_room, tch.in_room)
                     fcount += 1
-                    _radar_report(g, ch, dir_, fcount)
+                    _radar_report(ch, dir_, fcount)
                     found = True
     if not found:
         ch.send("The radar didn't detect any dragonballs on the planet.\r\n")
@@ -311,13 +313,13 @@ def _power_line(vict_pl: int, ch_pl: int) -> int | None:
     return next((i for i, t in enumerate(tests) if t), None)
 
 
-def _sense_power(g: GameWorld, ch: Character, vict: Character) -> None:
+def _sense_power(ch: Character, vict: Character) -> None:
     line = _power_line(vict.current_power_level(), ch.current_power_level())
     if line is not None:
         ch.send("Their power is " + _POWER_THEIR[line])
 
 
-def _sense_alignment(g: GameWorld, ch: Character, vict: Character) -> None:
+def _sense_alignment(ch: Character, vict: Character) -> None:
     """quirk: an alignment of exactly 200, -200, 50 or -50 says nothing"""
     a = vict.alignment
     if 50 < a < 200:
@@ -350,8 +352,9 @@ _SENSE_PLANETS = (
 )
 
 
-def do_track(g: GameWorld, ch: Character, argument: str) -> None:
+def do_track(ch: Character, argument: str) -> None:
     # The character must have the track skill.
+    g = ch.world
     if ch.is_npc() or not ch.skill(Skill.SENSE):
         ch.send("You have no idea how.\r\n")
         return
@@ -377,8 +380,8 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
         act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act("$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
         if vict.race is not Race.ANDROID:
-            _sense_alignment(g, ch, vict)
-            _sense_power(g, ch, vict)
+            _sense_alignment(ch, vict)
+            _sense_power(ch, vict)
         else:
             ch.send("You can't sense their powerlevel as they are a machine.\r\n")
         return
@@ -428,7 +431,7 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
         return
 
     # The person can't see the victim.
-    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+    vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
     if vict is None:
         ch.send("No one is around by that name.\r\n")
         return
@@ -459,7 +462,7 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
                 elsewhere = "@CZenith"
     if elsewhere is not None:
         ch.send("@WSense@D: " + elsewhere + "@n\r\n")
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is not None:
             ch.send("@WSense@D: @Y{}@n\r\n", vict.sense_location())
         return
@@ -489,8 +492,8 @@ def do_track(g: GameWorld, ch: Character, argument: str) -> None:
         act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act("$n looks at $N intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
         if vict.race is not Race.ANDROID:
-            _sense_alignment(g, ch, vict)
-            _sense_power(g, ch, vict)
+            _sense_alignment(ch, vict)
+            _sense_power(ch, vict)
             if not ch.read_sense_memory(vict):
                 ch.send("You will remember their ki signal from now on.\r\n")
                 ch.write_sense_memory(vict)

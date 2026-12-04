@@ -19,7 +19,7 @@ from dbat.consts import (
 from dbat.entities import Character, MobTemplate, Object
 from dbat.net.messages import act, act_target
 from dbat.races import SOFTCAP_FIXED, Race
-from dbat.structs import GameWorld, transform_bonus
+from dbat.structs import transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
 from dbat.util.match import partial_match
 from dbat.util.rng import dice
@@ -48,8 +48,9 @@ __all__ = [
 ]
 
 
-def set_height_and_weight_by_race(g: GameWorld, ch: Character) -> None:
+def set_height_and_weight_by_race(ch: Character) -> None:
     """An NPC's height and weight, rolled for its race and sex."""
+    g = ch.world
     if not ch.is_npc():
         return
     race = ch.race
@@ -200,7 +201,7 @@ android_trans_bonus = _table(
 )
 
 
-def race_current_form(g: GameWorld, ch: Character) -> transform_bonus:
+def race_current_form(ch: Character) -> transform_bonus:
     """The form ch is in: its bonus, multiplier and drain."""
     if _plr_flagged(ch, PlayerFlag.OOZARU):
         return oozaru_form
@@ -303,7 +304,7 @@ def wield_type(chsize: Size, weap: Object) -> WieldEase:
     return WieldEase.ONEHAND if chsize.id >= weap.size.id - 1 else WieldEase.TWOHAND
 
 
-def race_check_can_transform(g: GameWorld, ch: Character) -> bool:
+def race_check_can_transform(ch: Character) -> bool:
     """Whether ch can transform just now (not as an oozaru, nor in kaioken), telling them why not."""
     # No point checking for Saiyan/Halfbreed because it's just as expensive to check for the Oozaru flag.
     if _plr_flagged(ch, PlayerFlag.OOZARU):
@@ -331,7 +332,7 @@ def race_find_form(ch: Character, arg: str) -> transform_bonus | None:
     return None
 
 
-def race_check_trans_unlock(g: GameWorld, ch: Character, tier: int) -> bool:
+def race_check_trans_unlock(ch: Character, tier: int) -> bool:
     """Whether ch has (or now pays for) the form of tier, telling them what it costs or lacks."""
     problem = ch.race.unlock_problem(ch, tier)  # a requirement that isn't paid
     if problem:
@@ -370,7 +371,7 @@ def _bpl_req(ch: Character, tier: int) -> str:
     )
 
 
-def race_display_forms(g: GameWorld, ch: Character) -> None:
+def race_display_forms(ch: Character) -> None:
     """'transform' alone: ch's forms with their base PL requirements."""
     menu = ch.race.forms(ch)
     if menu is None:
@@ -383,7 +384,7 @@ def race_display_forms(g: GameWorld, ch: Character) -> None:
     ch.send(menu.divider)
 
 
-def race_display_trans_req(g: GameWorld, ch: Character) -> None:
+def race_display_trans_req(ch: Character) -> None:
     _sw1 = ch.transclass
     if _sw1 == 1:
         ch.send("\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n")
@@ -393,7 +394,7 @@ def race_display_trans_req(g: GameWorld, ch: Character) -> None:
         ch.send("\r\n@GYou have @gGREAT@G transformation BPL Requirements.@n\r\n")
 
 
-def race_echo_transform(g: GameWorld, ch: Character, tier: int) -> None:
+def race_echo_transform(ch: Character, tier: int) -> None:
     """Tells ch and the room about ch transforming to tier."""
     echo = ch.race.transform_echo(ch, tier)
     if echo is None:
@@ -406,7 +407,7 @@ def race_echo_transform(g: GameWorld, ch: Character, tier: int) -> None:
     act(echo[1], True, ch, None, None, act_target(act_to.room))
 
 
-def race_echo_revert(g: GameWorld, ch: Character, tier: int) -> None:
+def race_echo_revert(ch: Character, tier: int) -> None:
     """Tells ch and the room about ch reverting from tier (nothing for a race whose forms say nothing)."""
     echo = ch.race.revert_echo(ch, tier)
     if echo is not None:

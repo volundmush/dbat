@@ -20,7 +20,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_contents_slot, room_get_geffect, room_sect, room_set_geffect
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import GameWorld, id_list, room_vnum
+from dbat.structs import id_list, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
@@ -43,8 +43,9 @@ __all__ = [
 ]
 
 
-def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str) -> bool:
+def tech_handle_zanzoken(ch: Character, vict: Character, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
+    g = ch.world
     if (
         ((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
         and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING
@@ -109,7 +110,7 @@ def tech_handle_zanzoken(g: GameWorld, ch: Character, vict: Character, name: str
     return True
 
 
-def tech_handle_charge(g: GameWorld, ch: Character, arg: str, minimum: float, attperc: float) -> tuple[bool, float]:
+def tech_handle_charge(ch: Character, arg: str, minimum: float, attperc: float) -> tuple[bool, float]:
     """The share of their charge an attack uses, by the percentage they asked for: (whether it's acceptable, the
     share)."""
     if arg:
@@ -126,15 +127,16 @@ def tech_handle_charge(g: GameWorld, ch: Character, arg: str, minimum: float, at
     return True, attperc
 
 
-def tech_handle_targeting(g: GameWorld, ch: Character, arg: str) -> tuple[bool, Character | None, Object | None]:
+def tech_handle_targeting(ch: Character, arg: str) -> tuple[bool, Character | None, Object | None]:
     """Who or what an attack is aimed at: someone here by that name, else whoever they're fighting, else something here
     by that name. (whether there is one, the victim, the object)"""
-    vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
+    g = ch.world
+    vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
     if vict is None:
         foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             return True, foe, None
-        obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+        obj = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
         if obj is None:
             ch.send("Nothing around here by that name.\r\n")
             return False, None, None
@@ -142,7 +144,8 @@ def tech_handle_targeting(g: GameWorld, ch: Character, arg: str) -> tuple[bool, 
     return True, vict, None
 
 
-def tech_handle_burn(g: GameWorld, ch: Character, vict: Character, face: int) -> None:
+def tech_handle_burn(ch: Character, vict: Character, face: int) -> None:
+    g = ch.world
     if (
         not has_flag(vict, AffFlag.BURNED)
         and rand_number(g, 1, 4) == face
@@ -189,8 +192,10 @@ _INSIDE = (
 
 
 def tech_impact_scenery(
-    g: GameWorld, ch: Character, vict: Character | None, where: room_vnum | None, lava: int, water_too: bool = False
+    ch: Character, vict: Character | None, where: room_vnum | None, lava: int, water_too: bool = False
 ) -> None:
+    g = ch.world
+
     def show(sc: tuple[str, str]) -> None:
         if not sc[0]:
             return
@@ -216,8 +221,9 @@ def tech_impact_scenery(
         show(_INSIDE[rand_number(g, 1, 8) - 1])
 
 
-def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: str) -> None:
+def tech_handle_fireshield(ch: Character, vict: Character, part: str) -> None:
 
+    g = ch.world
     if (
         vict.current_power_level() > 0
         and not has_flag(vict, AffFlag.SPIRIT)
@@ -270,7 +276,8 @@ def tech_handle_fireshield(g: GameWorld, ch: Character, vict: Character, part: s
         vict.send("@RThey appear to be fireproof!@n\r\n")
 
 
-def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> bool:
+def tech_handle_android_absorb(ch: Character, vict: Character) -> bool:
+    g = ch.world
     if vict.race is Race.ANDROID and vict.has_arms() and vict.skill(Skill.ABSORB) > rand_number(g, 1, 140):
         act(
             "@C$N@W absorbs your ki attack and all your charged ki with $S hand!@n",
@@ -308,7 +315,7 @@ def tech_handle_android_absorb(g: GameWorld, ch: Character, vict: Character) -> 
     return False
 
 
-def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
+def tech_handle_crashdown(ch: Character, vict: Character) -> None:
 
     if has_flag(vict, AffFlag.FLYING):
         act("@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
@@ -321,7 +328,8 @@ def tech_handle_crashdown(g: GameWorld, ch: Character, vict: Character) -> None:
         knock_down(vict)
 
 
-def tech_handle_arms(g: GameWorld, ch: Character) -> bool:
+def tech_handle_arms(ch: Character) -> bool:
+    g = ch.world
     if not ch.has_arms():
         ch.send("You have no available arms!\r\n")
         return False

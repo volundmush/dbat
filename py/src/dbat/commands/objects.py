@@ -333,7 +333,7 @@ class CmdRefuel(Command):
 
     def execute(self) -> None:
         g, ch = self.g, self.ch
-        controls = find_control(g, ch)
+        controls = find_control(ch)
         if controls is None:
             ch.send("@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
             return
@@ -749,13 +749,13 @@ class CmdGarden(Command):
 
         # A plant to plant is carried; any other is in the room.
         if str_eq_nocase(arg2, "plant"):
-            obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
+            obj = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
             if obj is None:
                 ch.send("What are you trying to plant?\r\n")
                 ch.send("Syntax: garden (plant in inventory) plant\r\n")
                 return
         else:
-            obj = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
             if obj is None:
                 ch.send("That plant doesn't seem to be here.\r\n")
                 return
@@ -1210,7 +1210,7 @@ def do_auction(g: GameWorld, ch: Character, argument: str) -> None:
         _auc_stat(g, ch, auction_obj(g))
         return
     t = search_target(arg1)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+    obj = get_obj_in_list_vis(ch, t, ch.carrying)
     arg1 = t.name  # the finder takes off a "2."
     if obj is None:
         ch.send("You don't seem to have {} {}.\r\n", AN(arg1), arg1)
@@ -1537,9 +1537,9 @@ def _truffle_bonus(g: GameWorld, ch: Character) -> None:
     if ch.total_level() < 100 and level_exp(ch, ch.total_level() + 1) - ch.exp > 0:
         gain = int(level_exp(ch, ch.total_level() + 1) * 0.011)
         ch.send("@RExp Bonus@D: @G{}@n\r\n", add_commas(gain))
-        gain_exp(g, ch, gain)
+        gain_exp(ch, gain)
     else:
-        gain_exp(g, ch, 1375000)
+        gain_exp(ch, 1375000)
         ch.send("@RExp Bonus@D: @G{}@n\r\n", add_commas(1375000))
 
 
@@ -1760,7 +1760,7 @@ def _perform_put(g: GameWorld, ch: Character, obj: Object, cont: Object) -> None
 def _put_some(g: GameWorld, ch: Character, what: str, cont: Object, howmany: int) -> None:
     """put <object> <container>, of so many"""
     t = search_target(what)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+    obj = get_obj_in_list_vis(ch, t, ch.carrying)
     what = t.name  # the finder takes off a "2."
     if obj is None:
         ch.send("You aren't carrying {} {}.\r\n", AN(what), what)
@@ -1771,7 +1771,7 @@ def _put_some(g: GameWorld, ch: Character, what: str, cont: Object, howmany: int
     for match in ch.inventory.starting_at(obj):
         if not howmany:
             break
-        if not obj_named_and_visible(g, ch, what, match) or match is cont:
+        if not obj_named_and_visible(ch, what, match) or match is cont:
             continue
         howmany -= 1
         _perform_put(g, ch, match, cont)
@@ -1825,7 +1825,7 @@ class CmdPut(Command):
         if not thecont:
             ch.send("What do you want to put {} in?\r\n", "it" if obj_dotmode == find_dots.indiv else "them")
             return
-        _, _, cont = generic_find(g, thecont, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
+        _, _, cont = generic_find(thecont, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
         if cont is None:
             ch.send("You don't see {} {} here.\r\n", AN(thecont), thecont)
             return
@@ -1980,7 +1980,7 @@ def _get_from_container(
         return
     if dotmode == find_dots.indiv:
         t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, cont.contains)
+        obj = get_obj_in_list_vis(ch, t, cont.contains)
         arg = t.name  # the finder takes off a "2."
         if obj is None:
             act(
@@ -1993,7 +1993,7 @@ def _get_from_container(
             )
             return
         for match in cont.inventory.starting_at(obj):
-            if not obj_named_and_visible(g, ch, arg, match):
+            if not obj_named_and_visible(ch, arg, match):
                 continue
             if not howmany:
                 break
@@ -2039,13 +2039,13 @@ def _get_from_room(g: GameWorld, ch: Character, arg: str, howmany: int) -> None:
             return
         contents = room_contents_slot(g, here) or id_list()
         t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, contents)
+        obj = get_obj_in_list_vis(ch, t, contents)
         arg = t.name  # the finder takes off a "2."
         if obj is None:
             ch.send("You don't see {} {} here.\r\n", AN(arg), arg)
             return
         for match in obj_list_from(g, contents, obj):
-            if not obj_named_and_visible(g, ch, arg, match):
+            if not obj_named_and_visible(ch, arg, match):
                 continue
             if not howmany:
                 break
@@ -2070,7 +2070,7 @@ def _get_from_room(g: GameWorld, ch: Character, arg: str, howmany: int) -> None:
 
 def _get_from_one(g: GameWorld, ch: Character, what: str, from_: str, amount: int) -> None:
     """get <things> <container>"""
-    mode, _, cont = generic_find(g, from_, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
+    mode, _, cont = generic_find(from_, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
     if cont is None:
         ch.send("You don't have {} {}.\r\n", AN(from_), from_)
     elif cont.type_flag == ItemType.VEHICLE:
@@ -2387,7 +2387,7 @@ class DropBase(Command):
                 ch.send("What do you want to {} {:d} of?\r\n", sname, multi)
                 return
             t = search_target(arg)
-            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg = t.name  # the finder takes off a "2."
             if obj is None:
                 ch.send("You don't seem to have any {}s.\r\n", arg)
@@ -2398,7 +2398,7 @@ class DropBase(Command):
                 )
                 return
             for match in ch.inventory.starting_at(obj):
-                if not obj_named_and_visible(g, ch, arg, match):
+                if not obj_named_and_visible(ch, arg, match):
                     continue
                 _perform_drop(g, ch, match, mode, sname, rdr)
                 multi -= 1
@@ -2440,20 +2440,20 @@ class DropBase(Command):
                 ch.send("What do you want to {} all of?\r\n", sname)
                 return
             t = search_target(arg)
-            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg = t.name
             if obj is None:
                 ch.send("You don't seem to have any {}s.\r\n", arg)
                 return
             for match in ch.inventory.starting_at(obj):
-                if obj_named_and_visible(g, ch, arg, match):
+                if obj_named_and_visible(ch, arg, match):
                     drop_or_note(match)
             if full:
                 ch.send(_SAVE_ROOM_FULL)
             return
 
         t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if obj is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -2565,7 +2565,7 @@ def _give_find_vict(g: GameWorld, ch: Character, arg: str) -> Character | None:
         ch.send("To who?\r\n")
         return None
     t = search_target(name)
-    vict = get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, t, FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send(g.config_info.play.NOPERSON)
         if ch.is_npc():
@@ -2616,13 +2616,13 @@ def _give_counted(g: GameWorld, ch: Character, amount: int, rest: str) -> None:
     if vict is None:
         return
     t = search_target(arg)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+    obj = get_obj_in_list_vis(ch, t, ch.carrying)
     arg = t.name
     if obj is None:
         ch.send("You don't seem to have any {}s.\r\n", arg)
         return
     for match in ch.inventory.starting_at(obj):
-        if not obj_named_and_visible(g, ch, arg, match):
+        if not obj_named_and_visible(ch, arg, match):
             continue
         if not amount:
             break
@@ -2656,7 +2656,7 @@ class CmdGive(Command):
         dotmode, arg = find_all_dots(arg)
         if dotmode == find_dots.indiv:
             t = search_target(arg)
-            obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg = t.name
             if obj is None:
                 ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -2724,7 +2724,7 @@ def _drink_around(g: GameWorld, ch: Character, wasthirsty: int, sipping: bool) -
         return
     act("$n takes a refreshing drink from the surrounding water.", True, ch, None, None, act_target(act_to.room))
     ch.send("You take a refreshing drink from the surrounding water.\r\n")
-    gain_condition(g, ch, Condition.THIRST, 1)
+    gain_condition(ch, Condition.THIRST, 1)
     if (
         ch.skill(Skill.WELLSPRING)
         and (ch.current_ki() < ch.maximum_ki() if water else not ch.is_full_ki())
@@ -2753,7 +2753,7 @@ def _drinkable(g: GameWorld, ch: Character, temp: Object, on_ground: bool) -> bo
             temp.leave()
             temp.extract()
             ch.restore_ki(True)
-            gain_condition(g, ch, Condition.THIRST, 8)
+            gain_condition(ch, Condition.THIRST, 8)
         elif obj_get_vnum(g, temp) == obj_vnum(86):
             ch.send("You need to pick that up first.\r\n")
         else:
@@ -2812,10 +2812,10 @@ class DrinkBase(Command):
 
         on_ground = False
         t = search_target(arg)
-        temp = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        temp = get_obj_in_list_vis(ch, t, ch.carrying)
         if temp is None:
             t.number = None
-            temp = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
+            temp = get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())
             if temp is None:
                 ch.send("You can't find it!\r\n")
                 return
@@ -2851,9 +2851,9 @@ class DrinkBase(Command):
 
         liquid = temp.liquid()
         if liquid is not None:
-            gain_condition(g, ch, Condition.DRUNK, liquid.drunk * amount)
-            gain_condition(g, ch, Condition.HUNGER, liquid.hunger * amount)
-            gain_condition(g, ch, Condition.THIRST, liquid.thirst * amount)
+            gain_condition(ch, Condition.DRUNK, liquid.drunk * amount)
+            gain_condition(ch, Condition.HUNGER, liquid.hunger * amount)
+            gain_condition(ch, Condition.THIRST, liquid.thirst * amount)
         if ch.foodr == 0 and not self.sipping:
             ch.gain_stamina(ch.maximum_stamina() // 100 * amount, True)
             ch.foodr = 2
@@ -2947,7 +2947,7 @@ def _nourished(g: GameWorld, ch: Character, food: Object, percent_eaten: float) 
     maxfval = max(1, food.value[VAL_FOOD_MAXFOODVAL])
     psbonus = int(float(maxfval + food.value[VAL_FOOD_PSBONUS]) * percent_eaten)
     expbonus = int(float(food.value[VAL_FOOD_EXPBONUS]) * ((ch.total_level() * 0.4) + 1) * percent_eaten)
-    gain_exp(g, ch, expbonus)
+    gain_exp(ch, expbonus)
     ch.practice_points = ch.practice_points + psbonus
     ch.send(
         "That was exceptionally delicious! @D[@mPS@D: @C+{:d}@D] [@gEXP@D: @G+{}@D]@n\r\n",
@@ -2987,7 +2987,7 @@ class EatBase(Command):
             ch.send("Eat what?\r\n")
             return
         t = search_target(arg)
-        food = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        food = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if food is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -3036,7 +3036,7 @@ class EatBase(Command):
         amount = max(1, min(foob, food.value[VAL_FOOD_FOODVAL] if not self.tasting else 1))
         percent_eaten = float(amount) / float(maxfval)
 
-        gain_condition(g, ch, Condition.HUNGER, amount)
+        gain_condition(ch, Condition.HUNGER, amount)
         if ch.foodr == 0 and not self.tasting:
             ch.gain_stamina_percent(0.01 * float(amount), True)
             ch.foodr = 2
@@ -3093,7 +3093,7 @@ def _pour_from(g: GameWorld, ch: Character, arg1: str) -> Object | None:
     if not arg1:
         ch.send("From what do you want to pour?\r\n")
         return None
-    from_obj = get_obj_in_list_vis(g, ch, search_target(arg1), ch.carrying)
+    from_obj = get_obj_in_list_vis(ch, search_target(arg1), ch.carrying)
     if from_obj is None:
         ch.send("You can't find it!\r\n")
         return None
@@ -3108,7 +3108,7 @@ def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Objec
     if not arg1:
         ch.send("What do you want to fill?  And what are you filling it from?\r\n")
         return None
-    to_obj = get_obj_in_list_vis(g, ch, search_target(arg1), ch.carrying)
+    to_obj = get_obj_in_list_vis(ch, search_target(arg1), ch.carrying)
     if to_obj is None:
         ch.send("You can't find it!\r\n")
         return None
@@ -3119,7 +3119,7 @@ def _fill_from(g: GameWorld, ch: Character, arg1: str, arg2: str) -> tuple[Objec
         act("What do you want to fill $p from?", False, ch, to_obj, None, act_target(act_to.actor))
         return None
     t = search_target(arg2)
-    from_obj = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
+    from_obj = get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())
     arg2 = t.name
     if from_obj is None:
         ch.send("There doesn't seem to be {} {} here.\r\n", AN(arg2), arg2)
@@ -3169,7 +3169,7 @@ class PourBase(Command):
                 _pour_out(g, ch, from_obj)
                 return
             t = search_target(arg2)
-            to_obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+            to_obj = get_obj_in_list_vis(ch, t, ch.carrying)
             arg2 = t.name
             if to_obj is None:
                 ch.send("You can't find it!\r\n")
@@ -3383,7 +3383,7 @@ def _wear_all(g: GameWorld, ch: Character) -> None:
 def _wear_all_of(g: GameWorld, ch: Character, what: str) -> None:
     """wear all.<things>"""
     t = search_target(what)
-    obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+    obj = get_obj_in_list_vis(ch, t, ch.carrying)
     what = t.name
     if obj is None:
         ch.send("You don't seem to have any {}s.\r\n", what)
@@ -3392,7 +3392,7 @@ def _wear_all_of(g: GameWorld, ch: Character, what: str) -> None:
         ch.send("You are not experienced enough to use that.\r\n")
         return
     for match in ch.inventory.starting_at(obj):
-        if not obj_named_and_visible(g, ch, what, match):
+        if not obj_named_and_visible(ch, what, match):
             continue
         where = find_eq_pos(g, ch, match, "")
         if where is not None:
@@ -3464,7 +3464,7 @@ class CmdWear(Command):
                 _wear_all_of(g, ch, arg1)
             return
         t = search_target(arg1)
-        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg1 = t.name
         if obj is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg1), arg1)
@@ -3491,7 +3491,7 @@ class CmdWield(Command):
             ch.send("Wield what?\r\n")
             return
         t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if obj is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -3532,7 +3532,7 @@ class CmdGrab(Command):
             ch.send("Hold what?\r\n")
             return
         t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+        obj = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name
         if obj is None:
             ch.send("You don't seem to have {} {}.\r\n", AN(arg), arg)
@@ -3649,7 +3649,7 @@ class CmdRemove(Command):
                 ch.send("You don't seem to be using any {}s.\r\n", arg)
             return
         t = search_target(arg)
-        i = get_obj_pos_in_equip_vis(g, ch, t, ch.equipment)
+        i = get_obj_pos_in_equip_vis(ch, t, ch.equipment)
         arg = t.name
         if i is None:
             ch.send("You don't seem to be using {} {}.\r\n", AN(arg), arg)

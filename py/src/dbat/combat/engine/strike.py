@@ -164,7 +164,7 @@ class Strike(Attack):
 
     def landed(self) -> None:
         self.land()
-        tech_handle_fireshield(self.g, self.ch, self.vict, self.burns)
+        tech_handle_fireshield(self.ch, self.vict, self.burns)
         self.after_hit()
         self.pay(self.stcost)
         multihit(self.ch, self.vict)

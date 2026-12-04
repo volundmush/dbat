@@ -84,7 +84,7 @@ def _new_affects(spellnum: Spell) -> list[affected_type]:
     ]
 
 
-def _saved(g: GameWorld, level: int, ch: Character, victim: Character, spellnum: Spell) -> bool:
+def _saved(level: int, ch: Character, victim: Character, spellnum: Spell) -> bool:
     if mag_newsaves(ch, victim, spellnum, level, ch.aff_abils.intel):
         if bool(spellnum.save_flags & MagSave.PARTIAL | MagSave.NONE):
             victim.send("@g*save*@y You avoid any lasting affects.@n\r\n")
@@ -92,11 +92,10 @@ def _saved(g: GameWorld, level: int, ch: Character, victim: Character, spellnum:
     return False
 
 
-def _refused(
-    g: GameWorld, ch: Character, victim: Character, spellnum: Spell, af: list[affected_type], accum: bool
-) -> bool:
+def _refused(ch: Character, victim: Character, spellnum: Spell, af: list[affected_type], accum: bool) -> bool:
     # If this is a mob that has this affect set in its mob file, do not perform the affect. This prevents people from
     # un-sancting mobs by sancting them and waiting for it to fade, for example.
+    g = ch.world
     if victim.is_npc() and not victim.is_affected_by(spellnum):
         for a in af:
             if has_flag(victim, a.bitvector):
@@ -121,7 +120,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
     if victim is None or ch is None:
         return
     af = _new_affects(spellnum)
-    if _saved(g, level, ch, victim, spellnum):
+    if _saved(level, ch, victim, spellnum):
         return
 
     if spellnum == Spell.CHILL_TOUCH:
@@ -272,7 +271,7 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
         accum_duration = False
         to_vict = "Your skin hardens into stone!"
 
-    if _refused(g, ch, victim, spellnum, af, accum_duration or accum_affect):
+    if _refused(ch, victim, spellnum, af, accum_duration or accum_affect):
         return
 
     for a in af:
@@ -285,8 +284,9 @@ def mag_affects(g: GameWorld, level: int, ch: Character | None, victim: Characte
         act(to_room, True, victim, None, ch, act_target(act_to.room))
 
 
-def _perform_mag_groups(g: GameWorld, level: int, ch: Character, tch: Character, spellnum: Spell) -> None:
+def _perform_mag_groups(level: int, ch: Character, tch: Character, spellnum: Spell) -> None:
     """Provides services to mag_groups(): the one to change to add new group spells."""
+    g = ch.world
     from dbat.systems.spells import spell_recall
 
     if spellnum == Spell.MASS_HEAL:
@@ -294,7 +294,7 @@ def _perform_mag_groups(g: GameWorld, level: int, ch: Character, tch: Character,
     elif spellnum == Spell.GROUP_ARMOR:
         mag_affects(g, level, ch, tch, Spell.MAGE_ARMOR)
     elif spellnum == Spell.GROUP_RECALL:
-        spell_recall(g, level, ch, tch, None, "")
+        spell_recall(level, ch, tch, None, "")
 
 
 def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
@@ -311,10 +311,10 @@ def mag_groups(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) 
             continue
         if ch is tch:
             continue
-        _perform_mag_groups(g, level, ch, tch, spellnum)
+        _perform_mag_groups(level, ch, tch, spellnum)
     if k is not ch and has_flag(k, AffFlag.GROUP):
-        _perform_mag_groups(g, level, ch, k, spellnum)
-    _perform_mag_groups(g, level, ch, ch, spellnum)
+        _perform_mag_groups(level, ch, k, spellnum)
+    _perform_mag_groups(level, ch, ch, spellnum)
 
 
 def mag_masses(g: GameWorld, level: int, ch: Character | None, spellnum: Spell) -> None:
@@ -486,7 +486,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Charact
     if victim is None or ch is None:
         return
     af = _new_affects(spellnum)
-    if _saved(g, level, ch, victim, spellnum):
+    if _saved(level, ch, victim, spellnum):
         return
 
     if spellnum == Spell.STONE:
@@ -542,7 +542,7 @@ def mag_affectsv(g: GameWorld, level: int, ch: Character | None, victim: Charact
         to_room = "$n is engulfed in a firey shield!"
         to_vict = "You are engulfed in a firey shield!"
 
-    if _refused(g, ch, victim, spellnum, af, accum_duration or accum_affect):
+    if _refused(ch, victim, spellnum, af, accum_duration or accum_affect):
         return
 
     if to_vict:

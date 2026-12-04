@@ -310,7 +310,7 @@ def _feature(g: GameWorld, ch: Character, arg: str) -> int:
 def _restring(g: GameWorld, ch: Character, arg: str) -> int:
     if _short_of(g, ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
         return 0
-    obj = get_obj_in_list_vis(g, ch, search_target(arg), ch.carrying)
+    obj = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
     if obj is None:
         ch.send("You don't have a that equipment to restring in your inventory.\r\n")
         ch.send("Syntax: rpp 14 (obj name)\r\n")

@@ -2008,7 +2008,7 @@ class CmdInstant(Command):
         if planet is not None:
             location = room_vnum(planet)
         else:
-            tar = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+            tar = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
             if tar is None:
                 ch.send("@RThat target was not found.@n\r\n{}", syntax)
                 return
@@ -2086,14 +2086,14 @@ class CmdTransform(Command):
 
         # Called with no argument - display transformation information
         if not arg:
-            race_display_forms(g, ch)
+            race_display_forms(ch)
             if ch.transformation_requirement(1) > 0:
-                race_display_trans_req(g, ch)
+                race_display_trans_req(ch)
             return
-        cur_form = race_current_form(g, ch)
+        cur_form = race_current_form(ch)
         can_revert = ch.race.can_revert
         # If we are in kaioken or something weird like that, prevent transforming.
-        if not race_check_can_transform(g, ch):
+        if not race_check_can_transform(ch):
             return
 
         if str_eq_nocase("revert", arg):
@@ -2105,7 +2105,7 @@ class CmdTransform(Command):
                 return
             if ch.charge > 0:
                 CmdCharge.run(ch, "release")
-            race_echo_revert(g, ch, race_flag_to_tier(cur_form.flag))
+            race_echo_revert(ch, race_flag_to_tier(cur_form.flag))
             set_flag(ch, cur_form.flag, False)
             if arg2:  # revert and transform anew
                 CmdTransform.run(ch, arg2)
@@ -2128,22 +2128,21 @@ class CmdTransform(Command):
             ch.send("You do not have enough stamina!")
             return
         # Pay the price to unlock form if necessary.
-        if not npc and not race_check_trans_unlock(g, ch, to_tier):
+        if not npc and not race_check_trans_unlock(ch, to_tier):
             return
 
         if cur_form.flag is not None:
             set_flag(ch, cur_form.flag, False)
         # The stats are applied automatically just by having the flag.
         set_flag(ch, trans_flag, True)
-        race_echo_transform(g, ch, to_tier)
+        race_echo_transform(ch, to_tier)
         ch.reveal_hiding(0)  # No way is this a stealthy process...
         if ch.race.noisy_transformations:
             zone = find_zone_by_thing(g, ch.in_room)
             if zone is not None:
                 send_to_zone(g, "An explosion of power ripples through the surrounding area!\r\n", zone)
-        send_to_sense(g, 0, "You sense a nearby power grow unbelievably!", ch)
+        send_to_sense(0, "You sense a nearby power grow unbelievably!", ch)
         send_to_scouter(
-            g,
             str_format("@D[@GBlip@D]@r Transformed Powerlevel@D: [@Y{}@D]", add_commas(ch.current_power_level())),
             ch,
             1,

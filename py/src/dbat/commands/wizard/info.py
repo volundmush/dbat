@@ -207,7 +207,7 @@ class CmdFinddoor(Command):
             obj = obj_proto_of(g, vnum)
         else:
             _, _, obj = generic_find(
-                g, arg, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_WORLD | FindFlag.OBJ_EQUIP, ch
+                arg, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_WORLD | FindFlag.OBJ_EQUIP, ch
             )
             if obj is None:
                 ch.send("What key do you want to find a door for?\r\n")
@@ -693,7 +693,7 @@ class CmdVarstat(Command):
         g, ch, argument = self.g, self.ch, self.args
         arg, _ = take_arg(argument)
 
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("That player is not in the game.\r\n")
             return
@@ -747,7 +747,7 @@ def _stat_file(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which player?\r\n")
         return
-    victim = get_player_vis(g, ch, search_target(name), FindFlag.CHAR_WORLD)
+    victim = get_player_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
     if victim is not None:
         _do_stat_character(g, ch, victim)
         return
@@ -768,7 +768,7 @@ def _stat_object(g: GameWorld, ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which object?\r\n")
         return
-    obj = get_obj_vis(g, ch, search_target(name))
+    obj = get_obj_vis(ch, search_target(name))
     if obj is not None:
         _do_stat_object(g, ch, obj)
     else:
@@ -791,17 +791,17 @@ def _stat_anything(g: GameWorld, ch: Character, name: str) -> None:
     t = search_target(name)
     t.number = get_number(t)
 
-    if (obj := get_obj_in_equip_vis(g, ch, t, ch.equipment)) is not None or (
-        obj := get_obj_in_list_vis(g, ch, t, ch.carrying)
+    if (obj := get_obj_in_equip_vis(ch, t, ch.equipment)) is not None or (
+        obj := get_obj_in_list_vis(ch, t, ch.carrying)
     ) is not None:
         _do_stat_object(g, ch, obj)
-    elif (victim := get_char_vis(g, ch, t, FindFlag.CHAR_ROOM)) is not None:
+    elif (victim := get_char_vis(ch, t, FindFlag.CHAR_ROOM)) is not None:
         _do_stat_character(g, ch, victim)
-    elif (obj := get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())) is not None:
+    elif (obj := get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())) is not None:
         _do_stat_object(g, ch, obj)
-    elif (victim := get_char_vis(g, ch, t, FindFlag.CHAR_WORLD)) is not None:
+    elif (victim := get_char_vis(ch, t, FindFlag.CHAR_WORLD)) is not None:
         _do_stat_character(g, ch, victim)
-    elif (obj := get_obj_vis(g, ch, t)) is not None:
+    elif (obj := get_obj_vis(ch, t)) is not None:
         _do_stat_object(g, ch, obj)
     else:
         ch.send("Nothing around by that name.\r\n")
@@ -938,7 +938,8 @@ def _zone_summary(g: GameWorld, zone: Zone, listall: bool) -> str:
                       printf_width(zone.name, count_color_chars(zone.name) + 30, True), zone.builders, zone.bot, zone.top)  # fmt: skip
 
 
-def _show_zones(g: GameWorld, ch: Character, value: str) -> None:
+def _show_zones(ch: Character, value: str) -> None:
+    g = ch.world
     buf = ""
     if value == ".":
         buf = _zone_summary(g, nn(room_get_zone(g, ch.in_room)), True)
@@ -954,7 +955,8 @@ def _show_zones(g: GameWorld, ch: Character, value: str) -> None:
     ch.send(buf)
 
 
-def _show_player(g: GameWorld, ch: Character, value: str) -> None:
+def _show_player(ch: Character, value: str) -> None:
+    g = ch.world
     if not value:
         ch.send("A name would help.\r\n")
         return
@@ -973,14 +975,16 @@ def _show_player(g: GameWorld, ch: Character, value: str) -> None:
     vict.free()
 
 
-def _show_rent(g: GameWorld, ch: Character, value: str) -> None:
+def _show_rent(ch: Character, value: str) -> None:
+    g = ch.world
     if not value:
         ch.send("A name would help.\r\n")
         return
     Crash_listrent(g, ch, value)
 
 
-def _show_stats(g: GameWorld, ch: Character, value: str) -> None:
+def _show_stats(ch: Character, value: str) -> None:
+    g = ch.world
     players = connected = mobiles = 0
     for tch in g.each_character():
         if tch.is_npc():
@@ -993,7 +997,8 @@ def _show_stats(g: GameWorld, ch: Character, value: str) -> None:
     ch.send("             @D---   @CCore Stats   @D---\r\n  @Y{:>5d}@W players in game  @y{:>5d}@W connected\r\n  @Y{:>5d}@W registered\r\n  @Y{:>5d}@W mobiles          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W objects          @y{:>5d}@W prototypes\r\n  @Y{:>5d}@W rooms            @y{:>5d}@W zones\r\n  @Y{:>5d}@W triggers\r\n  @Y{:>5d}@W large bufs\r\n  @Y{:>5d}@W buf switches     @y{:>5d}@W overflows\r\n             @D--- @CMiscellaneous  @D---\r\n  @Y{:>5}@W Mob ki attacks this boot\r\n  @Y{:>5}@W Asssassins Generated@n\r\n  @Y{:>5d}@W Wish Selfishness Meter@n\r\n", players, connected, g.top_of_p_table + 1, mobiles, len(g.mob_prototypes), objects, len(g.object_prototypes), len(g.rooms), len(g.zones), len(g.trigger_prototypes), g.buf_largecount, g.buf_switches, g.buf_overflows, add_commas(g.mob_specials_used), add_commas(g.number_of_assassins), g.SELFISHMETER)  # fmt: skip
 
 
-def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
+def _show_errors(ch: Character, value: str) -> None:
+    g = ch.world
     buf = "Errant Rooms\r\n------------\r\n"
     k = 0
     for r in g.rooms.vnums():
@@ -1025,8 +1030,9 @@ def _show_errors(g: GameWorld, ch: Character, value: str) -> None:
     ch.send(buf)
 
 
-def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, Character, str], None]:
-    def show(g: GameWorld, ch: Character, value: str) -> None:
+def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[Character, str], None]:
+    def show(ch: Character, value: str) -> None:
+        g = ch.world
         buf = title
         count = 0
         for r in g.rooms.vnums():
@@ -1038,11 +1044,13 @@ def _show_flagged_rooms(title: str, flag: RoomFlag) -> Callable[[GameWorld, Char
     return show
 
 
-def _show_houses(g: GameWorld, ch: Character, value: str) -> None:
+def _show_houses(ch: Character, value: str) -> None:
+    g = ch.world
     hcontrol_list_houses(g, ch)
 
 
-def _show_snoop(g: GameWorld, ch: Character, value: str) -> None:
+def _show_snoop(ch: Character, value: str) -> None:
+    g = ch.world
     count = 0
     ch.send("People currently snooping:\r\n--------------------------\r\n")
     for d in g.each_connection():
@@ -1058,15 +1066,17 @@ def _show_snoop(g: GameWorld, ch: Character, value: str) -> None:
         ch.send("No one is currently snooping.\r\n")
 
 
-def _show_assemblies(g: GameWorld, ch: Character, value: str) -> None:
+def _show_assemblies(ch: Character, value: str) -> None:
+    g = ch.world
     assemblyListToChar(g, ch)
 
 
-def _show_levels(g: GameWorld, ch: Character, value: str) -> None:
+def _show_levels(ch: Character, value: str) -> None:
     ch.send("This is not used currently.\r\n")
 
 
-def _show_uniques(g: GameWorld, ch: Character, value: str) -> None:
+def _show_uniques(ch: Character, value: str) -> None:
+    g = ch.world
     low, high = -1, 9999999  # a range of vnums: -1 takes those with no prototype too
     if value:
         read, low, high = scan_range(value, low, high)
@@ -1080,15 +1090,16 @@ def _show_uniques(g: GameWorld, ch: Character, value: str) -> None:
     ch.send(sprintuniques(g, obj_vnum(low), obj_vnum(high)))
 
 
-def _show_affects(unit: str) -> Callable[[GameWorld, Character, str], None]:
+def _show_affects(unit: str) -> Callable[[Character, str], None]:
     """Everyone affected, newest first, or the one asked about; durations in unit."""
 
-    def show(g: GameWorld, ch: Character, value: str) -> None:
+    def show(ch: Character, value: str) -> None:
+        g = ch.world
         victs: list[Character] = []
         if not value:
             victs.extend(affected for _, affected in g.affect_list.visit())
         else:
-            vict = get_char_world_vis(g, ch, search_target(value))
+            vict = get_char_world_vis(ch, search_target(value))
             if vict is None:
                 ch.send("Cannot find that character.\r\n")
                 return
@@ -1114,7 +1125,7 @@ def _show_affects(unit: str) -> Callable[[GameWorld, Character, str], None]:
 
 
 # Matched by prefix, in this order. "nothing" is there to be matched, and understood as nothing.
-_SHOW_FIELDS: tuple[tuple[str, int, Callable[[GameWorld, Character, str], None] | None], ...] = (
+_SHOW_FIELDS: tuple[tuple[str, int, Callable[[Character, str], None] | None], ...] = (
     ("nothing", 0, None),
     ("zones", AdminLevel.IMMORTAL, _show_zones),
     ("player", AdminLevel.GOD, _show_player),
@@ -1145,7 +1156,7 @@ class CmdGame(Command):
     min_admin = AdminLevel.IMMORTAL
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         rest = skip_spaces(argument)
 
         if not rest:
@@ -1168,7 +1179,7 @@ class CmdGame(Command):
         if it is None or it[2] is None:
             ch.send("Sorry, I don't understand that.\r\n")
             return
-        it[2](g, ch, value)
+        it[2](ch, value)
 
 
 _PLIST_FORMAT = "players [minlev[-maxlev]] [-n name] [-d days] [-h hours] [-m]"

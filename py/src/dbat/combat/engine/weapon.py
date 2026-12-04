@@ -202,7 +202,7 @@ class WeaponBlow(Attack):
     def strike_at(self) -> None:
         """Once the victim is known."""
         self.aim()
-        if tech_handle_zanzoken(self.g, self.ch, self.vict, self.title):
+        if tech_handle_zanzoken(self.ch, self.vict, self.title):
             self.resolve()
         else:
             self.vanished()

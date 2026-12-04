@@ -29,7 +29,6 @@ from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.skills import UNUSED_LABEL, Ability, Skill, Spell, ability_by_id
-from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -65,11 +64,12 @@ def skill_name(num: Ability | int | None) -> str:
     return "UNDEFINED"
 
 
-def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: Object | None,
+def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
                spell: Spell | int, level: int, casttype: CastType, arg: str = "") -> int:  # fmt: skip
     """The very heart of the entire magic system: all invocations of all types of magic come through here. A magic
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
+    g = caster.world
     from dbat.net.messages import act, act_target
     from dbat.systems import magic as m
 
@@ -126,13 +126,13 @@ def call_magic(g: GameWorld, caster: Character, cvict: Character | None, ovict: 
         # (the C++ also listed ART_ABUNDANT_STEP, 1002: past the table, so never reached)
         manual_spell = manual.get(sinfo)
         if manual_spell is not None:
-            manual_spell(g, level, caster, cvict, ovict, arg)
+            manual_spell(level, caster, cvict, ovict, arg)
     if MagRoutine.AFFECTSV in sinfo.routines:
         m.mag_affectsv(g, level, caster, cvict, sinfo)
     return 1
 
 
-def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> None:
+def mag_objectmagic(ch: Character, obj: Object, argument: str) -> None:
     """The entry-point for all magic items: called by the 'quaff', 'use', 'recite', etc. routines.
 
     For reference, object values 0-3:
@@ -143,10 +143,9 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
 
     Staves and wands will default to level 14 if the level is not specified; the DikuMUD format did not specify staff
     and wand levels in the world files (this is a CircleMUD enhancement)."""
+    g = ch.world
     arg, _ = take_arg(argument)
-    k, tch, tobj = generic_find(
-        g, arg, FindFlag.CHAR_ROOM | FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_EQUIP, ch
-    )
+    k, tch, tobj = generic_find(arg, FindFlag.CHAR_ROOM | FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_EQUIP, ch)
     kind = obj.type_flag
 
     if kind == ItemType.STAFF:
@@ -173,11 +172,11 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
                 i = sum(1 for _ in room_people(g, ch.in_room))
                 while i > 0:
                     i -= 1
-                    call_magic(g, ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
+                    call_magic(ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
             else:
                 for vict in room_people(g, ch.in_room):
                     if ch is not vict:
-                        call_magic(g, ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
+                        call_magic(ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
     elif kind == ItemType.WAND:
         if k == FindFlag.CHAR_ROOM:
             if tch is ch:
@@ -212,10 +211,10 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
         obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         if obj.value[VAL_WAND_LEVEL]:
-            call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], obj.value[VAL_WAND_LEVEL],
+            call_magic(ch, tch, tobj, obj.value[VAL_WAND_SPELL], obj.value[VAL_WAND_LEVEL],
                        CastType.WAND)  # fmt: skip
         else:
-            call_magic(g, ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CastType.WAND)
+            call_magic(ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CastType.WAND)
     elif kind == ItemType.SCROLL:
         if arg:
             if k is None:
@@ -232,7 +231,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
-            if call_magic(g, ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
+            if call_magic(ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
                           CastType.SCROLL) <= 0:  # fmt: skip
                 break
         obj.extract()
@@ -248,7 +247,7 @@ def mag_objectmagic(g: GameWorld, ch: Character, obj: Object, argument: str) -> 
 
         set_flag(ch, AffFlag.NEXTNOACTION, True)
         for i in range(1, 4):
-            if call_magic(g, ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
+            if call_magic(ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
                           CastType.POTION) <= 0:  # fmt: skip
                 break
         obj.extract()

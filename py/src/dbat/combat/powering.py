@@ -126,17 +126,15 @@ def power_up(ch: Character) -> None:
 
 def _stop(ch: Character, why: str) -> None:
     """ch stops powering up: the messages, and the scouters' last reading."""
-    g = ch.world
     act(why, True, ch, None, None, act_target(act_to.actor))
     _room_sees(ch, "@R$n stops powering up in a flash of light!@n")
-    send_to_sense(g, 0, "You sense someone stop powering up", ch)
+    send_to_sense(0, "You sense someone stop powering up", ch)
     reading = str_format("@D[@GBlip@D]@r Rising Powerlevel Final@D: [@Y{}@D]", add_commas(ch.current_power_level()))
-    send_to_scouter(g, reading, ch, 1, 0)
+    send_to_scouter(reading, ch, 1, 0)
     set_flag(ch, PlayerFlag.POWERUP, False)
 
 
 def _rise(ch: Character, cost: int) -> None:
-    g = ch.world
     ch.gain_health_percent(0.1, True)
     ch.lose_ki(cost, 0)
     if ch.current_ki() >= ch.maximum_ki() * 0.5:
@@ -145,10 +143,10 @@ def _rise(ch: Character, cost: int) -> None:
     to_char, to_room = next(((a, r) for under, a, r in _SIGHTS if power < under), _GREATEST_SIGHT)
     act(to_char, True, ch, None, None, act_target(act_to.actor))
     _room_sees(ch, to_room)
-    send_to_sense(g, 0, "You sense someone powering up", ch)
-    send_to_worlds(g, ch)
+    send_to_sense(0, "You sense someone powering up", ch)
+    send_to_worlds(ch)
     reading = str_format("@D[@GBlip@D]@r Rising Powerlevel Detected@D: [@Y{}@D]", add_commas(ch.current_power_level()))
-    send_to_scouter(g, reading, ch, 1, 0)
+    send_to_scouter(reading, ch, 1, 0)
     ch.dispel_ash()
 
 

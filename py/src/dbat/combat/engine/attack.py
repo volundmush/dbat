@@ -89,7 +89,7 @@ class Attack(Command):
         return True
 
     def find_target(self) -> bool:
-        found, vict, self.obj = tech_handle_targeting(self.g, self.ch, self.word)
+        found, vict, self.obj = tech_handle_targeting(self.ch, self.word)
         if vict is not None:
             self.vict = vict
         return found
@@ -106,7 +106,7 @@ class Attack(Command):
             self.vict = nn(self.vict.defender)
         self.practise()
         self.aim()
-        if not tech_handle_zanzoken(self.g, self.ch, self.vict, self.title):
+        if not tech_handle_zanzoken(self.ch, self.vict, self.title):
             self.vanished()
         else:
             self.resolve()

@@ -147,8 +147,8 @@ class MobRunner(Runner["Character"]):
         if first_char(t.name) == _UID:
             return find_character_anywhere(self.g, t.name)
         if where is None:
-            return get_char_room_vis(self.g, self.owner, search_again(t))
-        return get_char_vis(self.g, self.owner, search_again(t), where)
+            return get_char_room_vis(self.owner, search_again(t))
+        return get_char_vis(self.owner, search_again(t), where)
 
     def target(self, name: str) -> tuple[Character | None, str]:
         t = search_target(name)
@@ -160,10 +160,10 @@ class MobRunner(Runner["Character"]):
         g, ch = self.g, self.owner
         t = search_target(name)
         uid = first_char(t.name) == _UID
-        who = find_character_anywhere(g, t.name) if uid else get_char_room_vis(g, ch, search_again(t))
+        who = find_character_anywhere(g, t.name) if uid else get_char_room_vis(ch, search_again(t))
         if who is not None:
             return who
-        return find_object_anywhere(g, t.name) if first_char(t.name) == _UID else get_obj_vis(g, ch, search_again(t))
+        return find_object_anywhere(g, t.name) if first_char(t.name) == _UID else get_obj_vis(ch, search_again(t))
 
 
 @dataclass(slots=True)

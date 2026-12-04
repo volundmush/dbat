@@ -314,7 +314,7 @@ class Lifecycle:
         self.hometown = room_vnum(1)
         self.armor = 0
 
-        set_height_and_weight_by_race(g, self)
+        set_height_and_weight_by_race(self)
 
         i = get_ptable_by_name(g, self.display_name())
         if i != -1:

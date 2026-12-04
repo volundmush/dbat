@@ -90,7 +90,7 @@ class CmdHeeldrop(Strike):
 
     def on_landing(self) -> None:
         if self.place in (1, 2):  # (the face and the head, as it's told)
-            tech_handle_crashdown(self.g, self.ch, self.vict)
+            tech_handle_crashdown(self.ch, self.vict)
 
 
 # What the room shows of an impact: to the attacker, and to the room if that differs; an empty one is nothing
@@ -282,9 +282,9 @@ class CmdBash(Strike):
     def after_hit(self) -> None:
         """Either may be brought down by it."""
         if rand_number(self.g, 1, 5) >= 4:
-            tech_handle_crashdown(self.g, self.vict, self.ch)
+            tech_handle_crashdown(self.vict, self.ch)
         if rand_number(self.g, 1, 5) >= 5:
-            tech_handle_crashdown(self.g, self.ch, self.vict)
+            tech_handle_crashdown(self.ch, self.vict)
 
 
 class CmdRogafufuken(KiAttack):
@@ -315,4 +315,4 @@ class CmdRogafufuken(KiAttack):
         Hit(self.vict, self.ch, damage, DamageSort.COUNTER).deal()
 
     def after_hit(self) -> None:
-        tech_handle_fireshield(self.g, self.ch, self.vict, "hands and feet")
+        tech_handle_fireshield(self.ch, self.vict, "hands and feet")

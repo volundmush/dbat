@@ -239,10 +239,10 @@ class CmdSkills(Command):
     min_position = Position.SLEEPING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
         if not ch.is_npc():
-            list_skills(g, ch, arg)
+            list_skills(ch, arg)
 
 
 def _appear(g: GameWorld, ch: Character) -> None:
@@ -400,7 +400,7 @@ class CmdGroup(Command):
             if not found:
                 ch.send("Everyone following you is already in your group.\r\n")
             return
-        vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(buf), FindFlag.CHAR_ROOM)
         if vict is None:
             ch.send(g.config_info.play.NOPERSON)
         elif vict.master is not ch and vict is not ch:

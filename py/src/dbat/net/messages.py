@@ -249,7 +249,7 @@ def _perform_act(g: GameWorld, orig: str, ch: Character | None, obj: Object | No
 def _roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
     from dbat.systems.spells import roll_skill
 
-    return roll_skill(g, ch, snum)
+    return roll_skill(ch, snum)
 
 
 def _last_act_message(g: GameWorld) -> str | None:

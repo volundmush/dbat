@@ -45,7 +45,7 @@ class CmdCrusher(KiAttack):
 
     def after_hit(self) -> None:
         if rand_number(self.g, 1, 3) == 3:
-            tech_handle_crashdown(self.g, self.ch, self.vict)
+            tech_handle_crashdown(self.ch, self.vict)
 
 
 class CmdBlessedhammer(KiAttack):

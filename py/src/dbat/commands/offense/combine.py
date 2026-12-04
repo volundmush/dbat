@@ -31,7 +31,7 @@ SYNERGY: Final = "@YS@yy@Yn@ye@Yr@yg@Yi@ys@Yt@yi@Yc @yB@Yo@yn@Yu@ys@Y!@n\r\n"
 
 
 def _burns(ch: Character, vict: Character) -> None:
-    tech_handle_burn(ch.world, ch, vict, 3)
+    tech_handle_burn(ch, vict, 3)
 
 
 def _shocks(ch: Character, vict: Character) -> None:
@@ -171,7 +171,7 @@ class CmdCombine(Command):
     def lead(self, attack: GroupAttack, target: str) -> None:
         """The leader's: it is made, with those that are ready."""
         ch = self.ch
-        vict = get_char_vis(self.g, ch, search_target(target), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(target), FindFlag.CHAR_ROOM)
         if vict is None:
             self.send("Who will your combined attack be targeting?\r\n")
             return

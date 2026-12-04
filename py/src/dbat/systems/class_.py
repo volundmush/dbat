@@ -49,7 +49,8 @@ __all__ = [
 ]
 
 
-def birth_age(g: GameWorld, ch: Character) -> int:
+def birth_age(ch: Character) -> int:
+    g = ch.world
     return rand_number(g, 16, 18)
 
 
@@ -132,8 +133,9 @@ def ability_mod_value(abil: int) -> int:
     return abil // 2 - 5
 
 
-def _choice_skills(g: GameWorld, ch: Character) -> None:
+def _choice_skills(ch: Character) -> None:
     """do_start()'s skills from character creation's choices, the race and the sensei."""
+    g = ch.world
     choice = ch.choice
     for which, skill, lo, hi in ((1, Skill.BLOCK, 30, 40), (2, Skill.PUNCH, 10, 20), (3, Skill.KICK, 30, 40),
                                  (4, Skill.SLAM, 20, 30), (5, Skill.FOCUS, 20, 30)):  # fmt: skip
@@ -171,8 +173,9 @@ def _choice_skills(g: GameWorld, ch: Character) -> None:
     ch.set_skill_base(Skill.PUNCH, ch.skill_base(Skill.PUNCH) + punch)
 
 
-def do_start(g: GameWorld, ch: Character) -> None:
+def do_start(ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
+    g = ch.world
     from dbat.db.players.pfile import save_char
     from dbat.entities.objects import read_object
     from dbat.net.output import write_to_output
@@ -230,7 +233,7 @@ def do_start(g: GameWorld, ch: Character) -> None:
         set_flag(ch, f, True)
 
     if not has_flag(ch, PlayerFlag.FORGET):
-        _choice_skills(g, ch)  # End CC skills
+        _choice_skills(ch)  # End CC skills
     else:
         set_flag(ch, PlayerFlag.FORGET, False)
 
@@ -282,7 +285,7 @@ def do_start(g: GameWorld, ch: Character) -> None:
         ch.inventory.add(read_object(g, obj_vnum(19055)))
 
     send_to_imm(g, str_format("New character created, {}, by user, {}.", ch.display_name(), ch.account_name()))
-    advance_level(g, ch, ch.sensei)
+    advance_level(ch, ch.sensei)
 
     ch.basepl = max(ch.basepl, 100)
     ch.baseki = max(ch.baseki, 100)
@@ -345,10 +348,11 @@ _LEVEL_PERCENT = ((91, 7.2), (81, 5.8), (71, 5.0), (61, 4.0), (51, 3.0), (41, 1.
 _DECADES = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
 
 
-def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: BonusTrait, first_msg: str, second: str,
+def _gain_stat(ch: Character, first: str, first_bonus: BonusTrait, first_msg: str, second: str,
                second_msg: str, both_msg: str) -> None:  # fmt: skip
     """advance_level()'s stat raise every tenth level for Konatsu, Mutants and Hoshijin: the first stat on a coin
     flip, else the second, as long as they aren't capped."""
+    g = ch.world
     r = ch.real_abils
     stat_fail = 0
     raised = False
@@ -372,8 +376,9 @@ def _gain_stat(g: GameWorld, ch: Character, first: str, first_bonus: BonusTrait,
             raised = True
 
 
-def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
+def advance_level(ch: Character, whichclass: Sensei) -> None:
     """ch's gains for reaching their level: PL, KI, ST, practice sessions, trains, feat points and the rest."""
+    g = ch.world
     from dbat.db.players.pfile import save_char
 
     add_hp = add_move = add_mana = 0
@@ -496,7 +501,6 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
     if level in _DECADES:
         if ch.race is Race.KONATSU:
             _gain_stat(
-                g,
                 ch,
                 "dex",
                 BonusTrait.CLUMSY,
@@ -507,7 +511,6 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
             )
         elif ch.race is Race.MUTANT:
             _gain_stat(
-                g,
                 ch,
                 "con",
                 BonusTrait.FRAIL,
@@ -518,7 +521,6 @@ def advance_level(g: GameWorld, ch: Character, whichclass: Sensei) -> None:
             )
         elif ch.race is Race.HOSHIJIN:
             _gain_stat(
-                g,
                 ch,
                 "str",
                 BonusTrait.WIMP,

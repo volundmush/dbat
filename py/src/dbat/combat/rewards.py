@@ -88,7 +88,6 @@ def _by_nature(ch: Character, victim: Character, exp: int) -> int:
 
 
 def solo_gain(ch: Character, victim: Character) -> None:
-    g = ch.world
     if ch.is_npc() and ch.original is not None:  # a clone's are its maker's
         ch = ch.original
     exp = _by_strength(ch, victim, min(2000000, victim.exp), _WEAKER, veteran=0.04)
@@ -104,8 +103,8 @@ def solo_gain(ch: Character, victim: Character) -> None:
     else:
         ch.send("You receive one lousy experience point. That fight was hardly worth it...\r\n")
     if not ch.is_npc():
-        gain_exp(g, ch, exp)
-    gain_exp(g, victim, -exp if victim.is_npc() else -(exp // 5))
+        gain_exp(ch, exp)
+    gain_exp(victim, -exp if victim.is_npc() else -(exp // 5))
 
 
 def _group_gain(ch: Character, victim: Character) -> None:
@@ -178,7 +177,7 @@ def _share_gain(ch: Character, base: int, victim: Character) -> None:
         ch.send("You receive your share of experience -- {} points.\r\n", add_commas(share))
     else:
         ch.send("You receive your share of experience -- one measly little point!\r\n")
-    gain_exp(ch.world, ch, share)
+    gain_exp(ch, share)
 
 
 def _leaders_gift(ch: Character, share: int) -> int:
@@ -454,7 +453,7 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
         return True
     ch.practice_points -= cost
     gain *= bonus
-    gain_exp(g, ch, gain)
+    gain_exp(ch, gain)
     ch.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
     if not vict.is_npc():
         if sort is DamageSort.PHYSICAL and rand_number(g, 1, 5) >= 4:
@@ -499,7 +498,7 @@ def _defender_gain(ch: Character, vict: Character, dmg: int, cost: int, differen
         return
     vict.practice_points -= cost
     vict.send("@D[@Y+ @G{} @mExp@D]@n ", add_commas(gain))
-    gain_exp(g, vict, vict.gear_experience(gain))
+    gain_exp(vict, vict.gear_experience(gain))
     if rand_number(g, 1, 5) >= 4:
         vict.send("@D[@Y+ @G{} @gSt@D]@n ", add_commas(stamina) if stamina > 0 else "SOFT-CAP")
         vict.gain_base_stamina(stamina, False)

@@ -75,7 +75,6 @@ class Body:
 
     def lose_tail(self: Character) -> None:
         """ch's tail, if they have one, off: left lying in the room, an oozaru reverting."""
-        g = self.world
         from dbat.combat.corpse import Severed, leave_part
         from dbat.systems.weather import oozaru_revert
 
@@ -89,12 +88,11 @@ class Body:
             set_flag(self, PlayerFlag.STAIL, False)
             leave_part(self, Severed.TAIL)
             if has_flag(self, PlayerFlag.OOZARU):
-                oozaru_revert(g, self)
+                oozaru_revert(self)
             self.tail_growth = 0
 
     def gain_tail(self: Character, announce: bool) -> None:
         """ch's tail back, if their race has one and they lack it (a saiyan's, under a full moon, makes an oozaru)."""
-        g = self.world
         from dbat.systems.weather import oozaru_transform
 
         if self.has_tail():
@@ -104,7 +102,7 @@ class Body:
         elif self.race in (Race.SAIYAN, Race.HALFBREED):
             set_flag(self, PlayerFlag.STAIL, True)
             if self.moon_ok():
-                oozaru_transform(g, self)
+                oozaru_transform(self)
 
     def has_arms(self: Character) -> bool:
         """Whether ch has an arm to use (an NPC's, a sound one, or a cybernetic one), and isn't held so it can't."""

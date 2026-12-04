@@ -500,9 +500,9 @@ class CmdLand(Command):
         char_to_room(g, ch, landing)
         zone = find_zone_by_thing(g, ch.in_room)
         if zone is not None:
-            fly_zone(g, zone, "can be seen landing from space nearby!@n\r\n", ch)
-        send_to_sense(g, 1, "landing on the planet", ch)
-        send_to_scouter(g, "A powerlevel signal has been detected landing on the planet", ch, 0, 1)
+            fly_zone(zone, "can be seen landing from space nearby!@n\r\n", ch)
+        send_to_sense(1, "landing on the planet", ch)
+        send_to_scouter("A powerlevel signal has been detected landing on the planet", ch, 0, 1)
         act(
             "$n comes down from high above in the sky and quickly lands on the ground.",
             True,
@@ -628,9 +628,9 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
     need_movement = _walk_cost(g, ch)
     # Stealth increases your move cost, less if you are good at it
     if has_flag(ch, AffFlag.HIDE):
-        need_movement = need_movement * (2 if roll_skill(g, ch, Skill.HIDE) > 15 else 4)
+        need_movement = need_movement * (2 if roll_skill(ch, Skill.HIDE) > 15 else 4)
     if has_flag(ch, AffFlag.SNEAK):
-        need_movement = int(need_movement * (1.2 if roll_skill(g, ch, Skill.MOVE_SILENTLY) > 15 else 2))
+        need_movement = int(need_movement * (1.2 if roll_skill(ch, Skill.MOVE_SILENTLY) > 15 else 2))
 
     flight_cost = 0
     if has_flag(ch, AffFlag.FLYING) and ch.race is not Race.ANDROID:
@@ -663,7 +663,7 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
     # Check if the character needs a skill check to go that way.
     ex = nn(ch.exit(dir_))
     if ex.dcskill is not None:
-        if ex.dcmove > roll_skill(g, ch, ex.dcskill):
+        if ex.dcmove > roll_skill(ch, ex.dcskill):
             ch.send("Your skill in {} isn't enough to move that way!\r\n", ex.dcskill.label)
             # A failed skill check still spends the movement points!
             if not has_flag(ch, AdminFlag.WALKANYWHERE) and not ch.is_npc() and not has_flag(ch, AffFlag.FLYING):
@@ -749,12 +749,12 @@ def do_simple_move(g: GameWorld, ch: Character, dir_: Direction, need_specials_c
     ch.leave()
     char_to_room(g, ch, nn(room_get_dir_option(g, was_in, dir_)).to_room)
     if room_get_zone(g, ch.in_room) is not room_get_zone(g, was_in) and not ch.is_npc() and ch.race is not Race.ANDROID:
-        send_to_sense(g, 0, "You sense someone", ch)
+        send_to_sense(0, "You sense someone", ch)
         buf3 = str_format(
             "@D[@GBlip@D]@Y {}\r\n@RSomeone has entered your scouter detection range@n.",
             add_commas(ch.current_power_level()),
         )
-        send_to_scouter(g, buf3, ch, 0, 0)
+        send_to_scouter(buf3, ch, 0, 0)
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
     if not events.entry(ch) or not events.enter(nn(room_of(g, ch.in_room)), ch, dir_):
@@ -1077,7 +1077,7 @@ class Move(Command):
 
         if has_flag(ch, PlayerFlag.PILOTING):
             vehicle: Object | None = None
-            controls = find_control(g, ch)
+            controls = find_control(ch)
             noship = False
             if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
                 noship = True
@@ -1092,7 +1092,7 @@ class Move(Command):
                 if controls.value[(2)] <= 0:
                     ch.send("The ship is out of fuel!\r\n")
                     return
-                drive_in_direction(g, ch, vehicle, self.dir)
+                drive_in_direction(ch, vehicle, self.dir)
                 if controls.value[(1)] == 1:
                     ch.wait = PULSE_2SEC
                 elif controls.value[(1)] == 2:
@@ -1570,7 +1570,7 @@ def _ok_pick(
     if hatch is not None and hatch.type_flag in (ItemType.HATCH, ItemType.VEHICLE):
         ch.send("No picking ship hatches.\r\n")
         return False
-    skill_lvl = roll_skill(g, ch, Skill.OPEN_LOCK)
+    skill_lvl = roll_skill(ch, Skill.OPEN_LOCK)
     if dclock == 0:
         dclock = rand_number(g, 1, 101)
 
@@ -1629,7 +1629,7 @@ class DoorCommand(Command):
             return
         type_, rest = take_arg(argument)
         dir_, rest = take_arg(rest)
-        found, _, obj = generic_find(g, type_, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM, ch)
+        found, _, obj = generic_find(type_, FindFlag.OBJ_INV | FindFlag.OBJ_ROOM, ch)
         if found is None:
             door = _find_door(g, ch, type_, dir_, _CMD_DOOR[self.act])
         if obj is not None and obj.type_flag not in (ItemType.CONTAINER, ItemType.VEHICLE, ItemType.HATCH):
@@ -1854,13 +1854,13 @@ class CmdEnter(Command):
         if buf:  # an argument was supplied, search for door keyword
             t = search_target(buf)
             # Is the object in the room? In the character's inventory? Is the character carrying (wearing) it?
-            obj = get_obj_in_list_vis(g, ch, t, room_contents_slot(g, ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, t, room_contents_slot(g, ch.in_room) or id_list())
             if obj is None:
                 t.number = None
-                obj = get_obj_in_list_vis(g, ch, t, ch.carrying)
+                obj = get_obj_in_list_vis(ch, t, ch.carrying)
             if obj is None:
                 t.number = None
-                obj = get_obj_in_equip_vis(g, ch, t, ch.equipment)
+                obj = get_obj_in_equip_vis(ch, t, ch.equipment)
             if obj is not None:  # We have an object to enter
                 _perform_enter_obj(g, ch, obj, False)
             else:  # Is there a door to enter?
@@ -1945,12 +1945,12 @@ def _do_simple_leave(g: GameWorld, ch: Character, obj: Object, need_specials_che
         act("$n arrives from inside", True, ch, None, None, act_target(act_to.room, sneak_resist=True))
     _bring_held(g, ch, False)
 
-    send_to_sense(g, 0, "You sense someone ", ch)
+    send_to_sense(0, "You sense someone ", ch)
     buf3 = str_format(
         "@D[@GBlip@D]@Y {}\r\n@RSomeone has entered your scouter detection range.@n",
         add_commas(ch.current_power_level()),
     )
-    send_to_scouter(g, buf3, ch, 0, 0)
+    send_to_scouter(buf3, ch, 0, 0)
 
     if ch.desc is not None:
         act(obj.action_description, True, ch, obj, None, act_target(act_to.actor))  # empty sends nothing
@@ -2090,9 +2090,9 @@ def _fly_to_space(g: GameWorld, ch: Character, space: room_vnum) -> None:
     set_flag(ch, AffFlag.FLYING, False)
     zone = find_zone_by_thing(g, ch.in_room)
     if zone is not None:
-        fly_zone(g, zone, "can be seen blasting off into space!@n\r\n", ch)
-    send_to_sense(g, 1, "leaving the planet", ch)
-    send_to_scouter(g, "A powerlevel signal has left the planet", ch, 0, 2)
+        fly_zone(zone, "can be seen blasting off into space!@n\r\n", ch)
+    send_to_sense(1, "leaving the planet", ch)
+    send_to_scouter("A powerlevel signal has left the planet", ch, 0, 2)
     _tell_both(
         g,
         ch,
@@ -2251,7 +2251,7 @@ def _seat_named(g: GameWorld, ch: Character, arg: str, chairs_too: bool, not_tha
     if ch.sits is not None:
         ch.send("You are already on something!\r\n")
         return None
-    seat = get_obj_in_list_vis(g, ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
+    seat = get_obj_in_list_vis(ch, search_target(arg), room_contents_slot(g, ch.in_room) or id_list())
     if seat is None:
         ch.send("That isn't here.\r\n")
         return None
@@ -2596,7 +2596,7 @@ class CmdWake(Command):
             if ch.position == Position.SLEEPING:
                 ch.send("Maybe you should wake yourself up first.\r\n")
                 return
-            vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+            vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
             if vict is None:
                 ch.send(g.config_info.play.NOPERSON)
                 return
@@ -2646,7 +2646,7 @@ class CmdFollow(Command):
         if not buf:
             ch.send("Whom do you wish to follow?\r\n")
             return
-        leader = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_ROOM)
+        leader = get_char_vis(ch, search_target(buf), FindFlag.CHAR_ROOM)
         if leader is None:
             ch.send(g.config_info.play.NOPERSON)
             return

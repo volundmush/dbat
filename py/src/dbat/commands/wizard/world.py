@@ -87,14 +87,14 @@ def find_target_room(g: GameWorld, ch: Character, rawroomstr: str) -> room_vnum 
     else:
         t = search_target(roomstr)
         t.number = get_number(t)
-        target_mob = get_char_vis(g, ch, t, FindFlag.CHAR_WORLD)
+        target_mob = get_char_vis(ch, t, FindFlag.CHAR_WORLD)
         if target_mob is not None:
             location = target_mob.in_room
             if location is None:
                 ch.send("That character is currently lost.\r\n")
                 return None
         else:
-            target_obj = get_obj_vis(g, ch, t)
+            target_obj = get_obj_vis(ch, t)
             if target_obj is not None:
                 if target_obj.in_room is not None:
                     location = target_obj.in_room
@@ -572,7 +572,7 @@ class CmdPurge(Command):
                 nn(first_obj(g, contents)).extract()
             return
 
-        vict = get_char_vis(g, ch, search_target(buf), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, search_target(buf), FindFlag.CHAR_WORLD)
         if vict is not None:
             if not vict.is_npc() and ch.admlevel <= vict.admlevel:
                 ch.send("Fuuuuuuuuu!\r\n")
@@ -607,7 +607,7 @@ class CmdPurge(Command):
                     vict.desc = None
             vict.extract()
         else:
-            obj = get_obj_in_list_vis(g, ch, search_target(buf), room_contents_slot(g, ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, search_target(buf), room_contents_slot(g, ch.in_room) or id_list())
             if obj is None:
                 ch.send("Nothing here by that name.\r\n")
                 return

@@ -27,14 +27,14 @@ class Breath(BeastAttack):
     surer = 15
 
     def blocked_damage(self, damage: int) -> int:
-        tech_handle_burn(self.g, self.ch, self.vict, 3)
+        tech_handle_burn(self.ch, self.vict, 3)
         return int(damage * 0.8)
 
     def bonus_damage(self) -> None:
         self.dmg += self.dmg * 2
 
     def after_hit(self) -> None:
-        tech_handle_burn(self.g, self.ch, self.vict, 3)
+        tech_handle_burn(self.ch, self.vict, 3)
 
 
 class Ram(BeastAttack):

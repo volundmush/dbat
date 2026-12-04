@@ -88,19 +88,19 @@ def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
     mobs' and objects' in the room."""
     in_a_room = ch.in_room is not None  # forced or scripted commands can come from between rooms
     room = room_of(g, ch.in_room)
-    if in_a_room and room is not None and room.func is not None and room.func(g, ch, room, cmd, arg):  # type: ignore[operator]
+    if in_a_room and room is not None and room.func is not None and room.func(ch, room, cmd, arg):  # type: ignore[operator]
         return True
     for j in WearSlot:
         eq = ch.equipment[j]
         if eq is not None:
             func = _obj_spec(g, eq)
-            if func is not None and func(g, ch, eq, cmd, arg):  # type: ignore[operator]
+            if func is not None and func(ch, eq, cmd, arg):  # type: ignore[operator]
                 return True
     for id_ in ch.carrying.ids():
         i = g.objects.find(id_)
         if i is not None:
             func = _obj_spec(g, i)
-            if func is not None and func(g, ch, i, cmd, arg):  # type: ignore[operator]
+            if func is not None and func(ch, i, cmd, arg):  # type: ignore[operator]
                 return True
     if not in_a_room or room is None:
         return False
@@ -109,13 +109,13 @@ def special(g: GameWorld, ch: Character, cmd: Match | None, arg: str) -> bool:
         if k is None or has_flag(k, MobFlag.NOTDEADYET):
             continue
         func = k.special_procedure()
-        if func is not None and func(g, ch, k, cmd, arg):  # type: ignore[operator]
+        if func is not None and func(ch, k, cmd, arg):  # type: ignore[operator]
             return True
     for id_ in room.contents.ids():
         i = g.objects.find(id_)
         if i is not None:
             func = _obj_spec(g, i)
-            if func is not None and func(g, ch, i, cmd, arg):  # type: ignore[operator]
+            if func is not None and func(ch, i, cmd, arg):  # type: ignore[operator]
                 return True
     return False
 

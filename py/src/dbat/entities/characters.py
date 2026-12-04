@@ -292,7 +292,7 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         if mob.exp < 0:
             mob.exp = 0
 
-    mob.time.birth = game_now(g) - birth_age(g, mob)
+    mob.time.birth = game_now(g) - birth_age(mob)
     mob.time.logon = game_now(g)
     mob.time.created = mob.time.logon  # why not
     mob.time.maxage = mob.time.birth + max_age(mob)

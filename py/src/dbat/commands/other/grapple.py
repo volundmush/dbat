@@ -238,7 +238,7 @@ class CmdGrapple(Command):
         if not arg or not arg2:
             ch.send("Syntax: grapple (target) (hold | choke | grab)\r\n")
             return
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
         if vict is None:
             vict = ch.fighting
             if vict is None:
@@ -321,7 +321,7 @@ class CmdTrip(Command):
         if perc == 0:
             perc = ch.total_level() + rand_number(g, 1, 10)
 
-        vict = get_char_vis(g, ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
+        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
         if vict is None:
             foe = ch.fighting
             if foe is None or foe.in_room != ch.in_room:
@@ -1036,7 +1036,7 @@ class CmdSteal(Command):
             _steal_zenni(g, ch, vict, prob, perc)
             return
         t = search_target(arg)
-        obj = get_obj_in_list_vis(g, ch, t, vict.carrying)
+        obj = get_obj_in_list_vis(ch, t, vict.carrying)
         if obj is not None:
             _steal_carried(g, ch, vict, obj, prob, perc)
         else:

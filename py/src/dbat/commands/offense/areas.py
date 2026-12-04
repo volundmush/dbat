@@ -115,7 +115,7 @@ class CmdKakusanha(AreaAttack):
             return
         send_to_room(g, here, "The rest of the beams slam into the ground!@n\r\n")
         send_to_room(g, here, "@wBright explosions erupt from the impacts!\r\n")
-        tech_impact_scenery(g, self.ch, None, here, 5, True)
+        tech_impact_scenery(self.ch, None, here, 5, True)
         if room_get_dmg(g, here) <= 100 - missed * 5:
             room_set_dmg(g, here, room_get_dmg(g, here) + missed * 5)
 
@@ -199,7 +199,7 @@ class CmdLight(AreaAttack):
 
     def find_target(self) -> bool:
         ch = self.ch
-        vict = get_char_vis(self.g, ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
+        vict = get_char_vis(ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             vict = ch.fighting
             if vict is None or vict.in_room != ch.in_room:

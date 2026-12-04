@@ -135,10 +135,10 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         assert caster_room is not None
         caster_room.people.add(caster.id)  # there, without char_to_room()'s side effects
         caster.in_room = caster_room.number
-        call_magic(g, caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CastType.SPELL, arg)
+        call_magic(caster, tch, tobj, sinfo, DG_SPELL_LEVEL, CastType.SPELL, arg)
         caster.extract()
     else:
-        call_magic(g, caster, tch, tobj, sinfo, caster.total_level(), CastType.SPELL, arg)
+        call_magic(caster, tch, tobj, sinfo, caster.total_level(), CastType.SPELL, arg)
 
 
 def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:

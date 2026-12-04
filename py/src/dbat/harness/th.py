@@ -211,14 +211,14 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     ch.sensei = sensei
     ch.pfilepos = create_entry(g, ch.name)
     ch.init_new_player()
-    ch.time.birth = game_now(g) - birth_age(g, ch)  # what the first load would do anyway
+    ch.time.birth = game_now(g) - birth_age(ch)  # what the first load would do anyway
     save_char(g, ch)
     save_player_index(g)
 
     enter_player_game(g, d)
     d.connected = ConnectionState.PLAYING
     if ch.total_level() == 0:
-        do_start(g, ch)
+        do_start(ch)
     ch.set_admin_level(admlevel)
     th_take_output(g, ch)
     return ch

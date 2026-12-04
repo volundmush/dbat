@@ -29,7 +29,7 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
         return
     for tch in g.each_character():
         if not found:
-            obj = find_control(g, tch)
+            obj = find_control(tch)
             if obj is None:
                 continue
             if obj.value[0] == raw_or_none(vnum) and vnum != vnum2:
@@ -62,9 +62,8 @@ def _marks(letter: str, there: bool, enemy: bool, tail: str = "") -> str:
     return letter + letter[-1] + tail
 
 
-def _getmapchar(
-    g: GameWorld, rnum: room_vnum | None, ch: Character, start: room_vnum | None, vnum: obj_vnum | None
-) -> str:
+def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, vnum: obj_vnum | None) -> str:
+    g = ch.world
     there = rnum == start
     enemy = _checkship(g, rnum, vnum)
     if rnum in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
@@ -121,8 +120,9 @@ _KEY = ("@b     [@CR. Key@b]     | ", "@GEE@D:@w Earth@b         | ", "@gNN@D:@w
         " @r#@D:@w Unknown Ship@b  | ", "@6  @n@D:@w Star@b          | ")  # fmt: skip
 
 
-def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum | None) -> None:
+def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum | None) -> None:
     """The radar around rnum: the whole key and twelve rooms each way (type 0), or the compass and four."""
+    g = ch.world
 
     def has(door: Direction) -> bool:
         return room_get_dir_option(g, rnum, door) is not None
@@ -160,7 +160,7 @@ def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vn
             count += 1
         for x in range(cx - sightradius, cx + sightradius + 1):
             if x == cx and y == cy:
-                buf += _getmapchar(g, g.mapnums[y][x], ch, start, vnum)
+                buf += _getmapchar(g.mapnums[y][x], ch, start, vnum)
             elif x > MAP_COLS or x < 0:
                 if lasty != 1 and -1 < y < 200:  # quirk: lasty, an int, against true
                     buf += "@D?"
@@ -169,7 +169,7 @@ def printmap(g: GameWorld, rnum: room_vnum | None, ch: Character, type_: int, vn
                 if y in (-1, 200):
                     buf += "@D??"
             else:
-                buf += _getmapchar(g, g.mapnums[y][x], ch, start, vnum)
+                buf += _getmapchar(g.mapnums[y][x], ch, start, vnum)
         buf += "\n"
         lasty = 0
     ch.send(buf)

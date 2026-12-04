@@ -62,7 +62,7 @@ class ChargedBall(KiAttack):
 
     def find_target(self) -> bool:
         ch = self.ch
-        vict = get_char_vis(self.g, ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
+        vict = get_char_vis(ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             vict = ch.fighting
             if vict is None or vict.in_room != ch.in_room:

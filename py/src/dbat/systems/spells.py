@@ -42,7 +42,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_of
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
-from dbat.structs import GameWorld, affected_type
+from dbat.structs import affected_type
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
@@ -77,7 +77,8 @@ __all__ = [
 ]
 
 
-def roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
+def roll_skill(ch: Character, snum: Skill) -> int:
+    g = ch.world
     from dbat.systems.class_ import ability_mod_value, dex_mod_capped
 
     skval = 0
@@ -120,17 +121,16 @@ def roll_skill(g: GameWorld, ch: Character, snum: Skill) -> int:
     return roll + rand_number(g, 1, 20)
 
 
-def roll_resisted(g: GameWorld, actor: Character, sact: Skill, resistor: Character, sres: Skill) -> bool:
-    return roll_skill(g, actor, sact) >= roll_skill(g, resistor, sres)
+def roll_resisted(actor: Character, sact: Skill, resistor: Character, sres: Skill) -> bool:
+    return roll_skill(actor, sact) >= roll_skill(resistor, sres)
 
 
 # Special spells appear below. Each takes (g, level, ch, victim, obj, arg), as the C++'s ASPELL() does. ch is never
 # None (call_magic()'s caster), so the C++'s tests of it are left out.
 
 
-def spell_create_water(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_create_water(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     if obj is None:
         return
     if obj.type_flag == ItemType.DRINK_CONTAINER:
@@ -150,28 +150,27 @@ def spell_create_water(
                 act("$p is filled.", False, ch, obj, None, act_target(act_to.actor))
 
 
-def _arrive(g: GameWorld, victim: Character) -> None:
+def _arrive(victim: Character) -> None:
+    g = victim.world
     look_at_room(g, victim.in_room, victim, 0)
     events.entry_remembered(victim)
     events.greet(victim, None)
     events.greet_remembered(victim)
 
 
-def spell_recall(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_recall(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     if victim is None or victim.is_npc():
         return
     act("$n disappears.", True, victim, None, None, act_target(act_to.room))
     victim.leave()
     char_to_room(g, victim, g.r_mortal_start_room)
     act("$n appears in the middle of the room.", True, victim, None, None, act_target(act_to.room))
-    _arrive(g, victim)
+    _arrive(victim)
 
 
-def spell_teleport(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_teleport(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     if victim is None or victim.is_npc():
         return
     while True:
@@ -184,15 +183,14 @@ def spell_teleport(
     victim.leave()
     char_to_room(g, victim, to_room)
     act("$n slowly fades into existence.", False, victim, None, None, act_target(act_to.room))
-    _arrive(g, victim)
+    _arrive(victim)
 
 
 SUMMON_FAIL = "You failed.\r\n"
 
 
-def spell_summon(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_summon(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     if victim is None:
         return
     if victim.total_level() > level + 3:
@@ -243,15 +241,14 @@ def spell_summon(
     char_to_room(g, victim, ch.in_room)
     act("$n arrives suddenly.", True, victim, None, None, act_target(act_to.room))
     act("$n has summoned you!", False, ch, None, victim, act_target(act_to.vict))
-    _arrive(g, victim)
+    _arrive(victim)
 
 
-def spell_locate_object(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_locate_object(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
     # FIXME: This is broken. The spell parser routines took the argument the player gave to the spell and located an
     # object with that keyword. Since we're passed the object and not the keyword we can only guess at what the player
     # originally meant to search for. -gg
+    g = ch.world
     if obj is None:
         ch.send("You sense nothing.\r\n")
         return
@@ -283,9 +280,8 @@ def spell_locate_object(
         ch.send("You sense nothing.\r\n")
 
 
-def spell_charm(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_charm(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     if victim is None:
         return
 
@@ -333,9 +329,8 @@ def spell_charm(
             set_flag(victim, MobFlag.SPEC, False)
 
 
-def spell_identify(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_identify(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     if obj is None:
         return
     kind = obj.type_flag
@@ -389,9 +384,7 @@ def spell_identify(
             ch.send(str_format("   Affects: {}{} By {:d}\r\n", bitbuf, buf2, aff.modifier))
 
 
-def spell_enchant_weapon(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_enchant_weapon(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
     """Cannot use this spell on an equipped object or it will mess up the wielding character's hit/dam totals."""
     if obj is None:
         return
@@ -416,9 +409,7 @@ def spell_enchant_weapon(
         act("$p glows yellow.", False, ch, obj, None, act_target(act_to.actor))
 
 
-def spell_detect_poison(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_detect_poison(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
     if victim is not None:
         if victim is ch:
             if has_flag(victim, AffFlag.POISON):
@@ -441,9 +432,8 @@ def spell_detect_poison(
             ch.send("You sense that it should not be consumed.\r\n")
 
 
-def spell_portal(
-    g: GameWorld, level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str
-) -> None:
+def spell_portal(level: int, ch: Character, victim: Character | None, obj: Object | None, arg: str) -> None:
+    g = ch.world
     rm = nn(room_of(g, nn(victim).in_room))  # read before the check, as the C++ does
     if victim is None:
         return

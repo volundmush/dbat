@@ -12,7 +12,7 @@ class CmdSense(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        do_track(self.g, self.ch, self.args)
+        do_track(self.ch, self.args)
 
 
 class CmdRadar(Command):
@@ -21,7 +21,7 @@ class CmdRadar(Command):
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        do_sradar(self.g, self.ch, self.args)
+        do_sradar(self.ch, self.args)
 
 
 class CmdDetect(Command):
@@ -29,4 +29,4 @@ class CmdDetect(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        do_radar(self.g, self.ch, self.args)
+        do_radar(self.ch, self.args)

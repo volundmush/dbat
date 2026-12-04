@@ -97,7 +97,7 @@ def deflected(ch: Character, vict: Character, title: str, kind: AttackKind, roll
     to_char, to_room = texts.DEFLECTED_AT_GROUND
     act(told(to_char), True, vict, None, None, act_target(act_to.actor))
     act(told(to_room), True, vict, None, None, act_target(act_to.room))
-    tech_impact_scenery(g, ch, vict, vict.in_room, 1)
+    tech_impact_scenery(ch, vict, vict.in_room, 1)
     _scar(g, ch.in_room)
     _shake_zone(ch, "An explosion shakes the entire area!\r\n")
 
