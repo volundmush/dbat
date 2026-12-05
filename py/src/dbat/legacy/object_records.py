@@ -119,24 +119,23 @@ def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Ob
 
 def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None:
     """The lines after an object's XAP numbers: G, U, Z, A, E and S, up to the next object."""
-    j = 0  # quirk: affects and spellbook pages share one count
+    affects = spells = 0
     while not in_.eof:
         letter = in_.line[0] if in_.line else "\0"
         if letter == "E":
             keyword = in_.string(f"{file_kind} object #{nr}'s extra description")
             words = in_.string(f"{file_kind} object #{nr}'s extra description")
-            # quirk: the order turns round
-            temp.ex_description.insert(0, extra_descr_data(keyword=keyword, description=words))
+            temp.ex_description.append(extra_descr_data(keyword=keyword, description=words))
             in_.next()
         elif letter == "A":
-            if j >= MAX_OBJ_AFFECT:
+            if affects >= MAX_OBJ_AFFECT:
                 mud_log("SYSERR: Too many object affectations in loading {} file", file_kind)
             in_.next()
             a = scanf(in_.line, "%d %d %d")
-            if j < MAX_OBJ_AFFECT:
+            if affects < MAX_OBJ_AFFECT:
                 apply = member_or(Apply, a.get(0, 0), Apply.NONE, f"{file_kind} object #{nr}")
-                temp.set_affect(j, apply, a.get(1, 0), affect_checked_specific(apply, a.get(2, 0)))
-                j += 1
+                temp.set_affect(affects, apply, a.get(1, 0), affect_checked_specific(apply, a.get(2, 0)))
+                affects += 1
             in_.next()
         elif letter == "G":
             in_.next()
@@ -155,13 +154,13 @@ def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None
             temp.unique_id = uid
             in_.next()
         elif letter == "S":
-            if j >= SPELLBOOK_SIZE:
+            if spells >= SPELLBOOK_SIZE:
                 mud_log("SYSERR: Too many spells in spellbook loading rent file")
             in_.next()
             sp = scanf(in_.line, "%d %d")
-            if j < SPELLBOOK_SIZE:  # as many as the spellbook holds (past them, the old reader wrote past its end)
-                temp.set_spell(j, sp.get(0, 0), sp.get(1, 0))
-            j += 1
+            if spells < SPELLBOOK_SIZE:  # as many as the spellbook holds
+                temp.set_spell(spells, sp.get(0, 0), sp.get(1, 0))
+                spells += 1
             in_.next()
         elif letter == "Z":
             in_.next()

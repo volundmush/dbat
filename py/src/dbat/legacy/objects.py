@@ -155,7 +155,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
     drink_container_weight(obj)
     portal_timer(obj)
 
-    slot = 0  # quirk: the affects and the spellbook's spells count together
+    affects = spells = 0
     while True:
         before = reader.here()
         line = reader.line()
@@ -166,23 +166,23 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
                 descr = extra_descr_data()
                 descr.keyword = reader.tilde_string(what)
                 descr.description = reader.tilde_string(what)
-                obj.ex_description.insert(0, descr)  # push_front: newest first
+                obj.ex_description.append(descr)
             case "A":
-                if slot >= MAX_OBJ_AFFECT:
+                if affects >= MAX_OBJ_AFFECT:
                     raise reader.fail(f"object #{vnum.value:d} has more than {MAX_OBJ_AFFECT:d} affects")
                 a = _read_after(reader, vnum, "A", [0, 0, 0], 2, "its location, modifier and specific")
                 apply = member_or(Apply, a[0], Apply.NONE, f"object #{vnum.value:d}")
                 if apply in (Apply.UNUSED3, Apply.UNUSED4):
                     mud_log("Warning: object #{:d} ({}) uses deprecated saving throw applies", vnum,
                             obj.short_description)  # fmt: skip
-                obj.set_affect(slot, apply, a[1], affect_checked_specific(apply, a[2]))
-                slot += 1
+                obj.set_affect(affects, apply, a[1], affect_checked_specific(apply, a[2]))
+                affects += 1
             case "S":
-                if slot >= SPELLBOOK_SIZE:
-                    raise reader.fail(f"object #{vnum.value:d} has more than {SPELLBOOK_SIZE:d} spells and affects")
+                if spells >= SPELLBOOK_SIZE:
+                    raise reader.fail(f"object #{vnum.value:d} has more than {SPELLBOOK_SIZE:d} spells")
                 spell, pages = _read_after(reader, vnum, "S", [0, 0], 2, "its spell and pages")
-                obj.set_spell(slot, spell, pages)
-                slot += 1
+                obj.set_spell(spells, spell, pages)
+                spells += 1
             case "T":
                 read_trigger_line(line, obj)
             case "Z":

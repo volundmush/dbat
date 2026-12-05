@@ -30,7 +30,6 @@ def _heading(line: str) -> tuple[int, str] | None:
 def entry(reader: TextReader, lookup: int) -> str | None:
     """The entry numbered lookup, as shown: its heading, then its text with repeated lines left out; None if it isn't
     there."""
-    title = ""
     lines = reader.lines()
     lastline = ""
     buf: str | None = None
@@ -39,9 +38,7 @@ def entry(reader: TextReader, lookup: int) -> str | None:
         heading = _heading(line)
         if heading is None or heading[0] != lookup:
             continue
-        nr, got = heading
-        if got:
-            title = got
+        nr, title = heading
         rule = "@w--------------------------------------------------------------\n"
         buf = str_format(rule + "@cNum@W: @D(@G{:>3d}@D)                @cTitle@W: @g{:<50}@n\n", nr, title)
         while not done and (line := next(lines, None)) is not None:
@@ -59,7 +56,6 @@ def entry(reader: TextReader, lookup: int) -> str | None:
 
 def headings(reader: TextReader) -> tuple[int, str]:
     """The headings of the entries, as listed, and how many there are."""
-    title = ""
     entries = 0
     buf = ""
     for line in reader.lines():
@@ -69,9 +65,7 @@ def headings(reader: TextReader) -> tuple[int, str]:
         heading = _heading(line)
         if heading is None:
             continue
-        nr, got = heading
-        if got:
-            title = got
+        nr, title = heading
         if not buf:
             buf = "@wNews Entries (Newest at the bottom, to read an entry use 'news (number)')\n"
         buf += str_format("@D[@cNum@W: @D(@G{:>3d}@D) @cTitle@W: @g{:<50}@D]@n\n", nr, title)

@@ -90,7 +90,7 @@ def _read_teachings(reader: TextReader, guild: Guild, vnum: guild_vnum) -> None:
 
 
 def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
-    """One guild; returns the record after it, which the guild may have read already."""
+    """One guild; returns the record after it."""
     context = f"GM #{vnum.value:d} in GM file {reader.name}"
     guild = Guild(g)
     guild.vnum = vnum
@@ -115,29 +115,29 @@ def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
     guild.close = _read_number(reader, vnum, guild.close, "the hour it closes")
     guild.func = None
 
-    # the rest of with whom it won't trade, if the next line isn't the next record (quirk: if it is, that line is
-    # read as the next record, "~" and all)
-    with_who = reader.line() or ""
-    if with_who[:1] in ("#", "$"):
-        following = with_who
-    else:
-        slot = 1
-        at = 0
-        while slot < FLAG_WORDS and at < len(with_who):
-            (n,) = scanf(with_who[at:], "%d")
-            if n is None:
-                mud_log("SYSERR: Can't parse GM_WITH_WHO line in {}: '{}'", context, with_who)
-                break
-            guild.with_who = guild.with_who.with_word(slot, uint32(n))
-            while at < len(with_who) and (is_digit(with_who[at]) or with_who[at] == "-"):
-                at += 1
-            while at < len(with_who) and not (is_digit(with_who[at]) or with_who[at] == "-"):
-                at += 1
-            slot += 1
-        while slot < FLAG_WORDS:
-            guild.with_who = guild.with_who.with_word(slot, 0)
-            slot += 1
-        following = reader.tilde_string(context)
+    # the rest of with whom it won't trade
+    with_who = reader.line()
+    if with_who is None or with_who[:1] in ("#", "$"):
+        raise reader.fail(
+            f"guild #{vnum.value:d}: expected the rest of with whom it won't trade, got '{with_who or ''}'"
+        )
+    slot = 1
+    at = 0
+    while slot < FLAG_WORDS and at < len(with_who):
+        (n,) = scanf(with_who[at:], "%d")
+        if n is None:
+            mud_log("SYSERR: Can't parse GM_WITH_WHO line in {}: '{}'", context, with_who)
+            break
+        guild.with_who = guild.with_who.with_word(slot, uint32(n))
+        while at < len(with_who) and (is_digit(with_who[at]) or with_who[at] == "-"):
+            at += 1
+        while at < len(with_who) and not (is_digit(with_who[at]) or with_who[at] == "-"):
+            at += 1
+        slot += 1
+    while slot < FLAG_WORDS:
+        guild.with_who = guild.with_who.with_word(slot, 0)
+        slot += 1
+    following = reader.tilde_string(context)
 
     if g.guilds.find(vnum) is not None:
         mud_log("SYSERR: Guild #{:d} is defined twice; ignoring the second one.", vnum)
@@ -150,16 +150,16 @@ def loads(g: GameWorld, reader: TextReader) -> None:
     """A guild file's guilds, into g.guilds; load_error if it can't be read."""
     context = f"beginning of GM file {reader.name}"
     following = reader.tilde_string(context)
-    while following:  # quirk: an empty record ends the file, whatever is after it
-        if following[0] == "$":
+    while True:
+        if following.startswith("$"):
             return
-        if following[0] == "#":
+        if following.startswith("#"):
             (n,) = scanf(following[1:], "%d")
             if n is None:
                 raise reader.fail(f"expected a number after the '#', got '{following}'")
             following = _read_guild(g, reader, guild_vnum(n))
             continue
-        following = reader.tilde_string(context)  # anything else isn't a guild, and is passed over
+        following = reader.tilde_string(context)  # an empty record, or anything else that isn't a guild, is passed over
 
 
 def dumps(g: GameWorld, zone: Zone) -> str:

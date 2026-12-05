@@ -137,7 +137,7 @@ def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
                 descr.keyword = reader.tilde_string(what)
                 descr.description = reader.tilde_string(what)
                 extra_description_ends_a_line(descr)
-                room.ex_description.insert(0, descr)  # push_front: newest first
+                room.ex_description.append(descr)
             case "S":  # the end of the room, and then its triggers
                 while reader.peek_letter() == "T":
                     read_trigger_line(reader.line() or "", room)
