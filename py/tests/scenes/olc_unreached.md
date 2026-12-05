@@ -42,8 +42,8 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 
 **Can't happen as the code stands:**
 - session 24/31/35, commands/olc 63: base-class methods every editor overrides.
-- commands/olc 53-59, net/chargen 1426-1433: an NPC, no connection, or a state not PLAYING (`stat_points.parse` is
-  never called: CON_QSTATS goes to `parse_stats` directly, and the login driver reaches that).
+- commands/olc 53-59: an NPC, no connection, or a state not PLAYING. (Chargen's stat pool, `StatPoints` since O3,
+  takes its lines through the Editor's parse; the login driver reaches it.)
 - cedit 870-894: `config_load_option` for tags the fixture's etc/config lacks (port, float, message, string, text,
   obsolete); the real-data reference loads them.
 - cedit 945-946, genolc 185: the config in the save list; cedit never adds it (it saves to disk, or only to memory).

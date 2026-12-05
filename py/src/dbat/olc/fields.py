@@ -21,6 +21,7 @@ class FieldKind(Enum):
     TEXT = auto()  # a line of text
     TEXT_BLOCK = auto()  # lines, written in the text editor
     NUMBER = auto()  # a whole number, between low and high
+    DECIMAL = auto()  # a number with a fraction
     CHOICE = auto()  # one member of an enum, chosen by its id
     FLAGS = auto()  # a set of flags of a family, each toggled
     TOGGLE = auto()  # on or off
@@ -64,6 +65,14 @@ class Field:
         for name in path:
             thing = getattr(thing, name)
         setattr(thing, last, value)
+
+    def clamp(self, n: int) -> int:
+        """n within the field's low and high"""
+        if self.low is not None and n < self.low:
+            return self.low
+        if self.high is not None and n > self.high:
+            return self.high
+        return n
 
     def read(self, text: str) -> Any:
         """The value text gives, or REFUSED."""

@@ -16,7 +16,6 @@
 1 py/src/dbat/legacy/shops.py
 1 py/src/dbat/legacy/triggers.py
 1 py/src/dbat/legacy/zones.py
-4 py/src/dbat/net/chargen.py
 1 py/src/dbat/net/connection.py
 1 py/src/dbat/net/copyover.py
 1 py/src/dbat/net/nanny.py
@@ -24,12 +23,9 @@
 36 py/src/dbat/olc/cedit.py
 1 py/src/dbat/olc/context_help.py
 12 py/src/dbat/olc/extra_desc.py
-27 py/src/dbat/olc/gedit.py
 1 py/src/dbat/olc/genmob.py
 2 py/src/dbat/olc/genolc.py
 2 py/src/dbat/olc/genshp.py
-33 py/src/dbat/olc/hedit.py
-24 py/src/dbat/olc/hsedit.py
 2 py/src/dbat/olc/improved_edit.py
 51 py/src/dbat/olc/medit.py
 2 py/src/dbat/olc/oasis.py
@@ -41,7 +37,6 @@
 17 py/src/dbat/olc/script_editor.py
 64 py/src/dbat/olc/sedit.py
 1 py/src/dbat/olc/session.py
-7 py/src/dbat/olc/tedit.py
 79 py/src/dbat/olc/zedit.py
 1 py/src/dbat/storage/world.py
 1 py/src/dbat/systems/spells.py

@@ -1,11 +1,10 @@
 """OasisOLC, guilds, as libs/dbat/src/olc/gedit.cpp: the guild editor, a copy of one guild put into the world when
 saved."""
 
-# ruff: noqa: E501, SIM102 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Iterable
+from enum import Enum
 
 from dbat.consts import (
     NUM_FEATS_DEFINED,
@@ -19,263 +18,272 @@ from dbat.consts import (
     guild_default_no_skill,
 )
 from dbat.entities import Guild, Zone
-from dbat.net.output import write_to_output
+from dbat.olc.editor import Answer, Editor
+from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.gengld import add_guild, copy_guild
 from dbat.olc.genshp import set_npc_message
-from dbat.olc.oasis import clear_screen
-from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
+from dbat.olc.session import log_stops_editing, yes_or_no
 from dbat.olc.text_editor import smash_tilde
 from dbat.skills import Skill
 from dbat.storage.world import save_guilds
-from dbat.structs import GameWorld, descriptor_data, guild_vnum, mob_vnum
+from dbat.structs import descriptor_data, guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 
-__all__ = ["guild_editor", "start_guild_editor"]
+__all__ = ["GuildEditor", "start_guild_editor"]
+
+
+class _Teaching(Enum):
+    """The three lists a guild teaches from, each toggled by number"""
+
+    FEATS = ("Feats known:\r\n", "\r\nEnter feat num, 0 to quit:  ", None)  # quirk: the feats list has no help
+    SKILLS = ("Skills known:\r\n", "\r\nEnter skill num, 0 to quit:  ", ContextHelp.GEDIT_SELECT_SKILLS)
+    LANGUAGES = ("Skills known:\r\n", "\r\nEnter skill num, 0 to quit:  ", ContextHelp.GEDIT_SELECT_LANGS)
+
+    def __init__(self, heading: str, prompt: str, help: ContextHelp | None) -> None:
+        self.heading = heading
+        self.prompt = prompt
+        self.help = help
+
+    def skills(self) -> Iterable[Skill]:
+        """The skills the list holds, in order (no entry was ever a language)"""
+        return Skill if self is _Teaching.SKILLS else ()
+
+
+_GM, _NO_SKILL, _NO_CASH, _OPEN, _CLOSE, _CHARGE, _MIN_LEVEL, _WITH_WHO, _FEATS, _SKILLS = fields(
+    Guild,
+    Field("gm", FieldKind.VNUM, "Guild Master", ContextHelp.GEDIT_TRAINER),
+    Field("no_such_skill", FieldKind.TEXT, "Doesn't know skill", ContextHelp.GEDIT_NO_SKILL),
+    Field("not_enough_gold", FieldKind.TEXT, "Player no gold", ContextHelp.GEDIT_NO_CASH),
+    Field("open", FieldKind.NUMBER, "Open", ContextHelp.GEDIT_OPEN, low=0, high=28),
+    Field("close", FieldKind.NUMBER, "Close", ContextHelp.GEDIT_CLOSE, low=0, high=28),
+    Field("charge", FieldKind.DECIMAL, "Charge", ContextHelp.GEDIT_CHARGE),
+    Field("minlvl", FieldKind.NUMBER, "Minlvl", ContextHelp.GEDIT_MINLVL, low=0),
+    Field("with_who", FieldKind.FLAGS, "Who to Train", ContextHelp.GEDIT_NO_TRAIN, choices=TradeFlag),
+    Field("feats", FieldKind.LIST, "Feats Menu"),
+    Field("skills", FieldKind.LIST, "Skills Menu", ContextHelp.GEDIT_SELECT_SKILLS),
+)
+
+
+_HOUR = "When does this shop {} (a day has 28 hours) ? \r\nEnter new value : "
 
 
 def _limit(n: int, lo: int, hi: int) -> int:
     return lo if n < lo else hi if n > hi else n
 
 
-# What the guild editor is asking; from _CHARGE on, the answer is a number
-(_MAIN_MENU, _CONFIRM_SAVE, _NO_CASH, _NO_SKILL, _CHARGE, _OPEN, _CLOSE, _TRAINER, _NO_TRAIN, _MIN_LEVEL, _SKILLS,
- _LANGUAGES, _FEATS) = range(13)  # fmt: skip
-
-# What a main menu key asks for
-_FIELDS = {
-    "0": (_TRAINER, "Enter vnum of guild master : "),
-    "1": (_NO_SKILL, "\r\nEnter new text :\r\n] "),
-    "2": (_NO_CASH, "\r\nEnter new text :\r\n] "),
-    "3": (_OPEN, "When does this shop open (a day has 28 hours) ? \r\nEnter new value : "),
-    "4": (_CLOSE, "When does this shop close (a day has 28 hours) ? \r\nEnter new value : "),
-    "5": (_CHARGE, "\r\nEnter new value : "),
-    "6": (_MIN_LEVEL, "Minumum Level will Train: "),
-}
-
-_CONTEXTS = {
-    _MAIN_MENU: ContextHelp.GEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.GEDIT_CONFIRM_SAVESTRING, _NO_CASH: ContextHelp.GEDIT_NO_CASH,
-    _NO_SKILL: ContextHelp.GEDIT_NO_SKILL, _CHARGE: ContextHelp.GEDIT_CHARGE, _OPEN: ContextHelp.GEDIT_OPEN, _CLOSE: ContextHelp.GEDIT_CLOSE,
-    _TRAINER: ContextHelp.GEDIT_TRAINER, _NO_TRAIN: ContextHelp.GEDIT_NO_TRAIN, _MIN_LEVEL: ContextHelp.GEDIT_MINLVL,
-    _SKILLS: ContextHelp.GEDIT_SELECT_SKILLS, _LANGUAGES: ContextHelp.GEDIT_SELECT_LANGS,
-    # quirk: the feats list has no context help
-}  # fmt: skip
-
-
-def _listed(which: int) -> Iterable[Skill]:
-    """The skills the skills (or languages) menu lists, in order (no entry was ever a language)"""
-    return Skill if which == _SKILLS else ()
-
-
-class guild_editor(olc_session):
+class GuildEditor(Editor):
     """The guild editor: a copy of one guild, put into the world when saved"""
 
-    def __init__(self, g: GameWorld) -> None:
-        self.asking = _MAIN_MENU
+    def __init__(self, d: descriptor_data) -> None:
+        super().__init__(d)
         self.zone: Zone | None = None
         self.number = guild_vnum(0)  # set before the editor is shown
-        self.guild = Guild(g)
+        self.guild = Guild(d.world)
         self.changed = False
 
-    def log_leaving(self, d: descriptor_data) -> None:
-        log_stops_editing(d, nn(self.zone).number)
-
-    def takes_numbers(self) -> bool:
-        return self.asking >= _CHARGE
+    def log_leave(self) -> None:
+        log_stops_editing(self.d, nn(self.zone).number)
 
     def edit_new(self) -> None:
-        guild = self.guild = Guild(self.guild.world)
+        guild = self.guild = Guild(self.world)
         guild.gm = None
         guild.close = 28
         guild.charge = 1.0
         guild.no_such_skill = guild_default_no_skill
         guild.not_enough_gold = guild_default_no_gold
 
-    def no_train_menu(self, d: descriptor_data) -> None:
-        clear_screen(d)
-        for i in range(NUM_TRADERS):
-            write_to_output(
-                d,
-                str_format("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n"),
-            )
-        write_to_output(
-            d,
-            str_format(
-                "\r\nCurrent train flags: @c{}@n\r\nEnter choice, 0 to quit : ",
-                (self.guild.with_who.label_list() or "None "),
-            ),
-        )
-        self.asking = _NO_TRAIN
+    def done(self) -> None:
+        """Something was changed: back to the main menu"""
+        self.changed = True
+        self.menu()
 
-    def teaching_menu(self, d: descriptor_data, which: int) -> None:
-        """What the guild teaches of the skills, the languages or the feats, three to a line, to toggle by number"""
-        g = d.world
-        clear_screen(d)
-        write_to_output(d, "Feats known:\r\n" if which == _FEATS else "Skills known:\r\n")
-        shown = 0
-
-        def show(i: int, taught: bool, name: str) -> None:
-            nonlocal shown
-            write_to_output(d, str_format("@n[@c{:<3}@n] {:<3d} {:<20.20}  ", "YES" if taught else "NO", i, name))
-            shown += 1
-            if shown % 3 == 0:
-                write_to_output(d, "\r\n")
-
-        if which == _FEATS:
-            for i in range(NUM_FEATS_DEFINED):
-                if g.feat_list[i].in_game:
-                    show(i, self.guild.teaches_feat(i), g.feat_list[i].name)
-        else:
-            for skill in _listed(which):
-                show(skill.id, self.guild.teaches(skill), skill.label)
-        write_to_output(
-            d, "\r\nEnter feat num, 0 to quit:  " if which == _FEATS else "\r\nEnter skill num, 0 to quit:  "
-        )
-        self.asking = which
-
-    def menu(self, d: descriptor_data) -> None:
-        g = d.world
+    def menu(self) -> None:
+        g = self.world
         guild = self.guild
-        clear_screen(d)
-        master = guild.gm is not None
-        write_to_output(d, str_format(
-            "-- Guild Number: [@c{:d}@n]\r\n@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n@g 1@n) Doesn't know skill:\r\n @y{}\r\n@g 2@n) Player no gold:\r\n @y{}\r\n@g 3@n) Open   :  [@c{:d}@n]\r\n@g 4@n) Close  :  [@c{:d}@n]\r\n@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n@g 6@n) Minlvl :  [@c{:d}@n]\r\n@g 7@n) Who to Train:  @c{}\r\n@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
-            self.number, nn(g.mob_proto(guild.gm)).vnum.value if master else -1,
-            nn(g.mob_proto(guild.gm)).short_descr if master else "None", guild.no_such_skill, guild.not_enough_gold,
-            guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None ")))  # fmt: skip
-        self.asking = _MAIN_MENU
+        self.clear_screen()
+        master = nn(g.mob_proto(guild.gm)) if guild.gm is not None else None
+        self.send(
+            "-- Guild Number: [@c{:d}@n]\r\n"
+            "@g 0@n) Guild Master : [@c{:d}@n] @y{}\r\n"
+            "@g 1@n) Doesn't know skill:\r\n @y{}\r\n"
+            "@g 2@n) Player no gold:\r\n @y{}\r\n"
+            "@g 3@n) Open   :  [@c{:d}@n]\r\n"
+            "@g 4@n) Close  :  [@c{:d}@n]\r\n"
+            "@g 5@n) Charge :  [@c{:>3.1f}@n]\r\n"
+            "@g 6@n) Minlvl :  [@c{:d}@n]\r\n"
+            "@g 7@n) Who to Train:  @c{}\r\n"
+            "@g 8@n) Feats Menu\r\n@g 9@n) Skills Menu\r\n@g B@n) Languages Menu\r\n@g Q@n) Quit\r\nEnter Choice : ",
+            self.number, master.vnum.value if master is not None else -1,
+            master.short_descr if master is not None else "None", guild.no_such_skill, guild.not_enough_gold,
+            guild.open, guild.close, guild.charge, guild.minlvl, (guild.with_who.label_list() or "None "),
+        )  # fmt: skip
+        self.ask(self.main_choice, help=ContextHelp.GEDIT_MAIN_MENU)
 
-    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
-        key = line[:1].lower()
-        if key in _FIELDS:
-            self.asking, prompt = _FIELDS[key]
-            write_to_output(d, prompt)
-            return
-        if key == "q":
-            if self.changed:
-                write_to_output(d, "Do you wish to save the changes to the Guild? (y/n) : ")
-                self.asking = _CONFIRM_SAVE
-            else:
-                leave_olc(d)
-        elif key == "7":
-            self.no_train_menu(d)
-        elif key == "8":
-            self.teaching_menu(d, _FEATS)
-        elif key == "9":
-            self.teaching_menu(d, _SKILLS)
-        elif key == "b":
-            self.teaching_menu(d, _LANGUAGES)
-        else:
-            self.menu(d)
+    def main_choice(self, line: str) -> None:
+        match line[:1].lower():
+            case "0":
+                self.ask_number(self.set_trainer, "Enter vnum of guild master : ", _GM.help)
+            case "1":
+                self.ask(self.set_message(_NO_SKILL), "\r\nEnter new text :\r\n] ", _NO_SKILL.help)
+            case "2":
+                self.ask(self.set_message(_NO_CASH), "\r\nEnter new text :\r\n] ", _NO_CASH.help)
+            case "3":
+                self.ask_number(self.set_hour(_OPEN), _HOUR.format("open"), _OPEN.help)
+            case "4":
+                self.ask_number(self.set_hour(_CLOSE), _HOUR.format("close"), _CLOSE.help)
+            case "5":
+                self.ask_number(self.set_charge, "\r\nEnter new value : ", _CHARGE.help)
+            case "6":
+                self.ask_number(self.set_min_level, "Minumum Level will Train: ", _MIN_LEVEL.help)
+            case "q":
+                if self.changed:
+                    self.ask(self.save_answer, "Do you wish to save the changes to the Guild? (y/n) : ",
+                             ContextHelp.GEDIT_CONFIRM_SAVESTRING)  # fmt: skip
+                else:
+                    self.leave()
+            case "7":
+                self.no_train_menu()
+            case "8":
+                self.teaching_menu(_Teaching.FEATS)
+            case "9":
+                self.teaching_menu(_Teaching.SKILLS)
+            case "b":
+                self.teaching_menu(_Teaching.LANGUAGES)
+            case _:
+                self.menu()
 
-    def save_answer(self, d: descriptor_data, line: str) -> None:
-        g = d.world
+    def save_answer(self, line: str) -> None:
+        g = self.world
         save = yes_or_no(line)
         if save is None:
-            write_to_output(d, "Invalid choice!\r\nDo you wish to save the guild? : ")
+            self.send("Invalid choice!\r\nDo you wish to save the guild? : ")
             return
-        ch = nn(d.character)
+        ch = self.ch
         if save:
             ch.send("Saving Guild to memory.\r\n")
             self.guild.vnum = self.number
             add_guild(self.guild)
-            mudlog(
-                g,
-                LogLevel.COMPLETE,
-                max(AdminLevel.BUILDER, ch.invis_level),
-                True,
-                "OLC: {} edits guild {:d}",
-                ch.display_name(),
-                self.number,
-            )
+            mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits guild {:d}",
+                   ch.display_name(), self.number)  # fmt: skip
             if g.config_info.operation.auto_save_olc:
                 save_guilds(g, g.zone_holding(self.number.value))
-                write_to_output(d, str_format("Guild {:d} saved to disk.\r\n", self.number))
+                self.send("Guild {:d} saved to disk.\r\n", self.number)
             else:
-                write_to_output(d, str_format("Guild {:d} saved to memory.\r\n", self.number))
-        leave_olc(d)
+                self.send("Guild {:d} saved to memory.\r\n", self.number)
+        self.leave()
 
-    def parse(self, d: descriptor_data, line: str) -> None:
-        g = d.world
-        if self.takes_numbers() and minus_without_digit(line):
-            write_to_output(d, "Field must be numerical, try again : ")
-            return
-        n = parse_int(line)
-        guild = self.guild
-        a = self.asking
-        if a == _CONFIRM_SAVE:
-            self.save_answer(d, line)
-            return
-        if a == _MAIN_MENU:
-            self.main_menu_choice(d, line)
-            return
-        if a in (_NO_SKILL, _NO_CASH):
+    def set_message(self, field: Field) -> Answer:
+        def answer(line: str) -> None:
             # a '~' would end the message early in the guild file
-            text = smash_tilde(line)
-            if a == _NO_SKILL:
-                guild.no_such_skill = set_npc_message(d, guild.no_such_skill, text, False)
-            else:
-                guild.not_enough_gold = set_npc_message(d, guild.not_enough_gold, text, False)
-        elif a == _TRAINER:
-            if not line[:1].isdigit():  # quirk: so no guild master (-1) can't be asked for
-                write_to_output(d, "Invalid response.\r\n")
-                self.menu(d)
-                return
-            if g.mob_proto(mob_vnum(n)) is None:
-                write_to_output(d, "That mobile does not exist, try again : ")
-                return
-            guild.gm = mob_vnum(n)
-            index = nn(g.mob_proto(mob_vnum(n)))  # the master's own special goes behind the guild's
-            guild.func = index.func if index.func is not guild_proc else None
-            index.func = guild_proc
-        elif a == _OPEN:
-            guild.open = _limit(n, 0, 28)
-        elif a == _CLOSE:
-            guild.close = _limit(n, 0, 28)
-        elif a == _CHARGE:
-            _, guild.charge = scan_float(line, guild.charge)
-        elif a == _MIN_LEVEL:
-            guild.minlvl = max(n, 0)
-        elif a == _NO_TRAIN:
-            trader = _limit(n, 0, NUM_TRADERS - 1)
-            if trader > 0:  # quirk: the last can't be chosen
-                guild.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 2
-                self.no_train_menu(d)
-                return
-        elif a in (_SKILLS, _LANGUAGES, _FEATS):
-            if n != 0:
-                if a == _FEATS:  # quirk: any number is taken, listed or not, a negative one as the first
-                    i = _limit(n, 0, NUM_FEATS_DEFINED - 1)
-                    guild.set_teaches_feat(i, not guild.teaches_feat(i))
-                else:
-                    skill = Skill.by_id(n)
-                    if skill is not None and skill in _listed(a):
-                        guild.set_teaches(skill, not guild.teaches(skill))
-                self.teaching_menu(d, a)
-                return
-        self.changed = True
-        self.menu(d)
+            field.set(self.guild, set_npc_message(self.d, field.get(self.guild), smash_tilde(line), False))
+            self.done()
 
-    def help_context(self, d: descriptor_data) -> ContextHelp | None:
-        return _CONTEXTS.get(self.asking)
+        return answer
+
+    def set_trainer(self, line: str) -> None:
+        g = self.world
+        if not line[:1].isdigit():  # quirk: so no guild master (-1) can't be asked for
+            self.send("Invalid response.\r\n")
+            self.menu()
+            return
+        vnum = mob_vnum(parse_int(line))
+        index = g.mob_proto(vnum)
+        if index is None:
+            self.send("That mobile does not exist, try again : ")
+            return
+        self.guild.gm = vnum
+        # the master's own special goes behind the guild's
+        self.guild.func = index.func if index.func is not guild_proc else None
+        index.func = guild_proc
+        self.done()
+
+    def set_hour(self, field: Field) -> Answer:
+        def answer(line: str) -> None:
+            field.set(self.guild, field.clamp(parse_int(line)))
+            self.done()
+
+        return answer
+
+    def set_charge(self, line: str) -> None:
+        _, self.guild.charge = scan_float(line, self.guild.charge)
+        self.done()
+
+    def set_min_level(self, line: str) -> None:
+        self.guild.minlvl = _MIN_LEVEL.clamp(parse_int(line))
+        self.done()
+
+    def no_train_menu(self) -> None:
+        self.clear_screen()
+        for i in range(NUM_TRADERS):
+            self.send("@g{:>2d}@n) {:<20.20}   {}", i + 1, TradeFlag.labels()[i], "" if (i + 1) % 2 else "\r\n")
+        self.send("\r\nCurrent train flags: @c{}@n\r\nEnter choice, 0 to quit : ",
+                  (self.guild.with_who.label_list() or "None "))  # fmt: skip
+        self.ask_number(self.toggle_trader, help=_WITH_WHO.help)
+
+    def toggle_trader(self, line: str) -> None:
+        trader = _limit(parse_int(line), 0, NUM_TRADERS - 1)
+        if trader > 0:  # quirk: the last can't be chosen
+            self.guild.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 2
+            self.no_train_menu()
+            return
+        self.done()
+
+    def teaching_menu(self, which: _Teaching) -> None:
+        """What the guild teaches of the skills, the languages or the feats, three to a line, to toggle by number"""
+        g = self.world
+        self.clear_screen()
+        self.send(which.heading)
+        shown = 0
+
+        def show(i: int, taught: bool, name: str) -> None:
+            nonlocal shown
+            self.send("@n[@c{:<3}@n] {:<3d} {:<20.20}  ", "YES" if taught else "NO", i, name)
+            shown += 1
+            if shown % 3 == 0:
+                self.send("\r\n")
+
+        if which is _Teaching.FEATS:
+            for i in range(NUM_FEATS_DEFINED):
+                if g.feat_list[i].in_game:
+                    show(i, self.guild.teaches_feat(i), g.feat_list[i].name)
+        else:
+            for skill in which.skills():
+                show(skill.id, self.guild.teaches(skill), skill.label)
+        self.send(which.prompt)
+        self.ask_number(lambda line: self.toggle_taught(which, line), help=which.help)
+
+    def toggle_taught(self, which: _Teaching, line: str) -> None:
+        n = parse_int(line)
+        if n == 0:
+            self.done()
+            return
+        guild = self.guild
+        if which is _Teaching.FEATS:  # quirk: any number is taken, listed or not, a negative one as the first
+            i = _limit(n, 0, NUM_FEATS_DEFINED - 1)
+            guild.set_teaches_feat(i, not guild.teaches_feat(i))
+        else:
+            skill = Skill.by_id(n)
+            if skill is not None and skill in which.skills():
+                guild.set_teaches(skill, not guild.teaches(skill))
+        self.teaching_menu(which)
 
 
-def start_guild_editor(d: descriptor_data, editor: guild_editor, number: int) -> None:
+def start_guild_editor(d: descriptor_data, editor: GuildEditor, number: int) -> None:
     """The end of do_oasis_gedit(): the guild (or a new one) copied into the editor, and its menu."""
     g = d.world
-    ch = nn(d.character)
+    ch = editor.ch
     editor.number = guild_vnum(number)
     existing = g.guild(editor.number)
     if existing is not None:
         copy_guild(editor.guild, existing)
     else:
         editor.edit_new()
-    editor.menu(d)
-    begin_editing(d, ConnectionState.GEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
-           raw_or_none(ch.olc_zone))  # fmt: skip
+    editor.menu()
+    editor.open(ConnectionState.GEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
+           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip

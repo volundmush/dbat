@@ -16,7 +16,7 @@ from collections.abc import Callable
 from dbat.consts import ConnectionState, ContextHelp, StringAdd
 from dbat.entities import Character
 from dbat.net.output import write_to_output
-from dbat.olc.session import begin_editing, leave_olc, olc_session
+from dbat.olc.session import begin_editing, leave_olc, minus_without_digit, olc_session
 from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.structs import GameWorld, descriptor_data
 from dbat.util.asserts import nn
@@ -60,6 +60,17 @@ class Editor(olc_session):
             self.send(prompt)
         self._answer = answer
         self._help = help
+
+    def ask_number(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
+        """As ask(), for a number: a minus sign with no digit after it is refused, and asked again."""
+
+        def checked(line: str) -> None:
+            if minus_without_digit(line):
+                self.send("Field must be numerical, try again : ")
+                return
+            answer(line)
+
+        self.ask(checked, prompt, help)
 
     def edit_text(self, slot: TextSlot, limit: int, done: Callable[[StringAdd], None],
                   help: ContextHelp | None = None) -> None:  # fmt: skip

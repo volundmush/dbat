@@ -58,9 +58,9 @@ from dbat.vnum import raw_or_none
 lazy from dbat.dg.olc import TriggerEditor, start_trigger_editor
 lazy from dbat.olc.aedit import start_social_editor
 lazy from dbat.olc.assedit import start_assembly_editor
-lazy from dbat.olc.gedit import guild_editor, start_guild_editor
+lazy from dbat.olc.gedit import GuildEditor, start_guild_editor
 lazy from dbat.olc.hedit import start_help_editor
-lazy from dbat.olc.hsedit import house_editor, start_house_editor
+lazy from dbat.olc.hsedit import HouseEditor, start_house_editor
 lazy from dbat.olc.medit import mob_editor, start_mob_editor
 lazy from dbat.olc.oedit import object_editor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import room_editor, start_room_editor
@@ -451,14 +451,14 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
         session = dd.olc
         if (
             dd.connected == ConnectionState.GEDIT
-            and isinstance(session, guild_editor)
+            and isinstance(session, GuildEditor)
             and session.number == guild_vnum(number)
         ):
             ch.send("That guild is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
-    editor = guild_editor(g)
+    editor = GuildEditor(d)
     open_session(d, editor, "do_oasis_gedit")
     # quirk: even "gedit save <zone>" finds the zone holding vnum <zone>, not zone <zone>
     zone = editor.zone = zone_to_edit(ch, number, False)
@@ -536,14 +536,14 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         # quirk: after "save", the zone's number read as a room's
         if (
             dd.connected == ConnectionState.HSEDIT
-            and isinstance(session, house_editor)
+            and isinstance(session, HouseEditor)
             and session.number == room_vnum(number)
         ):
             ch.send("That house is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
-    editor = house_editor()
+    editor = HouseEditor(d)
     open_session(d, editor, "do_oasis_hsedit")
 
     zone = editor.zone = g.zone(zone_vnum(number)) if save else g.zone_holding(number)

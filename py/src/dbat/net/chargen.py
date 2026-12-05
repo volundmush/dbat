@@ -36,12 +36,12 @@ from dbat.game_enum import GameEnum
 from dbat.net.messages import show_help
 from dbat.net.nanny import enter_state
 from dbat.net.output import write_to_output
-from dbat.olc.session import olc_session
+from dbat.olc.editor import Editor
 from dbat.races import Race, genome_by_id, genome_name
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_index, save_player
-from dbat.structs import GameWorld, con_state, descriptor_data
+from dbat.structs import con_state, descriptor_data
 from dbat.systems.player_index import create_entry
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
@@ -53,7 +53,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 
-__all__ = ["CHARGEN_STATES", "cedit_creation", "parse_stats", "start_stat_points", "stats_disp_menu"]
+__all__ = ["CHARGEN_STATES", "StatPoints", "cedit_creation", "start_stat_points", "stats_disp_menu"]
 
 
 def _first_char(s: str) -> str:
@@ -1357,19 +1357,22 @@ def _state_qrollstats(d: descriptor_data, arg: str) -> None:
 
 
 def _state_qstats(d: descriptor_data, arg: str) -> None:
-    """CON_QSTATS: assigning points to stats (creation methods 2 and 3)"""
+    """CON_QSTATS: assigning points to stats (creation methods 2 and 3), until the pool's "q" (_stats_assigned)"""
+    assert isinstance(d.olc, StatPoints)
+    d.olc.parse(d, arg)
+
+
+def _stats_assigned(d: descriptor_data) -> None:
     g = d.world
-    if not parse_stats(d, arg):
-        return
-    if d.olc is not None:
-        d.olc = None
+    d.olc = None
     _finish_creation(d)
     ch = nn(d.character)
     ch.rp = d.acct.rpp
     a = ch.aff_abils
     total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True,
+           "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
            a.str, a.dex, a.con, a.intel, a.wis, a.cha, total)  # fmt: skip
 
 
@@ -1415,31 +1418,59 @@ CHARGEN_STATES = (
 _STATS = (("s", "str"), ("i", "intel"), ("w", "wis"), ("d", "dex"), ("n", "con"), ("c", "cha"))
 
 
-class stat_points(olc_session):
-    """Character creation's stat points: a pool the new character's base stats are bought from."""
+class StatPoints(Editor):
+    """Character creation's stat points: a pool the new character's base stats are bought from; "q" finishes."""
 
-    def __init__(self) -> None:
+    def __init__(self, d: descriptor_data, finished: Callable[[], None]) -> None:
+        super().__init__(d)
         self.points = 0  # left in the pool
-        self.asking: str | None = None  # the stat a value is being asked for, or None for the menu
+        self.finished = finished
 
-    def parse(self, d: descriptor_data, line: str) -> None:
-        parse_stats(d, line)
-
-    def log_leaving(self, d: descriptor_data) -> None:
+    def log_leave(self) -> None:
         """only on a disconnection: creation ends the points itself"""
-        g = d.world
-        ch = nn(d.character)
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(),
-               raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
+        ch = self.ch
+        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
+               ch.display_name(), raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
 
-    def menu(self, d: descriptor_data) -> None:
-        ch = nn(d.character)
+    def menu(self) -> None:
+        ch = self.ch
         r = ch.real_abils
-        ch.send("\r\n@W-<[@y==========@B[ @YCWG @B]@y==========@W]>-\r\n <| Total Points Left: @m{:>3d}@W    |>     You should select the letter of the score you\r\n <|                           |>     wish to adjust.  When prompted, enter the new score,\r\n <| = Select a stat:          |>     NOT the amount to add.  NOTE: If you quit before you\r\n <| @BS@W) @rStrength     : @m{:>3d}@W     |>     assign all the points, you will lose them forever.\r\n <| @BD@W) @rDexterity    : @m{:>3d}@W     |>     If your points are at zero, you may still reassign\r\n <| @BN@W) @rConstitution : @m{:>3d}@W     |>     points by lowering any statistic, then add those\r\n <| @BI@W) @rIntelligence : @m{:>3d}@W     |>     points to the statistic of your choice.\r\n <| @BW@W) @rWisdom       : @m{:>3d}@W     |>\r\n <| @BC@W) @rCharisma     : @m{:>3d}@W     |>\r\n <| @BQ@W) @CQuit@W                   |>\r\n-<[@y===========================@W]>-@n\r\n\r\n", self.points, r.str, r.dex, r.con, r.intel, r.wis, r.cha)  # fmt: skip
+        ch.send(
+            "\r\n@W-<[@y==========@B[ @YCWG @B]@y==========@W]>-\r\n"
+            " <| Total Points Left: @m{:>3d}@W    |>     You should select the letter of the score you\r\n"
+            " <|                           |>     wish to adjust.  When prompted, enter the new score,\r\n"
+            " <| = Select a stat:          |>     NOT the amount to add.  NOTE: If you quit before you\r\n"
+            " <| @BS@W) @rStrength     : @m{:>3d}@W     |>     assign all the points, you will lose them forever.\r\n"
+            " <| @BD@W) @rDexterity    : @m{:>3d}@W     |>     If your points are at zero, you may still reassign\r\n"
+            " <| @BN@W) @rConstitution : @m{:>3d}@W     |>     points by lowering any statistic, then add those\r\n"
+            " <| @BI@W) @rIntelligence : @m{:>3d}@W     |>     points to the statistic of your choice.\r\n"
+            " <| @BW@W) @rWisdom       : @m{:>3d}@W     |>\r\n"
+            " <| @BC@W) @rCharisma     : @m{:>3d}@W     |>\r\n"
+            " <| @BQ@W) @CQuit@W                   |>\r\n"
+            "-<[@y===========================@W]>-@n\r\n\r\n",
+            self.points, r.str, r.dex, r.con, r.intel, r.wis, r.cha,
+        )  # fmt: skip
         ch.send("Enter Letter to Change: ")
-        self.asking = None
+        self.ask(self.choose)
 
-    def assign(self, g: GameWorld, stat: int, line: str) -> int:
+    def choose(self, line: str) -> None:
+        choice = _first_char(line).lower()
+        if choice == "q":
+            self.finished()
+            return
+        stat = next((name for key, name in _STATS if key == choice), None)
+        if choice != "\0" and stat is not None:
+            self.ch.send("Enter new value: ")
+            self.ask(lambda typed: self.set_stat(stat, typed))
+        else:
+            self.menu()
+
+    def set_stat(self, name: str, line: str) -> None:
+        abils = self.ch.real_abils
+        setattr(abils, name, self.assign(getattr(abils, name), line))
+        self.menu()
+
+    def assign(self, stat: int, line: str) -> int:
         """The new value of a stat, from what's typed: its old value goes back into the pool, and the new one comes
         out."""
         if stat > 0:
@@ -1454,45 +1485,20 @@ class stat_points(olc_session):
         if self.points <= 0:
             value = 0
             self.points = 0
-            mudlog(g, LogLevel.NORMAL, AdminLevel.IMMORTAL, True, "Stat total below 0: possible code error")
+            mudlog(self.world, LogLevel.NORMAL, AdminLevel.IMMORTAL, True, "Stat total below 0: possible code error")
         self.points -= value
         return value
 
 
 def start_stat_points(d: descriptor_data, points: int) -> None:
-    if d.olc is None:
-        d.olc = stat_points()
-    session = d.olc
-    assert isinstance(session, stat_points)
-    session.points = points
+    if not isinstance(d.olc, StatPoints):
+        d.olc = StatPoints(d, lambda: _stats_assigned(d))
+    d.olc.points = points
 
 
 def stats_disp_menu(d: descriptor_data) -> None:
-    session = d.olc
-    assert isinstance(session, stat_points)
-    session.menu(d)
-
-
-def parse_stats(d: descriptor_data, line: str) -> bool:
-    g = d.world
-    pool = d.olc
-    assert isinstance(pool, stat_points)
-    ch = nn(d.character)
-    if pool.asking is not None:
-        name = pool.asking
-        setattr(ch.real_abils, name, pool.assign(g, getattr(ch.real_abils, name), line))
-        pool.menu(d)
-        return False
-    choice = _first_char(line).lower()
-    if choice == "q":
-        return True
-    stat = next((name for key, name in _STATS if key == choice), None)
-    if choice != "\0" and stat is not None:
-        pool.asking = stat
-        ch.send("Enter new value: ")
-    else:
-        pool.menu(d)
-    return False
+    assert isinstance(d.olc, StatPoints)
+    d.olc.menu()
 
 
 def cedit_creation(ch: Character) -> None:
