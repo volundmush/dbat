@@ -19,7 +19,6 @@ from dbat.consts import (
     ConnectionState,
     act_to,
 )
-from dbat.db.players.aliases import find_alias, perform_complex_alias
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.object_utils import broken_update
 from dbat.entities.relocate import char_to_room
@@ -29,6 +28,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.nanny import nanny
 from dbat.net.output import process_output
 from dbat.structs import GameWorld, descriptor_data
+from dbat.systems.aliases import find_alias, perform_complex_alias
 from dbat.util.args import take_word
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
@@ -148,7 +148,7 @@ def _script_trigger_check(g: GameWorld) -> None:
 
 
 def _zone_update(g: GameWorld) -> None:
-    from dbat.db.reset import zone_update
+    from dbat.systems.zone_reset import zone_update
 
     zone_update(g)
 
@@ -245,8 +245,8 @@ def _autosave(g: GameWorld) -> None:
     g.mins_since_crashsave += 1
     if g.mins_since_crashsave >= g.config_info.csd.autosave_time:
         g.mins_since_crashsave = 0
-        from dbat.db.objsave import Crash_save_all
         from dbat.storage.houses import save_all_houses
+        from dbat.systems.rent import Crash_save_all
 
         Crash_save_all(g)
         save_all_houses(g)

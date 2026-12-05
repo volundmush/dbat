@@ -83,7 +83,7 @@ def _check(
     """script_trigger_check() and check_time_triggers(), which are the same but for the type (random or time). A
     mob's script is asked for them by the room types' names, which are the same bits."""
     from dbat.consts import MobTrig, ObjTrig, WldTrig
-    from dbat.db.reset import is_empty
+    from dbat.systems.zone_reset import is_empty
 
     mob_bits = MobTrig[kind.upper()].word(0)
     global_bits = MobTrig.GLOBAL.word(0)
@@ -183,8 +183,8 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
     from dbat.dg.diagnostics import script_log
     from dbat.dg.interpreter import RunState
     from dbat.dg.program import readable_wait
-    from dbat.io.reader import fields
     from dbat.util.args import skip_spaces, take_word
+    from dbat.util.cscan import scanf
     from dbat.util.stringutils import compare_nocase_n
 
     assert isinstance(trig.run, RunState) and trig.run.prog is not None
@@ -203,13 +203,9 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
     hour_pulses = SECS_PER_MUD_HOUR * PASSES_PER_SEC
     if not compare_nocase_n(arg, "until ", 6):
         # valid forms of time are 14:30 and 1430; readable_wait() has seen "until" and a number
-        t = fields(arg[5:])
-        hours = t.number64(0)
-        minutes = 0
-        if t.count == 1 and t.literal(":"):
-            minutes = t.number64(0)
-        hr = hours
-        mins = _wait_mul(hr, 60) + minutes if t.count == 2 else hr % 100 + _wait_mul(hr // 100, 60)
+        t = scanf(arg[5:], "%lld:%lld")
+        hr, minutes = t.get(0, 0), t.get(1, 0)
+        mins = _wait_mul(hr, 60) + minutes if t.read == 2 else hr % 100 + _wait_mul(hr // 100, 60)
         # calculate the pulse of the day of "until" time
         ntime = _wait_mul(mins, hour_pulses) // 60
         # calculate pulse of day of current time
@@ -218,8 +214,8 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
         when = SECS_PER_MUD_DAY * PASSES_PER_SEC - when + ntime if when >= ntime else ntime - when
     else:
         # "<number> <unit>": readable_wait() has seen the number; with no unit, it is in pulses
-        amount = fields(arg)
-        when = amount.number64(0)
+        amount = scanf(arg, "%lld")
+        when = amount.get(0, 0)
         unit = skip_spaces(amount.rest)
         if unit.startswith("t"):
             when = _wait_mul(when, hour_pulses)
@@ -502,8 +498,8 @@ def _process_global(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
 
 def _process_context(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Sets the current context for a script."""
-    from dbat.io.reader import c_atol
     from dbat.util.args import skip_spaces, take_word
+    from dbat.util.cscan import c_atol
 
     _, var = take_word(cmd)  # "context"
     var = skip_spaces(var)

@@ -43,11 +43,15 @@ __all__ = [
     "delete_account",
     "delete_aliases",
     "delete_player_files",
+    "delete_variables",
     "intro_known",
     "intro_name",
+    "introduced_name",
     "load_index",
     "load_player",
     "locked_out",
+    "lockout_names",
+    "lockout_path",
     "read_account",
     "read_aliases",
     "read_customs",
@@ -60,6 +64,7 @@ __all__ = [
     "write_account",
     "write_aliases",
     "write_intro",
+    "write_lockout",
 ]
 
 _INDEX = f"{LIB_PLRFILES}{INDEX_FILE}"
@@ -321,6 +326,18 @@ def write_intro(ch: Character, vict: Character, name: str) -> None:
         mud_log("ERROR: could not save intro file, {}, to filename, {}.", ch.display_name(), path)
 
 
+def introduced_name(ch: Character, vict: Character) -> str | None:
+    """What ch's introductions call vict, or None (if none do, or ch has no file)."""
+    path = player_file(PlayerFile.INTRO, ch.display_name())
+    if path is None:
+        return None
+    try:
+        reader = files.open_text(path)
+    except load_error:
+        return None
+    return intros.called(reader, vict.display_name())
+
+
 def intro_name(ch: Character, called: str) -> str:
     """For transfering money or doing things with an offline player: whose name ch knows by called, or "NOTHING"."""
     if ch.is_npc():
@@ -483,3 +500,33 @@ def read_customs(name: str, for_another: bool) -> str | None:
         mud_log("ERROR: Custom file unable to be read!")
         return None
     return accounts.customs(reader, for_another)
+
+
+def lockout_path() -> str | None:
+    return player_file(PlayerFile.INTRO, "lockout")
+
+
+def lockout_names(at_least: int = 0) -> list[str] | None:
+    """The names in the lockout file (see dbat.legacy.accounts.lockout_names()); None if there's no file."""
+    try:
+        return accounts.lockout_names(files.open_text(lockout_path() or ""), at_least)
+    except load_error:
+        return None
+
+
+def write_lockout(names: list[str]) -> bool:
+    path = lockout_path()
+    return path is not None and files.replace(path, "".join(f"{n}\n" for n in names))
+
+
+def delete_variables(name: str) -> None:
+    """The saved script variables of the player called name."""
+    path = player_file(PlayerFile.VARIABLES, name)
+    if path is None:
+        return
+    try:
+        os.remove(path)
+    except FileNotFoundError:
+        pass
+    except OSError as e:
+        mud_log("SYSERR: deleting variable file {}: {}", path, e.strerror or "")

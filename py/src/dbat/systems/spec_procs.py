@@ -679,8 +679,8 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
 
 
 def postmaster(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
-    """(mail.cpp) The postmaster: mail, check, receive (dbat.db.mail does them)."""
-    from dbat.db.mail import postmaster as _postmaster
+    """(mail.cpp) The postmaster: mail, check, receive (dbat.systems.mail does them)."""
+    from dbat.systems.mail import postmaster as _postmaster
 
     return _postmaster(ch, me, cmd, argument)
 

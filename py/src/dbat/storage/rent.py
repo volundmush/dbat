@@ -20,8 +20,8 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import obj_vnum
-lazy from dbat.db.objsave import unpack_rented
 lazy from dbat.storage.players import save_player
+lazy from dbat.systems.rent import unpack_rented
 
 __all__ = [
     "clean_all",

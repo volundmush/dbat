@@ -10,11 +10,11 @@ to the field after it too, and an empty one gives the first field an empty line.
 from __future__ import annotations
 
 from dbat.consts import READ_SIZE
-from dbat.legacy.text import TextReader, scanf
+from dbat.legacy.text import LineCursor, TextReader, scanf
 from dbat.structs import account
-from dbat.util.stringutils import str_eq_nocase
+from dbat.util.stringutils import str_eq_nocase, until_nul
 
-__all__ = ["ACCOUNT_FIELDS", "customs", "customs_with", "dumps", "intro_name", "loads", "locked_out"]
+__all__ = ["ACCOUNT_FIELDS", "customs", "customs_with", "dumps", "intro_name", "loads", "locked_out", "lockout_names"]
 
 # The fields of an account, in the order the file has them: (its name in account, its kind)
 ACCOUNT_FIELDS: tuple[tuple[str, str], ...] = (
@@ -157,3 +157,14 @@ def locked_out(text: str, name: str) -> bool:
         if word is not None and str_eq_nocase(name, word):
             known = True
     return known
+
+
+def lockout_names(reader: TextReader, at_least: int = 0) -> list[str]:
+    """The lockout file's names (each line's first word, or ""), with the last line read twice (quirk: as feof() was
+    tested before reading); at least at_least of them, the last standing in for those past the end."""
+    names: list[str] = []
+    lines = LineCursor(reader)
+    while not lines.eof or len(names) < at_least:
+        lines.next()
+        names.append(scanf(until_nul(lines.line), "%49s").get(0, ""))
+    return names

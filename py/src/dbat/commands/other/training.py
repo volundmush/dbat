@@ -33,7 +33,6 @@ from dbat.consts import (
     Stat,
     act_to,
 )
-from dbat.db.etc.toplist import topWrite
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -53,6 +52,7 @@ from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
 from dbat.systems.search import get_obj_in_list_vis, search_target
+from dbat.systems.toplist import topWrite
 from dbat.systems.weather import oozaru_transform
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn

@@ -16,20 +16,20 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
-from dbat.db.players.index import clean_pfiles
 from dbat.entities import Zone
 from dbat.entities.objects import init_obj_unique_hash
-from dbat.io.load_error import load_error
-from dbat.io.paths import ensure_directory
+from dbat.load_error import load_error
 from dbat.storage.boards import init_boards
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
 from dbat.storage.houses import boot_houses
+from dbat.storage.paths import ensure_directory
 from dbat.storage.players import load_index
 from dbat.storage.rent import clean_all
 from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
 from dbat.storage.world import boot_index
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
+from dbat.systems.player_index import clean_pfiles
 from dbat.systems.shop import assign_the_shopkeepers
 from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
 from dbat.systems.time import mud_time_passed

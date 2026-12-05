@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from dbat.consts import AssemblyType, Ban
-from dbat.db.boards import _nth_message  # pyright: ignore[reportPrivateUsage]
-from dbat.db.etc.bans import isbanned
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.structs import GameWorld, ban_list_element, board_info, board_msg, house_control_rec
+from dbat.systems.bans import isbanned
+from dbat.systems.boards import _nth_message  # pyright: ignore[reportPrivateUsage]
 from dbat.vnum import obj_vnum, room_vnum
 
 

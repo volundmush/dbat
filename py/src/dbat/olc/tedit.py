@@ -28,12 +28,13 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.io.writer import append_file, text_writer
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.session import leave_olc, olc_session, open_session
 from dbat.storage.etc import save_time
+from dbat.storage.files import TextFile
+from dbat.storage.files import append as append_file
 from dbat.structs import descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -110,7 +111,7 @@ class text_file_editor(olc_session):
         g = d.world
         ch = nn(d.character)
         news = self.file == "text/news"
-        fl = text_writer(self.file)
+        fl = TextFile(self.file)
         text = slot.get()
         if text:
             text = text.replace("\r", "")  # strip_cr(), in the game's copy too

@@ -9,8 +9,8 @@ from typing import Any
 
 import pytest
 
-from dbat.io.reader import c_atol, c_atoll
 from dbat.util import stringutils as su
+from dbat.util.cscan import c_atol, c_atoll
 from golden import Case, as_bytes, cases, fixture, is_ascii, params, text
 
 CALLS: dict[str, Callable[..., Any]] = {

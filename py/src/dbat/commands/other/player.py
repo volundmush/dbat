@@ -32,22 +32,21 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
-from dbat.db.objsave import Crash_crashsave, Crash_rentsave
-from dbat.db.players.aliases import do_alias
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.io.load_error import load_error
-from dbat.io.paths import file_size
-from dbat.io.reader import line_cursor, text_reader
-from dbat.io.writer import append_file
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Spell
+from dbat.storage.files import append as append_file
+from dbat.storage.paths import file_size
 from dbat.storage.players import save_player, write_aliases
+from dbat.storage.text import last_lines
 from dbat.structs import room_vnum
+from dbat.systems.aliases import do_alias
 from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
+from dbat.systems.rent import Crash_crashsave, Crash_rentsave
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -656,38 +655,11 @@ class CmdFile(Command):
             return
         req_lines = parse_int(value) if value else 15  # default is the last 15 lines
 
-        try:
-            req_file = text_reader.open(f[2])
-        except load_error:
-            mudlog(
-                g,
-                LogLevel.BRIEF,
-                AdminLevel.IMPLEMENTOR,
-                True,
-                "SYSERR: Error opening file {} using 'file' command.",
-                f[2],
-            )
+        buf = last_lines(f[2], req_lines)
+        if buf is None:
+            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "SYSERR: Error opening file {} using 'file' command.",
+                   f[2])  # fmt: skip
             return
-        # Counted as the get_line() loop counted them: a line with no line end at the end of the file isn't (quirk)
-        start = req_file.here()
-        lines = line_cursor(req_file)
-        num_lines = 0
-        lines.next()
-        while not lines.eof:
-            num_lines += 1
-            lines.next()
-        req_file.go_back(start)
-        req_lines = min(req_lines, num_lines, 5000)
-
-        buf = ""
-        cur_line = 0
-        again = line_cursor(req_file)
-        again.next()
-        while not again.eof:
-            cur_line += 1
-            if cur_line > num_lines - req_lines:
-                buf += str_format("{}\r\n", again.line)
-            again.next()
         ch.send(buf)
 
 

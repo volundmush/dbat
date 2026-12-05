@@ -47,7 +47,6 @@ from dbat.consts import (
     WearSlot,
     WldTrig,
 )
-from dbat.db.fileop import player_path
 from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
@@ -55,10 +54,11 @@ from dbat.entities import Character, Object
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
-from dbat.io.reader import ascii_flags
+from dbat.harness.legacy_api import player_path
 from dbat.storage.players import save_variables
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
+from dbat.util.cscan import ascii_flags
 from dbat.util.formatting import str_format
 from dbat.util.rng import circle_srandom
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
@@ -165,14 +165,16 @@ def strip_zone_commands() -> None:
             if line[:1] in ("S", "$"):  # the end of the zone's commands, and what follows
                 out += line + text[at:]
                 break
-        from dbat.io.files import encode, write_bytes
+        from dbat.storage.files import write_bytes
+        from dbat.util.encoding import encode
 
         write_bytes(path, encode(out))
 
 
 def add_synthetic_triggers() -> None:
     """--synthetic: the triggers in tests/scripts join the fixture's, in the trigger index."""
-    from dbat.io.files import encode, write_bytes
+    from dbat.storage.files import write_bytes
+    from dbat.util.encoding import encode
 
     strip_zone_commands()
     index = th.th_file_text("world/trg/index")
@@ -574,7 +576,7 @@ def play(g: GameWorld, t: trigger) -> str:
     th.th_flush_log()
     log = th.th_file_text("test.log")
     out.append("== log:\n")
-    from dbat.io.files import encode
+    from dbat.util.encoding import encode
 
     data = encode(log)
     tail = data[log_from:].decode("utf-8", "surrogateescape") if len(data) > log_from else ""

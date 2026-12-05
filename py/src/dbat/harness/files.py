@@ -167,10 +167,10 @@ def changes(before: dict[str, str], after: dict[str, str]) -> list[str]:
 
 
 def _fresh_world() -> Any:
-    from dbat.db.etc.config_file import load_default_config
     from dbat.dg import interpreter as dg_run
     from dbat.entities.game_world import game_world_create
     from dbat.entities.objects import init_obj_unique_hash
+    from dbat.systems.config import load_default_config
     from dbat.util.rng import circle_srandom
 
     dg_run.stubbed = True
@@ -185,8 +185,8 @@ def _fresh_world() -> Any:
 def _base(kind: str) -> Any:
     """A world for a case to start from: "empty"; "zones", the fixture's zones loaded; "scripts", its zones and
     triggers; or "protos", its zones, triggers, rooms, mobs and objects, but no shops or guilds, which cases load."""
+    from dbat.boot import renum_world
     from dbat.consts import BootMode
-    from dbat.db.db import renum_world
     from dbat.storage.world import boot_index
 
     g = _fresh_world()
@@ -267,7 +267,6 @@ def _load_world_file(read: Callable[[Any, Any], None]) -> Callable[[case_context
 
 
 def _kinds() -> list[kind]:
-    from dbat.io.reader import read_index
     from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
     from dbat.net.output import write_to_output
     from dbat.storage.boards import load_board
@@ -296,6 +295,7 @@ def _kinds() -> list[kind]:
     )
     from dbat.storage.rent import load_rent
     from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
+    from dbat.storage.world import read_index
     from dbat.structs import account
     from dbat.vnum import obj_vnum, room_vnum
 
@@ -626,9 +626,9 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     differs from the file as it is)."""
     from dbat.entities import Character
     from dbat.entities.characters import clear_char
-    from dbat.io.files import encode
-    from dbat.io.load_error import load_error
+    from dbat.load_error import load_error
     from dbat.structs import descriptor_data, player_special_data
+    from dbat.util.encoding import encode
     from dbat.util.log import set_logfile
 
     work = Path(tempfile.mkdtemp(prefix="dbat-files."))
@@ -648,7 +648,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
         c.ch.name = k.player
         c.ch.id = c.ch.idnum = 7
         if k.name == "player":
-            from dbat.db.players.index import create_entry
+            from dbat.systems.player_index import create_entry
 
             g.top_of_p_table = -1  # an empty index, as build_player_index() leaves one with no players
             g.player_table.clear()

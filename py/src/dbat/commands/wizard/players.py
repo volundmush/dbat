@@ -15,7 +15,6 @@ from dbat.commands.base import Command, Name
 from dbat.consts import (
     AEDIT_PERMISSION,
     HEDIT_PERMISSION,
-    INTRO_FILE,
     SECS_PER_MUD_YEAR,
     AdminLevel,
     AffFlag,
@@ -36,25 +35,21 @@ from dbat.consts import (
     WearSlot,
     act_to,
 )
-from dbat.db.fileop import player_path
-from dbat.db.objsave import Crash_rentsave
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.relocate import char_to_room
 from dbat.game_enum import GameEnum
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, line_cursor, text_reader
-from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_target
 from dbat.olc.modify import do_skillset
-from dbat.storage.players import account_exists, load_player, save_player
+from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
 from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
 from dbat.systems.races import race_find, racial_body_parts
+from dbat.systems.rent import Crash_rentsave
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, isname, search_target
 from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -69,7 +64,6 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
     str_eq_nocase,
-    until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_or_none
 
@@ -105,19 +99,14 @@ def _print_lockout(ch: Character) -> None:
     if ch.is_npc():
         return
 
-    path = player_path(INTRO_FILE, "lockout")
-    try:
-        file = text_reader.open(path or "")
-    except load_error:
+    names = lockout_names()
+    if names is None:
         ch.send("The lockout file does not exist.")
         return
-    lines = line_cursor(file)
     # Two names to a line, each once
     buf = "@b------------------[ @RLOCKOUT @b]------------------@n\n"
     first, odd = True, False
-    while not lines.eof:
-        lines.next()
-        filler = fields(until_nul(lines.line)).word("", 49)  # the line's first word, or ""
+    for filler in names:
         if first or filler not in buf:
             if odd and not first:
                 buf += str_format("{:<23}\n", filler)
@@ -136,31 +125,23 @@ def _lock_write(ch: Character, name: str) -> None:
     g = ch.world
     capped = CAP(name)
 
-    path = player_path(INTRO_FILE, "lockout")
-    try:
-        file = text_reader.open(path or "")
-    except load_error:
+    # At least 498 entries are read, the last name standing in for those past the end, as it always has
+    names = lockout_names(498)
+    if names is None:
         ch.send("The lockout file does not exist.")
         return
-    lines = line_cursor(file)
-    # At least 498 entries are read, the last name standing in for those past the end, as it always has
-    names: list[str] = []
-    while not lines.eof or len(names) < 498:
-        lines.next()
-        names.append(fields(until_nul(lines.line)).word("", 49))  # the line's first word, or ""
-
-    out = text_writer(nn(path))
+    kept: list[str] = []
     found = False
     for x, entry in enumerate(names):
         if x > 0 and str_eq_nocase(names[x - 1], entry):
             continue
         if not str_eq_nocase(entry, capped):
             names[x] = CAP(entry)  # CAP() capitalises in place
-            out.print("{}\n", names[x])
+            kept.append(names[x])
         else:
             found = True
     if not found:
-        out.print("{}\n", capped)
+        kept.append(capped)
         g.send_to_all(
             str_format(
                 "@rLOCKOUT@D: @WThe character, @C{}@W, was locked out of the MUD by @c{}@W.@n\r\n",
@@ -178,8 +159,8 @@ def _lock_write(ch: Character, name: str) -> None:
         )
     mud_log("LOCKOUT: {} sentenced by {}.", capped, ch.display_name())
     g.log_imm_action(str_format("LOCKOUT: {} sentenced by {}.", capped, ch.display_name()))
-    if not out.commit():
-        mud_log("ERROR: could not save Lockout File, {}.", nn(path))
+    if not write_lockout(kept):
+        mud_log("ERROR: could not save Lockout File, {}.", lockout_path() or "")
 
 
 def _perform_immort_invis(ch: Character, level: int) -> None:

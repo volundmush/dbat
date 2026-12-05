@@ -6,11 +6,13 @@ from __future__ import annotations
 import contextlib
 import os
 import sys
+from collections.abc import Iterator
 
 from dbat.consts import (
     ASSEMBLIES_FILE,
     AUCTION_FILE,
     BAN_FILE,
+    COPYOVER_FILE,
     DISABLED_FILE,
     HCONTROL_FILE,
     MAIL_FILE,
@@ -19,7 +21,10 @@ from dbat.consts import (
 )
 from dbat.consts.other.config import DFLT_DIR
 from dbat.entities import Object
-from dbat.legacy import assemblies, auction, bans, config, disabled, hcontrol, mail, time_file, toplist
+from dbat.legacy import assemblies, auction, bans, config, copyover, disabled, hcontrol, mail, time_file, toplist
+from dbat.legacy.copyover import Malformed as CopyoverMalformed
+from dbat.legacy.copyover import Player as CopyoverPlayer
+from dbat.legacy.copyover import Restrict as CopyoverRestrict
 from dbat.load_error import load_error
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
@@ -27,9 +32,13 @@ from dbat.structs import GameWorld, house_control_file, time_info_data
 from dbat.util.log import mud_log
 from dbat.vnum import room_vnum
 lazy from dbat.commands.table import commands_table
-lazy from dbat.db.etc.config_file import load_default_config
+lazy from dbat.systems.config import load_default_config
 
 __all__ = [
+    "CopyoverMalformed",
+    "CopyoverPlayer",
+    "CopyoverRestrict",
+    "delete_copyover",
     "load_assemblies",
     "load_auction",
     "load_bans",
@@ -39,7 +48,9 @@ __all__ = [
     "load_invalid_names",
     "load_mail",
     "load_toplist",
+    "read_copyover",
     "read_time",
+    "read_toplist_names",
     "save_assemblies",
     "save_auction",
     "save_bans",
@@ -48,6 +59,7 @@ __all__ = [
     "save_mail",
     "save_time",
     "save_toplist",
+    "write_copyover",
 ]
 
 AUCTION_ROOM = room_vnum(80)
@@ -248,3 +260,29 @@ def load_mail(g: GameWorld) -> bool:
                 len(g.mail), MAIL_FILE)  # fmt: skip
     mud_log("   Mail file read -- {:d} messages.", len(g.mail))
     return True
+
+
+def read_toplist_names() -> list[str] | None:
+    """The toplist's names, by place, as the toplist command shows them; None if there's no file."""
+    path = _toplist_path()
+    try:
+        return toplist.names(files.open_text(path if path is not None else ""))
+    except load_error:
+        return None
+
+
+def read_copyover() -> Iterator[CopyoverPlayer | CopyoverMalformed | CopyoverRestrict]:
+    """Who to bring back after a copyover, read from its file, which is then deleted (in case the recovery crashes);
+    load_error if it can't be read."""
+    reader = files.open_text(COPYOVER_FILE)
+    delete_copyover()
+    return copyover.loads(reader)
+
+
+def write_copyover(players: list[CopyoverPlayer], restrict: int) -> bool:
+    return files.replace(COPYOVER_FILE, copyover.dumps(players, restrict))
+
+
+def delete_copyover() -> None:
+    with contextlib.suppress(OSError):
+        os.remove(COPYOVER_FILE)

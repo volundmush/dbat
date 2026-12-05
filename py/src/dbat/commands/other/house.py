@@ -1,10 +1,10 @@
-"""House and hcontrol. What they do is in dbat.db.house."""
+"""House and hcontrol. What they do is in dbat.systems.houses."""
 
 from __future__ import annotations
 
 from dbat.commands.base import Command
 from dbat.consts import AdminLevel, Position
-from dbat.db.house import do_hcontrol, do_house
+from dbat.systems.houses import do_hcontrol, do_house
 
 
 class CmdHouse(Command):

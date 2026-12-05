@@ -4,11 +4,8 @@ process, and bringing the players back after it.
 The copyover file has a line per player, "socket name host loadroom user", then "-1 restrict N". The sockets come across
 as open descriptors: Python makes its own close on exec, so they're made inheritable just before the exec."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
-import contextlib
 import os
 import sys
 
@@ -22,23 +19,28 @@ from dbat.consts import (
     LogLevel,
     PlayerFlag,
 )
-from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, text_reader
-from dbat.io.writer import text_writer
+from dbat.load_error import load_error
 from dbat.net import platform
 from dbat.net.accounts import userLoad
 from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
-from dbat.storage.etc import save_time
+from dbat.storage.etc import (
+    CopyoverMalformed,
+    CopyoverPlayer,
+    CopyoverRestrict,
+    read_copyover,
+    save_time,
+    write_copyover,
+)
 from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data, room_vnum
+from dbat.systems.rent import Crash_crashsave, Crash_rentsave
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import until_nul
@@ -139,49 +141,25 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         ch.speedboost = int(ch.situational_speed() * 0.5)
 
 
-def _marked_restriction(rest: str) -> int | None:
-    """The restriction after the end marker's -1 (" restrict N"), if it has one, as sscanf("%*d restrict %d") reads
-    it"""
-    rest = rest.lstrip(" \t\n\v\f\r")
-    if rest.startswith("restrict"):
-        f = fields(rest[8:])
-        level = f.number(0)
-        if f.count == 1:
-            return level
-    return None
-
-
 def copyover_recover(g: GameWorld) -> None:
     """Reload players after a copyover"""
     mud_log("Copyover recovery initiated")
     g.PCOUNTDAY = g.now() + 60
     try:
-        file = text_reader.open(COPYOVER_FILE)
+        lines = read_copyover()  # (the file is deleted in case this crashes, which doesn't prevent reading it)
     except load_error as e:
         # Carry on: anyone already connected gets told below, and everyone else can still log in.
         mud_log("SYSERR: copyover_recover: can't open {}: {}", COPYOVER_FILE, str(e))
         _close_orphaned_sockets(g)
         return
-    with contextlib.suppress(OSError):
-        os.remove(COPYOVER_FILE)  # In case it crashes - doesn't prevent reading
-    while (line := file.raw_line()) is not None:
-        marker = fields(line)
-        desc = marker.number(0)
-        if marker.count == 1 and desc == -1:  # the end marker
-            level = _marked_restriction(marker.rest)
-            if level is not None:
+    for line in lines:
+        match line:
+            case CopyoverRestrict(level):
                 g.circle_restrict = level
-            break
-        f = fields(line)
-        sock = f.number(0)
-        name = f.word("", 127)
-        host = f.word("", 127)
-        loadroom = f.number(0)
-        user = f.word("", 99)
-        if f.count != 5:
-            mud_log("SYSERR: copyover_recover: skipping a malformed line in {}.", COPYOVER_FILE)
-            continue
-        _copyover_recover_player(g, sock, name, host, room_vnum(loadroom), user)
+            case CopyoverMalformed():
+                mud_log("SYSERR: copyover_recover: skipping a malformed line in {}.", COPYOVER_FILE)
+            case CopyoverPlayer(sock, name, host, loadroom, user):
+                _copyover_recover_player(g, sock, name, host, loadroom, user)
     _close_orphaned_sockets(g)
 
 
@@ -193,7 +171,7 @@ def _copyover_player(d: descriptor_data) -> Character | None:
 
 def _write_copyover_file(g: GameWorld) -> bool:
     """Who to bring back, and how. Returns False, having changed nothing, if it can't all be written down."""
-    out = text_writer(COPYOVER_FILE)
+    players: list[CopyoverPlayer] = []
     for d in g.each_connection():
         player = _copyover_player(d)
         if player is None:
@@ -204,11 +182,9 @@ def _write_copyover_file(g: GameWorld) -> bool:
             room = here
         elif was is not None and was > room_vnum(1):
             room = was
-        out.print("{:d} {} {} {:d} {}\n", d.sock if isinstance(d.sock, int) else -1, player.display_name(), d.host or "unknown", room,
-                  d.acct.user or "Empty")  # fmt: skip
-    # After the end marker, so that an older server ignores it. What else outlives the process goes here.
-    out.print("-1 restrict {:d}\n", g.circle_restrict)
-    return out.commit()
+        sock = d.sock if isinstance(d.sock, int) else -1
+        players.append(CopyoverPlayer(sock, player.display_name(), d.host or "unknown", room, d.acct.user or "Empty"))
+    return write_copyover(players, g.circle_restrict)
 
 
 def _save_players_without_connections(g: GameWorld) -> None:

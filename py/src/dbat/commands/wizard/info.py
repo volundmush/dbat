@@ -77,7 +77,6 @@ from dbat.consts import (
     armor_type,
     crit_type,
 )
-from dbat.db.house import hcontrol_list_houses
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
@@ -99,7 +98,6 @@ from dbat.entities.room_utils import (
     room_get_zone,
 )
 from dbat.entities.world_audit import world_audit
-from dbat.io.reader import scan_ints, scan_range
 from dbat.name_table import type_name
 from dbat.olc.oasis_list import print_zone
 from dbat.skills import UNUSED_LABEL, label_of
@@ -118,6 +116,7 @@ from dbat.structs import (
 )
 from dbat.systems.class_ import ability_mod_value, class_desc_str
 from dbat.systems.guild import show_guild
+from dbat.systems.houses import hcontrol_list_houses
 from dbat.systems.search import (
     generic_find,
     get_char_vis,
@@ -134,6 +133,7 @@ from dbat.systems.spell_parser import skill_name
 from dbat.systems.time import real_time_passed
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
+from dbat.util.cscan import scan_ints, scan_range
 from dbat.util.ctype import is_digit, lower
 from dbat.util.formatting import printf_digits, printf_width, str_format
 from dbat.util.screen import CCCYN, CCNRM, CCYEL

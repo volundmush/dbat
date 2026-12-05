@@ -27,12 +27,12 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.io.paths import file_size
-from dbat.io.writer import append_file
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
+from dbat.storage.files import append as append_file
+from dbat.storage.paths import file_size
 from dbat.storage.players import save_player
 from dbat.structs import descriptor_data, obj_vnum
 from dbat.systems.class_ import level_exp

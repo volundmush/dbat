@@ -15,11 +15,11 @@ from dbat.consts import (
     Position,
     PrefFlag,
 )
-from dbat.db.mail import has_mail
 from dbat.entities.flags import has_flag
 from dbat.races import Race
 from dbat.structs import descriptor_data
 from dbat.systems.class_ import level_exp
+from dbat.systems.mail import has_mail
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, add_commas

@@ -3,15 +3,11 @@ game."""
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
-from dbat.consts import SCRIPT_VARS_FILE
-from dbat.db.fileop import player_path
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
 from dbat.structs import GameWorld, script_data
-from dbat.util.log import mud_log
 from dbat.vnum import trig_vnum
 
 __all__ = [
@@ -157,12 +153,6 @@ def free_extracted(g: GameWorld) -> None:
 
 def delete_saved(charname: str) -> None:
     """A player's script variables file, removed."""
-    path = player_path(SCRIPT_VARS_FILE, charname)
-    if path is None:
-        return
-    try:
-        os.remove(path)
-    except FileNotFoundError:
-        pass
-    except OSError as e:
-        mud_log("SYSERR: deleting variable file {}: {}", path, e.strerror or "")
+    from dbat.storage.players import delete_variables
+
+    delete_variables(charname)

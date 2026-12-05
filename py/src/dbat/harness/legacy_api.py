@@ -1172,3 +1172,31 @@ def save_char(ch: Character) -> None:
     from dbat.storage.players import save_player
 
     save_player(ch)
+
+
+def player_path(mode: int, name: str, quiet: bool = False) -> str | None:
+    """The file of kind mode (the C++'s numbers: PLR_FILE and the rest) for the player called name, or None (logged,
+    for an empty name)."""
+    from dbat.consts.other.fileop import (
+        ALIAS_FILE,
+        CRASH_FILE,
+        CUSTOME_FILE,
+        ETEXT_FILE,
+        INTRO_FILE,
+        NEW_OBJ_FILES,
+        PET_FILE,
+        PLR_FILE,
+        SCRIPT_VARS_FILE,
+        SENSE_FILE,
+        USER_FILE,
+    )
+    from dbat.storage.paths import PlayerFile, player_file
+
+    kinds = {CRASH_FILE: PlayerFile.RENT, ALIAS_FILE: PlayerFile.ALIAS, ETEXT_FILE: PlayerFile.TEXT,
+             SCRIPT_VARS_FILE: PlayerFile.VARIABLES, NEW_OBJ_FILES: PlayerFile.RENT, PLR_FILE: PlayerFile.PLAYER,
+             PET_FILE: PlayerFile.PET, USER_FILE: PlayerFile.ACCOUNT, INTRO_FILE: PlayerFile.INTRO,
+             SENSE_FILE: PlayerFile.SENSE, CUSTOME_FILE: PlayerFile.CUSTOMS}  # fmt: skip
+    kind = kinds.get(mode)
+    if not name:
+        return player_file(kind or PlayerFile.PLAYER, name, quiet=quiet)  # (logs it, unless quiet)
+    return None if kind is None else player_file(kind, name)

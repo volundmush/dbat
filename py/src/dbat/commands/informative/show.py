@@ -43,7 +43,6 @@ from dbat.consts import (
     WearSlot,
     act_to,
 )
-from dbat.db.boards import board_vnum_of, show_board
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     clampHealth,
@@ -58,6 +57,7 @@ from dbat.registry import id_list
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.players import intro_known
 from dbat.structs import obj_vnum, room_vnum
+from dbat.systems.boards import board_vnum_of, show_board
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
 from dbat.systems.spells import roll_resisted

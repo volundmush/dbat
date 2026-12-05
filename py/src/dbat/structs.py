@@ -68,10 +68,10 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_in_content_list, walk
 lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object, obj_get_vnum
-lazy from dbat.io.paths import file_size
-lazy from dbat.io.writer import append_file
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.output import write_to_output
+lazy from dbat.storage.files import append as append_file
+lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
 lazy from dbat.util.formatting import str_format
 lazy from dbat.util.log import mud_log

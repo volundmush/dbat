@@ -10,7 +10,7 @@ from dataclasses import field as dc_field  # var_ref has a field called field
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from dbat.io.reader import c_atoll
+from dbat.util.cscan import c_atoll
 from dbat.util.ctype import is_alpha, is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import compare_nocase

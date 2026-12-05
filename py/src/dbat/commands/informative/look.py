@@ -28,7 +28,6 @@ from dbat.consts import (
     SkinColor,
     WeaponType,
 )
-from dbat.db.boards import board_display_msg, board_vnum_of, show_board
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_is_dark
@@ -36,6 +35,7 @@ from dbat.game_enum import GameEnum
 from dbat.name_table import name_table
 from dbat.races import Race
 from dbat.structs import extra_descr_data, room_direction_data
+from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname, str_eq_nocase

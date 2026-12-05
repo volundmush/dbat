@@ -1,5 +1,5 @@
-"""dbat.io against io.jsonl: the reader's rules, text_reader and line_cursor over sample files, index files and
-player file paths; and the writer, on a scratch directory."""
+"""The file layers against io.jsonl: the reading rules (dbat.util.cscan), TextReader and LineCursor over sample files,
+index files and player file paths; and the writer (dbat.storage.files), on a scratch directory."""
 
 from __future__ import annotations
 
@@ -9,24 +9,57 @@ from typing import Any
 
 import pytest
 
-from dbat.io.files import encode
-from dbat.io.load_error import load_error
-from dbat.io.paths import list_directory, player_file
-from dbat.io.reader import (
+from dbat.harness.legacy_api import player_path
+from dbat.legacy.text import LineCursor, TextReader, chopped_piece, fgets_piece
+from dbat.load_error import load_error
+from dbat.storage.files import TextFile, open_text
+from dbat.storage.files import append as append_file
+from dbat.storage.files import replace as replace_file
+from dbat.storage.paths import list_directory
+from dbat.storage.world import read_index
+from dbat.util.cscan import (
+    _Cursor,  # pyright: ignore[reportPrivateUsage]
     ascii_flags,
-    chopped_piece,
-    fgets_piece,
-    fields,
-    line_cursor,
-    read_index,
     scan_float,
     scan_ints,
     scan_range,
-    text_reader,
+    scanf,
 )
-from dbat.io.writer import append_file, replace_file, text_writer
-from dbat.legacy.text import scanf
+from dbat.util.encoding import encode
 from golden import Case, cases, fixture, text
+
+
+class fields:
+    """golden.cpp's run_fields() reads a line a field at a time, each with a value to keep if it isn't read: the
+    cursor scanf() drives, with that interface."""
+
+    def __init__(self, text: str) -> None:
+        self._c = _Cursor(text)
+
+    @property
+    def count(self) -> int:
+        return self._c.count
+
+    @property
+    def rest(self) -> str:
+        return self._c.rest
+
+    def number(self, n: int) -> int:
+        v = self._c.number()
+        return n if v is None else v
+
+    number64 = number
+
+    def word(self, w: str, width: int | None = None) -> str:
+        v = self._c.word(width)
+        return w if v is None else v
+
+    def until(self, w: str, stops: str, width: int) -> str:
+        v = self._c.until(stops, width)
+        return w if v is None else v
+
+    def literal(self, c: str) -> bool:
+        return self._c.literal(c)
 
 
 def run_fields(t: str, plan: str) -> tuple[list[Any], int, str]:
@@ -128,7 +161,7 @@ def check(case: Case) -> None:
         case "ascii_flags":
             assert ascii_flags(text(a[0]), a[1], "golden") == case.r
         case "raw_lines":
-            r = text_reader("f", text(a[0]))
+            r = TextReader("f", text(a[0]))
             got: list[str] = []
             lines: list[int] = []
             while (raw := r.raw_line()) is not None:
@@ -136,14 +169,14 @@ def check(case: Case) -> None:
                 lines.append(r.line_number)
             assert (got, lines) == (case.r, case.extra["lines"])
         case "lines":
-            r = text_reader("f", text(a[0]))
+            r = TextReader("f", text(a[0]))
             got, lines = list[str](), list[int]()
             while (line := r.line()) is not None:
                 got.append(fixture(line))
                 lines.append(r.line_number)
             assert (got, lines) == (case.r, case.extra["lines"])
         case "tilde_strings":
-            r = text_reader("f", text(a[0]))
+            r = TextReader("f", text(a[0]))
             got, error = list[str](), None
             while not r.at_end():
                 try:
@@ -153,7 +186,7 @@ def check(case: Case) -> None:
                     break
             assert (got, error, r.line_number) == (case.r, case.extra["error"], case.extra["line"])
         case "peek_line_bytes":
-            r = text_reader("f", text(a[0]))
+            r = TextReader("f", text(a[0]))
             c = r.peek_letter()
             line = r.line()
             b = r.bytes(3)
@@ -163,7 +196,7 @@ def check(case: Case) -> None:
             assert (None if b is None else fixture(b)) == want_b
             assert (r.position, r.line_number) == (case.extra["pos"], case.extra["line"])
         case "cursor":
-            cur = line_cursor(text_reader("f", text(a[0])))
+            cur = LineCursor(TextReader("f", text(a[0])))
             got, eofs = list[str](), list[bool]()
             for _ in range(10):
                 ok = cur.next()
@@ -183,7 +216,7 @@ def check(case: Case) -> None:
                 chopped.append(fixture(chopped_piece(p)))
             assert (pieces, chopped) == (case.r, case.extra["chopped"])
         case "player_file":
-            p = player_file(a[0], text(a[1]))
+            p = player_path(a[0], text(a[1]), quiet=True)
             assert (None if p is None else fixture(p)) == case.r
         case _:
             pytest.fail(f"no test for {case.f}")
@@ -203,18 +236,18 @@ def test_read_index(case: Case, tmp_path: Path) -> None:
 
 def test_open_missing(tmp_path: Path) -> None:
     with pytest.raises(load_error) as e:
-        text_reader.open(str(tmp_path / "nope"))
+        open_text(str(tmp_path / "nope"))
     assert e.value.text().endswith("nope: can't be opened")
 
 
 def test_writer(tmp_path: Path) -> None:
     path = str(tmp_path / "f.txt")
-    out = text_writer(path)
+    out = TextFile(path)
     out.print("#{:d}\r\n", 3001)
     out.write("café \udcff~\n")  # a stray byte, kept as its surrogate escape, goes back as that byte
     assert out.commit()
     assert Path(path).read_bytes() == b"#3001\r\ncaf\xc3\xa9 \xff~\n"
-    assert text_reader.open(path).text == out.text
+    assert open_text(path).text == out.text
     assert replace_file(path, "new\n", backup=True)
     assert Path(path + ".bak").read_bytes() == b"#3001\r\ncaf\xc3\xa9 \xff~\n"
     assert append_file(path, "more\n")

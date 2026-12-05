@@ -67,7 +67,6 @@ from dbat.consts import (
     consume_cmd,
     find_dots,
 )
-from dbat.db.boards import board_vnum_of, remove_board_msg
 from dbat.entities import Character, Object
 from dbat.entities.assemblies import assemblyCheckComponents, assemblyGetType
 from dbat.entities.flags import has_flag, set_flag
@@ -91,6 +90,7 @@ from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.etc import save_auction
 from dbat.structs import GameWorld, affected_type, extra_descr_data, id_list, obj_vnum, room_vnum
+from dbat.systems.boards import board_vnum_of, remove_board_msg
 from dbat.systems.class_ import invalid_class, level_exp
 from dbat.systems.feats import is_proficient_with_armor, is_proficient_with_weapon
 from dbat.systems.guild import slot_count

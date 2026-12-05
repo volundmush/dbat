@@ -15,11 +15,11 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
-from dbat.db.mail import has_mail
 from dbat.entities.flags import has_flag, toggle_flag
 from dbat.net.messages import act, act_target
 from dbat.skills import Skill
 from dbat.systems.guild import slot_count
+from dbat.systems.mail import has_mail
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
 from dbat.vnum import raw_or_none

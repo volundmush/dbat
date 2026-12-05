@@ -18,10 +18,10 @@ from dbat.consts import (
 from dbat.dg.program import Program
 from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
-from dbat.io.files import encode
 from dbat.legacy.hcontrol import house_flags_number
 from dbat.structs import GameWorld, extra_descr_data, script_data
 from dbat.util.cint import int16
+from dbat.util.encoding import encode
 from dbat.util.formatting import str_format
 from dbat.vnum import raw_or_none, trig_vnum
 

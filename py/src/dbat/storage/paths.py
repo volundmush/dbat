@@ -9,12 +9,21 @@ import errno
 import os
 from enum import Enum
 
-from dbat.storage.files import encode
 from dbat.util.ctype import lower
+from dbat.util.encoding import encode
 from dbat.util.log import mud_log
 from dbat.util.stringutils import until_nul
 
-__all__ = ["PlayerFile", "ensure_directory", "file_size", "list_directory", "player_file", "touch", "why_unreadable"]
+__all__ = [
+    "PlayerFile",
+    "ensure_directory",
+    "file_size",
+    "list_directory",
+    "player_file",
+    "remove_file",
+    "touch",
+    "why_unreadable",
+]
 
 
 class PlayerFile(Enum):
@@ -103,3 +112,9 @@ def why_unreadable(path: str) -> str:
 def file_size(path: str) -> int:
     """How many bytes the file at path holds; OSError (its strerror saying why) if that can't be told."""
     return os.path.getsize(path)
+
+
+def remove_file(path: str) -> None:
+    """Removes the file at path, if it can be."""
+    with contextlib.suppress(OSError):
+        os.remove(path)

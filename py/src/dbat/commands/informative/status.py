@@ -29,7 +29,6 @@ from dbat.consts import (
     Sex,
     WearSlot,
 )
-from dbat.db.mail import has_mail
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.name_table import name_table
@@ -38,6 +37,7 @@ from dbat.skills import Ability, Skill, Spell
 from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import rpp_to_level
+from dbat.systems.mail import has_mail
 from dbat.systems.races import calc_soft_cap, get_size
 from dbat.systems.search import search_target
 from dbat.systems.spell_parser import skill_name

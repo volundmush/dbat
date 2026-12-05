@@ -12,7 +12,7 @@ from dbat.util.formatting import Formattable, str_format
 
 if TYPE_CHECKING:
     from dbat.entities import Character
-lazy from dbat.util.stringutils import asctime_text  # lazy: stringutils needs dbat.io.reader, which logs
+lazy from dbat.util.stringutils import asctime_text  # lazy: stringutils needs dbat.util.cscan, which logs
 
 __all__ = [
     "log_death_trap",

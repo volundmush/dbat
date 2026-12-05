@@ -915,7 +915,7 @@ def lockout_file(names: list[str], count: int = 0) -> None:
     import os
 
     from dbat.consts import INTRO_FILE
-    from dbat.db.fileop import player_path
+    from dbat.harness.legacy_api import player_path
 
     path = player_path(INTRO_FILE, "lockout")
     if path is None:
@@ -1024,10 +1024,10 @@ def deleted_in_slot(g: GameWorld) -> None:
     """The account's first slot holds Gonechar, whose player file is marked deleted (as one deleted with the fast wipe
     off leaves it)."""
     from dbat.consts import PlayerFlag
-    from dbat.db.players.index import create_entry
     from dbat.entities.characters import clear_char
     from dbat.storage.players import save_index, save_player
     from dbat.structs import player_special_data
+    from dbat.systems.player_index import create_entry
 
     pc = Character(g)
     clear_char(pc)
@@ -1140,7 +1140,7 @@ def zone_4(ch: Character) -> None:
 def ten_players(ch: Character) -> None:
     """Ten more players, Guesta to Guestj, to fill a house's guest list"""
     g = ch.world
-    from dbat.db.players.index import create_entry
+    from dbat.systems.player_index import create_entry
 
     for i, last in enumerate("abcdefghij"):
         pos = create_entry(g, f"Guest{last}")

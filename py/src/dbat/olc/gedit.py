@@ -19,7 +19,6 @@ from dbat.consts import (
     guild_default_no_skill,
 )
 from dbat.entities import Guild, Zone
-from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import add_guild, copy_guild
 from dbat.olc.genshp import set_npc_message
@@ -31,6 +30,7 @@ from dbat.storage.world import save_guilds
 from dbat.structs import GameWorld, descriptor_data, guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
+from dbat.util.cscan import scan_float
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int

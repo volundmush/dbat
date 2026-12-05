@@ -30,11 +30,11 @@ from dbat.dg.uids import (
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.flags import GameFlag
-from dbat.io.reader import c_atoll
 from dbat.skills import Skill
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size
 from dbat.util.args import skip_spaces, take_quoted
+from dbat.util.cscan import c_atoll
 from dbat.util.stringutils import compare_nocase_n, is_number, parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 
@@ -248,8 +248,8 @@ def _move(q: FieldQuery, c: Character) -> str:
 
 def _exp(q: FieldQuery, c: Character) -> str:
     if q.has_arg():
-        from dbat.io.reader import c_atoll
         from dbat.systems.local_limits import gain_exp
+        from dbat.util.cscan import c_atoll
 
         gain_exp(c, min(c_atoll(q.subfield), 2100000000))
     return _number(c.exp)

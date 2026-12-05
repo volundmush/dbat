@@ -7,13 +7,13 @@ synchronous poll a pass, PASSES_PER_SEC passes a second ([DECIDED], PYTHON_PORT.
 
 from __future__ import annotations
 
-import contextlib
 import os
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from dbat.boot import boot_db, boot_world
 from dbat.consts import (
     CONFIG_FILE,
     KILLSCRIPT_FILE,
@@ -24,15 +24,8 @@ from dbat.consts import (
     AdminLevel,
     LogLevel,
 )
-from dbat.db.db import boot_db, boot_world
-from dbat.db.etc.bans import free_ban_list
-from dbat.db.objsave import Crash_save_all
-from dbat.db.text.textfiles import reboot_wizlists
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
-from dbat.io.files import read_text
-from dbat.io.paths import touch
-from dbat.io.reader import c_atol
 from dbat.net import platform
 from dbat.net.connection import close_all_sockets, close_socket, get_max_players, new_descriptor
 from dbat.net.copyover import copyover_recover
@@ -41,7 +34,13 @@ from dbat.net.input import process_input
 from dbat.net.output import process_output
 from dbat.olc.genolc import save_all
 from dbat.storage.etc import load_config, load_toplist, save_time
+from dbat.storage.files import read as read_text
+from dbat.storage.paths import remove_file, touch
 from dbat.structs import GameWorld, room_vnum
+from dbat.systems.bans import free_ban_list
+from dbat.systems.rent import Crash_save_all
+from dbat.systems.text_pages import reboot_wizlists
+from dbat.util.cscan import c_atol
 from dbat.util.log import mud_log, mudlog, setup_log
 from dbat.util.rng import circle_srandom
 
@@ -108,8 +107,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
     _load_surface_map(g)
     load_toplist(g)  # Load the toplist
     # If we made it this far, we will be able to restart without problem.
-    with contextlib.suppress(OSError):
-        os.remove(KILLSCRIPT_FILE)
+    remove_file(KILLSCRIPT_FILE)
     if g.fCopyOver:  # reload players
         copyover_recover(g)
     mud_log("Entering game loop.")

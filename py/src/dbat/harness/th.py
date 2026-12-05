@@ -12,6 +12,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO, cast
 
+from dbat.boot import boot_db
 from dbat.consts import (
     CONFIG_FILE,
     MAP_COLS,
@@ -22,14 +23,10 @@ from dbat.consts import (
     AdminLevel,
     ConnectionState,
 )
-from dbat.db.db import boot_db
-from dbat.db.fileop import player_path
-from dbat.db.objsave import Crash_crashsave
-from dbat.db.players.index import create_entry
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
-from dbat.io.files import read_text
+from dbat.harness.legacy_api import player_path
 from dbat.net.connection import add_descriptor, desc_discard_output, desc_output, desc_rewrite_output
 from dbat.net.game_loop import game_process_commands
 from dbat.net.input import write_to_q
@@ -37,9 +34,12 @@ from dbat.net.nanny import enter_player_game
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
+from dbat.storage.files import read as read_text
 from dbat.storage.players import save_index, save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, do_start
+from dbat.systems.player_index import create_entry
+from dbat.systems.rent import Crash_crashsave
 from dbat.util.formatting import str_format
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum
@@ -334,7 +334,7 @@ def _saved_text(text: str, full: bool) -> str:
     """text, or unless full only a hash of it."""
     if full:
         return text
-    from dbat.io.files import encode
+    from dbat.util.encoding import encode
 
     data = encode(text)
     h = 14695981039346656037

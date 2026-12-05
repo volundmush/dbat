@@ -27,17 +27,12 @@ from dbat.consts import (
     act_to,
     selfdelete_fastwipe,
 )
-from dbat.db.boards import board_login_notices
-from dbat.db.etc.bans import Valid_Name, isbanned
-from dbat.db.mail import has_mail
-from dbat.db.players.index import remove_player
 from dbat.dg.registry import register_character
 from dbat.dg.scripts import delete_saved
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
-from dbat.io.reader import c_atol
 from dbat.net.accounts import empty_account_slots_named, save_account, userCreate, userDelete, userLoad, userRead
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
@@ -61,21 +56,26 @@ from dbat.storage.players import (
 )
 from dbat.storage.rent import delete_backup, delete_rent_file, load_rent
 from dbat.structs import GameWorld, chargen_draft, con_state, descriptor_data, player_special_data
+from dbat.systems.bans import Valid_Name, isbanned
+from dbat.systems.boards import board_login_notices
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
+from dbat.systems.mail import has_mail
+from dbat.systems.player_index import remove_player
 from dbat.systems.races import race_rpp_refund, racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
 from dbat.util.asserts import nn
+from dbat.util.cscan import c_atol
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import CAP, add_commas, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
 lazy from dbat.commands.wizard.world import CmdReturn
-lazy from dbat.db.context_help import context_help
 lazy from dbat.dg import events
 lazy from dbat.net.chargen import CHARGEN_STATES
+lazy from dbat.olc.context_help import context_help
 lazy from dbat.olc.modify import string_edit_begin, text_slot
 lazy from dbat.olc.obj_edit import pobj_edit_parse
 lazy from dbat.olc.session import olc_parse

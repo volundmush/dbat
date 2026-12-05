@@ -2,17 +2,14 @@
 
 from __future__ import annotations
 
-import contextlib
 import copy
-import os
 
-from dbat.consts import MAX_ACCOUNT_SLOTS, USER_FILE, AdminLevel
-from dbat.db.fileop import player_path
-from dbat.db.players.index import remove_player
+from dbat.consts import MAX_ACCOUNT_SLOTS, AdminLevel
 from dbat.entities import Character
 from dbat.net.output import write_to_output
-from dbat.storage.players import account_path, create_customs, read_account, read_customs, write_account
+from dbat.storage.players import account_path, create_customs, delete_account, read_account, read_customs, write_account
 from dbat.structs import GameWorld, account, descriptor_data
+from dbat.systems.player_index import remove_player
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -121,8 +118,7 @@ def userCreate(d: descriptor_data) -> None:
 def userDelete(d: descriptor_data) -> None:
     """Delete A User Account."""
     g = d.world
-    path = player_path(USER_FILE, d.acct.user)
-    if path is None:
+    if account_path(d.acct.user) is None:
         write_to_output(d, "Error. Your user file doesn't even exist!\n")
         return
     for slot in d.acct.slots:
@@ -130,8 +126,7 @@ def userDelete(d: descriptor_data) -> None:
             player_i = g.player_index(slot)
             if player_i >= 0:
                 remove_player(g, player_i)
-    with contextlib.suppress(OSError):
-        os.remove(path)
+    delete_account(d.acct.user)
 
 
 def userRead(d: descriptor_data) -> None:

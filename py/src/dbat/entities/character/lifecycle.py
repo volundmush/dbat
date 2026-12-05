@@ -274,8 +274,8 @@ class Lifecycle:
     def init_new_player(self: Character) -> None:
         """A new player's starting state, as character creation leaves it."""
         g = self.world
-        from dbat.db.objsave import Crash_crashsave
         from dbat.systems.local_limits import set_title
+        from dbat.systems.rent import Crash_crashsave
 
         # create a player_special structure
         if self.player_specials is None:

@@ -23,11 +23,11 @@ from dbat.consts import (
     month_name,
     weekdays,
 )
-from dbat.db.disabled import check_disabled
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.name_table import name_table
 from dbat.structs import GameWorld
+from dbat.systems.disabled import check_disabled
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import printf_digits, str_format

@@ -6,9 +6,9 @@ from __future__ import annotations
 from dbat.consts import LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, ConnectionState, PrefFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.io.files import encode
 from dbat.net.colour import colourize
 from dbat.structs import GameWorld, descriptor_data, output_buffer
+from dbat.util.encoding import encode
 from dbat.util.formatting import str_format
 
 __all__ = ["process_output", "reset_output", "space", "write_to_descriptor", "write_to_output"]

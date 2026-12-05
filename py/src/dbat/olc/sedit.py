@@ -21,7 +21,6 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
 from dbat.olc.genshp import add_shop, copy_shop, set_npc_message
 from dbat.olc.modify import smash_tilde
@@ -31,6 +30,7 @@ from dbat.storage.world import save_shops
 from dbat.structs import GameWorld, descriptor_data, mob_vnum, obj_vnum, room_vnum, shop_buy_data, shop_vnum
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
+from dbat.util.cscan import scan_float
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int

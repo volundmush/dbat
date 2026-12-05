@@ -48,7 +48,7 @@ from dbat.consts.other.screen import (
     ANSISEPSTR,
     ANSISTART,
 )
-from dbat.io.reader import c_atol
+from dbat.util.cscan import c_atol
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 from dbat.util.stringutils import until_nul

@@ -8,10 +8,10 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
-from dbat.io.reader import fields
 from dbat.net.output import write_to_output
 from dbat.structs import descriptor_data
 from dbat.util.args import skip_spaces, take_word
+from dbat.util.cscan import scanf
 from dbat.util.ctype import is_alpha
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, count_color_chars, parse_int, until_nul
@@ -29,17 +29,13 @@ ALL_LINES = 999999  # the last line of a range given no end
 
 def _scan_range(arg: str) -> tuple[int, int, int]:
     """Reads "<low>" or "<low> - <high>": (2, low, high), (1, low, _), or (0, _, _) when there is no number."""
-    first = fields(arg)
-    low = first.number(0)
-    if first.count != 1:
+    first = scanf(arg, "%d")
+    if first.read != 1:
         return 0, 0, 0
     rest = skip_spaces(first.rest)
-    if rest.startswith("-"):
-        second = fields(rest[1:])
-        high = second.number(0)
-        if second.count == 1:
-            return 2, low, high
-    return 1, low, 0
+    if rest.startswith("-") and (second := scanf(rest[1:], "%d")).read == 1:
+        return 2, first[0], second[0]
+    return 1, first[0], 0
 
 
 def _line_start(text: str, n: int) -> int:

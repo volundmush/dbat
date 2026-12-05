@@ -14,7 +14,6 @@ lazy from dbat.consts import (
     ExitFlag,
     RoomFlag,
 )
-lazy from dbat.db.reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.dg import events
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.extract import finish_extractions
@@ -24,6 +23,7 @@ lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_dir_option, room_sect
 lazy from dbat.systems.search import get_obj_in_list_num, get_obj_num
 lazy from dbat.systems.spec_procs import shop_keeper
+lazy from dbat.systems.zone_reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.util.rng import rand_number
 lazy from dbat.vnum import mob_vnum, obj_vnum, room_vnum, vnum_or_none
 

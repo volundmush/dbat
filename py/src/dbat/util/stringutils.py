@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 from collections.abc import Sequence
 
-from dbat.io.reader import c_atol
+from dbat.util.cscan import c_atol
 from dbat.util.ctype import is_alpha, is_digit, lower, to_lower, to_upper
 
 __all__ = [

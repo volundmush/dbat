@@ -18,17 +18,11 @@ import shutil
 
 from dbat.legacy.text import TextReader
 from dbat.load_error import load_error
+from dbat.util.encoding import decode, encode
+from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log
 
-__all__ = ["append", "decode", "encode", "open_text", "read", "replace", "write_bytes"]
-
-
-def decode(data: bytes) -> str:
-    return data.decode("utf-8", "surrogateescape")
-
-
-def encode(text: str) -> bytes:
-    return text.encode("utf-8", "surrogateescape")
+__all__ = ["TextFile", "append", "decode", "encode", "open_text", "read", "replace", "write_bytes"]
 
 
 def read(path: str | os.PathLike[str]) -> str:
@@ -136,3 +130,30 @@ def append(path: str, text: str) -> bool:
     except OSError:
         return False
     return True
+
+
+class TextFile:
+    """A file built up in memory and then written whole, by replace()."""
+
+    __slots__ = ("_parts", "backup", "path")
+
+    def __init__(self, path: str, backup: bool = False) -> None:
+        self.path = path
+        self.backup = backup
+        self._parts: list[str] = []
+
+    @property
+    def text(self) -> str:
+        """What has been written so far."""
+        return "".join(self._parts)
+
+    def write(self, s: str) -> None:
+        self._parts.append(s)
+
+    def print(self, fmt: str, *args: Formattable) -> None:
+        """Text formatted as str_format() formats it."""
+        self._parts.append(str_format(fmt, *args))
+
+    def commit(self) -> bool:
+        """Replaces the file with what was written; False, and logged, if it couldn't."""
+        return replace(self.path, self.text, self.backup)

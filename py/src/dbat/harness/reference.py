@@ -26,9 +26,8 @@ import tempfile
 from collections.abc import Callable
 from pathlib import Path
 
+from dbat.boot import boot_db
 from dbat.consts import CONFIG_FILE
-from dbat.db.db import boot_db
-from dbat.db.objsave import Crash_crashsave
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
@@ -36,7 +35,6 @@ from dbat.entities.game_world import game_world_create
 from dbat.harness import cases as cases_module
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.harness.statedump import section_of, state_dump
-from dbat.io.files import read_text
 from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
 from dbat.storage.boards import save_board
@@ -52,6 +50,7 @@ from dbat.storage.etc import (
     save_time,
     save_toplist,
 )
+from dbat.storage.files import read as read_text
 from dbat.storage.houses import save_all_houses
 from dbat.storage.players import (
     load_player,
@@ -66,6 +65,7 @@ from dbat.storage.rent import load_rent
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
 from dbat.structs import GameWorld, descriptor_data, player_special_data
+from dbat.systems.rent import Crash_crashsave
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
 from dbat.vnum import trig_vnum

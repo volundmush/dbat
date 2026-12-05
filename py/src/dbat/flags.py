@@ -126,7 +126,7 @@ class GameFlag(Flag, boundary=KEEP):
     def from_letters(cls, sections: Sequence[str], who: str, first_letter_bit: int = 0) -> Self:
         """The flags of up to four letter sections, as the files write them (ascii_flags()'s rules; who names what
         is read, for its log)."""
-        from dbat.io.reader import ascii_flags
+        from dbat.util.cscan import ascii_flags
 
         return cls.from_words([ascii_flags(s, first_letter_bit, who) for s in sections[:FLAG_WORDS]])
 

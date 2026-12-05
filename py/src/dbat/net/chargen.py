@@ -27,14 +27,12 @@ from dbat.consts import (
     Sex,
     SkinColor,
 )
-from dbat.db.players.index import create_entry
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     align_name,
 )
 from dbat.entities.flags import set_flag
 from dbat.game_enum import GameEnum
-from dbat.io.reader import c_atol
 from dbat.net.messages import show_help
 from dbat.net.nanny import enter_state
 from dbat.net.output import write_to_output
@@ -44,8 +42,10 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_index, save_player
 from dbat.structs import GameWorld, con_state, descriptor_data
+from dbat.systems.player_index import create_entry
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
+from dbat.util.cscan import c_atol
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.match import partial_match

@@ -16,7 +16,7 @@ from dbat.structs import GameWorld, board_info
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
 from dbat.vnum import obj_vnum
-lazy from dbat.db.boards import memory_slot, message_saveable
+lazy from dbat.systems.boards import memory_slot, message_saveable
 
 __all__ = ["board_path", "create_board", "init_boards", "load_board", "save_board"]
 

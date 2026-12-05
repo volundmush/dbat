@@ -53,7 +53,6 @@ from dbat.consts import (
     ZoneFlag,
     act_to,
 )
-from dbat.db.house import House_can_enter
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     roll_pursue,
@@ -85,6 +84,7 @@ from dbat.skills import Skill
 from dbat.structs import GameWorld, id_list, obj_vnum, room_direction_data, room_vnum
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
 from dbat.systems.guild import slot_count
+from dbat.systems.houses import House_can_enter
 from dbat.systems.local_limits import timed_dt
 from dbat.systems.races import get_size
 from dbat.systems.search import (

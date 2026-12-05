@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 from dbat.commands.base import Command, Name
 from dbat.consts import (
     CURRENT_ERA,
-    INTRO_FILE,
     SECS_PER_MUD_HOUR,
     SECS_PER_REAL_MIN,
     AdminFlag,
@@ -24,7 +23,6 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
 )
-from dbat.db.fileop import player_path
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     room_planet_zenith,
@@ -32,17 +30,17 @@ from dbat.entities.character_utils import (
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name, room_get_zone
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, scan_range, text_reader
 from dbat.net.accounts import fingerUser
+from dbat.storage.etc import read_toplist_names
 from dbat.storage.players import account_exists, load_player
 from dbat.structs import player_special_data
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
+from dbat.util.cscan import scan_range
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
+from dbat.util.stringutils import asctime_text, str_eq_nocase
 from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
@@ -543,20 +541,10 @@ class CmdToplist(Command):
         if ch.is_npc():
             return
 
-        path = player_path(INTRO_FILE, "toplist")
-        try:
-            file = text_reader.open(path if path is not None else "")
-        except load_error:
+        titles = read_toplist_names()  # 25 places; any the file is short of are empty
+        if titles is None:
             ch.send("The toplist file does not exist.")
             return
-
-        # 25 places, a line each; any the file is short of are empty
-        titles = [""] * 25
-        for count in range(len(titles)):
-            line = file.line()
-            if line is None:
-                break
-            titles[count] = fields(until_nul(line)).word(titles[count], 49)  # the name, before its number
 
         ch.send("@D-=[@BDBAT Top Lists for @REra@C {:d}@D]=-@n\r\n", CURRENT_ERA)
         for x in range(len(_TOPLIST_SECTIONS) * 5):

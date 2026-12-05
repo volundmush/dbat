@@ -13,7 +13,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.informative.help import add_history
 from dbat.consts import (
     MAX_NAME_LENGTH,
-    NEWS_FILE,
     PULSE_1SEC,
     AdminLevel,
     ConnectionState,
@@ -28,16 +27,15 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, line_cursor, text_reader
+from dbat.load_error import load_error
 from dbat.net.messages import act, act_target
 from dbat.olc.improved_edit import send_editor_help
 from dbat.storage.players import intro_known
+from dbat.storage.text import news_entry, news_list, next_news_number
 from dbat.structs import player_special_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
-from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import log_level_of, mud_log
 from dbat.util.stringutils import (
@@ -68,105 +66,6 @@ __all__ = [
 ]
 
 _NEWS_SYNTAX = "Syntax: news (number | list)\r\n"
-
-
-def _news_heading(line: str) -> tuple[int, str] | None:
-    """An entry's heading, "#<number> <title>", read as sscanf()'s "#%d %50[0-9a-zA-Z,.!' ]" read it: its number and
-    title (up to 50 letters, digits, spaces and ",.!'"; "" if it has none), or None if it has no number."""
-    if not line.startswith("#"):
-        return None
-    heading = fields(line[1:])
-    nr = heading.number(0)
-    if heading.count != 1:
-        return None
-    rest = skip_spaces(heading.rest)
-    length = 0
-    while (
-        length < len(rest)
-        and length < 50
-        and (is_alpha(rest[length]) or is_digit(rest[length]) or rest[length] in ",.!' ")
-    ):
-        length += 1
-    return nr, rest[:length]
-
-
-def _read_news_entry(file: text_reader, lookup: int) -> str | None:
-    """The entry numbered lookup in the news file, as shown: its heading, then its text with repeated lines left out;
-    None if it isn't there."""
-    title = ""
-    lines = line_cursor(file)
-    lastline = ""
-    buf: str | None = None
-    done, first = False, True
-
-    while not lines.eof and not done:
-        lines.next()
-        heading = _news_heading(lines.line)
-        if heading is None or heading[0] != lookup:
-            continue
-        nr, got = heading
-        if got:
-            title = got
-        buf = str_format(
-            "@w--------------------------------------------------------------\n@cNum@W: @D(@G{:>3d}@D)                @cTitle@W: @g{:<50}@n\n",
-            nr,
-            title,
-        )
-        while not lines.eof and not done:
-            lines.next()
-            line = lines.line
-            if line[:1] == "#":
-                done = True
-            elif first:
-                first = False
-                buf += str_format("{}\n@w--------------------------------------------------------------\n", line)
-                lastline = line
-            elif not str_eq_nocase(line, lastline):
-                buf += str_format("{}\n", line)
-                lastline = line
-    return buf
-
-
-def _list_news(file: text_reader) -> tuple[int, str]:
-    """The headings of the news file's entries, and how many there are"""
-    title = ""
-    lines = line_cursor(file)
-    entries = 0
-    buf = ""
-
-    while not lines.eof:
-        lines.next()
-        if lines.line[:1] != "#":
-            continue
-        entries += 1
-        heading = _news_heading(lines.line)
-        if heading is None:
-            continue
-        nr, got = heading
-        if got:
-            title = got
-        if not buf:
-            buf = "@wNews Entries (Newest at the bottom, to read an entry use 'news (number)')\n"
-        buf += str_format("@D[@cNum@W: @D(@G{:>3d}@D) @cTitle@W: @g{:<50}@D]@n\n", nr, title)
-    return entries, buf
-
-
-def _next_news_number(file: text_reader) -> int:
-    """The number the next news entry takes, or 0 if the file's numbering is broken"""
-    lines = line_cursor(file)
-    entries = lastentry = 0
-
-    while not lines.eof:
-        lines.next()
-        if lines.line[:1] != "#":
-            continue
-        entries += 1
-        heading = _news_heading(lines.line)
-        if heading is not None:
-            lastentry = heading[0]
-    if lastentry:
-        return lastentry + 1
-    return 1 if entries == 0 else 0
 
 
 def _named_in(ch: Character, text: str) -> tuple[Character | None, str]:
@@ -231,13 +130,14 @@ class CmdNews(Command):
 
         lookup = parse_int(arg)
         try:
-            fl = text_reader.open(NEWS_FILE)
+            # (the file is opened, and so its absence logged, whatever the argument, as it was)
+            buf = news_entry(lookup) if lookup > 0 else None
+            entries, listing = news_list() if lookup <= 0 else (0, "")
         except load_error:
             mud_log("SYSERR: opening news file for reading")
             return
 
         if lookup > 0:
-            buf = _read_news_entry(fl, lookup)
             if buf is None:
                 ch.send("That news entry does not exist.\r\n")
                 return
@@ -248,13 +148,12 @@ class CmdNews(Command):
         if not str_eq_nocase(arg, "list"):
             ch.send(_NEWS_SYNTAX)
             return
-        entries, buf = _list_news(fl)
         if entries <= 0:
             ch.send("The news file is empty right now.\r\n")
             return
         ch.lastpl = g.now()
         ch.wait = PULSE_1SEC
-        ch.send(buf)
+        ch.send(listing)
 
 
 class CmdNewsedit(Command):
@@ -280,11 +179,10 @@ class CmdNewsedit(Command):
             return
 
         try:
-            fl = text_reader.open(NEWS_FILE)
+            lookup = next_news_number()
         except load_error:
             mud_log("SYSERR: Couldn't open news file for reading")
             return
-        lookup = _next_news_number(fl)
         if not lookup:
             g.send_to_imm("ERROR: News file entries are disorganized. Report to Iovan for analysis.\r\n")
             return

@@ -28,7 +28,7 @@ from dbat.consts import (
     WIZLIST_FILE,
     ContextHelp,
 )
-from dbat.legacy import context_help, help, levels, socials, text_pages
+from dbat.legacy import context_help, help, levels, news, socials, text_pages
 from dbat.load_error import load_error
 from dbat.storage import files
 from dbat.storage.paths import why_unreadable
@@ -39,10 +39,14 @@ from dbat.util.stringutils import prune_crlf
 __all__ = [
     "NO_HELP",
     "PAGES",
+    "last_lines",
     "load_context_help",
     "load_levels",
     "load_socials",
     "load_text_pages",
+    "news_entry",
+    "news_list",
+    "next_news_number",
     "read_page",
     "reload_page",
     "save_help",
@@ -133,3 +137,26 @@ def load_context_help(g: GameWorld) -> None:
     except load_error as e:
         mud_log("SYSERR: {}", e.text())
         sys.exit(1)
+
+
+def news_entry(lookup: int) -> str | None:
+    """The news entry numbered lookup, as shown, or None if there's none; load_error if the news can't be read."""
+    return news.entry(files.open_text(NEWS_FILE), lookup)
+
+
+def news_list() -> tuple[int, str]:
+    """How many news entries there are, and their headings, as listed; load_error if the news can't be read."""
+    return news.headings(files.open_text(NEWS_FILE))
+
+
+def next_news_number() -> int:
+    """The number the next news entry takes (0 if the numbering is broken); load_error if the news can't be read."""
+    return news.next_number(files.open_text(NEWS_FILE))
+
+
+def last_lines(path: str, wanted: int) -> str | None:
+    """The last lines of the file at path, up to wanted, as the file command shows them; None if it can't be read."""
+    try:
+        return text_pages.last_lines(files.open_text(path), wanted)
+    except load_error:
+        return None

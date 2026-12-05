@@ -2,8 +2,9 @@
 """check-file-io.py [--update] [--list]: the game reaches its files only through dbat.storage (PYTHON_PORT.md §8.15).
 This counts, per file of the Python port (py/src/dbat), the places that don't: an import from dbat.db, dbat.io or
 dbat.legacy, and a direct file operation (open(), os.remove() and the like, shutil, os.path's checks, a path's
-read_text() and the like). The file layers themselves are left out: dbat/db and dbat/io (the old one, until it is
-gone), dbat/legacy and dbat/storage (the new one), and the test harness.
+read_text() and the like). The file layers themselves are left out (dbat/legacy and dbat/storage), and the test
+harness; and two modules that open what isn't the game's data: net/platform.py (the process's own descriptors, in
+/proc) and util/log.py (the log).
 
 The port uses `lazy from`, so run it with the port's own Python: `py/.venv/bin/python -P tools/check-file-io.py`.
 check-file-io.baseline holds each file's count, and this fails if a file has more than its baseline (or any, if it
@@ -19,7 +20,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(ROOT, 'py', 'src', 'dbat')
 BASELINE = os.path.join(ROOT, 'tools', 'check-file-io.baseline')
 
-LAYERS = ('db', 'io', 'legacy', 'storage', 'harness')
+LAYERS = ('legacy', 'storage', 'harness')
+INFRASTRUCTURE = ('net/platform.py', 'util/log.py')
 MODULES = ('dbat.db', 'dbat.io', 'dbat.legacy')
 OS_CALLS = {'remove', 'unlink', 'replace', 'rename', 'listdir', 'walk', 'makedirs', 'mkdir', 'scandir', 'stat',
             'rmdir', 'open', 'fsync', 'truncate'}
@@ -60,7 +62,7 @@ def main():
         if rel.split(os.sep)[0] in LAYERS:
             continue
         for name in names:
-            if name.endswith('.py'):
+            if name.endswith('.py') and os.path.join(rel, name) not in INFRASTRUCTURE:
                 path = os.path.join(dirpath, name)
                 f = os.path.relpath(path, ROOT)
                 found += find(f, ast.parse(open(path, encoding='utf-8').read()))

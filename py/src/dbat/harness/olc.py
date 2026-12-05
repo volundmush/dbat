@@ -93,7 +93,7 @@ def _hash_of(data: bytes) -> int:
 
 def _as_written(text: str) -> str:
     """Text as the C++ wrote it, read back one character per byte, as its transcript is."""
-    from dbat.io.files import encode
+    from dbat.util.encoding import encode
 
     return encode(text).decode("latin-1")
 

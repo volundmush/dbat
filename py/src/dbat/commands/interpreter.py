@@ -14,10 +14,10 @@ from dbat.consts import (
     WearSlot,
     act_to,
 )
-from dbat.db.disabled import check_disabled
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.net.messages import act, act_target
+from dbat.systems.disabled import check_disabled
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number

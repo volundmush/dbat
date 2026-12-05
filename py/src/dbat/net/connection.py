@@ -20,7 +20,6 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
-from dbat.db.etc.bans import isbanned
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -30,6 +29,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import reset_output, write_to_descriptor, write_to_output
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data
+from dbat.systems.bans import isbanned
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas, str_eq_nocase

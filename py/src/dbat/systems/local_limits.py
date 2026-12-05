@@ -40,7 +40,6 @@ from dbat.consts import (
     WearSlot,
     act_to,
 )
-from dbat.db.text.textfiles import reboot_wizlists
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
@@ -67,6 +66,7 @@ from dbat.skills import Skill
 from dbat.storage.players import save_player, write_aliases
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
+from dbat.systems.text_pages import reboot_wizlists
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
@@ -78,8 +78,8 @@ lazy from dbat.combat.rewards import kill_gain
 lazy from dbat.commands.movement import CmdFly, has_o2
 lazy from dbat.commands.objects import auction_obj
 lazy from dbat.commands.other.dragonballs import dball_count
-lazy from dbat.db.objsave import Crash_rentsave
 lazy from dbat.dg import events
+lazy from dbat.systems.rent import Crash_rentsave
 
 __all__ = [
     "gain_condition",

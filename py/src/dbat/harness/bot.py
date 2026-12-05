@@ -38,12 +38,12 @@ from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_transcripts, write_transcript
-from dbat.io.reader import c_atol, fields
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import GameWorld, descriptor_data
 from dbat.util.asserts import nn
+from dbat.util.cscan import c_atol, scanf
 from dbat.util.stringutils import parse_int
 
 __all__ = ["main", "run_shard"]
@@ -118,8 +118,8 @@ class _replay:
                 self._fingerprint_bytes(data)
 
     def take_all_output(self) -> None:
-        from dbat.io.files import encode
         from dbat.net.connection import desc_discard_output, desc_output
+        from dbat.util.encoding import encode
 
         self.forget_closed_connections()
         for c in self.connections:
@@ -155,8 +155,8 @@ class _replay:
     def do_action(self, line: bytes) -> None:
         """Does one journal line."""
         from dbat.entities.world_audit import world_audit
-        from dbat.io.files import decode
         from dbat.net.connection import close_socket
+        from dbat.util.encoding import decode
         from dbat.util.rng import circle_srandom
 
         g = self.g
@@ -219,13 +219,8 @@ class _replay:
     @staticmethod
     def _spawn_fields(text: str) -> tuple[str, int, int, int, int] | None:
         """ "%15s %d %lu %d %d" """
-        f = fields(text)
-        label = f.word("", 15)
-        level = f.number(0)
-        kit = f.number64(0) & _MASK64
-        race = f.number(0)
-        sensei = f.number(0)
-        return (label, level, kit, race, sensei) if f.count == 5 else None
+        s = scanf(text, "%15s %d %lld %d %d")
+        return (s[0], s[1], s[2] & _MASK64, s[3], s[4]) if s.read == 5 else None
 
 
 def nn_desc(ch: Character) -> descriptor_data:
@@ -292,11 +287,11 @@ def _journal_lines(data: bytes) -> list[bytes]:
 
 def _save_everything(g: GameWorld) -> None:
     """Saves everything, the way the game does when it shuts down (test_bot's save_everything())."""
-    from dbat.db.objsave import Crash_crashsave, Crash_save_all
     from dbat.entities.characters import desc_is_playing
     from dbat.storage.etc import save_time
     from dbat.storage.houses import save_all_houses
     from dbat.storage.players import save_player
+    from dbat.systems.rent import Crash_crashsave, Crash_save_all
 
     for d in g.each_connection():
         if d.character is not None and desc_is_playing(d):
@@ -383,7 +378,7 @@ _MAX_DIFF = 20
 
 def _return_all_players(g: GameWorld) -> None:
     """Every player brought back into the game and what they carry saved (test_bot's return_all_players())."""
-    from dbat.db.objsave import Crash_crashsave
+    from dbat.systems.rent import Crash_crashsave
 
     for i in range(g.top_of_p_table + 1):
         ch = th.th_existing_player(g, g.player_table[i].name)

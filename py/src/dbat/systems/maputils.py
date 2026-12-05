@@ -9,7 +9,7 @@ from dbat.consts import MAP_COLS, MAP_ROWS, Direction, ItemType, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dir_option
-from dbat.io.files import read_text
+from dbat.storage.files import read as read_text
 from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log

@@ -10,14 +10,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, ConnectionState, Mutation
-lazy from dbat.consts import INTRO_FILE, AffFlag, ExtraFlag, PlayerFlag, PrefFlag
+lazy from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.room_utils import room_is_light
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.util.formatting import str_format
-lazy from dbat.util.stringutils import str_eq_nocase
 lazy from dbat.vnum import opt_gt, opt_lt, room_vnum
 
 if TYPE_CHECKING:
@@ -318,32 +317,13 @@ class Senses:
     def introduced_name(self: Character, vict: Character | None) -> str:
         """What ch knows vict as, by their introductions file: the last line naming vict (quirk: a line short of a word
         keeps the last line's, as sscanf() left them), or vict's apparent race."""
-        from dbat.db.fileop import player_path
-        from dbat.io.load_error import load_error
-        from dbat.io.reader import fields, line_cursor, text_reader
+        from dbat.storage.players import introduced_name
 
         if vict is None or vict is self:
             return ""
         if self.is_npc() or vict.is_npc():
             return vict.apparent_race_name(True)
-        path = player_path(INTRO_FILE, self.display_name())
-        if path is None:
-            return vict.apparent_race_name(True)
-        try:
-            file = text_reader.open(path)
-        except load_error:
-            return vict.apparent_race_name(True)
-        filler = scrap = ""
-        known: str | None = None
-        lines = line_cursor(file)
-        while not lines.eof:
-            lines.next()
-            f = fields(lines.line)
-            filler = f.word(filler, 49)
-            if f.count == 1:
-                scrap = f.word(scrap, 99)
-            if str_eq_nocase(vict.display_name(), filler):
-                known = scrap[:49]  # as it fit in the name returned
+        known = introduced_name(self, vict)
         return known if known is not None else vict.apparent_race_name(True)
 
     def unintroduced_description(self: Character) -> str:

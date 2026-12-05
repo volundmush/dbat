@@ -18,13 +18,13 @@ from dbat.consts import (
     ConnectionState,
     Position,
 )
-from dbat.db.disabled import do_disable
-from dbat.db.etc.bans import do_ban, do_unban
-from dbat.db.text.textfiles import do_reboot
-from dbat.io.paths import touch
 from dbat.net.copyover import execute_copyover, game_info
 from dbat.olc.genolc import save_all
+from dbat.storage.paths import touch
+from dbat.systems.bans import do_ban, do_unban
+from dbat.systems.disabled import do_disable
 from dbat.systems.local_limits import run_autowiz
+from dbat.systems.text_pages import do_reboot
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
