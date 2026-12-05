@@ -1996,6 +1996,72 @@ W0–W7). Nothing changed in play: every stage was byte-identical.
   dice before checking it (`roll_pursue`).
 - **Speed:** unchanged within the benchmark's noise.
 
+### 8.15 Save and load (`[DECIDED]`, 2026-12-04)
+
+The file code that came over from the C++ (`db/` and `io/`, about 9,300
+lines) read like C: scratch arrays carried from one record to the next,
+`f.number(old)` returning the old value when nothing was read, `-1` returns,
+and format, entity building and game logic in one function. It was rewritten
+as Python in stages L0–L9, **with the file formats unchanged**, and laid out so
+that JSON (§3, §4.3) can come in behind the same calls.
+
+- **Three layers:**
+  - `dbat/legacy/<kind>.py`: each old format as pure functions, shaped like
+    the `json` module. `loads(...)` builds entities from text or raises
+    `load_error`; `dumps(...)` returns the file's text. They know nothing of
+    paths, atomic writes or what the game does about a failure.
+  - `dbat/storage/<area>.py` (`world`, `players`, `rent`, `houses`, `boards`,
+    `text`, `etc`): the only thing the game calls. It knows where files are,
+    which format a kind uses, atomic replacement and backups, and what to log.
+    A JSON writer is a new module behind it.
+  - Game features that lived in `db/` moved out: `systems/boards.py`,
+    `houses.py`, `mail.py`, `aliases.py` and `zone_reset.py`, and bans and
+    disabled commands beside their commands. `db/` and `io/` are gone.
+- **Reading primitives:**
+  - `util/cscan.py` holds C's number-reading rules (`scanf(text, fmt)`
+    returns a tuple with None where reading stopped, plus `c_atol`,
+    `c_strtod`, `ascii_flags`), pinned by the golden `io.jsonl` cases.
+  - `legacy/text.py`'s `TextReader` is iterable (`lines()`, `records(label)`,
+    `tilde_string()`, `fail(msg)` with the file and line), and `LineCursor`
+    looks at one line at a time.
+  - `legacy/fields.py` describes "`<tag>: <value>`" records (the pfile,
+    hcontrol, accounts, mob especs) once per field, with its codec and
+    default; a player's defaults are a table of their own.
+- **Writing:** `storage.files.replace(path, text, backup)` writes a whole file
+  or nothing (`.tmp`, fsync, rename, `.bak` when asked); `append()` for logs.
+  Paths are `storage.paths.player_file(PlayerFile.RENT, name)` and the like.
+- **The ratchet:** `tools/check-file-io.py` counts imports of the file layers
+  and direct file operations anywhere else (leaving out `net/platform.py` and
+  `util/log.py`). It is at 0.
+- **Names:** C names became snake_case under the seam (`Crash_load` →
+  `storage.rent.load_rent`, `House_save_all` → `storage.houses.save_all_houses`,
+  `readUserIndex` → `storage.players.account_exists`). Scene files' old names
+  (`save_char`) are wrappers in `harness/legacy_api.py`.
+- **The damaged-file driver** (`harness/files.py`, L0): each kind's fixtures
+  cut at every line, with a line dropped, a line halved and a number made a
+  word, 2,524 cases for 37 kinds, recorded into `tests/reference/files`.
+  Every stage up to L7 left it, the statedumps, real data and a byte round
+  trip of every saved file identical.
+- **Quirks (L8):** kept until the review, then the user approved a fix for
+  every one (A1–A15, B1–B27, and four found afterwards). They are listed under
+  "Quirks fixed" in §10, and those a player can notice are in
+  `CHANGELOG_GAMEPLAY.md`. The rules now are:
+  - a field a line lacks takes its default, never the previous line's;
+  - each line is read once and whole: no cut at a NUL or at 255 characters,
+    only a real newline taken off, and no last line read twice;
+  - a damaged file is logged and the game goes on; a record that can't be
+    read is refused with a `load_error`, not read out of place;
+  - what a file holds is kept on a save: order, unknown lines, a field the
+    reader used to drop.
+  The references (files, olc, bot and real data) were recorded again, and
+  every changed case was put down to its fix. Of 5,098 real files, 1,900 now
+  change on a load and save, against 1,937 before.
+- **Kept from the C++ on purpose:** the formats themselves, and the golden
+  C-rule cases, except those the port departs from (fgets() pieces, NUL and
+  over-long lines), which `tests/test_io.py` skips with the reason.
+- **Speed:** boot unchanged (14.5 s on the real data), save-all about 8%
+  faster.
+
 ## 9. Phases
 
 
@@ -3954,6 +4020,24 @@ Traps met while porting the commands (P5):
 
 | Quirk | What the C++ did | What the port does |
 |---|---|---|
+| `disabled.cmds` order (A1) | Reversed on every load and save; dropped commands the game no longer has. | Keeps the file's order, and saves unknown commands back. |
+| House records' fourth flags word (A2) | Read as the third again. | Reads the fourth. |
+| Rent records (A3, A4, A15) | Cost per day from the prototype; spellbook pages not read; objects whose container never came were lost. | Cost per day and pages from the file, as houses; orphans go to the inventory. |
+| Zone D and R commands (A5) | Saved with arg4/arg5 of the command before. | Saved with their own. |
+| Mob files (A6, A7) | Abilities written from the affected ones; the hit roll written but never read. | Writes the real abilities; reads the hit roll into `accuracy_mod`. |
+| Player saves (A8, A9, A10) | Colour lines ended in `\r\n`; the host never changed once set; flags not cleared before a load. | `\n`; the latest host; flags cleared first. |
+| Guild files (A11, A12, B9) | A failed save returned True; a new zone's path had `//`; a line of spaces kept the last number; a missing with-whom line read the next record in its place; an empty record ended the file. | Returns False; one `/`; refuses the line; refuses the record; passes over the empty one. |
+| Context help (A13) | A damaged file exited the game. | Logs it; the contexts after the break have no help. |
+| Socials (A14, B17) | The last line counted twice; the first message lost its leading spaces; at the end, the word read was the one before; the command lost its first character, whatever it was. | Counts it once; keeps the spaces; stops at the end (logged); drops only the "~". |
+| Missing fields (B1–B8, B12, B20, B21, B24) | A short line kept the previous line's numbers and words (object records, auction, time, disabled, player index, player files, intros, object files, accounts, senses, lockout). | Defaults; a line that can't be read is passed over, logged. |
+| hcontrol spares (B11) | Any read once the first was. | All six, or the file is refused. |
+| Shops (B10, B27) | A line of spaces kept the last number; buy types counted comments; flags and keeper shared a packed field. | Refused; comments skipped; two numbers. |
+| Zone files (B13) | An indented command made the count mismatch; version 1 line numbers off by three. | Counted as read; right line numbers. |
+| Text files (B14–B16, B18, B19, B22, B25, B26) | Lines stopped at a NUL and at 255 characters; fgets() readers cut the last character whether or not it was the newline; record counts in 127-character pieces; a file of only `#-1` read as empty; loops read the last line twice; bans ran across lines; 200 invalid names were too many; config tags lost inner spaces; a blank line was the levels version; board subjects lost leading spaces; show rent showed a wear-flags word as cost. | Whole lines; only a newline cut; real records counted; each line once; one ban a line; 200 allowed; tags trimmed at the ends; blank lines skipped; subjects kept; cost per day shown. |
+| Room exit errors (B23) | Named the vnum plus one. | The right vnum. |
+| Extra descriptions | Reversed on every load of a room, object or object record. | Kept in the file's order. |
+| Object affects and spells | Shared one count, so spells started after the affects. | Each its own count. |
+| News headings | A heading with no title showed the one before. | Shows none. |
 
 ## Decision log
 
@@ -4023,3 +4107,6 @@ Traps met while porting the commands (P5):
 | 2026-12-04 | Of 71 combat quirks, 60 are fixed and 11 kept on purpose (§8.13). The fixes, each also in `CHANGELOG_GAMEPLAY.md`: (1–2) a charged ball whose target or user is gone fizzles, and one whose target dies as it lands doesn't stop the rest; (3) flee while absorbed uses the absorber's skill; (4) a mob's ethereal chains go on the mob; (5) a follower who readied nothing doesn't join a combine; (6) combine finds an attack by the start of its name without spaces (`partial_match`), so attacks of two words can be combined; (7) no "DGE:" line; (8) a combine block is told as a block; (9) water spikes is named "Water Spikes"; (10) a regrown limb is named; (11, 31, 37) a destroyed limb leaves itself, clears its own cybernetic flag, and isn't destroyed again; (12) the glacier wall's far side is told in its room; (13) the mob that stops sparring is named; (14) renzokou's mastery messages swapped back; (15) the android leader's gifts say what they give; (16) a weak hit by a mob or a NODEC player tells the victim; (17) biting an object tells the biter; (18) bonus experience says how much, for ki too; (19) 24 spellings fixed in combat texts; (20) ki armour no longer halves; (22) a shattered weapon is the attacker's to remove; (23) one burn for any attack; (24) exhaustion stops the kaioken of those using it; (25) genki dama friends give their own ki; (26) a mob's sensei special is rolled; (27) a combo with no known strike ends rather than hanging; (28) infuse stops when ki is short; (29) toughness at exactly 60 billion; (30) each charged ball its own count; (32) limbless mobs are hit where they have limbs; (33) combo and combine default to None; (34) suppression removed from fights (it never ran); (35) auction expiry in its own update; (36) a cut limb is 0; (38) deathball arm hits get the limb critical; (39) sunder damages gear where it hits; (40) beasts damage gear where the hit is told; (41) ki doesn't put a head back; (43) self-destruct learns 10–20 up to 100 and clears its flags before death; (44) throw counts wear once, level 0 gets no bonus; (46) star breaker's own skill; (47) a parried bite is a counterblow; (48) renzokou 0–5 short hits half; (49) shogekiha shatters a ball of equal charge; (50) tsuihidan and spirit ball hurt a spent victim once; (51) the spar level difference before the rolls; (52) a form costs its own stamina, down to 0; (55) backstab by the victim's dexterity; (56) spear +10% at 100, +4% at 50; (57) an off-hand gun pays and does gun damage; (58) dual wield mastery cuts each defence by its own tenth; (61) roll's own dodge tiers; (62) a combine leader not charged is stopped; (64) a strike's stamina cost is rolled once it can be made; (65) one regeneration try against a guided kienzan; (69) kakusanha not in peaceful rooms; (70) kyodaika toggles; (71) `Character.hold` is a `Hold` or None (it was never saved). |
 | 2026-12-04 | Kept: armour by the last material worn (21), only the first follower incensed (42), spiral's ki cost (45), two-handing harder to hit (53), disarm's no-chance half (54), an off hand's limb hits land on the chest (58), fury's favourites (59), mob counterblows by intelligence (60), the costs of missing a spent victim (63), genocide's vanish (66), a sadist's halved experience (67), heeldrop's and area attacks' order of checks (68). |
 | 2026-12-04 | The world without `g` (§8.14), stages W0–W7: a function handed an entity or a connection takes the world from it (`g = ch.world`); connections carry `world`; `act()` takes it from its actor, object or victim; world-only lookups, room contents, making things, broadcasts and the clock are `GameWorld` methods; `check-world-param` at 0. Byte-identical. |
+| 2026-12-04 | Save and load made Pythonic (§8.15), stages L0–L9, formats unchanged: `dbat/legacy/<kind>.py` holds pure `loads`/`dumps`, `dbat/storage/<area>.py` is the only thing the game calls (paths, atomic writes, logging), game features left `db/`, and `db/` and `io/` are gone; `check-file-io` at 0. Byte-identical through L7. |
+| 2026-12-05 | Every save/load quirk fixed (§8.15, §10 "Quirks fixed"): missing fields take defaults, never the previous line's; lines are read once and whole; damaged files log rather than exit; a save keeps what the file held. Gameplay: mobs gain their file's hit roll as accuracy (409 of 2,300 real mobs), rent keeps its cost per day, the host is always recorded. |
+| 2026-12-05 | Also fixed, found after the review: extra descriptions keep the file's order (rooms, objects, object records), affects and spells are counted apart, a guild missing its with-whom line is refused and empty guild records passed over, news headings don't borrow titles. |

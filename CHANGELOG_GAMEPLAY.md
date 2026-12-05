@@ -111,6 +111,15 @@
 - A guildmaster that also has a special procedure of its own is given what was typed to it, rather than whatever was left in memory, which it could misread or read past the end of. [Volund]
 - Showing a guild with no guildmaster (`game guilds <n>`) no longer crashes the game: the guildmaster is shown as `<NONE>`. [Volund]
 - Forging something that has no prototype, such as a corpse or a pile of money, no longer crashes the game: `forgery` refuses it ("You can not make a forgery of that!") before the kit is touched. [Volund]
+- A mob's hit roll in its file is used: mobs given one (most of them 20) now have that much accuracy, where the game used to read it as nothing. [Volund]
+- Rented objects keep the cost per day they were saved with, and a spellbook's pages, as house storage always did; things saved inside a container that can't be found are put in your inventory rather than lost. [Volund]
+- Objects stored in a house keep all four words of their flags, rather than the fourth becoming a copy of the third at the next save. [Volund]
+- Extra descriptions of rooms and objects keep the order they were written in, rather than turning round each time they're loaded, which could change which one `look` finds first. [Volund]
+- An object with both affects and spellbook spells keeps its spells in the spellbook's first places, rather than after an empty place for each affect. [Volund]
+- Your host is recorded each time you're saved, rather than only the first time. [Volund]
+- Help entries keep lines longer than 255 characters whole, rather than losing a letter every 255; a social's first message keeps the spaces it starts with; a board message's subject keeps its leading spaces; a news entry with no title is shown without one, rather than with the title before it. [Volund]
+- A damaged OLC context help file no longer stops the game: it's logged, and the contexts after the damage have no help. [Volund]
+- The disabled commands keep their order when saved, and a command the game no longer has stays in the file rather than being dropped. [Volund]
 
 # 2.9.3
 - Fixing fireshield message to not get all mishmoshed. [Volund]
