@@ -62,10 +62,10 @@ _SPARES = ("spare2", "spare3", "spare4", "spare5", "spare6", "spare7")
 
 def _read_spares(h: house_control_rec, text: str) -> bool:
     s = scanf(text, "%lld " * len(_SPARES))
-    if not s.read:
+    if s.read != len(_SPARES):
         return False
-    for i, name in enumerate(_SPARES):  # quirk: once the first is read, any that aren't are 0, as the old count said
-        setattr(h, name, s.get(i, 0))
+    for name, n in zip(_SPARES, s, strict=True):
+        setattr(h, name, n)
     return True
 
 

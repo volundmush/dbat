@@ -137,9 +137,7 @@ def save_player(ch: Character) -> None:
     d = ch.desc
     if d is not None:
         if d.host:
-            host = ch.host
-            if not host or host == d.host:  # quirk: sets what is there
-                ch.host = d.host
+            ch.host = d.host
         # We only update the time.played and time.logon if the character is playing.
         if d.connected == ConnectionState.PLAYING:
             ch.time.played = ch.time.played + (g.now() - ch.time.logon)
@@ -506,10 +504,10 @@ def lockout_path() -> str | None:
     return player_file(PlayerFile.INTRO, "lockout")
 
 
-def lockout_names(at_least: int = 0) -> list[str] | None:
+def lockout_names() -> list[str] | None:
     """The names in the lockout file (see dbat.legacy.accounts.lockout_names()); None if there's no file."""
     try:
-        return accounts.lockout_names(files.open_text(lockout_path() or ""), at_least)
+        return accounts.lockout_names(files.open_text(lockout_path() or ""))
     except load_error:
         return None
 

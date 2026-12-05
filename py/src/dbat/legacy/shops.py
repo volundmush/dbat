@@ -34,10 +34,10 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.legacy.text import TextReader, c_atol, scan_float, scanf
+from dbat.legacy.text import TextReader, is_skipped_line, scan_float, scanf
 from dbat.olc.genolc import genolc_zone_bottom, npc_msg_format_problem
 from dbat.structs import GameWorld, shop_buy_data
-from dbat.util.cint import int32, uint16, uint32
+from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase, until_nul
@@ -50,13 +50,12 @@ _MESSAGES = ("no_such_item1", "no_such_item2", "do_not_buy", "missing_cash1", "m
 
 
 def _read_number(reader: TextReader, vnum: shop_vnum, n: int, what: str) -> int:
-    """A line read as sscanf("%d") reads it: load_error if there is none, or it doesn't start with a number. quirk: a
-    line of only spaces reads as nothing, leaving n as it was."""
+    """A line's number; load_error if there is none, or it doesn't start with one."""
     line = reader.line()
     s = scanf(line or "", "%d")
-    if line is None or (s.read == 0 and not s.eof):
+    if line is None or s.read == 0:
         raise reader.fail(f"shop #{vnum.value:d}: expected {what}, got '{line or ''}'")
-    return s.get(0, n)
+    return s[0]
 
 
 def _read_real(reader: TextReader, vnum: shop_vnum, x: float, what: str) -> float:
@@ -96,7 +95,7 @@ def _read_list(g: GameWorld, reader: TextReader, vnum: shop_vnum, type_: ShopLis
     """A list of numbers, one to a line, up to a negative one."""
     items: list[int] = []
     dropped = 0
-    n = -1  # quirk: a line of spaces reads as the number before it
+    n = -1
     while True:
         n = _read_number(reader, vnum, n, what)
         if n < 0:
@@ -109,8 +108,8 @@ def _read_list(g: GameWorld, reader: TextReader, vnum: shop_vnum, type_: ShopLis
 
 def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[shop_buy_data]:
     """What a shop buys: "<type>[<keywords>]", the type a number or the start of an item type's name, each on its own
-    raw line (quirk: comments and blank lines aren't passed over here), with anything after a ";" left out; up to a
-    negative type, or the end of the file."""
+    line (comments and blank lines passed over), with anything after a ";" left out; up to a negative type, or the end
+    of the file."""
     types: list[int] = []
     items: list[shop_buy_data] = []
     dropped = 0
@@ -118,12 +117,14 @@ def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[s
         raw = reader.raw_line()
         if raw is None:
             break
+        if is_skipped_line(raw):
+            continue
         buf = until_nul(raw)
         semicolon = buf.find(";")
         if semicolon != -1:
             buf = buf[:semicolon]
-        elif buf:
-            buf = buf[:-1]  # the line end; quirk: on a last line with none, its last character
+        elif buf.endswith("\n"):
+            buf = buf[:-1]  # the line end
 
         num = -1
         if not buf.startswith("-1"):
@@ -203,25 +204,8 @@ def _read_shop(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> None:
         setattr(shop, _MESSAGES[i.id], _read_message(reader, vnum, i))
 
     shop.temper1 = _read_number(reader, vnum, shop.temper1, "its temper")
-    # quirk: the flags were read with "%ld" into 4 bytes, and the keeper with "%hd" into the 2 bytes after them: on
-    # the builds the game has run on, the flags' long spilled its high 4 bytes into the keeper, whose low 2 bytes were
-    # then the keeper read. A negative flags word thus made the keeper a vnum no mob has.
-    keeper = 0
-    line = reader.line()
-    s = scanf(line or "", "%d")
-    if line is None or (s.read == 0 and not s.eof):
-        raise reader.fail(f"shop #{vnum.value:d}: expected its flags, got '{line or ''}'")
-    if s.read == 1:
-        flags = c_atol(line)
-        shop.bitvector = shop.bitvector.with_word(0, uint32(flags))
-        keeper = (flags & 0xFFFFFFFFFFFFFFFF) >> 32
-    line = reader.line()
-    s = scanf(line or "", "%d")
-    if line is None or (s.read == 0 and not s.eof):
-        raise reader.fail(f"shop #{vnum.value:d}: expected its keeper's vnum, got '{line or ''}'")
-    if s.read == 1:
-        keeper = (keeper & 0xFFFF0000) | uint16(c_atol(line))
-    shop.keeper = mob_vnum(int32(keeper))
+    shop.bitvector = shop.bitvector.with_word(0, uint32(_read_number(reader, vnum, 0, "its flags")))
+    shop.keeper = mob_vnum(_read_number(reader, vnum, 0, "its keeper's vnum"))
     if g.mob_proto(shop.keeper) is None:
         shop.keeper = None
 

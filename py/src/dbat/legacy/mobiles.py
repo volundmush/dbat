@@ -116,8 +116,7 @@ def _set_abil(name: str) -> Callable[[Character, str, int], None]:
 
 
 def _get_abil(name: str) -> Callable[[MobTemplate], int | None]:
-    # quirk: the abilities are read into the real ones and written from the affected ones
-    return lambda m: _unless_zero(getattr(m.aff_abils, name))
+    return lambda m: _unless_zero(getattr(m.real_abils, name))
 
 
 def _set_max(name: str) -> Callable[[Character, str, int], None]:
@@ -185,7 +184,8 @@ def _read_mob_numbers(reader: TextReader, mob: Character, vnum: mob_vnum) -> Non
     mob.race_level = t[0]
     mob.level_adj = 0
     mob.level = 0
-    mob.armor = 10 * (10 - t[2])  # quirk: the hit roll, t[1], is written but never read
+    mob.accuracy_mod = t[1]  # the hit roll
+    mob.armor = 10 * (10 - t[2])
     mob.basepl = t[3]
     mob.baseki = t[4]
     mob.basest = t[5]

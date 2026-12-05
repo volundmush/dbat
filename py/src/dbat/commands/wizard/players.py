@@ -125,8 +125,7 @@ def _lock_write(ch: Character, name: str) -> None:
     g = ch.world
     capped = CAP(name)
 
-    # At least 498 entries are read, the last name standing in for those past the end, as it always has
-    names = lockout_names(498)
+    names = lockout_names()
     if names is None:
         ch.send("The lockout file does not exist.")
         return

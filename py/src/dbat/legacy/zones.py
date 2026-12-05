@@ -29,19 +29,6 @@ __all__ = ["dumps", "loads"]
 _LONG_COMMANDS = "MOEPDTVG"  # the letters of the commands that take more than four numbers
 
 
-def _count_commands(reader: TextReader) -> int:
-    """How many commands a zone file holds, its "S" included, by the rule they are counted by before they are read:
-    the lines after the first three that start with a command's letter and a space, or are just "S". (quirk:
-    commands are read by a looser rule, passing over spaces before the letter, so an indented one is a count
-    mismatch.)"""
-    ahead = reader.copy()  # the count reads ahead
-    for _ in range(3):
-        ahead.line()
-    return sum(
-        1 for line in ahead.lines() if (len(line) >= 2 and line[0] in "MOPGERDTV" and line[1] == " ") or line == "S"
-    )
-
-
 def _up_to_tilde(line: str) -> str:
     """A string field of the header, which may end in a "~"."""
     return line.split("~", 1)[0]
@@ -72,9 +59,9 @@ def _read_header(reader: TextReader, zone: Zone) -> tuple[int, str]:
     return version, line
 
 
-def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> tuple[str | None, int]:
+def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> str | None:
     """The zone's range, lifespan, reset mode, flags and levels from line: and the first command, if a version 1 zone
-    with no builders line has it there, with how far its lines are off by."""
+    with no builders line has it there."""
     n = zone.number.value
     if version >= 2:
         s = scanf(line, "%d %d %d %d %s %s %s %s %d %d")
@@ -87,12 +74,11 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> tu
         zone.min_level, zone.max_level = s[8:]
         for i, word in enumerate(s[4:8]):
             zone.zone_flags = zone.zone_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
-        return None, 0
+        return None
 
     # A version 1 zone with no builders line has its numbers where its name should be, and its first command where
     # its numbers should be: the commands then start with that line.
     first_command: str | None = None
-    line_offset = 0
     s = scanf(line, "%d %d %d %d")
     if s.read != 4:
         mud_log("SYSERR: Format error in numeric constant line of {}, attempting to fix.", reader.name)
@@ -105,9 +91,8 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> tu
         zone.name = zone.builders
         zone.builders = "None."
         first_command = line
-        line_offset = 3  # quirk: the old count was off by three from here on
     zone.bot, zone.top, zone.lifespan, zone.reset_mode = s
-    return first_command, line_offset
+    return first_command
 
 
 def _read_command(reader: TextReader, n: int, cmd: reset_com, letter: str, rest: str, text: str) -> None:
@@ -134,19 +119,14 @@ def _read_command(reader: TextReader, n: int, cmd: reset_com, letter: str, rest:
 
 def loads(g: GameWorld, reader: TextReader) -> None:
     """A zone file's zone, into g.zones; load_error if it can't be read."""
-    expected = _count_commands(reader)
-    if expected == 0:
-        raise reader.fail("the file holds no zone commands, not even the 'S' that ends them")
-
     zone = Zone(g)
     version, line = _read_header(reader, zone)
     n = zone.number.value
-    first_command, line_offset = _read_numbers(reader, zone, version, line)
+    first_command = _read_numbers(reader, zone, version, line)
     if zone.bot > zone.top:
         raise reader.fail(f"zone #{n:d}: its bottom ({zone.bot:d}) is above its top ({zone.top:d})")
 
-    zone.cmd = [reset_com() for _ in range(expected)]
-    read = 0
+    zone.cmd = []
     while True:
         if first_command is not None:
             text, first_command = first_command, None
@@ -157,22 +137,17 @@ def loads(g: GameWorld, reader: TextReader) -> None:
 
         rest = skip_spaces(text)
         letter = rest[:1] or "\0"
-        if letter != "*" and read >= expected:
-            raise reader.fail(f"zone #{n:d}: more commands than the {expected:d} counted (is one indented?)")
         if letter == "*":
             continue
-
-        cmd = zone.cmd[read]
+        cmd = reset_com()
+        zone.cmd.append(cmd)
         if letter in ("S", "$"):
             cmd.command = Char.of("S")
             break
         cmd.command = Char.of(letter)
         _read_command(reader, n, cmd, letter, rest[1:], text)
-        cmd.line = reader.line_number + line_offset
-        read += 1
+        cmd.line = reader.line_number
 
-    if expected != read + 1:
-        raise reader.fail(f"zone #{n:d}: {expected:d} commands were counted, but {read + 1:d} read")
     if g.zones.find(zone.number) is not None:
         raise reader.fail(f"zone #{n:d} is defined twice")
     g.zones.insert(zone.number, zone)
@@ -205,9 +180,7 @@ def dumps(g: GameWorld, zone: Zone) -> str:
             zone.max_level,
         ),
     ]
-    # quirk: D and R leave arg4 and arg5 as the command before them set them
     arg1 = arg2 = arg3 = NO_ARG
-    arg4 = arg5 = -1
     for cmd in zone.cmd:
         letter = str(cmd.command)
         if letter == "S":
@@ -233,13 +206,13 @@ def dumps(g: GameWorld, zone: Zone) -> str:
                 arg3 = _obj(g, cmd.arg3)[0]
                 arg2, arg4, arg5 = cmd.arg2, -1, cmd.arg5
             case "D":
-                arg1, arg2, arg3 = cmd.arg1, cmd.arg2, cmd.arg3
+                arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, cmd.arg4, cmd.arg5
                 room = g.rooms.find(room_vnum(cmd.arg1))
                 comment = room.name if room is not None else ""
             case "R":
                 arg1 = cmd.arg1
                 arg2, comment = _obj(g, cmd.arg2)
-                arg3 = -1
+                arg3, arg4, arg5 = -1, cmd.arg4, cmd.arg5
             case "T":
                 arg1, arg2, arg3, arg4, arg5 = cmd.arg1, cmd.arg2, cmd.arg3, -1, cmd.arg5  # type, vnum, room
                 trig = g.trigger_prototypes.find(trig_vnum(arg2))

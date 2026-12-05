@@ -11,12 +11,12 @@ __all__ = ["loads"]
 
 
 def _split_option(line: str) -> tuple[str, str]:
-    """ "tag = value": the tag is what is before the "=", its spaces taken out (quirk: "a b" is "ab"); the value is
-    after it and the spaces and "="s that follow."""
+    """ "tag = value": the tag is what is before the "=", without the spaces at its ends; the value is after it and
+    the spaces and "="s that follow."""
     equals = line.find("=")
     if equals == -1:
         equals = len(line)
-    return line[:equals].replace(" ", ""), line[equals:].lstrip("= ")
+    return line[:equals].strip(" "), line[equals:].lstrip("= ")
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:

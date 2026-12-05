@@ -16,7 +16,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 
 from dbat.consts import BOARD_MEMORY_SLOTS, CURRENT_BOARD_VER
-from dbat.legacy.text import TextReader, scanf
+from dbat.legacy.text import TextReader, line_text, scanf
 from dbat.structs import GameWorld, board_info, board_memory, board_msg
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum
@@ -75,18 +75,15 @@ def _memory_line(board: board_info, line: str, slot_of: Callable[[board_msg], in
 
 
 def _message(reader: TextReader, board: board_info) -> bool:
-    """After a "#<n>" line: poster, timestamp, subject, then the text up to '~'. The poster and the timestamp are
-    read as fscanf("%s\\n") and fscanf("%ld\\n") read them, so the whitespace after each goes too (quirk: the subject
-    loses the spaces it starts with, and blank lines before it)."""
+    """After a "#<n>" line: poster, timestamp, subject (the rest of its line, as it is), then the text up to '~'."""
     rest = reader.text[reader.position :]
     s = scanf(rest, "%127s %lld")
-    read = s.read == 2
-    after = s.rest.lstrip(_SPACES) if read else s.rest
-    reader.bytes(len(rest[: len(rest) - len(after)].encode("utf-8", "surrogateescape")))
-    if not read:
+    if s.read != 2:
         mud_log("Parse error in message for board [vnum: {:d}].  Skipping.", board.vnum)
         return False
-    subject = reader.line() or ""
+    reader.bytes(len(rest[: len(rest) - len(s.rest)].encode("utf-8", "surrogateescape")))
+    reader.raw_line()  # the rest of the timestamp's line
+    subject = line_text(reader.raw_line() or "")
     data = reader.tilde_string(f"board {board.vnum.value}'s message")
     board.messages.append(board_msg(name=s[0], timestamp=s[1], subject=subject, data=data))
     return True

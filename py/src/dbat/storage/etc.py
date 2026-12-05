@@ -172,19 +172,20 @@ def load_invalid_names(g: GameWorld) -> None:
 
 def load_disabled(g: GameWorld) -> None:
     g.disabled.clear()
+    g.disabled_unknown.clear()
     try:
         reader = files.open_text(DISABLED_FILE)
     except load_error:
         return  # No disabled file.. no disabled commands.
-    g.disabled[:] = disabled.loads(reader, commands_table())  # (read before g.commands is made, at boot)
+    g.disabled[:], g.disabled_unknown[:] = disabled.loads(reader, commands_table())  # (read before g.commands is)
 
 
 def save_disabled(g: GameWorld) -> None:
-    if not g.disabled:  # delete file if no commands are disabled
+    if not g.disabled and not g.disabled_unknown:  # delete file if no commands are disabled
         with contextlib.suppress(OSError):
             os.remove(DISABLED_FILE)
         return
-    files.replace(DISABLED_FILE, disabled.dumps(g.disabled))
+    files.replace(DISABLED_FILE, disabled.dumps(g.disabled, g.disabled_unknown))
 
 
 def load_assemblies(g: GameWorld) -> None:

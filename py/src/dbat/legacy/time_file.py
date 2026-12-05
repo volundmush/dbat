@@ -2,7 +2,7 @@
 last across reboots, a number a line in the order of FIELDS. The first is the second the game's time began, as the
 clock stood when it was saved.
 
-A number that can't be read leaves it, and every one after it, as it was (quirk: as fscanf() stuck there).
+A line whose number can't be read, or a line missing at the end, leaves its field as it was, logged.
 """
 
 from __future__ import annotations
@@ -10,6 +10,7 @@ from __future__ import annotations
 from dbat.legacy.text import scanf
 from dbat.structs import GameWorld, time_info_data
 from dbat.systems.time import mud_time_to_secs
+from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 
 __all__ = ["FIELDS", "dumps", "loads"]
@@ -48,9 +49,14 @@ FIELDS = (
 
 def loads(g: GameWorld, text: str, beginning: int) -> int:
     """The file's text read into g; returns the beginning of the game's time (beginning, if the file doesn't say)."""
-    for (name, kind), n in zip(FIELDS, scanf(text, "%lld " * len(FIELDS)), strict=True):
+    lines = text.removesuffix("\n").split("\n") if text else []
+    if len(lines) < len(FIELDS):
+        mud_log("SYSERR: etc/time: has {:d} of its {:d} lines; leaving the rest as they were.", len(lines), len(FIELDS))
+    for i, ((name, kind), line) in enumerate(zip(FIELDS, lines, strict=False)):
+        (n,) = scanf(line, "%lld")
         if n is None:
-            continue  # unread: as it was (and every one after it is unread too)
+            mud_log("SYSERR: etc/time: line {:d} ({}) isn't a number; leaving it as it was.", i + 1, name or "the time")
+            continue
         match kind:
             case "begin":
                 beginning = n

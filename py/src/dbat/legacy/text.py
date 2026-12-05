@@ -18,7 +18,6 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Self
 
-from dbat.consts.maximums import READ_SIZE
 from dbat.load_error import load_error
 from dbat.util.cscan import (
     Scanned,
@@ -44,9 +43,7 @@ __all__ = [
     "c_atol",
     "c_atoll",
     "c_strtod",
-    "chopped_piece",
     "count_hash_records",
-    "fgets_piece",
     "index_entries",
     "index_with",
     "is_skipped_line",
@@ -55,6 +52,7 @@ __all__ = [
     "scan_ints",
     "scan_range",
     "scanf",
+    "split_lines",
     "strtof_prefix",
 ]
 
@@ -72,32 +70,18 @@ def is_skipped_line(raw: str) -> bool:
     return not raw or raw[0] in "*\n\r"
 
 
-_LINE_END = re.compile(r"[\r\n\0]")
+_LINE_END = re.compile(r"[\r\n]")
 
 
 def line_text(raw: str) -> str:
-    """What get_line() keeps of a raw line: up to its line end, or a "\\0" (quirk), cut to READ_SIZE - 1."""
+    """What get_line() keeps of a raw line: up to its line end."""
     m = _LINE_END.search(raw)
-    end = m.start() if m else len(raw)
-    return raw[: min(end, READ_SIZE - 1)]
+    return raw[: m.start()] if m else raw
 
 
-def fgets_piece(text: str, buffer: int = READ_SIZE) -> tuple[str, str]:
-    """The next piece of text as fgets(buf, buffer) reads one: up to and including a "\\n", but at most buffer - 1,
-    so that a longer line comes in several pieces. Returns it and the rest."""
-    end = text.find("\n")
-    end = len(text) if end == -1 else end + 1
-    n = min(end, buffer - 1)
-    return text[:n], text[n:]
-
-
-def chopped_piece(piece: str) -> str:
-    """What the old fgets() readers kept of a piece: up to a "\\0", with its last character taken off (quirk:
-    whether or not it is the "\\n"). An empty one stays empty."""
-    nul = piece.find("\0")
-    if nul != -1:
-        piece = piece[:nul]
-    return piece[:-1]
+def split_lines(text: str) -> list[str]:
+    """The text's lines, each without its "\n" (a last line may have none)."""
+    return text.removesuffix("\n").split("\n") if text else []
 
 
 def add_string_line(s: str, raw: str) -> tuple[str, bool]:
@@ -112,19 +96,8 @@ def add_string_line(s: str, raw: str) -> tuple[str, bool]:
 
 
 def count_hash_records(reader: TextReader) -> int:
-    """The records of a file, as the old count found them: lines starting with "#", read in pieces of up to 127
-    characters as fgets() into a 128-byte buffer read them (quirk: a long line's piece that starts with "#"
-    counts)."""
-    text = reader.text
-    count = 0
-    at = 0
-    while at < len(text):
-        if text[at] == "#":
-            count += 1
-        line_end = text.find("\n", at)
-        line_end = len(text) if line_end == -1 else line_end + 1
-        at = min(line_end, at + 127)
-    return count
+    """The records of a file: its lines starting with "#"."""
+    return sum(line.startswith("#") for line in split_lines(reader.text))
 
 
 def index_with(index: TextReader, entry: str, number: int) -> str:
@@ -244,12 +217,12 @@ class TextReader:
     def records(self, label: str) -> Iterator[int]:
         """The "#<vnum>" records of a file up to its "$" (or a vnum of 99999 or more), each vnum as it is reached,
         the reader then at its record's first line; load_error, naming label ("obj"), if the file isn't so."""
-        none_read = -1  # before the first record; the errors print it so
-        vnum = none_read
+        vnum = -1  # before the first record; the errors print it so
+        any_read = False
         while True:
             line = self.line()
             if line is None:
-                if vnum == none_read:  # quirk: so is a file whose only record is #-1
+                if not any_read:
                     raise self.fail(f"the {label} file is empty")
                 raise self.fail(
                     f"the file ends after {label} #{vnum:d}, where another or the '$' that ends the file was expected"
@@ -265,6 +238,7 @@ class TextReader:
             if n is None:
                 raise self.fail(f"expected a number after the '#', after {label} #{last:d}")
             vnum = n
+            any_read = True
             if vnum >= 99999:
                 return
             yield vnum
@@ -303,9 +277,9 @@ class TextReader:
 
 
 class LineCursor:
-    """A file's lines as the old get_line() loops read them, feof() and all. At the end of the file next() fails and
-    leaves line as it was (quirk: a loop that tests eof before reading goes round once more on the last line), and
-    eof is True once the end has been met: after the last line if it has no line end, else on the read after it."""
+    """A file's lines by get_line()'s rules, one looked at at a time. At the end of the file next() fails and line is
+    "". eof is True once the end has been met: after the last line if it has no line end, else on the read after
+    it."""
 
     __slots__ = ("_in", "eof", "line")
 
@@ -322,6 +296,7 @@ class LineCursor:
                 self.line = line_text(raw)
                 return True
         self.eof = True
+        self.line = ""
         return False
 
     def string(self, what: str) -> str:

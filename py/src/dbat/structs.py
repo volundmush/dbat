@@ -994,6 +994,7 @@ class GameWorld:
     feat_list: list[feat_info] = field(default_factory=lambda: [feat_info() for _ in range(252)])
     feat_sort_info: list[int] = field(default_factory=lambda: [0] * 750)
     disabled: list[disabled_data] = field(default_factory=lambda: [])  # newest first
+    disabled_unknown: list[str] = field(default_factory=lambda: [])  # disabled.cmds' lines for commands the game hasn't
     soc_mess_list: list[social_messg] = field(default_factory=lambda: [])
     top_of_socialt: int = 0
     background: str = ""

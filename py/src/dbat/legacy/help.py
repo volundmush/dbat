@@ -4,9 +4,7 @@
   <its text, any number of lines>
   #<the level it needs>
 
-and the file ends with a line starting with "$". The lines are read as fgets() into a READ_SIZE buffer read them: a
-longer line comes in pieces, each read as a line of its own, and each loses its last character, as though it were
-the line end (quirk: a line in pieces loses one in each piece).
+and the file ends with a line starting with "$". An entry's text that is too long is cut short, marked *TRUNCATED*.
 
 The help table holds an entry once for each of its keywords; it is saved whole to text/help/help.hlp.
 """
@@ -17,8 +15,7 @@ import contextlib
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from dbat.consts import READ_SIZE
-from dbat.legacy.text import TextReader, chopped_piece, fgets_piece, scanf
+from dbat.legacy.text import TextReader, scanf
 from dbat.load_error import load_error
 from dbat.structs import GameWorld, help_index_element
 from dbat.util.args import take_quoted
@@ -32,22 +29,14 @@ _TRUNCATED = "\r\n*TRUNCATED*\r\n"
 
 
 class _help_lines:
-    """A help file's lines, as fgets() read them."""
+    """A help file's lines."""
 
     def __init__(self, reader: TextReader) -> None:
         self.reader = reader
-        self.rest = ""
-        self.ended = False  # whether the line read last was the file's last, with no line end, as feof() then said
 
     def next(self) -> str | None:
-        if not self.rest:
-            raw = self.reader.raw_line()
-            if raw is None:
-                return None
-            self.rest = raw
-        piece, self.rest = fgets_piece(self.rest)
-        self.ended = not piece.endswith("\n") and len(piece) < READ_SIZE - 1
-        return chopped_piece(piece)
+        raw = self.reader.raw_line()
+        return None if raw is None else raw.removesuffix("\n")
 
 
 @dataclass(slots=True)
@@ -57,38 +46,26 @@ class _entry:
     min_level: int = 0
 
 
-def _read_entry(lines: _help_lines, first: bool, loading: bool) -> _entry | None:
-    """The next entry, or None at the "$" that ends the file. Lines are passed over once the text is full (quirk: as
-    the old reader's buffer was, where a line that filled it to within 2 bytes is joined to the next without a line
-    end). With loading set, what is cut short or missing is logged."""
-    state = {"first": first}
+def _read_entry(lines: _help_lines, loading: bool) -> _entry | None:
+    """The next entry, or None at the "$" that ends the file. With loading set, what is cut short or missing is
+    logged."""
 
     def nxt(what: str) -> str:
-        # quirk: a file whose last line has no line end is an error, unless it is the first, as the old count found
         line = lines.next()
         if line is None:
             raise lines.reader.fail(f"the file ends {what}, before the '$' that should end it")
-        if lines.ended and not state["first"]:
-            raise lines.reader.fail(f"the file ends {what}, without a line end")
-        state["first"] = False
         return line
 
     key = nxt("where an entry's keywords were expected")
     if key.startswith("$"):
         return None
-    entry = _entry(key=f"{key}\r\n", text=f"{key}\r\n")
-    parts = [entry.text]
-    size = len(entry.text)
+    parts = [f"{key}\r\n"]
+    size = len(parts[0])
     while not (line := nxt("in an entry's text")).startswith("#"):
-        if size >= _ENTRY_ROOM:
-            continue
-        piece = line[: _ENTRY_ROOM - size]
-        parts.append(piece)
-        size += len(piece)
-        if size + 2 < _ENTRY_ROOM:
-            parts.append("\r\n")
-            size += 2
-    entry.text = "".join(parts)
+        if size < _ENTRY_ROOM:  # (the rest is cut off below)
+            parts.append(f"{line}\r\n")
+            size += len(line) + 2
+    entry = _entry(key=parts[0], text="".join(parts))
     if len(entry.text) >= _ENTRY_ROOM:
         entry.text = entry.text[: _ENTRY_ROOM - len(_TRUNCATED)] + _TRUNCATED
         if loading:
@@ -104,22 +81,19 @@ def _read_entry(lines: _help_lines, first: bool, loading: bool) -> _entry | None
 
 
 def _each_keyword(key: str, fn: Callable[[str, int], None]) -> None:
-    """Each of an entry's keywords, as fn(keyword, n) with n from 0 (quirk: an empty "" ends them)."""
+    """Each of an entry's keywords, as fn(keyword, n) with n from 0 (an empty "" passed over)."""
     n = 0
-    while True:
+    while key.strip():
         word, key = take_quoted(key)
-        if not word:
-            return
-        fn(word, n)
-        n += 1
+        if word:
+            fn(word, n)
+            n += 1
 
 
 def _read_entries(reader: TextReader, loading: bool, fn: Callable[[_entry], None]) -> None:
     lines = _help_lines(reader)
-    first = True
     while True:
-        entry = _read_entry(lines, first, loading)
-        first = False
+        entry = _read_entry(lines, loading)
         if entry is None:
             return
         fn(entry)

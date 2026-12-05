@@ -3,8 +3,6 @@ pages, the level tables and the OLC's context help (PYTHON_PORT.md §8.15)."""
 
 from __future__ import annotations
 
-import sys
-
 from dbat.consts import (
     BACKGROUND_FILE,
     CONTEXT_HELP_FILE,
@@ -125,7 +123,8 @@ def load_levels(g: GameWorld) -> int:
 
 
 def load_context_help(g: GameWorld) -> None:
-    """The OLC's context help, into g (no help for any context it hasn't); the game stops if the file is damaged."""
+    """The OLC's context help, into g (no help for any context it hasn't); a damaged file is logged, and the contexts
+    after where it breaks have none."""
     g.context_help_list = [NO_HELP] * (len(ContextHelp) + 1)  # init to "no help" string
     try:
         reader = files.open_text(CONTEXT_HELP_FILE)
@@ -135,8 +134,7 @@ def load_context_help(g: GameWorld) -> None:
     try:
         context_help.loads(g, reader)
     except load_error as e:
-        mud_log("SYSERR: {}", e.text())
-        sys.exit(1)
+        mud_log("SYSERR: {}; the contexts after it have no help.", e.text())
 
 
 def news_entry(lookup: int) -> str | None:

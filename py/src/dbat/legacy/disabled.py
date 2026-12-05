@@ -1,5 +1,5 @@
 """Disabled commands, disabled.cmds, as libs/dbat/src/db/disabled.cpp: "<command> <subcmd> <level> <who disabled
-it>" a line, up to END; the list is newest first."""
+it>" a line, up to END, newest first."""
 
 from __future__ import annotations
 
@@ -14,29 +14,29 @@ from dbat.util.stringutils import str_eq_nocase
 __all__ = ["dumps", "loads"]
 
 
-def loads(reader: TextReader, commands: CommandTable) -> list[disabled_data]:
-    """The disabled commands, newest first; a command the game doesn't have is logged and left out."""
+def loads(reader: TextReader, commands: CommandTable) -> tuple[list[disabled_data], list[str]]:
+    """The disabled commands, in the file's order (newest first), and the lines of those the game doesn't have (logged,
+    and kept to be saved again). A line short of a field is logged and passed over."""
     disabled: list[disabled_data] = []
-    # quirk: a line short of its name or who disabled it keeps the one before's, as sscanf() left them
-    name = by = ""
+    unknown: list[str] = []
     for line in reader.lines():
         if str_eq_nocase(line, END_MARKER):
             break
-        p = disabled_data()
         s = scanf(line, "%s %d %d %s")
-        name, p.subcmd, by = s.get(0, name), s.get(1, p.subcmd), s.get(3, by)
-        if s.read >= 3:
-            p.level = s[2]
+        if s.read != 4:
+            mud_log("WARNING: load_disabled(): Skipping a malformed line - '{}'!", line)
+            continue
+        name, subcmd, level, by = s
         entry = next((e for e in commands.commands() if str_eq_nocase(e.name, name)), None)
-        if entry is None:  # command does not exist?
-            mud_log("WARNING: load_disabled(): Skipping unknown disabled command - '{}'!", name)
-        else:  # add new disabled command
-            p.disabled_by = by
-            p.command = entry
-            disabled.insert(0, p)
-    return disabled
+        if entry is None:  # a command the game no longer has: kept as it is
+            mud_log("WARNING: load_disabled(): Keeping unknown disabled command - '{}'!", name)
+            unknown.append(line)
+        else:
+            disabled.append(disabled_data(command=entry, disabled_by=by, level=level, subcmd=subcmd))
+    return disabled, unknown
 
 
-def dumps(disabled: list[disabled_data]) -> str:
+def dumps(disabled: list[disabled_data], unknown: list[str]) -> str:
+    """The file: the disabled commands, newest first, then the lines of those the game doesn't have, as they were."""
     lines = [f"{nn(p.command).name} {p.subcmd:d} {p.level:d} {p.disabled_by}\n" for p in disabled]
-    return "".join(lines) + f"{END_MARKER}\n"
+    return "".join(lines) + "".join(f"{u}\n" for u in unknown) + f"{END_MARKER}\n"

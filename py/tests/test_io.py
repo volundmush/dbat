@@ -9,8 +9,9 @@ from typing import Any
 
 import pytest
 
+from dbat.consts import READ_SIZE
 from dbat.harness.legacy_api import player_path
-from dbat.legacy.text import LineCursor, TextReader, chopped_piece, fgets_piece
+from dbat.legacy.text import LineCursor, TextReader
 from dbat.load_error import load_error
 from dbat.storage.files import TextFile, open_text
 from dbat.storage.files import append as append_file
@@ -132,8 +133,19 @@ def _literal_matched(t: str, plan: str, j: int) -> bool:
     return run_fields(t, plan)[0][j]
 
 
+def _departs(case: Case) -> bool:
+    """Whether the port reads this case's lines differently from the C++ on purpose: a line is whole, a "\\0" and its
+    length (past READ_SIZE) not cutting it short (PYTHON_PORT.md §8.15, B14)."""
+    if case.f not in ("lines", "peek_line_bytes", "cursor"):
+        return False
+    t = text(case.a[0])
+    return "\0" in t or any(len(line) >= READ_SIZE - 1 for line in t.split("\n"))
+
+
 def check(case: Case) -> None:
     a = case.a
+    if _departs(case):
+        pytest.skip("the port reads whole lines (PYTHON_PORT.md §8.15, B14)")
     match case.f:
         case "scan_ints":
             out = [-1] * a[1]
@@ -204,17 +216,11 @@ def check(case: Case) -> None:
                 eofs.append(cur.eof)
                 if not ok:
                     break
-            assert (got, eofs) == (case.r, case.extra["eof"])
+            # the C++ left the last line in place on the failed read; the port clears it (PYTHON_PORT.md §8.15, B14)
+            want = ["<fail:>" if r.startswith("<fail:") else r for r in case.r]
+            assert (got, eofs) == (want, case.extra["eof"])
         case "fgets_pieces":
-            rest = text(a[0])
-            pieces, chopped = list[str](), list[str]()
-            for _ in range(20):
-                if not rest:
-                    break
-                p, rest = fgets_piece(rest, a[1])
-                pieces.append(fixture(p))
-                chopped.append(fixture(chopped_piece(p)))
-            assert (pieces, chopped) == (case.r, case.extra["chopped"])
+            pytest.skip("the port reads whole lines, not fgets() pieces (PYTHON_PORT.md §8.15, B14)")
         case "player_file":
             p = player_path(a[0], text(a[1]), quiet=True)
             assert (None if p is None else fixture(p)) == case.r

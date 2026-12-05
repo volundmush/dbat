@@ -137,7 +137,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
         obj.bitvector = obj.bitvector.with_word(i, ascii_flags(flags[i + 8], 0, "asciiflag_conv"))
     obj.type_flag = member_or(ItemType, type_, ItemType.UNDEFINED, f"object #{vnum.value:d}")
 
-    # its values: as many as the line has, which may be none (quirk)
+    # its values: as many as the line has (which may be none), the rest 0
     if (line := reader.line()) is None:
         raise reader.fail(f"object #{vnum.value:d}: the file ends before its values")
     s = scanf(line, "%d " * NUM_OBJ_VAL_POSITIONS)
@@ -155,9 +155,6 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
     drink_container_weight(obj)
     portal_timer(obj)
 
-    specific = (
-        obj.cost_per_day
-    )  # quirk: an A line with no specific has the one before it, or the rent if there is none before
     slot = 0  # quirk: the affects and the spellbook's spells count together
     while True:
         before = reader.here()
@@ -173,8 +170,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
             case "A":
                 if slot >= MAX_OBJ_AFFECT:
                     raise reader.fail(f"object #{vnum.value:d} has more than {MAX_OBJ_AFFECT:d} affects")
-                a = _read_after(reader, vnum, "A", [0, 0, specific], 2, "its location, modifier and specific")
-                specific = a[2]
+                a = _read_after(reader, vnum, "A", [0, 0, 0], 2, "its location, modifier and specific")
                 apply = member_or(Apply, a[0], Apply.NONE, f"object #{vnum.value:d}")
                 if apply in (Apply.UNUSED3, Apply.UNUSED4):
                     mud_log("Warning: object #{:d} ({}) uses deprecated saving throw applies", vnum,

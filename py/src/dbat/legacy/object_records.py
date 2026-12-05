@@ -11,8 +11,7 @@
   <type> <4 wear flags> <weight> <cost> <cost per day>
   G / U / Z / A / E / S, each followed by its line(s)
 
-The lines are read by get_line()'s rules, a line left as it was at the end of the file, and a few of the readers'
-numbers last from one record to the next (quirk): a values line cut short keeps the rest of the record before's.
+The lines are read by get_line()'s rules, a line left as it was at the end of the file.
 """
 
 from __future__ import annotations
@@ -47,35 +46,17 @@ __all__ = ["bag_rows", "dumps", "loads", "record_kind"]
 
 
 class record_kind(Enum):
-    """The readers' differences, kept as they were."""
+    """The two kinds of file: a unique object rented is medium-sized, and one in a house is on no board."""
 
     rent = 0
     house = 1
 
 
-class _carried:
-    """What the reader keeps from one record to the next (quirk): a line cut short leaves the numbers and words it
-    didn't reach as the record before had them, as the old reader's arrays did."""
-
-    __slots__ = ("numbers", "words")
-
-    def __init__(self) -> None:
-        self.numbers = [0] * 30
-        self.words = [""] * 4
-
-    def update(self, values: list[object], into: range) -> None:
-        """The numbers at into set from values, where they were read."""
-        for i, v in zip(into, values, strict=False):
-            if v is not None:
-                self.numbers[i] = v  # type: ignore[assignment]
-
-
 def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Object, int], None]) -> None:
     """Reads object records from the line in_.line on, to the end of the file, calling loaded(obj, where it was) for
-    each object made; load_error if a record is broken partway through."""
+    each object made; load_error if a record is broken partway through. A field a line doesn't have is the object's
+    own (its prototype's, or none for one of its own)."""
     file_kind = "rent" if kind == record_kind.rent else "house"
-    c = _carried()
-    t = c.numbers
 
     while not in_.eof:
         if not in_.line.startswith("#"):
@@ -99,17 +80,14 @@ def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Ob
         # its place and values, four flags words and more values; each read only if the one before was
         in_.next()
         s = scanf(in_.line, "%d " * 9 + "%s " * 4 + "%d " * 8)
-        c.update(list(s[:9]), range(0, 9))
-        c.words = [w if w is not None else old for w, old in zip(s[9:13], c.words, strict=True)]
-        c.update(list(s[13:]), range(13, 21))
-        locate = t[0]
+        locate = s.get(0, 0)
         for i in range(8):
-            temp.value[i] = t[i + 1]
-        for i in range(4):  # quirk: a house file's fourth flags word is its third again
-            word = c.words[2 if kind == record_kind.house and i == 3 else i]
-            temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
+            temp.value[i] = s.get(i + 1, temp.value[i])
+        for i in range(4):
+            if (word := s[9 + i]) is not None:
+                temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
         for i in range(8, 16):
-            temp.value[i] = t[i + 5]
+            temp.value[i] = s.get(i + 5, temp.value[i])
         if kind == record_kind.house:
             temp.posted_to = None
             temp.posttype = 0
@@ -126,26 +104,21 @@ def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Ob
             s = scanf(in_.line, "%d " * 8)
             if not more or s.read != 8:
                 raise in_.fail(f"{file_kind} object #{nr}: expected its type, wear flags, weight and costs")
-            c.update(list(s), range(0, 8))
-            temp.type_flag = member_or(ItemType, t[0], temp.type_flag, f"{file_kind} object #{nr}")
+            temp.type_flag = member_or(ItemType, s[0], temp.type_flag, f"{file_kind} object #{nr}")
             for i in range(4):
-                temp.wear_flags = temp.wear_flags.with_word(i, t[i + 1])
-            temp.weight = t[5]
-            temp.cost = t[6]
-            if kind == record_kind.house:  # quirk: a rented object's cost per day is its prototype's
-                temp.cost_per_day = t[7]
+                temp.wear_flags = temp.wear_flags.with_word(i, s[i + 1])
+            temp.weight, temp.cost, temp.cost_per_day = s[5], s[6], s[7]
 
             temp.affected.clear()  # (the record has them all)
             temp.ex_description.clear()
 
             in_.next()
-            _read_extras(in_, temp, kind, file_kind, nr, c)
+            _read_extras(in_, temp, file_kind, nr)
         loaded(temp, locate)
 
 
-def _read_extras(in_: LineCursor, temp: Object, kind: record_kind, file_kind: str, nr: int, c: _carried) -> None:
+def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None:
     """The lines after an object's XAP numbers: G, U, Z, A, E and S, up to the next object."""
-    t = c.numbers
     j = 0  # quirk: affects and spellbook pages share one count
     while not in_.eof:
         letter = in_.line[0] if in_.line else "\0"
@@ -159,10 +132,10 @@ def _read_extras(in_: LineCursor, temp: Object, kind: record_kind, file_kind: st
             if j >= MAX_OBJ_AFFECT:
                 mud_log("SYSERR: Too many object affectations in loading {} file", file_kind)
             in_.next()
-            c.update(list(scanf(in_.line, "%d %d %d")), range(0, 3))  # each read only if the one before was
+            a = scanf(in_.line, "%d %d %d")
             if j < MAX_OBJ_AFFECT:
-                apply = member_or(Apply, t[0], Apply.NONE, f"{file_kind} object #{nr}")
-                temp.set_affect(j, apply, t[1], affect_checked_specific(apply, t[2]))
+                apply = member_or(Apply, a.get(0, 0), Apply.NONE, f"{file_kind} object #{nr}")
+                temp.set_affect(j, apply, a.get(1, 0), affect_checked_specific(apply, a.get(2, 0)))
                 j += 1
             in_.next()
         elif letter == "G":
@@ -185,11 +158,9 @@ def _read_extras(in_: LineCursor, temp: Object, kind: record_kind, file_kind: st
             if j >= SPELLBOOK_SIZE:
                 mud_log("SYSERR: Too many spells in spellbook loading rent file")
             in_.next()
-            c.update(list(scanf(in_.line, "%d %d")), range(0, 2))  # each read only if the one before was
-            # quirk: a rented spellbook's pages aren't read; a house's are, as many as the spellbook holds (past
-            # them, the old reader wrote past its end)
-            if kind == record_kind.house and j < SPELLBOOK_SIZE:
-                temp.set_spell(j, t[0], t[1])
+            sp = scanf(in_.line, "%d %d")
+            if j < SPELLBOOK_SIZE:  # as many as the spellbook holds (past them, the old reader wrote past its end)
+                temp.set_spell(j, sp.get(0, 0), sp.get(1, 0))
             j += 1
             in_.next()
         elif letter == "Z":
@@ -263,6 +234,11 @@ class bag_rows:
         for obj in self.rows_[row]:
             self.put(obj)
         self.rows_[row].clear()
+
+    def spill_all(self) -> None:
+        """The objects still waiting for a container when the file has ended: back to the inventory, or the room."""
+        for row in range(MAX_BAG_ROWS):
+            self.spill(row)
 
     def fill(self, container: Object, row: int) -> None:
         container.contains.clear()  # should be empty - but who knows

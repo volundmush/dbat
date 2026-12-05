@@ -64,7 +64,7 @@ def door_number(exit_info: ExitFlag) -> int:
 
 
 def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
-    what = f"room #{vnum.value + 1:d}, direction D{dir_.id:d}"  # quirk: one past the room's vnum
+    what = f"room #{vnum.value:d}, direction D{dir_.id:d}"
     exit_ = room_direction_data()
     room.set_exit(dir_, exit_)
     exit_.general_description = reader.tilde_string(what)

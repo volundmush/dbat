@@ -198,7 +198,6 @@ def _load_file(ch: Character, reader: TextReader) -> int:
     if not in_.eof:
         in_.next()
 
-    # quirk: objects still waiting for a container that never came at the end of the file are lost
     rows = bag_rows(g, ch, None)
     num_objs = 0
 
@@ -213,6 +212,7 @@ def _load_file(ch: Character, reader: TextReader) -> int:
     except load_error as e:
         mud_log("SYSERR: {}", e.text())
         return False
+    rows.spill_all()  # those whose container never came, to the inventory
 
     # Little hoarding check. -gg 3/1/98
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} (level {:d}) has {:d} objects (max "
@@ -234,15 +234,13 @@ def list_rent(ch: Character, name: str) -> None:
              Rent.FORCED: "TimedOut"}  # fmt: skip
     ch.send(f"{kinds.get(h.rentcode, 'Undef')}\r\n")  # type: ignore[arg-type]
 
-    # quirk: the last line is looked at twice, as while (!feof()) read it
     buf = ""
-    nr = 0
-    t = [0] * 5
-    while not lines.eof:
-        lines.next()
+    while lines.next():
         if not lines.line.startswith("#"):
             continue
-        nr = scanf(lines.line[1:], "%d").get(0, nr)
+        (nr,) = scanf(lines.line[1:], "%d")
+        if nr is None:
+            continue
         if nr != -1:
             if g.obj_proto(obj_vnum(nr)) is not None:
                 obj = nn(g.read_object(obj_vnum(nr)))
@@ -252,7 +250,7 @@ def list_rent(ch: Character, name: str) -> None:
                 buf += str_format("[-----] NONEXISTANT OBJECT #{:d}\r\n", nr)
             continue
         # a unique item: past its values and XAP lines, its name, its short description kept, its long and action
-        # descriptions, then the line whose fifth number is shown as its cost (quirk: it is a wear flags word)
+        # descriptions, then the line whose last number is its cost per day
         lines.next()
         lines.next()
         strings: list[str] = []
@@ -263,7 +261,6 @@ def list_rent(ch: Character, name: str) -> None:
             mud_log("SYSERR: {}", e.text())
             break
         lines.next()
-        s = scanf(lines.line, "%d " * 5)
-        t = [s.get(i, n) for i, n in enumerate(t)]
-        buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, t[4], strings[1] or "(null)")
+        cost_per_day = scanf(lines.line, "%d " * 8).get(7, 0)
+        buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, cost_per_day, strings[1] or "(null)")
     ch.send(buf)

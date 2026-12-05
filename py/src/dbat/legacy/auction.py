@@ -30,17 +30,13 @@ def dumps(objects: Iterable[Object]) -> str:
 
 def load_into(obj: Object, reader: TextReader) -> None:
     """obj's auction, if the file has one for it: its seller, bids and when it ends."""
-    # quirk: a line that is cut short keeps the rest of the line before it, as sscanf() left them
-    id_ = timer = 0
-    have_id = False
-    seller = ""
-    a_id = b_id = cost = startc = 0
     for line in reader.lines():
         s = scanf(line, "%lld %49s %d %d %d %d %lld")
-        have_id = have_id or s.read >= 1
-        id_, seller, a_id, b_id = s.get(0, id_), s.get(1, seller), s.get(2, a_id), s.get(3, b_id)
-        startc, cost, timer = s.get(4, startc), s.get(5, cost), s.get(6, timer)
-        if have_id and obj.unique_id == id_:
+        if s.read < 1:
+            continue
+        id_, seller, a_id, b_id = s[0], s.get(1, ""), s.get(2, 0), s.get(3, 0)
+        startc, cost, timer = s.get(4, 0), s.get(5, 0), s.get(6, 0)
+        if obj.unique_id == id_:
             obj.auctname = seller
             obj.aucter = a_id
             obj.curBidder = b_id

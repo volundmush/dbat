@@ -106,17 +106,13 @@ __all__ = ["LOAD_DEFAULTS", "PFILE_TAGS", "after_load", "dumps", "loads", "reset
 
 
 class pfile_reader:
-    """The state a player file is read with. Some of it lasts from one line to the next, as the old reader's buffers
-    did (quirk): a flags line short of its four words keeps the words of the flags line before it, whichever kind it
-    was, and "SkCl", "Tcos", "Ecls" and "Mcls" share their numbers."""
+    """The state a player file is read with: the line being read, and the genomes, whose meaning the race says."""
 
     def __init__(self, ch: Character, reader: TextReader) -> None:
         self.g = ch.world
         self.ch = ch
         self.reader = reader
         self.value = ""  # the line after its tag
-        self.flag_words = ["", "", "", ""]
-        self.num = self.num2 = self.num3 = 0
         self.genomes = [0, 0]  # Geno and Gen1, whose meaning the race says
 
     def as_int(self) -> int:
@@ -130,10 +126,9 @@ class pfile_reader:
         return scanf(self.value, "%lld").get(0, 0)
 
     def flags[E: GameFlag](self, family: type[E]) -> E:
-        """Four flags words, as the family's flags (a word the line lacks is the last line's: quirk)."""
+        """Four flags words, as the family's flags (a word the line lacks is none)."""
         s = scanf(self.value, "%127s %127s %127s %127s")
-        self.flag_words = [s.get(i, word) for i, word in enumerate(self.flag_words)]
-        return family.from_words([ascii_flags(self.flag_words[i], 0, "asciiflag_conv") for i in range(4)])
+        return family.from_words([ascii_flags(s.get(i, ""), 0, "asciiflag_conv") for i in range(4)])
 
     def current_and_max(self) -> int:
         """ "Hit : <current>/<max>" and the like: the max, or 0 if the line doesn't have both."""
@@ -247,15 +242,14 @@ def _id_of(skill: Skill | None) -> int:
 
 
 def read_skills(r: pfile_reader, mods: bool) -> None:
-    """A list of skills, "<skill> <value> <perfection>" a line, up to one whose skill is 0 (quirk: whose perfection,
-    if the line leaves it out, is the line before's, and is given to skill 0)."""
-    num = num2 = num3 = 0
+    """A list of skills, "<skill> <value> <perfection>" a line (0 for any the line leaves out), up to one whose skill is
+    0."""
     while True:
         line = r.list_line()
         if line is None:
             break
         s = scanf(line, "%d %d %d")
-        num, num2, num3 = s.get(0, num), s.get(1, num2), s.get(2, num3)  # once one fails, the rest are as they were
+        num, num2, num3 = s.get(0, 0), s.get(1, 0), s.get(2, 0)
         skill = Skill.by_id(num)
         if skill is not None:
             if mods:
@@ -325,12 +319,11 @@ def _write_Desc(w: pfile_writer, t: str) -> None:
 
 def _read_Tcos(r: pfile_reader) -> None:
     s = scanf(r.value, "%d %d")
-    r.num2, r.num3 = s.get(0, r.num2), s.get(1, r.num3)
-    if s.read == 2 and 0 <= r.num2 < 6:
-        if r.num3:
-            r.ch.bought_forms.add(r.num2 + 1)
+    if s.read == 2 and 0 <= s[0] < 6:
+        if s[1]:
+            r.ch.bought_forms.add(s[0] + 1)
         else:
-            r.ch.bought_forms.discard(r.num2 + 1)
+            r.ch.bought_forms.discard(s[0] + 1)
 
 
 def _write_Tcos(w: pfile_writer, t: str) -> None:
@@ -340,9 +333,7 @@ def _write_Tcos(w: pfile_writer, t: str) -> None:
 
 
 def _read_SkCl(r: pfile_reader) -> None:
-    s = scanf(r.value, "%d %d")
-    r.num2, r.num3 = s.get(0, r.num2), s.get(1, r.num3)
-    r.ch.practice_points = r.num3
+    r.ch.practice_points = scanf(r.value, "%d %d").get(1, 0)
 
 
 def _write_SkCl(w: pfile_writer, t: str) -> None:
@@ -377,12 +368,10 @@ def _write_Affs(w: pfile_writer, t: str) -> None:
 
 def _read_Colr(r: pfile_reader) -> None:
     s = scanf(r.value, "%d %127s")
-    r.num = s.get(0, r.num)
-    colour = s.get(1, "")
-    if s.read == 2 and 0 <= r.num < NUM_COLOR:
+    if s.read == 2 and 0 <= s[0] < NUM_COLOR:
         ps = r.ch.player_specials
         assert ps is not None
-        set_or_drop(ps.color_choices, r.num, colour, "")
+        set_or_drop(ps.color_choices, s[0], s[1], "")
 
 
 def _write_Colr(w: pfile_writer, t: str) -> None:
@@ -390,7 +379,7 @@ def _write_Colr(w: pfile_writer, t: str) -> None:
     assert ps is not None
     for i in range(NUM_COLOR):
         if i in ps.color_choices:
-            w.out.append(f"{t}: {i:d} {ps.color_choices[i]}\r\n")  # quirk: "\r\n"
+            w.out.append(f"{t}: {i:d} {ps.color_choices[i]}\n")
 
 
 def _read_Affv(r: pfile_reader) -> None:
@@ -400,8 +389,7 @@ def _read_Affv(r: pfile_reader) -> None:
 
 
 def _read_cls(r: pfile_reader) -> None:
-    s = scanf(r.value, "%d=%d")
-    r.num, r.num2 = s.get(0, r.num), s.get(1, r.num2)
+    """The classes of the old game ("<class>=<level>"), which no longer mean anything: passed over."""
 
 
 _read_Ecls = _read_Mcls = _read_cls
@@ -763,6 +751,14 @@ def _no_skills(ch: Character) -> None:
         ch.set_skill_perfection(i, 0)
 
 
+def _no_flags(ch: Character) -> None:
+    """A player's player flags, preferences and admin flags, cleared."""
+    ps = nn(ch.player_specials)
+    ps.player_flags = PlayerFlag(0)
+    ps.pref = PrefFlag(0)
+    ch.admflags = AdminFlag(0)
+
+
 # What a character is set to before their file is read over it, in this order: a field's path and its value, or a
 # function of the character for what a field can't say
 LOAD_DEFAULTS: tuple[tuple[str, object] | Callable[[Character], object], ...] = (
@@ -830,7 +826,7 @@ LOAD_DEFAULTS: tuple[tuple[str, object] | Callable[[Character], object], ...] = 
     ("droom", PFDEF_DROOM),
     ("alignment", PFDEF_ALIGNMENT),
     ("affected_by", AffFlag(0)),  # PFDEF_AFFFLAGS is 0
-    lambda ch: (ch.player_flags(), ch.preferences()),  # quirk: meant to clear them; it reads them, changing nothing
+    _no_flags,
     ("load_room", PFDEF_LOADROOM),
     ("invis_level", PFDEF_INVISLEV),
     ("freeze_level", PFDEF_FREEZELEV),

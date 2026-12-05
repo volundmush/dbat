@@ -74,3 +74,4 @@ def loads(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
         rows.place(temp, locate)
 
     object_records.loads(g, in_, record_kind.house, loaded)
+    rows.spill_all()  # those whose container never came

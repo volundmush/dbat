@@ -7,18 +7,17 @@ lines, up to a line starting with "$".
   #fortitude, #reflex, #will, #basehit
                 "<class number> <value>" a line: a saving throw, or the base hit, for each class
 
-The lines are read as fgets() into a READ_SIZE buffer read them, with their line ends: no line is passed over but a
-"*" comment (quirk: a blank line in #version is the version).
+The lines are read with their line ends; blank lines and "*" comments are passed over.
 """
 
 from __future__ import annotations
 
-from dbat.consts import NUM_CLASSES, READ_SIZE, SAVING_FORTITUDE, SAVING_WILL
-from dbat.legacy.text import TextReader, c_atol, fgets_piece, scanf
+from dbat.consts import NUM_CLASSES, SAVING_FORTITUDE, SAVING_WILL
+from dbat.legacy.text import TextReader, c_atol, scanf
 from dbat.structs import GameWorld
 from dbat.util.ctype import is_digit, lower
 from dbat.util.log import mud_log
-from dbat.util.stringutils import search_block, until_nul
+from dbat.util.stringutils import search_block
 
 __all__ = ["loads"]
 
@@ -40,18 +39,16 @@ def loads(g: GameWorld, reader: TextReader) -> int:
 
     sect_name = ""
     sect_type = -1
-    rest = reader.text
     linenum = 0
     while True:
+        line = reader.raw_line()
         linenum += 1
-        if not rest:
+        if line is None:
             mud_log("SYSERR: Unexpected EOF in file {}.", path)
             return -1
-        piece, rest = fgets_piece(rest)
-        line = until_nul(piece)
         if line.startswith("$"):  # end of file
             break
-        if line.startswith("*"):  # comment line
+        if line.startswith("*") or not line.strip():  # a comment or a blank line
             continue
         if line.startswith("#"):  # start of a section
             (word,) = scanf(line[1:], "%s")
@@ -67,7 +64,7 @@ def loads(g: GameWorld, reader: TextReader) -> int:
             if line.startswith("Suntzu"):
                 mud_log("SYSERR: Suntzu {} config files are not compatible with rasputin", path)
                 return -1
-            g.level_version = until_nul(line)[: READ_SIZE - 1]
+            g.level_version = line
         elif sect_type == _VERNUM:
             g.level_vernum = _atoi(line)
         elif sect_type == _EXPERIENCE:

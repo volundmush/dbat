@@ -10,20 +10,16 @@ libs/dbat/src/db/text/socials.cpp:
 
 The old form has "<command> <hide> <victim's min position>" and 8 messages, stopping after 3 if the third is "#".
 
-The file is read as fscanf() and fgets() read it: the words and numbers pass over any whitespace before and after
-them, line ends and blank lines included (quirk: the first message loses the spaces it starts with, and if it is
-blank, the line after it is the first), and a message is the rest of its line, as fgets() into a MAX_STRING_LENGTH
-buffer reads it, losing its last character as though it were the line end.
+A social's first word and numbers may have blank lines before them; each message is a whole line, as it is.
 """
 
 from __future__ import annotations
 
-from dbat.consts import MAX_INPUT_LENGTH, MAX_STRING_LENGTH, Position
+from dbat.consts import MAX_INPUT_LENGTH, Position
 from dbat.game_enum import member_or
-from dbat.legacy.text import TextReader, chopped_piece, fgets_piece, scanf
+from dbat.legacy.text import TextReader, scanf, split_lines
 from dbat.load_error import load_error
 from dbat.structs import GameWorld, social_messg
-from dbat.util.ctype import is_space
 from dbat.util.log import mud_log
 
 __all__ = ["dumps", "loads"]
@@ -45,72 +41,54 @@ _MESSAGES = (
     "others_obj_found",
 )
 _OLD_FORM_MESSAGES = 8
-_FGETS_BUFFER = MAX_STRING_LENGTH  # fgets(buf, MAX_STRING_LENGTH), as the socials were read
 
 
-def _count_socials(text: str, new_form: bool) -> tuple[int, str]:
-    """The number of socials, as the old reader counted them before reading any (quirk: as while (!feof()) counted
-    them, the last line counts twice if it ends with a line end): lines starting with "~", or blank lines in the old
-    form. Also the last line it read, which is what the first word is if the file holds none."""
-
-    def counts(piece: str) -> bool:
-        return piece.startswith("~") if new_form else piece.startswith(("\n", "\r"))
-
-    count = 0
-    piece = ""
-    rest = text
-    while rest:
-        piece, rest = fgets_piece(rest, _FGETS_BUFFER)
-        count += counts(piece)
-    if piece and (piece.endswith("\n") or len(piece) == _FGETS_BUFFER - 1):
-        count += counts(piece)
-    return count, piece
+def _count_socials(text: str, new_form: bool) -> int:
+    """The number of socials, counted before reading any: lines starting with "~", or blank lines in the old form."""
+    if new_form:
+        return sum(line.startswith("~") for line in split_lines(text))
+    return sum(line[:1] in ("", "\r") for line in split_lines(text))
 
 
 class _social_reader:
-    """The socials file, read a character at a time."""
+    """The socials file, read a word or a line at a time."""
 
     def __init__(self, reader: TextReader) -> None:
         self.reader = reader
         self.text = reader.text
         self.at = 0
 
-    def _skip_spaces(self) -> None:
-        while self.at < len(self.text) and is_space(self.text[self.at]):
-            self.at += 1
-
-    def word(self, w: str) -> str:
-        """fscanf(" %s "): a word and the whitespace either side of it; w, as it was, at the end."""
-        s = scanf(self.text[self.at :], f"%{_FGETS_BUFFER - 1}s")
+    def word(self) -> str | None:
+        """The next word, past any whitespace before it; None at the end of the file."""
+        s = scanf(self.text[self.at :], "%s")
         if not s.read:
-            return w
+            return None
         self.at = len(self.text) - len(s.rest)
-        self._skip_spaces()
         return s[0]
 
     def fields(self, with_sort_as: bool, numbers: list[int]) -> tuple[int, str]:
-        """fscanf(" %s %d %d ...") into sort_as and numbers (changed in place), then the whitespace after them: how
-        many it read, and sort_as."""
+        """sort_as and numbers (changed in place) from the rest of the line, which is then passed over: how many were
+        read, and sort_as."""
+        end = self.text.find("\n", self.at)
+        end = len(self.text) if end == -1 else end + 1
         fmt = (f"%{MAX_INPUT_LENGTH - 1}s " if with_sort_as else "") + "%d " * len(numbers)
-        s = scanf(self.text[self.at :], fmt)
+        s = scanf(self.text[self.at : end], fmt)
+        self.at = end
         if with_sort_as and not s.read:
             return 0, ""
         values = s[1:] if with_sort_as else s[:]
         numbers[:] = [n if v is None else v for v, n in zip(values, numbers, strict=True)]
-        self.at = len(self.text) - len(s.rest)
-        self._skip_spaces()
         return s.read, s[0] if with_sort_as else ""
 
     def message(self, social: int) -> str | None:
-        """A message by fread_action()'s rules: the rest of the line, or None for "#"; load_error at the end of the
-        file, or on its last line if that has no line end."""
-        piece, _ = fgets_piece(self.text[self.at :], _FGETS_BUFFER)
-        self.at += len(piece)
-        if not piece or (not piece.endswith("\n") and len(piece) < _FGETS_BUFFER - 1):
+        """A message: the next line, or None for "#"; load_error at the end of the file."""
+        if self.at >= len(self.text):
             raise self.fail(f"the file ends in social #{social:d}'s messages")
-        if piece.startswith("#"):
-            return None
-        return chopped_piece(piece)
+        end = self.text.find("\n", self.at)
+        end = len(self.text) if end == -1 else end + 1
+        line = self.text[self.at : end].removesuffix("\n")
+        self.at = end
+        return None if line.startswith("#") else line
 
     def fail(self, message: str) -> load_error:
         line = 1 + self.text.count("\n", 0, min(self.at, len(self.text)))
@@ -119,8 +97,7 @@ class _social_reader:
 
 def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
     """The socials, into g.soc_mess_list; load_error if the file is damaged."""
-    count, word = _count_socials(reader.text, new_form)
-    g.top_of_socialt += count
+    g.top_of_socialt += _count_socials(reader.text, new_form)
     mud_log("Social table contains {:d} socials.", g.top_of_socialt)
     if g.top_of_socialt < 0:  # a game with no socials can still run
         return
@@ -129,7 +106,10 @@ def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
     r = _social_reader(reader)
     curr_soc = -1
     while True:
-        word = r.word(word)  # quirk: at the end of the file, the word is the one before
+        word = r.word()
+        if word is None:
+            mud_log("SYSERR: {}: the file ends without the '$' that should end it.", reader.name)
+            break
         if word.startswith("$"):
             break
         if curr_soc >= g.top_of_socialt:
@@ -140,7 +120,7 @@ def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
             read, sort_as = r.fields(True, numbers)
             if read != 5:
                 raise r.fail(f"format error in the social near '{word}'")
-            social.command = word[1:]  # quirk: whatever its first character is
+            social.command = word.removeprefix("~")
             social.sort_as = sort_as
             hide, min_char_pos, min_pos, min_lvl = numbers
         else:

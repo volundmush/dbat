@@ -42,9 +42,9 @@ __all__ = ["dumps", "loads"]
 def _read_number(reader: TextReader, vnum: guild_vnum, n: int, what: str) -> int:
     line = reader.line()
     s = scanf(line or "", "%d")
-    if line is None or (s.read == 0 and not s.eof):  # quirk: a line of spaces leaves n as it was
+    if line is None or s.read == 0:
         raise reader.fail(f"guild #{vnum.value:d}: expected {what}, got '{line or ''}'")
-    return s.get(0, n)
+    return s[0]
 
 
 def _read_message(reader: TextReader, vnum: guild_vnum, field: str, fallback: str) -> str:
@@ -61,15 +61,13 @@ def _read_message(reader: TextReader, vnum: guild_vnum, field: str, fallback: st
 
 def _read_teachings(reader: TextReader, guild: Guild, vnum: guild_vnum) -> None:
     """What it teaches: "<skill> 1" or "<feat> 2", or a bare "<skill>" as the oldest guilds have it."""
-    kind = 0  # quirk: kept from the line before when a line has one number
     while True:
         line = reader.line()
         if line is None:
             raise reader.fail(f"guild #{vnum.value:d}: the file ends in its list of skills")
         s = scanf(line, "%d %d")
         count = -1 if s.eof else s.read
-        t = [s.get(0, 0), s.get(1, kind)]
-        kind = t[1]
+        t = [s.get(0, 0), s.get(1, 0)]
         if t[0] <= -1:
             return
         if count == 1 or (count == 2 and t[1] == 1):

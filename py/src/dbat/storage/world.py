@@ -246,13 +246,14 @@ def save_shops(g: GameWorld, zone: Zone | None) -> bool:
 
 
 def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every guild of the zone to <zone>.gld. (quirk: True even if it couldn't, which is logged.)"""
+    """Writes every guild of the zone to <zone>.gld; False, having logged why, if it couldn't."""
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
     path = f"{GLD_PREFIX}{zone.number.value:d}.gld"
     if not files.replace(path, guilds.dumps(g, zone)):
         mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot write guild file {}!", path)
+        return False
     _after_olc_save(g, zone, SaveKind.GLD, "gld", "guilds", path)
     return True
 
@@ -287,8 +288,7 @@ def create_zone_files(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum) -> 
          "Could not write shop file.\r\n"),
         (str_format("{}{:d}.trg", TRG_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new trigger file",
          "Could not write trigger file.\r\n"),
-        # quirk: a '/' more than the others
-        (str_format("{}/{:d}.gld", GLD_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new guild file",
+        (str_format("{}{:d}.gld", GLD_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new guild file",
          "Could not write guild file.\r\n"),
     )  # fmt: skip
     for path, text, log, error in new_files:

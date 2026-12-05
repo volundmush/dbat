@@ -3,7 +3,7 @@ they've been introduced to (libs/dbat/src/commands/informative/rp.cpp)."""
 
 from __future__ import annotations
 
-from dbat.legacy.text import LineCursor, TextReader, scanf
+from dbat.legacy.text import TextReader, scanf
 from dbat.util.stringutils import CAP, str_eq_nocase, until_nul
 
 __all__ = ["NEW_FILE", "called", "dumps", "entries", "knows"]
@@ -47,15 +47,10 @@ def dumps(known: list[tuple[str, str]], name: str, called: str) -> str:
 
 
 def called(reader: TextReader, name: str) -> str | None:
-    """What the file calls name: the last line naming them (quirk: a line short of a word keeps the last line's, as
-    sscanf() left them, and the last line is read twice, as feof() was tested before reading); None if none does."""
-    filler = scrap = ""
+    """What the file calls name: the last line naming them; None if none does."""
     known: str | None = None
-    lines = LineCursor(reader)
-    while not lines.eof:
-        lines.next()
-        s = scanf(lines.line, "%49s %99s")
-        filler, scrap = s.get(0, filler), s.get(1, scrap)
-        if str_eq_nocase(name, filler):
-            known = scrap[:49]  # as it fit in the name returned
+    for line in reader.lines():
+        s = scanf(line, "%49s %99s")
+        if s.read == 2 and str_eq_nocase(name, s[0]):
+            known = s[1][:49]  # as it fit in the name returned
     return known

@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dbat.legacy.text import LineCursor, TextReader, scanf
+from dbat.legacy.text import TextReader, scanf
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import str_format
@@ -31,13 +31,12 @@ def entry(reader: TextReader, lookup: int) -> str | None:
     """The entry numbered lookup, as shown: its heading, then its text with repeated lines left out; None if it isn't
     there."""
     title = ""
-    lines = LineCursor(reader)
+    lines = reader.lines()
     lastline = ""
     buf: str | None = None
     done, first = False, True
-    while not lines.eof and not done:
-        lines.next()
-        heading = _heading(lines.line)
+    while not done and (line := next(lines, None)) is not None:
+        heading = _heading(line)
         if heading is None or heading[0] != lookup:
             continue
         nr, got = heading
@@ -45,9 +44,7 @@ def entry(reader: TextReader, lookup: int) -> str | None:
             title = got
         rule = "@w--------------------------------------------------------------\n"
         buf = str_format(rule + "@cNum@W: @D(@G{:>3d}@D)                @cTitle@W: @g{:<50}@n\n", nr, title)
-        while not lines.eof and not done:
-            lines.next()
-            line = lines.line
+        while not done and (line := next(lines, None)) is not None:
             if line[:1] == "#":
                 done = True
             elif first:
@@ -63,15 +60,13 @@ def entry(reader: TextReader, lookup: int) -> str | None:
 def headings(reader: TextReader) -> tuple[int, str]:
     """The headings of the entries, as listed, and how many there are."""
     title = ""
-    lines = LineCursor(reader)
     entries = 0
     buf = ""
-    while not lines.eof:
-        lines.next()
-        if lines.line[:1] != "#":
+    for line in reader.lines():
+        if line[:1] != "#":
             continue
         entries += 1
-        heading = _heading(lines.line)
+        heading = _heading(line)
         if heading is None:
             continue
         nr, got = heading
@@ -85,14 +80,12 @@ def headings(reader: TextReader) -> tuple[int, str]:
 
 def next_number(reader: TextReader) -> int:
     """The number the next entry takes, or 0 if the file's numbering is broken."""
-    lines = LineCursor(reader)
     entries = lastentry = 0
-    while not lines.eof:
-        lines.next()
-        if lines.line[:1] != "#":
+    for line in reader.lines():
+        if line[:1] != "#":
             continue
         entries += 1
-        heading = _heading(lines.line)
+        heading = _heading(line)
         if heading is not None:
             lastentry = heading[0]
     if lastentry:
