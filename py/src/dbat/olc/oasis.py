@@ -61,7 +61,7 @@ lazy from dbat.olc.assedit import start_assembly_editor
 lazy from dbat.olc.gedit import GuildEditor, start_guild_editor
 lazy from dbat.olc.hedit import start_help_editor
 lazy from dbat.olc.hsedit import HouseEditor, start_house_editor
-lazy from dbat.olc.medit import mob_editor, start_mob_editor
+lazy from dbat.olc.medit import MobEditor, start_mob_editor
 lazy from dbat.olc.oedit import ObjectEditor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import RoomEditor, start_room_editor
 lazy from dbat.olc.sedit import shop_editor, start_shop_editor
@@ -313,14 +313,14 @@ def do_oasis_medit(ch: Character, argument: str) -> None:
         session = dd.olc
         if (
             dd.connected == ConnectionState.MEDIT
-            and isinstance(session, mob_editor)
+            and isinstance(session, MobEditor)
             and session.vnum == mob_vnum(number)
         ):
             ch.send("That mobile is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
     d = nn(ch.desc)
-    editor = mob_editor(g)
+    editor = MobEditor(d)
     open_session(d, editor, "do_oasis_medit")
     editor.zone = zone_to_edit(ch, number, save)
     if editor.zone is None:

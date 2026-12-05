@@ -1,8 +1,6 @@
 """OasisOLC, mobiles, as libs/dbat/src/olc/medit.cpp: the mob editor, a copy of a mobile prototype put into the world
 on saving. (Original author: Levork; Harvey Gilpin, George Greer.)"""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -20,22 +18,21 @@ from dbat.consts import (
     ScriptType,
     Sex,
     Size,
-    StringAdd,
     npc_personality,
 )
 from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.characters import clear_char
 from dbat.entities.field_paths import set_path
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.net.output import write_to_output
+from dbat.olc.editor import Answer, Editor
+from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.genmob import add_mobile, copy_mobile, delete_mobile, free_mobile
 from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_MOB_DESC, MAX_MOB_EXP, MAX_MOB_GOLD
-from dbat.olc.oasis import clear_screen
-from dbat.olc.script_editor import script_editor
-from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
-from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
+from dbat.olc.script_editor import ScriptList
+from dbat.olc.session import log_stops_editing, yes_or_no
+from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.world import save_mobiles
@@ -49,7 +46,7 @@ from dbat.util.stringutils import parse_int, search_replace
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
-__all__ = ["mob_editor", "start_mob_editor"]
+__all__ = ["MobEditor", "start_mob_editor"]
 
 
 def _limit(n: int, lo: int, hi: int) -> int:
@@ -105,53 +102,47 @@ _TEXTS = (
     ),
 )
 
-# What the editor is asking
-(_MAIN_MENU, _CONFIRM_SAVE, _TEXT, _DESCRIPTION, _NPC_FLAGS, _AFF_FLAGS, _NUMBER, _SEX, _POSITION, _DEFAULT_POSITION,
- _PERSONALITY, _KLASS, _RACE, _SIZE, _COPY, _CONFIRM_DELETE, _SCRIPT) = range(17)  # fmt: skip
-
-type _list_menu = Callable[[descriptor_data, mob_editor], None]
+type _list_menu = Callable[[MobEditor], None]
 
 
 # ---- the lists the main menu chooses from ----
 
 
-def _sex_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
+def _sex_menu(e: MobEditor) -> None:
+    e.clear_screen()
     for i in Sex:
-        write_to_output(d, str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
-    write_to_output(d, "Enter gender number : ")
+        e.send(str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
+    e.send("Enter gender number : ")
 
 
-def _positions_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
+def _positions_menu(e: MobEditor) -> None:
+    e.clear_screen()
     for i in Position:
-        write_to_output(d, str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
-    write_to_output(d, "Enter position number : ")
+        e.send(str_format("@g{:>2d}@n) {}\r\n", i.id, i.label))
+    e.send("Enter position number : ")
 
 
-def _personality_menu(d: descriptor_data, e: mob_editor) -> None:
-    write_to_output(d, "@GPersonalities\n")
-    write_to_output(d, "@D--------------@n\n")
+def _personality_menu(e: MobEditor) -> None:
+    e.send("@GPersonalities\n")
+    e.send("@D--------------@n\n")
     for i in range(MAX_PERSONALITIES):
-        write_to_output(d, str_format("@w{:d}@D) @W{}@n\n", i + 1, npc_personality[i]))
+        e.send(str_format("@w{:d}@D) @W{}@n\n", i + 1, npc_personality[i]))
 
 
-def _npc_flags_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, MobFlag.labels(), MobFlag.count(), 1, "  ", 2)
-    write_to_output(
-        d,
+def _npc_flags_menu(e: MobEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, MobFlag.labels(), MobFlag.count(), 1, "  ", 2)
+    e.send(
         str_format(
             "\r\nCurrent flags : @c{}@n\r\nEnter mob flags (0 to quit) : ", (e.mob.mob_flags.label_list() or "None ")
         ),
     )
 
 
-def _aff_flags_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, AffFlag.labels().names[1:], AffFlag.count(), 1, "  ", 2)
-    write_to_output(
-        d,
+def _aff_flags_menu(e: MobEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, AffFlag.labels().names[1:], AffFlag.count(), 1, "  ", 2)
+    e.send(
         str_format(
             "\r\nCurrent flags   : @c{}@n\r\nEnter aff flags (0 to quit) : ",
             (e.mob.affected_by.label_list() or "None "),
@@ -159,25 +150,24 @@ def _aff_flags_menu(d: descriptor_data, e: mob_editor) -> None:
     )
 
 
-def _class_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
+def _class_menu(e: MobEditor) -> None:
+    e.clear_screen()
     for s in Sensei.all():
-        write_to_output(d, str_format("@g{:>2d}@n) {}\r\n", s.id, s.name))
-    write_to_output(d, "Enter class number : ")
+        e.send(str_format("@g{:>2d}@n) {}\r\n", s.id, s.name))
+    e.send("Enter class number : ")
 
 
-def _race_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
+def _race_menu(e: MobEditor) -> None:
+    e.clear_screen()
     for r in Race.all():
-        write_to_output(d, str_format("@g{:>2d}@n) {:<20.20}  {}", r.id, r.name, "" if (r.id + 1) % 2 else "\r\n"))
-    write_to_output(d, "Enter race number : ")
+        e.send(str_format("@g{:>2d}@n) {:<20.20}  {}", r.id, r.name, "" if (r.id + 1) % 2 else "\r\n"))
+    e.send("Enter race number : ")
 
 
-def _size_menu(d: descriptor_data, e: mob_editor) -> None:
-    clear_screen(d)
+def _size_menu(e: MobEditor) -> None:
+    e.clear_screen()
     for i in range(-1, len(Size)):
-        write_to_output(
-            d,
+        e.send(
             str_format(
                 "@g{:>2d}@n) {:<20.20}  {}",
                 i,
@@ -185,48 +175,91 @@ def _size_menu(d: descriptor_data, e: mob_editor) -> None:
                 "" if (i + 2) % 2 else "\r\n",
             ),
         )
-    write_to_output(d, "Enter size number (-1 for default): ")
+    e.send("Enter size number (-1 for default): ")
 
 
-_LISTS: dict[str, tuple[int, _list_menu]] = {
-    "1": (_SEX, _sex_menu), "i": (_POSITION, _positions_menu), "j": (_DEFAULT_POSITION, _positions_menu),
-    "k": (_PERSONALITY, _personality_menu), "l": (_NPC_FLAGS, _npc_flags_menu), "m": (_AFF_FLAGS, _aff_flags_menu),
-    "n": (_KLASS, _class_menu), "o": (_RACE, _race_menu), "y": (_SIZE, _size_menu),
-}  # fmt: skip
+# The lists the main menu shows for a key: the list, what takes the answer, and its help
+_LISTS: dict[str, tuple[_list_menu, str, ContextHelp | None]] = {
+    "1": (_sex_menu, "set_sex", ContextHelp.MEDIT_SEX),
+    "i": (_positions_menu, "set_position", ContextHelp.MEDIT_POS),
+    "j": (_positions_menu, "set_default_position", ContextHelp.MEDIT_DEFAULT_POS),
+    "k": (_personality_menu, "set_personality", None),
+    "n": (_class_menu, "set_class", None),
+    "o": (_race_menu, "set_race", None),
+    "y": (_size_menu, "set_size", None),
+}
 
-_CONTEXTS = {
-    _MAIN_MENU: ContextHelp.MEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.MEDIT_CONFIRM_SAVESTRING, _DESCRIPTION: ContextHelp.MEDIT_D_DESC,
-    _NPC_FLAGS: ContextHelp.MEDIT_NPC_FLAGS, _AFF_FLAGS: ContextHelp.MEDIT_AFF_FLAGS, _SEX: ContextHelp.MEDIT_SEX, _POSITION: ContextHelp.MEDIT_POS,
-    _DEFAULT_POSITION: ContextHelp.MEDIT_DEFAULT_POS,
-}  # fmt: skip
+fields(
+    Character,
+    Field("sex", FieldKind.CHOICE, "Sex", ContextHelp.MEDIT_SEX, choices=Sex),
+    Field("name", FieldKind.TEXT, "Alias", ContextHelp.MEDIT_ALIAS),
+    Field("short_descr", FieldKind.TEXT, "S-Desc", ContextHelp.MEDIT_S_DESC),
+    Field("long_descr", FieldKind.TEXT, "L-Desc", ContextHelp.MEDIT_L_DESC),
+    Field("description", FieldKind.TEXT_BLOCK, "D-Desc", ContextHelp.MEDIT_D_DESC, limit=MAX_MOB_DESC),
+    Field("race_level", FieldKind.NUMBER, "Level", ContextHelp.MEDIT_LEVEL, low=1, high=150),
+    Field("alignment", FieldKind.NUMBER, "Alignment", ContextHelp.MEDIT_ALIGNMENT, low=-1000, high=1000),
+    Field("accuracy_mod", FieldKind.NUMBER, "Accuracy Mod", ContextHelp.MEDIT_ACCURACY, low=0, high=50),
+    Field("mob_specials.damnodice", FieldKind.NUMBER, "NumDamDice", ContextHelp.MEDIT_NDD, low=0, high=30),
+    Field("mob_specials.damsizedice", FieldKind.NUMBER, "SizeDamDice", ContextHelp.MEDIT_SDD, low=0, high=127),
+    Field("armor", FieldKind.NUMBER, "Armor Class", ContextHelp.MEDIT_AC, low=10, high=200000),
+    Field("exp", FieldKind.NUMBER, "Exp", ContextHelp.MEDIT_EXP, low=0, high=MAX_MOB_EXP),
+    Field("gold", FieldKind.NUMBER, "Gold", ContextHelp.MEDIT_GOLD, low=0, high=MAX_MOB_GOLD),
+    Field("position", FieldKind.CHOICE, "Position", ContextHelp.MEDIT_POS, choices=Position),
+    Field("mob_specials.default_pos", FieldKind.CHOICE, "Default", ContextHelp.MEDIT_DEFAULT_POS, choices=Position),
+    Field("personality", FieldKind.NUMBER, "Personality", low=0, high=MAX_PERSONALITIES - 1),
+    Field("mob_flags", FieldKind.FLAGS, "NPC Flags", ContextHelp.MEDIT_NPC_FLAGS, choices=MobFlag),
+    Field("affected_by", FieldKind.FLAGS, "AFF Flags", ContextHelp.MEDIT_AFF_FLAGS, choices=AffFlag),
+    Field("sensei", FieldKind.CHOICE, "Class"),
+    Field("race", FieldKind.CHOICE, "Race"),
+    Field("proto_script", FieldKind.LIST, "Script", ContextHelp.SCRIPT_MAIN_MENU),
+    Field("size", FieldKind.CHOICE, "Size", choices=Size),
+)
 
 
-class mob_editor(olc_session):
-    """The mob editor: a copy of a mobile prototype, put into the world on saving"""
+class MobEditor(Editor):
+    """The mob editor: a copy of a mobile prototype, put into the world on saving. Most questions take numbers only
+    (gated): the others' answers lose their '~'s."""
 
-    def __init__(self, g: GameWorld) -> None:
-        self.asking = _MAIN_MENU
+    def __init__(self, d: descriptor_data) -> None:
+        super().__init__(d)
         self.vnum = mob_vnum(0)
         self.zone: Zone | None = None
-        self.mob = Character(g)
+        self.mob = Character(d.world)
         self.has_mob = False  # whether there's a mob to free
         self.changed = False
-        self.text: _text_field | None = None
-        self.number: _number_field | None = None
-        self.script = script_editor(ScriptType.MOB)
+        self.gated = False  # the question asked takes numbers only
+        self.in_script = False  # the script submenu is open: its questions are gated too
+        self.script = ScriptList(self, ScriptType.MOB)
 
     def release(self, g: GameWorld) -> None:
         if self.has_mob:
             free_mobile(self.mob)
             self.has_mob = False
 
-    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
-        self.menu(d)
+    def log_leave(self) -> None:
+        log_stops_editing(self.d, nn(self.zone).number)
 
-    def log_leaving(self, d: descriptor_data) -> None:
-        log_stops_editing(d, nn(self.zone).number)
+    def ask(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
+        super().ask(answer, prompt, help)
+        self.gated = self.in_script
 
-    def edit_new(self, g: GameWorld) -> None:
+    def ask_gated(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
+        """A question taking numbers only (quirk: the script submenu and deleting too, which want letters: the
+        submenu can't be left, and nothing deleted)"""
+        super().ask(answer, prompt, help)
+        self.gated = True
+
+    def parse(self, d: descriptor_data, line: str) -> None:
+        if self.gated:
+            if not line or not (line[0].isdigit() or (line[0] == "-" and len(line) > 1 and line[1].isdigit())):
+                self.send("Field must be numerical, try again : ")
+                return
+        else:
+            line = smash_tilde(line)
+        super().parse(d, line)
+
+    def edit_new(self) -> None:
+        g = self.world
         mob = Character(g)
         clear_char(mob)
         mob.sex = Sex.MALE
@@ -253,150 +286,119 @@ class mob_editor(olc_session):
         self.has_mob = True
         self.script.triggers.clear()
 
-    def edit_copy_of(self, g: GameWorld, proto: MobPrototype) -> None:
+    def edit_copy_of(self, proto: MobPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
-        self.release(g)
-        self.mob = Character(g)
+        self.release(self.world)
+        self.mob = Character(self.world)
         copy_mobile(self.mob, proto)
         self.has_mob = True
         self.script.triggers = list(self.mob.proto_script)
         self.mob.script = None
         self.mob.proto_script = []
 
-    def done(self, d: descriptor_data) -> None:
-        """something was changed: back to the main menu"""
+    def done(self) -> None:
+        """Something was changed: back to the main menu"""
         self.changed = True
-        self.menu(d)
+        self.menu()
 
-    def menu(self, d: descriptor_data) -> None:
+    def menu(self) -> None:
         m = self.mob
-        clear_screen(d)
-        write_to_output(d, str_format(
-            "-- Mob Number:  [@c{:d}@n]\r\n@g1@n) Sex: @y{:<7.7}@n\t         @g2@n) Alias: @y{}\r\n@g3@n) S-Desc: @y{}\r\n@g4@n) L-Desc:-\r\n@y{}@g5@n) D-Desc:-\r\n@y{}@g6@n) Level:       [@c{:>4d}@n],  @g7@n) Alignment:    [@c{:>5d}@n]\r\n@g8@n) Accuracy Mod:[@c{:>4d}@n],  @g9@n) Damage Mod:   [@c{:>5d}@n]\r\n@gA@n) NumDamDice:  [@c{:>4d}@n],  @gB@n) SizeDamDice:  [@c{:>5d}@n]\r\n@gC@n) Num HP Dice: [@c{:>4d}@n],  @gD@n) Size HP Dice: [@c{:>5d}@n],  @gE@n) HP Bonus: [@c{:>5d}@n]\r\n@gF@n) Armor Class: [@c{:>4d}@n],  @gG@n) Exp:      [@c{:d}@n],  @gH@n) Gold:  [@c{:>8d}@n]\r\n",
+        self.clear_screen()
+        self.send(
+            "-- Mob Number:  [@c{:d}@n]\r\n"
+            "@g1@n) Sex: @y{:<7.7}@n\t         @g2@n) Alias: @y{}\r\n"
+            "@g3@n) S-Desc: @y{}\r\n"
+            "@g4@n) L-Desc:-\r\n@y{}"
+            "@g5@n) D-Desc:-\r\n@y{}"
+            "@g6@n) Level:       [@c{:>4d}@n],  @g7@n) Alignment:    [@c{:>5d}@n]\r\n"
+            "@g8@n) Accuracy Mod:[@c{:>4d}@n],  @g9@n) Damage Mod:   [@c{:>5d}@n]\r\n"
+            "@gA@n) NumDamDice:  [@c{:>4d}@n],  @gB@n) SizeDamDice:  [@c{:>5d}@n]\r\n"
+            "@gC@n) Num HP Dice: [@c{:>4d}@n],  @gD@n) Size HP Dice: [@c{:>5d}@n],  @gE@n) HP Bonus: [@c{:>5d}@n]\r\n"
+            "@gF@n) Armor Class: [@c{:>4d}@n],  @gG@n) Exp:      [@c{:d}@n],  @gH@n) Gold:  [@c{:>8d}@n]\r\n",
             self.vnum, m.sex.label, m.name, m.short_descr, m.long_descr, m.description, m.race_level,
             m.alignment, m.accuracy_mod, 0, m.mob_specials.damnodice, m.mob_specials.damsizedice,
-            m.current_power_level(), m.current_ki(), m.current_stamina(), m.armor, m.exp, m.gold))  # fmt: skip
-        write_to_output(d, str_format(
-            "@gI@n) Position   : @y{:<10}@n,\t @gJ@n) Default   : @y{:<10}\r\n@gK@n) Personality: @Y{}@n\r\n@gL@n) NPC Flags  : @c{}\r\n@gM@n) AFF Flags  : @c{}\r\n@gN@n) Class      : @y{:<10}@n,\t @gO@n) Race      : @y{:<10}\r\n@gS@n) Script     : @c{}\r\n@gW@n) Copy mob              ,\t @gX@n) Delete mob\r\n@gY@n) Size       : @y{}\r\n@gZ@n) Wiznet     :\r\n@gQ@n) Quit\r\nEnter choice : ",
+            m.current_power_level(), m.current_ki(), m.current_stamina(), m.armor, m.exp, m.gold,
+        )  # fmt: skip
+        self.send(
+            "@gI@n) Position   : @y{:<10}@n,\t @gJ@n) Default   : @y{:<10}\r\n"
+            "@gK@n) Personality: @Y{}@n\r\n"
+            "@gL@n) NPC Flags  : @c{}\r\n"
+            "@gM@n) AFF Flags  : @c{}\r\n"
+            "@gN@n) Class      : @y{:<10}@n,\t @gO@n) Race      : @y{:<10}\r\n"
+            "@gS@n) Script     : @c{}\r\n"
+            "@gW@n) Copy mob              ,\t @gX@n) Delete mob\r\n"
+            "@gY@n) Size       : @y{}\r\n"
+            "@gZ@n) Wiznet     :\r\n@gQ@n) Quit\r\nEnter choice : ",
             m.position.label, m.mob_specials.default_pos.label, npc_personality[m.personality],
-            (m.mob_flags.label_list() or "None "), (m.affected_by.label_list() or "None "), m.sensei_name(), m.true_race_name(),
-            "Set." if self.script.triggers else "Not Set.", get_size(m).label))  # fmt: skip
-        self.asking = _MAIN_MENU
+            (m.mob_flags.label_list() or "None "), (m.affected_by.label_list() or "None "), m.sensei_name(),
+            m.true_race_name(), "Set." if self.script.triggers else "Not Set.", get_size(m).label,
+        )  # fmt: skip
+        self.ask(self.main_choice, help=ContextHelp.MEDIT_MAIN_MENU)
 
-    def takes_numbers(self) -> bool:
-        """What is asked for numbers only, its answer refused otherwise (quirk: the script editor and deleting too,
-        which want letters: the script editor can't be left, and nothing deleted)"""
-        return self.asking not in (_MAIN_MENU, _CONFIRM_SAVE, _TEXT, _DESCRIPTION, _NPC_FLAGS, _AFF_FLAGS)
+    def main_choice(self, line: str) -> None:
+        key = line[:1].lower()
+        t = next((t for t in _TEXTS if t.key == key), None)
+        if key and t is not None:
+            self.ask(lambda typed: self.set_text(t, typed), "\r\nEnter new text :\r\n] ", t.context)
+            return
+        f = next((f for f in _NUMBERS if f.key == key), None)
+        if key and f is not None:
+            self.ask_gated(lambda typed: self.set_number(f, typed), "\r\nEnter new value : ", f.context)
+            return
+        if key in _LISTS:
+            show, answer, help = _LISTS[key]
+            show(self)
+            self.ask_gated(getattr(self, answer), help=help)
+            return
+        match key:
+            case "q":
+                if self.changed:
+                    self.ask(
+                        self.save_answer, "Do you wish to save your changes? : ", ContextHelp.MEDIT_CONFIRM_SAVESTRING
+                    )
+                else:
+                    self.leave()
+            case "l":
+                _npc_flags_menu(self)
+                self.ask(self.toggle_npc_flag, help=ContextHelp.MEDIT_NPC_FLAGS)
+            case "m":
+                _aff_flags_menu(self)
+                self.ask(self.toggle_aff_flag, help=ContextHelp.MEDIT_AFF_FLAGS)
+            case "5":
+                send_editor_help(self.d)
+                self.send("Enter mob description:\r\n\r\n")
+                if self.mob.description:
+                    self.send(self.mob.description)
+                self.edit_text(TextSlot(self.mob, "description"), MAX_MOB_DESC, lambda _: self.menu(),
+                               ContextHelp.MEDIT_D_DESC)  # fmt: skip
+                self.changed = True
+            case "s":
+                self.in_script = True
+                self.script.open(then=self.script_left)
+            case "w":
+                self.ask_gated(self.copy_from, "Copy what mob? ")
+            case "x":
+                self.ask_gated(self.confirm_delete, "Are you sure you want to delete this mobile? ")
+            case "z":
+                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                CmdWiznet.run(self.ch, message)
+                self.done()  # quirk: as though something had changed
+            case _:
+                self.menu()
 
-    def parse(self, d: descriptor_data, line: str) -> None:
-        g = d.world
-        if self.takes_numbers():
-            if not line or not (line[0].isdigit() or (line[0] == "-" and len(line) > 1 and line[1].isdigit())):
-                write_to_output(d, "Field must be numerical, try again : ")
-                return
-        else:
-            line = smash_tilde(line)
-        n = parse_int(line)
-        m = self.mob
-        a = self.asking
-        if a == _CONFIRM_SAVE:
-            self.save_answer(d, line)
-        elif a == _MAIN_MENU:
-            self.main_menu_choice(d, line)
-        elif a == _SCRIPT:
-            if not self.script.parse(d, line):
-                self.done(d)
-        elif a == _TEXT:
-            nn(self.text).set(m, line)
-            self.done(d)
-        elif a == _DESCRIPTION:  # the text editor has the lines
-            self.done(d)
-        elif a == _NPC_FLAGS:
-            if n <= 0:
-                self.done(d)
-                return
-            flag = MobFlag.from_bit(n - 1)
-            if flag is not None:
-                toggle_flag(m, flag)
-            _npc_flags_menu(d, self)
-        elif a == _AFF_FLAGS:
-            if n <= 0:
-                self.done(d)
-                return
-            if n <= AffFlag.count():  # the menu's numbers are the flags' (quirk: so the last toggles bit 79, past them)
-                m.affected_by = m.affected_by.toggled_bit(n)
-            # Remove unwanted bits right away. quirk: clears aff_flag.tamed alone, meant aff_flag.charm, aff_flag.poison,
-            # aff_flag.group and aff_flag.sleep: their numbers or-ed as bits, 22 | 12 | 9 | 15 is 31
-            set_flag(m, AffFlag.TAMED, False)
-            _aff_flags_menu(d, self)
-        elif a == _PERSONALITY:
-            if n <= 0:
-                self.done(d)
-                return
-            if n <= MAX_PERSONALITIES:  # menu choice 1..N is npc_personality[0..N-1]
-                m.personality = n - 1
-            _personality_menu(d, self)
-        elif a == _NUMBER:
-            f = nn(self.number)
-            if f.set is not None:
-                f.set(m, n)
-            if f.unbalances and has_flag(m, MobFlag.AUTOBALANCE):
-                toggle_flag(m, MobFlag.AUTOBALANCE)
-            self.done(d)
-        elif a == _SEX:
-            m.sex = nn(Sex.by_id(_limit(n, 0, len(Sex) - 1)))
-            self.done(d)
-        elif a == _POSITION:
-            m.position = nn(Position.by_id(_limit(n, 0, len(Position) - 1)))
-            self.done(d)
-        elif a == _DEFAULT_POSITION:
-            m.mob_specials.default_pos = nn(Position.by_id(_limit(n, 0, len(Position) - 1)))
-            self.done(d)
-        elif a == _KLASS:  # quirk: the answer is ignored, and the class stays
-            if m.sensei is Sensei.ROSHI:  # (the C++'s "no class": number 0)
-                m.sensei = Sensei.COMMONER
-            self.done(d)
-        elif a == _RACE:
-            race = Race.by_id(n)
-            if race is None:
-                write_to_output(d, "That's not a race!")
-            else:
-                m.race = race
-                m.size = m.race.size  # Change racial size based on race choice.
-            self.done(d)
-        elif a == _SIZE:
-            m.size = Size.by_id(_limit(n, -1, len(Size) - 1))
-            self.done(d)
-        elif a == _COPY:
-            proto = g.mob_proto(mob_vnum(n))
-            if proto is not None:
-                self.edit_copy_of(g, proto)
-            else:
-                write_to_output(d, "That mob does not exist.\r\n")
-            self.done(d)
-        elif a == _CONFIRM_DELETE:
-            sure = yes_or_no(line)
-            if sure is True:
-                write_to_output(
-                    d,
-                    "Mobile deleted.\r\n" if delete_mobile(g, m.nr) is not None else "Couldn't delete the mobile!\r\n",
-                )
-                leave_olc(d)
-            elif sure is False:
-                self.menu(d)
-            else:
-                write_to_output(d, "Please answer 'Y' or 'N': ")
-                self.done(d)
+    def script_left(self) -> None:
+        self.in_script = False
+        self.done()
 
-    def save_answer(self, d: descriptor_data, line: str) -> None:
-        g = d.world
+    def save_answer(self, line: str) -> None:
+        g = self.world
         set_flag(self.mob, MobFlag.ISNPC, True)  # Ensure mob has mob_flag.isnpc set or things will go pear shaped.
         save = yes_or_no(line)
         if save is None:
-            write_to_output(d, "Invalid choice!\r\n")
-            write_to_output(d, "Do you wish to save the mobile? : ")
+            self.send("Invalid choice!\r\n")
+            self.send("Do you wish to save the mobile? : ")
             return
-        ch = nn(d.character)
+        ch = self.ch
         if save:
             if add_mobile(self.mob, self.vnum) == mob_vnum(-1):  # add_mobile gives back the vnum: only ever for -1
                 mud_log("medit_save_internally: add_mobile failed.")
@@ -408,93 +410,122 @@ class mob_editor(olc_session):
                         continue
                     live.scripts.extract()
                     live.scripts.assign_from_prototype(proto)
-            mudlog(
-                g,
-                LogLevel.COMPLETE,
-                max(AdminLevel.BUILDER, ch.invis_level),
-                True,
-                "OLC: {} edits mob {:d}",
-                ch.display_name(),
-                self.vnum,
-            )
+            mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits mob {:d}",
+                   ch.display_name(), self.vnum)  # fmt: skip
             if g.config_info.operation.auto_save_olc:
                 save_mobiles(g, g.zone(nn(g.zone_holding(self.vnum.value)).number))
-                write_to_output(d, "Mobile saved to disk.\r\n")
+                self.send("Mobile saved to disk.\r\n")
             else:
-                write_to_output(d, "Mobile saved to memory.\r\n")
-        leave_olc(d)
+                self.send("Mobile saved to memory.\r\n")
+        self.leave()
 
-    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
-        key = line[:1].lower()
-        t = next((t for t in _TEXTS if t.key == key), None)
-        if key and t is not None:
-            write_to_output(d, "\r\nEnter new text :\r\n] ")
-            self.text = t
-            self.asking = _TEXT
+    def set_text(self, t: _text_field, line: str) -> None:
+        t.set(self.mob, line)
+        self.done()
+
+    def set_number(self, f: _number_field, line: str) -> None:
+        m = self.mob
+        if f.set is not None:
+            f.set(m, parse_int(line))
+        if f.unbalances and has_flag(m, MobFlag.AUTOBALANCE):
+            toggle_flag(m, MobFlag.AUTOBALANCE)
+        self.done()
+
+    def toggle_npc_flag(self, line: str) -> None:
+        n = parse_int(line)
+        if n <= 0:
+            self.done()
             return
-        f = next((f for f in _NUMBERS if f.key == key), None)
-        if key and f is not None:
-            write_to_output(d, "\r\nEnter new value : ")
-            self.number = f
-            self.asking = _NUMBER
+        flag = MobFlag.from_bit(n - 1)
+        if flag is not None:
+            toggle_flag(self.mob, flag)
+        _npc_flags_menu(self)
+
+    def toggle_aff_flag(self, line: str) -> None:
+        m = self.mob
+        n = parse_int(line)
+        if n <= 0:
+            self.done()
             return
-        if key in _LISTS:
-            asks, show = _LISTS[key]
-            self.asking = asks
-            show(d, self)
+        if n <= AffFlag.count():  # the menu's numbers are the flags' (quirk: so the last toggles bit 79, past them)
+            m.affected_by = m.affected_by.toggled_bit(n)
+        # Remove unwanted bits right away. quirk: clears aff_flag.tamed alone, meant aff_flag.charm, aff_flag.poison,
+        # aff_flag.group and aff_flag.sleep: their numbers or-ed as bits, 22 | 12 | 9 | 15 is 31
+        set_flag(m, AffFlag.TAMED, False)
+        _aff_flags_menu(self)
+
+    def set_personality(self, line: str) -> None:
+        n = parse_int(line)
+        if n <= 0:
+            self.done()
             return
-        if key == "q":
-            if self.changed:
-                write_to_output(d, "Do you wish to save your changes? : ")
-                self.asking = _CONFIRM_SAVE
-            else:
-                leave_olc(d)
-        elif key == "5":
-            self.asking = _DESCRIPTION
-            send_editor_help(d)
-            write_to_output(d, "Enter mob description:\r\n\r\n")
-            if self.mob.description:
-                write_to_output(d, self.mob.description)
-            TextEditor.open(d, TextSlot(self.mob, "description"), MAX_MOB_DESC, restores=True)
-            self.changed = True
-        elif key == "s":
-            self.asking = _SCRIPT
-            self.script.menu(d)
-        elif key == "w":
-            write_to_output(d, "Copy what mob? ")
-            self.asking = _COPY
-        elif key == "x":
-            write_to_output(d, "Are you sure you want to delete this mobile? ")
-            self.asking = _CONFIRM_DELETE
-        elif key == "z":
-            message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            CmdWiznet.run(nn(d.character), message)
-            self.done(d)  # quirk: as though something had changed
+        if n <= MAX_PERSONALITIES:  # menu choice 1..N is npc_personality[0..N-1]
+            self.mob.personality = n - 1
+        _personality_menu(self)
+
+    def set_sex(self, line: str) -> None:
+        self.mob.sex = nn(Sex.by_id(_limit(parse_int(line), 0, len(Sex) - 1)))
+        self.done()
+
+    def set_position(self, line: str) -> None:
+        self.mob.position = nn(Position.by_id(_limit(parse_int(line), 0, len(Position) - 1)))
+        self.done()
+
+    def set_default_position(self, line: str) -> None:
+        self.mob.mob_specials.default_pos = nn(Position.by_id(_limit(parse_int(line), 0, len(Position) - 1)))
+        self.done()
+
+    def set_class(self, line: str) -> None:  # quirk: the answer is ignored, and the class stays
+        if self.mob.sensei is Sensei.ROSHI:  # (the C++'s "no class": number 0)
+            self.mob.sensei = Sensei.COMMONER
+        self.done()
+
+    def set_race(self, line: str) -> None:
+        m = self.mob
+        race = Race.by_id(parse_int(line))
+        if race is None:
+            self.send("That's not a race!")
         else:
-            self.menu(d)
+            m.race = race
+            m.size = m.race.size  # Change racial size based on race choice.
+        self.done()
 
-    def help_context(self, d: descriptor_data) -> ContextHelp | None:
-        a = self.asking
-        if a == _TEXT:
-            return nn(self.text).context
-        if a == _NUMBER:
-            return nn(self.number).context
-        if a == _SCRIPT:
-            return self.script.help_context()
-        return _CONTEXTS.get(a)
+    def set_size(self, line: str) -> None:
+        self.mob.size = Size.by_id(_limit(parse_int(line), -1, len(Size) - 1))
+        self.done()
+
+    def copy_from(self, line: str) -> None:
+        proto = self.world.mob_proto(mob_vnum(parse_int(line)))
+        if proto is not None:
+            self.edit_copy_of(proto)
+        else:
+            self.send("That mob does not exist.\r\n")
+        self.done()
+
+    def confirm_delete(self, line: str) -> None:
+        sure = yes_or_no(line)
+        if sure is True:
+            deleted = delete_mobile(self.world, self.mob.nr) is not None
+            self.send("Mobile deleted.\r\n" if deleted else "Couldn't delete the mobile!\r\n")
+            self.leave()
+        elif sure is False:
+            self.menu()
+        else:
+            self.send("Please answer 'Y' or 'N': ")
+            self.done()
 
 
-def start_mob_editor(d: descriptor_data, editor: mob_editor, number: int) -> None:
+def start_mob_editor(d: descriptor_data, editor: MobEditor, number: int) -> None:
     """The end of do_oasis_medit(): the prototype (or a new mobile) copied into the editor, and its menu."""
     g = d.world
-    ch = nn(d.character)
+    ch = editor.ch
     editor.vnum = mob_vnum(number)
     proto = g.mob_proto(editor.vnum)
     if proto is not None:
-        editor.edit_copy_of(g, proto)
+        editor.edit_copy_of(proto)
     else:
-        editor.edit_new(g)
-    editor.menu(d)
-    begin_editing(d, ConnectionState.MEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
-           raw_or_none(ch.olc_zone))  # fmt: skip
+        editor.edit_new()
+    editor.menu()
+    editor.open(ConnectionState.MEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
+           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
