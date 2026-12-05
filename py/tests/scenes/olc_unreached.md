@@ -1,0 +1,66 @@
+# OLC code no journey reaches, and why (PYTHON_PORT.md §8.16)
+
+Measured in O0 over the olc, commands, bot and login drivers and pytest, with the line numbers of that day. A stage
+that rewrites one of these either keeps it unreachable, removes it, or adds the journey that reaches it.
+
+## olc/hsedit.py
+- 61-65 `_list_guests`: a guest who isn't a player; only a hand-edited etc/hcontrol can hold one.
+- 84: `log_leaving` with no zone; the opener always sets one.
+- 93: an exit number past 11; the editor sets only -1 to 11.
+- 117-122, 415-416: the direction menu's own check of the house's room; the main menu checks it first (option 3).
+- 179-189: saving a new house when the list is full; the opener refuses a new house then.
+- 285: `parse_guests`' last return; every guest state returns before it.
+- 405-409 reached by "hsedit, an atrium direction that leads nowhere".
+
+## olc/oasis.py
+- 131-132: a zone number of -1; the C++ got it by wrapping 4294967295, and Python's numbers don't wrap.
+- 198, 206, 345, 351, 522, 530: the builder in no room; a player is always in one.
+- 480-481, 622-623, 696-697, 743-744: an NPC or a connectionless caller; the commands are for players at a connection.
+- 488-492: the help editor's ban on two named players (Tepsih, Rogoshen); no journey's builder has those names.
+- 501, 594: a help or socials save that fails; the files are always writable in the fixture.
+- 576-578: aedit by one below builder; the command itself needs builder.
+- 672-674: cedit by one below greater god; the command itself needs implementor.
+
+## olc/modify.py
+- 200: an abort from an editor whose text isn't restored; every editor that opens the text editor is in `_RESTORING`.
+- 245: aborting a board post whose message is gone; nothing removes it while it's being written.
+- 255: aborting the main menu's description (CON_EXDESC, the nanny), outside OLC; the login driver doesn't do it.
+
+## Not reached, by reason (the rest)
+
+**Behind a quirk** (to come up in O10's review):
+- `genmob.delete_mobile`, `_extract_mobile_all` (genmob 77-127), medit 307-313, 377-386: medit asks for numbers only,
+  so its script editor, description and delete answers never get there (the C++ plan's unfixed "numbers-only gate").
+
+**Failures the fixture can't produce** (a write that fails, a lookup the caller already made):
+- cedit 943-944, hedit 42-43, tedit 62-64 and 125-127, dg/olc 267-268: a file write failing.
+- genobj 88-89 and 103-104, genwld 88-89, genmob 141-146, medit 401-402, oedit 645-646, gengld 30-33, genshp 45-48,
+  genolc 165-167, zedit 442-444: an add, delete or save given something its caller has already checked.
+- genolc 149-158: saveall with help or socials unsaved (both are always saved to disk), or a save that fails.
+
+**Can't happen as the code stands:**
+- session 24/31/35, commands/olc 63: base-class methods every editor overrides.
+- commands/olc 53-59, net/chargen 1426-1433: an NPC, no connection, or a state not PLAYING (`stat_points.parse` is
+  never called: CON_QSTATS goes to `parse_stats` directly, and the login driver reaches that).
+- cedit 870-894: `config_load_option` for tags the fixture's etc/config lacks (port, float, message, string, text,
+  obsolete); the real-data reference loads them.
+- cedit 945-946, genolc 185: the config in the save list; cedit never adds it (it saves to disk, or only to memory).
+- cedit 967-968, 987-988, script_editor 29-30: leading spaces or a sign before a number; the connection takes leading
+  spaces off every line before an editor sees it.
+- context_help 36-37: a context help text starting with the find-help character; the driver writes its own texts.
+- hedit 174-177: an entry with no keywords or text; the help file can't hold one.
+- redit 261-262, oedit 553-554, tedit 96: a line typed while the text editor is open; the text editor takes it.
+- tedit 55-56, 70-71, 78-82, 151-155: an empty news save, a connection not playing, an unknown terminator.
+- zedit 190-191, 262, 271-272: a trigger type, command letter or door command the menus can't make.
+- oasis_list 169-170, 187-188: no mob or object prototypes at all; oasis_copy 43: a session method that does nothing.
+- obj_edit 185-188, 244-246, 318-319, 345-346: the restring shop's item vanishing, or menu steps it can't reach.
+- improved_edit 114-115, 392-393: formatting or listing an empty buffer, refused before.
+
+**Reachable, left for the stage that rewrites the code** (each stage adds a journey if it changes that code):
+- improved_edit 148-150, 177-178, 209-212, 228-229: `/f` over a range that ends mid-paragraph, and a word that
+  pushes a line past the page width.
+- zedit 609-610: a new command replacing an N.
+- genobj 114-126 (partly), 156-167, genwld 125-151, genzon 54-128 (partly): zone commands and exits pointing at
+  something deleted.
+- aedit 153-158, 196-197, 209-212; dg/olc 138-139, 295-296, 340-342; oedit 531-532, 920; sedit 172-175;
+  oasis_list 136-138, 155-158; oasis_copy 139-141; genolc 85-86.

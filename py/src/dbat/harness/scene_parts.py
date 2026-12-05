@@ -1176,5 +1176,33 @@ def with_droid(ch: Character) -> None:
     remodelable(ch)
 
 
-_PARTS["olc"] = {"droid_only": droid_only, "remodelable": remodelable, "rich": rich, "ten_players": ten_players,
-                 "with_droid": with_droid, "zone_3": zone_3, "zone_4": zone_4}  # fmt: skip
+def full_of_houses(ch: Character) -> None:
+    """The house list full (MAX_HOUSES of them), of houses in rooms that aren't there"""
+    g = ch.world
+    from dbat.consts import MAX_HOUSES
+    from dbat.structs import house_control_rec
+    from dbat.vnum import room_vnum
+
+    while len(g.houses) < MAX_HOUSES:
+        g.houses.append(house_control_rec(vnum=room_vnum(90000 + len(g.houses))))
+
+
+def no_autosave(ch: Character) -> None:
+    """OLC saves to memory only"""
+    ch.world.config_info.operation.auto_save_olc = False
+
+
+def board_by(ch: Character) -> None:
+    """A message board where the builder stands"""
+    from dbat.entities.relocate import obj_to_room
+
+    obj = _obj(ch.world, 70)
+    obj.name = "board"
+    obj.type_flag = ItemType.BOARD
+    obj_to_room(obj, ch.in_room)
+
+
+_PARTS["olc"] = {"board_by": board_by, "droid_only": droid_only, "full_of_houses": full_of_houses,
+                 "no_autosave": no_autosave,
+                 "remodelable": remodelable, "rich": rich, "ten_players": ten_players, "with_droid": with_droid,
+                 "zone_3": zone_3, "zone_4": zone_4}  # fmt: skip

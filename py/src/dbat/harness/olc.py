@@ -5,7 +5,8 @@
 
 The reference is py/tests/reference/olc: Python's own output, in the parts the C++ ran, each run here as the C++ ran it;
 --record writes it anew. DIR is a transcript to compare with instead, the C++'s old one say. A journey is a builder,
-made fresh in the fixture world, typing lines (tests/scenes/olc.grid): commands that open the editors, then what each
+made fresh in the fixture world, typing lines (tests/scenes/olc.grid, then the port's own in
+py/tests/scenes/olc_more.grid): commands that open the editors, then what each
 menu asks for. "@2 LINE" has the second builder (made on first use, an implementor) type LINE, and "@pulse N" runs N
 pulses. After every line the record has what the builder was sent and the state its connection is in, and what a watcher
 sees (an implementor standing by, who sees the game's log at its fullest); at the end, every file the journey changed,
@@ -37,6 +38,8 @@ __all__ = ["main", "run_shard"]
 TRANSCRIPT_TIME = 1700000000  # the clock, stopped
 SHOWN_IN_FULL = 65536  # longer changed files are shown by their hash
 GRID = Path(__file__).resolve().parents[4] / "libs/dbat/tests/scenes/olc.grid"
+# journeys the port added (PYTHON_PORT.md §8.16), after the C++'s, so that theirs keep their places in the shards
+MORE_GRID = Path(__file__).resolve().parents[3] / "tests/scenes/olc_more.grid"
 MADE_BY_LOGIN = ("plrfiles/", "intro/", "sense/", "user/", "test.log")
 
 
@@ -52,7 +55,7 @@ def load_grid() -> list[journey]:
     from dbat.harness.scenes import SceneError
 
     out: list[journey] = []
-    for e in load_entries(GRID):
+    for e in [e for grid in (GRID, MORE_GRID) for e in load_entries(grid)]:
         args, _ = entry_args(e)
         if e.kind == "journey":
             level = e.options.get("level")
@@ -65,7 +68,7 @@ def load_grid() -> list[journey]:
         elif e.kind == "line" and out:
             out[-1].lines.append(str(args[0]))
         else:
-            raise SceneError(f"{e.where}: olc.grid has no {e.kind} here")
+            raise SceneError(f"{e.where}: an OLC grid has no {e.kind} here")
     return out
 
 
