@@ -77,7 +77,6 @@ lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.dg import events
 lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.olc.context_help import context_help
-lazy from dbat.olc.obj_edit import pobj_edit_parse
 lazy from dbat.olc.session import olc_parse
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
@@ -1112,7 +1111,8 @@ def _olc_parse(d: descriptor_data, arg: str) -> None:
 
 
 def _pobj_parse(d: descriptor_data, arg: str) -> None:
-    pobj_edit_parse(d, arg)
+    if d.pobj is not None:
+        d.pobj.parse(arg)
 
 
 # The equipment order's menus: answered by context help first, as the editors' are

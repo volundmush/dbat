@@ -2,8 +2,6 @@
 world on saving, or (iedit) of one object in the game, put back into it on quitting. (Original author: Levork;
 Harvey Gilpin, George Greer.)"""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -35,7 +33,6 @@ from dbat.consts import (
     PlayerFlag,
     ScriptType,
     Size,
-    StringAdd,
     WeaponType,
     WearFlag,
     act_to,
@@ -48,7 +45,9 @@ from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.olc.extra_desc import extra_desc_editor, extra_desc_style
+from dbat.olc.editor import Editor
+from dbat.olc.extra_desc import ExtraDescs, extra_desc_style
+from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.genobj import add_object, copy_object, delete_object
 from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
@@ -62,13 +61,14 @@ from dbat.olc.limits import (
     MAX_WEAPON_SDICE,
 )
 from dbat.olc.oasis import clear_screen
-from dbat.olc.script_editor import script_editor
-from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session, yes_or_no
-from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
+from dbat.olc.script_editor import ScriptList
+from dbat.olc.session import log_stops_editing, open_session, yes_or_no
+from dbat.olc.text_editor import TextSlot, smash_tilde
+from dbat.olc.widgets import FlagMenu
 from dbat.skills import Skill, Spell, is_spell, label_of
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.world import save_objects
-from dbat.structs import GameWorld, descriptor_data, extra_descr_data, obj_vnum
+from dbat.structs import descriptor_data, extra_descr_data, obj_vnum
 from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -77,9 +77,10 @@ from dbat.util.stringutils import parse_int, search_replace
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
-__all__ = ["object_editor", "start_iedit", "start_object_editor"]
+__all__ = ["ObjectEditor", "start_iedit", "start_object_editor"]
 
 _INT_MIN, _INT_MAX = -(2**31), 2**31 - 1
+_SAVE_QUESTION = "Do you wish to save your changes? : "
 
 
 def _limit(n: int, lo: int, hi: int) -> int:
@@ -143,7 +144,8 @@ _TEXTS = (
 def _show_extra_desc(d: descriptor_data, desc: extra_descr_data, has_next: bool) -> None:
     clear_screen(d)
     write_to_output(d, str_format(
-        "Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n@g3@n) Goto next description: {}\r\n@g0@n) Quit\r\nEnter choice : ",
+        "Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n"
+        "@g3@n) Goto next description: {}\r\n@g0@n) Quit\r\nEnter choice : ",
         desc.keyword or "<NONE>", desc.description or "<NONE>", "Set." if has_next else "Not set."))  # fmt: skip
 
 
@@ -160,67 +162,37 @@ _EXTRA_DESCS = extra_desc_style(
     ),
 )
 
-# What the editor is asking
-(_MAIN_MENU, _CONFIRM_SAVE, _COPY, _CONFIRM_DELETE, _TEXT, _NUMBER, _ACTION_DESC, _TYPE, _EXTRAS, _WEAR, _MATERIAL, _PERM,
- _SIZE, _VALUE, _PROMPT_APPLY, _APPLY, _APPLY_MOD, _APPLY_SPEC, _PROMPT_SPELLBOOK, _SPELLBOOK, _EXTRA_DESCS_MODE,
- _SCRIPT) = range(22)  # fmt: skip
-
-type _list_menu = Callable[[descriptor_data, object_editor], None]
+type _list_menu = Callable[[ObjectEditor], None]
 
 
 # ---- the lists the menus choose from ----
 
 
-def _type_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, ItemType.labels(), len(ItemType), 0, " ", 3)
-    write_to_output(d, "\r\nEnter object type : ")
+def _type_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, ItemType.labels(), len(ItemType), 0, " ", 3)
+    e.send("\r\nEnter object type : ")
 
 
-def _extras_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, ExtraFlag.labels(), ExtraFlag.count(), 1, " ", 3)
-    write_to_output(
-        d,
-        str_format(
-            "\r\nObject flags: @c{}@n\r\nEnter object extra flag (0 to quit) : ",
-            (e.obj.extra_flags.label_list() or "None "),
-        ),
-    )
+def _material_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, Material.labels(), len(Material), 0, "", 3)
+    e.send("\r\n@nEnter material type : ")
 
 
-def _wear_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, WearFlag.labels(), WearFlag.count(), 1, " ", 3)
-    write_to_output(
-        d,
-        str_format(
-            "\r\nWear flags: @c{}@n\r\nEnter wear flag, 0 to quit : ", (e.obj.wear_flags.label_list() or "None ")
-        ),
-    )
-
-
-def _material_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, Material.labels(), len(Material), 0, "", 3)
-    write_to_output(d, "\r\n@nEnter material type : ")
-
-
-def _perm_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
+def _perm_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
     columns = 0
     for counter in range(1, AffFlag.count()):
         if counter == AffFlag.CHARM.bit:  # Setting aff_flag.charm on objects like this is dangerous.
             continue
         columns += 1
-        write_to_output(
-            d,
+        e.send(
             str_format(
                 "@g{:>2d}@n) {:<20.20}{}", counter, AffFlag.labels()[counter], "\r\n" if not columns % 3 else ""
             ),
         )
-    write_to_output(
-        d,
+    e.send(
         str_format(
             "\r\nObject permanent flags: @c{}@n\r\nEnter object perm flag (0 to quit) : ",
             (e.obj.bitvector.label_list() or "None "),
@@ -228,30 +200,22 @@ def _perm_menu(d: descriptor_data, e: object_editor) -> None:
     )
 
 
-def _size_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, Size.labels(), len(Size), 1, "", 3)
-    write_to_output(d, "\r\nEnter object size : ")
-
-
-# The lists the main menu shows for a key, and what is then asked
-_LISTS: dict[str, tuple[int, _list_menu]] = {
-    "5": (_TYPE, _type_menu), "6": (_EXTRAS, _extras_menu), "7": (_WEAR, _wear_menu), "n": (_MATERIAL, _material_menu),
-    "p": (_PERM, _perm_menu), "y": (_SIZE, _size_menu),
-}  # fmt: skip
+def _size_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, Size.labels(), len(Size), 1, "", 3)
+    e.send("\r\nEnter object size : ")
 
 
 # ---- the lists the values are chosen from ----
 
 
-def _spells_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
+def _spells_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
     columns = 0
     for counter in range(SKILL_TABLE_SIZE):
         if is_spell(counter):
             columns += 1
-            write_to_output(
-                d,
+            e.send(
                 str_format(
                     "@g{:>2d}@n) @y{:<20.20}@n{}",
                     counter,
@@ -259,26 +223,26 @@ def _spells_menu(d: descriptor_data, e: object_editor) -> None:
                     "\r\n" if not columns % 3 else "",
                 ),
             )
-    write_to_output(d, "\r\n@nEnter spell choice (-1 for none) : ")
+    e.send("\r\n@nEnter spell choice (-1 for none) : ")
 
 
-def _armor_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, armor_type, MAX_ARMOR_TYPES + 1, 0, " ", 3)
-    write_to_output(d, "\r\nEnter armor proficiency type : ")
+def _armor_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, armor_type, MAX_ARMOR_TYPES + 1, 0, " ", 3)
+    e.send("\r\nEnter armor proficiency type : ")
 
 
-def _container_flags_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    write_to_output(d, str_format("@g1@n) CLOSEABLE\r\n@g2@n) PICKPROOF\r\n@g3@n) CLOSED\r\n@g4@n) LOCKED\r\nContainer flags: @c{}@n\r\nEnter flag, 0 to quit : ",
-                                     (e.obj.container_flags().mask_label_list() or "None ")))  # fmt: skip
+def _container_flags_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
+    flags = e.obj.container_flags().mask_label_list() or "None "
+    e.send("@g1@n) CLOSEABLE\r\n@g2@n) PICKPROOF\r\n@g3@n) CLOSED\r\n@g4@n) LOCKED\r\n"
+           "Container flags: @c{}@n\r\nEnter flag, 0 to quit : ", flags)  # fmt: skip
 
 
-def _liquid_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
+def _liquid_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
     for counter in Liquid:
-        write_to_output(
-            d,
+        e.send(
             str_format(
                 " @g{:>2d}@n) @y{:<20.20}@n{}",
                 counter.id,
@@ -286,14 +250,13 @@ def _liquid_menu(d: descriptor_data, e: object_editor) -> None:
                 "\r\n" if not (counter.id + 1) % 3 else "",
             ),
         )
-    write_to_output(d, "\r\n@nEnter drink type : ")
+    e.send("\r\n@nEnter drink type : ")
 
 
-def _attack_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
+def _attack_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
     for a in AttackType.of_weapons():
-        write_to_output(
-            d,
+        e.send(
             str_format(
                 "@g{:>2d}@n) {:<20.20} {}",
                 a.number(),
@@ -301,26 +264,26 @@ def _attack_menu(d: descriptor_data, e: object_editor) -> None:
                 "\r\n" if not (a.number() + 1) % 3 else "",
             ),
         )
-    write_to_output(d, "\r\nEnter weapon type : ")
+    e.send("\r\nEnter weapon type : ")
 
 
-def _weapon_type_menu(d: descriptor_data, e: object_editor) -> None:
-    olc_list_columns(d, WeaponType.labels(), len(WeaponType), 0, " ", 3)
-    write_to_output(d, "\r\nEnter the weapon type for determining proficiencies: \r\n")
+def _weapon_type_menu(e: ObjectEditor) -> None:
+    olc_list_columns(e.d, WeaponType.labels(), len(WeaponType), 0, " ", 3)
+    e.send("\r\nEnter the weapon type for determining proficiencies: \r\n")
 
 
-def _crit_menu(d: descriptor_data, e: object_editor) -> None:
-    clear_screen(d)
-    olc_list_columns(d, crit_type, MAX_CRIT_TYPE + 1, 0, " ", 3)
-    write_to_output(d, "\r\nEnter critical type : ")
+def _crit_menu(e: ObjectEditor) -> None:
+    e.clear_screen()
+    olc_list_columns(e.d, crit_type, MAX_CRIT_TYPE + 1, 0, " ", 3)
+    e.send("\r\nEnter critical type : ")
 
 
-def _window_viewport(d: descriptor_data, e: object_editor) -> None:
+def _window_viewport(e: ObjectEditor) -> None:
     """A window's viewport room is asked for only when it has no vehicle; otherwise the values are done"""
     if e.obj.value[0] < 0:
-        write_to_output(d, "What is the viewport room vnum (-1 for default location) : ")
+        e.send("What is the viewport room vnum (-1 for default location) : ")
     else:
-        e.menu(d)
+        e.menu()
 
 
 # ---- the values, as each item type has them ----
@@ -350,11 +313,18 @@ class _value_step:
 
 _Q = _value_question
 _VALUE_1 = (
-    _Q(ItemType.LIGHT, instead=3), _Q(ItemType.SCROLL, "Spell level : "), _Q(ItemType.WAND, "Spell level : "),
-    _Q(ItemType.STAFF, "Spell level : "), _Q(ItemType.SENSU, "Spell level : "), _Q(ItemType.WEAPON, show=_weapon_type_menu),
-    _Q(ItemType.ARMOR, "Apply to AC : "), _Q(ItemType.CONTAINER, "Max weight to contain (-1 for unlimited) : "),
-    _Q(ItemType.DRINK_CONTAINER, "Max drink units (-1 for unlimited) : "), _Q(ItemType.FOUNTAIN, "Max drink units (-1 for unlimited) : "),
-    _Q(ItemType.FOOD, "Hours to fill stomach : "), _Q(ItemType.MONEY, "Number of zenni : "),
+    _Q(ItemType.LIGHT, instead=3),
+    _Q(ItemType.SCROLL, "Spell level : "),
+    _Q(ItemType.WAND, "Spell level : "),
+    _Q(ItemType.STAFF, "Spell level : "),
+    _Q(ItemType.SENSU, "Spell level : "),
+    _Q(ItemType.WEAPON, show=_weapon_type_menu),
+    _Q(ItemType.ARMOR, "Apply to AC : "),
+    _Q(ItemType.CONTAINER, "Max weight to contain (-1 for unlimited) : "),
+    _Q(ItemType.DRINK_CONTAINER, "Max drink units (-1 for unlimited) : "),
+    _Q(ItemType.FOUNTAIN, "Max drink units (-1 for unlimited) : "),
+    _Q(ItemType.FOOD, "Hours to fill stomach : "),
+    _Q(ItemType.MONEY, "Number of zenni : "),
     _Q(ItemType.NOTE),  # quirk: meant for a language, it asks nothing, and waits for the value all the same
     _Q(ItemType.VEHICLE, "Enter room vnum of vehicle interior : "),
     _Q(ItemType.HATCH, "Enter vnum of the vehicle this hatch belongs to : "),
@@ -362,46 +332,76 @@ _VALUE_1 = (
     _Q(ItemType.CONTROL, "Enter vnum of the vehicle these controls belong to : "),
     _Q(ItemType.PORTAL, "Which room number is the destination? : "),
     _Q(ItemType.BOARD, "Enter the minimum admin level to read this board (0 for mortals) : "),
-)  # fmt: skip
+)
 _RANGES_1 = (
     (ItemType.WEAPON, WeaponType.UNARMED.id, len(WeaponType) - 1),
     (ItemType.CONTAINER, -1, MAX_CONTAINER_SIZE),
 )
 
 _VALUE_2 = (
-    _Q(ItemType.SCROLL, show=_spells_menu), _Q(ItemType.SENSU, show=_spells_menu), _Q(ItemType.WAND, "Max number of charges : "),
-    _Q(ItemType.STAFF, "Max number of charges : "), _Q(ItemType.WEAPON, "Number of damage dice : "), _Q(ItemType.ARMOR, show=_armor_menu),
-    _Q(ItemType.FOOD, instead=4), _Q(ItemType.CONTROL, "Enter Engine Type ( 1, 2, 3) : "),
-    _Q(ItemType.CONTAINER, show=_container_flags_menu), _Q(ItemType.VEHICLE, show=_container_flags_menu),
-    _Q(ItemType.HATCH, show=_container_flags_menu), _Q(ItemType.WINDOW, show=_container_flags_menu),
-    _Q(ItemType.PORTAL, show=_container_flags_menu), _Q(ItemType.DRINK_CONTAINER, "Initial drink units : "),
-    _Q(ItemType.FOUNTAIN, "Initial drink units : "), _Q(ItemType.BOARD, "Minimum admin level to write (0 for mortals) : "),
-)  # fmt: skip
+    _Q(ItemType.SCROLL, show=_spells_menu),
+    _Q(ItemType.SENSU, show=_spells_menu),
+    _Q(ItemType.WAND, "Max number of charges : "),
+    _Q(ItemType.STAFF, "Max number of charges : "),
+    _Q(ItemType.WEAPON, "Number of damage dice : "),
+    _Q(ItemType.ARMOR, show=_armor_menu),
+    _Q(ItemType.FOOD, instead=4),
+    _Q(ItemType.CONTROL, "Enter Engine Type ( 1, 2, 3) : "),
+    _Q(ItemType.CONTAINER, show=_container_flags_menu),
+    _Q(ItemType.VEHICLE, show=_container_flags_menu),
+    _Q(ItemType.HATCH, show=_container_flags_menu),
+    _Q(ItemType.WINDOW, show=_container_flags_menu),
+    _Q(ItemType.PORTAL, show=_container_flags_menu),
+    _Q(ItemType.DRINK_CONTAINER, "Initial drink units : "),
+    _Q(ItemType.FOUNTAIN, "Initial drink units : "),
+    _Q(ItemType.BOARD, "Minimum admin level to write (0 for mortals) : "),
+)
 
 _VALUE_3 = (
-    _Q(ItemType.LIGHT, "Number of hours (0 = burnt, -1 is infinite) : "), _Q(ItemType.WAND, "Number of charges remaining : "),
-    _Q(ItemType.STAFF, "Number of charges remaining : "), _Q(ItemType.WEAPON, "Size of damage dice : "),
-    _Q(ItemType.ARMOR, "Max dex bonus : "), _Q(ItemType.CONTAINER, "Vnum of key to open container (-1 for no key) : "),
-    _Q(ItemType.DRINK_CONTAINER, show=_liquid_menu), _Q(ItemType.FOUNTAIN, show=_liquid_menu),
+    _Q(ItemType.LIGHT, "Number of hours (0 = burnt, -1 is infinite) : "),
+    _Q(ItemType.WAND, "Number of charges remaining : "),
+    _Q(ItemType.STAFF, "Number of charges remaining : "),
+    _Q(ItemType.WEAPON, "Size of damage dice : "),
+    _Q(ItemType.ARMOR, "Max dex bonus : "),
+    _Q(ItemType.CONTAINER, "Vnum of key to open container (-1 for no key) : "),
+    _Q(ItemType.DRINK_CONTAINER, show=_liquid_menu),
+    _Q(ItemType.FOUNTAIN, show=_liquid_menu),
     _Q(ItemType.VEHICLE, "Vnum of key to unlock vehicle (-1 for no key) : "),
     _Q(ItemType.HATCH, "Vnum of key to unlock hatch (-1 for no key) : "),
     _Q(ItemType.WINDOW, "Vnum of key to unlock window (-1 for no key) : "),
     _Q(ItemType.PORTAL, "Vnum of the key to unlock portal (-1 for no key) : "),
     _Q(ItemType.BOARD, "Minimum admin level to remove messages (0 for mortals) : "),
-)  # fmt: skip
-_RANGES_3 = ((ItemType.WEAPON, 1, MAX_WEAPON_SDICE), (ItemType.ARMOR, 0, 100), (ItemType.WAND, 0, 20), (ItemType.STAFF, 0, 20),
-             (ItemType.DRINK_CONTAINER, 0, len(Liquid) - 1), (ItemType.FOUNTAIN, 0, len(Liquid) - 1), (ItemType.KEY, 0, 60000))  # fmt: skip
+)
+_RANGES_3 = (
+    (ItemType.WEAPON, 1, MAX_WEAPON_SDICE),
+    (ItemType.ARMOR, 0, 100),
+    (ItemType.WAND, 0, 20),
+    (ItemType.STAFF, 0, 20),
+    (ItemType.DRINK_CONTAINER, 0, len(Liquid) - 1),
+    (ItemType.FOUNTAIN, 0, len(Liquid) - 1),
+    (ItemType.KEY, 0, 60000),
+)
 
 _VALUE_4 = (
-    _Q(ItemType.WAND, show=_spells_menu), _Q(ItemType.STAFF, show=_spells_menu), _Q(ItemType.WEAPON, show=_attack_menu),
-    _Q(ItemType.ARMOR, "Armor check penalty : "), _Q(ItemType.DRINK_CONTAINER, "Poisoned (0 = not poison) : "),
-    _Q(ItemType.FOUNTAIN, "Poisoned (0 = not poison) : "), _Q(ItemType.FOOD, "Poisoned (0 = not poison) : "),
+    _Q(ItemType.WAND, show=_spells_menu),
+    _Q(ItemType.STAFF, show=_spells_menu),
+    _Q(ItemType.WEAPON, show=_attack_menu),
+    _Q(ItemType.ARMOR, "Armor check penalty : "),
+    _Q(ItemType.DRINK_CONTAINER, "Poisoned (0 = not poison) : "),
+    _Q(ItemType.FOUNTAIN, "Poisoned (0 = not poison) : "),
+    _Q(ItemType.FOOD, "Poisoned (0 = not poison) : "),
     _Q(ItemType.VEHICLE, "What is the vehicle's appearance? (-1 for transparent) : "),
     _Q(ItemType.HATCH, "Enter default vehicle load room : "),
-    _Q(ItemType.PORTAL, "What is the portal's appearance? (-1 for transparent) : "), _Q(ItemType.WINDOW, show=_window_viewport),
-)  # fmt: skip
-_RANGES_4 = ((ItemType.HATCH, 1, 60000), (ItemType.WAND, 1, SKILL_TABLE_SIZE - 1), (ItemType.STAFF, 1, SKILL_TABLE_SIZE - 1),
-             (ItemType.WEAPON, 0, len(AttackType.of_weapons()) - 1), (ItemType.ARMOR, 0, 20))  # fmt: skip  # a penalty, kept positive
+    _Q(ItemType.PORTAL, "What is the portal's appearance? (-1 for transparent) : "),
+    _Q(ItemType.WINDOW, show=_window_viewport),
+)
+_RANGES_4 = (
+    (ItemType.HATCH, 1, 60000),
+    (ItemType.WAND, 1, SKILL_TABLE_SIZE - 1),
+    (ItemType.STAFF, 1, SKILL_TABLE_SIZE - 1),
+    (ItemType.WEAPON, 0, len(AttackType.of_weapons()) - 1),
+    (ItemType.ARMOR, 0, 20),
+)  # a penalty, kept positive
 
 _VALUE_7 = (_Q(ItemType.WEAPON, show=_crit_menu), _Q(ItemType.ARMOR, "Arcane spell failure % : "))
 _RANGES_7 = (
@@ -426,37 +426,62 @@ _STEPS = (
     _value_step(_VALUE_9, _RANGES_9, (-32000, 32000), 0, 0, None),
 )
 
-_CONTEXTS = {
-    _MAIN_MENU: ContextHelp.OEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.OEDIT_CONFIRM_SAVESTRING, _ACTION_DESC: ContextHelp.OEDIT_ACTDESC,
-    _TYPE: ContextHelp.OEDIT_TYPE, _EXTRAS: ContextHelp.OEDIT_EXTRAS, _WEAR: ContextHelp.OEDIT_WEAR, _PERM: ContextHelp.OEDIT_PERM,
-    _PROMPT_APPLY: ContextHelp.OEDIT_PROMPT_APPLY, _APPLY: ContextHelp.OEDIT_APPLY, _APPLY_MOD: ContextHelp.OEDIT_APPLYMOD,
-}  # fmt: skip
+fields(
+    Object,
+    Field("name", FieldKind.TEXT, "Namelist", ContextHelp.OEDIT_EDIT_NAMELIST),
+    Field("short_description", FieldKind.TEXT, "S-Desc", ContextHelp.OEDIT_SHORTDESC),
+    Field("description", FieldKind.TEXT, "L-Desc", ContextHelp.OEDIT_LONGDESC),
+    Field("action_description", FieldKind.TEXT_BLOCK, "A-Desc", ContextHelp.OEDIT_ACTDESC, limit=MAX_MESSAGE_LENGTH),
+    Field("type_flag", FieldKind.CHOICE, "Type", ContextHelp.OEDIT_TYPE, choices=ItemType),
+    Field("extra_flags", FieldKind.FLAGS, "Extra flags", ContextHelp.OEDIT_EXTRAS, choices=ExtraFlag),
+    Field("wear_flags", FieldKind.FLAGS, "Wear flags", ContextHelp.OEDIT_WEAR, choices=WearFlag),
+    Field("weight", FieldKind.NUMBER, "Weight", ContextHelp.OEDIT_WEIGHT, low=0, high=MAX_OBJ_WEIGHT),
+    Field("cost", FieldKind.NUMBER, "Cost", ContextHelp.OEDIT_COST, low=0, high=MAX_OBJ_COST),
+    Field("cost_per_day", FieldKind.NUMBER, "Cost/Day", ContextHelp.OEDIT_COSTPERDAY, low=0, high=MAX_OBJ_RENT),
+    Field("timer", FieldKind.NUMBER, "Timer", ContextHelp.OEDIT_TIMER, low=-1, high=MAX_OBJ_TIMER),
+    Field("value", FieldKind.LIST, "Values", ContextHelp.OEDIT_VALUE_1),
+    Field("affected", FieldKind.LIST, "Applies menu", ContextHelp.OEDIT_PROMPT_APPLY),
+    Field("ex_description", FieldKind.LIST, "Extra descriptions menu", ContextHelp.OEDIT_EXTRADESC_MENU),
+    Field("level", FieldKind.NUMBER, "Min Level", ContextHelp.OEDIT_LEVEL, low=0),
+    Field("bitvector", FieldKind.FLAGS, "Perm Affects", ContextHelp.OEDIT_PERM, choices=AffFlag),
+    Field("proto_script", FieldKind.LIST, "Script", ContextHelp.SCRIPT_MAIN_MENU),
+    Field("spellbook", FieldKind.LIST, "Spellbook menu"),
+    Field("size", FieldKind.CHOICE, "Size", choices=Size),
+)
 
 
-class object_editor(olc_session):
-    def __init__(self, g: GameWorld) -> None:
-        self.asking = _MAIN_MENU
+class ObjectEditor(Editor):
+    """The object editor: a copy of a prototype, put into the world on saving; or (iedit) of one object in the game,
+    put back into it on quitting"""
+
+    def __init__(self, d: descriptor_data) -> None:
+        super().__init__(d)
         self.vnum = obj_vnum(0)
         self.zone: Zone | None = None
-        self.obj = Object(g)
+        self.obj = Object(d.world)
         self.changed = False
         self.individual = False  # iedit: the object is one in the game
         self.individual_id = 0  # which, by id
         self.slot = 0  # the apply or spellbook entry being edited
         self.value_number = 0  # the value being asked for, from 1
-        self.text: _text_field | None = None
-        self.number: _number_field | None = None
-        self.extra_descs = extra_desc_editor(_EXTRA_DESCS)
-        self.script = script_editor(ScriptType.OBJECT)
+        self.extra_descs = ExtraDescs(self, _EXTRA_DESCS)
+        self.script = ScriptList(self, ScriptType.OBJECT)
+        self.extras = FlagMenu(
+            self, ExtraFlag.labels(), ExtraFlag.count(), 3, gap=" ",
+            footer=lambda: str_format("\r\nObject flags: @c{}@n\r\nEnter object extra flag (0 to quit) : ",
+                                      (self.obj.extra_flags.label_list() or "None ")),
+            toggle=self.toggle_extra, then=self.done, invalid=None, help=ContextHelp.OEDIT_EXTRAS,
+        )  # fmt: skip
+        self.wear = FlagMenu(
+            self, WearFlag.labels(), WearFlag.count(), 3, gap=" ",
+            footer=lambda: str_format("\r\nWear flags: @c{}@n\r\nEnter wear flag, 0 to quit : ",
+                                      (self.obj.wear_flags.label_list() or "None ")),
+            toggle=self.toggle_wear, then=self.done, invalid="That's not a valid choice!\r\n",
+            help=ContextHelp.OEDIT_WEAR,
+        )  # fmt: skip
 
-    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
-        if self.asking == _ACTION_DESC:
-            self.menu(d)
-        elif self.asking == _EXTRA_DESCS_MODE:
-            self.extra_descs.text_done(d)
-
-    def log_leaving(self, d: descriptor_data) -> None:
-        log_stops_editing(d, self.zone.number if self.zone is not None else None)
+    def log_leave(self) -> None:
+        log_stops_editing(self.d, self.zone.number if self.zone is not None else None)
 
     def edit_new(self) -> None:
         obj = self.obj
@@ -473,7 +498,7 @@ class object_editor(olc_session):
         self.script.triggers.clear()
         self.changed = False
 
-    def edit_copy_of(self, g: GameWorld, proto: ObjectPrototype) -> None:
+    def edit_copy_of(self, proto: ObjectPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
         copy_object(self.obj, proto)
         self.script.triggers = list(self.obj.proto_script)
@@ -481,214 +506,235 @@ class object_editor(olc_session):
         self.obj.proto_script = []
         self.changed = False
 
-    def done(self, d: descriptor_data) -> None:
-        """something was changed: back to the main menu"""
+    def done(self) -> None:
+        """Something was changed: back to the main menu"""
         self.changed = True
-        self.menu(d)
+        self.menu()
 
-    def menu(self, d: descriptor_data) -> None:
+    def menu(self) -> None:
         obj = self.obj
-        clear_screen(d)
-        write_to_output(d, str_format(
-            "-- Item number : [@c{:d}@n]\r\n@g1@n) Namelist : @y{}@n\r\n@g2@n) S-Desc   : @y{}@n\r\n@g3@n) L-Desc   :-\r\n@y{}@n\r\n@g4@n) A-Desc   :-\r\n@y{}@n@g5@n) Type        : @c{}@n\r\n@g6@n) Extra flags : @c{}@n\r\n",
+        self.clear_screen()
+        self.send(
+            "-- Item number : [@c{:d}@n]\r\n"
+            "@g1@n) Namelist : @y{}@n\r\n"
+            "@g2@n) S-Desc   : @y{}@n\r\n"
+            "@g3@n) L-Desc   :-\r\n@y{}@n\r\n"
+            "@g4@n) A-Desc   :-\r\n@y{}@n"
+            "@g5@n) Type        : @c{}@n\r\n"
+            "@g6@n) Extra flags : @c{}@n\r\n",
             self.vnum, obj.name or "undefined", obj.short_description or "undefined", obj.description or "undefined",
-            obj.action_description or "Not Set.\r\n", obj.type_flag.label, (obj.extra_flags.label_list() or "None ")))  # fmt: skip
+            obj.action_description or "Not Set.\r\n", obj.type_flag.label, (obj.extra_flags.label_list() or "None "),
+        )  # fmt: skip
         values = " ".join(str_format("{:d}", obj.value[i]) for i in range(NUM_OBJ_VAL_POSITIONS))
-        write_to_output(d, str_format(
-            "@g7@n) Wear flags  : @c{}@n\r\n@g8@n) Weight      : @c{:<4d}@n, \t@g9@n) Cost        : @c{:<4d}@n\r\n@gA@n) Cost/Day    : @c{:<4d}@n, \t@gB@n) Timer       : @c{:<4d}@n\r\n@gC@n) Values      : @c{}@n\r\n@gD@n) Applies menu@n\r\n@gE@n) Extra descriptions menu {}\r\n@gM@n) Min Level   : @c{:d}@n\r\n@gN@n) Material    : @c{}@n\r\n@gP@n) Perm Affects: @c{}@n\r\n@gS@n) Script      : @c{}@n\r\n@gT@n) Spellbook menu\r\n@gW@n) Copy object        ,\t@gX@n) Delete object\r\n@gY@n) Size        : @c{}@n\r\n@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
+        self.send(
+            "@g7@n) Wear flags  : @c{}@n\r\n"
+            "@g8@n) Weight      : @c{:<4d}@n, \t@g9@n) Cost        : @c{:<4d}@n\r\n"
+            "@gA@n) Cost/Day    : @c{:<4d}@n, \t@gB@n) Timer       : @c{:<4d}@n\r\n"
+            "@gC@n) Values      : @c{}@n\r\n"
+            "@gD@n) Applies menu@n\r\n"
+            "@gE@n) Extra descriptions menu {}\r\n"
+            "@gM@n) Min Level   : @c{:d}@n\r\n"
+            "@gN@n) Material    : @c{}@n\r\n"
+            "@gP@n) Perm Affects: @c{}@n\r\n"
+            "@gS@n) Script      : @c{}@n\r\n"
+            "@gT@n) Spellbook menu\r\n"
+            "@gW@n) Copy object        ,\t@gX@n) Delete object\r\n"
+            "@gY@n) Size        : @c{}@n\r\n"
+            "@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
             (obj.wear_flags.label_list() or "None "), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
             "Set.",  # quirk: always; it once asked whether the extra flags (an array) were there
-            obj.level, Material.label_of(obj.value[7]), (obj.bitvector.label_list() or "None "), "Set." if self.script.triggers else "Not Set.",
-            obj.size.label))  # fmt: skip
-        self.asking = _MAIN_MENU
+            obj.level, Material.label_of(obj.value[7]), (obj.bitvector.label_list() or "None "),
+            "Set." if self.script.triggers else "Not Set.", obj.size.label,
+        )  # fmt: skip
+        self.ask(self.main_choice, help=ContextHelp.OEDIT_MAIN_MENU)
 
-    def list(self, d: descriptor_data, shown: int, show: _list_menu) -> None:
-        show(d, self)
-        self.asking = shown
-
-    def parse(self, d: descriptor_data, line: str) -> None:
-        g = d.world
-        n = parse_int(line)
-        a = self.asking
+    def main_choice(self, line: str) -> None:
+        key = line[:1].lower()
         obj = self.obj
-        if a == _CONFIRM_SAVE:
-            self.save_answer(d, line)
-        elif a == _MAIN_MENU:
-            self.main_menu_choice(d, line)
-        elif a == _COPY:
-            proto = g.obj_proto(obj_vnum(n))
-            if proto is not None:
-                self.edit_copy_of(g, proto)  # quirk: which counts as a change
-            else:
-                write_to_output(d, "That object does not exist.\r\n")
-            self.done(d)
-        elif a == _CONFIRM_DELETE:
-            sure = yes_or_no(line)
-            if sure is True:
-                write_to_output(
-                    d,
-                    "Object deleted.\r\n"
-                    if delete_object(g, obj.item_number) is not None
-                    else "Couldn't delete the object!\r\n",
-                )
-                leave_olc(d)
-            elif sure is False:
-                self.menu(d)
-            else:
-                write_to_output(d, "Please answer 'Y' or 'N': ")
-        elif a == _SCRIPT:
-            if not self.script.parse(d, line):
-                self.done(d)
-        elif a == _EXTRA_DESCS_MODE:
-            if not self.extra_descs.parse(d, line):
-                self.done(d)
-        elif a == _TEXT:
-            field = nn(self.text).field
-            if getattr(obj, field):  # quirk: a text left empty can't be given one
-                setattr(obj, field, text_or_undefined(smash_tilde(line)))
-            self.done(d)
-        elif a == _NUMBER:
-            nn(self.number).set(obj, n)
-            self.done(d)
-        elif a == _ACTION_DESC:  # the text editor has the lines
-            self.done(d)
-        elif a == _TYPE:
-            kind = ItemType.by_id(n)
-            if kind is None or kind is ItemType.UNDEFINED:
-                write_to_output(d, "Invalid choice, try again : ")
-                return
-            obj.type_flag = kind
-            for i in range(3, -1, -1):  # what's the boundschecking worth if we don't do this ? -- Welcor
-                obj.value[i] = 0
-            self.done(d)
-        elif a == _EXTRAS:
-            if n == 0:
-                self.done(d)
-            else:
-                flag = ExtraFlag.from_bit(n - 1)
-                if flag is not None:
-                    toggle_flag(obj, flag)
-                _extras_menu(d, self)
-        elif a == _WEAR:
-            if n == 0:
-                self.done(d)
-            else:
-                if n < 0 or n > WearFlag.count():
-                    write_to_output(d, "That's not a valid choice!\r\n")
-                elif (wflag := WearFlag.from_bit(n - 1)) is not None:
-                    toggle_flag(obj, wflag)
-                _wear_menu(d, self)
-        elif a == _MATERIAL:
-            obj.value[7] = _limit(n, 0, len(Material))  # quirk: one past the last
-            self.done(d)
-        elif a == _PERM:
-            if n == 0:
-                self.done(d)
-                return
-            # Setting aff_flag.charm on objects like this is dangerous. The menu's numbers are the flags' (quirk: so the
-            # last toggles bit 79, past them)
-            if 0 < n <= AffFlag.count() and n != AffFlag.CHARM.bit:
-                obj.bitvector = obj.bitvector.toggled_bit(n)
-            _perm_menu(d, self)
-        elif a == _SIZE:
-            obj.size = nn(Size.by_id(_limit(n - 1, 0, len(Size) - 1)))
-            self.done(d)
-        elif a == _VALUE:
-            if self.value_number == 2:
-                self.second_value_answer(d, n)
-            else:
-                self.value_answer(d, n)
-        elif a == _PROMPT_APPLY:
-            if n == 0:
-                self.done(d)
-            elif n < 0 or n > MAX_OBJ_AFFECT:
-                self.prompt_apply_menu(d)
-            else:
-                self.slot = n - 1
-                self.apply_list(d)
-        elif a == _APPLY:
-            self.apply_answer(d, n)
-        elif a == _APPLY_MOD:
-            obj.set_affect(self.slot, obj.affect_at(self.slot).location, n)
-            apply = obj.affect_at(self.slot)
-            if apply.location in (Apply.FEAT, Apply.SKILL):
-                write_to_output(
-                    d,
-                    str_format(
-                        "\r\n{}",
-                        "What feat should be modified : "
-                        if apply.location == Apply.FEAT
-                        else "What skill should be modified : ",
-                    ),
-                )
-                self.asking = _APPLY_SPEC
-            else:
-                self.prompt_apply_menu(d)
-        elif a == _APPLY_SPEC:
-            self.apply_spec_answer(d, line)
-        elif a == _PROMPT_SPELLBOOK:
-            if n == 0:
-                self.done(d)
-            elif n < 0 or n > SPELLBOOK_SIZE:  # a place in the spellbook
-                self.prompt_spellbook_menu(d)
-            else:
-                self.slot = n - 1
-                self.spell_list(d)
-        elif a == _SPELLBOOK:
-            self.spellbook_answer(d, n)
-
-    def save_answer(self, d: descriptor_data, line: str) -> None:
-        g = d.world
-        c = line[:1]
-        ch = nn(d.character)
-        if c in ("y", "Y"):
-            if add_object(self.obj, self.vnum) is None:
-                mud_log("oedit_save_internally: add_object failed.")
-            else:
-                proto = nn(g.obj_proto(self.vnum))
-                proto.proto_script = list(self.script.triggers)  # for new copies
-                for live in list(g.each_object()):  # and those in the game
-                    if live.item_number != self.vnum:
-                        continue
-                    live.scripts.extract()
-                    live.scripts.assign_from_prototype(proto)
-            mudlog(
-                g,
-                LogLevel.COMPLETE,
-                max(AdminLevel.BUILDER, ch.invis_level),
-                True,
-                "OLC: {} edits obj {:d}",
-                ch.display_name(),
-                self.vnum,
-            )
-            if g.config_info.operation.auto_save_olc:
-                save_objects(g, g.zone_holding(self.vnum.value))
-                write_to_output(d, "Object saved to disk.\r\n")
-            else:
-                write_to_output(d, "Object saved to memory.\r\n")
-            if self.obj.type_flag == ItemType.BOARD:
-                board = g.board(self.vnum)  # add_object gave the object this vnum
-                if board is not None:
-                    save_board(g, board)
+        t = next((t for t in _TEXTS if t.key == key), None)
+        if key and t is not None:
+            self.ask(lambda typed: self.set_text(t, typed), t.prompt, t.context)
+            return
+        f = next((f for f in _NUMBERS if f.key == key), None)
+        if key and f is not None:
+            self.ask(lambda typed: self.set_number(f, typed), f.prompt, f.context)
+            return
+        match key:
+            case "5":
+                _type_menu(self)
+                self.ask(self.set_type, help=ContextHelp.OEDIT_TYPE)
+            case "6":
+                self.extras.show()
+            case "7":
+                self.wear.show()
+            case "n":
+                _material_menu(self)
+                self.ask(self.set_material)
+            case "p":
+                _perm_menu(self)
+                self.ask(self.toggle_perm, help=ContextHelp.OEDIT_PERM)
+            case "y":
+                _size_menu(self)
+                self.ask(self.set_size)
+            case "q":
+                if self.individual:
+                    self.commit()
+                elif self.changed:
+                    self.ask(
+                        self.save_answer, "Do you wish to save your changes? : ", ContextHelp.OEDIT_CONFIRM_SAVESTRING
+                    )
                 else:
-                    create_board(g, self.vnum)
-            leave_olc(d)
-        elif c in ("n", "N"):
-            leave_olc(d)
-        elif c in ("a", "A"):  # abort quit
-            self.menu(d)
-        else:
-            write_to_output(d, "Invalid choice!\r\n")
-            write_to_output(d, "Do you wish to save your changes? : \r\n")
+                    self.leave()
+            case "4":
+                send_editor_help(self.d)
+                self.send("Enter action description:\r\n\r\n")
+                if obj.action_description:
+                    self.send(obj.action_description)
+                self.edit_text(TextSlot(obj, "action_description"), MAX_MESSAGE_LENGTH, lambda _: self.menu(),
+                               ContextHelp.OEDIT_ACTDESC)  # fmt: skip
+                self.changed = True
+            case "c":
+                for i in range(7):  # Clear any old values
+                    obj.value[i] = 0
+                self.changed = True
+                self.ask_value(1)
+            case "d":
+                self.prompt_apply_menu()
+            case "e":
+                self.extra_descs.open(obj.ex_description, then=self.done)
+            case "s":
+                if self.individual:
+                    self.send("\r\nScripts cannot be modified on individual objects.\r\nEnter choice : ")
+                    return
+                self.script.open(then=self.done)
+            case "t":
+                self.prompt_spellbook_menu()
+            case "w":
+                if self.individual:  # it would turn this object into a different prototype
+                    self.send("\r\nYou can't copy another object onto an individual object.\r\nEnter choice : ")
+                    return
+                self.ask(self.copy_from, "Copy what object? ")
+            case "x":  # quirk: iedit too, which deletes the object's prototype
+                self.ask(self.confirm_delete, "Are you sure you want to delete this object? ")
+            case "z":
+                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                CmdWiznet.run(self.ch, message)
+            case _:
+                self.menu()
 
-    def commit(self, d: descriptor_data) -> None:
+    def set_text(self, t: _text_field, line: str) -> None:
+        if getattr(self.obj, t.field):  # quirk: a text left empty can't be given one
+            setattr(self.obj, t.field, text_or_undefined(smash_tilde(line)))
+        self.done()
+
+    def set_number(self, f: _number_field, line: str) -> None:
+        f.set(self.obj, parse_int(line))
+        self.done()
+
+    def copy_from(self, line: str) -> None:
+        proto = self.world.obj_proto(obj_vnum(parse_int(line)))
+        if proto is not None:
+            self.edit_copy_of(proto)  # quirk: which counts as a change
+        else:
+            self.send("That object does not exist.\r\n")
+        self.done()
+
+    def confirm_delete(self, line: str) -> None:
+        sure = yes_or_no(line)
+        if sure is True:
+            deleted = delete_object(self.world, self.obj.item_number) is not None
+            self.send("Object deleted.\r\n" if deleted else "Couldn't delete the object!\r\n")
+            self.leave()
+        elif sure is False:
+            self.menu()
+        else:
+            self.send("Please answer 'Y' or 'N': ")
+
+    def set_type(self, line: str) -> None:
+        kind = ItemType.by_id(parse_int(line))
+        if kind is None or kind is ItemType.UNDEFINED:
+            self.send("Invalid choice, try again : ")
+            return
+        self.obj.type_flag = kind
+        for i in range(3, -1, -1):  # what's the boundschecking worth if we don't do this ? -- Welcor
+            self.obj.value[i] = 0
+        self.done()
+
+    def toggle_extra(self, n: int) -> None:
+        flag = ExtraFlag.from_bit(n - 1)
+        if flag is not None:
+            toggle_flag(self.obj, flag)
+
+    def toggle_wear(self, n: int) -> None:
+        flag = WearFlag.from_bit(n - 1)
+        if flag is not None:
+            toggle_flag(self.obj, flag)
+
+    def set_material(self, line: str) -> None:
+        self.obj.value[7] = _limit(parse_int(line), 0, len(Material))  # quirk: one past the last
+        self.done()
+
+    def toggle_perm(self, line: str) -> None:
+        n = parse_int(line)
+        if n == 0:
+            self.done()
+            return
+        # Setting aff_flag.charm on objects like this is dangerous. The menu's numbers are the flags' (quirk: so the
+        # last toggles bit 79, past them)
+        if 0 < n <= AffFlag.count() and n != AffFlag.CHARM.bit:
+            self.obj.bitvector = self.obj.bitvector.toggled_bit(n)
+        _perm_menu(self)
+
+    def set_size(self, line: str) -> None:
+        self.obj.size = nn(Size.by_id(_limit(parse_int(line) - 1, 0, len(Size) - 1)))
+        self.done()
+
+    def save_answer(self, line: str) -> None:
+        g = self.world
+        ch = self.ch
+        match line[:1]:
+            case "y" | "Y":
+                if add_object(self.obj, self.vnum) is None:
+                    mud_log("oedit_save_internally: add_object failed.")
+                else:
+                    proto = nn(g.obj_proto(self.vnum))
+                    proto.proto_script = list(self.script.triggers)  # for new copies
+                    for live in list(g.each_object()):  # and those in the game
+                        if live.item_number != self.vnum:
+                            continue
+                        live.scripts.extract()
+                        live.scripts.assign_from_prototype(proto)
+                mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits obj {:d}",
+                       ch.display_name(), self.vnum)  # fmt: skip
+                if g.config_info.operation.auto_save_olc:
+                    save_objects(g, g.zone_holding(self.vnum.value))
+                    self.send("Object saved to disk.\r\n")
+                else:
+                    self.send("Object saved to memory.\r\n")
+                if self.obj.type_flag == ItemType.BOARD:
+                    board = g.board(self.vnum)  # add_object gave the object this vnum
+                    if board is not None:
+                        save_board(g, board)
+                    else:
+                        create_board(g, self.vnum)
+                self.leave()
+            case "n" | "N":
+                self.leave()
+            case "a" | "A":  # abort quit
+                self.menu()
+            case _:
+                self.send("Invalid choice!\r\n")
+                self.send("Do you wish to save your changes? : \r\n")
+
+    def commit(self) -> None:
         """iedit's quitting: the object in the game becomes the edited copy, but stays where it is and who uses it"""
-        g = d.world
-        ch = nn(d.character)
+        g = self.world
+        d = self.d
+        ch = self.ch
         live = g.objects.find(self.individual_id)
         if live is None:  # it was extracted while being edited
             ch.send("\r\nThat object no longer exists. Changes discarded.\r\n")
-            leave_olc(d)
+            self.leave()
             return
         ch.send("\r\nCommitting iedit changes.\r\n")
         live.scripts.extract()  # remove any old scripts
@@ -712,198 +758,149 @@ class object_editor(olc_session):
         if proto_vnum is not None:
             live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
-        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}", ch.display_name(),
-               raw_or_none(obj_get_vnum(live)))  # fmt: skip
+        mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}",
+               ch.display_name(), raw_or_none(obj_get_vnum(live)))  # fmt: skip
         # quirk: without the leaving's log line
         set_flag(ch, PlayerFlag.WRITING, False)
         d.connected = ConnectionState.PLAYING
         act("$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
         d.olc = None
 
-    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
-        key = line[:1].lower()
-        obj = self.obj
-        t = next((t for t in _TEXTS if t.key == key), None)
-        if key and t is not None:
-            write_to_output(d, t.prompt)
-            self.text = t
-            self.asking = _TEXT
-            return
-        f = next((f for f in _NUMBERS if f.key == key), None)
-        if key and f is not None:
-            write_to_output(d, f.prompt)
-            self.number = f
-            self.asking = _NUMBER
-            return
-        if key in _LISTS:
-            shown, show = _LISTS[key]
-            self.list(d, shown, show)
-            return
-        if key == "q":
-            if self.individual:
-                self.commit(d)
-            elif self.changed:
-                write_to_output(d, "Do you wish to save your changes? : ")
-                self.asking = _CONFIRM_SAVE
-            else:
-                leave_olc(d)
-        elif key == "4":
-            self.asking = _ACTION_DESC
-            send_editor_help(d)
-            write_to_output(d, "Enter action description:\r\n\r\n")
-            if obj.action_description:
-                write_to_output(d, obj.action_description)
-            TextEditor.open(d, TextSlot(obj, "action_description"), MAX_MESSAGE_LENGTH, restores=True)
-            self.changed = True
-        elif key == "c":
-            for i in range(7):  # Clear any old values
-                obj.value[i] = 0
-            self.changed = True
-            self.ask_value(d, 1)
-        elif key == "d":
-            self.prompt_apply_menu(d)
-        elif key == "e":
-            self.asking = _EXTRA_DESCS_MODE
-            self.extra_descs.open(d, obj.ex_description)
-        elif key == "s":
-            if self.individual:
-                write_to_output(d, "\r\nScripts cannot be modified on individual objects.\r\nEnter choice : ")
-                return
-            self.asking = _SCRIPT
-            self.script.menu(d)
-        elif key == "t":
-            self.prompt_spellbook_menu(d)
-        elif key == "w":
-            if self.individual:  # it would turn this object into a different prototype
-                write_to_output(d, "\r\nYou can't copy another object onto an individual object.\r\nEnter choice : ")
-                return
-            write_to_output(d, "Copy what object? ")
-            self.asking = _COPY
-        elif key == "x":  # quirk: iedit too, which deletes the object's prototype
-            write_to_output(d, "Are you sure you want to delete this object? ")
-            self.asking = _CONFIRM_DELETE
-        elif key == "z":
-            message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            CmdWiznet.run(nn(d.character), message)
-        else:
-            self.menu(d)
-
     # ---- the values ----
 
-    def ask_value(self, d: descriptor_data, n: int) -> None:
+    def ask_value(self, n: int) -> None:
         if n == 0:
-            self.menu(d)
+            self.menu()
             return
-        self.asking = _VALUE
         self.value_number = n
         st = _STEPS[n]
+        self.ask(self.value_typed, help=st.context)
         type_ = ANY_TYPE if n == 5 else self.obj.type_flag
         q = next((q for q in st.questions if q.type == type_), None)
         if q is None:
-            self.ask_value(d, st.others)
+            self.ask_value(st.others)
         elif q.instead:
-            self.ask_value(d, q.instead)
+            self.ask_value(q.instead)
         elif q.show is not None:
-            q.show(d, self)
+            q.show(self)
         elif q.prompt:
-            write_to_output(d, q.prompt)
+            self.send(q.prompt)
 
-    def value_answer(self, d: descriptor_data, n: int) -> None:
+    def value_typed(self, line: str) -> None:
+        n = parse_int(line)
+        if self.value_number == 2:
+            self.second_value_answer(n)
+        else:
+            self.value_answer(n)
+
+    def value_answer(self, n: int) -> None:
         st = _STEPS[self.value_number]
         type_ = self.obj.type_flag
         lo, hi = next(((lo, hi) for t, lo, hi in st.ranges if t is type_), st.otherwise)
-        if (
-            self.value_number == 4 and type_ == ItemType.ARMOR and n < 0
-        ):  # We're storing armor checks as positive numbers
+        if self.value_number == 4 and type_ == ItemType.ARMOR and n < 0:  # We're storing armor checks as positive
             n = -n
         self.obj.value[self.value_number - 1] = _limit(n, lo, hi)
         if self.value_number == 5:
             self.obj.value[5] = hi
         if st.next == 0:
-            self.done(d)
+            self.done()
         else:
-            self.ask_value(d, st.next)
+            self.ask_value(st.next)
 
-    def second_value_answer(self, d: descriptor_data, n: int) -> None:
+    def second_value_answer(self, n: int) -> None:
         """The second value, whose answers differ more by type than a range"""
         obj = self.obj
         t = obj.type_flag
         if t in (ItemType.SCROLL, ItemType.SENSU):
             obj.value[1] = -1 if n in (0, -1) else _limit(n, 1, SKILL_TABLE_SIZE - 1)
-            self.ask_value(d, 3)
+            self.ask_value(3)
         elif t == ItemType.CONTROL:
             obj.value[1] = _limit(n, 1, 3)
-            self.ask_value(d, 5)
-        elif t in (
-            ItemType.CONTAINER,
-            ItemType.VEHICLE,
-            ItemType.WINDOW,
-            ItemType.HATCH,
-            ItemType.PORTAL,
-        ):  # flags, toggled until 0
-            if n < 0 or n > 4:
-                _container_flags_menu(d, self)
+            self.ask_value(5)
+        elif t in (ItemType.CONTAINER, ItemType.VEHICLE, ItemType.WINDOW, ItemType.HATCH, ItemType.PORTAL):
+            if n < 0 or n > 4:  # flags, toggled until 0
+                _container_flags_menu(self)
             elif n != 0:
                 obj.value[1] = obj.value[1] ^ (1 << (n - 1))
                 self.changed = True
-                self.ask_value(d, 2)
+                self.ask_value(2)
             else:
-                self.ask_value(d, 3)
+                self.ask_value(3)
         elif t == ItemType.WEAPON:
             obj.value[1] = _limit(n, 1, MAX_WEAPON_NDICE)
-            self.ask_value(d, 3)
+            self.ask_value(3)
         else:
             obj.value[1] = n
-            self.ask_value(d, 3)
+            self.ask_value(3)
 
     # ---- the applies ----
 
-    def prompt_apply_menu(self, d: descriptor_data) -> None:
-        g = d.world
-        clear_screen(d)
+    def prompt_apply_menu(self) -> None:
+        g = self.world
+        self.clear_screen()
         for counter in range(MAX_OBJ_AFFECT):
             apply = self.obj.affect_at(counter)
             if not apply.modifier:
-                write_to_output(d, str_format(" @g{:d}@n) None.\r\n", counter + 1))
+                self.send(" @g{:d}@n) None.\r\n", counter + 1)
                 continue
-            write_to_output(
-                d,
-                str_format(" @g{:d}@n) {:+d} to @b{}@n", counter + 1, apply.modifier, apply.location.label),
-            )
+            self.send(" @g{:d}@n) {:+d} to @b{}@n", counter + 1, apply.modifier, apply.location.label)
             if apply.location == Apply.FEAT:
-                write_to_output(d, str_format(" ({})", g.feat_list[apply.specific].name))
+                self.send(" ({})", g.feat_list[apply.specific].name)
             elif apply.location == Apply.SKILL:
-                write_to_output(d, str_format(" ({})", label_of(apply.specific)))
-            write_to_output(d, "\r\n")
-        write_to_output(d, "\r\nEnter affection to modify (0 to quit) : ")
-        self.asking = _PROMPT_APPLY
+                self.send(" ({})", label_of(apply.specific))
+            self.send("\r\n")
+        self.send("\r\nEnter affection to modify (0 to quit) : ")
+        self.ask(self.apply_slot_choice, help=ContextHelp.OEDIT_PROMPT_APPLY)
 
-    def apply_list(self, d: descriptor_data) -> None:
+    def apply_slot_choice(self, line: str) -> None:
+        n = parse_int(line)
+        if n == 0:
+            self.done()
+        elif n < 0 or n > MAX_OBJ_AFFECT:
+            self.prompt_apply_menu()
+        else:
+            self.slot = n - 1
+            self.apply_list()
+
+    def apply_list(self) -> None:
         """The applies one can be"""
-        clear_screen(d)
-        olc_list_columns(d, Apply.labels(), len(Apply), 0, " ", 3)
-        write_to_output(d, "\r\nEnter apply type (0 is no apply) : ")
-        self.asking = _APPLY
+        self.clear_screen()
+        olc_list_columns(self.d, Apply.labels(), len(Apply), 0, " ", 3)
+        self.send("\r\nEnter apply type (0 is no apply) : ")
+        self.ask(self.apply_answer, help=ContextHelp.OEDIT_APPLY)
 
-    def apply_answer(self, d: descriptor_data, n: int) -> None:
+    def apply_answer(self, line: str) -> None:
         obj = self.obj
-        apply = Apply.by_id(n)
+        apply = Apply.by_id(parse_int(line))
         if apply is Apply.NONE:
             obj.set_affect(self.slot, apply, 0)
-            self.prompt_apply_menu(d)
+            self.prompt_apply_menu()
         elif apply is None:
-            self.apply_list(d)
+            self.apply_list()
         else:
             # deny builders another of an apply already there
-            if nn(d.character).admlevel < AdminLevel.GREATER_GOD and any(a.location is apply for a in obj.affected):
-                write_to_output(d, "Object already has that apply.")
+            if self.ch.admlevel < AdminLevel.GREATER_GOD and any(a.location is apply for a in obj.affected):
+                self.send("Object already has that apply.")
                 return
             obj.set_affect(self.slot, apply, obj.affect_at(self.slot).modifier)
-            write_to_output(d, "Modifier : ")
-            self.asking = _APPLY_MOD
+            self.ask(self.apply_mod_answer, "Modifier : ", ContextHelp.OEDIT_APPLYMOD)
 
-    def apply_spec_answer(self, d: descriptor_data, line: str) -> None:
-        g = d.world
+    def apply_mod_answer(self, line: str) -> None:
+        obj = self.obj
+        obj.set_affect(self.slot, obj.affect_at(self.slot).location, parse_int(line))
+        apply = obj.affect_at(self.slot)
+        if apply.location in (Apply.FEAT, Apply.SKILL):
+            which = (
+                "What feat should be modified : "
+                if apply.location == Apply.FEAT
+                else "What skill should be modified : "
+            )
+            self.ask(self.apply_spec_answer, str_format("\r\n{}", which))
+        else:
+            self.prompt_apply_menu()
+
+    def apply_spec_answer(self, line: str) -> None:
+        g = self.world
         apply = self.obj.affect_at(self.slot)
         specific = apply.specific
         if line[:1].isdigit():
@@ -919,104 +916,89 @@ class object_editor(olc_session):
         else:
             specific = 0
         self.obj.set_affect(self.slot, apply.location, apply.modifier, specific)
-        self.prompt_apply_menu(d)
+        self.prompt_apply_menu()
 
     # ---- the spellbook ----
 
-    def prompt_spellbook_menu(self, d: descriptor_data) -> None:
-        clear_screen(d)
+    def prompt_spellbook_menu(self) -> None:
+        self.clear_screen()
         for counter in range(SPELLBOOK_SIZE):
             spell = self.obj.spell_at(counter).spellname
             end = "\r\n" if not (counter + 1) % 3 else ""
             if spell != 0 and spell < MAX_SPELLS:
-                write_to_output(
-                    d,
-                    str_format(" @g{:>3d}@n) {:<20.20} {}", counter + 1, label_of(spell), end),
-                )
+                self.send(" @g{:>3d}@n) {:<20.20} {}", counter + 1, label_of(spell), end)
             else:
-                write_to_output(d, str_format(" @g{:>3d}@n) None.{}", counter + 1, end))
-        write_to_output(d, "\r\nEnter spell to modify (0 to quit) : ")
-        self.asking = _PROMPT_SPELLBOOK
+                self.send(" @g{:>3d}@n) None.{}", counter + 1, end)
+        self.send("\r\nEnter spell to modify (0 to quit) : ")
+        self.ask(self.spellbook_slot_choice)
 
-    def spell_list(self, d: descriptor_data) -> None:
+    def spellbook_slot_choice(self, line: str) -> None:
+        n = parse_int(line)
+        if n == 0:
+            self.done()
+        elif n < 0 or n > SPELLBOOK_SIZE:  # a place in the spellbook
+            self.prompt_spellbook_menu()
+        else:
+            self.slot = n - 1
+            self.spell_list()
+
+    def spell_list(self) -> None:
         """The spells a spellbook entry can be"""
-        clear_screen(d)
+        self.clear_screen()
         columns = 0
         for counter in range(SKILL_TABLE_SIZE):
             if is_spell(counter):
                 columns += 1
-                write_to_output(
-                    d,
-                    str_format(
-                        "@g{:>3d}@n) @y{:<20.20}@n{}",
-                        counter,
-                        label_of(counter),
-                        "\r\n" if not columns % 3 else "",
-                    ),
-                )
-        write_to_output(d, "@n\r\nEnter spell number (0 is no spell) : ")
-        self.asking = _SPELLBOOK
+                self.send("@g{:>3d}@n) @y{:<20.20}@n{}", counter, label_of(counter), "\r\n" if not columns % 3 else "")
+        self.send("@n\r\nEnter spell number (0 is no spell) : ")
+        self.ask(self.spellbook_answer)
 
-    def spellbook_answer(self, d: descriptor_data, n: int) -> None:
+    def spellbook_answer(self, line: str) -> None:
+        n = parse_int(line)
         if n == 0:
             self.obj.set_spell(self.slot, 0, 0)
-            self.prompt_spellbook_menu(d)
+            self.prompt_spellbook_menu()
             return
         if n < 0 or n >= SKILL_TABLE_SIZE:
-            self.spell_list(d)
+            self.spell_list()
             return
         # deny builders another of a spell already there (quirk: by their level, not their admin level)
-        if nn(d.character).total_level() < AdminLevel.IMPLEMENTOR and any(s.spellname == n for s in self.obj.spellbook):
-            write_to_output(d, "Object already has that spell.")
+        if self.ch.total_level() < AdminLevel.IMPLEMENTOR and any(s.spellname == n for s in self.obj.spellbook):
+            self.send("Object already has that spell.")
             return
         spell = Spell.by_id(n)  # (a skill's or an unfilled number's level was 0)
         self.obj.set_spell(self.slot, n, max(1, (spell.spell_level if spell is not None else 0) * 2))
-        self.prompt_spellbook_menu(d)
-
-    def help_context(self, d: descriptor_data) -> ContextHelp | None:
-        a = self.asking
-        if a == _TEXT:
-            return nn(self.text).context
-        if a == _NUMBER:
-            return nn(self.number).context
-        if a == _VALUE:
-            return _STEPS[self.value_number].context
-        if a == _EXTRA_DESCS_MODE:
-            return self.extra_descs.help_context()
-        if a == _SCRIPT:
-            return self.script.help_context()
-        return _CONTEXTS.get(a)
+        self.prompt_spellbook_menu()
 
 
-def start_object_editor(d: descriptor_data, editor: object_editor, number: int) -> None:
+def start_object_editor(d: descriptor_data, editor: ObjectEditor, number: int) -> None:
     """The end of do_oasis_oedit(): the prototype (or a new object) copied into the editor, and its menu."""
     g = d.world
-    ch = nn(d.character)
+    ch = editor.ch
     editor.vnum = obj_vnum(number)
     proto = g.obj_proto(editor.vnum)
     if proto is not None:
-        editor.edit_copy_of(g, proto)
+        editor.edit_copy_of(proto)
     else:
         editor.edit_new()
-    editor.menu(d)
-    begin_editing(d, ConnectionState.OEDIT)
-    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}", ch.display_name(), nn(editor.zone).number,
-           raw_or_none(ch.olc_zone))  # fmt: skip
+    editor.menu()
+    editor.open(ConnectionState.OEDIT)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} allowed zone {:d}",
+           ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
 
 
 def start_iedit(d: descriptor_data, k: Object) -> None:
     """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script; quirk:
     its number shows as 0"""
-    g = d.world
-    ch = nn(d.character)
-    editor = object_editor(g)
+    editor = ObjectEditor(d)
     open_session(d, editor, "")
+    ch = editor.ch
     set_flag(k, ExtraFlag.UNIQUE_SAVE, True)
     set_flag(ch, PlayerFlag.WRITING, True)
     copy_object(editor.obj, k)
     editor.obj.script = None
     editor.individual = True
     editor.individual_id = k.id
-    editor.menu(d)
+    editor.menu()
     act("$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
     d.connected = ConnectionState.IEDIT

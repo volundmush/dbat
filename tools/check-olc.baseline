@@ -31,8 +31,8 @@
 2 py/src/dbat/olc/oasis.py
 2 py/src/dbat/olc/oasis_copy.py
 2 py/src/dbat/olc/oasis_list.py
-77 py/src/dbat/olc/obj_edit.py
-85 py/src/dbat/olc/oedit.py
+1 py/src/dbat/olc/obj_edit.py
+5 py/src/dbat/olc/oedit.py
 5 py/src/dbat/olc/redit.py
 17 py/src/dbat/olc/script_editor.py
 64 py/src/dbat/olc/sedit.py

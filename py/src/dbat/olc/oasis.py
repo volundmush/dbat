@@ -62,7 +62,7 @@ lazy from dbat.olc.gedit import GuildEditor, start_guild_editor
 lazy from dbat.olc.hedit import start_help_editor
 lazy from dbat.olc.hsedit import HouseEditor, start_house_editor
 lazy from dbat.olc.medit import mob_editor, start_mob_editor
-lazy from dbat.olc.oedit import object_editor, start_iedit, start_object_editor
+lazy from dbat.olc.oedit import ObjectEditor, start_iedit, start_object_editor
 lazy from dbat.olc.redit import RoomEditor, start_room_editor
 lazy from dbat.olc.sedit import shop_editor, start_shop_editor
 lazy from dbat.olc.session import open_session
@@ -255,14 +255,14 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
         session = dd.olc
         if (
             dd.connected == ConnectionState.OEDIT
-            and isinstance(session, object_editor)
+            and isinstance(session, ObjectEditor)
             and session.vnum == obj_vnum(number)
         ):
             ch.send("That object is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
-    editor = object_editor(g)
+    editor = ObjectEditor(d)
     open_session(d, editor, "do_oasis")
     editor.zone = zone_to_edit(ch, number, save)
     if editor.zone is None:

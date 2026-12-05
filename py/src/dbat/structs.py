@@ -15,7 +15,6 @@ import time
 from dataclasses import dataclass, field
 lazy from collections.abc import Iterator
 
-from dbat.c_enum import c_enum
 from dbat.consts import (
     AdminLevel,
     AffFlag,
@@ -70,6 +69,7 @@ lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object, obj_get_vnum
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.output import write_to_output
+lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
@@ -119,7 +119,6 @@ __all__ = [
     "output_buffer",
     "player_index_element",
     "player_special_data",
-    "pobj_order",
     "reset_com",
     "room_direction_data",
     "room_numbers",
@@ -166,7 +165,6 @@ SIZEOF: dict[str, int] = {
     "weather_data": 16,
     "time_info_data": 16,
     "chargen_draft": 52,
-    "pobj_order": 152,
     "txt_line": 40,
     "txt_q": 88,
     "output_buffer": 40,
@@ -464,36 +462,6 @@ class chargen_draft:
 
 
 @dataclass(slots=True, eq=False)
-class pobj_order:
-    """dbat/obj_edit.hpp"""
-
-    class kind(c_enum):
-        none = 0
-        custom = 1
-        restring = 2
-
-    class step(c_enum):
-        none = 0
-        main = 1
-        name_ = 2
-        short_desc = 3
-        long_desc = 4
-        type = 5
-        weapon = 6
-        quit = 7
-
-    what: pobj_order.kind = kind(0)
-    asking: pobj_order.step = step(0)
-    name: str = ""
-    short_desc: str = ""
-    long_desc: str = ""
-    was: str = ""
-    type: int = 0
-    weapon: int = 0
-    restrung_id: int = 0
-
-
-@dataclass(slots=True, eq=False)
 class txt_line:
     """dbat/descriptor.hpp"""
 
@@ -550,7 +518,7 @@ class descriptor_data:
     writenew: int = 0
     chargen: chargen_draft = field(default_factory=lambda: chargen_draft())
     newsbuf: str = ""
-    pobj: pobj_order = field(default_factory=lambda: pobj_order())
+    pobj: EquipmentOrder | None = None  # an order at the equipment menus (CON_POBJ)
     title: str = ""
 
 
