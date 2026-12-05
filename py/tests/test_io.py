@@ -25,6 +25,7 @@ from dbat.io.reader import (
     text_reader,
 )
 from dbat.io.writer import append_file, replace_file, text_writer
+from dbat.legacy.text import scanf
 from golden import Case, cases, fixture, text
 
 
@@ -60,6 +61,44 @@ def run_fields(t: str, plan: str) -> tuple[list[Any], int, str]:
     return out, f.count, fixture(f.rest)
 
 
+def run_scanf(t: str, plan: str) -> tuple[list[Any], int, str]:
+    """run_fields()'s plan as a scanf() format, read all at once: the same values, count and rest."""
+    fmt = ""
+    literals: list[int] = []  # where the literals' results go among the values
+    i = 0
+    n = 0
+    while i < len(plan):
+        c = plan[i]
+        if c == ".":
+            fmt += plan[i + 1]
+            literals.append(n)
+            n += 1
+            i += 2
+            continue
+        fmt += {"d": "%d", "l": "%lld", "s": "%s", "w": "%3s", "u": " %8[^ ~]"}[c] + " "
+        n += 1
+        i += 1
+    s = scanf(t, fmt)
+    values = [fixture(v) if isinstance(v, str) else v for v in s]
+    # a literal is no value: whether it matched is whether what follows could be read, which run_fields() records
+    out: list[Any] = []
+    k = 0
+    for j in range(n):
+        if j in literals:
+            out.append(None)  # filled in below
+        else:
+            out.append(values[k])
+            k += 1
+    for j in literals:
+        out[j] = _literal_matched(t, plan, j)
+    return out, s.read, fixture(s.rest)
+
+
+def _literal_matched(t: str, plan: str, j: int) -> bool:
+    """Whether the j-th item of plan, a literal, matched: as run_fields() reads it."""
+    return run_fields(t, plan)[0][j]
+
+
 def check(case: Case) -> None:
     a = case.a
     match case.f:
@@ -71,6 +110,10 @@ def check(case: Case) -> None:
             assert scan_range(text(a[0]), -99, -99) == (case.r, case.extra["low"], case.extra["high"])
         case "fields":
             got, count, rest = run_fields(text(a[0]), a[1])
+            assert got == case.r
+            assert count == case.extra["count"]
+            assert rest == case.extra["rest"]
+            got, count, rest = run_scanf(text(a[0]), a[1])
             assert got == case.r
             assert count == case.extra["count"]
             assert rest == case.extra["rest"]

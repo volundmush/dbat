@@ -18,7 +18,7 @@ WIDTHS = {"int8", "uint8", "int16", "uint16", "int32", "uint32", "int64", "uint6
 BIT_LAYOUTS = {
     "util/rng.py",
     "util/formatting.py",  # an unsigned conversion (%u, %x) of a negative number
-    "io/reader.py",  # ascii_flags(): a flag word
+    "legacy/text.py",  # ascii_flags(): a flag word
     "entities/object_utils.py",  # a container's flags, a word
     "db/players/object_records.py",  # the wear flags, saved as signed words
     "db/world/shops.py",  # the shop flags, and the keeper's packed field
