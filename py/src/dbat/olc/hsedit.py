@@ -19,7 +19,6 @@ from dbat.consts import (
     LogLevel,
     RoomFlag,
 )
-from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.house import House_delete_file
 from dbat.entities import Zone
 from dbat.entities.flags import set_flag
@@ -28,6 +27,7 @@ from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
+from dbat.storage.etc import save_house_control
 from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -216,7 +216,7 @@ class house_editor(olc_session):
         House_delete_file(found.vnum)
         g.houses.remove(found)
         nn(d.character).send("House deleted.\r\n")
-        House_save_control(g)
+        save_house_control(g)
         leave_olc(d)
 
     def parse_guests(self, d: descriptor_data, line: str) -> bool:
@@ -305,7 +305,7 @@ class house_editor(olc_session):
                     self.number,
                 )
                 if g.config_info.operation.auto_save_olc:
-                    House_save_control(g)
+                    save_house_control(g)
                     write_to_output(d, "House saved to disk.\r\n")
                 else:
                     write_to_output(d, "House saved to memory.\r\n")

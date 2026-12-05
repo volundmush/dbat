@@ -371,12 +371,12 @@ def _mark_board_visited(ch: Character, vnum: obj_vnum) -> None:
 
 def _announce_new_post(g: GameWorld, vnum: obj_vnum) -> None:
     """Records a new post on a special board and tells everyone who hasn't seen it yet."""
-    from dbat.db.etc.time_file import save_mud_time
+    from dbat.storage.etc import save_time
 
     sb = _find_special_board(vnum)
     if sb is not None:
         setattr(g, sb[1].newest, g.now())
-    save_mud_time(g, g.time_info)
+    save_time(g, g.time_info)
     if sb is None:
         return
     _, board, admin_only = sb

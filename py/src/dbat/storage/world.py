@@ -29,7 +29,7 @@ from dbat.consts import (
     SaveKind,
 )
 from dbat.entities import Zone
-from dbat.legacy import guilds, mobiles, objects, rooms, shops, triggers, zones
+from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
 from dbat.legacy.text import TextReader, count_hash_records, index_entries, index_with
 from dbat.load_error import load_error
 from dbat.olc.genolc import genolc_zone_bottom, in_save_list, remove_from_save_list
@@ -38,7 +38,6 @@ from dbat.structs import SIZEOF, GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import room_vnum, zone_vnum
-lazy from dbat.db.text.help import count_help_keywords, read_help_file, sort_help
 
 __all__ = [
     "boot_index",
@@ -92,8 +91,8 @@ def _kinds() -> list[_kind]:
               False, objects.loads, None),
         _kind(BootMode.SHP, SHP_PREFIX, count_hash_records, None, True, shops.loads, None),
         _kind(BootMode.GLD, GLD_PREFIX, count_hash_records, None, True, guilds.loads, None),
-        _kind(BootMode.HLP, HLP_PREFIX, count_help_keywords,
-              _report("   {:d} entries, {:d} bytes.", "help_index_element"), False, read_help_file, sort_help),
+        _kind(BootMode.HLP, HLP_PREFIX, help.count,
+              _report("   {:d} entries, {:d} bytes.", "help_index_element"), False, help.loads, help.sort),
     ]  # fmt: skip
 
 

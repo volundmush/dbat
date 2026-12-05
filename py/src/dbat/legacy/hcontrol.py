@@ -1,0 +1,124 @@
+"""The house control file, etc/hcontrol, as libs/dbat/src/db/etc/hcontrol.cpp: who owns each house, and how.
+
+  # dbat hcontrol 2
+  #<house room vnum>
+  Atrium: <vnum of the room outside>
+  Exit: <direction from the house to it>
+  Built: <when>
+  Mode: <mode of ownership>
+  Owner: <id>
+  Paid: <when it was last paid for>
+  Bits: <HOUSE_ flags>
+  BuiltBy: <id>
+  Guests: <id> ...                  any number up to MAX_GUESTS, or none
+  Spare: <6 numbers>                only if any isn't 0
+
+(The C++ also converts the old binary dump of the records as it loads; none of today's data is in it, so here it
+raises, but for an empty file, which converts to no houses.)
+"""
+
+from __future__ import annotations
+
+from dbat.consts import MAX_GUESTS, HouseFlag, HouseMode
+from dbat.game_enum import member_or
+from dbat.legacy.fields import TagField, dumps_tagged, number_field, read_tagged
+from dbat.legacy.text import TextReader, scanf
+from dbat.structs import house_control_rec
+from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
+
+__all__ = ["HEADER", "dumps", "house_flags_from_number", "house_flags_number", "is_binary", "loads"]
+
+HEADER = "# dbat hcontrol 2"
+_RECORD_SIZE = 200  # legacy_binary.hpp: the old file's records
+
+
+def house_flags_number(flags: HouseFlag) -> int:
+    """The flags as the files save them, a long (all its bits, in words 0 and 1: a long is 32 bits on Windows)."""
+    bits = flags.word(0) | flags.word(1) << 32
+    return bits - (1 << 64) if bits >= 1 << 63 else bits
+
+
+def house_flags_from_number(n: int) -> HouseFlag:
+    bits = n & 0xFFFFFFFFFFFFFFFF
+    return HouseFlag(0).with_word(0, bits & 0xFFFFFFFF).with_word(1, bits >> 32)
+
+
+def _read_guests(h: house_control_rec, text: str) -> bool:
+    h.guests.clear()
+    s = scanf(text, "%lld " * (MAX_GUESTS + 1))  # one more than may be there, to know if there is
+    if s.read > MAX_GUESTS:
+        h.guests += s[:MAX_GUESTS]
+        return False
+    h.guests += s[: s.read]
+    return s.rest.strip(" \t") == ""  # (after the spaces the conversion that failed passed over, as it was)
+
+
+def _write_guests(h: house_control_rec) -> str:
+    return "".join(f" {guest:d}" for guest in h.guests)
+
+
+_SPARES = ("spare2", "spare3", "spare4", "spare5", "spare6", "spare7")
+
+
+def _read_spares(h: house_control_rec, text: str) -> bool:
+    s = scanf(text, "%lld " * len(_SPARES))
+    if not s.read:
+        return False
+    for i, name in enumerate(_SPARES):  # quirk: once the first is read, any that aren't are 0, as the old count said
+        setattr(h, name, s.get(i, 0))
+    return True
+
+
+def _write_spares(h: house_control_rec) -> str | None:
+    if not any(getattr(h, name) for name in _SPARES):
+        return None
+    return "".join(f" {getattr(h, name):d}" for name in _SPARES)
+
+
+FIELDS: tuple[TagField[house_control_rec], ...] = (
+    number_field("Atrium", "atrium", lambda n: vnum_or_none(room_vnum, n), raw_or_none),  # -1 is none
+    number_field("Exit", "exit_num"),
+    number_field("Built", "built_on"),
+    number_field("Mode", "mode", lambda n: member_or(HouseMode, n, HouseMode.PRIVATE, "a house"), lambda m: m.id),
+    number_field("Owner", "owner"),
+    number_field("Paid", "last_payment"),
+    number_field("Bits", "bitvector", house_flags_from_number, house_flags_number),
+    number_field("BuiltBy", "builtby"),
+    TagField("Guests", _read_guests, _write_guests),
+    TagField("Spare", _read_spares, _write_spares),
+)
+
+
+def is_binary(text: str) -> bool:
+    """Whether text is the old binary dump of the records (legacy::is_binary()): no header, and a whole number of
+    records long."""
+    return not text.startswith(HEADER) and len(text.encode("utf-8", "surrogateescape")) % _RECORD_SIZE == 0
+
+
+def loads(reader: TextReader) -> list[house_control_rec]:
+    """The houses the file holds, in its order; load_error if it can't be read."""
+    houses: list[house_control_rec] = []
+    line = reader.raw_line()
+    if line is None or not line.startswith(HEADER):
+        raise reader.fail(f"expected '{HEADER}' to begin the file")
+    for line in reader.lines():
+        if line.startswith("#"):
+            (n,) = scanf(line[1:], "%d")
+            if n is None:
+                raise reader.fail(f"expected a house's vnum after the '#', got '{line}'")
+            houses.append(house_control_rec(vnum=vnum_or_none(room_vnum, n)))
+            continue
+        if not houses:
+            raise reader.fail(f"expected '#<vnum>' to begin a house, got '{line}'")
+        field = read_tagged(houses[-1], FIELDS, line)
+        if field is None:
+            raise reader.fail(f"house #{raw_or_none(houses[-1].vnum)}: '{line}' isn't one of its fields")
+        if field is False:
+            tag = line[: line.find(":")]
+            raise reader.fail(f"house #{raw_or_none(houses[-1].vnum)}: can't read its {tag}: '{line}'")
+    return houses
+
+
+def dumps(houses: list[house_control_rec]) -> str:
+    """The file: the header, then each house's number and fields."""
+    return f"{HEADER}\n" + "".join(f"#{raw_or_none(h.vnum):d}\n" + dumps_tagged(h, FIELDS) for h in houses)

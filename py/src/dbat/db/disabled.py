@@ -4,53 +4,16 @@
 
 from __future__ import annotations
 
-import contextlib
-import os
-
 from dbat.commands.base import Entry
-from dbat.commands.table import commands_table
-from dbat.consts import DISABLED_FILE, END_MARKER, AdminLevel, LogLevel
+from dbat.consts import AdminLevel, LogLevel
 from dbat.entities import Character
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, text_reader
-from dbat.io.writer import text_writer
 from dbat.structs import GameWorld, disabled_data
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
-from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import str_eq_nocase
+from dbat.util.log import mudlog
+lazy from dbat.storage.etc import save_disabled
 
-__all__ = ["check_disabled", "do_disable", "load_disabled", "save_disabled"]
-
-
-def load_disabled(g: GameWorld) -> None:
-    """Each line is "<command> <subcmd> <level> <who disabled it>", up to END; the list is newest first."""
-    g.disabled.clear()
-    try:
-        reader = text_reader.open(DISABLED_FILE)
-    except load_error:
-        return  # No disabled file.. no disabled commands.
-    commands = commands_table()  # (read before g.commands is made, at boot: the commands are fixed)
-    # quirk: a line short of its name or who disabled it keeps the one before's, as sscanf() left them
-    name = by = ""
-    while (line := reader.line()) is not None:
-        if str_eq_nocase(line, END_MARKER):
-            break
-        p = disabled_data()
-        f = fields(line)
-        name = f.word(name)
-        p.subcmd = f.number(p.subcmd)
-        level = f.number(0)
-        if f.count == 3:
-            p.level = level
-        by = f.word(by)
-        entry = next((e for e in commands.commands() if str_eq_nocase(e.name, name)), None)
-        if entry is None:  # command does not exist?
-            mud_log("WARNING: load_disabled(): Skipping unknown disabled command - '{}'!", name)
-        else:  # add new disabled command
-            p.disabled_by = by
-            p.command = entry
-            g.disabled.insert(0, p)
+__all__ = ["check_disabled", "do_disable"]
 
 
 def check_disabled(g: GameWorld, command: Entry) -> bool:
@@ -108,16 +71,3 @@ def do_disable(ch: Character, argument: str) -> None:
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
            found.name)  # fmt: skip
     save_disabled(g)  # save to disk
-
-
-def save_disabled(g: GameWorld) -> None:
-    if not g.disabled:
-        # delete file if no commands are disabled
-        with contextlib.suppress(OSError):
-            os.remove(DISABLED_FILE)
-        return
-    out = text_writer(DISABLED_FILE)
-    for p in g.disabled:
-        out.print("{} {:d} {:d} {}\n", nn(p.command).name, p.subcmd, p.level, p.disabled_by)
-    out.print("{}\n", END_MARKER)
-    out.commit()

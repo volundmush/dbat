@@ -24,8 +24,8 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.game_enum import member_or
-from dbat.io.reader import c_atol, c_atoll, c_strtod, strtof_prefix, text_reader
 from dbat.io.writer import text_writer
+from dbat.legacy.text import TextReader, c_atol, c_atoll, c_strtod, strtof_prefix
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, in_save_list, remove_from_save_list, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
@@ -860,7 +860,7 @@ def _option_keyed(tag: str) -> cedit_option | None:
     return next((o for o in CEDIT_OPTIONS if str_eq_nocase(tag, o.key)), None)
 
 
-def config_load_option(g: GameWorld, tag: str, value: str, reader: text_reader) -> None:
+def config_load_option(g: GameWorld, tag: str, value: str, reader: TextReader) -> None:
     """Called by load_config() for each "tag = value" line of the config file; load_error if a text runs out."""
     o = _option_keyed(tag)
     if o is None:

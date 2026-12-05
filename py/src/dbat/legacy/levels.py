@@ -13,16 +13,14 @@ The lines are read as fgets() into a READ_SIZE buffer read them, with their line
 
 from __future__ import annotations
 
-from dbat.consts import LEVEL_CONFIG, NUM_CLASSES, READ_SIZE, SAVING_FORTITUDE, SAVING_WILL
-from dbat.io.load_error import load_error
-from dbat.io.paths import why_unreadable
-from dbat.io.reader import c_atol, fgets_piece, fields, text_reader
+from dbat.consts import NUM_CLASSES, READ_SIZE, SAVING_FORTITUDE, SAVING_WILL
+from dbat.legacy.text import TextReader, c_atol, fgets_piece, scanf
 from dbat.structs import GameWorld
 from dbat.util.ctype import is_digit, lower
 from dbat.util.log import mud_log
 from dbat.util.stringutils import search_block, until_nul
 
-__all__ = ["load_levels"]
+__all__ = ["loads"]
 
 _SECTIONS = ("version", "experience", "vernum", "fortitude", "reflex", "will", "basehit")
 _VERSION, _EXPERIENCE, _VERNUM, _FORTITUDE, _REFLEX, _WILL, _BASEHIT = range(7)
@@ -32,13 +30,9 @@ def _atoi(text: str) -> int:
     return c_atol(text)
 
 
-def load_levels(g: GameWorld) -> int:
-    """Reads etc/levels; 0, or -1 if it couldn't (as logged)."""
-    try:
-        reader = text_reader.open(LEVEL_CONFIG)
-    except load_error:
-        mud_log("SYSERR: Could not open level configuration file, error: {}!", why_unreadable(LEVEL_CONFIG))
-        return -1
+def loads(g: GameWorld, reader: TextReader) -> int:
+    """The level tables, into g; 0, or -1 if the file is damaged (as logged)."""
+    path = reader.name
     for cls in range(NUM_CLASSES):
         for tp in range(SAVING_WILL + 1):
             g.save_classes[tp][cls] = 0
@@ -51,7 +45,7 @@ def load_levels(g: GameWorld) -> int:
     while True:
         linenum += 1
         if not rest:
-            mud_log("SYSERR: Unexpected EOF in file {}.", LEVEL_CONFIG)
+            mud_log("SYSERR: Unexpected EOF in file {}.", path)
             return -1
         piece, rest = fgets_piece(rest)
         line = until_nul(piece)
@@ -60,19 +54,18 @@ def load_levels(g: GameWorld) -> int:
         if line.startswith("*"):  # comment line
             continue
         if line.startswith("#"):  # start of a section
-            f = fields(line[1:])
-            word = f.word("")
-            if not f.count:
-                mud_log("SYSERR: Format error in file {}, line number {:d} - text: {}.", LEVEL_CONFIG, linenum, line)
+            (word,) = scanf(line[1:], "%s")
+            if word is None:
+                mud_log("SYSERR: Format error in file {}, line number {:d} - text: {}.", path, linenum, line)
                 return -1
             sect_name = lower(word)  # as search_block() left it
             sect_type = search_block(sect_name, _SECTIONS, False)
             if sect_type == -1:
-                mud_log("SYSERR: Invalid section in file {}, line number {:d}: {}.", LEVEL_CONFIG, linenum, sect_name)
+                mud_log("SYSERR: Invalid section in file {}, line number {:d}: {}.", path, linenum, sect_name)
                 return -1
         elif sect_type == _VERSION:
             if line.startswith("Suntzu"):
-                mud_log("SYSERR: Suntzu {} config files are not compatible with rasputin", LEVEL_CONFIG)
+                mud_log("SYSERR: Suntzu {} config files are not compatible with rasputin", path)
                 return -1
             g.level_version = until_nul(line)[: READ_SIZE - 1]
         elif sect_type == _VERNUM:
@@ -84,7 +77,7 @@ def load_levels(g: GameWorld) -> int:
             while at < len(line) and not is_digit(line[at]):
                 at += 1
             if at >= len(line):
-                mud_log("SYSERR: Cannot find class number in file {}, line number {:d}, section {}.", LEVEL_CONFIG,
+                mud_log("SYSERR: Cannot find class number in file {}, line number {:d}, section {}.", path,
                         linenum, sect_name)  # fmt: skip
                 return -1
             cls = _atoi(line[at:])
@@ -93,11 +86,11 @@ def load_levels(g: GameWorld) -> int:
             while at < len(line) and not is_digit(line[at]):
                 at += 1
             if at >= len(line):
-                mud_log("SYSERR: Need 1 value in {}, line number {:d}, section {}.", LEVEL_CONFIG, linenum, sect_name)
+                mud_log("SYSERR: Need 1 value in {}, line number {:d}, section {}.", path, linenum, sect_name)
                 return -1
             tp = _atoi(line[at:])
             if cls < 0 or cls >= NUM_CLASSES:
-                mud_log("SYSERR: Invalid class number {:d} in file {}, line number {:d}.", cls, LEVEL_CONFIG, linenum)
+                mud_log("SYSERR: Invalid class number {:d} in file {}, line number {:d}.", cls, path, linenum)
                 return -1
             if sect_type == _BASEHIT:
                 g.basehit_classes[cls] = tp

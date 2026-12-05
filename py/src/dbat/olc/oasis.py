@@ -25,17 +25,16 @@ from dbat.consts import (
     SaveKind,
     act_to,
 )
-from dbat.db.etc.hcontrol import House_save_control
-from dbat.db.text.help import save_help
-from dbat.db.text.socials import save_socials
 from dbat.entities import Character, Zone
-from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblySaveAssemblies
+from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom, remove_from_save_list
+from dbat.storage.etc import save_assemblies, save_house_control
+from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
 from dbat.structs import (
     GameWorld,
@@ -563,7 +562,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         ch.send("Saving all houses in zone {:d}.\r\n", zone.number)
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True,
                "OLC: {} saves house info for zone {:d}.", ch.display_name(), zone.number)  # fmt: skip
-        House_save_control(g)
+        save_house_control(g)
         d.olc = None
         return
     start_house_editor(d, editor, number)
@@ -715,11 +714,11 @@ def do_assedit(ch: Character, argument: str) -> None:
             else:
                 assemblyCreate(g, obj_vnum(parse_int(buf2)), AssemblyType.MAKE)
                 actor.send("Assembly Created.\r\n")
-                assemblySaveAssemblies(g)
+                save_assemblies(g)
         elif compare_nocase_n("delete", buf, 6) == 0 and buf and buf2[:1].isdigit():
             assemblyDestroy(g, obj_vnum(parse_int(buf2)))
             actor.send("Assembly Deleted.\r\n")
-            assemblySaveAssemblies(g)
+            save_assemblies(g)
         else:
             _assedit_usage(d)
         return

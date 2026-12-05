@@ -31,8 +31,8 @@ from dbat.consts import (
 )
 from dbat.db.boards import board_login_notices
 from dbat.db.etc.bans import Valid_Name, isbanned
-from dbat.db.etc.mail_file import has_mail
 from dbat.db.fileop import player_path
+from dbat.db.mail import has_mail
 from dbat.db.objsave import Crash_delete_file, Crash_load, delete_inv_backup
 from dbat.db.players.accounts import customRead, lockRead, readUserIndex
 from dbat.db.players.aliases import delete_aliases, read_aliases

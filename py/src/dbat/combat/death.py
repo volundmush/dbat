@@ -37,10 +37,10 @@ lazy from dbat.combat.rewards import kill_points
 lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.movement import carry_drop
-lazy from dbat.db.etc.time_file import save_mud_time
 lazy from dbat.db.objsave import Crash_delete_crashfile
 lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg import events
+lazy from dbat.storage.etc import save_time
 
 __all__ = ["death_cry", "die", "raw_kill"]
 
@@ -262,7 +262,7 @@ def _shadow_dragons_gone(g: GameWorld) -> None:
     """With the last of them dead, wishes aren't selfish any more."""
     if all(getattr(g, home) is None for _, home, _, _ in _SHADOW_DRAGONS):
         g.SELFISHMETER = 0
-        save_mud_time(g, g.time_info)
+        save_time(g, g.time_info)
 
 
 def _player_dies(ch: Character) -> None:

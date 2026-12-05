@@ -268,28 +268,27 @@ def _load_world_file(read: Callable[[Any, Any], None]) -> Callable[[case_context
 
 def _kinds() -> list[kind]:
     from dbat.db.boards import load_board
-    from dbat.db.context_help import boot_context_help
-    from dbat.db.disabled import load_disabled
-    from dbat.db.etc.auction import auc_load
-    from dbat.db.etc.bans import Read_Invalid_List, load_banned
-    from dbat.db.etc.config_file import load_config
-    from dbat.db.etc.hcontrol import read_house_control
-    from dbat.db.etc.mail_file import scan_file
-    from dbat.db.etc.time_file import read_time_file
-    from dbat.db.etc.toplist import topLoad
     from dbat.db.house import House_load
     from dbat.db.objsave import Crash_load
     from dbat.db.players.accounts import customRead, lockRead, read_account_file, rIntro
     from dbat.db.players.aliases import read_aliases
     from dbat.db.players.pfile import load_char
     from dbat.db.players.script_vars import read_saved_vars
-    from dbat.db.text.help import read_help_file
-    from dbat.db.text.levels import load_levels
-    from dbat.db.text.socials import read_socials
-    from dbat.db.text.textfiles import read_page
-    from dbat.entities.assemblies import assemblyBootAssemblies
     from dbat.io.reader import read_index
-    from dbat.legacy import guilds, mobiles, objects, rooms, shops, triggers, zones
+    from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
+    from dbat.storage.etc import (
+        load_assemblies,
+        load_auction,
+        load_bans,
+        load_config,
+        load_disabled,
+        load_house_control,
+        load_invalid_names,
+        load_mail,
+        load_toplist,
+        read_time,
+    )
+    from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
     from dbat.structs import account
     from dbat.vnum import obj_vnum, room_vnum
 
@@ -303,7 +302,7 @@ def _kinds() -> list[kind]:
 
     def socials(c: case_context) -> None:
         c.g.config_info.operation.use_new_socials = True
-        read_socials(c.g)
+        load_socials(c.g)
 
     def auction(c: case_context) -> object:
         objs: list[Any] = []
@@ -312,7 +311,7 @@ def _kinds() -> list[kind]:
             o.unique_id = 1001 + k
             objs.append(o)
         for o in objs:
-            auc_load(o)
+            load_auction(o)
         c.account = objs  # (the roots)
         return None
 
@@ -428,7 +427,7 @@ def _kinds() -> list[kind]:
             w / "etc/assemblies",
             "etc/assemblies",
             "protos",
-            lambda c: assemblyBootAssemblies(c.g),
+            lambda c: load_assemblies(c.g),
             _world_roots("assemblies"),
         ),
         kind(
@@ -444,7 +443,7 @@ def _kinds() -> list[kind]:
             s / "text/help/extra.hlp",
             "text/help/extra.hlp",
             "empty",
-            _load_world_file(read_help_file),
+            _load_world_file(help.loads),
             _world_roots("help_table"),
         ),
         kind(
@@ -452,26 +451,26 @@ def _kinds() -> list[kind]:
             s / "text/contexthelp",
             "text/contexthelp",
             "empty",
-            lambda c: boot_context_help(c.g),
+            lambda c: load_context_help(c.g),
             _world_roots("context_help_list"),
         ),
         kind("text page", w / "text/news", "text/news", "empty", lambda c: read_page(c.path), lambda c: {}),
-        kind("time", s / "etc/time", "etc/time", "empty", lambda c: read_time_file(c.g, 0), _whole_world),
+        kind("time", s / "etc/time", "etc/time", "empty", lambda c: read_time(c.g, 0), _whole_world),
         kind(
             "toplist",
             s / "intro/P-T/toplist.itr",
             "intro/P-T/toplist.itr",
             "empty",
-            lambda c: topLoad(c.g),
+            lambda c: load_toplist(c.g),
             _world_roots("topname", "toppoint", "TOPLOADED"),
         ),
-        kind("bans", s / "etc/badsites", "etc/badsites", "empty", lambda c: load_banned(c.g), _world_roots("ban_list")),
+        kind("bans", s / "etc/badsites", "etc/badsites", "empty", lambda c: load_bans(c.g), _world_roots("ban_list")),
         kind(
             "xnames",
             s / "misc/xnames",
             "misc/xnames",
             "empty",
-            lambda c: Read_Invalid_List(c.g),
+            lambda c: load_invalid_names(c.g),
             _world_roots("invalid_list"),
         ),
         kind(
@@ -482,8 +481,8 @@ def _kinds() -> list[kind]:
             lambda c: load_disabled(c.g),
             _world_roots("disabled"),
         ),
-        kind("hcontrol", s / "etc/hcontrol", "etc/hcontrol", "empty", lambda c: read_house_control(), lambda c: {}),
-        kind("mail", s / "etc/plrmail", "etc/plrmail", "empty", lambda c: scan_file(c.g), _world_roots("mail")),
+        kind("hcontrol", s / "etc/hcontrol", "etc/hcontrol", "empty", lambda c: load_house_control(), lambda c: {}),
+        kind("mail", s / "etc/plrmail", "etc/plrmail", "empty", lambda c: load_mail(c.g), _world_roots("mail")),
         kind("board", s / "etc/boards/3099", "etc/boards/3099", "protos", board, lambda c: {}),
         kind("auction", s / "etc/auction", "etc/auction", "protos", auction, lambda c: {"objects": c.account}),
         kind("house", s / "house/303.house", "house/303.house", "protos", house(303), _house_roots),

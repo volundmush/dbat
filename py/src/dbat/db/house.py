@@ -21,7 +21,6 @@ from dbat.consts import (
     LogLevel,
     RoomFlag,
 )
-from dbat.db.etc.hcontrol import House_save_control, read_house_control
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -32,6 +31,7 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.registry import id_list
+from dbat.storage.etc import load_house_control, save_house_control
 from dbat.structs import GameWorld, house_control_rec
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.log import mud_log, mudlog
@@ -129,7 +129,7 @@ def House_boot(g: GameWorld) -> None:
     """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
     owner or room is gone, or whose room is a house already, is dropped. load_error if the control file is broken."""
     g.houses.clear()
-    file = read_house_control()
+    file = load_house_control()
     if file.missing:
         mud_log("   No houses to load. File '{}' does not exist.", HCONTROL_FILE)
         return
@@ -148,7 +148,7 @@ def House_boot(g: GameWorld) -> None:
         set_flag(g.room(temp_house.vnum), RoomFlag.HOUSE, True)
         House_load(g, temp_house.vnum)
 
-    House_save_control(g)  # keeps what it held as etc/hcontrol.bak
+    save_house_control(g)  # keeps what it held as etc/hcontrol.bak
     if file.converted:
         mud_log(
             "Converted {} from the old binary format ({:d} houses); the old file is kept as {}.bak",
@@ -321,7 +321,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
     House_crashsave(g, virt_house)
 
     ch.send("House built.  Mazel tov!\r\n")
-    House_save_control(g)
+    save_house_control(g)
 
 
 def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
@@ -351,7 +351,7 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
     g.houses.remove(house)
 
     ch.send("House deleted.\r\n")
-    House_save_control(g)
+    save_house_control(g)
 
     # Now, reset the room_flag.atrium flag on all existing houses' atriums, just in case the house we just deleted
     # shared an atrium with another house. --JE 9/19/94
@@ -373,7 +373,7 @@ def _hcontrol_pay_house(ch: Character, arg: str) -> None:
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "Payment for house {} collected by {}.",
            arg, ch.display_name())  # fmt: skip
     house.last_payment = g.now()
-    House_save_control(g)
+    save_house_control(g)
     ch.send("Payment recorded.\r\n")
 
 
@@ -416,12 +416,12 @@ def do_house(ch: Character, argument: str) -> None:
     else:
         if id_ in house.guests:
             house.guests.remove(id_)
-            House_save_control(g)
+            save_house_control(g)
             ch.send("Guest deleted.\r\n")
             return
         if len(house.guests) == MAX_GUESTS:
             ch.send("You have too many guests.\r\n")
             return
         house.guests.append(id_)
-        House_save_control(g)
+        save_house_control(g)
         ch.send("Guest added.\r\n")

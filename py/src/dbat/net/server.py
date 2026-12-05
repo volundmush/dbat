@@ -26,9 +26,6 @@ from dbat.consts import (
 )
 from dbat.db.db import boot_db, boot_world
 from dbat.db.etc.bans import free_ban_list
-from dbat.db.etc.config_file import load_config
-from dbat.db.etc.time_file import save_mud_time
-from dbat.db.etc.toplist import topLoad
 from dbat.db.objsave import Crash_save_all
 from dbat.db.text.textfiles import reboot_wizlists
 from dbat.entities.game_world import game_world_create
@@ -43,6 +40,7 @@ from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_pro
 from dbat.net.input import process_input
 from dbat.net.output import process_output
 from dbat.olc.genolc import save_all
+from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.structs import GameWorld, room_vnum
 from dbat.util.log import mud_log, mudlog, setup_log
 from dbat.util.rng import circle_srandom
@@ -108,7 +106,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
     signal_setup()
     mud_log("Loading Space Map. ")
     _load_surface_map(g)
-    topLoad(g)  # Load the toplist
+    load_toplist(g)  # Load the toplist
     # If we made it this far, we will be able to restart without problem.
     with contextlib.suppress(OSError):
         os.remove(KILLSCRIPT_FILE)
@@ -125,7 +123,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
     if g.circle_reboot != 2:
         save_all(g)
     mud_log("Saving current MUD time.")
-    save_mud_time(g, g.time_info)
+    save_time(g, g.time_info)
     if g.circle_reboot:
         mud_log("Rebooting.")
         sys.exit(52)  # what's so great about HHGTTG, anyhow?

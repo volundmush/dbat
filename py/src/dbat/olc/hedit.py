@@ -19,13 +19,13 @@ from dbat.consts import (
     SaveKind,
     StringAdd,
 )
-from dbat.db.text.help import save_help
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.modify import string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
+from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
 from dbat.structs import GameWorld, descriptor_data, help_index_element
 from dbat.util.asserts import nn

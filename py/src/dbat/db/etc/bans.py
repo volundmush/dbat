@@ -4,90 +4,23 @@ one, a line."""
 
 from __future__ import annotations
 
-import os
-
 from dbat.consts import (
-    BAN_FILE,
     BANNED_SITE_LENGTH,
     MAX_INPUT_LENGTH,
-    MAX_INVALID_NAMES,
     MAX_NAME_LENGTH,
-    XNAME_FILE,
     AdminLevel,
     Ban,
     LogLevel,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
-from dbat.io.load_error import load_error
-from dbat.io.paths import why_unreadable
-from dbat.io.reader import fields, text_reader
-from dbat.io.writer import text_writer
 from dbat.structs import GameWorld, ban_list_element
 from dbat.util.args import take_arg
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
+lazy from dbat.storage.etc import save_bans
 
-__all__ = [
-    "Read_Invalid_List",
-    "Valid_Name",
-    "do_ban",
-    "do_unban",
-    "free_ban_list",
-    "isbanned",
-    "load_banned",
-    "save_ban_list",
-]
-
-
-def load_banned(g: GameWorld) -> None:
-    g.ban_list.clear()
-    try:
-        reader = text_reader.open(BAN_FILE)
-    except load_error:
-        if os.path.exists(BAN_FILE):
-            mud_log("SYSERR: Unable to open banfile '{}': {}", BAN_FILE, why_unreadable(BAN_FILE))
-        else:
-            mud_log("   Ban file '{}' doesn't exist.", BAN_FILE)
-        return
-    # the whole file is one run of words, read four at a time until four can't be (quirk: line ends don't count)
-    f = fields(reader.text)
-    while True:
-        before = f.count
-        type_ = f.word("", 99)
-        site = f.word("", BANNED_SITE_LENGTH)
-        date = f.number(0)
-        name = f.word("", 20)
-        if f.count != before + 4:
-            break
-        node = ban_list_element(site=site, name=name, date=date)
-        for kind in Ban:
-            if type_ == kind.label:
-                node.type = kind
-        g.ban_list.insert(0, node)
-
-
-def save_ban_list(g: GameWorld) -> None:
-    out = text_writer(BAN_FILE)
-    for n in reversed(g.ban_list):  # the list is newest first; the file, oldest
-        out.write(f"{n.type.label} {n.site} {n.date:d} {n.name}\n")
-    out.commit()
-
-
-def Read_Invalid_List(g: GameWorld) -> None:
-    """misc/xnames; load_error if it holds too many names."""
-    try:
-        reader = text_reader.open(XNAME_FILE)
-    except load_error:
-        mud_log("SYSERR: Unable to open '{}' for reading", XNAME_FILE)
-        return
-    g.invalid_list.clear()
-    while (line := reader.line()) is not None:
-        if len(g.invalid_list) >= MAX_INVALID_NAMES:
-            raise reader.fail("too many invalid names; change MAX_INVALID_NAMES in ban.hpp")
-        g.invalid_list.append(line)
-    if len(g.invalid_list) >= MAX_INVALID_NAMES:  # quirk: a full list is too many, as the old reader found
-        raise reader.fail("too many invalid names; change MAX_INVALID_NAMES in ban.hpp")
+__all__ = ["Valid_Name", "do_ban", "do_unban", "free_ban_list", "isbanned"]
 
 
 def isbanned(g: GameWorld, hostname: str) -> Ban:
@@ -144,7 +77,7 @@ def do_ban(ch: Character, argument: str) -> None:
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} has banned {} for {} players.",
            ch.display_name(), site, ban_node.type.label)  # fmt: skip
     ch.send("Site banned.\r\n")
-    save_ban_list(g)
+    save_bans(g)
 
 
 def do_unban(ch: Character, argument: str) -> None:
@@ -161,7 +94,7 @@ def do_unban(ch: Character, argument: str) -> None:
     ch.send("Site unbanned.\r\n")
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.GOD, ch.invis_level), True, "{} removed the {}-player ban on {}.",
            ch.display_name(), ban_node.type.label, ban_node.site)  # fmt: skip
-    save_ban_list(g)
+    save_bans(g)
 
 
 def Valid_Name(g: GameWorld, newname: str) -> bool:

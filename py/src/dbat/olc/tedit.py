@@ -25,7 +25,6 @@ from dbat.consts import (
     StringAdd,
     act_to,
 )
-from dbat.db.etc.time_file import save_mud_time
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -34,6 +33,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.session import leave_olc, olc_session, open_session
+from dbat.storage.etc import save_time
 from dbat.structs import descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -64,7 +64,7 @@ def news_string_cleanup(d: descriptor_data, terminator: StringAdd) -> None:
             else:
                 d.newsbuf = ""
                 g.NEWSUPDATE = g.now()
-                save_mud_time(g, g.time_info)
+                save_time(g, g.time_info)
                 for i in g.each_connection():
                     if not desc_is_playing(i):
                         continue
@@ -128,7 +128,7 @@ class text_file_editor(olc_session):
         write_to_output(d, "Saved.\r\n")
         if news:
             g.NEWSUPDATE = g.now()
-            save_mud_time(g, g.time_info)
+            save_time(g, g.time_info)
             for i in g.each_connection():
                 ich = i.character
                 if (

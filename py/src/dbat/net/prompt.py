@@ -15,7 +15,7 @@ from dbat.consts import (
     Position,
     PrefFlag,
 )
-from dbat.db.etc.mail_file import has_mail
+from dbat.db.mail import has_mail
 from dbat.entities.flags import has_flag
 from dbat.races import Race
 from dbat.structs import descriptor_data

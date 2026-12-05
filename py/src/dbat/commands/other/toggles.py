@@ -15,7 +15,7 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
-from dbat.db.etc.mail_file import has_mail
+from dbat.db.mail import has_mail
 from dbat.entities.flags import has_flag, toggle_flag
 from dbat.net.messages import act, act_target
 from dbat.skills import Skill

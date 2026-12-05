@@ -29,7 +29,7 @@ from dbat.consts import (
     Sex,
     WearSlot,
 )
-from dbat.db.etc.mail_file import has_mail
+from dbat.db.mail import has_mail
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.name_table import name_table

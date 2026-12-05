@@ -18,16 +18,15 @@ buffer reads it, losing its last character as though it were the line end.
 
 from __future__ import annotations
 
-from dbat.consts import MAX_INPUT_LENGTH, MAX_STRING_LENGTH, SOCMESS_FILE, SOCMESS_FILE_NEW, Position
+from dbat.consts import MAX_INPUT_LENGTH, MAX_STRING_LENGTH, Position
 from dbat.game_enum import member_or
-from dbat.io.load_error import load_error
-from dbat.io.reader import chopped_piece, fgets_piece, fields, text_reader
-from dbat.io.writer import text_writer
+from dbat.legacy.text import TextReader, chopped_piece, fgets_piece, scanf
+from dbat.load_error import load_error
 from dbat.structs import GameWorld, social_messg
 from dbat.util.ctype import is_space
 from dbat.util.log import mud_log
 
-__all__ = ["read_socials", "save_socials"]
+__all__ = ["dumps", "loads"]
 
 # A social's messages in the order the file has them; the old form has the first 8
 _MESSAGES = (
@@ -71,7 +70,7 @@ def _count_socials(text: str, new_form: bool) -> tuple[int, str]:
 class _social_reader:
     """The socials file, read a character at a time."""
 
-    def __init__(self, reader: text_reader) -> None:
+    def __init__(self, reader: TextReader) -> None:
         self.reader = reader
         self.text = reader.text
         self.at = 0
@@ -80,36 +79,27 @@ class _social_reader:
         while self.at < len(self.text) and is_space(self.text[self.at]):
             self.at += 1
 
-    def _take(self, f: fields) -> None:
-        self.at = len(self.text) - len(f.rest)
-
     def word(self, w: str) -> str:
         """fscanf(" %s "): a word and the whitespace either side of it; w, as it was, at the end."""
-        f = fields(self.text[self.at :])
-        read = f.word("", _FGETS_BUFFER - 1)
-        if not f.count:
+        s = scanf(self.text[self.at :], f"%{_FGETS_BUFFER - 1}s")
+        if not s.read:
             return w
-        self._take(f)
+        self.at = len(self.text) - len(s.rest)
         self._skip_spaces()
-        return read
+        return s[0]
 
     def fields(self, with_sort_as: bool, numbers: list[int]) -> tuple[int, str]:
         """fscanf(" %s %d %d ...") into sort_as and numbers (changed in place), then the whitespace after them: how
         many it read, and sort_as."""
-        f = fields(self.text[self.at :])
-        sort_as = ""
-        if with_sort_as:
-            sort_as = f.word(sort_as, MAX_INPUT_LENGTH - 1)
-            if not f.count:
-                return 0, sort_as
-        for i in range(len(numbers)):
-            before = f.count
-            numbers[i] = f.number(numbers[i])
-            if f.count == before:
-                break
-        self._take(f)
+        fmt = (f"%{MAX_INPUT_LENGTH - 1}s " if with_sort_as else "") + "%d " * len(numbers)
+        s = scanf(self.text[self.at :], fmt)
+        if with_sort_as and not s.read:
+            return 0, ""
+        values = s[1:] if with_sort_as else s[:]
+        numbers[:] = [n if v is None else v for v, n in zip(values, numbers, strict=True)]
+        self.at = len(self.text) - len(s.rest)
         self._skip_spaces()
-        return f.count, sort_as
+        return s.read, s[0] if with_sort_as else ""
 
     def message(self, social: int) -> str | None:
         """A message by fread_action()'s rules: the rest of the line, or None for "#"; load_error at the end of the
@@ -127,9 +117,8 @@ class _social_reader:
         return load_error(self.reader.name, line, message)
 
 
-def read_socials(g: GameWorld) -> None:
-    new_form = g.config_info.operation.use_new_socials
-    reader = text_reader.open(SOCMESS_FILE_NEW if new_form else SOCMESS_FILE)
+def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
+    """The socials, into g.soc_mess_list; load_error if the file is damaged."""
     count, word = _count_socials(reader.text, new_form)
     g.top_of_socialt += count
     mud_log("Social table contains {:d} socials.", g.top_of_socialt)
@@ -179,17 +168,18 @@ def read_socials(g: GameWorld) -> None:
     g.top_of_socialt = curr_soc
 
 
-def save_socials(g: GameWorld) -> bool:
-    out = text_writer(SOCMESS_FILE_NEW)
+def dumps(g: GameWorld) -> str:
+    """The socials, in the new form."""
+    out: list[str] = []
     for i in range(g.top_of_socialt + 1):
         s = g.soc_mess_list[i]
-        out.write(
+        out.append(
             f"~{s.command} {s.sort_as} {s.hide:d} {s.min_char_position.id:d} {s.min_victim_position.id:d} "
             f"{s.min_level_char:d}\n"
         )
         for name in _MESSAGES:
             message = getattr(s, name)
-            out.write(f"{'#' if message is None else message}\n")
-        out.write("\n")
-    out.write("$\n")
-    return out.commit()
+            out.append(f"{'#' if message is None else message}\n")
+        out.append("\n")
+    out.append("$\n")
+    return "".join(out)

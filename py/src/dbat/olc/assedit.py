@@ -8,13 +8,9 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.consts import AssemblyType, ConnectionState
-from dbat.entities.assemblies import (
-    assemblyAddComponent,
-    assemblyCreate,
-    assemblyDestroy,
-    assemblySaveAssemblies,
-)
+from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate, assemblyDestroy
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session
+from dbat.storage.etc import save_assemblies
 from dbat.structs import component_data, descriptor_data, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
@@ -71,7 +67,7 @@ class assembly_editor(olc_session):
                 for part in self.components:
                     assemblyAddComponent(g, self.vnum, part.lVnum, part.bExtract, part.bInRoom)
                 ch.send("\r\nSaving all assemblies\r\n")
-                assemblySaveAssemblies(g)
+                save_assemblies(g)
                 leave_olc(d)
             elif answer in ("t", "T"):
                 for counter in AssemblyType:

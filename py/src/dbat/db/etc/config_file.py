@@ -3,8 +3,6 @@ a "tag = value" line each (what each tag sets is cedit's config_load_option())."
 
 from __future__ import annotations
 
-import sys
-
 from dbat.consts import CreationMethod
 from dbat.consts.other.config import (
     DFLT_DIR,
@@ -76,13 +74,9 @@ from dbat.consts.other.config import (
     use_autowiz,
     use_new_socials,
 )
-from dbat.io.load_error import load_error
-from dbat.io.reader import text_reader
-from dbat.olc.cedit import config_load_option
 from dbat.structs import GameWorld
-from dbat.util.log import mud_log
 
-__all__ = ["load_config", "load_default_config"]
+__all__ = ["load_default_config"]
 
 
 def load_default_config(g: GameWorld) -> None:
@@ -159,36 +153,3 @@ def load_default_config(g: GameWorld) -> None:
     c.ticks.pulse_usage = pulse_usage
     c.ticks.pulse_timesave = pulse_timesave
     c.creation.method = CreationMethod.METHOD_1
-
-
-def _split_option(line: str) -> tuple[str, str]:
-    """ "tag = value": the tag is what is before the "=", its spaces taken out (quirk: "a b" is "ab"); the value is
-    after it and the spaces and "="s that follow."""
-    equals = line.find("=")
-    if equals == -1:
-        equals = len(line)
-    tag = line[:equals].replace(" ", "")
-    value = line[equals:].lstrip("= ")
-    return tag, value
-
-
-def load_config(g: GameWorld) -> None:
-    """The defaults, then g.config_info.CONFFILE over them (or DFLT_DIR's, if it isn't where the game starts)."""
-    load_default_config(g)
-    try:
-        reader = text_reader.open(g.config_info.CONFFILE)
-    except load_error:
-        try:
-            reader = text_reader.open(f"{DFLT_DIR}/{g.config_info.CONFFILE}")
-        except load_error:
-            mud_log("SYSERR: Game Config File: {}: can't be opened", g.config_info.CONFFILE)
-            return
-    while (line := reader.line()) is not None:
-        tag, value = _split_option(line)
-        try:
-            config_load_option(g, tag, value, reader)
-        except load_error as e:
-            mud_log("SYSERR: {}", e.text())
-            sys.exit(1)
-    if not g.config_info.operation.DFLT_DIR:  # an empty DFLT_DIR line
-        g.config_info.operation.DFLT_DIR = DFLT_DIR

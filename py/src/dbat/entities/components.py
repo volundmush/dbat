@@ -361,11 +361,11 @@ def _vnum_above(v: obj_vnum | None, n: int) -> bool:
 def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     """obj_to_room(): an object put in a room, with what a room does to what arrives (a garden vaporizes it, water
     sinks it, the sky drops it, a hatch brings its vehicle)."""
-    from dbat.db.etc.auction import auc_load
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.objects import obj_get_vnum
     from dbat.entities.room_utils import room_sect
     from dbat.net.messages import act, act_target
+    from dbat.storage.etc import load_auction
 
     r = obj.world.room(room) if obj is not None else None
     if obj is None or r is None:
@@ -389,7 +389,7 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
         obj.extract()
         return
     if room == room_vnum(80):
-        auc_load(obj)
+        load_auction(obj)
     _check_registered(obj, "obj_to_room")
     r.contents.add(obj.id)
     obj.in_room = room

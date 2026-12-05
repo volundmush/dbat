@@ -277,9 +277,9 @@ def _timed_dt(g: GameWorld) -> None:
 
 
 def _timesave(g: GameWorld) -> None:
-    from dbat.db.etc.time_file import save_mud_time
+    from dbat.storage.etc import save_time
 
-    save_mud_time(g, g.time_info)
+    save_time(g, g.time_info)
 
 
 # In the order the heartbeat does them (game_loop.cpp's HEARTBEAT)

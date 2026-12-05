@@ -30,7 +30,6 @@ from dbat.consts import (
     Sector,
     act_to,
 )
-from dbat.db.etc.time_file import save_mud_time
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import getter, setter
@@ -39,6 +38,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_target
+from dbat.storage.etc import save_time
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -81,7 +81,7 @@ def _load_shadow_dragon(g: GameWorld, field: str, vnum: mob_vnum) -> None:
 def load_shadow_dragons(g: GameWorld) -> None:
     for place, vnum in _DRAGONS:
         _load_shadow_dragon(g, place, vnum)
-    save_mud_time(g, g.time_info)
+    save_time(g, g.time_info)
 
 
 # Shenron's coming and going, by the count of seconds left in his summoning
@@ -137,7 +137,7 @@ def wishSYS(g: GameWorld) -> None:
             g.SHENRON = False
         g.DRAGONC -= 1
         if count == 0:
-            save_mud_time(g, g.time_info)
+            save_time(g, g.time_info)
         if g.WISH[0] == 1 and g.WISH[1] == 1:
             g.DRAGONC = 0
             g.WISH[0] = 0
@@ -158,7 +158,7 @@ def wishSYS(g: GameWorld) -> None:
             setattr(g, _DRAGONS[place][0], num)
             place += 1
         num = room_vnum(rand_number(g, 200, 20000))
-        save_mud_time(g, g.time_info)
+        save_time(g, g.time_info)
     for field_, vnum in _DRAGONS:
         char_to_room(g.read_mobile(vnum), getattr(g, field_))
     dragon = g.characters.find(g.EDRAGON_uid)
@@ -698,5 +698,5 @@ def shenron_hears(ch: Character, text: str) -> bool:
     # quirk: saves the first one named once for each one named
     for _ in range(w.count()):
         save_char(w.first())
-    save_mud_time(g, g.time_info)
+    save_time(g, g.time_info)
     return True

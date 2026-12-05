@@ -33,7 +33,6 @@ from dbat.consts import (
     Stat,
     act_to,
 )
-from dbat.db.etc.time_file import save_mud_time
 from dbat.db.etc.toplist import topWrite
 from dbat.db.players.pfile import save_char
 from dbat.entities import Character
@@ -49,6 +48,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.storage.etc import save_time
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
@@ -1144,7 +1144,7 @@ def base_update(g: GameWorld) -> None:
     if g.INTERESTTIME != 0 and g.now() >= g.INTERESTTIME and g.now() != 0:
         g.INTERESTTIME = g.now() + 86400
         g.LASTINTEREST = g.now()
-        save_mud_time(g, g.time_info)
+        save_time(g, g.time_info)
         cash = countch = True
     if g.TOPCOUNTDOWN > 0:
         g.TOPCOUNTDOWN -= 4

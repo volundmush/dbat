@@ -23,8 +23,6 @@ from dbat.consts import (
     ConnectionState,
 )
 from dbat.db.db import boot_db
-from dbat.db.etc.config_file import load_config
-from dbat.db.etc.toplist import topLoad
 from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_crashsave
 from dbat.db.players.index import create_entry, save_player_index
@@ -39,6 +37,7 @@ from dbat.net.input import write_to_q
 from dbat.net.nanny import enter_player_game
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.storage.etc import load_config, load_toplist
 from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, do_start
 from dbat.util.formatting import str_format
@@ -156,7 +155,7 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
     g.no_rent_check = 1
     g.scheduler.clear()
     boot_db(g)
-    topLoad(g)
+    load_toplist(g)
     _read_surface_map(g)
     return g
 

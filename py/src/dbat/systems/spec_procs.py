@@ -37,7 +37,6 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 lazy from dbat.commands.objects import CmdDrop
-lazy from dbat.db.etc.auction import auc_save
 lazy from dbat.db.players.accounts import rIntro
 lazy from dbat.db.players.pfile import load_char, save_char
 lazy from dbat.entities.characters import clear_char
@@ -48,6 +47,7 @@ lazy from dbat.entities.room_utils import (
     room_set_gravity,
 )
 lazy from dbat.net.messages import act, act_target
+lazy from dbat.storage.etc import save_auction
 lazy from dbat.systems.local_limits import gain_exp
 lazy from dbat.systems.search import get_char_room, get_obj_in_list_vis, get_player_vis, search_target
 
@@ -222,7 +222,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
                                             obj.short_description))  # fmt: skip
             obj.leave()
             ch.inventory.add(obj)
-            auc_save(g)
+            save_auction(g)
 
         if not found:
             ch.send("There are no items being auctioned by you.\r\n")
@@ -251,7 +251,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
             obj.leave()
             ch.inventory.add(obj)
             ch.send("You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
-            auc_save(g)
+            save_auction(g)
 
             for d in g.each_connection():
                 if d.connected != ConnectionState.PLAYING or nn(d.character).is_npc():
@@ -321,7 +321,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
         obj2.curBidder = -1
         obj2.leave()
         obj_to_room(obj2, auct_room)
-        auc_save(g)
+        save_auction(g)
         ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
         mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
                            obj2.short_description, add_commas(obj2.bid)))  # fmt: skip

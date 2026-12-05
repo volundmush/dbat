@@ -22,7 +22,6 @@ from dbat.consts import (
     LogLevel,
     PlayerFlag,
 )
-from dbat.db.etc.time_file import save_mud_time
 from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.db.players.pfile import load_char, save_char
@@ -38,6 +37,7 @@ from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
+from dbat.storage.etc import save_time
 from dbat.structs import GameWorld, descriptor_data, player_special_data, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -251,7 +251,7 @@ def execute_copyover(g: GameWorld) -> None:
 
     # Consider changing all saved areas here, if you use OLC
     save_all(g)
-    save_mud_time(g, g.time_info)
+    save_time(g, g.time_info)
     House_save_all(g)
     _save_players_without_connections(g)
 

@@ -22,7 +22,6 @@ from dbat.consts import (
     WearFlag,
     act_to,
 )
-from dbat.db.etc.mail_file import has_mail, save_mail_file
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -34,6 +33,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text
 lazy from dbat.olc.modify import string_write, text_slot
+lazy from dbat.storage.etc import save_mail
 
 __all__ = ["notify_if_playing", "postmaster", "store_mail"]
 
@@ -45,7 +45,7 @@ def _mail_recip_ok(g: GameWorld, name: str) -> bool:
 
 def _commit_mail(g: GameWorld) -> None:
     """Writes the letters to the mail file, or disables mail if it can't."""
-    if not save_mail_file(g):
+    if not save_mail(g):
         mud_log(str_format("SYSERR: Mail system disabled! Unable to write mail file '{}'.", MAIL_FILE))
         g.no_mail = True
 
@@ -205,3 +205,11 @@ def notify_if_playing(from_: Character, recipient_id: int) -> None:
     for d in g.each_connection():
         if desc_is_playing(d) and nn(d.character).idnum == recipient_id and has_mail(g, nn(d.character).idnum):
             nn(d.character).send("\r\n\007\007\007@G@lYou have new mudmail from {}.@n\r\n", from_.display_name())
+
+
+def has_mail(g: GameWorld, recipient: int) -> bool:
+    """(mail.cpp) Whether any letter waits for the player of that idnum."""
+    if recipient < 0:
+        mud_log("SYSERR: Mail system -- non fatal error #1 (searchee == {:d}).", recipient)
+        return False
+    return any(m.to == recipient for m in g.mail)

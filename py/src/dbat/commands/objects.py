@@ -68,7 +68,6 @@ from dbat.consts import (
     find_dots,
 )
 from dbat.db.boards import board_vnum_of, remove_board_msg
-from dbat.db.etc.auction import auc_save
 from dbat.entities import Character, Object
 from dbat.entities.assemblies import assemblyCheckComponents, assemblyGetType
 from dbat.entities.flags import has_flag, set_flag
@@ -90,6 +89,7 @@ from dbat.entities.room_utils import (
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
+from dbat.storage.etc import save_auction
 from dbat.structs import GameWorld, affected_type, extra_descr_data, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import invalid_class, level_exp
 from dbat.systems.feats import is_proficient_with_armor, is_proficient_with_weapon
@@ -1389,7 +1389,7 @@ def _place_bid(ch: Character, lot: Object, amount: int) -> None:
         return
     lot.bid = amount
     lot.curBidder = ch.id
-    auc_save(g)
+    save_auction(g)
     # quirk: the log has the thing and the amount the wrong way round
     mud_log("AUCTION: {} has bid {} on {}", ch.display_name(), lot.short_description, add_commas(amount))
     for d in g.each_connection():

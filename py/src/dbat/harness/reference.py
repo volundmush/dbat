@@ -29,25 +29,14 @@ from pathlib import Path
 from dbat.consts import CONFIG_FILE
 from dbat.db.boards import save_board
 from dbat.db.db import boot_db
-from dbat.db.disabled import save_disabled
-from dbat.db.etc.auction import auc_save
-from dbat.db.etc.bans import save_ban_list
-from dbat.db.etc.config_file import load_config
-from dbat.db.etc.hcontrol import House_save_control
-from dbat.db.etc.mail_file import save_mail_file
-from dbat.db.etc.time_file import save_mud_time
-from dbat.db.etc.toplist import save_toplist, topLoad
 from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_load
 from dbat.db.players.aliases import read_aliases, write_aliases
 from dbat.db.players.index import save_player_index
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars, save_char_vars
-from dbat.db.text.help import save_help
-from dbat.db.text.socials import save_socials
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
-from dbat.entities.assemblies import assemblySaveAssemblies
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness import cases as cases_module
@@ -56,6 +45,19 @@ from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
 from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
+from dbat.storage.etc import (
+    load_config,
+    load_toplist,
+    save_assemblies,
+    save_auction,
+    save_bans,
+    save_disabled,
+    save_house_control,
+    save_mail,
+    save_time,
+    save_toplist,
+)
+from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
 from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.util.log import set_logfile
@@ -150,20 +152,20 @@ def roundtrip(g: GameWorld) -> None:
             save_triggers(z)
         save_zone(g, z)
     save_config(g, None)
-    save_mud_time(g, g.time_info)
-    auc_save(g)
-    assemblySaveAssemblies(g)
+    save_time(g, g.time_info)
+    save_auction(g)
+    save_assemblies(g)
     save_player_index(g)
     for b in g.bboards:
         save_board(g, b)
     House_save_all(g)
-    House_save_control(g)
-    save_mail_file(g)
-    save_ban_list(g)
+    save_house_control(g)
+    save_mail(g)
+    save_bans(g)
     save_disabled(g)
     save_help(g)
     save_socials(g)
-    topLoad(g)  # (the server loads it, not the boot)
+    load_toplist(g)  # (the server loads it, not the boot)
     save_toplist(g)
 
 

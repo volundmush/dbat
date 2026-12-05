@@ -4,58 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import INTRO_FILE, AdminLevel
+from dbat.consts import AdminLevel
 from dbat.entities import Character
-from dbat.io.load_error import load_error
-from dbat.io.paths import player_file
-from dbat.io.reader import fields, text_reader
-from dbat.io.writer import text_writer
 from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
-from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase
+lazy from dbat.storage.etc import save_toplist
 
-__all__ = ["save_toplist", "topLoad", "topWrite"]
-
-
-def topLoad(g: GameWorld) -> None:
-    """25 places, a line each; any the file is short of are empty. A line whose points can't be read keeps them as
-    they were."""
-    path = player_file(INTRO_FILE, "toplist")
-    try:
-        if path is None:
-            raise load_error("", 0, "")
-        file = text_reader.open(path)
-    except load_error:
-        mud_log("ERROR: Toplist file does not exist.")
-        return
-    g.TOPLOADED = 1
-    x = 0
-    while x < 25:
-        line = file.line()
-        if line is None:
-            break
-        f = fields(line)
-        name = f.word("", 49)
-        points = f.number64(0)
-        if f.count == 2:
-            g.toppoint[x] = points
-        g.topname[x] = name
-        x += 1
-    while x < 25:
-        g.topname[x] = ""
-        x += 1
-
-
-def save_toplist(g: GameWorld) -> None:
-    path = player_file(INTRO_FILE, "toplist")
-    if path is None:
-        return
-    out = text_writer(path)
-    for x in range(25):
-        out.print("{} {:d}\n", g.topname[x], g.toppoint[x])
-    if not out.commit():
-        mud_log("ERROR: could not save Toplist File, {}.", path)
+__all__ = ["topWrite"]
 
 
 # The toplist's sections, five places each, in the order g.topname and g.toppoint hold them: the label, the value, and
@@ -67,6 +23,7 @@ _SECTIONS: tuple[tuple[str, Callable[[GameWorld, Character], int], bool], ...] =
     ("zenni", lambda g, ch: ch.bank_gold + ch.gold, False),
     ("RPP", lambda g, ch: ch.trp, True),
 )
+
 _PLACES = 5 * len(_SECTIONS)
 
 
