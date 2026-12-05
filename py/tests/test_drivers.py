@@ -1,4 +1,4 @@
-"""The case drivers (dbat.harness.commands, techniques, combat, login, olc, bot) against Python's own reference,
+"""The case drivers (dbat.harness.commands, techniques, combat, login, olc, files, bot) against Python's own reference,
 py/tests/reference/DRIVER: no case may differ, be missing from the reference, or be in it and not run.
 
 After a change that is meant to change what the game does, record the new reference and review it before committing:
@@ -17,7 +17,7 @@ import pytest
 from dbat.harness.cases import REFERENCE
 from dbat.harness.techniques import run_parallel
 
-QUICK = ["login", "olc"]
+QUICK = ["login", "olc", "files"]
 SLOW = ["commands", "techniques", "combat", "bot"]
 
 

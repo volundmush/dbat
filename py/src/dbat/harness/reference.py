@@ -29,16 +29,22 @@ from pathlib import Path
 from dbat.consts import CONFIG_FILE
 from dbat.db.boards import save_board
 from dbat.db.db import boot_db
+from dbat.db.disabled import save_disabled
 from dbat.db.etc.auction import auc_save
+from dbat.db.etc.bans import save_ban_list
 from dbat.db.etc.config_file import load_config
 from dbat.db.etc.hcontrol import House_save_control
+from dbat.db.etc.mail_file import save_mail_file
 from dbat.db.etc.time_file import save_mud_time
+from dbat.db.etc.toplist import save_toplist, topLoad
 from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_load
 from dbat.db.players.aliases import read_aliases, write_aliases
 from dbat.db.players.index import save_player_index
 from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars, save_char_vars
+from dbat.db.text.help import save_help
+from dbat.db.text.socials import save_socials
 from dbat.db.world.guilds import save_guilds
 from dbat.db.world.mobiles import save_mobiles
 from dbat.db.world.objects import save_objects
@@ -104,6 +110,11 @@ SAVED = [
     ("etc", "auction"),
     ("etc", "assemblies"),
     ("plrfiles", "index"),
+    ("etc", "badsites"),
+    (".", "disabled.cmds"),
+    ("text/help", ".hlp"),
+    ("misc", "socials.new"),
+    ("intro/P-T", "toplist.itr"),
 ]
 
 
@@ -153,6 +164,13 @@ def roundtrip(g: GameWorld) -> None:
         save_board(g, b)
     House_save_all(g)
     House_save_control(g)
+    save_mail_file(g)
+    save_ban_list(g)
+    save_disabled(g)
+    save_help(g)
+    save_socials(g)
+    topLoad(g)  # (the server loads it, not the boot)
+    save_toplist(g)
 
 
 def _mode(ref: Path) -> tuple[str, int]:

@@ -1,0 +1,22 @@
+# dbat hcontrol 2
+#303
+Atrium: 302
+Exit: 1
+Built: 1796544000
+Mode: 0
+Owner: 7
+Paid: 1799913600
+Bits: 0
+BuiltBy: 2
+Guests:
+#310
+Atrium: 305
+Exit: 3
+Built: 1765440000
+Mode: 0
+Owner: 9
+Paid: 1799740800
+Bits: 0
+BuiltBy: 2
+Guests: 7 11 12
+Spare: 5 0 0 0 0 0

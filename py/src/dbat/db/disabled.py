@@ -20,7 +20,7 @@ from dbat.util.asserts import nn
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import str_eq_nocase
 
-__all__ = ["check_disabled", "do_disable", "load_disabled"]
+__all__ = ["check_disabled", "do_disable", "load_disabled", "save_disabled"]
 
 
 def load_disabled(g: GameWorld) -> None:
@@ -86,7 +86,7 @@ def do_disable(ch: Character, argument: str) -> None:
         ch.send("Command '{}' enabled.\r\n", nn(p.command).name)
         mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has enabled the command '{}'.", ch.display_name(),
                nn(p.command).name)  # fmt: skip
-        _save_disabled(g)  # save to disk
+        save_disabled(g)  # save to disk
         return
 
     # not a disabled command, check if the command exists
@@ -107,10 +107,10 @@ def do_disable(ch: Character, argument: str) -> None:
     ch.send("Command '{}' disabled.\r\n", found.name)
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "(GC) {} has disabled the command '{}'.", ch.display_name(),
            found.name)  # fmt: skip
-    _save_disabled(g)  # save to disk
+    save_disabled(g)  # save to disk
 
 
-def _save_disabled(g: GameWorld) -> None:
+def save_disabled(g: GameWorld) -> None:
     if not g.disabled:
         # delete file if no commands are disabled
         with contextlib.suppress(OSError):
