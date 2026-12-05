@@ -36,6 +36,6 @@
 5 py/src/dbat/olc/redit.py
 64 py/src/dbat/olc/sedit.py
 1 py/src/dbat/olc/session.py
-79 py/src/dbat/olc/zedit.py
+2 py/src/dbat/olc/zedit.py
 1 py/src/dbat/storage/world.py
 1 py/src/dbat/systems/spells.py

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, ScriptType, Sector, WearSlot, ZoneFlag
 from dbat.entities.entity import Entity
@@ -21,14 +21,12 @@ lazy from dbat.entities.flags import set_flag
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_dir_option, room_sect
+lazy from dbat.structs import Char, reset_com
 lazy from dbat.systems.search import get_obj_in_list_num, get_obj_num
 lazy from dbat.systems.spec_procs import shop_keeper
 lazy from dbat.systems.zone_reset import DISABLED, attach, log_zone_error, post_reset, pre_reset
 lazy from dbat.util.rng import rand_number
 lazy from dbat.vnum import mob_vnum, obj_vnum, room_vnum, vnum_or_none
-
-if TYPE_CHECKING:
-    from dbat.structs import reset_com
 
 __all__ = ["Zone"]
 
@@ -49,6 +47,52 @@ class Zone(Entity):
     max_level: int = 0
     zone_flags: ZoneFlag = field(default_factory=lambda: ZoneFlag(0))
     cmd: list[reset_com] = field(default_factory=lambda: [])
+
+    # ---- the reset commands as the editors change them (they end with an 'S') ----
+
+    @staticmethod
+    def no_commands() -> list[reset_com]:
+        """A command list with none in it: only the closing 'S'"""
+        return [reset_com(command=Char.of("S"))]
+
+    def command_count(self) -> int:
+        """The commands before the closing 'S'."""
+        count = 0
+        while chr(self.cmd[count].command.code) != "S":
+            count += 1
+        return count
+
+    def insert_command(self, command: reset_com, pos: int) -> None:
+        """A copy of command (which may be in the list) put at pos."""
+        if not self.cmd:
+            self.cmd = Zone.no_commands()
+        self.cmd.insert(pos, dataclasses.replace(command))
+
+    def new_command(self, pos: int) -> bool:
+        """A new, blank command ('N') put at pos; False if pos is past the end."""
+        if pos < 0 or pos > self.command_count():
+            return False
+        self.insert_command(reset_com(command=Char.of("N")), pos)
+        return True
+
+    def delete_command(self, pos: int) -> None:
+        """The command at pos taken out, if there is one."""
+        if 0 <= pos < self.command_count():
+            del self.cmd[pos]
+
+    def remove_room_commands(self, room: room_vnum) -> None:
+        """Every command acting on room taken out (the editor puts its own in their place)."""
+        subcmd = 0
+        cmd_room = room_vnum(-2)
+        while (c := chr(self.cmd[subcmd].command.code)) != "S":
+            if c in "MOTV":
+                cmd_room = room_vnum(self.cmd[subcmd].arg3)
+            elif c in "DR":
+                cmd_room = room_vnum(self.cmd[subcmd].arg1)
+            if cmd_room == room:
+                del self.cmd[subcmd]
+            else:
+                subcmd += 1
 
     def place(self) -> int:
         """The zone's place among all the zones, as when zones were an array; -1 for none."""

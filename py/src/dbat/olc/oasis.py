@@ -67,7 +67,7 @@ lazy from dbat.olc.redit import RoomEditor, start_room_editor
 lazy from dbat.olc.sedit import shop_editor, start_shop_editor
 lazy from dbat.olc.session import open_session
 lazy from dbat.olc.tedit import start_text_file_editor
-lazy from dbat.olc.zedit import new_zone, start_zone_editor, zone_editor
+lazy from dbat.olc.zedit import ZoneEditor, new_zone, start_zone_editor
 
 __all__ = [
     "clear_screen",
@@ -374,14 +374,14 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
         # quirk: after "save", the zone's number read as a room's
         if (
             dd.connected == ConnectionState.ZEDIT
-            and isinstance(session, zone_editor)
+            and isinstance(session, ZoneEditor)
             and session.room == room_vnum(number)
         ):
             ch.send("That zone is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
-    editor = zone_editor(g)
+    editor = ZoneEditor(nn(ch.desc))
     open_session(d, editor, "do_oasis_zedit")
     zone = editor.zone = zone_to_edit(ch, number, save)
     if zone is None:

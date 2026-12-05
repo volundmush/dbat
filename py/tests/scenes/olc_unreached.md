@@ -54,7 +54,8 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - hedit 174-177: an entry with no keywords or text; the help file can't hold one.
 - redit 261-262, oedit 553-554, tedit 96: a line typed while the text editor is open; the text editor takes it.
 - tedit 55-56, 70-71, 78-82, 151-155: an empty news save, a connection not playing, an unknown terminator.
-- zedit 190-191, 262, 271-272: a trigger type, command letter or door command the menus can't make.
+- zedit `_attached_to`'s "????", `_describe`'s "<Unknown Command>", `_command_room`'s D and R: a trigger type,
+  command letter or door command the menus can't make.
 - oasis_list 169-170, 187-188: no mob or object prototypes at all; oasis_copy 43: a session method that does nothing.
 - obj_edit 185-188, 244-246, 318-319, 345-346: the restring shop's item vanishing, or menu steps it can't reach.
 - improved_edit 114-115, 392-393: formatting or listing an empty buffer, refused before.
@@ -63,7 +64,7 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - improved_edit 148-150, 177-178, 209-212, 228-229: `/f` over a range that ends mid-paragraph, and a word that
   pushes a line past the page width.
 - zedit 609-610: a new command replacing an N.
-- genobj 114-126 (partly), 156-167, genwld 125-151, genzon 54-128 (partly): zone commands and exits pointing at
+- genobj 114-126 (partly), 156-167, genwld 125-151, Zone.remove_room_commands and genzon.create_new_zone (partly): zone commands and exits pointing at
   something deleted.
 - aedit 153-158, 196-197, 209-212; dg/olc 138-139, 295-296, 340-342; oedit 531-532, 920; sedit 172-175;
   oasis_list 136-138, 155-158; oasis_copy 139-141; genolc 85-86.
