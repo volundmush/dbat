@@ -112,21 +112,21 @@ def _contains(text: str, part: str) -> bool:
 def _goes_by(ch: Character, i: Character, name: str) -> bool:
     """Whether name is, or is part of, what ch knows i as: by race, by introduction, or (to or for an immortal or
     NPC) by name."""
-    from dbat.commands.informative.rp import readIntro  # rp's commands find things through this module
+    from dbat.storage.players import intro_known
 
     def named(known: str) -> bool:
         return str_eq_nocase(known, name) or _contains(known, name)
 
     if ch.admlevel < AdminLevel.IMMORTAL and i.admlevel < AdminLevel.IMMORTAL and not ch.is_npc() and not i.is_npc():  # noqa: SIM102
         if not named(i.apparent_race_name(True)):
-            if readIntro(ch, i) == 1:
+            if intro_known(ch, i) == 1:
                 if not named(ch.introduced_name(i)):
                     return False
             else:
                 return False
     if ch.admlevel >= AdminLevel.IMMORTAL or i.admlevel >= AdminLevel.IMMORTAL or ch.is_npc() or i.is_npc():  # noqa: SIM102
         if not named(i.name) and not named(i.apparent_race_name(True)):
-            if not ch.is_npc() and not i.is_npc() and readIntro(ch, i) == 1:
+            if not ch.is_npc() and not i.is_npc() and intro_known(ch, i) == 1:
                 if not named(ch.introduced_name(i)):
                     return False
             else:

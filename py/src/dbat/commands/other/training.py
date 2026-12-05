@@ -34,7 +34,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.etc.toplist import topWrite
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -49,6 +48,7 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.etc import save_time
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
@@ -294,7 +294,7 @@ class CmdTrain(Command):
             ):
                 ch.exp = int(ch.exp + (level_exp(ch, ch.total_level() + 1) * 0.25))
                 ch.send("You gained quite a bit of experience from that!\r\n")
-            save_char(ch)
+            save_player(ch)
 
 
 class CmdPotential(Command):

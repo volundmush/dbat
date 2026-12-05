@@ -24,7 +24,6 @@ from dbat.consts import (
 )
 from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
-from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -38,6 +37,7 @@ from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
 from dbat.storage.etc import save_time
+from dbat.storage.players import load_player, save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -116,7 +116,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     ch.desc = d
     d.character = ch
     found = False
-    player_i = load_char(name, ch)
+    player_i = load_player(name, ch)
     if player_i >= 0 and not has_flag(ch, PlayerFlag.DELETED):
         ch.pfilepos = player_i
         set_flag(ch, PlayerFlag.WRITING, False)
@@ -217,7 +217,7 @@ def _save_players_without_connections(g: GameWorld) -> None:
         connected = ch.desc is not None or any(d.original is ch for d in g.each_connection())
         if not ch.is_npc() and not connected:
             Crash_crashsave(ch)
-            save_char(ch)
+            save_player(ch)
 
 
 _FOLD = "\t\x1b[1;31m \x07\x07\x07The universe stops for a moment as space and time fold.\x1b[0;0m\r\n"
@@ -268,7 +268,7 @@ def execute_copyover(g: GameWorld) -> None:
         if d.connected != ConnectionState.PLAYING:
             write_to_descriptor(sock, "\n\rWhatever you were editing has been lost.\n\r")
         Crash_rentsave(player, 0)
-        save_char(player)
+        save_player(player)
         write_to_descriptor(sock, _FOLD)
         kept.append(sock)
 

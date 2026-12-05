@@ -39,7 +39,6 @@ from dbat.consts import (
     PrefFlag,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -50,6 +49,7 @@ from dbat.io.reader import fields, text_reader
 from dbat.io.writer import text_writer
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld, board_info, board_memory, board_msg
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
@@ -510,7 +510,7 @@ def show_board(board_vnum: obj_vnum, ch: Character) -> None:
 
     if obj is not None:
         _mark_board_visited(ch, board_vnum)
-    save_char(ch)
+    save_player(ch)
 
 
 def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:

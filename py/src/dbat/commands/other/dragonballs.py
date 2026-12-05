@@ -30,7 +30,6 @@ from dbat.consts import (
     Sector,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
@@ -39,6 +38,7 @@ from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import act, act_target
 from dbat.storage.etc import save_time
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -342,7 +342,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
         )
         b.bestow(wch)
         if b.saves:
-            save_char(wch)
+            save_player(wch)
         g.SELFISHMETER += 1
         mudlog(
             g,
@@ -697,6 +697,6 @@ def shenron_hears(ch: Character, text: str) -> bool:
         g.WISH[0] = 1
     # quirk: saves the first one named once for each one named
     for _ in range(w.count()):
-        save_char(w.first())
+        save_player(w.first())
     save_time(g, g.time_info)
     return True

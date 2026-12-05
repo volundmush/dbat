@@ -1024,9 +1024,9 @@ def deleted_in_slot(g: GameWorld) -> None:
     """The account's first slot holds Gonechar, whose player file is marked deleted (as one deleted with the fast wipe
     off leaves it)."""
     from dbat.consts import PlayerFlag
-    from dbat.db.players.index import create_entry, save_player_index
-    from dbat.db.players.pfile import save_char
+    from dbat.db.players.index import create_entry
     from dbat.entities.characters import clear_char
+    from dbat.storage.players import save_index, save_player
     from dbat.structs import player_special_data
 
     pc = Character(g)
@@ -1038,8 +1038,8 @@ def deleted_in_slot(g: GameWorld) -> None:
     pc.pfilepos = create_entry(g, pc.name)
     pc.init_new_player()
     set_flag(pc, PlayerFlag.DELETED, True)
-    save_char(pc)
-    save_player_index(g)
+    save_player(pc)
+    save_index(g)
     pc.free()
     _account_file(40, 3, "Gonechar")
 

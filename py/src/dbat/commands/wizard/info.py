@@ -79,7 +79,6 @@ from dbat.consts import (
 )
 from dbat.db.house import hcontrol_list_houses
 from dbat.db.objsave import Crash_listrent
-from dbat.db.players.pfile import load_char
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
@@ -105,6 +104,7 @@ from dbat.io.reader import scan_ints, scan_range
 from dbat.name_table import type_name
 from dbat.olc.oasis_list import print_zone
 from dbat.skills import UNUSED_LABEL, label_of
+from dbat.storage.players import load_player
 from dbat.structs import (
     GameWorld,
     extra_descr_data,
@@ -727,7 +727,7 @@ def _stat_player(ch: Character, name: str) -> None:
 
 
 def _new_player_specials(g: GameWorld) -> Character:
-    """A blank character with player specials, for load_char()."""
+    """A blank character with player specials, for load_player()."""
     victim = Character(g)
     clear_char(victim)
     victim.player_specials = player_special_data()
@@ -744,7 +744,7 @@ def _stat_file(ch: Character, name: str) -> None:
         _do_stat_character(ch, victim)
         return
     victim = _new_player_specials(g)
-    if load_char(name, victim) < 0:
+    if load_player(name, victim) < 0:
         ch.send("There is no such player.\r\n")
         victim.free()
         return
@@ -895,7 +895,7 @@ class CmdLast(Command):
             return
 
         vict = _new_player_specials(g)
-        if load_char(arg, vict) < 0:
+        if load_player(arg, vict) < 0:
             ch.send("There is no such player.\r\n")
         elif vict.admlevel > ch.admlevel and ch.admlevel < AdminLevel.IMPLEMENTOR:
             ch.send("You are not sufficiently godly for that!\r\n")
@@ -955,7 +955,7 @@ def _show_player(ch: Character, value: str) -> None:
         ch.send("A name would help.\r\n")
         return
     vict = _new_player_specials(g)
-    if load_char(value, vict) < 0:
+    if load_player(value, vict) < 0:
         ch.send("There is no such player.\r\n")
         vict.free()
         return

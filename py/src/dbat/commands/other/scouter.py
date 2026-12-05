@@ -9,7 +9,6 @@ from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.help import add_history
 from dbat.commands.informative.look import look_at_room
-from dbat.commands.informative.rp import readIntro
 from dbat.commands.objects import perform_remove
 from dbat.consts import (
     AdminLevel,
@@ -29,7 +28,6 @@ from dbat.consts import (
     WearSlot,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
     planet_check,
@@ -39,6 +37,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
+from dbat.storage.players import intro_known, save_player
 from dbat.structs import descriptor_data, obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
@@ -516,7 +515,7 @@ class CmdSnet(Command):
             hist = str_format(
                 "@C{} is heard @W(@c{}@W), {} @G{}@n\r\n",
                 voice,
-                who.introduced_name(ch) if readIntro(who, ch) == 1 else "Unknown",
+                who.introduced_name(ch) if intro_known(who, ch) == 1 else "Unknown",
                 tag,
                 said(),
             )
@@ -691,7 +690,7 @@ class CmdScouter(Command):
             ch.send("Your scouter overloads and explodes!\r\n")
             act("$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
             obj.extract()
-            save_char(ch)
+            save_player(ch)
             return
         percent = max(vict.current_stamina(), 1) / max(vict.maximum_stamina(), 1) * 100
         act_triple(_POINTED, ch, None, vict)

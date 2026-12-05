@@ -38,9 +38,9 @@ lazy from dbat.commands.informative.look import look_at_room
 lazy from dbat.commands.misc.techniques import handle_multi_merge
 lazy from dbat.commands.movement import carry_drop
 lazy from dbat.db.objsave import Crash_delete_crashfile
-lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg import events
 lazy from dbat.storage.etc import save_time
+lazy from dbat.storage.players import save_player
 
 __all__ = ["death_cry", "die", "raw_kill"]
 
@@ -315,7 +315,7 @@ def _player_dies(ch: Character) -> None:
         ch.upgrade -= loss
         ch.send("@rYou lose @R{}@r upgrade points!@n\r\n", add_commas(loss))
     Crash_delete_crashfile(ch)
-    save_char(ch)
+    save_player(ch)
     ch.wait = g.config_info.ticks.pulse_violence * PASSES_PER_SEC
 
 

@@ -11,7 +11,6 @@ from typing import ClassVar
 
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.help import add_history
-from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
     MAX_NAME_LENGTH,
     NEWS_FILE,
@@ -33,6 +32,7 @@ from dbat.io.load_error import load_error
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.net.messages import act, act_target
 from dbat.olc.improved_edit import send_editor_help
+from dbat.storage.players import intro_known
 from dbat.structs import player_special_data
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -180,7 +180,7 @@ def _named_in(ch: Character, text: str) -> tuple[Character | None, str]:
         name = CAP(str_format("*{}", vict.display_name()))
         if name in text:
             return vict, name
-        if not vict.is_npc() and readIntro(ch, vict) == 1:
+        if not vict.is_npc() and intro_known(ch, vict) == 1:
             name = CAP(str_format("*{}", ch.introduced_name(vict)))
             if name in text:
                 return vict, name

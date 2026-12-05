@@ -34,7 +34,6 @@ from dbat.consts import (
     RoomFlag,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.dg.messages import send_to_zone
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -48,6 +47,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
+from dbat.storage.players import save_player
 from dbat.structs import affected_type, obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
@@ -70,6 +70,7 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 from dbat.vnum import opt_ge, opt_le, raw_or_none
 lazy from dbat.commands.offense.general import CmdCharge
+lazy from dbat.storage.players import sensed
 
 __all__ = [
     "CmdAbsorb",
@@ -550,7 +551,7 @@ class CmdFuture(Command):
         vict.real_abils.cha = vict.real_abils.cha + 5
         vict.real_abils.intel = vict.real_abils.intel + 2
         vict.position = Position.SLEEPING
-        save_char(vict)
+        save_player(vict)
 
 
 class CmdSuppress(Command):
@@ -1922,7 +1923,7 @@ def _unreachable(ch: Character, tar: Character) -> str:
         return _SELF_TRANSMISSION
     if ch.grappling and ch.grappling is tar:
         return "You are already in the same room with them and are grappling with them!\r\n"
-    if not ch.read_sense_memory(tar):
+    if not sensed(ch, tar):
         return "You've never sensed them up close so you do not have a good bearing on their ki signal.\r\n"
     if tar.admlevel >= AdminLevel.IMMORTAL and ch.admlevel < AdminLevel.IMMORTAL:
         return "That immortal prevents you from reaching them.\r\n"

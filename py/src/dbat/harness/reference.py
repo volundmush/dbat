@@ -31,10 +31,6 @@ from dbat.db.boards import save_board
 from dbat.db.db import boot_db
 from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_load
-from dbat.db.players.aliases import read_aliases, write_aliases
-from dbat.db.players.index import save_player_index
-from dbat.db.players.pfile import load_char, save_char
-from dbat.db.players.script_vars import read_saved_vars, save_char_vars
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
@@ -56,6 +52,15 @@ from dbat.storage.etc import (
     save_mail,
     save_time,
     save_toplist,
+)
+from dbat.storage.players import (
+    load_player,
+    read_aliases,
+    read_variables,
+    save_index,
+    save_player,
+    save_variables,
+    write_aliases,
 )
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
@@ -125,13 +130,13 @@ def roundtrip(g: GameWorld) -> None:
         pc = Character(g)
         clear_char(pc)
         pc.player_specials = player_special_data()
-        pos = load_char(g.player_table[i].name, pc)
+        pos = load_player(g.player_table[i].name, pc)
         if pos < 0:
             continue
-        pc.pfilepos = pos  # save_char() skips characters without a player-file position
-        save_char(pc)
-        read_saved_vars(pc)
-        save_char_vars(pc)
+        pc.pfilepos = pos  # save_player() skips characters without a player-file position
+        save_player(pc)
+        read_variables(pc)
+        save_variables(pc)
         read_aliases(pc)
         write_aliases(pc)
         if Crash_load(pc) >= 0:  # and what they carry, in a file of its own
@@ -155,7 +160,7 @@ def roundtrip(g: GameWorld) -> None:
     save_time(g, g.time_info)
     save_auction(g)
     save_assemblies(g)
-    save_player_index(g)
+    save_index(g)
     for b in g.bboards:
         save_board(g, b)
     House_save_all(g)

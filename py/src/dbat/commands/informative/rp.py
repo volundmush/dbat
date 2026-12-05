@@ -11,7 +11,6 @@ from __future__ import annotations
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import Rejected, find_carried
 from dbat.consts import (
-    INTRO_FILE,
     AdminLevel,
     AffFlag,
     ConnectionState,
@@ -25,9 +24,6 @@ from dbat.consts import (
     Sector,
     act_to,
 )
-from dbat.db.fileop import player_path
-from dbat.db.players.accounts import readUserIndex
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_get_vnum
@@ -35,21 +31,19 @@ from dbat.entities.relocate import (
     obj_to_room,
 )
 from dbat.entities.room_utils import room_sect
-from dbat.io.load_error import load_error
-from dbat.io.reader import fields, text_reader
-from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
+from dbat.storage.players import account_exists, intro_known, save_player, write_intro
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import AN, CAP, parse_int, str_eq_nocase, until_nul
+from dbat.util.stringutils import AN, CAP, parse_int, str_eq_nocase
 from dbat.vnum import obj_vnum, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none, room_vnum
 
 __all__ = [
@@ -66,8 +60,6 @@ __all__ = [
     "CmdShow",
     "CmdShuffle",
     "CmdTable",
-    "introCreate",
-    "readIntro",
 ]
 
 
@@ -223,7 +215,7 @@ class CmdKyodaika(Command):
             )
             ch.send("@cStrength@D: @C-5\r\n@cSpeed@D: @c+2@n\r\n")
             ch.remove_affects_setting(AffFlag.KYODAIKA)
-        save_char(ch)
+        save_player(ch)
 
 
 class CmdTable(Command):
@@ -579,77 +571,6 @@ class CmdShow(Command):
         show_obj_to_char(obj, vict, ObjectDisplay.ACTION)
 
 
-def introCreate(ch: Character) -> None:
-    path = player_path(INTRO_FILE, ch.display_name())
-    if path is None:
-        return
-    out = text_writer(path, True)
-    out.write("Gibbles Gibbles\n")
-    if not out.commit():
-        mud_log("ERROR: could not save user, {}, to filename, {}.", ch.display_name(), path)
-
-
-def readIntro(ch: Character, vict: Character | None) -> int:
-    """Whether ch knows vict by name (1, and always for an NPC), doesn't (0), or has no introductions file (2)."""
-    if vict is None:
-        return 0
-    if ch.is_npc() or vict.is_npc():
-        return 1
-    path = player_path(INTRO_FILE, ch.display_name())
-    if path is None:
-        introCreate(ch)
-        return 2
-    try:
-        file = text_reader.open(path)
-    except load_error:
-        return 2
-    if vict is ch:
-        return 0
-    known = False
-    while (line := file.line()) is not None:
-        first = fields(line.split("\0", 1)[0])
-        filler = first.word("", 49)
-        if first.count and str_eq_nocase(vict.display_name(), filler):
-            known = True
-    return 1 if known else 0
-
-
-def _introWrite(ch: Character, vict: Character, name: str) -> None:
-    """vict added to ch's introductions as name, in place of any naming of vict there already."""
-    known: list[tuple[str, str]] = []  # each name, and what ch calls them
-
-    # Read Introduction File
-    path = player_path(INTRO_FILE, ch.display_name())
-    if path is None:
-        introCreate(ch)
-        return
-    try:
-        file = text_reader.open(path)
-    except load_error:
-        return
-    # one slot is kept free for the new introduction written below
-    while len(known) < 499:
-        line = file.line()
-        if line is None:
-            break
-        words = fields(until_nul(line))
-        filler = words.word("", 49)
-        scrap = words.word("", 99)
-        if words.count < 1:
-            continue
-        known.append((filler, scrap))
-
-    # Write Introduction File
-    out = text_writer(path, True)
-    for x, (first, second) in enumerate(known):
-        if (x == 0 or not str_eq_nocase(known[x - 1][0], first)) and not str_eq_nocase(first, vict.display_name()):
-            out.print("{} {}\n", first, second)
-    out.print("{} {}\n", vict.display_name(), CAP(name))
-
-    if not out.commit():
-        mud_log("ERROR: could not save intro file, {}, to filename, {}.", ch.display_name(), path)
-
-
 _DUBBED = act_msgs(
     "You decide to call $M, $N.",
     "$n seems to decide something about you.",
@@ -695,15 +616,15 @@ class CmdDub(Command):
         if vict.is_npc():
             ch.send("That seems rather unwise.\r\n")
             return
-        if readIntro(vict, ch) == 2:
+        if intro_known(vict, ch) == 2:
             ch.send("There seems to have been an error, report this to Iovan.\r\n")
             return
-        if readIntro(ch, vict) == 1 and arg in vict.apparent_race_name(True):
+        if intro_known(ch, vict) == 1 and arg in vict.apparent_race_name(True):
             ch.send(
                 "You have already dubbed them a name. If you want to redub them target the name you know them by.\r\n"
             )
             return
-        _introWrite(ch, vict, arg2)
+        write_intro(ch, vict, arg2)
         act_triple(_DUBBED, ch, None, vict)
 
 
@@ -727,7 +648,7 @@ class CmdExchange(Command):
         if amt > ch.rp:
             ch.send("@WYou only have @C{:d}@W RPP!@n\r\n", ch.rp)
             return
-        if not readUserIndex(arg):
+        if not account_exists(arg):
             ch.send("That is not a recognised user file.\r\n")
             return
 
@@ -747,7 +668,7 @@ class CmdExchange(Command):
             nn(vict.desc).acct.rpp += amt
             save_account(vict.desc)
             vict.trp = vict.trp + amt
-            save_char(vict)
+            save_player(vict)
             vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
         ch.rp = ch.rp - amt
         nn(ch.desc).acct.rpp -= amt
@@ -764,7 +685,7 @@ class CmdExchange(Command):
             amt,
             arg,
         )
-        save_char(ch)
+        save_player(ch)
 
 
 class CmdRoomdisplay(Command):

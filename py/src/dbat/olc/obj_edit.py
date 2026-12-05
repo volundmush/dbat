@@ -17,11 +17,11 @@ from dbat.consts import (
     ExtraFlag,
     WearFlag,
 )
-from dbat.db.players.accounts import customWrite
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.net.accounts import save_account
 from dbat.net.output import write_to_output
+from dbat.storage.players import append_custom
 from dbat.structs import descriptor_data, obj_vnum, pobj_order
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
@@ -289,7 +289,8 @@ def _custom_quit(d: descriptor_data, line: str) -> None:
     obj.size = get_size(ch)
     set_flag(obj, ExtraFlag.CUSTOM, True)
     g.send_to_imm(str_format("Custom Eq: {} has bought: {}.", ch.display_name(), obj.short_description))
-    customWrite(ch, obj)
+    if not ch.is_npc():
+        append_custom(nn(ch.desc).acct.user, obj.short_description)
     log_custom(d, obj)
 
 

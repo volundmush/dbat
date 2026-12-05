@@ -44,7 +44,6 @@ from dbat.consts import (
     Sex,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
@@ -60,6 +59,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.search import get_char_vis, search_target
@@ -1718,7 +1718,7 @@ class CmdKanso(Command):
         if not vict.has_affect_setting(AffFlag.HYDROZAP):  # Drop their AGL/CON if not already lowered
             vict.send("@RYou feel less agile and your muscles ache!@n\r\n")
             vict.assign_affect(AffFlag.HYDROZAP, None, -1, 0, -4, -4, 0, 0, 0)
-            save_char(vict)
+            save_player(vict)
         if skill > pdice and not has_flag(vict, AffFlag.PARA):  # Paralyze them too
             act_triple(
                 act_msgs(

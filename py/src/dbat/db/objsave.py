@@ -28,7 +28,6 @@ from dbat.consts import (
 )
 from dbat.db.fileop import player_path
 from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import check_unique_id, obj_get_vnum
@@ -37,6 +36,7 @@ from dbat.io.paths import why_unreadable
 from dbat.io.reader import fields, line_cursor, text_reader
 from dbat.io.writer import text_writer
 from dbat.registry import id_list
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld
 from dbat.systems.class_ import invalid_class
 from dbat.util.asserts import nn
@@ -381,7 +381,7 @@ def Crash_load_file(ch: Character, file: text_reader) -> int:
     orig_rent_code = read_rent_header(in_.line, Rent.UNDEFINED).rentcode
 
     if orig_rent_code in (Rent.RENTED, Rent.TIMED_OUT):
-        save_char(ch)
+        save_player(ch)
     level, message = _RENT_MESSAGES.get(
         orig_rent_code, (LogLevel.BRIEF, "WARNING: {} entering game with undefined rent code.")
     )
@@ -570,5 +570,5 @@ def Crash_save_all(g: GameWorld) -> None:
             ch = nn(d.character)
             if has_flag(ch, PlayerFlag.CRASH):
                 Crash_crashsave(ch)
-                save_char(ch)
+                save_player(ch)
                 set_flag(ch, PlayerFlag.CRASH, False)

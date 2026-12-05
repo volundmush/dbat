@@ -33,8 +33,7 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
-from dbat.db.players.aliases import do_alias, write_aliases
-from dbat.db.players.pfile import save_char
+from dbat.db.players.aliases import do_alias
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.io.load_error import load_error
@@ -45,6 +44,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Spell
+from dbat.storage.players import save_player, write_aliases
 from dbat.structs import room_vnum
 from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
@@ -206,13 +206,13 @@ class CmdSave(Command):
             # immortals aren't trustworthy.
             if g.config_info.csd.auto_save and ch.admlevel < AdminLevel.IMMORTAL:
                 write_aliases(ch)
-                save_char(ch)
+                save_player(ch)
                 Crash_crashsave(ch)
                 _remember_load_room(ch)
                 return
         write_aliases(ch)
         _remember_load_room(ch)
-        save_char(ch)
+        save_player(ch)
         Crash_crashsave(ch)
 
 

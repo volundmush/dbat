@@ -25,7 +25,6 @@ from dbat.consts import (
     Stat,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.io.paths import file_size
@@ -34,6 +33,7 @@ from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
+from dbat.storage.players import save_player
 from dbat.structs import descriptor_data, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
@@ -92,7 +92,7 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     assert d is not None
     d.acct.rpp = ch.rp
     save_account(d)
-    save_char(ch)
+    save_player(ch)
     ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)
     g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), pay))
 
@@ -501,7 +501,7 @@ class CmdPose(Command):
             act(to_room, True, ch, None, None, act_target(act_to.room))
             ch.send("@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
             ch.assign_affect(AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
-            save_char(ch)
+            save_player(ch)
             before = ch.maximum_life_force()
             ch.gain_life_force(
                 ch.maximum_life_force() - before, True

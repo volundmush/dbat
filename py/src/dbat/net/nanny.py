@@ -6,9 +6,7 @@ through before it plays, and entering the game. (Character creation's states are
 from __future__ import annotations
 
 from dbat.commands.informative.look import look_at_room
-from dbat.commands.informative.rp import introCreate, readIntro
 from dbat.consts import (
-    CUSTOME_FILE,
     EXDSCR_LENGTH,
     MAX_ACCOUNT_SLOTS,
     MAX_INPUT_LENGTH,
@@ -31,14 +29,9 @@ from dbat.consts import (
 )
 from dbat.db.boards import board_login_notices
 from dbat.db.etc.bans import Valid_Name, isbanned
-from dbat.db.fileop import player_path
 from dbat.db.mail import has_mail
 from dbat.db.objsave import Crash_delete_file, Crash_load, delete_inv_backup
-from dbat.db.players.accounts import customRead, lockRead, readUserIndex
-from dbat.db.players.aliases import delete_aliases, read_aliases
 from dbat.db.players.index import remove_player
-from dbat.db.players.pfile import load_char, save_char
-from dbat.db.players.script_vars import read_saved_vars
 from dbat.dg.registry import register_character
 from dbat.dg.scripts import delete_saved
 from dbat.entities import Character
@@ -46,13 +39,27 @@ from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
 from dbat.io.reader import c_atol
-from dbat.io.writer import text_writer
 from dbat.net.accounts import empty_account_slots_named, save_account, userCreate, userDelete, userLoad, userRead
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
+from dbat.storage.players import (
+    account_exists,
+    create_customs,
+    create_intros,
+    create_senses,
+    delete_aliases,
+    intro_known,
+    load_player,
+    locked_out,
+    read_aliases,
+    read_customs,
+    read_variables,
+    save_player,
+    sensed,
+)
 from dbat.structs import GameWorld, chargen_draft, con_state, descriptor_data, player_special_data
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
@@ -73,21 +80,7 @@ lazy from dbat.olc.modify import string_edit_begin, text_slot
 lazy from dbat.olc.obj_edit import pobj_edit_parse
 lazy from dbat.olc.session import olc_parse
 
-__all__ = ["customCreate", "enter_player_game", "enter_state", "nanny"]
-
-
-def customCreate(d: descriptor_data) -> None:
-    """(accounts.cpp) The customs file of d's account, if it hasn't one."""
-    if d.acct.customfile:
-        return
-    path = player_path(CUSTOME_FILE, d.acct.user)
-    if path is None:
-        return
-    out = text_writer(path, True)
-    out.write("@D--@RUser @GC@gustom@Gs@D--@n\n")
-    d.acct.customfile = True
-    if not out.commit():
-        mud_log("ERROR: could not create custom file.")
+__all__ = ["enter_player_game", "enter_state", "nanny"]
 
 
 def start_room(ch: Character) -> room_vnum:
@@ -119,7 +112,7 @@ def place_player(d: descriptor_data) -> int:
     load_result = Crash_load(ch)
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
-    read_saved_vars(ch)
+    read_variables(ch)
     for check in g.each_character():
         if (
             check.master is None
@@ -129,7 +122,7 @@ def place_player(d: descriptor_data) -> int:
             and not check.would_follow_in_circle(ch)
         ):
             check.follow(ch)
-    save_char(ch)
+    save_player(ch)
     return load_result
 
 
@@ -211,14 +204,14 @@ def enter_player_game(d: descriptor_data) -> int:
 
     load_result = place_player(d)
     if not d.acct.customfile:
-        customCreate(d)
+        create_customs(d)
         save_account(d)
     reset_session_state(ch)
 
-    if readIntro(ch, ch) == 2:
-        introCreate(ch)
-    if ch.read_sense_memory(ch) == 2:
-        ch.create_sense_memory()
+    if intro_known(ch, ch) == 2:
+        create_intros(ch)
+    if sensed(ch, ch) == 2:
+        create_senses(ch)
     if ch.admlevel >= AdminLevel.IMMORTAL:
         d.acct.level = 1
     ch.rp = d.acct.rpp
@@ -597,7 +590,7 @@ def _state_get_name(d: descriptor_data, arg: str) -> None:
     if not tmp_name:
         write_to_output(d, "Invalid name, please try another.\r\nName: ")
         return
-    player_i = load_char(tmp_name, ch)
+    player_i = load_player(tmp_name, ch)
     if player_i < 0:
         if d.writenew <= 0:
             _character_missing(d)
@@ -684,7 +677,7 @@ def _state_get_user(d: descriptor_data, typed: str) -> None:
     if len(arg) > 10:
         write_to_output(d, "Name must be at most 10 characters long, username?\r\n")
         return
-    if not readUserIndex(arg):
+    if not account_exists(arg):
         if g.circle_restrict == 101:
             write_to_output(d, "The mud is locked for mortals at this time.\r\n")
             write_to_output(d, "Please check: www.advent-truth.com/forum for further details.\r\n")
@@ -742,13 +735,13 @@ def _fits_user_file(value: str, max_length: int) -> bool:
 
 def _state_get_email(d: descriptor_data, arg: str) -> None:
     """CON_GET_EMAIL"""
-    if readUserIndex(d.acct.user) and not arg:
+    if account_exists(d.acct.user) and not arg:
         write_to_output(d, "Email, or M for menu?\r\n")
         return
     if not arg:
         write_to_output(d, "Email?\r\n")
         return
-    if str_eq_nocase(arg, "M") and readUserIndex(d.acct.user):
+    if str_eq_nocase(arg, "M") and account_exists(d.acct.user):
         enter_state(d, ConnectionState.UMENU)
     elif ".com" not in arg and ".net" not in arg and ".org" not in arg:
         write_to_output(d, "Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
@@ -756,7 +749,7 @@ def _state_get_email(d: descriptor_data, arg: str) -> None:
         write_to_output(d, str_format(
             "Emails can be at most {:d} characters, with no spaces, and can't start with '*'. Email?\r\n",
             MAX_EMAIL_LENGTH))  # fmt: skip
-    elif readUserIndex(d.acct.user):
+    elif account_exists(d.acct.user):
         d.acct.email = search_replace(arg, "@", "<AT>")
         save_account(d)
         enter_state(d, ConnectionState.UMENU)
@@ -769,22 +762,22 @@ def _state_get_email(d: descriptor_data, arg: str) -> None:
 
 def _state_newpasswd(d: descriptor_data, arg: str) -> None:
     """CON_NEWPASSWD"""
-    if readUserIndex(d.acct.user) and not arg:
+    if account_exists(d.acct.user) and not arg:
         write_to_output(d, "Password, or M for menu?\r\n")
         return
     if not arg:
         write_to_output(d, "Password?\r\n")
         return
-    if str_eq_nocase(arg, "M") and readUserIndex(d.acct.user):
+    if str_eq_nocase(arg, "M") and account_exists(d.acct.user):
         enter_state(d, ConnectionState.UMENU)
-    elif len(arg) > MAX_PWD_LENGTH and readUserIndex(d.acct.user):
+    elif len(arg) > MAX_PWD_LENGTH and account_exists(d.acct.user):
         write_to_output(d, "Password is too long. Password, or M for menu?\r\n")
     elif len(arg) > MAX_PWD_LENGTH:
         write_to_output(d, "Password is too long. Password?\r\n")
     elif not _fits_user_file(arg, MAX_PWD_LENGTH):
         write_to_output(d, str_format("Passwords can't contain spaces or start with '*'. Password{}?\r\n",
-                                         ", or M for menu" if readUserIndex(d.acct.user) else ""))  # fmt: skip
-    elif readUserIndex(d.acct.user):
+                                         ", or M for menu" if account_exists(d.acct.user) else ""))  # fmt: skip
+    elif account_exists(d.acct.user):
         write_to_output(d, "Your password and user account have been fully saved.\r\n")
         d.acct.pass_ = arg
         save_account(d)
@@ -863,7 +856,7 @@ def _choose_slot(d: descriptor_data, n: int) -> None:
         write_to_output(d, "Enter New Character Name: \n")
         d.writenew = n
         d.connected = ConnectionState.GET_NAME
-    elif lockRead(name) and d.acct.level <= 0:
+    elif locked_out(name) and d.acct.level <= 0:
         write_to_output(d, "That character has been locked out for rule violations. Play another character.\n")
     else:
         write_to_output(d, str_format("Loading character, {}.\r\n***Press Return***\n", name))
@@ -884,7 +877,8 @@ def _option_password(d: descriptor_data) -> None:
 
 def _option_customs(d: descriptor_data) -> None:
     write_to_output(d, "\n")
-    customRead(d, 0, "")  # the name is only read for type 1
+    if (customs := read_customs(d.acct.user, False)) is not None:
+        write_to_output(d, customs)
     write_to_output(d, "\r\n@n--Press Enter--\n@n")
 
 
@@ -948,7 +942,7 @@ def _enter_game(d: descriptor_data) -> None:
     """Menu 1: into the game."""
     g = d.world
     ch = nn(d.character)
-    if lockRead(ch.display_name()) and d.acct.level <= 0:
+    if locked_out(ch.display_name()) and d.acct.level <= 0:
         write_to_output(d, "That character has been locked out for rule violations. Play another character.\n")
         return
     load_result = enter_player_game(d)
@@ -1059,7 +1053,7 @@ def _state_delcnf2(d: descriptor_data, arg: str) -> None:
             return
         if ch.admlevel < AdminLevel.GREATER_GOD:
             set_flag(ch, PlayerFlag.DELETED, True)
-        save_char(ch)
+        save_player(ch)
         Crash_delete_file(ch.display_name())
         # If the selfdelete_fastwipe flag is set (in config.c), remove all the player's immediately
         if selfdelete_fastwipe:

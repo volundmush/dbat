@@ -25,8 +25,6 @@ from dbat.consts import (
     RoomFlag,
 )
 from dbat.db.fileop import player_path
-from dbat.db.players.accounts import readUserIndex
-from dbat.db.players.pfile import load_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     room_planet_zenith,
@@ -37,6 +35,7 @@ from dbat.entities.room_utils import room_get_name, room_get_zone
 from dbat.io.load_error import load_error
 from dbat.io.reader import fields, scan_range, text_reader
 from dbat.net.accounts import fingerUser
+from dbat.storage.players import account_exists, load_player
 from dbat.structs import player_special_data
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -65,7 +64,7 @@ class CmdFinger(Command):
         if not arg:
             ch.send("What user are you wanting to look at?\r\n")
             return
-        if not readUserIndex(arg):
+        if not account_exists(arg):
             ch.send("That user does not exist\r\n")
             return
         fingerUser(ch, arg)
@@ -590,7 +589,7 @@ class CmdWhois(Command):
         victim = Character(g)
         clear_char(victim)
         victim.player_specials = player_special_data()
-        if load_char(argument, victim) < 0:
+        if load_player(argument, victim) < 0:
             ch.send("There is no such player.\r\n")
             victim.free()
             return

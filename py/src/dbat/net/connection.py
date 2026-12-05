@@ -21,7 +21,6 @@ from dbat.consts import (
     act_to,
 )
 from dbat.db.etc.bans import isbanned
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
@@ -29,6 +28,7 @@ from dbat.net import platform
 from dbat.net.input import flush_input_queue
 from dbat.net.messages import act, act_target
 from dbat.net.output import reset_output, write_to_descriptor, write_to_output
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -223,7 +223,7 @@ def close_socket(d: descriptor_data) -> None:
             link_challenged = d.original if d.original is not None else d.character
             # We are guaranteed to have a person.
             act("$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
-            save_char(link_challenged)
+            save_player(link_challenged)
             mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, link_challenged.invis_level), True, "Closing link to: {}.",
                    link_challenged.display_name())  # fmt: skip
         else:

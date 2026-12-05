@@ -33,16 +33,15 @@ ACCOUNT = "Probe\ntester<AT>example.com\nPa55word1\n3\n40\nBuilder\nEmpty\nEmpty
 def _prepare(dest: str, world: str | None) -> None:
     """The world (the fixture if None), with the account Probe (no "test": the real data bans names with it) and its
     first character, Builder, an implementor."""
-    from dbat.db.players.index import save_player_index
-    from dbat.db.players.pfile import save_char
+    from dbat.storage.players import save_index, save_player
 
     here = os.getcwd()
     th.th_use_world(os.path.abspath(world) if world else None)
     g = th.th_boot_at(int(time.time()))  # now, or the server's boot cleans Builder out as too old
     ch = th.th_player_as(g, "Builder", AdminLevel.IMPLEMENTOR, Race.HUMAN, Sensei.ROSHI)
     # saved as an implementor before the copy (the fixture's first player is one anyway; the real data's isn't)
-    save_char(ch)
-    save_player_index(g)
+    save_player(ch)
+    save_index(g)
     os.makedirs("user/P-T", exist_ok=True)
     with open("user/P-T/probe.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(ACCOUNT)

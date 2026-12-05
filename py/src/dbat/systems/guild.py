@@ -27,7 +27,6 @@ from dbat.consts import (
     TradeFlag,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character, Guild, Zone
 from dbat.entities.flags import has_flag
 from dbat.net.accounts import save_account
@@ -35,6 +34,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld, guild_vnum
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
@@ -621,7 +621,7 @@ def _forgetting_along(ch: Character) -> None:
         ch.send("@MYou have finally forgotten what little you knew of {}@n\r\n", forgetting.label)
         ch.forgeting = None
         ch.forgetcount = 0
-        save_char(ch)
+        save_player(ch)
 
 
 def _handle_practice(keeper: Character, guild: Guild, ch: Character, argument: str) -> None:

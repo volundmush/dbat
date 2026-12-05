@@ -3,7 +3,6 @@ who sense a power, and scouters picking one up."""
 
 from __future__ import annotations
 
-from dbat.commands.informative.rp import readIntro
 from dbat.consts import ConnectionState, ExtraFlag, PlayerFlag, RoomFlag, WearSlot
 from dbat.entities import Character, Object, Zone
 from dbat.entities.character_utils import (
@@ -15,10 +14,12 @@ from dbat.entities.room_utils import room_get_zone
 from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Skill
+from dbat.storage.players import intro_known
 from dbat.structs import GameWorld, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import add_commas
+lazy from dbat.storage.players import sensed
 
 __all__ = [
     "fly_zone",
@@ -49,7 +50,7 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
                 write_to_output(i, str_format("A disguised figure {}", messg))
             else:
                 write_to_output(
-                    i, str_format("{}{} {}", "" if readIntro(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
+                    i, str_format("{}{} {}", "" if intro_known(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
                 )
 
 
@@ -132,15 +133,15 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
                 write_to_output(i, str_format("{} who is a lot weaker than you. They are nearby.\r\n", messg))
             else:
                 continue
-            if readIntro(tch, ch) == 1:
+            if intro_known(tch, ch) == 1:
                 write_to_output(i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch)))
-            elif ch.read_sense_memory(tch):
+            elif sensed(ch, tch):
                 write_to_output(i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
         elif planet_check(ch, tch):
             blah = ch.sense_location()
             power = _stronger_or_weaker(ch, tch)
             align = _aura(ch)
-            who = tch.introduced_name(ch) if readIntro(tch, ch) == 1 else "someone"
+            who = tch.introduced_name(ch) if intro_known(tch, ch) == 1 else "someone"
             if "land" in messg:
                 write_to_output(
                     i,

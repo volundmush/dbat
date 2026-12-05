@@ -8,10 +8,10 @@ import os
 
 from dbat.consts import MAX_ACCOUNT_SLOTS, USER_FILE, AdminLevel
 from dbat.db.fileop import player_path
-from dbat.db.players.accounts import customRead, read_account_file, write_account
 from dbat.db.players.index import remove_player
 from dbat.entities import Character
 from dbat.net.output import write_to_output
+from dbat.storage.players import account_path, create_customs, read_account, read_customs, write_account
 from dbat.structs import GameWorld, account, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -33,11 +33,11 @@ __all__ = [
 
 def load_account(name: str, a: account) -> bool:
     """Reads name's account over a, saying so in the log if its file can't be read."""
-    path = player_path(USER_FILE, name)
-    if path is None:
+    got = read_account(name, a)
+    if got is None:
         return False
-    if not read_account_file(path, a):
-        mud_log("ERROR: could not load user, {}, from filename, {}.", name, path)
+    if not got:
+        mud_log("ERROR: could not load user, {}, from filename, {}.", name, account_path(name) or "")
         return False
     return True
 
@@ -60,12 +60,11 @@ def save_account(d: descriptor_data | None) -> None:
 def fingerUser(ch: Character, name: str) -> None:
     """What finger shows of a user account."""
     a = account()
-    path = player_path(USER_FILE, name)
-
-    if path is None:
+    got = read_account(name, a)
+    if got is None:
         ch.send("That user doesn't exist.\r\n")
         return
-    if not read_account_file(path, a):
+    if not got:
         ch.send("That user is bugged! Report to Iovan.\r\n")
         return
 
@@ -82,7 +81,8 @@ def fingerUser(ch: Character, name: str) -> None:
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
             ch.send("@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])
         ch.send("\n")
-        customRead(nn(ch.desc), 1, name)
+        if (customs := read_customs(name, True)) is not None:
+            nn(nn(ch.desc).character).send(customs)
 
 
 def reward_offline_user(g: GameWorld, name: str, amt: int) -> None:
@@ -104,20 +104,18 @@ def empty_account_slots_named(d: descriptor_data, name: str) -> None:
 
 def userCreate(d: descriptor_data) -> None:
     """Writes a new account's file: three slots, all empty, and no RPP."""
-    from dbat.net.nanny import customCreate
-
     made = account(user=d.acct.user, email=d.acct.email, pass_=d.acct.pass_, total=3, rpp=0, slots=["Empty"] * 5,
                    level=0, customfile=True, rbank=0)  # fmt: skip
     made.user = CAP(made.user)
     if not write_account(d.acct.user, made):
         return
-    # quirk: the level and customs written aren't taken; customCreate() then makes the customs file
+    # quirk: the level and customs written aren't taken; create_customs() then makes the customs file
     d.acct.user = made.user
     d.acct.total = made.total
     d.acct.rpp = made.rpp
     d.acct.rbank = made.rbank
     d.acct.slots = list(made.slots)
-    customCreate(d)
+    create_customs(d)
 
 
 def userDelete(d: descriptor_data) -> None:

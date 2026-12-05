@@ -40,8 +40,6 @@ from dbat.consts import (
     WearSlot,
     act_to,
 )
-from dbat.db.players.aliases import write_aliases
-from dbat.db.players.pfile import save_char
 from dbat.db.text.textfiles import reboot_wizlists
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -66,6 +64,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.storage.players import save_player, write_aliases
 from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.util.asserts import nn
@@ -290,7 +289,7 @@ def gain_level(ch: Character, whichclass: Sensei | None) -> None:
         ch.send("You rise a level!\r\n")
         ch.exp = ch.exp - level_exp(ch, ch.total_level())
         write_aliases(ch)
-        save_char(ch)
+        save_player(ch)
 
 
 def gain_exp_regardless(ch: Character, gain: int) -> None:
@@ -386,7 +385,7 @@ def _healthy_check(ch: Character) -> None:
         change = True
     if ch.has_affect_setting(AffFlag.WITHER) and lucky:
         ch.remove_affects_setting(AffFlag.WITHER)
-        save_char(ch)
+        save_player(ch)
         change = True
     if has_flag(ch, AffFlag.CURSE) and lucky:
         set_flag(ch, AffFlag.CURSE, False)
@@ -405,7 +404,7 @@ def _healthy_check(ch: Character) -> None:
         change = True
     if ch.has_affect_setting(AffFlag.HYDROZAP) and lucky:
         ch.remove_affects_setting(AffFlag.HYDROZAP)
-        save_char(ch)
+        save_player(ch)
         change = True
     if has_flag(ch, AffFlag.KNOCKED) and lucky:
         set_flag(ch, AffFlag.KNOCKED, False)
@@ -533,10 +532,10 @@ def _mana_gain(ch: Character) -> int:
     if ch.has_affect_setting(AffFlag.SPECIAL_POSE) and axion_dice(g, 0) > ch.skill(Skill.SPECIAL_POSE):
         ch.remove_affects_setting(AffFlag.SPECIAL_POSE)
         ch.send("You feel slightly less confident now.\r\n")
-        save_char(ch)
+        save_player(ch)
     if ch.has_affect_setting(AffFlag.HYDROZAP) and rand_number(g, 1, 4) >= 4:
         ch.remove_affects_setting(AffFlag.HYDROZAP)
-        save_char(ch)
+        save_player(ch)
 
     concentration = ch.skill(Skill.CONCENTRATION)
     if concentration >= 100:
@@ -836,7 +835,7 @@ def _update_flags(ch: Character) -> None:
         ch.send("@wYour body returns to normal and you beat the withering that plagued you.\r\n")
         act("$n@W's looks more fit now.", True, ch, None, None, act_target(act_to.room))
         ch.remove_affects_setting(AffFlag.WITHER)
-        save_char(ch)
+        save_player(ch)
     if _wearing_stardust(ch):
         set_flag(ch, AffFlag.ZANZOKEN, True)
         ch.send("The stardust armor blesses you with a free zanzoken when you next need it.\r\n")
@@ -892,7 +891,7 @@ def _check_idling(ch: Character) -> None:
         _void_load_room(ch)
         act("$n disappears into the void.", True, ch, None, None, act_target(act_to.room))
         ch.send("You have been idle, and are pulled into a void.\r\n")
-        save_char(ch)
+        save_player(ch)
         ch.leave()
         char_to_room(ch, room_vnum(1))
     elif ch.timer > g.config_info.play.idle_rent_time:
@@ -977,7 +976,7 @@ def _heal_limb(ch: Character) -> None:
                 ch.real_abils.dex = 4
             if ch.real_abils.cha < 4:
                 ch.real_abils.cha = 4
-            save_char(ch)
+            save_player(ch)
 
     if has_flag(ch, PlayerFlag.BANDAGED) and recovered:
         set_flag(ch, PlayerFlag.BANDAGED, False)

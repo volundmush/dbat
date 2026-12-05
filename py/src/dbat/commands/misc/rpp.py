@@ -20,12 +20,12 @@ from dbat.consts import (
     Sex,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
 from dbat.skills import Skill
+from dbat.storage.players import save_player
 from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.races import get_size
 from dbat.systems.search import search_target
@@ -393,6 +393,6 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     assert d is not None
     d.acct.rpp = ch.rp
     save_account(d)
-    save_char(ch)
+    save_player(ch)
     _receipt(ch, item)
     g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))

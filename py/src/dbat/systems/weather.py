@@ -19,7 +19,6 @@ from dbat.consts import (
     Sun,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     MOON_TIMECHECK,
@@ -28,6 +27,7 @@ from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.races import Race
+from dbat.storage.players import save_player
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -107,7 +107,7 @@ def _phase_powerup(ch: Character, phase: int) -> None:
     if bonus > 0:
         ch.assign_affect(AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
     ch.starphase = phase
-    save_char(ch)
+    save_player(ch)
 
 
 def star_phase(g: GameWorld, ch: Character | None, type_: int) -> None:

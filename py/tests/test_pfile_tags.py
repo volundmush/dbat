@@ -4,10 +4,10 @@ that tag)."""
 
 from __future__ import annotations
 
-from dbat.db.players.pfile import PFILE_TAGS
 from dbat.entities import Character
 from dbat.entities.field_paths import get_path, set_path
 from dbat.entities.game_world import game_world_create
+from dbat.legacy.pfile import PFILE_TAGS
 from dbat.structs import player_special_data
 
 

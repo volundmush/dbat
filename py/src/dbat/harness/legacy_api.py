@@ -78,6 +78,7 @@ from dbat.structs import (
 )
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+lazy from dbat.storage.players import remember_sensed
 
 
 def char_get_in_room(ch: Character) -> room_vnum | None:
@@ -475,7 +476,7 @@ def char_set_skills_perf(ch: Character, i: Skill, v: int) -> None:
 
 
 def sense_memory_write(ch: Character, vict: Character) -> None:
-    ch.write_sense_memory(vict)
+    remember_sensed(ch, vict)
 
 
 def char_get_name(ch: MobTemplate) -> str:
@@ -1164,3 +1165,10 @@ def create_money(g: GameWorld, amount: int) -> Object | None:
 
 def game_now(g: GameWorld) -> int:
     return g.now()
+
+
+def save_char(ch: Character) -> None:
+    """The scenes' name for dbat.storage.players.save_player()."""
+    from dbat.storage.players import save_player
+
+    save_player(ch)

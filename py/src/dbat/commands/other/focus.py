@@ -22,7 +22,6 @@ from dbat.consts import (
     Position,
     act_to,
 )
-from dbat.db.players.pfile import save_char
 from dbat.entities import Character
 from dbat.entities.field_paths import getter
 from dbat.entities.flags import has_flag, set_flag
@@ -30,6 +29,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
+from dbat.storage.players import save_player
 from dbat.systems.class_ import level_exp
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import take_arg
@@ -629,7 +629,7 @@ def _wither(ch: Character, name: str) -> None:
         return
     ch.lose_ki(_focus_cost(ch), 0)
     vict.assign_affect(AffFlag.WITHER, Skill.WITHER, -1, -3, 0, 0, 0, 0, -3)
-    save_char(vict)
+    save_player(vict)
     ch.reveal_hiding(0)
     act_triple(
         act_msgs(

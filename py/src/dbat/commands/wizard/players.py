@@ -38,8 +38,6 @@ from dbat.consts import (
 )
 from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_rentsave
-from dbat.db.players.accounts import readUserIndex
-from dbat.db.players.pfile import load_char, save_char
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
@@ -52,6 +50,7 @@ from dbat.io.writer import text_writer
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_target
 from dbat.olc.modify import do_skillset
+from dbat.storage.players import account_exists, load_player, save_player
 from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
@@ -235,7 +234,7 @@ class CmdReward(Command):
         if not arg or not arg2:
             ch.send("Syntax: reward (target) (amount)\r\nThis is either a positive number or a negative.\r\n")
             return
-        if not readUserIndex(arg):
+        if not account_exists(arg):
             ch.send("That is not a recognised user file.\r\n")
             return
         amt = parse_int(arg2)
@@ -459,7 +458,7 @@ class CmdAdvance(Command):
             )
 
         gain_exp_regardless(victim, level_exp(victim, newlevel) - victim.exp)
-        save_char(victim)
+        save_player(victim)
 
 
 class CmdHandout(Command):
@@ -577,7 +576,7 @@ class WizUtil(Command):
             ch.send("Hmmm...you'd better not.\r\n")
             return
         if self.change(vict):
-            save_char(vict)
+            save_player(vict)
 
 
 class CmdReroll(WizUtil):
@@ -1284,7 +1283,7 @@ class CmdSet(Command):
             vict = Character(g)
             clear_char(vict)
             vict.player_specials = player_special_data()
-            player_i = load_char(name, vict)
+            player_i = load_player(name, vict)
             if player_i < 0:
                 vict.free()
                 ch.send("There is no such player.\r\n")
@@ -1298,10 +1297,10 @@ class CmdSet(Command):
         if _perform_set(ch, vict, _find_set_field(field), value):
             if is_file:
                 vict.pfilepos = player_i
-                save_char(vict)
+                save_player(vict)
                 ch.send("Saved in file.\r\n")
             elif not vict.is_npc():
-                save_char(vict)
+                save_player(vict)
 
         # free the memory if we allocated it earlier
         if is_file:
@@ -1380,8 +1379,8 @@ class CmdChown(Command):
         else:
             obj.leave()
         ch.inventory.add(obj)
-        save_char(ch)
-        save_char(victim)
+        save_player(ch)
+        save_player(victim)
 
 
 class CmdSkillset(Command):

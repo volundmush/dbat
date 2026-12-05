@@ -270,12 +270,9 @@ def _kinds() -> list[kind]:
     from dbat.db.boards import load_board
     from dbat.db.house import House_load
     from dbat.db.objsave import Crash_load
-    from dbat.db.players.accounts import customRead, lockRead, read_account_file, rIntro
-    from dbat.db.players.aliases import read_aliases
-    from dbat.db.players.pfile import load_char
-    from dbat.db.players.script_vars import read_saved_vars
     from dbat.io.reader import read_index
     from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
+    from dbat.net.output import write_to_output
     from dbat.storage.etc import (
         load_assemblies,
         load_auction,
@@ -287,6 +284,16 @@ def _kinds() -> list[kind]:
         load_mail,
         load_toplist,
         read_time,
+    )
+    from dbat.storage.players import (
+        intro_name,
+        load_player,
+        locked_out,
+        read_account,
+        read_aliases,
+        read_customs,
+        read_variables,
+        sensed,
     )
     from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
     from dbat.structs import account
@@ -323,18 +330,19 @@ def _kinds() -> list[kind]:
 
     def account_file(c: case_context) -> object:
         c.account = account()
-        return read_account_file(c.path, c.account)
+        return read_account("zorbexb", c.account)
 
     def customs(c: case_context) -> object:
         c.d.acct.user = "zorbexb"
-        customRead(c.d, 0, "zorbexb")
+        if (customs := read_customs("zorbexb", False)) is not None:
+            write_to_output(c.d, customs)
         return c.d.out.text
 
     def intros(c: case_context) -> object:
-        return [rIntro(c.ch, word) for word in ("tallguy", "redhair", "Nobody", "nothing")]
+        return [intro_name(c.ch, word) for word in ("tallguy", "redhair", "Nobody", "nothing")]
 
     def lockout(c: case_context) -> object:
-        return [lockRead(name) for name in ("Badplayer", "cheater", "Kelvarin", "")]
+        return [locked_out(name) for name in ("Badplayer", "cheater", "Kelvarin", "")]
 
     def senses(c: case_context) -> object:
         from dbat.entities import Character
@@ -343,7 +351,7 @@ def _kinds() -> list[kind]:
         for id_ in (7, 42, 99):
             v = Character(c.g)
             v.id = id_
-            found.append(c.ch.read_sense_memory(v))
+            found.append(sensed(c.ch, v))
         return found
 
     return [
@@ -501,7 +509,7 @@ def _kinds() -> list[kind]:
             a / "plrfiles/K-O/kelvarin.plr",
             "plrfiles/K-O/kelvarin.plr",
             "empty",
-            lambda c: load_char("kelvarin", c.ch),
+            lambda c: load_player("kelvarin", c.ch),
             _player_roots,
             player="Kelvarin",
         ),
@@ -547,7 +555,7 @@ def _kinds() -> list[kind]:
             s / "plrvars/K-O/kelvarin.mem",
             "plrvars/K-O/kelvarin.mem",
             "empty",
-            lambda c: read_saved_vars(c.ch),
+            lambda c: read_variables(c.ch),
             _player_roots,
             player="Kelvarin",
         ),

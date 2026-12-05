@@ -27,8 +27,7 @@ from dbat.consts import (
     Sex,
     SkinColor,
 )
-from dbat.db.players.index import create_entry, save_player_index
-from dbat.db.players.pfile import save_char
+from dbat.db.players.index import create_entry
 from dbat.entities import Character
 from dbat.entities.character_utils import (
     align_name,
@@ -43,6 +42,7 @@ from dbat.olc.session import olc_session
 from dbat.races import Race, genome_by_id, genome_name
 from dbat.senseis import Sensei
 from dbat.skills import Skill
+from dbat.storage.players import save_index, save_player
 from dbat.structs import GameWorld, con_state, descriptor_data
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
@@ -605,8 +605,8 @@ def _finish_creation(d: descriptor_data) -> None:
         ch.pfilepos = create_entry(g, ch.name)
     # Now GET_NAME() will work properly.
     ch.init_new_player()
-    save_char(ch)
-    save_player_index(g)
+    save_player(ch)
+    save_index(g)
     write_to_output(d, str_format("{}\r\n*** PRESS RETURN: ", g.motd))
     d.connected = ConnectionState.READ_MOTD
     mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),

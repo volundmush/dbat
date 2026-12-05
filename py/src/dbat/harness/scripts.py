@@ -48,7 +48,6 @@ from dbat.consts import (
     WldTrig,
 )
 from dbat.db.fileop import player_path
-from dbat.db.players.script_vars import save_char_vars
 from dbat.dg import dispatch as T
 from dbat.dg import interpreter as dg_run
 from dbat.dg.language import check_hour_triggers, check_random_triggers
@@ -57,6 +56,7 @@ from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.harness import th
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.io.reader import ascii_flags
+from dbat.storage.players import save_variables
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -553,7 +553,7 @@ def play(g: GameWorld, t: trigger) -> str:
 
     assert s.actor is not None and s.witness is not None
     out.append(th.th_write_case_record(g, [s.actor, s.witness], False))
-    save_char_vars(s.actor)
+    save_variables(s.actor)
     path = player_path(SCRIPT_VARS_FILE, "Actor")
     if path is not None:
         out.append(str_format("== Actor's variables:\n{}", th.th_file_text(path)))

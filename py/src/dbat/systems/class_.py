@@ -173,8 +173,8 @@ def _choice_skills(ch: Character) -> None:
 def do_start(ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
     g = ch.world
-    from dbat.db.players.pfile import save_char
     from dbat.net.output import write_to_output
+    from dbat.storage.players import save_player
     from dbat.systems.local_limits import set_title
 
     ch.level = 1
@@ -310,7 +310,7 @@ def do_start(ch: Character) -> None:
 
     assert ch.player_specials is not None
     ch.player_specials.olc_zone = None
-    save_char(ch)
+    save_player(ch)
 
 
 # advance_level()'s bands of a gain: (from, below, the share kept, the floor's roll)
@@ -375,7 +375,7 @@ def _gain_stat(ch: Character, first: str, first_bonus: BonusTrait, first_msg: st
 def advance_level(ch: Character, whichclass: Sensei) -> None:
     """ch's gains for reaching their level: PL, KI, ST, practice sessions, trains, feat points and the rest."""
     g = ch.world
-    from dbat.db.players.pfile import save_char
+    from dbat.storage.players import save_player
 
     add_hp = add_move = add_mana = 0
     add_prac = 1
@@ -553,7 +553,7 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
     if level == 2:
         g.ERAPLAYERS += 1
     _snoop_check(ch)
-    save_char(ch)
+    save_player(ch)
 
 
 def _snoop_check(ch: Character) -> None:

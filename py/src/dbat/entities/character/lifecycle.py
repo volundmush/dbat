@@ -22,7 +22,6 @@ lazy from dbat.consts import (
     act_to,
 )
 lazy from dbat.db.objsave import Crash_delete_crashfile
-lazy from dbat.db.players.pfile import save_char
 lazy from dbat.dg.registry import unregister_character
 lazy from dbat.entities import Character
 lazy from dbat.entities.characters import desc_is_playing
@@ -33,6 +32,7 @@ lazy from dbat.net.messages import act, act_target
 lazy from dbat.net.output import write_to_output
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
+lazy from dbat.storage.players import save_player
 lazy from dbat.structs import player_special_data
 lazy from dbat.systems.class_ import max_age
 lazy from dbat.systems.races import set_height_and_weight_by_race
@@ -217,7 +217,7 @@ class Lifecycle:
             self.scripts.extract()
             self.memory = []  # extract_script_mem()
         else:
-            save_char(self)
+            save_player(self)
             Crash_delete_crashfile(self)
 
         # If there's a descriptor, they're in the menu now: out of the game, and not to be found by id, until they

@@ -25,8 +25,7 @@ from dbat.consts import (
 from dbat.db.db import boot_db
 from dbat.db.fileop import player_path
 from dbat.db.objsave import Crash_crashsave
-from dbat.db.players.index import create_entry, save_player_index
-from dbat.db.players.pfile import save_char
+from dbat.db.players.index import create_entry
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
@@ -38,6 +37,7 @@ from dbat.net.nanny import enter_player_game
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
+from dbat.storage.players import save_index, save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.systems.class_ import birth_age, do_start
 from dbat.util.formatting import str_format
@@ -210,8 +210,8 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     ch.pfilepos = create_entry(g, ch.name)
     ch.init_new_player()
     ch.time.birth = g.now() - birth_age(ch)  # what the first load would do anyway
-    save_char(ch)
-    save_player_index(g)
+    save_player(ch)
+    save_index(g)
 
     enter_player_game(d)
     d.connected = ConnectionState.PLAYING
@@ -350,7 +350,7 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
     for ch in chars:
         out.append(str_format("== {} sees:\n{}\n", ch.display_name(), th_output(ch)))
         Crash_crashsave(ch)
-        save_char(ch)
+        save_player(ch)
         path = player_path(PLR_FILE, ch.display_name())
         if path is not None:
             out.append(str_format("== {} saved: {}", ch.display_name(), _saved_text(th_file_text(path), full)))
@@ -394,8 +394,8 @@ def th_flush_log() -> None:
 
 def th_existing_player(g: GameWorld, name: str) -> Character | None:
     """Logs in a copy of a player with a save file; None (the connection closed) if it can't be loaded."""
-    from dbat.db.players.pfile import load_char
     from dbat.net.connection import close_socket
+    from dbat.storage.players import load_player
 
     d = _new_test_descriptor(g)
     ch = Character(g)
@@ -403,7 +403,7 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     ch.player_specials = player_special_data()
     ch.desc = d
     d.character = ch
-    if load_char(name, ch) < 0:
+    if load_player(name, ch) < 0:
         close_socket(d)
         return None
     enter_player_game(d)

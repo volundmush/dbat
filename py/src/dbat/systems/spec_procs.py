@@ -37,8 +37,6 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
 lazy from dbat.commands.objects import CmdDrop
-lazy from dbat.db.players.accounts import rIntro
-lazy from dbat.db.players.pfile import load_char, save_char
 lazy from dbat.entities.characters import clear_char
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
@@ -48,6 +46,7 @@ lazy from dbat.entities.room_utils import (
 )
 lazy from dbat.net.messages import act, act_target
 lazy from dbat.storage.etc import save_auction
+lazy from dbat.storage.players import intro_name, load_player, save_player
 lazy from dbat.systems.local_limits import gain_exp
 lazy from dbat.systems.search import get_char_room, get_obj_in_list_vis, get_player_vis, search_target
 
@@ -271,13 +270,13 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
                 vict = Character(g)
                 clear_char(vict)
                 vict.player_specials = player_special_data()
-                player_i = load_char(obj.auctname, vict)
+                player_i = load_player(obj.auctname, vict)
                 if player_i <= -1:
                     vict.free()
                     continue
                 vict.bank_gold = vict.bank_gold + obj.bid
                 vict.pfilepos = player_i
-                save_char(vict)
+                save_player(vict)
                 vict.free()
 
         if not found:
@@ -475,7 +474,7 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
                 None, None, act_target(act_to.room))  # fmt: skip
             setattr(r, field, getattr(r, field) + 1)
             ch.gold = ch.gold - cost
-            save_char(ch)
+            save_player(ch)
         return True
     ch.send("Syntax: augment [str | con | int | wis | agi | spe]\r\n")
     return True
@@ -592,8 +591,8 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
             vict = Character(g)
             clear_char(vict)
             vict.player_specials = player_special_data()
-            name = rIntro(ch, arg2)
-            player_i = load_char(name, vict)
+            name = intro_name(ch, arg2)
+            player_i = load_player(name, vict)
             if player_i <= -1:
                 vict.free()
                 ch.send("That person doesn't exist.\r\n")
@@ -612,7 +611,7 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
             mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
                    "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
                    vict.display_name())  # fmt: skip
-            save_char(vict)
+            save_player(vict)
             vict.free()
         else:
             vict.bank_gold = vict.bank_gold + amount

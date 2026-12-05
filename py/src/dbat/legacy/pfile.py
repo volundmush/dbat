@@ -9,12 +9,10 @@ older files have (converted from the C++'s table by a one-off script).
 
 from __future__ import annotations
 
-import copy
 from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import (
-    MAX_AFFECT,
     NUM_CLASSES,
     NUM_COLOR,
     PFDEF_AC,
@@ -58,7 +56,6 @@ from dbat.consts import (
     PFDEF_WEIGHT,
     PFDEF_WIMPLEV,
     PFDEF_WIS,
-    PLR_FILE,
     SKILL_TABLE_SIZE,
     AdminFlag,
     AdminLevel,
@@ -67,7 +64,6 @@ from dbat.consts import (
     AuraColor,
     BonusTrait,
     Condition,
-    ConnectionState,
     DistinguishingFeature,
     EyeColor,
     FightPreference,
@@ -75,10 +71,8 @@ from dbat.consts import (
     HairLength,
     HairStyle,
     Limb,
-    LogLevel,
     Mutation,
     NewsBoard,
-    PindexFlag,
     PlayerFlag,
     Position,
     PrefFlag,
@@ -87,23 +81,16 @@ from dbat.consts import (
     SkinColor,
     Song,
     Stat,
-    WearSlot,
 )
-from dbat.db.fileop import player_path
-from dbat.db.players.index import save_player_index
-from dbat.db.players.script_vars import save_char_vars
 from dbat.entities import Character
 from dbat.entities.affect import (
     affect_checked_specific,
     affect_is_loadable,
 )
 from dbat.entities.field_paths import get_path, set_path
-from dbat.entities.flags import has_flag
 from dbat.flags import GameFlag
 from dbat.game_enum import Family, member_or
-from dbat.io.load_error import load_error
-from dbat.io.reader import ascii_flags, c_atol, c_atoll, fields, text_reader
-from dbat.io.writer import text_writer
+from dbat.legacy.text import TextReader, ascii_flags, c_atol, c_atoll, scanf
 from dbat.olc.genolc import flag_letters
 from dbat.races import Race, genome_by_id, genome_id
 from dbat.senseis import Sensei
@@ -112,10 +99,10 @@ from dbat.sparse import set_or_drop
 from dbat.structs import GameWorld, affected_type
 from dbat.systems.class_ import birth_age, max_age
 from dbat.util.asserts import nn
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, room_vnum, vnum, vnum_or_none, zone_vnum
 
-__all__ = ["PFILE_TAGS", "load_char", "save_char"]
+__all__ = ["LOAD_DEFAULTS", "PFILE_TAGS", "after_load", "dumps", "loads", "reset"]
 
 
 class pfile_reader:
@@ -123,7 +110,7 @@ class pfile_reader:
     did (quirk): a flags line short of its four words keeps the words of the flags line before it, whichever kind it
     was, and "SkCl", "Tcos", "Ecls" and "Mcls" share their numbers."""
 
-    def __init__(self, ch: Character, reader: text_reader) -> None:
+    def __init__(self, ch: Character, reader: TextReader) -> None:
         self.g = ch.world
         self.ch = ch
         self.reader = reader
@@ -140,25 +127,18 @@ class pfile_reader:
 
     def number64(self) -> int:
         """sscanf("%lld"): 0 if there is no number."""
-        return fields(self.value).number64(0)
+        return scanf(self.value, "%lld").get(0, 0)
 
     def flags[E: GameFlag](self, family: type[E]) -> E:
         """Four flags words, as the family's flags (a word the line lacks is the last line's: quirk)."""
-        f = fields(self.value)
-        for i in range(4):
-            before = f.count
-            self.flag_words[i] = f.word(self.flag_words[i], 127)
-            if f.count == before:
-                break
+        s = scanf(self.value, "%127s %127s %127s %127s")
+        self.flag_words = [s.get(i, word) for i, word in enumerate(self.flag_words)]
         return family.from_words([ascii_flags(self.flag_words[i], 0, "asciiflag_conv") for i in range(4)])
 
     def current_and_max(self) -> int:
         """ "Hit : <current>/<max>" and the like: the max, or 0 if the line doesn't have both."""
-        f = fields(self.value)
-        f.number64(0)
-        ok = f.literal("/")
-        mx = f.number64(0)
-        return mx if ok and f.count == 2 else 0
+        s = scanf(self.value, "%lld/%lld")
+        return s[1] if s.read == 2 else 0
 
     def list_line(self) -> str | None:
         """The next line of a list, as get_line() read it."""
@@ -169,20 +149,20 @@ class pfile_reader:
 class pfile_writer:
     g: GameWorld
     ch: Character
-    out: text_writer
+    out: list[str]
     affects: list[affected_type]  # as they were before they were taken off to save
 
     def number(self, tag: str, value: int | bool | vnum | None) -> None:
         """A number: a vnum as its number, none as -1, a bool as 0 or 1."""
         n = raw_or_none(value) if value is None or isinstance(value, vnum) else int(value)
-        self.out.write(f"{tag}: {n:d}\n")
+        self.out.append(f"{tag}: {n:d}\n")
 
     def unless(self, tag: str, value: int | bool | vnum | None, fallback: int | bool | vnum | None) -> None:
         if value != fallback:
             self.number(tag, value)
 
     def text(self, tag: str, s: str) -> None:
-        self.out.write(f"{tag}: {s}\n")
+        self.out.append(f"{tag}: {s}\n")
 
     def text_unless_empty(self, tag: str, s: str) -> None:
         """No line for an empty field, which reads back as empty all the same."""
@@ -191,7 +171,7 @@ class pfile_writer:
 
     def flags(self, tag: str, value: GameFlag) -> None:
         w = value.words()
-        self.out.write(f"{tag}: {flag_letters(w[0])} {flag_letters(w[1])} {flag_letters(w[2])} {flag_letters(w[3])}\n")
+        self.out.append(f"{tag}: {flag_letters(w[0])} {flag_letters(w[1])} {flag_letters(w[2])} {flag_letters(w[3])}\n")
 
 
 def _read_race(r: pfile_reader) -> None:
@@ -274,10 +254,8 @@ def read_skills(r: pfile_reader, mods: bool) -> None:
         line = r.list_line()
         if line is None:
             break
-        f = fields(line)
-        num = f.number(num)  # once one fails, the rest are left as they were
-        num2 = f.number(num2)
-        num3 = f.number(num3)
+        s = scanf(line, "%d %d %d")
+        num, num2, num3 = s.get(0, num), s.get(1, num2), s.get(2, num3)  # once one fails, the rest are as they were
         skill = Skill.by_id(num)
         if skill is not None:
             if mods:
@@ -296,12 +274,12 @@ def read_skills(r: pfile_reader, mods: bool) -> None:
 def write_skills(w: pfile_writer, tag: str, mods: bool) -> None:
     if w.ch.admlevel >= AdminLevel.IMMORTAL:
         return
-    w.out.write(f"{tag}:\n")
+    w.out.append(f"{tag}:\n")
     for i in Skill:
         value = w.ch.skill_mod(i) if mods else w.ch.skill_base(i)
         if value:
-            w.out.write(f"{i.id:d} {value:d} {w.ch.skill_perfection(i):d}\n")
-    w.out.write("0 0\n")
+            w.out.append(f"{i.id:d} {value:d} {w.ch.skill_perfection(i):d}\n")
+    w.out.append("0 0\n")
 
 
 def read_affects(r: pfile_reader) -> None:
@@ -310,13 +288,8 @@ def read_affects(r: pfile_reader) -> None:
         line = r.list_line()
         if line is None:
             break
-        n = [0] * 6
-        f = fields(line)
-        for i in range(6):
-            before = f.count
-            n[i] = f.number(n[i])
-            if f.count == before:
-                break
+        s = scanf(line, "%d " * 6)
+        n = [s.get(i, 0) for i in range(6)]
         num = n[0]
         if num != 0:
             bit = AffFlag.from_bit(n[4])  # a number past the affects isn't loaded
@@ -347,15 +320,13 @@ def _read_Desc(r: pfile_reader) -> None:
 
 def _write_Desc(w: pfile_writer, t: str) -> None:
     if w.ch.description:
-        w.out.write(f"Desc:\n{kill_ems(w.ch.description)}~\n")
+        w.out.append(f"Desc:\n{kill_ems(w.ch.description)}~\n")
 
 
 def _read_Tcos(r: pfile_reader) -> None:
-    f = fields(r.value)
-    r.num2 = f.number(r.num2)
-    if f.count == 1:
-        r.num3 = f.number(r.num3)
-    if f.count == 2 and 0 <= r.num2 < 6:
+    s = scanf(r.value, "%d %d")
+    r.num2, r.num3 = s.get(0, r.num2), s.get(1, r.num3)
+    if s.read == 2 and 0 <= r.num2 < 6:
         if r.num3:
             r.ch.bought_forms.add(r.num2 + 1)
         else:
@@ -365,58 +336,50 @@ def _read_Tcos(r: pfile_reader) -> None:
 def _write_Tcos(w: pfile_writer, t: str) -> None:
     for i in range(6):
         if i + 1 in w.ch.bought_forms:
-            w.out.write(f"{t}: {i:d} 1\n")
+            w.out.append(f"{t}: {i:d} 1\n")
 
 
 def _read_SkCl(r: pfile_reader) -> None:
-    f = fields(r.value)
-    r.num2 = f.number(r.num2)
-    if f.count == 1:
-        r.num3 = f.number(r.num3)
+    s = scanf(r.value, "%d %d")
+    r.num2, r.num3 = s.get(0, r.num2), s.get(1, r.num3)
     r.ch.practice_points = r.num3
 
 
 def _write_SkCl(w: pfile_writer, t: str) -> None:
     for i in range(NUM_CLASSES):
         if w.ch.practice_points != PFDEF_PRACTICES:
-            w.out.write(f"{t}: {i:d} {w.ch.practice_points:d}\n")
+            w.out.append(f"{t}: {i:d} {w.ch.practice_points:d}\n")
 
 
 def _read_Bonu(r: pfile_reader) -> None:
-    num = [0] * len(BonusTrait)
     line = r.list_line()
-    if line is not None:
-        f = fields(line)
-        for i in range(len(num)):
-            before = f.count
-            num[i] = f.number(num[i])
-            if f.count == before:
-                break
+    s = scanf(line or "", "%d " * len(BonusTrait))
+    num = [s.get(i, 0) for i in range(len(BonusTrait))]
     for trait in BonusTrait:
         if num[trait.id] > 0:
             r.ch.set_bonus(trait, num[trait.id])
 
 
 def _write_Bonu(w: pfile_writer, t: str) -> None:
-    w.out.write(f"{t}:\n" + " ".join(f"{w.ch.bonus(trait):d}" for trait in BonusTrait) + "\n")
+    w.out.append(f"{t}:\n" + " ".join(f"{w.ch.bonus(trait):d}" for trait in BonusTrait) + "\n")
 
 
 def _write_Affs(w: pfile_writer, t: str) -> None:
-    w.out.write(f"{t}:\n")
+    w.out.append(f"{t}:\n")
     for saved in w.affects:
         if saved.type:
-            w.out.write(
+            w.out.append(
                 f"{saved.type.id:d} {saved.duration:d} {saved.modifier:d} {saved.location.id:d} "
                 f"{saved.bitvector.bit:d} {saved.specific:d}\n"
             )
-    w.out.write("0 0 0 0 0 0\n")
+    w.out.append("0 0 0 0 0 0\n")
 
 
 def _read_Colr(r: pfile_reader) -> None:
-    f = fields(r.value)
-    r.num = f.number(r.num)
-    colour = f.word("", 127)
-    if f.count == 2 and 0 <= r.num < NUM_COLOR:
+    s = scanf(r.value, "%d %127s")
+    r.num = s.get(0, r.num)
+    colour = s.get(1, "")
+    if s.read == 2 and 0 <= r.num < NUM_COLOR:
         ps = r.ch.player_specials
         assert ps is not None
         set_or_drop(ps.color_choices, r.num, colour, "")
@@ -427,7 +390,7 @@ def _write_Colr(w: pfile_writer, t: str) -> None:
     assert ps is not None
     for i in range(NUM_COLOR):
         if i in ps.color_choices:
-            w.out.write(f"{t}: {i:d} {ps.color_choices[i]}\r\n")  # quirk: "\r\n"
+            w.out.append(f"{t}: {i:d} {ps.color_choices[i]}\r\n")  # quirk: "\r\n"
 
 
 def _read_Affv(r: pfile_reader) -> None:
@@ -437,10 +400,8 @@ def _read_Affv(r: pfile_reader) -> None:
 
 
 def _read_cls(r: pfile_reader) -> None:
-    f = fields(r.value)
-    r.num = f.number(r.num)
-    if f.count == 1 and f.literal("="):
-        r.num2 = f.number(r.num2)
+    s = scanf(r.value, "%d=%d")
+    r.num, r.num2 = s.get(0, r.num), s.get(1, r.num2)
 
 
 _read_Ecls = _read_Mcls = _read_cls
@@ -768,7 +729,8 @@ PFILE_TAGS: tuple[pfile_tag, ...] = (
 _BY_TAG = {row.tag: row for row in PFILE_TAGS}
 
 
-def read_pfile_tags(ch: Character, reader: text_reader) -> None:
+def loads(ch: Character, reader: TextReader) -> None:
+    """A player file read into ch (over what reset() left there); load_error if it is damaged."""
     r = pfile_reader(ch, reader)
     while (line := reader.line()) is not None:
         if len(line) < 4:
@@ -785,156 +747,150 @@ def read_pfile_tags(ch: Character, reader: text_reader) -> None:
             ch.add_genome(genome)
 
 
-def write_pfile_tags(ch: Character, out: text_writer, affects: list[affected_type]) -> None:
-    g = ch.world
-    w = pfile_writer(g, ch, out, affects)
+def dumps(ch: Character, affects: list[affected_type]) -> str:
+    """ch's player file; affects are theirs, as they were before they were taken off to save."""
+    w = pfile_writer(ch.world, ch, [], affects)
     for row in PFILE_TAGS:
         if row.write is not None:
             row.write(w, row.tag)
+    return "".join(w.out)
 
 
-def load_char(name: str, ch: Character) -> int:
-    """Loads the player called name into ch: their place in the player index, or -1 if they couldn't be."""
-    g = ch.world
-    id_ = g.player_index(name)
-    if id_ < 0:
-        return -1
-    fname = player_path(PLR_FILE, g.player_table[id_].name)
-    if fname is None:
-        return -1
-    try:
-        reader = text_reader.open(fname)
-    except load_error:
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: Couldn't open player file {}", fname)
-        return -1
-
-    # character initializations, necessary to keep some things straight
-    ch.affected.clear()
+def _no_skills(ch: Character) -> None:
     for i in Skill:
         ch.set_skill_base(i, 0)
         ch.set_skill_mod(i, 0)
         ch.set_skill_perfection(i, 0)
-    ch.sex = Sex.NEUTRAL
-    ch.size = None
-    ch.sensei = Sensei.ROSHI
-    ch.loguser = "NOUSER"
-    ch.race = nn(Race.by_id(PFDEF_RACE))
-    ch.admlevel = AdminLevel.MORTAL
-    ch.level = PFDEF_LEVEL
-    ch.race_level = PFDEF_LEVEL
-    ch.rbank = PFDEF_SKIN
-    ch.rp = PFDEF_SKIN
-    ch.trp = PFDEF_SKIN
-    ch.suppression = PFDEF_SKIN
-    ch.set_suppressed(PFDEF_SKIN)
-    ch.fury = PFDEF_HAIRL
-    ch.level_adj = PFDEF_LEVEL
-    ch.hometown = PFDEF_HOMETOWN
-    ch.height = PFDEF_HEIGHT
-    ch.weight = PFDEF_WEIGHT
-    ch.basepl = PFDEF_BASEPL
-    ch.health = 1.0
-    ch.relax_count = PFDEF_EYE
-    ch.blesslvl = PFDEF_HEIGHT
-    ch.life = 1.0
-    ch.lifeperc = PFDEF_WEIGHT
-    ch.position = Position.STANDING
-    ch.majinizer = PFDEF_BASEPL
-    ch.gauntlet = PFDEF_GAUNTLET
-    ch.baseki = PFDEF_BASEKI
-    ch.energy = 1.0
-    ch.basest = PFDEF_BASEST
-    ch.stamina = 1.0
-    ch.hairl = HairLength.BALD
-    ch.hairc = HairColor.NONE
-    ch.skin = SkinColor.WHITE
-    ch.eye = EyeColor.BLUE
-    ch.hairs = HairStyle.NONE
-    ch.distfea = DistinguishingFeature.EYE
-    ch.buoys.clear()
-    ch.lastpl = PFDEF_LPLAY
-    ch.boosts = PFDEF_DISTFEA
-    ch.majinize = PFDEF_DISTFEA
-    ch.lastint = PFDEF_LPLAY
-    ch.deathtime = PFDEF_LPLAY
-    ch.starphase = PFDEF_EYE
-    ch.mimic = None
-    ch.skill_slots = 0
-    ch.tail_growth = 0
-    for stat in Stat:
-        ch.set_training(stat, 0)
-    ch.rewtime = PFDEF_LPLAY
-    ch.dcount = PFDEF_EYE
-    ch.genomes.clear()
-    ch.preference = None
-    ch.mutations.clear()
-    ch.aura = AuraColor.WHITE
-    for trait in BonusTrait:
-        ch.set_bonus(trait, 0)
-    ch.combatexpertise = 0
-    ch.song = None
-    ch.limbs.clear()
-    ch.news_read.clear()
-    ch.droom = PFDEF_DROOM
-    ch.alignment = PFDEF_ALIGNMENT
-    ch.affected_by = AffFlag(0)  # PFDEF_AFFFLAGS is 0
-    for flags in (ch.player_flags(), ch.preferences(), ch.admflags):
-        for w in range(4):
-            flags = flags.with_word(w, 0)
-    ch.load_room = PFDEF_LOADROOM
-    ch.invis_level = PFDEF_INVISLEV
-    ch.freeze_level = PFDEF_FREEZELEV
-    ch.wimp_level = PFDEF_WIMPLEV
-    ch.song = None
-    ch.set_condition(Condition.HUNGER, PFDEF_HUNGER)
-    ch.set_condition(Condition.THIRST, PFDEF_THIRST)
-    ch.set_condition(Condition.DRUNK, PFDEF_DRUNK)
-    ch.bad_pws = PFDEF_BADPWS
-    for _ in range(NUM_CLASSES):
-        ch.practice_points = PFDEF_PRACTICES
-    ch.gold = PFDEF_GOLD
-    ch.backstabcool = 0
-    ch.con_cooldown = 0
-    ch.con_sdcooldown = 0
-    ch.bank_gold = PFDEF_BANK
-    ch.absorbs = PFDEF_BANK
-    ch.ingestLearned = PFDEF_BANK
-    ch.set_racial_preference(PFDEF_BANK)
-    ch.upgrade = PFDEF_BANK
-    ch.forgeting = None  # (PFDEF_BANK, 0: none)
-    ch.forgetcount = PFDEF_BANK
-    ch.kaioken = PFDEF_BANK
-    ch.exp = PFDEF_EXP
-    ch.transclass = PFDEF_EXP
-    ch.moltexp = PFDEF_EXP
-    ch.accuracy_mod = PFDEF_ACCURACY
-    ch.accuracy = PFDEF_ACCURACY
-    ch.armor = PFDEF_AC
-    ch.real_abils.str = PFDEF_STR
-    ch.real_abils.dex = PFDEF_DEX
-    ch.real_abils.intel = PFDEF_INT
-    ch.real_abils.wis = PFDEF_WIS
-    ch.real_abils.con = PFDEF_CON
-    ch.real_abils.cha = PFDEF_CHA
-    ch.set_ki(PFDEF_KI)
-    ch.max_ki = PFDEF_MAXKI
-    ch.set_speaking(PFDEF_SPEAKING)
-    ch.olc_zone = PFDEF_OLC
-    ch.host = ""
-    ch.time.maxage = 0
-    ch.time.created = 0
-    ch.time.birth = 0
-    ch.follower_ids.clear()
-    ps = ch.player_specials
-    assert ps is not None
-    ps.color_choices.clear()
 
-    try:
-        read_pfile_tags(ch, reader)
-    except load_error as e:
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: {}", e.text())
-        return -1
 
+# What a character is set to before their file is read over it, in this order: a field's path and its value, or a
+# function of the character for what a field can't say
+LOAD_DEFAULTS: tuple[tuple[str, object] | Callable[[Character], object], ...] = (
+    lambda ch: ch.affected.clear(),
+    _no_skills,
+    ("sex", Sex.NEUTRAL),
+    ("size", None),
+    ("sensei", Sensei.ROSHI),
+    ("loguser", "NOUSER"),
+    ("race", nn(Race.by_id(PFDEF_RACE))),
+    ("admlevel", AdminLevel.MORTAL),
+    ("level", PFDEF_LEVEL),
+    ("race_level", PFDEF_LEVEL),
+    ("rbank", PFDEF_SKIN),
+    ("rp", PFDEF_SKIN),
+    ("trp", PFDEF_SKIN),
+    ("suppression", PFDEF_SKIN),
+    lambda ch: ch.set_suppressed(PFDEF_SKIN),
+    ("fury", PFDEF_HAIRL),
+    ("level_adj", PFDEF_LEVEL),
+    ("hometown", PFDEF_HOMETOWN),
+    ("height", PFDEF_HEIGHT),
+    ("weight", PFDEF_WEIGHT),
+    ("basepl", PFDEF_BASEPL),
+    ("health", 1.0),
+    ("relax_count", PFDEF_EYE),
+    ("blesslvl", PFDEF_HEIGHT),
+    ("life", 1.0),
+    ("lifeperc", PFDEF_WEIGHT),
+    ("position", Position.STANDING),
+    ("majinizer", PFDEF_BASEPL),
+    ("gauntlet", PFDEF_GAUNTLET),
+    ("baseki", PFDEF_BASEKI),
+    ("energy", 1.0),
+    ("basest", PFDEF_BASEST),
+    ("stamina", 1.0),
+    ("hairl", HairLength.BALD),
+    ("hairc", HairColor.NONE),
+    ("skin", SkinColor.WHITE),
+    ("eye", EyeColor.BLUE),
+    ("hairs", HairStyle.NONE),
+    ("distfea", DistinguishingFeature.EYE),
+    lambda ch: ch.buoys.clear(),
+    ("lastpl", PFDEF_LPLAY),
+    ("boosts", PFDEF_DISTFEA),
+    ("majinize", PFDEF_DISTFEA),
+    ("lastint", PFDEF_LPLAY),
+    ("deathtime", PFDEF_LPLAY),
+    ("starphase", PFDEF_EYE),
+    ("mimic", None),
+    ("skill_slots", 0),
+    ("tail_growth", 0),
+    lambda ch: [ch.set_training(stat, 0) for stat in Stat],
+    ("rewtime", PFDEF_LPLAY),
+    ("dcount", PFDEF_EYE),
+    lambda ch: ch.genomes.clear(),
+    ("preference", None),
+    lambda ch: ch.mutations.clear(),
+    ("aura", AuraColor.WHITE),
+    lambda ch: [ch.set_bonus(trait, 0) for trait in BonusTrait],
+    ("combatexpertise", 0),
+    ("song", None),
+    lambda ch: ch.limbs.clear(),
+    lambda ch: ch.news_read.clear(),
+    ("droom", PFDEF_DROOM),
+    ("alignment", PFDEF_ALIGNMENT),
+    ("affected_by", AffFlag(0)),  # PFDEF_AFFFLAGS is 0
+    lambda ch: (ch.player_flags(), ch.preferences()),  # quirk: meant to clear them; it reads them, changing nothing
+    ("load_room", PFDEF_LOADROOM),
+    ("invis_level", PFDEF_INVISLEV),
+    ("freeze_level", PFDEF_FREEZELEV),
+    ("wimp_level", PFDEF_WIMPLEV),
+    ("song", None),
+    lambda ch: ch.set_condition(Condition.HUNGER, PFDEF_HUNGER),
+    lambda ch: ch.set_condition(Condition.THIRST, PFDEF_THIRST),
+    lambda ch: ch.set_condition(Condition.DRUNK, PFDEF_DRUNK),
+    ("bad_pws", PFDEF_BADPWS),
+    ("practice_points", PFDEF_PRACTICES),  # (the C++ set it once for each class)
+    ("gold", PFDEF_GOLD),
+    ("backstabcool", 0),
+    ("con_cooldown", 0),
+    ("con_sdcooldown", 0),
+    ("bank_gold", PFDEF_BANK),
+    ("absorbs", PFDEF_BANK),
+    ("ingestLearned", PFDEF_BANK),
+    lambda ch: ch.set_racial_preference(PFDEF_BANK),
+    ("upgrade", PFDEF_BANK),
+    ("forgeting", None),  # (PFDEF_BANK, 0: none)
+    ("forgetcount", PFDEF_BANK),
+    ("kaioken", PFDEF_BANK),
+    ("exp", PFDEF_EXP),
+    ("transclass", PFDEF_EXP),
+    ("moltexp", PFDEF_EXP),
+    ("accuracy_mod", PFDEF_ACCURACY),
+    ("accuracy", PFDEF_ACCURACY),
+    ("armor", PFDEF_AC),
+    ("real_abils.str", PFDEF_STR),
+    ("real_abils.dex", PFDEF_DEX),
+    ("real_abils.intel", PFDEF_INT),
+    ("real_abils.wis", PFDEF_WIS),
+    ("real_abils.con", PFDEF_CON),
+    ("real_abils.cha", PFDEF_CHA),
+    lambda ch: ch.set_ki(PFDEF_KI),
+    ("max_ki", PFDEF_MAXKI),
+    lambda ch: ch.set_speaking(PFDEF_SPEAKING),
+    ("olc_zone", PFDEF_OLC),
+    ("host", ""),
+    ("time.maxage", 0),
+    ("time.created", 0),
+    ("time.birth", 0),
+    lambda ch: ch.follower_ids.clear(),
+    lambda ch: nn(ch.player_specials).color_choices.clear(),
+)
+
+
+def reset(ch: Character) -> None:
+    """ch as LOAD_DEFAULTS has a character before their file is read."""
+    for d in LOAD_DEFAULTS:
+        if callable(d):
+            d(ch)
+        else:
+            set_path(ch, d[0], d[1])
+
+
+def after_load(ch: Character) -> None:
+    """What a loaded character's file leaves to be worked out: times it doesn't say, an immortal's skills, and the
+    conditions immortals and androids don't have."""
+    g = ch.world
     if not ch.time.created:
         mud_log("No creation timestamp for user {}, using current time", ch.display_name())
         ch.time.created = g.now()
@@ -955,91 +911,3 @@ def load_char(name: str, ch: Character) -> int:
     if ch.race is Race.ANDROID:
         for c in (Condition.HUNGER, Condition.THIRST, Condition.DRUNK):
             ch.set_condition(c, -1)
-    return id_
-
-
-def save_char(ch: Character) -> None:
-    """Writes the vital data of a player to the player file, and updates their entry in the player index."""
-    g = ch.world
-    if ch.is_npc() or ch.pfilepos < 0:
-        return
-    # If ch->desc is not null, then we need to update some session data before saving.
-    d = ch.desc
-    if d is not None:
-        if d.host:
-            host = ch.host
-            if not host or host == d.host:  # quirk: sets what is there
-                ch.host = d.host
-        # We only update the time.played and time.logon if the character is playing.
-        if d.connected == ConnectionState.PLAYING:
-            ch.time.played = ch.time.played + (g.now() - ch.time.logon)
-            ch.time.logon = g.now()
-
-    fname = player_path(PLR_FILE, ch.display_name())
-    if fname is None:
-        return
-
-    if ch.trp < ch.rp:
-        ch.trp = ch.rp
-    if d is not None and d.acct.user:
-        from dbat.net.accounts import save_account
-
-        save_account(d)
-
-    # remove affects from eq and spells (from char_to_store)
-    char_eq = [(slot, ch.equipment.unequip(slot)) for slot in WearSlot if ch.equipment[slot] is not None]
-
-    tmp_aff: list[affected_type] = []
-    for i in range(MAX_AFFECT):
-        if i < len(ch.affected):
-            tmp_aff.append(copy.copy(ch.affected[i]))
-        else:
-            tmp_aff.append(affected_type(bitvector=AffFlag.DONTUSE))  # type 0: not used
-
-    save_char_vars(ch)
-
-    if len(ch.affected) > MAX_AFFECT + 1:
-        mud_log("SYSERR: WARNING: OUT OF STORE ROOM FOR AFFECTED TYPES!!!")
-
-    # remove the affections so that the raw values are stored; otherwise the effects are doubled when the char logs
-    # back in
-    while ch.affected:
-        ch.remove_affect(ch.affected[0])
-    ch.reset_affected_abilities()
-
-    out = text_writer(fname, True)
-    write_pfile_tags(ch, out, tmp_aff)
-    out.commit()
-
-    # add spell and eq affections back in now
-    for af in tmp_aff:
-        if af.type:
-            ch.add_affect(af)
-    for slot, obj in char_eq:
-        ch.equipment.equip(obj, slot)
-
-    id_ = g.player_index(ch.display_name())
-    if id_ < 0:
-        return
-    p = g.player_table[id_]
-    save_index = False
-    if p.level != ch.total_level():
-        save_index = True
-        p.level = ch.total_level()
-    if p.admlevel != ch.admlevel:
-        save_index = True
-        p.admlevel = ch.admlevel
-    if p.last != ch.time.logon:
-        save_index = True
-        p.last = ch.time.logon
-    if p.played != ch.lastpl:
-        save_index = True
-        p.played = ch.lastpl
-    old_flags = p.flags
-    p.flags = p.flags.with_flag(PindexFlag.DELETED, has_flag(ch, PlayerFlag.DELETED))
-    p.flags = p.flags.with_flag(PindexFlag.NODELETE, has_flag(ch, PlayerFlag.NODELETE) or has_flag(ch, PlayerFlag.CRYO))
-    p.flags = p.flags.with_flag(
-        PindexFlag.NOWIZLIST, has_flag(ch, PlayerFlag.FROZEN) or has_flag(ch, PlayerFlag.NOWIZLIST)
-    )
-    if p.flags != old_flags or save_index:
-        save_player_index(g)

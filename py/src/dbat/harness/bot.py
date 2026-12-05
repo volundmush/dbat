@@ -294,14 +294,14 @@ def _save_everything(g: GameWorld) -> None:
     """Saves everything, the way the game does when it shuts down (test_bot's save_everything())."""
     from dbat.db.house import House_save_all
     from dbat.db.objsave import Crash_crashsave, Crash_save_all
-    from dbat.db.players.pfile import save_char
     from dbat.entities.characters import desc_is_playing
     from dbat.storage.etc import save_time
+    from dbat.storage.players import save_player
 
     for d in g.each_connection():
         if d.character is not None and desc_is_playing(d):
             Crash_crashsave(d.character)  # first, as it clears the flag saying it needs doing
-            save_char(d.character)
+            save_player(d.character)
     Crash_save_all(g)
     House_save_all(g)
     save_time(g, g.time_info)
@@ -402,8 +402,8 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     every player saved again, and what came out differently noted. Objects only come back with a player in the game,
     given new unique ids the first time, so then only whether each is still there is noted; then the game is stopped
     and booted again, and each object file must come out as it went in."""
-    from dbat.db.players.pfile import load_char, save_char
     from dbat.entities.characters import clear_char
+    from dbat.storage.players import load_player, save_player
     from dbat.structs import player_special_data
 
     when = g.pinned_time
@@ -432,10 +432,10 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
         pc = Character(g)
         clear_char(pc)
         pc.player_specials = player_special_data()
-        position = load_char(g.player_table[i].name, pc)
+        position = load_player(g.player_table[i].name, pc)
         if position >= 0:
-            pc.pfilepos = position  # save_char() skips characters without one
-            save_char(pc)
+            pc.pfilepos = position  # save_player() skips characters without one
+            save_player(pc)
         pc.free()
     _save_zones(g)
     _note_changes("../first", ".", out, skip="plrobjs")

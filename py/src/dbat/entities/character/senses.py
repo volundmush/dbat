@@ -10,16 +10,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, ConnectionState, Mutation
-lazy from dbat.consts import INTRO_FILE, SENSE_FILE, AffFlag, ExtraFlag, PlayerFlag, PrefFlag
+lazy from dbat.consts import INTRO_FILE, AffFlag, ExtraFlag, PlayerFlag, PrefFlag
 lazy from dbat.entities import Character, Object
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.room_utils import room_is_light
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.util.formatting import str_format
-lazy from dbat.util.log import mud_log
 lazy from dbat.util.stringutils import str_eq_nocase
-lazy from dbat.vnum import opt_gt, opt_lt, raw_or_none, room_vnum
+lazy from dbat.vnum import opt_gt, opt_lt, room_vnum
 
 if TYPE_CHECKING:
     pass
@@ -83,89 +82,6 @@ class Senses:
             or self.has_mutation(Mutation.INFRAVISION)
             or has_flag(self, PlayerFlag.AURALIGHT)
         )
-
-    def create_sense_memory(self: Character) -> None:
-        from dbat.db.fileop import player_path
-        from dbat.io.writer import text_writer
-
-        path = player_path(SENSE_FILE, self.display_name())
-        if path is None:
-            return
-        out = text_writer(path, True)
-        out.write("0\n")
-        if not out.commit():
-            mud_log("ERROR: could not save sense memory of, {}, to filename, {}.", self.display_name(), path)
-
-    def read_sense_memory(self: Character, vict: Character | None) -> int:
-        """Whether ch has sensed vict before (1) or not (0), or has no sense file (2)."""
-        from dbat.db.fileop import player_path
-        from dbat.io.load_error import load_error
-        from dbat.io.reader import line_cursor, scan_ints, text_reader
-
-        if vict is None:
-            mud_log("Noone.")
-            return 0
-        path = player_path(SENSE_FILE, self.display_name())
-        if path is None:
-            self.create_sense_memory()
-            return 2
-        try:
-            file = text_reader.open(path)
-        except load_error:
-            return 2
-        if vict is self:
-            return 0
-        known = False
-        idnums = [-1337]  # a player's id or a mob's vnum
-        lines = line_cursor(file)
-        while not lines.eof:
-            lines.next()
-            scan_ints(lines.line.split("\0", 1)[0], idnums)
-            if vict.is_npc():
-                if idnums[0] == raw_or_none(vict.mob_vnum()):
-                    known = True
-            elif idnums[0] == vict.id:
-                known = True
-        return 1 if known else 0
-
-    def write_sense_memory(self: Character, vict: Character) -> None:
-        """This writes a player's sense memory to file: vict, remembered last."""
-        from dbat.db.fileop import player_path
-        from dbat.io.load_error import load_error
-        from dbat.io.reader import line_cursor, scan_ints, text_reader
-        from dbat.io.writer import text_writer
-
-        id_sample = [0]
-
-        # Read Sense File
-        path = player_path(SENSE_FILE, self.display_name())
-        if path is None:
-            self.create_sense_memory()
-            return
-        try:
-            file = text_reader.open(path)
-        except load_error:
-            return
-        # At least 498 ids are read, the last one standing in for those past the end (quirk); a file of more lines than
-        # that is read whole, where the old fixed list ran past its end
-        idnums: list[int] = []
-        lines = line_cursor(file)
-        while not lines.eof or len(idnums) < 498:
-            lines.next()
-            scan_ints(lines.line.split("\0", 1)[0], id_sample)
-            idnums.append(id_sample[0])
-
-        # Write Sense File
-        remembered = raw_or_none(vict.mob_vnum()) if vict.is_npc() else vict.id
-        out = text_writer(path, True)
-        for x in range(len(idnums)):
-            if (x == 0 or idnums[x - 1] != idnums[x]) and idnums[x] != remembered:
-                out.print("{:d}\n", idnums[x])
-
-        out.print("{:d}\n", remembered)
-
-        if not out.commit():
-            mud_log("ERROR: could not save sense memory file, {}, to filename, {}.", self.display_name(), path)
 
     def sense_location(self: Character) -> str:
         """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
@@ -455,7 +371,7 @@ class Senses:
     def name_seen_by(self: Character, vict: Character) -> str:
         """What vict sees ch as: its true race through a disguise, Someone, how it looks before an introduction, the
         name vict knows it by, or its name."""
-        from dbat.commands.informative.rp import readIntro
+        from dbat.storage.players import intro_known
 
         disguised = has_flag(self, PlayerFlag.DISGUISED)
         if disguised and not (vict.admlevel >= AdminLevel.IMMORTAL or vict.is_npc()):
@@ -464,7 +380,7 @@ class Senses:
             return "Someone"
         introd = (
             vict is self
-            or readIntro(vict, self) == 1
+            or intro_known(vict, self) == 1
             or (
                 self.is_npc()
                 or vict.is_npc()

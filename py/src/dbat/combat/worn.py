@@ -12,8 +12,8 @@ from dbat.net.messages import act, act_target
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum
 lazy from dbat.commands.objects import perform_remove
-lazy from dbat.db.players.pfile import save_char
 lazy from dbat.entities.objects import obj_get_vnum
+lazy from dbat.storage.players import save_player
 
 __all__ = ["damage_worn"]
 
@@ -45,7 +45,7 @@ def damage_worn(vict: Character, spot: HitSpot) -> None:
         _tell(vict, worn, "completely breaks")
         perform_remove(vict, slot)
         if not vict.is_npc():
-            save_char(vict)
+            save_player(vict)
         return
     _tell(vict, worn, "rips a little" if worn.material() in _RIPS else "cracks a little")
     _tell_blessing(vict)

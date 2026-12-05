@@ -19,12 +19,13 @@ from dbat.consts import (
 from dbat.db.boards import init_boards
 from dbat.db.house import House_boot
 from dbat.db.objsave import update_obj_file
-from dbat.db.players.index import build_player_index, clean_pfiles
+from dbat.db.players.index import clean_pfiles
 from dbat.entities import Zone
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
+from dbat.storage.players import load_index
 from dbat.storage.text import load_context_help, load_levels, load_socials, load_text_pages
 from dbat.storage.world import boot_index
 from dbat.structs import GameWorld
@@ -66,7 +67,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
     load_context_help(g)
 
     mud_log("Generating player index.")
-    build_player_index(g)
+    load_index(g)
     if g.ERAPLAYERS <= 0:
         g.ERAPLAYERS = g.top_of_p_table + 1
 

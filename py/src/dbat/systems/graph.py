@@ -45,7 +45,7 @@ from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import str_eq_nocase
 from dbat.vnum import raw_or_none
-lazy from dbat.commands.informative.rp import readIntro
+lazy from dbat.storage.players import intro_known, remember_sensed, sensed
 lazy from dbat.systems.vehicles import find_control
 
 __all__ = ["do_radar", "do_sradar", "do_track", "find_first_step"]
@@ -368,9 +368,9 @@ def do_track(ch: Character, argument: str) -> None:
         if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
             ch.send("You can't sense them.\r\n")
             return
-        if not ch.read_sense_memory(vict):
+        if not sensed(ch, vict):
             ch.send("You will remember their ki signal from now on.\r\n")
-            ch.write_sense_memory(vict)
+            remember_sensed(ch, vict)
         act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
         act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
         act("$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
@@ -395,7 +395,7 @@ def do_track(ch: Character, argument: str) -> None:
             if float(other.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
                 continue
             if planet_check(ch, other):
-                if readIntro(ch, other) == 1:
+                if intro_known(ch, other) == 1:
                     ch.send("@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, ch.introduced_name(other))
                 else:
                     ch.send("@D[@Y{:d}@D] @CYou sense ", count + 1)
@@ -436,9 +436,9 @@ def do_track(ch: Character, argument: str) -> None:
         return
 
     if float(vict.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
-        if ch.in_room == vict.in_room and not ch.read_sense_memory(vict):
+        if ch.in_room == vict.in_room and not sensed(ch, vict):
             ch.send("Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from now on.\r\n")  # fmt: skip
-            ch.write_sense_memory(vict)
+            remember_sensed(ch, vict)
         else:
             ch.send("Their powerlevel is too weak for you to sense properly.\r\n")
         return
@@ -489,9 +489,9 @@ def do_track(ch: Character, argument: str) -> None:
         if vict.race is not Race.ANDROID:
             _sense_alignment(ch, vict)
             _sense_power(ch, vict)
-            if not ch.read_sense_memory(vict):
+            if not sensed(ch, vict):
                 ch.send("You will remember their ki signal from now on.\r\n")
-                ch.write_sense_memory(vict)
+                remember_sensed(ch, vict)
         else:
             ch.send("You can't sense their powerlevel as they are a machine.\r\n")
     elif dir_ is SearchResult.TOO_FAR:

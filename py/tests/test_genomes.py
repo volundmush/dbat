@@ -2,15 +2,13 @@
 
 from __future__ import annotations
 
-import io
-
 import pytest
 
 from dbat.consts import Mutation
-from dbat.db.players.pfile import PFILE_TAGS, genome_numbers, pfile_writer, read_pfile_tags
 from dbat.entities import Character
 from dbat.entities.game_world import game_world_create
-from dbat.io.reader import text_reader
+from dbat.legacy.pfile import PFILE_TAGS, genome_numbers, loads, pfile_writer
+from dbat.legacy.text import TextReader
 from dbat.races import GENOMES, Race, genome_by_id, genome_id, genome_name
 from dbat.structs import player_special_data
 
@@ -60,10 +58,10 @@ def test_only_the_race_that_has_them() -> None:
 )
 def test_a_players_file(race: Race, lines: str, numbers: list[int]) -> None:
     ch = _of(Race.HUMAN)
-    read_pfile_tags(ch, text_reader("x", f"{lines}Race: {race.id}\n"))  # the race may come after
+    loads(ch, TextReader("x", f"{lines}Race: {race.id}\n"))  # the race may come after
     assert ch.race is race and genome_numbers(ch) == numbers
-    out = io.StringIO()
+    out: list[str] = []
     for tag in PFILE_TAGS:
         if tag.tag in ("Geno", "Gen1") and tag.write is not None:
-            tag.write(pfile_writer(ch.world, ch, out, []), tag.tag)  # pyright: ignore[reportArgumentType]
-    assert out.getvalue() == "".join(f"{t}: {n}\n" for t, n in zip(("Geno", "Gen1"), numbers, strict=False))
+            tag.write(pfile_writer(ch.world, ch, out, []), tag.tag)
+    assert "".join(out) == "".join(f"{t}: {n}\n" for t, n in zip(("Geno", "Gen1"), numbers, strict=False))

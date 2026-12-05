@@ -6,7 +6,6 @@ the people in a room."""
 
 from __future__ import annotations
 
-from dbat.commands.informative.rp import readIntro
 from dbat.consts import (
     MAX_SPELLS,
     VAL_ALL_HEALTH,
@@ -57,6 +56,7 @@ from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.skills import Skill, Spell, label_of
+from dbat.storage.players import intro_known
 from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
@@ -754,7 +754,7 @@ def look_at_char(i: Character, ch: Character) -> None:
         trans_check(ch, i)
         ch.send("         @D----------------------------------------@n\r\n")
     ch.send("\r\n")
-    if not has_flag(i, PlayerFlag.DISGUISED) and (readIntro(ch, i) == 1 and not i.is_npc()):
+    if not has_flag(i, PlayerFlag.DISGUISED) and (intro_known(ch, i) == 1 and not i.is_npc()):
         if i.sex == Sex.NEUTRAL:
             ch.send(
                 "{} appears to be {} {}, ",
@@ -1006,7 +1006,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             "@w{} is being absorbed from by {}!",
             upper_first(i.short_descr),
             ch.introduced_name(i.grappled)
-            if readIntro(ch, i.grappled) == 1
+            if intro_known(ch, i.grappled) == 1
             else AN(nn(i.grappled).apparent_race_name(True)),
         )
     elif i.is_npc() and i.absorbby and i.absorbby == ch:
@@ -1016,7 +1016,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             "@w{} is being absorbed from by {}!",
             upper_first(i.short_descr),
             ch.introduced_name(i.absorbby)
-            if readIntro(ch, i.absorbby) == 1
+            if intro_known(ch, i.absorbby) == 1
             else AN(nn(i.absorbby).apparent_race_name(True)),
         )
     elif (
@@ -1034,7 +1034,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             if ch.admlevel
             else (
                 ch.introduced_name(i.fighting)
-                if readIntro(ch, i.fighting) == 1
+                if intro_known(ch, i.fighting) == 1
                 else nn(i.fighting).apparent_race_name(False)
             ),
         )
@@ -1061,7 +1061,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             if ch.admlevel
             else (
                 ch.introduced_name(i.fighting)
-                if readIntro(ch, i.fighting) == 1
+                if intro_known(ch, i.fighting) == 1
                 else nn(i.fighting).apparent_race_name(False)
             ),
         )
@@ -1085,9 +1085,9 @@ def _list_one_char(i: Character, ch: Character) -> None:
             return
         if (ch.admlevel >= AdminLevel.IMMORTAL or i.admlevel >= AdminLevel.IMMORTAL) or ch.is_npc():
             ch.send("@w{}", i.name)
-        elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) == 1:
+        elif not has_flag(i, PlayerFlag.DISGUISED) and intro_known(ch, i) == 1:
             ch.send("@w{}", ch.introduced_name(i))
-        elif not has_flag(i, PlayerFlag.DISGUISED) and readIntro(ch, i) != 1:
+        elif not has_flag(i, PlayerFlag.DISGUISED) and intro_known(ch, i) != 1:
             if i.distfea == DistinguishingFeature.EYE:
                 ch.send("@wA {} eyed {} {}", i.eye.label, i.male_female(), i.apparent_race_name(False))
             elif i.distfea == DistinguishingFeature.HAIR:
@@ -1210,7 +1210,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             ch.send(
                 ", is grappling with {}",
                 ch.introduced_name(i.grappling)
-                if readIntro(ch, i.grappling) == 1
+                if intro_known(ch, i.grappling) == 1
                 else nn(i.grappling).unintroduced_description(),
             )
             count = True
@@ -1218,7 +1218,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             ch.send(
                 ", is carrying {}",
                 ch.introduced_name(i.carried_character())
-                if readIntro(ch, i.carried_character()) == 1
+                if intro_known(ch, i.carried_character()) == 1
                 else nn(i.carried_character()).unintroduced_description(),
             )
             count = True
@@ -1226,7 +1226,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
             ch.send(
                 ", is being carried by {}",
                 ch.introduced_name(i.carrier())
-                if readIntro(ch, i.carrier()) == 1
+                if intro_known(ch, i.carrier()) == 1
                 else nn(i.carrier()).unintroduced_description(),
             )
             count = True
@@ -1264,7 +1264,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
                         if ch.admlevel
                         else (
                             ch.introduced_name(i.fighting)
-                            if readIntro(ch, i.fighting) == 1
+                            if intro_known(ch, i.fighting) == 1
                             else nn(i.fighting).apparent_race_name(False)
                         ),
                     )
@@ -1302,7 +1302,7 @@ def _list_one_char(i: Character, ch: Character) -> None:
                         if ch.admlevel
                         else (
                             ch.introduced_name(i.fighting)
-                            if readIntro(ch, i.fighting) == 1
+                            if intro_known(ch, i.fighting) == 1
                             else nn(i.fighting).apparent_race_name(False)
                         ),
                     )

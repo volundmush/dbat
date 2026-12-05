@@ -211,7 +211,7 @@ def _strip_address(text: list[str], name: str) -> bool:
 def _addressed(ch: Character, text: list[str]) -> Character | None:
     """Who in the room, if anyone, ch is talking to. Later ones win."""
     g = ch.world
-    from dbat.commands.informative.rp import readIntro
+    from dbat.storage.players import intro_known
 
     to = None
     for tch in g.room_people(ch.in_room):
@@ -220,7 +220,7 @@ def _addressed(ch: Character, text: list[str]) -> Character | None:
         if _strip_address(text, tch.display_name()):
             to = tch
             continue
-        if tch.is_npc() or ch.is_npc() or readIntro(ch, tch) != 1:
+        if tch.is_npc() or ch.is_npc() or intro_known(ch, tch) != 1:
             continue
         if _strip_address(text, ch.introduced_name(tch)):
             to = tch
