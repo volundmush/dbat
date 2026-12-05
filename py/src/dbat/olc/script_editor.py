@@ -7,15 +7,18 @@ dg_olc.c's dg_script_menu() and dg_script_edit_parse(), by Chris Jacobson, Mark 
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from dbat.consts import ContextHelp, ScriptType
 from dbat.net.output import write_to_output
+from dbat.olc.editor import Editor
 from dbat.olc.oasis import clear_screen
 from dbat.structs import descriptor_data, trig_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
 
-__all__ = ["script_editor"]
+__all__ = ["ScriptList", "script_editor"]
 
 _MAIN_MENU, _NEW_TRIGGER, _DELETE_TRIGGER = 0, 1, 2
 
@@ -109,3 +112,66 @@ class script_editor:
         return (ContextHelp.SCRIPT_MAIN_MENU, ContextHelp.SCRIPT_NEW_TRIGGER, ContextHelp.SCRIPT_DEL_TRIGGER)[
             self.asking
         ]
+
+
+class ScriptList:
+    """The script submenu for an Editor (the old script_editor serves the editors not yet Editors): opened, it asks
+    its owner's questions until the builder leaves it, then calls then()."""
+
+    def __init__(self, owner: Editor, attach_type: ScriptType) -> None:
+        self.owner = owner
+        self.attach_type = attach_type  # what the triggers should be for
+        self.triggers: list[trig_vnum] = []  # the list being edited
+        self.then: Callable[[], None] = lambda: None
+
+    def open(self, then: Callable[[], None]) -> None:
+        self.then = then
+        self.menu()
+
+    def menu(self) -> None:
+        """Shows the list and its menu, and waits for a choice from it."""
+        e = self.owner
+        g = e.world
+        e.clear_screen()
+        e.send("     Script Editor\r\n\r\n     Trigger List:\r\n")
+        for i, vnum in enumerate(self.triggers, 1):
+            proto = nn(g.trigger_prototypes.find(vnum))
+            e.send("     {:>2d}) [@c{:d}@n] @c{}@n", i, vnum, proto.name)
+            e.send("   @g** Mis-matched Trigger Type **@n\r\n" if proto.attach_type != self.attach_type else "\r\n")
+        if not self.triggers:
+            e.send("     <none>\r\n")
+        e.send(
+            "\r\n @gN@n)  New trigger for this script\r\n @gD@n)  Delete a trigger in this script\r\n"
+            " @gX@n)  Exit Script Editor\r\n\r\n     Enter choice :"
+        )
+        e.ask(self.choice, help=ContextHelp.SCRIPT_MAIN_MENU)
+
+    def choice(self, line: str) -> None:
+        match line[:1].lower():
+            case "x":
+                self.then()
+            case "n":
+                self.owner.ask(
+                    self.add, "\r\nPlease enter position, vnum   (ex: 1, 200):", ContextHelp.SCRIPT_NEW_TRIGGER
+                )
+            case "d":
+                self.owner.ask(self.delete, "     Which entry should be deleted?  0 to abort :",
+                               ContextHelp.SCRIPT_DEL_TRIGGER)  # fmt: skip
+            case _:
+                self.menu()
+
+    def add(self, line: str) -> None:
+        pos, vnum = _position_and_vnum(line)
+        if pos > 0 and vnum != trig_vnum(0):  # anything else aborts a new trigger entry
+            if self.owner.world.trigger_prototypes.find(vnum) is None:
+                self.owner.send("Invalid Trigger VNUM!\r\nPlease enter position, vnum   (ex: 1, 200):")
+                return
+            # quirk: position 1 is the first, but any other n goes after the nth, or at the end
+            self.triggers.insert(0 if pos == 1 else min(pos, len(self.triggers)), vnum)
+        self.menu()
+
+    def delete(self, line: str) -> None:
+        pos = parse_int(line)
+        if 0 < pos <= len(self.triggers):
+            del self.triggers[pos - 1]
+        self.menu()

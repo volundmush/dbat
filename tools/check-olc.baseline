@@ -4,7 +4,7 @@
 1 py/src/dbat/commands/wizard/info.py
 1 py/src/dbat/commands/wizard/server.py
 1 py/src/dbat/commands/wizard/world.py
-35 py/src/dbat/dg/olc.py
+2 py/src/dbat/dg/olc.py
 2 py/src/dbat/dg/wizard.py
 1 py/src/dbat/legacy/guilds.py
 2 py/src/dbat/legacy/mobiles.py
@@ -33,7 +33,7 @@
 2 py/src/dbat/olc/oasis_list.py
 77 py/src/dbat/olc/obj_edit.py
 85 py/src/dbat/olc/oedit.py
-62 py/src/dbat/olc/redit.py
+5 py/src/dbat/olc/redit.py
 17 py/src/dbat/olc/script_editor.py
 64 py/src/dbat/olc/sedit.py
 1 py/src/dbat/olc/session.py

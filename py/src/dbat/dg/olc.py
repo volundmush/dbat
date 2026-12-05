@@ -2,8 +2,6 @@
 script as text, compiled and put into the world on saving; and formatting a script in the text editor. (Parts by Chris
 Jacobson, Mark A. Heilpern, egreen and Welcor.)"""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.consts import (
@@ -16,7 +14,6 @@ from dbat.consts import (
     MobTrig,
     ObjTrig,
     ScriptType,
-    StringAdd,
     WldTrig,
 )
 from dbat.dg.diagnostics import report_compile_errors
@@ -25,11 +22,12 @@ from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.dg.wizard import type_names
 from dbat.entities import Zone
 from dbat.name_table import name_table
-from dbat.net.output import write_to_output
+from dbat.olc.editor import Editor
+from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.genolc import text_or_undefined
-from dbat.olc.oasis import clear_screen
-from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
+from dbat.olc.session import log_stops_editing
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
+from dbat.olc.widgets import FlagMenu
 from dbat.storage.world import save_triggers
 from dbat.structs import descriptor_data, trig_vnum
 from dbat.util.args import skip_spaces
@@ -47,15 +45,6 @@ def _limit(n: int, lo: int, hi: int) -> int:
     return lo if n < lo else hi if n > hi else n
 
 
-_MAIN_MENU, _CONFIRM_SAVE, _NAME, _INTENDED, _TYPES, _COMMANDS, _NARG, _ARGUMENT, _COPY = range(9)
-
-_CONTEXTS = {
-    _MAIN_MENU: ContextHelp.TRIGEDIT_MAIN_MENU, _CONFIRM_SAVE: ContextHelp.TRIGEDIT_CONFIRM_SAVESTRING, _NAME: ContextHelp.TRIGEDIT_NAME,
-    _INTENDED: ContextHelp.TRIGEDIT_INTENDED, _TYPES: ContextHelp.TRIGEDIT_TYPES, _COMMANDS: ContextHelp.TRIGEDIT_COMMANDS,
-    _NARG: ContextHelp.TRIGEDIT_NARG, _ARGUMENT: ContextHelp.TRIGEDIT_ARGUMENT,
-}  # fmt: skip
-
-
 def _types_for(attach_type: ScriptType) -> name_table:
     """The trigger types of what it is meant for"""
     if attach_type == ScriptType.ROOM:
@@ -65,26 +54,36 @@ def _types_for(attach_type: ScriptType) -> name_table:
     return MobTrig.labels()
 
 
-class TriggerEditor(olc_session):
+fields(
+    Trigger,
+    Field("name", FieldKind.TEXT, "Name", ContextHelp.TRIGEDIT_NAME),
+    Field("attach_type", FieldKind.CHOICE, "Intended for", ContextHelp.TRIGEDIT_INTENDED, choices=ScriptType),
+    Field("trigger_type", FieldKind.FLAGS, "Trigger types", ContextHelp.TRIGEDIT_TYPES),
+    Field("narg", FieldKind.NUMBER, "Numeric Arg", ContextHelp.TRIGEDIT_NARG, low=0, high=100),
+    Field("arglist", FieldKind.TEXT, "Arguments", ContextHelp.TRIGEDIT_ARGUMENT),
+    Field("program", FieldKind.TEXT_BLOCK, "Commands", ContextHelp.TRIGEDIT_COMMANDS, limit=MAX_CMD_LENGTH),
+)
+
+
+class TriggerEditor(Editor):
     """The trigger editor: a copy of one trigger, with its script as text, compiled and put into the world on saving"""
 
-    def __init__(self) -> None:
-        self.asking = _MAIN_MENU
+    def __init__(self, d: descriptor_data) -> None:
+        super().__init__(d)
         self.vnum = trig_vnum(0)
         self.zone: Zone | None = None
         self.trig = Trigger()
         self.script = ""  # its commands, as the text editor edits them
         self.changed = False
+        self.types = FlagMenu(
+            self, (), NUM_TRIG_TYPE_FLAGS, 2,
+            footer=lambda: str_format("\r\nCurrent types : @c{}@n\r\nEnter type (0 to quit) : ",
+                                      type_names(self.trig.attach_type, self.trig.trigger_type)),
+            toggle=self.toggle_type, then=self.menu, invalid=None, help=ContextHelp.TRIGEDIT_TYPES, gap="  ",
+        )  # fmt: skip
 
-    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
-        if self.asking == _COMMANDS:
-            self.menu(d)
-
-    def help_context(self, d: descriptor_data) -> ContextHelp | None:
-        return _CONTEXTS.get(self.asking)
-
-    def log_leaving(self, d: descriptor_data) -> None:
-        log_stops_editing(d, nn(self.zone).number)
+    def log_leave(self) -> None:
+        log_stops_editing(self.d, nn(self.zone).number)
 
     def edit_new(self) -> None:
         self.trig.name = "new trigger"
@@ -100,143 +99,123 @@ class TriggerEditor(olc_session):
         self.script = nn(self.trig.program).script()  # read again when the trigger is saved
         self.changed = False
 
-    def menu(self, d: descriptor_data) -> None:
+    def menu(self) -> None:
         trig = self.trig
-        attach = (
-            "Objects"
-            if trig.attach_type == ScriptType.OBJECT
-            else "Rooms"
-            if trig.attach_type == ScriptType.ROOM
-            else "Mobiles"
-        )
-        clear_screen(d)
-        write_to_output(d, str_format(
-            "Trigger Editor [@c{:d}@n]\r\n\r\n@g1@n) Name         : @y{}\r\n@g2@n) Intended for : @y{}\r\n@g3@n) Trigger types: @y{}\r\n@g4@n) Numeric Arg  : @y{:d}\r\n@g5@n) Arguments    : @y{}\r\n@g6@n) Commands:\r\n@c{}\r\n@gW@n) Copy Trigger\r\n@gZ@n) Wiznet\r\n@gQ@n) Quit\r\nEnter Choice :",
-            self.vnum, trig.name, attach, type_names(trig.attach_type, trig.trigger_type), trig.narg, trig.arglist, self.script))  # fmt: skip
-        self.asking = _MAIN_MENU
+        attach = {ScriptType.OBJECT: "Objects", ScriptType.ROOM: "Rooms"}.get(trig.attach_type, "Mobiles")
+        self.clear_screen()
+        self.send(
+            "Trigger Editor [@c{:d}@n]\r\n\r\n"
+            "@g1@n) Name         : @y{}\r\n"
+            "@g2@n) Intended for : @y{}\r\n"
+            "@g3@n) Trigger types: @y{}\r\n"
+            "@g4@n) Numeric Arg  : @y{:d}\r\n"
+            "@g5@n) Arguments    : @y{}\r\n"
+            "@g6@n) Commands:\r\n@c{}\r\n"
+            "@gW@n) Copy Trigger\r\n@gZ@n) Wiznet\r\n@gQ@n) Quit\r\nEnter Choice :",
+            self.vnum, trig.name, attach, type_names(trig.attach_type, trig.trigger_type), trig.narg, trig.arglist,
+            self.script,
+        )  # fmt: skip
+        self.ask(self.main_choice, help=ContextHelp.TRIGEDIT_MAIN_MENU)
 
-    def types_menu(self, d: descriptor_data) -> None:
-        types = _types_for(self.trig.attach_type)
-        clear_screen(d)
-        for i in range(NUM_TRIG_TYPE_FLAGS):
-            write_to_output(d, str_format("@g{:>2d}@n) {:<20.20}  {}", i + 1, types[i], "" if (i + 1) % 2 else "\r\n"))
-        write_to_output(
-            d,
-            str_format(
-                "\r\nCurrent types : @c{}@n\r\nEnter type (0 to quit) : ",
-                type_names(self.trig.attach_type, self.trig.trigger_type),
-            ),
-        )
-        self.asking = _TYPES
+    def show_types(self) -> None:
+        self.types.names = _types_for(self.trig.attach_type)
+        self.types.show()
 
-    def main_menu_choice(self, d: descriptor_data, line: str) -> None:
-        key = line[:1].lower()
-        if key == "q":
-            if not self.changed:
-                leave_olc(d)
-                return
-            if not self.trig.trigger_type:
-                write_to_output(d, "Invalid Trigger Type! Answer a to abort quit!\r\n")
-            write_to_output(d, "Do you wish to save your changes? : ")
-            self.asking = _CONFIRM_SAVE
-        elif key == "1":
-            self.asking = _NAME
-            write_to_output(d, "Name: ")
-        elif key == "2":
-            self.asking = _INTENDED
-            write_to_output(d, "0: Mobiles, 1: Objects, 2: Rooms: ")
-        elif key == "3":
-            self.types_menu(d)
-        elif key == "4":
-            self.asking = _NARG
-            write_to_output(d, "Numeric argument: ")
-        elif key == "5":
-            self.asking = _ARGUMENT
-            write_to_output(d, "Argument: ")
-        elif key == "6":
-            self.asking = _COMMANDS
-            write_to_output(d, "Enter trigger commands: (/s saves /h for help)\r\n\r\n")
-            write_to_output(d, self.script)
-            TextEditor.open(d, TextSlot(self, "script"), MAX_CMD_LENGTH, restores=True, writing=False)
-            self.changed = True
-        elif key == "w":
-            write_to_output(d, "Copy what trigger? ")
-            self.asking = _COPY
-        elif key == "z":
-            message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
-            CmdWiznet.run(nn(d.character), message)
-        else:
-            self.menu(d)
+    def toggle_type(self, i: int) -> None:
+        if 0 < i <= NUM_TRIG_TYPE_FLAGS:
+            self.trig.trigger_type ^= 1 << (i - 1)  # the word, read as what the trigger is for
+        self.changed = True  # quirk: a number out of range too
 
-    def parse(self, d: descriptor_data, line: str) -> None:
-        g = d.world
-        a = self.asking
-        trig = self.trig
-        if a == _MAIN_MENU:
-            self.main_menu_choice(d, line)
-            return
-        if a == _CONFIRM_SAVE:
-            key = line[:1].lower()
-            if key == "y":
-                ch = nn(d.character)
-                self.save(d)
-                mudlog(
-                    g,
-                    LogLevel.COMPLETE,
-                    max(AdminLevel.BUILDER, ch.invis_level),
-                    True,
-                    "OLC: {} edits trigger {:d}",
-                    ch.display_name(),
-                    self.vnum,
+    def main_choice(self, line: str) -> None:
+        match line[:1].lower():
+            case "q":
+                if not self.changed:
+                    self.leave()
+                    return
+                if not self.trig.trigger_type:
+                    self.send("Invalid Trigger Type! Answer a to abort quit!\r\n")
+                self.ask(
+                    self.confirm_save, "Do you wish to save your changes? : ", ContextHelp.TRIGEDIT_CONFIRM_SAVESTRING
                 )
-                leave_olc(d)
-                return
-            if key == "n":
-                leave_olc(d)
-                return
-            if key != "a":  # a aborts quitting
-                write_to_output(d, "Invalid choice!\r\n")
-                write_to_output(d, "Do you wish to save the trigger? : ")
-                return
-        elif a == _NAME:
-            trig.name = text_or_undefined(smash_tilde(line))
-            self.changed = True
-        elif a == _INTENDED:
-            kind = ScriptType.by_id(parse_int(line))
-            if kind is None:  # (the C++ took any number, as a mobile's)
-                write_to_output(d, "Invalid choice!\r\n")
-                self.menu(d)
-                return
-            trig.attach_type = kind
-            self.changed = True
-        elif a == _NARG:
-            trig.narg = _limit(parse_int(line), 0, 100)
-            self.changed = True
-        elif a == _ARGUMENT:
-            trig.arglist = smash_tilde(line)
-            self.changed = True
-        elif a == _TYPES:
-            i = parse_int(line)
-            if i != 0:
-                if 0 < i <= NUM_TRIG_TYPE_FLAGS:
-                    trig.trigger_type ^= 1 << (i - 1)  # the word, read as what the trigger is for
-                self.changed = True  # quirk: a number out of range too
-                self.types_menu(d)
-                return
-        elif a == _COPY:
-            index = g.trigger_prototypes.find(trig_vnum(parse_int(line)))
-            if index is not None:
-                self.edit_copy_of(index)
-            else:
-                write_to_output(d, "That trigger does not exist.\r\n")
-        # _COMMANDS: the text editor has the lines
-        self.menu(d)
+            case "1":
+                self.ask(self.set_name, "Name: ", ContextHelp.TRIGEDIT_NAME)
+            case "2":
+                self.ask(self.set_intended, "0: Mobiles, 1: Objects, 2: Rooms: ", ContextHelp.TRIGEDIT_INTENDED)
+            case "3":
+                self.show_types()
+            case "4":
+                self.ask(self.set_narg, "Numeric argument: ", ContextHelp.TRIGEDIT_NARG)
+            case "5":
+                self.ask(self.set_argument, "Argument: ", ContextHelp.TRIGEDIT_ARGUMENT)
+            case "6":
+                self.send("Enter trigger commands: (/s saves /h for help)\r\n\r\n")
+                self.send(self.script)
+                self.edit_text(TextSlot(self, "script"), MAX_CMD_LENGTH, lambda _: self.menu(),
+                               ContextHelp.TRIGEDIT_COMMANDS, writing=False)  # fmt: skip
+                self.changed = True
+            case "w":
+                self.ask(self.copy_from, "Copy what trigger? ")
+            case "z":
+                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                CmdWiznet.run(self.ch, message)
+            case _:
+                self.menu()
 
-    def save(self, d: descriptor_data) -> None:
+    def confirm_save(self, line: str) -> None:
+        g = self.world
+        match line[:1].lower():
+            case "y":
+                ch = self.ch
+                self.save()
+                level = max(AdminLevel.BUILDER, ch.invis_level)
+                mudlog(g, LogLevel.COMPLETE, level, True, "OLC: {} edits trigger {:d}", ch.display_name(), self.vnum)
+                self.leave()
+            case "n":
+                self.leave()
+            case "a":  # a aborts quitting
+                self.menu()
+            case _:
+                self.send("Invalid choice!\r\n")
+                self.send("Do you wish to save the trigger? : ")
+
+    def set_name(self, line: str) -> None:
+        self.trig.name = text_or_undefined(smash_tilde(line))
+        self.changed = True
+        self.menu()
+
+    def set_intended(self, line: str) -> None:
+        kind = ScriptType.by_id(parse_int(line))
+        if kind is None:  # (the C++ took any number, as a mobile's)
+            self.send("Invalid choice!\r\n")
+            self.menu()
+            return
+        self.trig.attach_type = kind
+        self.changed = True
+        self.menu()
+
+    def set_narg(self, line: str) -> None:
+        self.trig.narg = _limit(parse_int(line), 0, 100)
+        self.changed = True
+        self.menu()
+
+    def set_argument(self, line: str) -> None:
+        self.trig.arglist = smash_tilde(line)
+        self.changed = True
+        self.menu()
+
+    def copy_from(self, line: str) -> None:
+        index = self.world.trigger_prototypes.find(trig_vnum(parse_int(line)))
+        if index is not None:
+            self.edit_copy_of(index)
+        else:
+            self.send("That trigger does not exist.\r\n")
+        self.menu()
+
+    def save(self) -> None:
         """Puts the trigger into the index, or the prototype there, and every live copy of it, takes the edited
         trigger. The zone's triggers are written to disk at once, not left for the builder to save: a trigger lost
         after being given to a mobile or object makes SYSERRs at the next boot."""
-        g = d.world
+        g = self.world
         trig = self.trig
         trig.program = lex(self.script, "* No script")
         index = g.trigger_prototypes.find(self.vnum)
@@ -259,12 +238,10 @@ class TriggerEditor(olc_session):
             trig.prototype = added
             added.vnum = self.vnum
             added.copy_from(trig)
-        report_compile_errors(nn(g.trigger_prototypes.find(self.vnum)), d)
-        write_to_output(
-            d,
-            "Trigger saved to disk.\r\n"
-            if save_triggers(nn(self.zone))
-            else "Could not write the trigger file; nothing was changed.\r\n",
+        report_compile_errors(nn(g.trigger_prototypes.find(self.vnum)), self.d)
+        saved = save_triggers(nn(self.zone))
+        self.send(
+            "Trigger saved to disk.\r\n" if saved else "Could not write the trigger file; nothing was changed.\r\n"
         )
 
 
@@ -276,16 +253,17 @@ def _begins(line: str, word: str) -> bool:
 def start_trigger_editor(d: descriptor_data, editor: TriggerEditor, number: trig_vnum) -> None:
     """The end of do_oasis_trigedit(): the trigger (or a new one) copied into the editor, and its menu."""
     g = d.world
-    ch = nn(d.character)
+    ch = editor.ch
     editor.vnum = number
     index = g.trigger_prototypes.find(number)
     if index is not None:
         editor.edit_copy_of(index)
     else:
         editor.edit_new()
-    editor.menu(d)
-    begin_editing(d, ConnectionState.TRIGEDIT)
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
+    editor.menu()
+    editor.open(ConnectionState.TRIGEDIT)
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True,
+           "OLC: {} starts editing zone {:d} [trigger](allowed zone {:d})", ch.display_name(), nn(editor.zone).number,
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 

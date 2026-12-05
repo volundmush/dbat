@@ -73,9 +73,10 @@ class Editor(olc_session):
         self.ask(checked, prompt, help)
 
     def edit_text(self, slot: TextSlot, limit: int, done: Callable[[StringAdd], None],
-                  help: ContextHelp | None = None) -> None:  # fmt: skip
-        """The text editor opened on slot, up to limit; done is told how it was closed."""
-        TextEditor.open(self.d, slot, limit, restores=True, done=done)
+                  help: ContextHelp | None = None, writing: bool = True) -> None:  # fmt: skip
+        """The text editor opened on slot, up to limit; done is told how it was closed. (writing: the builder is
+        flagged as writing while it is open.)"""
+        TextEditor.open(self.d, slot, limit, restores=True, done=done, writing=writing)
         self._answer = None
         self._help = help
 

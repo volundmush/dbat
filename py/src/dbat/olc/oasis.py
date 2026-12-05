@@ -63,7 +63,7 @@ lazy from dbat.olc.hedit import start_help_editor
 lazy from dbat.olc.hsedit import HouseEditor, start_house_editor
 lazy from dbat.olc.medit import mob_editor, start_mob_editor
 lazy from dbat.olc.oedit import object_editor, start_iedit, start_object_editor
-lazy from dbat.olc.redit import room_editor, start_room_editor
+lazy from dbat.olc.redit import RoomEditor, start_room_editor
 lazy from dbat.olc.sedit import shop_editor, start_shop_editor
 lazy from dbat.olc.session import open_session
 lazy from dbat.olc.tedit import start_text_file_editor
@@ -211,14 +211,14 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         # quirk: after "save", the zone's number read as a room's
         if (
             dd.connected == ConnectionState.REDIT
-            and isinstance(session, room_editor)
+            and isinstance(session, RoomEditor)
             and session.vnum == room_vnum(number)
         ):
             ch.send("That room is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
     d = nn(ch.desc)
-    editor = room_editor(g)
+    editor = RoomEditor(d)
     open_session(d, editor, "do_oasis_redit")
 
     editor.zone = g.zone(zone_vnum(number)) if save else g.zone_holding(number)
@@ -656,7 +656,7 @@ def do_oasis_trigedit(ch: Character, argument: str) -> None:
             return
 
     d = nn(ch.desc)
-    editor = TriggerEditor()
+    editor = TriggerEditor(nn(ch.desc))
     open_session(d, editor, "do_oasis_trigedit")
     editor.zone = zone_to_edit(ch, number.value, False)
     if editor.zone is None:
