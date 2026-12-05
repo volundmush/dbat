@@ -29,7 +29,7 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
-lazy from dbat.db.house import House_save_all
+lazy from dbat.storage.houses import save_all_houses
 
 __all__ = ["CmdCopyover", "CmdDc", "CmdLag", "CmdSaveall", "CmdShutdown", "CmdWizlock", "CmdWizupdate"]
 
@@ -250,7 +250,7 @@ class CmdSaveall(Command):
             ch.send("You are not holy enough to use this privelege.\n\r")
         else:
             save_all(g)
-            House_save_all(g)
+            save_all_houses(g)
             ch.send("World and house files saved.\n\r")
 
 

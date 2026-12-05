@@ -19,7 +19,6 @@ from dbat.consts import (
     LogLevel,
     RoomFlag,
 )
-from dbat.db.house import House_delete_file
 from dbat.entities import Zone
 from dbat.entities.flags import set_flag
 from dbat.entities.room_utils import room_get_dir_option, room_get_name
@@ -28,6 +27,7 @@ from dbat.net.output import write_to_output
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
 from dbat.storage.etc import save_house_control
+from dbat.storage.houses import delete_house
 from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -213,7 +213,7 @@ class house_editor(olc_session):
             # quirk: clears room_flag.bfs_mark, meant room_flag.house and room_flag.house_crash: their numbers or-ed as
             # bits, 11 | 12 is 15
             set_flag(g.room(room), RoomFlag.BFS_MARK, False)
-        House_delete_file(found.vnum)
+        delete_house(found.vnum)
         g.houses.remove(found)
         nn(d.character).send("House deleted.\r\n")
         save_house_control(g)

@@ -22,7 +22,6 @@ from dbat.consts import (
     LogLevel,
     PlayerFlag,
 )
-from dbat.db.house import House_save_all
 from dbat.db.objsave import Crash_crashsave, Crash_rentsave
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
@@ -37,6 +36,7 @@ from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
 from dbat.olc.genolc import save_all
 from dbat.storage.etc import save_time
+from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
 from dbat.structs import GameWorld, descriptor_data, player_special_data, room_vnum
 from dbat.util.formatting import str_format
@@ -252,7 +252,7 @@ def execute_copyover(g: GameWorld) -> None:
     # Consider changing all saved areas here, if you use OLC
     save_all(g)
     save_time(g, g.time_info)
-    House_save_all(g)
+    save_all_houses(g)
     _save_players_without_connections(g)
 
     kept: list[int] = []

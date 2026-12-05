@@ -1,38 +1,23 @@
-"""Houses, as libs/dbat/src/db/house.cpp: booting them (their control records, and the objects left in them) and
-crash-saving what is in them. (The house commands are P5.)
-
-A house file (house/<vnum>.house) holds the objects' records (dbat.db.players.object_records), with no header.
-"""
+"""Houses, as libs/dbat/src/db/house.cpp: entering them, and the house commands (their files are storage.houses')."""
 
 from __future__ import annotations
 
-import os
-
 from dbat.consts import (
-    HCONTROL_FILE,
-    LIB_HOUSE,
     MAX_GUESTS,
     MAX_HOUSES,
     AdminFlag,
     AdminLevel,
     Direction,
-    ExtraFlag,
     HouseMode,
     LogLevel,
     RoomFlag,
 )
-from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
-from dbat.entities import Character, Object
+from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_get_dir_option
-from dbat.io.load_error import load_error
-from dbat.io.paths import why_unreadable
-from dbat.io.reader import line_cursor, text_reader
-from dbat.io.writer import text_writer
-from dbat.registry import id_list
-from dbat.storage.etc import load_house_control, save_house_control
-from dbat.structs import GameWorld, house_control_rec
+from dbat.storage import houses
+from dbat.storage.etc import save_house_control
+from dbat.structs import house_control_rec
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, upper_first
@@ -40,157 +25,11 @@ from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = [
     "HCONTROL_FORMAT",
-    "House_boot",
     "House_can_enter",
-    "House_delete_file",
-    "House_save_all",
     "do_hcontrol",
     "do_house",
     "hcontrol_list_houses",
 ]
-
-
-def House_get_filename(vnum: room_vnum | None) -> str | None:
-    if vnum is None:
-        return None
-    return f"{LIB_HOUSE}{vnum.value}.house"
-
-
-def House_save(g: GameWorld, list_: id_list, out: text_writer, location: int) -> None:
-    """Saves all objects for a house (recursive; the first call must be followed by House_restore_weight())."""
-    saved: list[Object] = []
-    ids = list_.ids()
-
-    # Newest first, an object that isn't to be rented is passed over, but only one at a time: the one after it is
-    # saved whatever it is. That is how the old recursion along the list behaved, and what the house files hold.
-    i = 0
-    while i < len(ids):
-        obj = g.objects.find(ids[i])
-        if obj is not None and ExtraFlag.NORENT in obj.extra_flags and i + 1 < len(ids):
-            i += 1
-            obj = g.objects.find(ids[i])
-        elif obj is not None and ExtraFlag.NORENT in obj.extra_flags:
-            obj = None
-        if obj is not None:
-            saved.append(obj)
-        i += 1
-
-    # Oldest first, each after what it contains.
-    for obj in reversed(saved):
-        House_save(g, obj.contains, out, min(0, location) - 1)
-        write_object_record(out, obj, location)
-        tmp = obj.in_obj
-        while tmp is not None:
-            tmp.weight = tmp.weight - obj.weight
-            tmp = tmp.in_obj
-
-
-def House_restore_weight(g: GameWorld, list_: id_list) -> None:
-    """Restores the weight of containers after House_save() has changed them for saving."""
-    for id_ in list_.ids():
-        obj = g.objects.find(id_)
-        if obj is not None:
-            House_restore_weight(g, obj.contains)
-            outer = obj.in_obj
-            if outer is not None:
-                outer.weight = outer.weight + obj.weight
-
-
-def House_crashsave(g: GameWorld, vnum: room_vnum | None) -> None:
-    """Saves all objects in a house."""
-    room = g.room(vnum)
-    if room is None:
-        return
-    path = House_get_filename(vnum)
-    if path is None:
-        return
-    out = text_writer(path, True)
-    House_save(g, room.contents, out, 0)
-    saved = out.commit()
-    House_restore_weight(g, room.contents)
-    if saved:  # otherwise leave it flagged so the next pass tries again
-        set_flag(g.room(vnum), RoomFlag.HOUSE_CRASH, False)
-
-
-def House_delete_file(vnum: room_vnum | None) -> None:
-    """Deletes a house's save file."""
-    path = House_get_filename(vnum)
-    if path is None:
-        return
-    if not os.path.exists(path):
-        return
-    try:
-        os.remove(path)
-    except OSError as e:
-        mud_log("SYSERR: Error deleting house file #{:d}. (2): {}", raw_or_none(vnum), e.strerror or str(e))
-
-
-def House_boot(g: GameWorld) -> None:
-    """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
-    owner or room is gone, or whose room is a house already, is dropped. load_error if the control file is broken."""
-    g.houses.clear()
-    file = load_house_control()
-    if file.missing:
-        mud_log("   No houses to load. File '{}' does not exist.", HCONTROL_FILE)
-        return
-
-    for temp_house in file.houses:
-        if len(g.houses) >= MAX_HOUSES:
-            break
-        if g.player_name(temp_house.owner) is None:
-            continue  # owner no longer exists -- skip
-        if g.room(temp_house.vnum) is None:
-            continue  # this vnum doesn't exist -- skip
-        if g.house(temp_house.vnum) is not None:
-            continue  # this vnum is already a house -- skip
-
-        g.houses.append(temp_house)
-        set_flag(g.room(temp_house.vnum), RoomFlag.HOUSE, True)
-        House_load(g, temp_house.vnum)
-
-    save_house_control(g)  # keeps what it held as etc/hcontrol.bak
-    if file.converted:
-        mud_log(
-            "Converted {} from the old binary format ({:d} houses); the old file is kept as {}.bak",
-            HCONTROL_FILE,
-            len(file.houses),
-            HCONTROL_FILE,
-        )
-
-
-def House_save_all(g: GameWorld) -> None:
-    for h in g.houses:
-        if g.room(h.vnum) is not None:
-            House_crashsave(g, h.vnum)
-
-
-def House_load(g: GameWorld, rvnum: room_vnum | None) -> bool:
-    if g.room(rvnum) is None:
-        return False
-    path = House_get_filename(rvnum)
-    if path is None:
-        return False
-    try:
-        file = text_reader.open(path)
-    except load_error:
-        if os.path.exists(path):  # if it fails, NOT because of no file
-            mud_log("SYSERR: READING HOUSE FILE {} (5): {}", path, why_unreadable(path))
-        return False
-
-    in_ = line_cursor(file)
-    in_.next()
-    rows = bag_rows(g, None, rvnum)
-
-    def loaded(temp: Object, locate: int) -> None:
-        obj_to_room(temp, rvnum)
-        rows.place(temp, locate)
-
-    try:
-        read_object_records(g, in_, record_kind.house, loaded)
-    except load_error as e:
-        mud_log("SYSERR: {}", e.text())
-        return False
-    return True
 
 
 def House_can_enter(ch: Character, house: room_vnum | None) -> bool:
@@ -318,7 +157,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
     g.houses.append(temp_house)
 
     set_flag(g.room(real_house), RoomFlag.HOUSE, True)
-    House_crashsave(g, virt_house)
+    houses.save_house(g, virt_house)
 
     ch.send("House built.  Mazel tov!\r\n")
     save_house_control(g)
@@ -346,7 +185,7 @@ def _hcontrol_destroy_house(ch: Character, arg: str) -> None:
         set_flag(g.room(real_house), RoomFlag.HOUSE, False)
         set_flag(g.room(real_house), RoomFlag.HOUSE_CRASH, False)
 
-    House_delete_file(house.vnum)
+    houses.delete_house(house.vnum)
 
     g.houses.remove(house)
 

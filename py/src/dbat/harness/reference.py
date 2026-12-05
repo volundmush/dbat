@@ -29,8 +29,7 @@ from pathlib import Path
 from dbat.consts import CONFIG_FILE
 from dbat.db.boards import save_board
 from dbat.db.db import boot_db
-from dbat.db.house import House_save_all
-from dbat.db.objsave import Crash_crashsave, Crash_load
+from dbat.db.objsave import Crash_crashsave
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
 from dbat.entities.characters import clear_char
@@ -53,6 +52,7 @@ from dbat.storage.etc import (
     save_time,
     save_toplist,
 )
+from dbat.storage.houses import save_all_houses
 from dbat.storage.players import (
     load_player,
     read_aliases,
@@ -62,6 +62,7 @@ from dbat.storage.players import (
     save_variables,
     write_aliases,
 )
+from dbat.storage.rent import load_rent
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
 from dbat.structs import GameWorld, descriptor_data, player_special_data
@@ -139,7 +140,7 @@ def roundtrip(g: GameWorld) -> None:
         save_variables(pc)
         read_aliases(pc)
         write_aliases(pc)
-        if Crash_load(pc) >= 0:  # and what they carry, in a file of its own
+        if load_rent(pc) >= 0:  # and what they carry, in a file of its own
             Crash_crashsave(pc)
     for _, _, names in os.walk("user"):  # every account, by its file's name
         for name in names:
@@ -163,7 +164,7 @@ def roundtrip(g: GameWorld) -> None:
     save_index(g)
     for b in g.bboards:
         save_board(g, b)
-    House_save_all(g)
+    save_all_houses(g)
     save_house_control(g)
     save_mail(g)
     save_bans(g)

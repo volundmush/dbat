@@ -36,15 +36,14 @@ from dbat.entities.relocate import (
     obj_to_room,
 )
 from dbat.game_enum import member_or
-from dbat.io.reader import ascii_flags, fields, line_cursor
-from dbat.io.writer import text_writer
+from dbat.legacy.text import LineCursor, ascii_flags, scanf
 from dbat.olc.genolc import flag_letters
 from dbat.structs import GameWorld, extra_descr_data
 from dbat.util.cint import int32
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
-__all__ = ["bag_rows", "read_object_records", "record_kind", "write_object_record"]
+__all__ = ["bag_rows", "dumps", "loads", "record_kind"]
 
 
 class record_kind(Enum):
@@ -54,24 +53,39 @@ class record_kind(Enum):
     house = 1
 
 
-def read_object_records(
-    g: GameWorld, in_: line_cursor, kind: record_kind, loaded: Callable[[Object, int], None]
-) -> None:
+class _carried:
+    """What the reader keeps from one record to the next (quirk): a line cut short leaves the numbers and words it
+    didn't reach as the record before had them, as the old reader's arrays did."""
+
+    __slots__ = ("numbers", "words")
+
+    def __init__(self) -> None:
+        self.numbers = [0] * 30
+        self.words = [""] * 4
+
+    def update(self, values: list[object], into: range) -> None:
+        """The numbers at into set from values, where they were read."""
+        for i, v in zip(into, values, strict=False):
+            if v is not None:
+                self.numbers[i] = v  # type: ignore[assignment]
+
+
+def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Object, int], None]) -> None:
     """Reads object records from the line in_.line on, to the end of the file, calling loaded(obj, where it was) for
     each object made; load_error if a record is broken partway through."""
     file_kind = "rent" if kind == record_kind.rent else "house"
-    t = [0] * 30  # a damaged line leaves some of these unread
-    f = [""] * 4
+    c = _carried()
+    t = c.numbers
 
     while not in_.eof:
         if not in_.line.startswith("#"):
             in_.next()
             continue
-        nf = fields(in_.line[1:])
-        nr = nf.number(0)
-        if nf.count != 1:
+        s = scanf(in_.line[1:], "%d")
+        if s.read != 1:
             in_.next()  # skip it, or the loop never moves on
             continue
+        nr = s[0]
         temp: Object | None
         if nr == -1:  # then it is unique
             temp = g.create_object()
@@ -82,29 +96,17 @@ def read_object_records(
             in_.next()
             continue
 
+        # its place and values, four flags words and more values; each read only if the one before was
         in_.next()
-        values = fields(in_.line)
-        read = True
-        for i in range(9):
-            if not read:
-                break
-            t[i] = values.number(t[i])
-            read = values.count == i + 1
-        for i in range(4):
-            if not read:
-                break
-            f[i] = values.word(f[i])
-            read = values.count == 9 + i + 1
-        for i in range(13, 21):
-            if not read:
-                break
-            t[i] = values.number(t[i])
-            read = values.count == i + 1
+        s = scanf(in_.line, "%d " * 9 + "%s " * 4 + "%d " * 8)
+        c.update(list(s[:9]), range(0, 9))
+        c.words = [w if w is not None else old for w, old in zip(s[9:13], c.words, strict=True)]
+        c.update(list(s[13:]), range(13, 21))
         locate = t[0]
         for i in range(8):
             temp.value[i] = t[i + 1]
         for i in range(4):  # quirk: a house file's fourth flags word is its third again
-            word = f[2 if kind == record_kind.house and i == 3 else i]
+            word = c.words[2 if kind == record_kind.house and i == 3 else i]
             temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
         for i in range(8, 16):
             temp.value[i] = t[i + 5]
@@ -120,15 +122,11 @@ def read_object_records(
             temp.description = text[2] or "undefined"
             temp.action_description = text[3]
 
-            all_ = in_.next()
-            numbers = fields(in_.line)
-            for i in range(8):
-                if not all_:
-                    break
-                t[i] = numbers.number(t[i])
-                all_ = numbers.count == i + 1
-            if not all_:
+            more = in_.next()
+            s = scanf(in_.line, "%d " * 8)
+            if not more or s.read != 8:
                 raise in_.fail(f"{file_kind} object #{nr}: expected its type, wear flags, weight and costs")
+            c.update(list(s), range(0, 8))
             temp.type_flag = member_or(ItemType, t[0], temp.type_flag, f"{file_kind} object #{nr}")
             for i in range(4):
                 temp.wear_flags = temp.wear_flags.with_word(i, t[i + 1])
@@ -141,127 +139,98 @@ def read_object_records(
             temp.ex_description.clear()
 
             in_.next()
-            # quirk: affects and spellbook pages share one count
-            j = 0
-            done = False
-            while not done and not in_.eof:
-                letter = in_.line[0] if in_.line else "\0"
-                if letter == "E":
-                    keyword = in_.string(f"{file_kind} object #{nr}'s extra description")
-                    words = in_.string(f"{file_kind} object #{nr}'s extra description")
-                    # quirk: the order turns round
-                    temp.ex_description.insert(0, extra_descr_data(keyword=keyword, description=words))
-                    in_.next()
-                elif letter == "A":
-                    if j >= MAX_OBJ_AFFECT:
-                        mud_log("SYSERR: Too many object affectations in loading {} file", file_kind)
-                    in_.next()
-                    a = fields(in_.line)
-                    for k in range(3):  # each read only if the one before was
-                        t[k] = a.number(t[k])
-                        if a.count != k + 1:
-                            break
-                    if j < MAX_OBJ_AFFECT:
-                        apply = member_or(Apply, t[0], Apply.NONE, f"{file_kind} object #{nr}")
-                        temp.set_affect(j, apply, t[1], affect_checked_specific(apply, t[2]))
-                        j += 1
-                    in_.next()
-                elif letter == "G":
-                    in_.next()
-                    gf = fields(in_.line)
-                    generation = gf.number64(0)
-                    if gf.count == 1:
-                        temp.generation = generation
-                    in_.next()
-                elif letter == "U":
-                    in_.next()
-                    uid = fields(in_.line).number64(temp.unique_id)
-                    # -1 is an object not yet given one; no real one is negative.
-                    if uid < -1:
-                        mud_log(
-                            "SYSERR: Object #{:d} has unique id {:d}, which can't be; giving it a new one.",
-                            raw_or_none(obj_get_vnum(temp)),
-                            uid,
-                        )
-                        uid = -1
-                    temp.unique_id = uid
-                    in_.next()
-                elif letter == "S":
-                    if j >= SPELLBOOK_SIZE:
-                        mud_log("SYSERR: Too many spells in spellbook loading rent file")
-                    in_.next()
-                    sf = fields(in_.line)
-                    for k in range(2):  # each read only if the one before was
-                        t[k] = sf.number(t[k])
-                        if sf.count != k + 1:
-                            break
-                    # quirk: a rented spellbook's pages aren't read; a house's are, as many as the spellbook holds
-                    # (past them, the old reader wrote past its end)
-                    if kind == record_kind.house and j < SPELLBOOK_SIZE:
-                        temp.set_spell(j, t[0], t[1])
-                    j += 1
-                    in_.next()
-                elif letter == "Z":
-                    in_.next()
-                    temp.size = member_or(Size, fields(in_.line).number(temp.size.id), temp.size, "an object's record")
-                    in_.next()
-                else:  # '#', '$' or anything else ends the object
-                    done = True
+            _read_extras(in_, temp, kind, file_kind, nr, c)
         loaded(temp, locate)
 
 
-def write_object_record(out: text_writer, obj: Object, locate: int) -> None:
-    """Writes obj's record, where it is being kept at locate: a wear position + 1, 0 for carried or in the room, or
-    -n for n containers deep."""
-    flags = [flag_letters(obj.extra_flags.word(i)) for i in range(4)]
-    out.print("#{:d}\n{:d}", raw_or_none(obj_get_vnum(obj)), locate)
-    for i in range(8):
-        out.print(" {:d}", obj.value[i])
-    out.print(" {} {} {} {}", flags[0], flags[1], flags[2], flags[3])
-    for i in range(8, 16):
-        out.print(" {:d}", obj.value[i])
-    out.write("\n")
+def _read_extras(in_: LineCursor, temp: Object, kind: record_kind, file_kind: str, nr: int, c: _carried) -> None:
+    """The lines after an object's XAP numbers: G, U, Z, A, E and S, up to the next object."""
+    t = c.numbers
+    j = 0  # quirk: affects and spellbook pages share one count
+    while not in_.eof:
+        letter = in_.line[0] if in_.line else "\0"
+        if letter == "E":
+            keyword = in_.string(f"{file_kind} object #{nr}'s extra description")
+            words = in_.string(f"{file_kind} object #{nr}'s extra description")
+            # quirk: the order turns round
+            temp.ex_description.insert(0, extra_descr_data(keyword=keyword, description=words))
+            in_.next()
+        elif letter == "A":
+            if j >= MAX_OBJ_AFFECT:
+                mud_log("SYSERR: Too many object affectations in loading {} file", file_kind)
+            in_.next()
+            c.update(list(scanf(in_.line, "%d %d %d")), range(0, 3))  # each read only if the one before was
+            if j < MAX_OBJ_AFFECT:
+                apply = member_or(Apply, t[0], Apply.NONE, f"{file_kind} object #{nr}")
+                temp.set_affect(j, apply, t[1], affect_checked_specific(apply, t[2]))
+                j += 1
+            in_.next()
+        elif letter == "G":
+            in_.next()
+            s = scanf(in_.line, "%lld")
+            if s.read == 1:
+                temp.generation = s[0]
+            in_.next()
+        elif letter == "U":
+            in_.next()
+            uid = scanf(in_.line, "%lld").get(0, temp.unique_id)
+            # -1 is an object not yet given one; no real one is negative.
+            if uid < -1:
+                mud_log("SYSERR: Object #{:d} has unique id {:d}, which can't be; giving it a new one.",
+                        raw_or_none(obj_get_vnum(temp)), uid)  # fmt: skip
+                uid = -1
+            temp.unique_id = uid
+            in_.next()
+        elif letter == "S":
+            if j >= SPELLBOOK_SIZE:
+                mud_log("SYSERR: Too many spells in spellbook loading rent file")
+            in_.next()
+            c.update(list(scanf(in_.line, "%d %d")), range(0, 2))  # each read only if the one before was
+            # quirk: a rented spellbook's pages aren't read; a house's are, as many as the spellbook holds (past
+            # them, the old reader wrote past its end)
+            if kind == record_kind.house and j < SPELLBOOK_SIZE:
+                temp.set_spell(j, t[0], t[1])
+            j += 1
+            in_.next()
+        elif letter == "Z":
+            in_.next()
+            temp.size = member_or(Size, scanf(in_.line, "%d").get(0, temp.size.id), temp.size, "an object's record")
+            in_.next()
+        else:  # '#', '$' or anything else ends the object
+            return
 
-    # every object saves its XAP data (an early return for most once sat here, but its condition was never true)
+
+def dumps(obj: Object, locate: int) -> str:
+    """obj's record, where it is being kept at locate: a wear position + 1, 0 for carried or in the room, or -n for n
+    containers deep."""
+    flags = " ".join(flag_letters(obj.extra_flags.word(i)) for i in range(4))
+    first = " ".join(f"{obj.value[i]:d}" for i in range(8))
+    rest = " ".join(f"{obj.value[i]:d}" for i in range(8, 16))
+    wear = " ".join(f"{int32(obj.wear_flags.word(i)):d}" for i in range(4))  # as signed, as always
     action = obj.action_description.replace("\r", "")
-    out.print(
-        "XAP\n{}~\n{}~\n{}~\n{}~\n",
-        obj.name or "undefined",
-        obj.short_description or "undefined",
-        obj.description or "undefined",
-        action,
-    )
-    out.print(
-        "{:d} {:d} {:d} {:d} {:d} {:d} {:d} {:d}\n",
-        obj.type_flag.id,
-        int32(obj.wear_flags.word(0)),  # as signed, as always
-        int32(obj.wear_flags.word(1)),
-        int32(obj.wear_flags.word(2)),
-        int32(obj.wear_flags.word(3)),
-        obj.weight,
-        obj.cost,
-        obj.cost_per_day,
-    )
-
+    # every object saves its XAP data (an early return for most once sat here, but its condition was never true)
+    out = [
+        f"#{raw_or_none(obj_get_vnum(obj)):d}\n{locate:d} {first} {flags} {rest}\n",
+        f"XAP\n{obj.name or 'undefined'}~\n{obj.short_description or 'undefined'}~\n"
+        f"{obj.description or 'undefined'}~\n{action}~\n",
+        f"{obj.type_flag.id:d} {wear} {obj.weight:d} {obj.cost:d} {obj.cost_per_day:d}\n",
+    ]
     if obj.generation:
-        out.print("G\n{:d}\n", obj.generation)
+        out.append(f"G\n{obj.generation:d}\n")
     if obj.unique_id:
-        out.print("U\n{:d}\n", obj.unique_id)
-    out.print("Z\n{:d}\n", obj.size.id)
-
-    for a in obj.affected:
-        if a.modifier:
-            out.print("A\n{:d} {:d} {:d}\n", a.location.id, a.modifier, a.specific)
-
-    for ex in obj.ex_description:
-        if not ex.keyword or not ex.description:
-            continue
-        out.print("E\n{}~\n{}~\n", ex.keyword, ex.description.replace("\r", ""))
-
+        out.append(f"U\n{obj.unique_id:d}\n")
+    out.append(f"Z\n{obj.size.id:d}\n")
+    out += [f"A\n{a.location.id:d} {a.modifier:d} {a.specific:d}\n" for a in obj.affected if a.modifier]
+    out += [
+        f"E\n{ex.keyword}~\n{ex.description.replace(chr(13), '')}~\n"
+        for ex in obj.ex_description
+        if ex.keyword and ex.description
+    ]
     for spell in obj.spellbook:
         if spell.spellname == 0:
             break
-        out.print("S\n{:d} {:d}\n", spell.spellname, spell.pages)
+        out.append(f"S\n{spell.spellname:d} {spell.pages:d}\n")
+    return "".join(out)
 
 
 class bag_rows:

@@ -21,7 +21,6 @@ from dbat.consts import (
     ZoneFlag,
     act_to,
 )
-from dbat.db.objsave import delete_inv_backup
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag
@@ -30,6 +29,7 @@ from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_zone
 from dbat.net.messages import act, act_target
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
+from dbat.storage.rent import delete_backup
 from dbat.structs import id_list, mob_vnum, obj_vnum, zone_vnum
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -555,7 +555,7 @@ class CmdPurge(Command):
             for tch in g.room_people(ch.in_room):
                 if not tch.is_npc():
                     continue
-                delete_inv_backup(tch)
+                delete_backup(tch)
                 while inventory := tch.carrying:
                     nn(g.first_obj(inventory)).extract()
                 for i in WearSlot:

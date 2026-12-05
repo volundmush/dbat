@@ -78,7 +78,6 @@ from dbat.consts import (
     crit_type,
 )
 from dbat.db.house import hcontrol_list_houses
-from dbat.db.objsave import Crash_listrent
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
@@ -105,6 +104,7 @@ from dbat.name_table import type_name
 from dbat.olc.oasis_list import print_zone
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.storage.players import load_player
+from dbat.storage.rent import list_rent
 from dbat.structs import (
     GameWorld,
     extra_descr_data,
@@ -973,7 +973,7 @@ def _show_rent(ch: Character, value: str) -> None:
     if not value:
         ch.send("A name would help.\r\n")
         return
-    Crash_listrent(ch, value)
+    list_rent(ch, value)
 
 
 def _show_stats(ch: Character, value: str) -> None:

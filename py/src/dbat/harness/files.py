@@ -268,8 +268,6 @@ def _load_world_file(read: Callable[[Any, Any], None]) -> Callable[[case_context
 
 def _kinds() -> list[kind]:
     from dbat.db.boards import load_board
-    from dbat.db.house import House_load
-    from dbat.db.objsave import Crash_load
     from dbat.io.reader import read_index
     from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
     from dbat.net.output import write_to_output
@@ -285,6 +283,7 @@ def _kinds() -> list[kind]:
         load_toplist,
         read_time,
     )
+    from dbat.storage.houses import load_house
     from dbat.storage.players import (
         intro_name,
         load_player,
@@ -295,6 +294,7 @@ def _kinds() -> list[kind]:
         read_variables,
         sensed,
     )
+    from dbat.storage.rent import load_rent
     from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
     from dbat.structs import account
     from dbat.vnum import obj_vnum, room_vnum
@@ -326,7 +326,7 @@ def _kinds() -> list[kind]:
         return load_board(c.g, obj_vnum(3099))
 
     def house(vnum: int) -> Callable[[case_context], object]:
-        return lambda c: House_load(c.g, room_vnum(vnum))
+        return lambda c: load_house(c.g, room_vnum(vnum))
 
     def account_file(c: case_context) -> object:
         c.account = account()
@@ -500,7 +500,7 @@ def _kinds() -> list[kind]:
             a / "plrobjs/K-O/kelvarin.new",
             "plrobjs/K-O/kelvarin.new",
             "protos",
-            lambda c: Crash_load(c.ch),
+            lambda c: load_rent(c.ch),
             _rent_roots,
             player="Kelvarin",
         ),

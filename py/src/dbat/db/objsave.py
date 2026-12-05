@@ -1,21 +1,16 @@
-"""Players' objects in their rent files, as libs/dbat/src/db/objsave.cpp: loading them, crash-saving them, and
-deleting the files that have timed out. (Renting at a receptionist, and the !RENT extractions it makes, come with the
+"""Players' objects in their rent files, as libs/dbat/src/db/objsave.cpp: what the game does as it saves and loads them
+(the files are dbat.storage.rent's). (Renting at a receptionist, and the !RENT extractions it makes, come with the
 commands, P5.)
 
 A rent file (plrobjs/<bucket>/<name>.new) is a header line, "<rent code> <when> <cost> <gold> <bank> <items>", then
-the objects' records (dbat.db.players.object_records).
+the objects' records (dbat.legacy.object_records).
 """
 
 from __future__ import annotations
 
-import os
-from dataclasses import dataclass
-
 from dbat.commands.objects import name_from_drinkcon, name_to_drinkcon
 from dbat.consts import (
     LOC_INVENTORY,
-    NEW_OBJ_FILES,
-    SECS_PER_REAL_DAY,
     AdminLevel,
     ConnectionState,
     ExtraFlag,
@@ -26,120 +21,18 @@ from dbat.consts import (
     WearFlag,
     WearSlot,
 )
-from dbat.db.fileop import player_path
-from dbat.db.players.object_records import bag_rows, read_object_records, record_kind, write_object_record
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import check_unique_id, obj_get_vnum
-from dbat.io.load_error import load_error
-from dbat.io.paths import why_unreadable
-from dbat.io.reader import fields, line_cursor, text_reader
-from dbat.io.writer import text_writer
-from dbat.registry import id_list
+from dbat.storage import rent as rent_files
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld
 from dbat.systems.class_ import invalid_class
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mudlog
 from dbat.vnum import obj_vnum, raw_or_none
 
-__all__ = [
-    "Crash_crashsave",
-    "Crash_delete_crashfile",
-    "Crash_delete_file",
-    "Crash_listrent",
-    "Crash_load",
-    "Crash_rentsave",
-    "Crash_save_all",
-    "delete_inv_backup",
-    "read_rent_header",
-    "update_obj_file",
-]
-
-
-@dataclass(slots=True)
-class rent_header:
-    """A rent file's first line: "<rent code> <when> <cost> <gold> <bank> <items>", 0 for any it doesn't have."""
-
-    rentcode: Rent | None = Rent.UNDEFINED  # None: a code there isn't
-    netcost: int = 0
-    gold: int = 0
-    account: int = 0
-    nitems: int = 0
-    timed: int = 0
-
-
-def read_rent_header(line: str, rentcode: Rent | None) -> rent_header:
-    h = rent_header(rentcode=rentcode)
-    f = fields(line)
-    code = f.number(-1)
-    if f.count == 1:
-        h.rentcode = Rent.by_id(code)
-        h.timed = f.number64(h.timed)
-    if f.count == 2:
-        h.netcost = f.number(h.netcost)
-    if f.count == 3:
-        h.gold = f.number(h.gold)
-    if f.count == 4:
-        h.account = f.number(h.account)
-    if f.count == 5:
-        h.nitems = f.number(h.nitems)
-    return h
-
-
-def open_rent_file(name: str, doing: str, number: int) -> tuple[text_reader | None, str | None]:
-    """The rent file of name, open, and its path; no reader, logging why with the message's number if it is there but
-    can't be read (unless doing is empty)."""
-    path = player_path(NEW_OBJ_FILES, name)
-    if path is None:
-        return None, None
-    try:
-        return text_reader.open(path), path
-    except load_error:
-        if doing and os.path.exists(path):
-            mud_log("SYSERR: {} {} ({:d}): {}", doing, path, number, why_unreadable(path))
-        return None, path
-
-
-def Crash_write_safe_file(ch: Character, rentcode: Rent, cost: int, save_type: str) -> bool:
-    g = ch.world
-    path = player_path(NEW_OBJ_FILES, ch.display_name())
-    if path is None:
-        mud_log("SYSERR: {}:{:d}: get_filename failed for {} of {}", "objsave.cpp", 0, save_type, ch.display_name())
-        return False
-
-    # the replaced file stays as <name>.bak, which Crash_load() falls back to
-    out = text_writer(path, True)
-    out.print(
-        "{:d} {:d} {:d} {:d} {:d} {:d}\r\n",
-        rentcode.id,
-        g.now(),
-        cost,
-        ch.gold,
-        ch.bank_gold,
-        0,
-    )
-    for j in WearSlot:
-        eq = ch.equipment[j]
-        if eq is not None:
-            Crash_save(g, eq, out, j.id + 1)
-            Crash_restore_weight(g, eq)
-    Crash_save_list(g, ch.carrying, out, 0)
-    Crash_restore_weight_list(g, ch.carrying)
-    return out.commit()
-
-
-def delete_inv_backup(ch: Character) -> None:
-    path = player_path(NEW_OBJ_FILES, ch.display_name())
-    if path is None:
-        return
-    try:
-        os.remove(path + ".bak")
-    except FileNotFoundError:
-        pass
-    except OSError:
-        mud_log("ERROR: Couldn't delete backup inv.")
+__all__ = ["Crash_crashsave", "Crash_rentsave", "Crash_save_all", "auto_equip", "unpack_rented"]
 
 
 # AutoEQ by Burkhard Knopf <burkhard.knopf@informatik.tu-clausthal.de>: each worn position, and the wear flag an
@@ -209,225 +102,25 @@ def auto_equip(ch: Character, obj: Object, location: int) -> None:
         ch.inventory.add(obj)
 
 
-def Crash_delete_file(name: str) -> bool:
-    file, path = open_rent_file(name, "deleting crash file", 1)
-    if file is None or path is None:
-        return False
-    try:
-        os.remove(path)
-    except FileNotFoundError:
-        pass
-    except OSError as e:
-        mud_log("SYSERR: deleting crash file {} (2): {}", path, e.strerror or str(e))
-    return True
-
-
-def Crash_delete_crashfile(ch: Character) -> bool:
-    file, _ = open_rent_file(ch.display_name(), "checking for crash file", 3)
-    if file is None:
-        return False
-    in_ = line_cursor(file)
-    in_.next()
-    if read_rent_header(in_.line, Rent.UNDEFINED).rentcode == Rent.CRASH:
-        Crash_delete_file(ch.display_name())
-    return True
-
-
-def Crash_clean_file(g: GameWorld, name: str) -> bool:
-    file, _ = open_rent_file(name, "OPENING OBJECT FILE", 4)
-    if file is None:
-        return False
-    in_ = line_cursor(file)
-    in_.next()
-    h = read_rent_header(in_.line, Rent.UNDEFINED)
-
-    csd = g.config_info.csd
-    if h.rentcode in (Rent.CRASH, Rent.FORCED, Rent.TIMED_OUT):
-        if h.timed < g.now() - (csd.crash_file_timeout * SECS_PER_REAL_DAY):
-            Crash_delete_file(name)
-            filetype = (
-                "crash" if h.rentcode == Rent.CRASH else "forced rent" if h.rentcode == Rent.FORCED else "idlesave"
-            )
-            mud_log("    Deleting {}'s {} file.", name, filetype)
-            return True
-        # Must retrieve rented items w/in 30 days
-    elif h.rentcode == Rent.RENTED and h.timed < g.now() - (csd.rent_file_timeout * SECS_PER_REAL_DAY):
-        Crash_delete_file(name)
-        mud_log("    Deleting {}'s rent file.", name)
-        return True
-    return False
-
-
-def update_obj_file(g: GameWorld) -> None:
-    for i in range(g.top_of_p_table + 1):
-        if g.player_table[i].name:
-            Crash_clean_file(g, g.player_table[i].name)
-
-
-def Crash_save(g: GameWorld, obj: Object | None, out: text_writer, location: int) -> None:
-    """Saves obj after what it contains, taking their weight off the containers until Crash_restore_weight()."""
-    if obj is None:
-        return
-    Crash_save_list(g, obj.contains, out, min(0, location) - 1)
-    write_object_record(out, obj, location)
-    tmp = obj.in_obj
-    while tmp is not None:
-        tmp.weight = tmp.weight - obj.weight
-        tmp = tmp.in_obj
-
-
-def Crash_save_list(g: GameWorld, list_: id_list, out: text_writer, location: int) -> None:
-    """The objects of list_, oldest first, as the files have always had them."""
-    for id_ in list_.ids_oldest_first():
-        Crash_save(g, g.objects.find(id_), out, location)
-
-
-def Crash_restore_weight(g: GameWorld, obj: Object | None) -> None:
-    if obj is not None:
-        Crash_restore_weight_list(g, obj.contains)
-        outer = obj.in_obj
-        if outer is not None:
-            outer.weight = outer.weight + obj.weight
-
-
-def Crash_restore_weight_list(g: GameWorld, list_: id_list) -> None:
-    for id_ in list_.ids():
-        Crash_restore_weight(g, g.objects.find(id_))
-
-
 def Crash_crashsave(ch: Character) -> None:
     if ch.is_npc():
         return
-    if Crash_write_safe_file(ch, Rent.CRASH, 0, "crashsave"):
+    if rent_files.write_rent(ch, Rent.CRASH, 0, "crashsave"):
         set_flag(ch, PlayerFlag.CRASH, False)
 
 
-def Crash_load(ch: Character) -> int:
-    """Loads ch's objects from their rent file (or its backup, if it can't be read): 1 if they have none, -1 if
-    neither could be read, else whether they should be charged for them (0) or not (1)."""
-    g = ch.world
-    path = player_path(NEW_OBJ_FILES, ch.display_name())
-    if path is None:
-        return 1
-    backup = path + ".bak"
-
-    try:
-        file = text_reader.open(path)
-    except load_error:
-        pass
-    else:
-        return Crash_load_file(ch, file)
-
-    if not os.path.exists(path) and not os.path.exists(backup):
-        return 1  # never had any, or lost them all and saved that
-
-    mud_log("SYSERR: READING OBJECT FILE {} (5): {}", path, why_unreadable(path))
-    ch.send(
-        "\r\n********************* NOTICE *********************\r\nThere was a problem loading your objects from "
-        "disk.\r\nTrying your backup object file.\r\n"
-    )
-
-    try:
-        file = text_reader.open(backup)
-    except load_error:
-        pass
-    else:
-        mudlog(
-            g,
-            LogLevel.NORMAL,
-            max(AdminLevel.IMMORTAL, ch.invis_level),
-            True,
-            "{} loading backup object file {}.",
-            ch.display_name(),
-            backup,
-        )
-        return Crash_load_file(ch, file)
-
-    mud_log(
-        "SYSERR: {}:{:d}: fopen backup object file failed for {}: {}",
-        "objsave.cpp",
-        0,
-        backup,
-        why_unreadable(backup),
-    )
-    mudlog(
-        g,
-        LogLevel.NORMAL,
-        max(AdminLevel.IMMORTAL, ch.invis_level),
-        True,
-        "{} entering game with no equipment. Loading backup failed.",
-        ch.display_name(),
-    )
-    ch.send(
-        "\r\n********************* NOTICE *********************\r\nThere was a problem loading your objects from "
-        "backup.\r\nContact staff for assistance.\r\n"
-    )
-    return -1
-
-
-_RENT_MESSAGES: dict[Rent | None, tuple[LogLevel, str]] = {
-    Rent.RENTED: (LogLevel.NORMAL, "{} un-renting and entering game."),
-    Rent.CRASH: (LogLevel.NORMAL, "{} retrieving crash-saved items and entering game."),
-    Rent.CRYO: (LogLevel.NORMAL, "{} un-cryo'ing and entering game."),
-    Rent.FORCED: (LogLevel.NORMAL, "{} retrieving force-saved items and entering game."),
-    Rent.TIMED_OUT: (LogLevel.NORMAL, "{} retrieving force-saved items and entering game."),
-}
-
-
-def Crash_load_file(ch: Character, file: text_reader) -> int:
-    g = ch.world
-    in_ = line_cursor(file)
-    in_.next()
-    orig_rent_code = read_rent_header(in_.line, Rent.UNDEFINED).rentcode
-
-    if orig_rent_code in (Rent.RENTED, Rent.TIMED_OUT):
-        save_player(ch)
-    level, message = _RENT_MESSAGES.get(
-        orig_rent_code, (LogLevel.BRIEF, "WARNING: {} entering game with undefined rent code.")
-    )
-    mudlog(g, level, max(AdminLevel.IMMORTAL, ch.invis_level), True, message, ch.display_name())
-
-    if not in_.eof:
-        in_.next()
-
-    # quirk: objects still waiting for a container that never came at the end of the file are lost
-    rows = bag_rows(g, ch, None)
-    num_objs = 0
-
-    def loaded(temp: Object, locate: int) -> None:
-        nonlocal num_objs
-        num_objs += 1
-        check_unique_id(temp)
-        temp.add_unique_id()
-        if temp.type_flag == ItemType.DRINK_CONTAINER:
-            name_from_drinkcon(temp)
-            if temp.value[(1)] != 0:
-                name_to_drinkcon(temp, temp.liquid())
-        if obj_get_vnum(temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
-            set_flag(temp, ExtraFlag.UNBREAKABLE, False)
-        auto_equip(ch, temp, locate)
-        rows.place(temp, locate)
-
-    try:
-        read_object_records(g, in_, record_kind.rent, loaded)
-    except load_error as e:
-        mud_log("SYSERR: {}", e.text())
-        return False
-
-    # Little hoarding check. -gg 3/1/98
-    mudlog(
-        g,
-        LogLevel.NORMAL,
-        max(AdminLevel.IMMORTAL, ch.invis_level),
-        True,
-        "{} (level {:d}) has {:d} objects (max {:d}).",
-        ch.display_name(),
-        ch.total_level(),
-        num_objs,
-        g.config_info.csd.max_obj_save,
-    )
-
-    return orig_rent_code not in (Rent.RENTED, Rent.CRYO)
+def unpack_rented(ch: Character, temp: Object, locate: int) -> None:
+    """An object of ch's as it loads from their rent file: given its unique id, its drink named, made breakable if it
+    is one of the two that mustn't be, and put on ch where they wore it (or carried)."""
+    check_unique_id(temp)
+    temp.add_unique_id()
+    if temp.type_flag == ItemType.DRINK_CONTAINER:
+        name_from_drinkcon(temp)
+        if temp.value[1] != 0:
+            name_to_drinkcon(temp, temp.liquid())
+    if obj_get_vnum(temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
+        set_flag(temp, ExtraFlag.UNBREAKABLE, False)
+    auto_equip(ch, temp, locate)
 
 
 def _Crash_is_unrentable(obj: Object | None) -> bool:
@@ -491,75 +184,12 @@ def Crash_rentsave(ch: Character, cost: int) -> None:
         return
     _Crash_extract_norent_eq(ch)
     _Crash_extract_from(g, ch.carrying.ids(), True)
-    if not Crash_write_safe_file(ch, Rent.RENTED, cost, "rentsave"):
+    if not rent_files.write_rent(ch, Rent.RENTED, cost, "rentsave"):
         return
     for j in WearSlot:
         if ch.equipment[j] is not None:
             _Crash_extract_objs(g, ch.equipment[j])
     _Crash_extract_from(g, ch.carrying.ids(), False)
-
-
-def Crash_listrent(ch: Character, name: str) -> None:
-    """What name's rent file holds (show rent): its kind, then each object and what it costs."""
-    g = ch.world
-
-    file, path = open_rent_file(name, "", 0)
-    if file is None:
-        ch.send("{} has no rent file.\r\n", name)
-        return
-    ch.send("{}\r\n", path or "")
-
-    lines = line_cursor(file)
-    lines.next()
-    code = read_rent_header(lines.line, None).rentcode
-    if code == Rent.RENTED:
-        ch.send("Rent\r\n")
-    elif code == Rent.CRASH:
-        ch.send("Crash\r\n")
-    elif code == Rent.CRYO:
-        ch.send("Cryo\r\n")
-    elif code in (Rent.TIMED_OUT, Rent.FORCED):
-        ch.send("TimedOut\r\n")
-    else:
-        ch.send("Undef\r\n")
-
-    # quirk: the last line is looked at twice, as while (!feof()) read it
-    buf = ""
-    nr = 0
-    t = [0] * 5
-    while not lines.eof:
-        lines.next()
-        if not lines.line.startswith("#"):
-            continue
-        nr = fields(lines.line[1:]).number(nr)
-        if nr != -1:
-            if g.obj_proto(obj_vnum(nr)) is not None:
-                obj = nn(g.read_object(obj_vnum(nr)))
-                buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, obj.cost_per_day, obj.short_description)
-                obj.extract()
-            else:
-                buf += str_format("[-----] NONEXISTANT OBJECT #{:d}\r\n", nr)
-            continue
-        # a unique item: past its values and XAP lines, its name, its short description kept, its long and action
-        # descriptions, then the line whose fifth number is shown as its cost (quirk: it is a wear flags word)
-        lines.next()
-        lines.next()
-        strings: list[str] = []
-        try:
-            for _ in range(4):
-                strings.append(lines.string("a listed rent file's object"))
-        except load_error as e:
-            mud_log("SYSERR: {}", e.text())
-            break
-        lines.next()
-        f = fields(lines.line)
-        for i in range(5):
-            v = f.number(t[i])
-            if f.count != i + 1:
-                break
-            t[i] = v
-        buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, t[4], strings[1] or "(null)")
-    ch.send(buf)
 
 
 def Crash_save_all(g: GameWorld) -> None:

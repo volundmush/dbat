@@ -292,10 +292,10 @@ def _journal_lines(data: bytes) -> list[bytes]:
 
 def _save_everything(g: GameWorld) -> None:
     """Saves everything, the way the game does when it shuts down (test_bot's save_everything())."""
-    from dbat.db.house import House_save_all
     from dbat.db.objsave import Crash_crashsave, Crash_save_all
     from dbat.entities.characters import desc_is_playing
     from dbat.storage.etc import save_time
+    from dbat.storage.houses import save_all_houses
     from dbat.storage.players import save_player
 
     for d in g.each_connection():
@@ -303,7 +303,7 @@ def _save_everything(g: GameWorld) -> None:
             Crash_crashsave(d.character)  # first, as it clears the flag saying it needs doing
             save_player(d.character)
     Crash_save_all(g)
-    House_save_all(g)
+    save_all_houses(g)
     save_time(g, g.time_info)
     _save_zones(g)
 

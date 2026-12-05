@@ -20,7 +20,7 @@ BIT_LAYOUTS = {
     "util/formatting.py",  # an unsigned conversion (%u, %x) of a negative number
     "legacy/text.py",  # ascii_flags(): a flag word
     "entities/object_utils.py",  # a container's flags, a word
-    "db/players/object_records.py",  # the wear flags, saved as signed words
+    "legacy/object_records.py",  # the wear flags, saved as signed words
     "legacy/shops.py",  # the shop flags, and the keeper's packed field
     "legacy/guilds.py",  # the guild's trade flags
     "legacy/triggers.py",  # the attach type byte and the trigger flags

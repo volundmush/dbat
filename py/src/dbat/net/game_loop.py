@@ -245,11 +245,11 @@ def _autosave(g: GameWorld) -> None:
     g.mins_since_crashsave += 1
     if g.mins_since_crashsave >= g.config_info.csd.autosave_time:
         g.mins_since_crashsave = 0
-        from dbat.db.house import House_save_all
         from dbat.db.objsave import Crash_save_all
+        from dbat.storage.houses import save_all_houses
 
         Crash_save_all(g)
-        House_save_all(g)
+        save_all_houses(g)
 
 
 def _wish_sys(g: GameWorld) -> None:

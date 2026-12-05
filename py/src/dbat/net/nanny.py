@@ -30,7 +30,6 @@ from dbat.consts import (
 from dbat.db.boards import board_login_notices
 from dbat.db.etc.bans import Valid_Name, isbanned
 from dbat.db.mail import has_mail
-from dbat.db.objsave import Crash_delete_file, Crash_load, delete_inv_backup
 from dbat.db.players.index import remove_player
 from dbat.dg.registry import register_character
 from dbat.dg.scripts import delete_saved
@@ -60,6 +59,7 @@ from dbat.storage.players import (
     save_player,
     sensed,
 )
+from dbat.storage.rent import delete_backup, delete_rent_file, load_rent
 from dbat.structs import GameWorld, chargen_draft, con_state, descriptor_data, player_special_data
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
@@ -109,7 +109,7 @@ def place_player(d: descriptor_data) -> int:
     ch.id = ch.idnum
     register_character(ch)
     char_to_room(ch, load_room)
-    load_result = Crash_load(ch)
+    load_result = load_rent(ch)
     assert ch.player_specials is not None
     ch.player_specials.host = d.host
     read_variables(ch)
@@ -193,7 +193,7 @@ def apply_race(ch: Character) -> None:
 
 
 def enter_player_game(d: descriptor_data) -> int:
-    """d's character into the game: placed, their objects and variables loaded; Crash_load()'s result."""
+    """d's character into the game: placed, their objects and variables loaded; load_rent()'s result."""
     ch = d.character
     assert ch is not None
     ch.reset()
@@ -1054,7 +1054,7 @@ def _state_delcnf2(d: descriptor_data, arg: str) -> None:
         if ch.admlevel < AdminLevel.GREATER_GOD:
             set_flag(ch, PlayerFlag.DELETED, True)
         save_player(ch)
-        Crash_delete_file(ch.display_name())
+        delete_rent_file(ch.display_name())
         # If the selfdelete_fastwipe flag is set (in config.c), remove all the player's immediately
         if selfdelete_fastwipe:
             player_i = g.player_index(ch.display_name())
@@ -1063,7 +1063,7 @@ def _state_delcnf2(d: descriptor_data, arg: str) -> None:
                 remove_player(g, player_i)
         delete_aliases(ch.display_name())
         delete_saved(ch.display_name())
-        delete_inv_backup(ch)
+        delete_backup(ch)
         write_to_output(d, str_format("Character '{}' deleted!\r\n", ch.display_name()))
         _refund_deleted_character(d)
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "User {} has deleted character {} (lev {:d}).", d.acct.user,
