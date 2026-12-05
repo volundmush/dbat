@@ -32,7 +32,6 @@ from dbat.systems.aliases import find_alias, perform_complex_alias
 from dbat.util.args import take_word
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-lazy from dbat.olc.modify import string_add
 
 __all__ = [
     "game_finish_descriptors",
@@ -104,8 +103,8 @@ def game_process_commands(g: GameWorld) -> None:
             ch.wait = 1
         d.has_prompt = False
 
-        if d.str is not None:  # Writing boards, mail, etc.
-            string_add(d, comm)
+        if d.text_editor is not None:  # Writing boards, mail, etc.
+            d.text_editor.add_line(comm)
             continue
         if d.connected != ConnectionState.PLAYING:  # In menus, etc.
             nanny(d, comm)

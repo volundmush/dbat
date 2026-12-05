@@ -21,10 +21,12 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - 576-578: aedit by one below builder; the command itself needs builder.
 - 672-674: cedit by one below greater god; the command itself needs implementor.
 
-## olc/modify.py
-- 200: an abort from an editor whose text isn't restored; every editor that opens the text editor is in `_RESTORING`.
-- 245: aborting a board post whose message is gone; nothing removes it while it's being written.
-- 255: aborting the main menu's description (CON_EXDESC, the nanny), outside OLC; the login driver doesn't do it.
+## The text editor (olc/text_editor.py since O2; it was olc/modify.py)
+- The "abort from an unknown origin" SYSERR is gone: whoever opens the editor says whether an abort restores the text.
+- systems/boards.py `_post_written`'s "Unable to find your message": aborting a post whose message is gone; nothing
+  removes it while it's being written.
+- net/nanny.py `_description_written` on an abort: the main menu's description (CON_EXDESC), outside OLC; the login
+  driver doesn't abort one.
 
 ## Not reached, by reason (the rest)
 

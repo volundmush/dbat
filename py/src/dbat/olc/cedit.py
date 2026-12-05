@@ -28,8 +28,8 @@ from dbat.game_enum import member_or
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, in_save_list, remove_from_save_list, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
-from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session, yes_or_no
+from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.storage.files import TextFile
 from dbat.structs import GameWorld, config_data, descriptor_data
 from dbat.systems.spec_assign import assign_rooms
@@ -1099,7 +1099,7 @@ class config_editor(olc_session):
             write_to_output(d, o.prompt)
             if text:
                 write_to_output(d, text)
-            string_write(d, text_slot(holder, name), MAX_INPUT_LENGTH, 0)
+            TextEditor.open(d, TextSlot(holder, name), MAX_INPUT_LENGTH, restores=True)
         else:
             write_to_output(d, o.prompt)
 

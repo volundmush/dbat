@@ -31,10 +31,10 @@ from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.genwld import add_room, copy_room_value, delete_room
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
-from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
+from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.skills import Skill
 from dbat.storage.world import save_rooms
 from dbat.structs import (
@@ -399,7 +399,7 @@ class room_editor(olc_session):
             )
             if self.room.description:
                 write_to_output(d, self.room.description)
-            string_write(d, text_slot(self.room, "description"), MAX_ROOM_DESC, 0)
+            TextEditor.open(d, TextSlot(self.room, "description"), MAX_ROOM_DESC, restores=True)
             self.changed = True
         elif key == "3":
             self.flag_menu(d)
@@ -442,7 +442,7 @@ class room_editor(olc_session):
             write_to_output(d, "Enter exit description:\r\n\r\n")
             if self.exit().general_description:
                 write_to_output(d, self.exit().general_description)
-            string_write(d, text_slot(self.exit(), "general_description"), MAX_EXIT_DESC, 0)
+            TextEditor.open(d, TextSlot(self.exit(), "general_description"), MAX_EXIT_DESC, restores=True)
         elif key == "3":
             self.asking = _EXIT_KEYWORD
             write_to_output(d, "Enter keywords : ")

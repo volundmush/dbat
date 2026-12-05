@@ -22,9 +22,9 @@ from dbat.entities import Guild, Zone
 from dbat.net.output import write_to_output
 from dbat.olc.gengld import add_guild, copy_guild
 from dbat.olc.genshp import set_npc_message
-from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
+from dbat.olc.text_editor import smash_tilde
 from dbat.skills import Skill
 from dbat.storage.world import save_guilds
 from dbat.structs import GameWorld, descriptor_data, guild_vnum, mob_vnum

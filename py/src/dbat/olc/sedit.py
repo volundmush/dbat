@@ -23,9 +23,9 @@ from dbat.consts import (
 from dbat.entities import Shop, Zone
 from dbat.net.output import write_to_output
 from dbat.olc.genshp import add_shop, copy_shop, set_npc_message
-from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
+from dbat.olc.text_editor import smash_tilde
 from dbat.storage.world import save_shops
 from dbat.structs import GameWorld, descriptor_data, mob_vnum, obj_vnum, room_vnum, shop_buy_data, shop_vnum
 from dbat.systems.spec_procs import shop_keeper

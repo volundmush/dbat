@@ -19,6 +19,7 @@ from dbat.consts import (
     Material,
     PindexFlag,
     PlayerFlag,
+    StringAdd,
     WearFlag,
     act_to,
 )
@@ -26,13 +27,14 @@ from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
-from dbat.structs import GameWorld, mail_letter
+from dbat.net.output import write_to_output
+from dbat.structs import GameWorld, descriptor_data, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text
-lazy from dbat.olc.modify import string_write, text_slot
+lazy from dbat.olc.text_editor import TextEditor, TextSlot
 lazy from dbat.storage.etc import save_mail
 
 __all__ = ["notify_if_playing", "postmaster", "store_mail"]
@@ -147,7 +149,21 @@ def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, 
     # Start writing!
     d = nn(ch.desc)
     d.draft = ""
-    string_write(d, text_slot(d, "draft"), MAX_MAIL_SIZE, recipient)
+    TextEditor.open(d, TextSlot(d, "draft"), MAX_MAIL_SIZE, restores=False,
+                    done=lambda action: _letter_written(d, recipient, action))  # fmt: skip
+
+
+def _letter_written(d: descriptor_data, recipient: int, action: StringAdd) -> None:
+    """The letter finished: sent to recipient when saved"""
+    g = d.world
+    ch = nn(d.character)
+    if action == StringAdd.SAVE:
+        store_mail(g, recipient, ch.idnum, d.draft)
+        write_to_output(d, "Message sent!\r\n")
+        notify_if_playing(ch, recipient)
+    else:
+        write_to_output(d, "Mail aborted.\r\n")
+    d.draft = ""  # store_mail() keeps its own copy
 
 
 def _postmaster_check_mail(ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:

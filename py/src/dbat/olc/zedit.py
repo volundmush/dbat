@@ -33,9 +33,9 @@ from dbat.olc.genzon import (
     remove_room_zone_commands,
 )
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
-from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
+from dbat.olc.text_editor import smash_tilde
 from dbat.storage.world import save_zone
 from dbat.structs import (
     Char,

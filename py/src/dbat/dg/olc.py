@@ -27,9 +27,9 @@ from dbat.entities import Zone
 from dbat.name_table import name_table
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import text_or_undefined
-from dbat.olc.modify import smash_tilde, string_edit_begin, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
+from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.storage.world import save_triggers
 from dbat.structs import descriptor_data, trig_vnum
 from dbat.util.args import skip_spaces
@@ -157,8 +157,7 @@ class TriggerEditor(olc_session):
             self.asking = _COMMANDS
             write_to_output(d, "Enter trigger commands: (/s saves /h for help)\r\n\r\n")
             write_to_output(d, self.script)
-            string_edit_begin(d, text_slot(self, "script"), MAX_CMD_LENGTH)
-            d.mail_to = 0
+            TextEditor.open(d, TextSlot(self, "script"), MAX_CMD_LENGTH, restores=True, writing=False)
             self.changed = True
         elif key == "w":
             write_to_output(d, "Copy what trigger? ")
@@ -290,11 +289,11 @@ def start_trigger_editor(d: descriptor_data, editor: TriggerEditor, number: trig
            raw_or_none(ch.olc_zone))  # fmt: skip
 
 
-def format_script(d: descriptor_data) -> bool:
+def format_script(ed: TextEditor) -> bool:
     """Indents the script in the text editor by its blocks: False, leaving it as it was, for one that doesn't nest"""
-    if not d.edit_text:
+    if not ed.text:
         return False
-    text = d.edit_text
+    text = ed.text
     formatted = ""
     indent = line_num = 0
     indent_next = found_case = False
@@ -312,33 +311,33 @@ def format_script(d: descriptor_data) -> bool:
             indent_next = True
         elif _begins(t, "end") or _begins(t, "done"):
             if not indent:
-                write_to_output(d, str_format("Unmatched 'end' or 'done' (line {:d})!\r\n", line_num))
+                ed.send(str_format("Unmatched 'end' or 'done' (line {:d})!\r\n", line_num))
                 return False
             indent -= 1
             indent_next = False
         elif _begins(t, "else"):
             if not indent:
-                write_to_output(d, str_format("Unmatched 'else' (line {:d})!\r\n", line_num))
+                ed.send(str_format("Unmatched 'else' (line {:d})!\r\n", line_num))
                 return False
             indent -= 1
             indent_next = True
         elif _begins(t, "case") or _begins(t, "default"):
             if not indent:
-                write_to_output(d, str_format("Case/default outside switch (line {:d})!\r\n", line_num))
+                ed.send(str_format("Case/default outside switch (line {:d})!\r\n", line_num))
                 return False
             if not found_case:  # so we don't indent multiple case statements without a break
                 indent_next = True
             found_case = True
         elif _begins(t, "break"):
             if not found_case or not indent:
-                write_to_output(d, str_format("Break not in case (line {:d})!\r\n", line_num))
+                ed.send(str_format("Break not in case (line {:d})!\r\n", line_num))
                 return False
             found_case = False
             indent -= 1
 
         line = " " * (2 * indent) + t + "\r\n"
-        if len(formatted) + len(line) > d.max_str - 1:
-            write_to_output(d, "String too long, formatting aborted\r\n")
+        if len(formatted) + len(line) > ed.limit - 1:
+            ed.send("String too long, formatting aborted\r\n")
             return False
         formatted += line
         if indent_next:
@@ -346,6 +345,6 @@ def format_script(d: descriptor_data) -> bool:
             indent_next = False
 
     if indent:
-        write_to_output(d, "Unmatched if, while or switch ignored.\r\n")
-    d.edit_text = formatted
+        ed.send("Unmatched if, while or switch ignored.\r\n")
+    ed.text = formatted
     return True

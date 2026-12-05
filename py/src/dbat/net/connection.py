@@ -217,8 +217,8 @@ def close_socket(d: descriptor_data) -> None:
         # If we're switched, this resets the mobile taken.
         d.character.desc = None
         # Plug memory leak, from Eric Green.
-        if not d.character.is_npc() and has_flag(d.character, PlayerFlag.MAILING) and d.str is not None:
-            d.str = None  # the letter being written, in d.draft
+        if not d.character.is_npc() and has_flag(d.character, PlayerFlag.MAILING) and d.text_editor is not None:
+            d.text_editor = None  # the letter being written, in d.draft
         if desc_is_playing(d) or d.connected == ConnectionState.DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character
             # We are guaranteed to have a person.

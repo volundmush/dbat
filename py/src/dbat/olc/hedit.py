@@ -22,9 +22,9 @@ from dbat.consts import (
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.improved_edit import send_editor_help
-from dbat.olc.modify import string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
+from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
 from dbat.structs import GameWorld, descriptor_data, help_index_element
@@ -218,7 +218,7 @@ class help_editor(olc_session):
                 write_to_output(d, "Enter help entry: (/s saves /h for help)\r\n")
                 if h.entry:
                     write_to_output(d, h.entry)
-                string_write(d, text_slot(h, "entry"), MAX_MESSAGE_LENGTH, 0)
+                TextEditor.open(d, TextSlot(h, "entry"), MAX_MESSAGE_LENGTH, restores=True)
                 self.changed = True
             elif answer == "3":
                 write_to_output(d, "Enter min level : ")

@@ -51,7 +51,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
 lazy from dbat.dg import events
-lazy from dbat.olc.modify import string_write, text_slot
+lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = [
     "Channel",
@@ -691,7 +691,7 @@ class CmdWrite(Command):
         act("$n begins to jot down a note.", True, ch, None, None, act_target(act_to.room))
         set_flag(paper, ExtraFlag.UNIQUE_SAVE, True)
         send_editor_help(nn(ch.desc))
-        string_write(nn(ch.desc), text_slot(paper, "action_description"), MAX_NOTE_LENGTH, 0)
+        TextEditor.open(nn(ch.desc), TextSlot(paper, "action_description"), MAX_NOTE_LENGTH, restores=False)
 
 
 class CmdPage(Command):

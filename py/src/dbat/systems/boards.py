@@ -19,7 +19,6 @@ Any ITEM_BOARD object is a board; its file etc/boards/<vnum> is created the firs
 from __future__ import annotations
 
 from dbat.consts import (
-    BOARD_MAGIC,
     BOARD_MEMORY_SLOTS,
     MAX_MESSAGE_LENGTH,
     AdminLevel,
@@ -28,6 +27,7 @@ from dbat.consts import (
     NewsBoard,
     PlayerFlag,
     PrefFlag,
+    StringAdd,
     act_to,
 )
 from dbat.entities import Character, Object, ObjectTemplate
@@ -36,14 +36,14 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, board_info, board_memory, board_msg
+from dbat.structs import GameWorld, board_info, board_memory, board_msg, descriptor_data
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, until_nul
 from dbat.vnum import obj_vnum, raw_or_none
-lazy from dbat.olc.modify import string_write, text_slot
+lazy from dbat.olc.text_editor import TextEditor, TextSlot
 lazy from dbat.storage.boards import create_board, save_board
 
 __all__ = [
@@ -69,7 +69,11 @@ def memory_slot(g: GameWorld, msg: board_msg) -> int:
 def message_being_written(g: GameWorld, msg: board_msg) -> bool:
     """True if a player's editor is currently writing into this message."""
     for _, d in g.descriptors.visit():
-        if d.connected is ConnectionState.PLAYING and isinstance(d.str, text_slot) and d.str.is_(msg, "data"):
+        if (
+            d.connected is ConnectionState.PLAYING
+            and d.text_editor is not None
+            and d.text_editor.target.is_(msg, "data")
+        ):
             return True
     return False
 
@@ -306,8 +310,25 @@ def _start_post(board: board_info, msg: board_msg, ch: Character) -> None:
     g = ch.world
     board.messages.insert(0, msg)
     set_flag(ch, PlayerFlag.WRITING, True)
-    string_write(nn(ch.desc), text_slot(msg, "data"), MAX_MESSAGE_LENGTH, board.vnum.value + BOARD_MAGIC)
+    d = nn(ch.desc)
+    slot = TextSlot(msg, "data")
+    TextEditor.open(d, slot, MAX_MESSAGE_LENGTH, restores=False,
+                    done=lambda action: _post_written(d, board.vnum, slot, action))  # fmt: skip
     _announce_new_post(g, board.vnum)
+
+
+def _post_written(d: descriptor_data, board_vnum: obj_vnum, slot: TextSlot, action: StringAdd) -> None:
+    """The post finished: the board saved, or the post taken off it again"""
+    g = d.world
+    board = g.board(board_vnum)
+    if action == StringAdd.ABORT:
+        if board_discard_message(board, slot):
+            write_to_output(d, "Post aborted.\r\n")
+        else:
+            write_to_output(d, "Unable to find your message to delete it!\r\n")
+    else:
+        write_to_output(d, "\r\nPost saved.\r\n")
+        save_board(g, board)
 
 
 def write_board_message(board_vnum: obj_vnum, ch: Character, arg: str) -> None:
@@ -411,7 +432,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     save_board(g, board)
 
 
-def board_discard_message(board: board_info | None, data: text_slot) -> bool:
+def board_discard_message(board: board_info | None, data: TextSlot) -> bool:
     """The message whose text the editor was writing taken off the board (its post aborted)."""
     if board is None:
         return False

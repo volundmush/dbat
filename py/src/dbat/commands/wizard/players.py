@@ -16,6 +16,7 @@ from dbat.consts import (
     AEDIT_PERMISSION,
     HEDIT_PERMISSION,
     SECS_PER_MUD_YEAR,
+    SKILL_TABLE_SIZE,
     AdminLevel,
     AffFlag,
     AuraColor,
@@ -31,6 +32,7 @@ from dbat.consts import (
     Position,
     PrefFlag,
     Sex,
+    SkillKind,
     SkinColor,
     WearSlot,
     act_to,
@@ -43,7 +45,7 @@ from dbat.entities.relocate import char_to_room
 from dbat.game_enum import GameEnum
 from dbat.net.accounts import reward_offline_user, save_account
 from dbat.net.messages import act, act_target
-from dbat.olc.modify import do_skillset
+from dbat.skills import UNUSED_LABEL, Skill, label_of
 from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
 from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
@@ -66,6 +68,7 @@ from dbat.util.stringutils import (
     str_eq_nocase,
 )
 from dbat.vnum import raw_or_none, vnum_or_none
+lazy from dbat.systems.guild import print_skills_by_type
 
 __all__ = [
     "CmdAdvance",
@@ -1361,6 +1364,75 @@ class CmdChown(Command):
         ch.inventory.add(obj)
         save_player(ch)
         save_player(victim)
+
+
+def do_skillset(ch: Character, argument: str) -> None:
+    g = ch.world
+    name, rest = take_arg(argument)
+
+    if not name:  # no arguments. print an informative text
+        ch.send("Syntax: skillset <name> '<skill>' <value>\r\nSkill being one of the following:\r\n")
+        qend = 0
+        for i in range(SKILL_TABLE_SIZE):
+            if label_of(i) == UNUSED_LABEL:  # This is valid.
+                continue
+            ch.send("{:>18}", label_of(i))
+            if qend % 4 == 3:
+                ch.send("\r\n")
+            qend += 1
+        if qend % 4 != 0:
+            ch.send("\r\n")
+        return
+
+    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
+    if vict is None:
+        ch.send(g.config_info.play.NOPERSON)
+        return
+    if vict.is_npc():
+        ch.send("NPCs don't have skills.\r\n")
+        return
+    rest = skip_spaces(rest)
+
+    # If there is no chars in argument
+    if not rest:
+        text = "\r\nSkills:\r\n"
+        text += print_skills_by_type(vict, SkillKind.SKILL, "")
+        text += "\r\nSpells:\r\n"
+        text += print_skills_by_type(vict, SkillKind.SPELL, "")
+        if g.config_info.play.enable_languages:
+            text += "\r\nLanguages:\r\n"
+            text += print_skills_by_type(vict, SkillKind.SKILL | SkillKind.LANG, "")
+        ch.send(text)
+        return
+
+    if rest[0] != "'":
+        ch.send("Skill must be enclosed in: ''\r\n")
+        return
+    # Locate the closing quote; the magic words between are lowercased
+    close = rest.find("'", 1)
+    if close == -1:
+        ch.send("Skill must be enclosed in: ''\r\n")
+        return
+    skillname = rest[1:close].lower()
+    skill = Skill.find(skillname)
+    if skill is None:
+        ch.send("Unrecognized skill.\r\n")
+        return
+    rest = rest[close + 1 :]  # skip to next parameter
+    buf, rest = take_arg(rest)
+
+    if not buf:
+        ch.send("Learned value expected.\r\n")
+        return
+    value = parse_int(buf)
+    if value < 0:
+        ch.send("Minimum value for learned is 0.\r\n")
+        return
+
+    vict.set_skill_base(skill, value)
+    mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "skillset: {} changed {}'s '{}' to {:d}.", ch.display_name(),
+           vict.display_name(), skill.label, value)  # fmt: skip
+    ch.send("You change {}'s {} to {:d}.\r\n", vict.display_name(), skill.label, value)
 
 
 class CmdSkillset(Command):

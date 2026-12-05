@@ -11,7 +11,7 @@ from dbat.consts import MAX_MESSAGE_LENGTH, ContextHelp
 from dbat.net.output import write_to_output
 from dbat.olc.genolc import text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
-from dbat.olc.modify import smash_tilde, string_write, text_slot
+from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.structs import descriptor_data, extra_descr_data
 from dbat.util.stringutils import parse_int
 
@@ -87,7 +87,7 @@ class extra_desc_editor:
             write_to_output(d, self.how.description_prompt)
             if self.editing.description:
                 write_to_output(d, self.editing.description)
-            string_write(d, text_slot(self.editing, "description"), MAX_MESSAGE_LENGTH, 0)
+            TextEditor.open(d, TextSlot(self.editing, "description"), MAX_MESSAGE_LENGTH, restores=True)
             return True
         if n == 3:
             if self._finished():

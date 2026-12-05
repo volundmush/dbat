@@ -16,8 +16,8 @@ from collections.abc import Callable
 from dbat.consts import ConnectionState, ContextHelp, StringAdd
 from dbat.entities import Character
 from dbat.net.output import write_to_output
-from dbat.olc.modify import string_write, text_slot
 from dbat.olc.session import begin_editing, leave_olc, olc_session
+from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.structs import GameWorld, descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import Formattable, str_format
@@ -35,7 +35,6 @@ class Editor(olc_session):
         self.d = d
         self._answer: Answer | None = None
         self._help: ContextHelp | None = None
-        self._text_done: Callable[[StringAdd], None] | None = None
 
     @property
     def world(self) -> GameWorld:
@@ -62,13 +61,12 @@ class Editor(olc_session):
         self._answer = answer
         self._help = help
 
-    def edit_text(self, slot: text_slot, limit: int, done: Callable[[StringAdd], None],
+    def edit_text(self, slot: TextSlot, limit: int, done: Callable[[StringAdd], None],
                   help: ContextHelp | None = None) -> None:  # fmt: skip
         """The text editor opened on slot, up to limit; done is told how it was closed."""
-        string_write(self.d, slot, limit, 0)
+        TextEditor.open(self.d, slot, limit, restores=True, done=done)
         self._answer = None
         self._help = help
-        self._text_done = done
 
     def open(self, state: ConnectionState) -> None:
         """The editor is open: the connection goes into its state, and the room sees the builder start."""
@@ -87,11 +85,6 @@ class Editor(olc_session):
     def parse(self, d: descriptor_data, line: str) -> None:
         if self._answer is not None:
             self._answer(line)
-
-    def text_done(self, d: descriptor_data, action: StringAdd) -> None:
-        done, self._text_done = self._text_done, None
-        if done is not None:
-            done(action)
 
     def help_context(self, d: descriptor_data) -> ContextHelp | None:
         return self._help

@@ -32,10 +32,10 @@ from dbat.olc.genmob import add_mobile, copy_mobile, delete_mobile, free_mobile
 from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_MOB_DESC, MAX_MOB_EXP, MAX_MOB_GOLD
-from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
+from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.world import save_mobiles
@@ -455,7 +455,7 @@ class mob_editor(olc_session):
             write_to_output(d, "Enter mob description:\r\n\r\n")
             if self.mob.description:
                 write_to_output(d, self.mob.description)
-            string_write(d, text_slot(self.mob, "description"), MAX_MOB_DESC, 0)
+            TextEditor.open(d, TextSlot(self.mob, "description"), MAX_MOB_DESC, restores=True)
             self.changed = True
         elif key == "s":
             self.asking = _SCRIPT

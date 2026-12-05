@@ -46,7 +46,8 @@ from dbat.util.stringutils import (
     search_replace,
     str_eq_nocase,
 )
-lazy from dbat.olc.modify import string_write, text_slot
+lazy from dbat.olc.tedit import news_string_cleanup
+lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = [
     "CmdEcho",
@@ -201,7 +202,9 @@ class CmdNewsedit(Command):
         g.TOP_OF_NEWS = lookup
         g.LASTNEWS = lookup
         d.draft = ""
-        string_write(d, text_slot(d, "draft"), 2000, 0)
+        TextEditor.open(
+            d, TextSlot(d, "draft"), 2000, restores=True, done=lambda action: news_string_cleanup(d, action)
+        )
         d.connected = ConnectionState.NEWSEDIT
 
 

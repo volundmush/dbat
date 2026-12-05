@@ -41,7 +41,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, until_nul
 lazy from dbat.commands.wizard.server import CmdReload
-lazy from dbat.olc.modify import string_write, text_slot
+lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = ["TEDIT_FILES", "news_string_cleanup", "start_text_file_editor", "text_file_editor"]
 
@@ -106,7 +106,7 @@ class text_file_editor(olc_session):
             nn(d.character).display_name(),
         )
 
-    def save(self, d: descriptor_data, slot: text_slot) -> bool:
+    def save(self, d: descriptor_data, slot: TextSlot) -> bool:
         """Writes the text to the file (the news with a heading); False, and the builder told, if it couldn't"""
         g = d.world
         ch = nn(d.character)
@@ -143,8 +143,8 @@ class text_file_editor(olc_session):
         return True
 
     def text_done(self, d: descriptor_data, action: StringAdd) -> None:
-        slot = d.str
-        if not self.file or not isinstance(slot, text_slot):
+        slot = d.text_editor.target if d.text_editor is not None else None
+        if not self.file or not isinstance(slot, TextSlot):
             action = StringAdd.ABORT
         if action == StringAdd.SAVE:
             self.save(d, nn(slot))  # type: ignore[arg-type]
@@ -177,7 +177,7 @@ def start_text_file_editor(ch: Character, which: str) -> None:
     buffer = getattr(g, attr)
     if buffer:
         ch.send("{}", until_nul(buffer))
-    string_write(d, text_slot(g, attr), size, 0)
+    TextEditor.open(d, TextSlot(g, attr), size, restores=True)
     act("$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
     set_flag(ch, PlayerFlag.WRITING, True)
     d.connected = ConnectionState.TEDIT

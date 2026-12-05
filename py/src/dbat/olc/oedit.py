@@ -61,10 +61,10 @@ from dbat.olc.limits import (
     MAX_WEAPON_NDICE,
     MAX_WEAPON_SDICE,
 )
-from dbat.olc.modify import smash_tilde, string_write, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session, yes_or_no
+from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.skills import Skill, Spell, is_spell, label_of
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.world import save_objects
@@ -753,7 +753,7 @@ class object_editor(olc_session):
             write_to_output(d, "Enter action description:\r\n\r\n")
             if obj.action_description:
                 write_to_output(d, obj.action_description)
-            string_write(d, text_slot(obj, "action_description"), MAX_MESSAGE_LENGTH, 0)
+            TextEditor.open(d, TextSlot(obj, "action_description"), MAX_MESSAGE_LENGTH, restores=True)
             self.changed = True
         elif key == "c":
             for i in range(7):  # Clear any old values

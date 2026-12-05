@@ -23,6 +23,7 @@ from dbat.consts import (
     PindexFlag,
     PlayerFlag,
     PrefFlag,
+    StringAdd,
     WearSlot,
     act_to,
     selfdelete_fastwipe,
@@ -76,9 +77,9 @@ lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.dg import events
 lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.olc.context_help import context_help
-lazy from dbat.olc.modify import string_edit_begin, text_slot
 lazy from dbat.olc.obj_edit import pobj_edit_parse
 lazy from dbat.olc.session import olc_parse
+lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = ["enter_player_game", "enter_state", "nanny"]
 
@@ -977,6 +978,15 @@ def _enter_game(d: descriptor_data) -> None:
         set_flag(ch, PlayerFlag.THANDW, False)
 
 
+def _description_written(d: descriptor_data, action: StringAdd) -> None:
+    """The description written from the main menu (CON_EXDESC): back to the menu."""
+    g = d.world
+    if action == StringAdd.ABORT:
+        write_to_output(d, "Description aborted.\r\n")
+    write_to_output(d, g.config_info.operation.MENU)
+    d.connected = ConnectionState.MENU
+
+
 def _state_menu(d: descriptor_data, arg: str) -> None:
     """CON_MENU: get selection from main menu"""
     g = d.world
@@ -992,7 +1002,8 @@ def _state_menu(d: descriptor_data, arg: str) -> None:
             write_to_output(d, str_format("Current description:\r\n{}", ch.description))
         write_to_output(d, "Enter the new text you'd like others to see when they look at you.\r\n")
         send_editor_help(d)
-        string_edit_begin(d, text_slot(ch, "description"), EXDSCR_LENGTH)
+        TextEditor.open(d, TextSlot(ch, "description"), EXDSCR_LENGTH, restores=True,
+                        done=lambda action: _description_written(d, action), writing=False)  # fmt: skip
         d.connected = ConnectionState.EXDESC
     elif c == "3":
         enter_state(d, ConnectionState.UMENU)

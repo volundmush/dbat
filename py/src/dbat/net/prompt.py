@@ -34,7 +34,7 @@ def make_prompt(d: descriptor_data) -> str:
     prompt: str = ""
     flagged = False
     ch = d.character
-    if d.str is not None:
+    if d.text_editor is not None:
         ch = nn(ch)
         if d.connected == ConnectionState.EXDESC:
             prompt = "Enter Description(/h for editor help)> "

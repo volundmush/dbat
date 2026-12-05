@@ -70,6 +70,7 @@ lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object, obj_get_vnum
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.output import write_to_output
+lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
@@ -529,12 +530,8 @@ class descriptor_data:
     connected: ConnectionState = ConnectionState.PLAYING
     desc_num: int = 0
     login_time: int = 0
-    str: object | None = None
-    edit_text: str = ""
+    text_editor: TextEditor | None = None  # while a text is being written
     draft: str = ""
-    backstr: str = ""
-    max_str: int = 0
-    mail_to: int = 0
     has_prompt: bool = False
     ready: object | None = None  # net::readiness
     raw_input: str = ""
