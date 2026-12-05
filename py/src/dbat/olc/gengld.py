@@ -1,5 +1,5 @@
 """Generic OLC library, guilds, as libs/dbat/src/olc/gengld.cpp: finding one, and putting an edited guild into the
-world. (Saving them is db/world/guilds.py's.)"""
+world. (Saving them is dbat.storage.world's.)"""
 
 from __future__ import annotations
 

@@ -23,20 +23,20 @@ from dataclasses import dataclass
 
 from dbat.consts import (
     MIN_LANGUAGES,
-    MOB_PREFIX,
     SKILL_LANG_COMMON,
-    AdminLevel,
     AffFlag,
     Apply,
-    LogLevel,
     MobFlag,
     Position,
-    SaveKind,
     Sex,
     Size,
 )
-from dbat.db.world.boot import read_records
-from dbat.db.world.load_rules import (
+from dbat.entities import Character, MobPrototype, MobTemplate, Zone
+from dbat.entities.affect import affect_checked_specific, affect_is_loadable
+from dbat.entities.characters import clear_char
+from dbat.entities.flags import set_flag
+from dbat.game_enum import member_or
+from dbat.legacy.load_rules import (
     article_in_lowercase,
     autobalance_starts_bare,
     infravision_unless_human,
@@ -44,25 +44,19 @@ from dbat.db.world.load_rules import (
     mob_sensei,
     not_dead_yet_cleared,
 )
-from dbat.dg.triggers import read_trigger_line
-from dbat.entities import Character, MobPrototype, MobTemplate, Zone
-from dbat.entities.affect import affect_checked_specific, affect_is_loadable
-from dbat.entities.characters import clear_char
-from dbat.entities.flags import set_flag
-from dbat.game_enum import member_or
-from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
-from dbat.io.writer import text_writer
-from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
-from dbat.olc.genzon import create_world_index
+from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
+from dbat.legacy.triggers import read_trigger_line
+from dbat.olc.genmob import check_mobile_strings
+from dbat.olc.genolc import flag_letters, genolc_zone_bottom
 from dbat.skills import ability_by_id
 from dbat.structs import GameWorld, affected_type
 from dbat.systems.races import get_size, set_height_and_weight_by_race
 from dbat.util.ctype import is_space, to_upper
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase
 from dbat.vnum import mob_vnum, raw_or_none
 
-__all__ = ["check_mobile_strings", "read_mob_file", "save_mobiles"]
+__all__ = ["dumps", "loads"]
 
 
 def _clamp(n: int, lo: int, hi: int) -> int:
@@ -74,8 +68,8 @@ def _unless_zero(n: int) -> int | None:
 
 
 def _affect(mob: Character, value: str, number: int) -> None:
-    n = [0] * 6
-    scan_ints(value, n)
+    s = scanf(value, "%d " * 6)
+    n = [s.get(i, 0) for i in range(6)]
     if n[0] <= 0:
         return
     apply = Apply.by_id(n[3])  # a location there isn't, isn't either
@@ -177,31 +171,14 @@ def _read_espec(mob: Character, vnum: mob_vnum, line: str) -> None:
     mud_log("SYSERR: Warning: unrecognized espec keyword {} in mob #{:d}", keyword, vnum)
 
 
-def _read_mob_numbers(reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
+def _read_mob_numbers(reader: TextReader, mob: Character, vnum: mob_vnum) -> None:
     """The three lines every mob has after its flags."""
     a = mob.real_abils
     a.str = a.intel = a.wis = a.dex = a.con = a.cha = 0
 
     line = reader.line()
-    t = [0] * 9
-    read = 0
-    if line is not None:
-        f = fields(line)
-        t[0] = f.number(t[0])
-        t[1] = f.number(t[1])
-        t[2] = f.number(t[2])
-        t[3] = f.number(t[3])
-        f.literal("d")
-        t[4] = f.number(t[4])
-        f.literal("+")
-        t[5] = f.number(t[5])
-        t[6] = f.number(t[6])
-        f.literal("d")
-        t[7] = f.number(t[7])
-        f.literal("+")
-        t[8] = f.number(t[8])
-        read = f.count
-    if read != 9:
+    t = scanf(line or "", "%d %d %d %dd%d+%d %dd%d+%d")
+    if line is None or t.read != 9:
         raise reader.fail(
             f"mob #{vnum.value:d}: expected its level, hit roll, armor, points and damage, as '# # # #d#+# #d#+#'"
         )
@@ -218,8 +195,9 @@ def _read_mob_numbers(reader: text_reader, mob: Character, vnum: mob_vnum) -> No
     mob.mob_specials.damnodice = t[6]
     mob.mob_specials.damsizedice = t[7]  # t[8], the damage bonus, is unused
 
-    four = t[:4]
-    if (line := reader.line()) is None or scan_ints(line, four) != 4:
+    line = reader.line()
+    four = scanf(line or "", "%d %d %d %d")
+    if line is None or four.read != 4:
         raise reader.fail(f"mob #{vnum.value:d}: expected its gold, experience, race and class, as '# # # #'")
     mob.gold = four[0]
     mob.exp = 0
@@ -228,8 +206,9 @@ def _read_mob_numbers(reader: text_reader, mob: Character, vnum: mob_vnum) -> No
     infravision_unless_human(mob)
     mob.set_speaking(SKILL_LANG_COMMON)
 
-    three = four[:3]
-    if (line := reader.line()) is None or scan_ints(line, three) != 3:
+    line = reader.line()
+    three = scanf(line or "", "%d %d %d")
+    if line is None or three.read != 3:
         raise reader.fail(f"mob #{vnum.value:d}: expected its position, default position and sex, as '# # #'")
     mob.position = member_or(Position, three[0], Position.STANDING, f"mob #{vnum.value:d}")
     mob.mob_specials.default_pos = member_or(Position, three[1], Position.STANDING, f"mob #{vnum.value:d}")
@@ -240,7 +219,7 @@ def _read_mob_numbers(reader: text_reader, mob: Character, vnum: mob_vnum) -> No
     autobalance_starts_bare(mob)
 
 
-def _read_especs(reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
+def _read_especs(reader: TextReader, mob: Character, vnum: mob_vnum) -> None:
     while (line := reader.line()) is not None:
         if line == "E":
             return
@@ -250,7 +229,7 @@ def _read_especs(reader: text_reader, mob: Character, vnum: mob_vnum) -> None:
     raise reader.fail(f"mob #{vnum.value:d}: the file ends before the 'E' that ends its especs")
 
 
-def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
+def _read_mob(g: GameWorld, reader: TextReader, vnum: mob_vnum) -> None:
     if g.mob_prototypes.find(vnum) is not None:
         raise reader.fail(f"mob #{vnum.value:d} is defined twice")
     proto = g.mob_prototypes.emplace(vnum)
@@ -269,24 +248,12 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
     mob.name, mob.short_descr, mob.long_descr, mob.description = text
 
     line = reader.line()
-    kind = ""
-    alignment = 0
-    read = 0
-    flags = [""] * 8
-    if line is not None:
-        f = fields(line)
-        for i in range(8):
-            before = f.count
-            flags[i] = f.word(flags[i], 127)
-            if f.count == before:
-                break
-        alignment = f.number(alignment)
-        kind = f.word(kind, 1)
-        read = f.count
-    if read != 10:
+    s = scanf(line or "", "%127s " * 8 + "%d %1s")
+    if line is None or s.read != 10:
         raise reader.fail(
             f"mob #{vnum.value:d}: expected 4 act flags, 4 affect flags, its alignment and S or E, got '{line or ''}'"
         )
+    *flags, alignment, kind = s
     for i in range(4):
         mob.mob_flags = mob.mob_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
         mob.affected_by = mob.affected_by.with_word(i, ascii_flags(flags[i + 4], 0, "asciiflag_conv"))
@@ -311,38 +278,24 @@ def _read_mob(g: GameWorld, reader: text_reader, vnum: mob_vnum) -> None:
     proto.copy_template(mob)
 
 
-def read_mob_file(g: GameWorld, reader: text_reader) -> None:
-    read_records(reader, "mob", lambda r, vnum: _read_mob(g, r, mob_vnum(vnum)))
+def loads(g: GameWorld, reader: TextReader) -> None:
+    """A mob file's prototypes, into g.mob_prototypes; load_error if it can't be read."""
+    for vnum in reader.records("mob"):
+        _read_mob(g, reader, mob_vnum(vnum))
 
 
-def check_mobile_strings(mob: MobTemplate) -> None:
-    """A prototype with an empty string gets "An undefined string." in its place, logged."""
-    g = mob.world
-    index = g.mob_proto(mob.nr)
-    assert index is not None
-    for field, what in (
-        ("long_descr", "long description"),
-        ("description", "detailed description"),
-        ("name", "alias list"),
-        ("short_descr", "short description"),
-    ):
-        if not getattr(mob, field):
-            mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what)
-            setattr(mob, field, "An undefined string.")
-
-
-def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: MobPrototype) -> None:
+def _mob(g: GameWorld, vnum: mob_vnum, mob: MobPrototype) -> str:
     check_mobile_strings(mob)
     # its points are worked out as a character's would be: one made from it (a prototype has none of the rest)
     made = Character(g)
     made.from_prototype(mob)
     ldesc = mob.long_descr.replace("\r", "")
     ddesc = mob.description.replace("\r", "")
-    out.write(f"#{vnum.value:d}\n{mob.name}~\n{mob.short_descr}~\n{ldesc}~\n{ddesc}~\n")
+    out = [f"#{vnum.value:d}\n{mob.name}~\n{mob.short_descr}~\n{ldesc}~\n{ddesc}~\n"]
     flags = [flag_letters(mob.mob_flags.word(i)) for i in range(4)] + [
         flag_letters(mob.affected_by.word(i)) for i in range(4)
     ]
-    out.write(
+    out.append(
         f"{' '.join(flags)} {mob.alignment:d} E\n"
         f"{mob.race_level:d} {mob.accuracy_mod:d} {10 - mob.armor // 10:d} "
         f"{made.current_power_level():d}d{made.current_ki():d}+{made.current_stamina():d} "
@@ -352,28 +305,17 @@ def _write_mob(g: GameWorld, out: text_writer, vnum: mob_vnum, mob: MobPrototype
     )
     for e in _ESPECS:
         if e.write is not None and (value := e.write(mob)) is not None:
-            out.write(f"{e.keyword}: {value:d}\n")
-    out.write("E\n")
-    for t in mob.proto_script:
-        out.write(f"T {t.value:d}\n")
+            out.append(f"{e.keyword}: {value:d}\n")
+    out.append("E\n")
+    out += [f"T {t.value:d}\n" for t in mob.proto_script]
+    return "".join(out)
 
 
-def save_mobiles(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every mob prototype of the zone to <zone>.mob; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    out = text_writer(f"{MOB_PREFIX}{zone.number.value:d}.mob")
-    for vnum in g.mob_prototypes.vnums_in(mob_vnum(genolc_zone_bottom(zone)), mob_vnum(zone.top)):
-        mob = g.mob_prototypes.find(vnum)
-        if mob is not None:
-            _write_mob(g, out, vnum, mob)
-    out.write("$\n")
-    if not out.commit():
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: GenOLC: Cannot open mob file for writing.")
-        return False
-    if in_save_list(g, zone.number, SaveKind.MOB):
-        remove_from_save_list(g, zone.number, SaveKind.MOB)
-        create_world_index(g, zone.number, "mob")
-        mud_log("GenOLC: save_mobiles: Saving mobiles '{}'", out.path)
-    return True
+def dumps(g: GameWorld, zone: Zone) -> str:
+    """The zone's mob file: every mob prototype in its range."""
+    out = [
+        _mob(g, vnum, mob)
+        for vnum in g.mob_prototypes.vnums_in(mob_vnum(genolc_zone_bottom(zone)), mob_vnum(zone.top))
+        if (mob := g.mob_prototypes.find(vnum)) is not None
+    ]
+    return "".join(out) + "$\n"

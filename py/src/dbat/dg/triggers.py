@@ -6,18 +6,17 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from dbat.consts import AdminLevel, LogLevel, ScriptType
+from dbat.consts import ScriptType
 from dbat.dg.program import Program
 from dbat.dg.variables import Variables
 from dbat.vnum import trig_vnum
-lazy from dbat.io.reader import fields
-lazy from dbat.util.log import mud_log, mudlog
+lazy from dbat.util.log import mud_log
 
 if TYPE_CHECKING:
     from dbat.dg.scheduler import Event
     from dbat.entities import Character, Object, ObjectTemplate, Room
 
-__all__ = ["Trigger", "TriggerPrototype", "TriggerTemplate", "owner_type", "read_trigger_line"]
+__all__ = ["Trigger", "TriggerPrototype", "TriggerTemplate", "owner_type"]
 
 type owner_ptr = Character | Object | Room
 
@@ -115,35 +114,3 @@ class Trigger(TriggerTemplate):
 def owner_type(owner: owner_ptr | ObjectTemplate) -> ScriptType:
     """owner.trigger_kind()."""
     return owner.trigger_kind()
-
-
-def read_trigger_line(line: str, proto: Character | ObjectTemplate | Room) -> None:
-    """A prototype's "T <vnum>" line: the trigger added to its proto_script, and a room's attached at once."""
-    g = proto.world
-    type_ = owner_type(proto)
-    f = fields(line)
-    f.word("", 7)
-    vnum = f.number_vnum(trig_vnum, trig_vnum(0))
-    if f.count != 2:
-        if type_ == ScriptType.OBJECT:
-            mudlog(
-                g,
-                LogLevel.BRIEF,
-                AdminLevel.BUILDER,
-                True,
-                "SYSERR: dg_obj_trigger() : Error assigning trigger! - Line was:\n  {}",
-                line,
-            )
-        else:
-            mudlog(
-                g, LogLevel.BRIEF, AdminLevel.BUILDER, True, "SYSERR: Error assigning trigger! - Line was\n  {}", line
-            )
-        return
-
-    trigger = g.trigger_prototypes.find(vnum)
-    if trigger is None:
-        proto.log_missing_prototype_trigger(vnum)
-        return
-
-    proto.proto_script.append(vnum)
-    proto.take_prototype_trigger(trigger)

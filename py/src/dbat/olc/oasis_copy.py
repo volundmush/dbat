@@ -26,8 +26,8 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, vnum_or_none
-lazy from dbat.db.world.rooms import save_rooms
 lazy from dbat.olc.redit import redit_save_internally
+lazy from dbat.storage.world import save_rooms
 
 __all__ = ["buildwalk", "do_dig", "do_rcopy"]
 

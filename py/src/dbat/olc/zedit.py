@@ -19,7 +19,6 @@ from dbat.consts import (
     WearSlot,
     ZoneFlag,
 )
-from dbat.db.world.zones import save_zone
 from dbat.entities import Character, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.net.output import write_to_output
@@ -37,6 +36,7 @@ from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
+from dbat.storage.world import save_zone
 from dbat.structs import (
     Char,
     GameWorld,

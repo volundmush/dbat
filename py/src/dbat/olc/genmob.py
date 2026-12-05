@@ -1,22 +1,37 @@
 """Generic OLC library, mobiles, as libs/dbat/src/olc/genmob.cpp: putting an edited mobile prototype into the world
 (and its strings into every copy of it in the game), deleting one, and freeing an editor's copy. (Saving them is
-db/world/mobiles.py's.)"""
+dbat.storage.world's.)"""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
 from __future__ import annotations
 
-from dbat.consts import NO_ARG, SaveKind
-from dbat.db.world.mobiles import check_mobile_strings
+from dbat.consts import NO_ARG, AdminLevel, LogLevel, SaveKind
 from dbat.entities import Character, MobPrototype, MobTemplate
 from dbat.entities.characters import char_assign
 from dbat.olc.genolc import add_to_save_list
 from dbat.structs import Char, GameWorld, mob_vnum, zone_vnum
 from dbat.util.asserts import nn
-from dbat.util.log import mud_log
+from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none
 
-__all__ = ["add_mobile", "copy_mobile", "delete_mobile", "free_mobile"]
+__all__ = ["add_mobile", "check_mobile_strings", "copy_mobile", "delete_mobile", "free_mobile"]
+
+
+def check_mobile_strings(mob: MobTemplate) -> None:
+    """A prototype with an empty string gets "An undefined string." in its place, logged."""
+    g = mob.world
+    index = g.mob_proto(mob.nr)
+    assert index is not None
+    for field, what in (
+        ("long_descr", "long description"),
+        ("description", "detailed description"),
+        ("name", "alias list"),
+        ("short_descr", "short description"),
+    ):
+        if not getattr(mob, field):
+            mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what)
+            setattr(mob, field, "An undefined string.")
 
 
 def add_mobile(mob: Character, vnum: mob_vnum) -> mob_vnum:

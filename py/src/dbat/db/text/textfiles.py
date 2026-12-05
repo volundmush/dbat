@@ -27,11 +27,11 @@ from dbat.consts import (
     BootMode,
 )
 from dbat.db.text.levels import load_levels
-from dbat.db.world.boot import index_boot
 from dbat.entities import Character
 from dbat.io.load_error import load_error
 from dbat.io.paths import why_unreadable
 from dbat.io.reader import chopped_piece, fgets_piece, text_reader
+from dbat.storage.world import index_boot
 from dbat.structs import GameWorld
 from dbat.util.args import take_arg
 from dbat.util.log import mud_log

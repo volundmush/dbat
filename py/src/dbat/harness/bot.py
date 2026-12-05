@@ -310,12 +310,7 @@ def _save_everything(g: GameWorld) -> None:
 
 def _save_zones(g: GameWorld) -> None:
     """Every zone's files (the game's save_zones())."""
-    from dbat.db.world.guilds import save_guilds
-    from dbat.db.world.mobiles import save_mobiles
-    from dbat.db.world.objects import save_objects
-    from dbat.db.world.rooms import save_rooms
-    from dbat.db.world.shops import save_shops
-    from dbat.db.world.zones import save_zone
+    from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
 
     for z in list(g.zones.all()):
         save_rooms(g, z)

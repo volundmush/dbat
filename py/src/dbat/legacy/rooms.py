@@ -19,22 +19,18 @@ $~
 
 from __future__ import annotations
 
-from dbat.consts import STRING_TERMINATOR, WLD_PREFIX, Direction, ExitFlag, SaveKind, Sector
-from dbat.db.world.boot import read_records
-from dbat.db.world.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
-from dbat.dg.triggers import read_trigger_line
+from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, Sector
 from dbat.entities import Room, Zone
 from dbat.game_enum import member_or
-from dbat.io.reader import ascii_flags, c_atol, fields, scan_ints, text_reader
-from dbat.io.writer import text_writer
-from dbat.olc.genolc import flag_letters, genolc_zone_bottom, in_save_list, remove_from_save_list
-from dbat.olc.genzon import create_world_index
+from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
+from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
+from dbat.legacy.triggers import read_trigger_line
+from dbat.olc.genolc import flag_letters, genolc_zone_bottom
 from dbat.skills import Skill
 from dbat.structs import GameWorld, extra_descr_data, room_direction_data
-from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
 
-__all__ = ["door_number", "read_room_file", "save_rooms"]
+__all__ = ["door_number", "dumps", "loads"]
 
 _TERMINATOR = chr(STRING_TERMINATOR)
 
@@ -67,7 +63,7 @@ def door_number(exit_info: ExitFlag) -> int:
     return 1
 
 
-def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
+def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
     what = f"room #{vnum.value + 1:d}, direction D{dir_.id:d}"  # quirk: one past the room's vnum
     exit_ = room_direction_data()
     room.set_exit(dir_, exit_)
@@ -75,8 +71,8 @@ def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: Direction
     exit_.keyword = reader.tilde_string(what)
 
     line = reader.line()
-    n = [0] * 11
-    if line is None or scan_ints(line, n) != 11:
+    n = scanf(line or "", "%d " * 11)
+    if line is None or n.read != 11:
         raise reader.fail(
             f"room #{vnum.value:d}, exit D{dir_.id:d}: expected 11 numbers (door, key, to room, lock DC, hide DC, "
             "skill, move DC, save type, save DC, fail room, total fail room)"
@@ -90,7 +86,7 @@ def _read_exit(reader: text_reader, room: Room, vnum: room_vnum, dir_: Direction
     exit_.totalfailroom = vnum_or_none(room_vnum, n[10])
 
 
-def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
+def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
     what = f"room #{vnum.value:d}"
     zone = g.zone_holding(vnum)
     if zone is None:
@@ -107,14 +103,12 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
     line = reader.line()
     if line is None:
         raise reader.fail(f"room #{vnum.value:d}: the file ends before its flags and sector")
-    f = fields(line)
-    f.number(0)
-    flags = [f.word("", 127) for _ in range(4)]
-    sector = f.number(0)
-    if f.count != 6:
+    s = scanf(line, "%d %127s %127s %127s %127s %d")
+    if s.read != 6:
         raise reader.fail(f"room #{vnum.value:d}: expected its zone, 4 flags and its sector, got '{line}'")
-    for i in range(4):
-        room.room_flags = room.room_flags.with_word(i, ascii_flags(flags[i], 0, "asciiflag_conv"))
+    sector = s[5]
+    for i, word in enumerate(s[1:5]):
+        room.room_flags = room.room_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
     room.sector_type = member_or(Sector, sector, Sector.INSIDE, f"room #{vnum.value:d}")
 
     room.func = None
@@ -154,35 +148,25 @@ def _read_room(g: GameWorld, reader: text_reader, vnum: room_vnum) -> None:
                 )
 
 
-def read_room_file(g: GameWorld, reader: text_reader) -> None:
-    read_records(reader, "world", lambda r, vnum: _read_room(g, r, room_vnum(vnum)))
+def loads(g: GameWorld, reader: TextReader) -> None:
+    """A room file's rooms, into g.rooms; load_error if it can't be read."""
+    for vnum in reader.records("world"):
+        _read_room(g, reader, room_vnum(vnum))
 
 
-def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
-    """Writes every room of the zone to <zone>.wld; False, having logged why, if it couldn't."""
-    if zone_num is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    mud_log(
-        "GenOLC: save_rooms: Saving rooms in zone #{:d} ({:d}-{:d}).",
-        zone_num.number,
-        genolc_zone_bottom(zone_num),
-        zone_num.top,
-    )
-    out = text_writer(f"{WLD_PREFIX}{zone_num.number.value:d}.wld")
-    for n in range(genolc_zone_bottom(zone_num), zone_num.top + 1):
+def dumps(g: GameWorld, zone: Zone) -> str:
+    """The zone's room file: every room in its range."""
+    out: list[str] = []
+    for n in range(genolc_zone_bottom(zone), zone.top + 1):
         room = g.rooms.find(room_vnum(n))
         if room is None:
             continue
         description = (room.description or "Empty room.").replace("\r", "")
         assert room.zone is not None
-        words = room.room_flags.words()
-        out.write(
-            f"#{room.number.value:d}\n"
-            f"{room.name or 'Untitled'}{_TERMINATOR}\n"
-            f"{description}{_TERMINATOR}\n"
-            f"{room.zone.number.value:d} {flag_letters(words[0])} {flag_letters(words[1])} "
-            f"{flag_letters(words[2])} {flag_letters(words[3])} {room.sector_type.id:d}\n"
+        flags = " ".join(flag_letters(w) for w in room.room_flags.words())
+        out.append(
+            f"#{room.number.value:d}\n{room.name or 'Untitled'}{_TERMINATOR}\n{description}{_TERMINATOR}\n"
+            f"{room.zone.number.value:d} {flags} {room.sector_type.id:d}\n"
         )
         for j in Direction:
             exit_ = room.exit(j)
@@ -201,23 +185,10 @@ def save_rooms(g: GameWorld, zone_num: Zone | None) -> bool:
                 raw_or_none(exit_.failroom),
                 raw_or_none(exit_.totalfailroom),
             )
-            out.write(
-                f"D{j.id:d}\n{exit_.general_description.replace(chr(13), '')}~\n{exit_.keyword}~\n"
-                + " ".join(str(x) for x in numbers)
-                + "\n"
-            )
-        for xdesc in room.ex_description:
-            out.write(f"E\n{xdesc.keyword}~\n{xdesc.description.replace(chr(13), '')}~\n")
-        out.write("S\n")
-        for t in room.proto_script:
-            out.write(f"T {t.value:d}\n")
-    out.write("$~\n")
-
-    if not out.commit():
-        mud_log("SYSERR: save_rooms: can't write {}", out.path)
-        return False
-    if in_save_list(g, zone_num.number, SaveKind.WLD):
-        remove_from_save_list(g, zone_num.number, SaveKind.WLD)
-        create_world_index(g, zone_num.number, "wld")
-        mud_log("GenOLC: save_rooms: Saving rooms '{}'", out.path)
-    return True
+            description = exit_.general_description.replace("\r", "")
+            out.append(f"D{j.id:d}\n{description}~\n{exit_.keyword}~\n{' '.join(str(x) for x in numbers)}\n")
+        out += [f"E\n{x.keyword}~\n{x.description.replace(chr(13), '')}~\n" for x in room.ex_description]
+        out.append("S\n")
+        out += [f"T {t.value:d}\n" for t in room.proto_script]
+    out.append("$~\n")
+    return "".join(out)

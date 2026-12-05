@@ -18,7 +18,6 @@ from dbat.consts import (
     guild_default_no_gold,
     guild_default_no_skill,
 )
-from dbat.db.world.guilds import save_guilds
 from dbat.entities import Guild, Zone
 from dbat.io.reader import scan_float
 from dbat.net.output import write_to_output
@@ -28,6 +27,7 @@ from dbat.olc.modify import smash_tilde
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, minus_without_digit, olc_session, yes_or_no
 from dbat.skills import Skill
+from dbat.storage.world import save_guilds
 from dbat.structs import GameWorld, descriptor_data, guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn

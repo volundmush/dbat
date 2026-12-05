@@ -19,8 +19,9 @@ from dataclasses import dataclass
 
 from dbat.consts import HELP_FILE, HLP_PREFIX, READ_SIZE
 from dbat.io.load_error import load_error
-from dbat.io.reader import chopped_piece, fgets_piece, scan_ints, text_reader
+from dbat.io.reader import chopped_piece, fgets_piece, scan_ints
 from dbat.io.writer import text_writer
+from dbat.legacy.text import TextReader
 from dbat.structs import GameWorld, help_index_element
 from dbat.util.args import take_quoted
 from dbat.util.ctype import lower
@@ -35,7 +36,7 @@ _TRUNCATED = "\r\n*TRUNCATED*\r\n"
 class _help_lines:
     """A help file's lines, as fgets() read them."""
 
-    def __init__(self, reader: text_reader) -> None:
+    def __init__(self, reader: TextReader) -> None:
         self.reader = reader
         self.rest = ""
         self.ended = False  # whether the line read last was the file's last, with no line end, as feof() then said
@@ -115,7 +116,7 @@ def _each_keyword(key: str, fn: Callable[[str, int], None]) -> None:
         n += 1
 
 
-def _read_entries(reader: text_reader, loading: bool, fn: Callable[[_entry], None]) -> None:
+def _read_entries(reader: TextReader, loading: bool, fn: Callable[[_entry], None]) -> None:
     lines = _help_lines(reader)
     first = True
     while True:
@@ -126,7 +127,7 @@ def _read_entries(reader: text_reader, loading: bool, fn: Callable[[_entry], Non
         fn(entry)
 
 
-def count_help_keywords(reader: text_reader) -> int:
+def count_help_keywords(reader: TextReader) -> int:
     """How many keywords the file's entries have, read as far as it can be (the boot's count)."""
     count = [0]
 
@@ -141,7 +142,7 @@ def count_help_keywords(reader: text_reader) -> int:
     return count[0]
 
 
-def read_help_file(g: GameWorld, reader: text_reader) -> None:
+def read_help_file(g: GameWorld, reader: TextReader) -> None:
     def add_entry(entry: _entry) -> None:
         def add(keyword: str, n: int) -> None:
             g.help_table.append(

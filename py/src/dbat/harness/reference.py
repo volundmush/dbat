@@ -45,13 +45,6 @@ from dbat.db.players.pfile import load_char, save_char
 from dbat.db.players.script_vars import read_saved_vars, save_char_vars
 from dbat.db.text.help import save_help
 from dbat.db.text.socials import save_socials
-from dbat.db.world.guilds import save_guilds
-from dbat.db.world.mobiles import save_mobiles
-from dbat.db.world.objects import save_objects
-from dbat.db.world.rooms import save_rooms
-from dbat.db.world.shops import save_shops
-from dbat.db.world.triggers import save_triggers
-from dbat.db.world.zones import save_zone
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
 from dbat.entities.assemblies import assemblySaveAssemblies
@@ -63,6 +56,7 @@ from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
 from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
+from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
 from dbat.structs import GameWorld, descriptor_data, player_special_data
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom

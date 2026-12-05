@@ -37,8 +37,10 @@ __all__ = [
     "c_atoll",
     "c_strtod",
     "chopped_piece",
+    "count_hash_records",
     "fgets_piece",
     "index_entries",
+    "index_with",
     "is_skipped_line",
     "line_text",
     "scan_float",
@@ -288,25 +290,30 @@ class _Cursor:
     """A line's fields read one at a time, as sscanf() reads its conversions: each passes over the spaces before it,
     and once one fails the rest fail too. count is how many were read (0, not EOF, when the line runs out first)."""
 
-    __slots__ = ("_at", "_failed", "_text", "count")
+    __slots__ = ("_at", "_failed", "_text", "count", "ran_out")
 
     def __init__(self, text: str) -> None:
         self._text = text
         self._at = 0
         self.count = 0
         self._failed = False
+        self.ran_out = False  # the text ran out before the first field: sscanf()'s EOF
 
     def _start(self) -> bool:
         if self._failed:
             return False
-        while self._at < len(self._text) and is_space(self._text[self._at]):
-            self._at += 1
+        self._at = _SPACES.match(self._text, self._at).end()  # type: ignore[union-attr] - it always matches
         if self._at >= len(self._text):
             self._failed = True
+            self.ran_out = self.count == 0
         return not self._failed
 
     def number(self) -> int | None:
         """%d: a number, or None."""
+        if not self._failed and (m := _SPACED_INT.match(self._text, self._at)) is not None:
+            self._at = m.end()  # the usual case, in one step: spaces, a sign and at least one digit
+            self.count += 1
+            return int(m.group(1))
         if not self._start():
             return None
         t = self._text
@@ -364,7 +371,13 @@ class Scanned(tuple[Any, ...]):
     """What scanf() read: each conversion's value (an int for %d, a str for %s and %[), None where it stopped."""
 
     read: int  # how many were read
+    eof: bool  # the text ran out (it was only spaces) before the first: what sscanf() returns EOF for
     rest: str  # what is left of the line after the last one read (or after the spaces before the one that failed)
+
+    def get(self, i: int, otherwise: Any) -> Any:
+        """The i-th value, or otherwise if it wasn't read (as sscanf() leaves what it doesn't read as it was)."""
+        v = self[i]
+        return otherwise if v is None else v
 
 
 _DIRECTIVE = re.compile(r"%(\d*)(?:(l{0,2}d)|(s)|\[\^([^\]]*)\])|(\s+)|(.)")
@@ -390,12 +403,32 @@ def _compile(fmt: str) -> tuple[tuple[str, int | None, str], ...]:
     return tuple(out)
 
 
+@functools.cache
+def _only_numbers(fmt: str) -> int:
+    """How many %d fmt has, if that is all it has; else 0."""
+    plan = _compile(fmt)
+    return len(plan) if all(kind == "d" for kind, _, _ in plan) else 0
+
+
 def scanf(text: str, fmt: str) -> Scanned:
     """text read as sscanf(text, fmt) reads it, fmt being one of %d (and %ld, %lld), %s, %<width>s,
     %<width>[^<stops>] and plain characters; each value, or None where it stopped, with how many were read and the
     rest of the line."""
+    if n := _only_numbers(fmt):  # the usual case, quickly: a line of numbers, all there
+        values: list[Any] = []
+        at = 0
+        for _ in range(n):
+            m = _SPACED_INT.match(text, at)
+            if m is None:
+                break
+            values.append(int(m.group(1)))
+            at = m.end()
+        else:
+            out = Scanned(values)
+            out.read, out.eof, out.rest = n, False, text[at:]
+            return out
     c = _Cursor(text)
-    values: list[int | str | None] = []
+    values = []
     for kind, width, arg in _compile(fmt):
         if kind == "d":
             values.append(c.number())
@@ -407,8 +440,46 @@ def scanf(text: str, fmt: str) -> Scanned:
             c.literal(arg)
     out = Scanned(values)
     out.read = c.count
+    out.eof = c.ran_out
     out.rest = c.rest
     return out
+
+
+def count_hash_records(reader: TextReader) -> int:
+    """The records of a file, as the old count found them: lines starting with "#", read in pieces of up to 127
+    characters as fgets() into a 128-byte buffer read them (quirk: a long line's piece that starts with "#"
+    counts)."""
+    text = reader.text
+    count = 0
+    at = 0
+    while at < len(text):
+        if text[at] == "#":
+            count += 1
+        line_end = text.find("\n", at)
+        line_end = len(text) if line_end == -1 else line_end + 1
+        at = min(line_end, at + 127)
+    return count
+
+
+def index_with(index: TextReader, entry: str, number: int) -> str:
+    """An index file with entry ("<number>.<kind>") in it, in order by number: the old one's lines, up to its "$",
+    with entry before the first numbered past it, or last, unless one of that number is there already."""
+    out: list[str] = []
+    found = False
+    num = 0  # a line that isn't a number keeps the last one's
+    for line in index.lines():
+        if line[:1] == "$":
+            out.append(entry + "\n$\n" if not found else "$\n")
+            break
+        if not found:
+            num = scanf(line, "%d").get(0, num)
+            if num == number:
+                found = True
+            elif num > number:
+                found = True
+                out.append(f"{entry}\n")
+        out.append(f"{line}\n")
+    return "".join(out)
 
 
 def index_entries(text: str) -> list[str]:

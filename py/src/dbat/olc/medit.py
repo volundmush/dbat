@@ -23,7 +23,6 @@ from dbat.consts import (
     StringAdd,
     npc_personality,
 )
-from dbat.db.world.mobiles import save_mobiles
 from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.characters import clear_char
 from dbat.entities.field_paths import set_path
@@ -39,6 +38,7 @@ from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
 from dbat.races import Race
 from dbat.senseis import Sensei
+from dbat.storage.world import save_mobiles
 from dbat.structs import GameWorld, descriptor_data, mob_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn

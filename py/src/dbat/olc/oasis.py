@@ -28,13 +28,6 @@ from dbat.consts import (
 from dbat.db.etc.hcontrol import House_save_control
 from dbat.db.text.help import save_help
 from dbat.db.text.socials import save_socials
-from dbat.db.world.boot import index_boot
-from dbat.db.world.guilds import save_guilds
-from dbat.db.world.mobiles import save_mobiles
-from dbat.db.world.objects import save_objects
-from dbat.db.world.rooms import save_rooms
-from dbat.db.world.shops import save_shops
-from dbat.db.world.zones import save_zone
 from dbat.entities import Character, Zone
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy, assemblySaveAssemblies
 from dbat.entities.flags import has_flag
@@ -43,6 +36,7 @@ from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom, remove_from_save_list
+from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
 from dbat.structs import (
     GameWorld,
     descriptor_data,

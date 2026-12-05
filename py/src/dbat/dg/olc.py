@@ -19,7 +19,6 @@ from dbat.consts import (
     StringAdd,
     WldTrig,
 )
-from dbat.db.world.triggers import save_triggers
 from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import Trigger, TriggerPrototype
@@ -31,6 +30,7 @@ from dbat.olc.genolc import text_or_undefined
 from dbat.olc.modify import smash_tilde, string_edit_begin, text_slot
 from dbat.olc.oasis import clear_screen
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session
+from dbat.storage.world import save_triggers
 from dbat.structs import descriptor_data, trig_vnum
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn

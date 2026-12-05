@@ -21,9 +21,9 @@ BIT_LAYOUTS = {
     "legacy/text.py",  # ascii_flags(): a flag word
     "entities/object_utils.py",  # a container's flags, a word
     "db/players/object_records.py",  # the wear flags, saved as signed words
-    "db/world/shops.py",  # the shop flags, and the keeper's packed field
-    "db/world/guilds.py",  # the guild's trade flags
-    "db/world/triggers.py",  # the attach type byte and the trigger flags
+    "legacy/shops.py",  # the shop flags, and the keeper's packed field
+    "legacy/guilds.py",  # the guild's trade flags
+    "legacy/triggers.py",  # the attach type byte and the trigger flags
     "dg/effects.py",  # an exit's flags
 }
 

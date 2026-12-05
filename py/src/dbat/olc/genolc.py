@@ -126,13 +126,8 @@ def text_or_undefined(text: str) -> str:
 
 def _save_types() -> dict[SaveKind, tuple[Callable[[GameWorld, Zone | None], bool] | None, str]]:
     """Each kind of save, by its SaveKind: (what writes it, if anything can, and what it's called)."""
-    from dbat.db.world.guilds import save_guilds
-    from dbat.db.world.mobiles import save_mobiles
-    from dbat.db.world.objects import save_objects
-    from dbat.db.world.rooms import save_rooms
-    from dbat.db.world.shops import save_shops
-    from dbat.db.world.zones import save_zone
     from dbat.olc.cedit import save_config
+    from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
 
     return {
         SaveKind.MOB: (save_mobiles, "mobile"),

@@ -27,45 +27,39 @@ from __future__ import annotations
 from dbat.consts import (
     FLAG_WORDS,
     MAX_SHOP_OBJ,
-    SHP_PREFIX,
     VERSION3_TAG,
-    AdminLevel,
     ItemType,
-    LogLevel,
-    SaveKind,
     ShopList,
     ShopMessage,
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.io.reader import c_atol, fields, scan_float, scan_ints, text_reader
-from dbat.io.writer import text_writer
-from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
-from dbat.olc.genzon import create_world_index
+from dbat.legacy.text import TextReader, c_atol, scan_float, scanf
+from dbat.olc.genolc import genolc_zone_bottom, npc_msg_format_problem
 from dbat.structs import GameWorld, shop_buy_data
 from dbat.util.cint import int32, uint16, uint32
 from dbat.util.ctype import is_digit, is_space
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mud_log
 from dbat.util.stringutils import str_eq_nocase, until_nul
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
 
-__all__ = ["read_shop_file", "save_shops"]
+__all__ = ["dumps", "loads"]
 
 _MESSAGES = ("no_such_item1", "no_such_item2", "do_not_buy", "missing_cash1", "missing_cash2", "message_buy",
              "message_sell")  # fmt: skip
 
 
-def _read_number(reader: text_reader, vnum: shop_vnum, n: int, what: str) -> int:
+def _read_number(reader: TextReader, vnum: shop_vnum, n: int, what: str) -> int:
     """A line read as sscanf("%d") reads it: load_error if there is none, or it doesn't start with a number. quirk: a
     line of only spaces reads as nothing, leaving n as it was."""
     line = reader.line()
-    out = [n]
-    if line is None or scan_ints(line, out) == 0:
+    s = scanf(line or "", "%d")
+    if line is None or (s.read == 0 and not s.eof):
         raise reader.fail(f"shop #{vnum.value:d}: expected {what}, got '{line or ''}'")
-    return out[0]
+    return s.get(0, n)
 
 
-def _read_real(reader: text_reader, vnum: shop_vnum, x: float, what: str) -> float:
+def _read_real(reader: TextReader, vnum: shop_vnum, x: float, what: str) -> float:
     line = reader.line()
     if line is None:
         raise reader.fail(f"shop #{vnum.value:d}: expected {what}, got ''")
@@ -98,7 +92,7 @@ def _log_full_list(items: list[int], dropped: int) -> None:
         mud_log("SYSERR: Raise MAX_SHOP_OBJ constant in shop.hpp to {:d}", len(items) + 1 + dropped)
 
 
-def _read_list(g: GameWorld, reader: text_reader, vnum: shop_vnum, type_: ShopList, what: str) -> list[int]:
+def _read_list(g: GameWorld, reader: TextReader, vnum: shop_vnum, type_: ShopList, what: str) -> list[int]:
     """A list of numbers, one to a line, up to a negative one."""
     items: list[int] = []
     dropped = 0
@@ -113,7 +107,7 @@ def _read_list(g: GameWorld, reader: text_reader, vnum: shop_vnum, type_: ShopLi
     return items
 
 
-def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[shop_buy_data]:
+def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[shop_buy_data]:
     """What a shop buys: "<type>[<keywords>]", the type a number or the start of an item type's name, each on its own
     raw line (quirk: comments and blank lines aren't passed over here), with anything after a ";" left out; up to a
     negative type, or the end of the file."""
@@ -141,9 +135,7 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
                     break
         at = 0
         if num == -1:
-            out = [num]
-            scan_ints(buf, out)
-            num = out[0]
+            num = scanf(buf, "%d").get(0, num)
             while at < len(buf) and not is_digit(buf[at]):
                 at += 1
             while at < len(buf) and is_digit(buf[at]):
@@ -166,7 +158,7 @@ def _read_buy_types(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> list[
     return items
 
 
-def _read_message(reader: text_reader, vnum: shop_vnum, which: ShopMessage) -> str:
+def _read_message(reader: TextReader, vnum: shop_vnum, which: ShopMessage) -> str:
     """A message, or its default if it is empty or would be an unsafe format for npc_message()."""
     text = reader.tilde_string(f"shop #{vnum.value:d}")
     if not text:
@@ -185,11 +177,11 @@ def _with_whom(text: str, first_slot: int, context: str, what: str) -> list[int]
     slot = first_slot
     at = 0
     while slot < FLAG_WORDS and at < len(text):
-        n = [0]
-        if scan_ints(text[at:], n) != 1:
+        (n,) = scanf(text[at:], "%d")
+        if n is None:
             mud_log("SYSERR: Can't parse {} line in {}: '{}'", what, context, text)
             break
-        words.append(uint32(n[0]))
+        words.append(uint32(n))
         while at < len(text) and (is_digit(text[at]) or text[at] == "-"):
             at += 1
         while at < len(text) and not (is_digit(text[at]) or text[at] == "-"):
@@ -198,7 +190,7 @@ def _with_whom(text: str, first_slot: int, context: str, what: str) -> list[int]
     return words + [0] * (FLAG_WORDS - first_slot - len(words))
 
 
-def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
+def _read_shop(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> None:
     context = f"shop #{vnum.value:d} in shop file {reader.name}"
     shop = Shop(g)
     shop.vnum = vnum
@@ -216,20 +208,18 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
     # then the keeper read. A negative flags word thus made the keeper a vnum no mob has.
     keeper = 0
     line = reader.line()
-    scanned = scan_ints(line, [0]) if line is not None else 0
-    if scanned == 0:
+    s = scanf(line or "", "%d")
+    if line is None or (s.read == 0 and not s.eof):
         raise reader.fail(f"shop #{vnum.value:d}: expected its flags, got '{line or ''}'")
-    if scanned == 1:
-        assert line is not None
+    if s.read == 1:
         flags = c_atol(line)
         shop.bitvector = shop.bitvector.with_word(0, uint32(flags))
         keeper = (flags & 0xFFFFFFFFFFFFFFFF) >> 32
     line = reader.line()
-    scanned = scan_ints(line, [0]) if line is not None else 0
-    if scanned == 0:
+    s = scanf(line or "", "%d")
+    if line is None or (s.read == 0 and not s.eof):
         raise reader.fail(f"shop #{vnum.value:d}: expected its keeper's vnum, got '{line or ''}'")
-    if scanned == 1:
-        assert line is not None
+    if s.read == 1:
         keeper = (keeper & 0xFFFF0000) | uint16(c_atol(line))
     shop.keeper = mob_vnum(int32(keeper))
     if g.mob_proto(shop.keeper) is None:
@@ -253,7 +243,8 @@ def _read_shop(g: GameWorld, reader: text_reader, vnum: shop_vnum) -> None:
         g.shops.insert(vnum, shop)
 
 
-def read_shop_file(g: GameWorld, reader: text_reader) -> None:
+def loads(g: GameWorld, reader: TextReader) -> None:
+    """A shop file's shops, into g.shops; load_error if it can't be read."""
     context = f"beginning of shop file {reader.name}"
     version3 = False
     while True:
@@ -267,9 +258,8 @@ def read_shop_file(g: GameWorld, reader: text_reader) -> None:
             if VERSION3_TAG in record:
                 version3 = True
             continue  # the header, or anything else there that isn't a shop
-        f = fields(record[1:])
-        n = f.number(0)
-        if not f.count:
+        (n,) = scanf(record[1:], "%d")
+        if n is None:
             raise reader.fail(f"expected a number after the '#', got '{record}'")
         if not version3:
             raise reader.fail(
@@ -279,42 +269,28 @@ def read_shop_file(g: GameWorld, reader: text_reader) -> None:
         _read_shop(g, reader, shop_vnum(n))
 
 
-def save_shops(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every shop of the zone to <zone>.shp; False, having logged why, if it couldn't."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    out = text_writer(f"{SHP_PREFIX}{zone.number.value:d}.shp")
-    out.write("CircleMUD v3.0 Shop File~\n")
+def dumps(g: GameWorld, zone: Zone) -> str:
+    """The zone's shop file: every shop in its range."""
+    out = ["CircleMUD v3.0 Shop File~\n"]
     for vnum in g.shops.vnums_in(shop_vnum(genolc_zone_bottom(zone)), shop_vnum(zone.top)):
         shop = g.shops.find(vnum)
         if shop is None:
             continue
-        out.write(f"#{vnum.value:d}~\n")
-        for product in shop.producing:
-            out.write(f"{product.value:d}\n")
-        out.write(f"-1\n{shop.profit_buy:>1.2f}\n{shop.profit_sell:>1.2f}\n")
-        for buy in shop.type:
-            out.write(f"{buy.type.id:d}{buy.keywords}\n")
-        out.write("-1\n")
+        out.append(f"#{vnum.value:d}~\n")
+        out += [f"{product.value:d}\n" for product in shop.producing]
+        out.append(f"-1\n{shop.profit_buy:>1.2f}\n{shop.profit_sell:>1.2f}\n")
+        out += [f"{buy.type.id:d}{buy.keywords}\n" for buy in shop.type]
+        out.append("-1\n")
         keeper = -1
         if shop.keeper is not None:
             index = g.mob_proto(shop.keeper)
             assert index is not None
             keeper = index.vnum.value
         for i, default in enumerate(("%s Ke?!",) * 5 + ("%s Ke?! %d?",) * 2):
-            out.write(f"{getattr(shop, _MESSAGES[i]) or default}~\n")
-        out.write(f"{shop.temper1:d}\n{int32(shop.bitvector.word(0)):d}\n{keeper:d}\n")  # the flags as signed
-        out.write(" ".join(f"{int32(shop.with_who.word(i)):d}" for i in range(FLAG_WORDS)) + "\n")
-        for room in shop.in_room:
-            out.write(f"{room.value:d}\n")
-        out.write(f"-1\n{shop.open1:d}\n{shop.close1:d}\n{shop.open2:d}\n{shop.close2:d}\n")
-    out.write("$~\n")
-    if not out.commit():
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot open shop file!")
-        return False
-    if in_save_list(g, zone.number, SaveKind.SHP):
-        remove_from_save_list(g, zone.number, SaveKind.SHP)
-        create_world_index(g, zone.number, "shp")
-        mud_log("GenOLC: save_shops: Saving shops '{}'", out.path)
-    return True
+            out.append(f"{getattr(shop, _MESSAGES[i]) or default}~\n")
+        out.append(f"{shop.temper1:d}\n{int32(shop.bitvector.word(0)):d}\n{keeper:d}\n")  # the flags as signed
+        out.append(" ".join(f"{int32(shop.with_who.word(i)):d}" for i in range(FLAG_WORDS)) + "\n")
+        out += [f"{room.value:d}\n" for room in shop.in_room]
+        out.append(f"-1\n{shop.open1:d}\n{shop.close1:d}\n{shop.open2:d}\n{shop.close2:d}\n")
+    out.append("$~\n")
+    return "".join(out)

@@ -21,39 +21,33 @@ from __future__ import annotations
 
 from dbat.consts import (
     FLAG_WORDS,
-    GLD_PREFIX,
     NUM_FEATS_DEFINED,
-    AdminLevel,
-    LogLevel,
-    SaveKind,
     guild_default_no_gold,
     guild_default_no_skill,
 )
 from dbat.entities import Guild, Zone
-from dbat.io.reader import fields, scan_float, scan_ints, text_reader
-from dbat.io.writer import text_writer
-from dbat.olc.genolc import genolc_zone_bottom, in_save_list, npc_msg_format_problem, remove_from_save_list
-from dbat.olc.genzon import create_world_index
+from dbat.legacy.text import TextReader, scan_float, scanf
+from dbat.olc.genolc import genolc_zone_bottom, npc_msg_format_problem
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit
-from dbat.util.log import mud_log, mudlog
+from dbat.util.log import mud_log
 from dbat.util.stringutils import until_nul
 from dbat.vnum import guild_vnum, mob_vnum
 
-__all__ = ["read_guild_file", "save_guilds"]
+__all__ = ["dumps", "loads"]
 
 
-def _read_number(reader: text_reader, vnum: guild_vnum, n: int, what: str) -> int:
+def _read_number(reader: TextReader, vnum: guild_vnum, n: int, what: str) -> int:
     line = reader.line()
-    out = [n]
-    if line is None or scan_ints(line, out) == 0:  # quirk: a line of spaces leaves n as it was
+    s = scanf(line or "", "%d")
+    if line is None or (s.read == 0 and not s.eof):  # quirk: a line of spaces leaves n as it was
         raise reader.fail(f"guild #{vnum.value:d}: expected {what}, got '{line or ''}'")
-    return out[0]
+    return s.get(0, n)
 
 
-def _read_message(reader: text_reader, vnum: guild_vnum, field: str, fallback: str) -> str:
+def _read_message(reader: TextReader, vnum: guild_vnum, field: str, fallback: str) -> str:
     """A message, or its default if it is empty or would be an unsafe format for npc_message()."""
     text = reader.tilde_string(f"guild #{vnum.value:d}")
     if not text:
@@ -65,15 +59,17 @@ def _read_message(reader: text_reader, vnum: guild_vnum, field: str, fallback: s
     return text
 
 
-def _read_teachings(reader: text_reader, guild: Guild, vnum: guild_vnum) -> None:
+def _read_teachings(reader: TextReader, guild: Guild, vnum: guild_vnum) -> None:
     """What it teaches: "<skill> 1" or "<feat> 2", or a bare "<skill>" as the oldest guilds have it."""
-    t = [0, 0]  # quirk: t[1] is kept from the line before when a line has one number
+    kind = 0  # quirk: kept from the line before when a line has one number
     while True:
         line = reader.line()
         if line is None:
             raise reader.fail(f"guild #{vnum.value:d}: the file ends in its list of skills")
-        t[0] = 0
-        count = scan_ints(line, t)
+        s = scanf(line, "%d %d")
+        count = -1 if s.eof else s.read
+        t = [s.get(0, 0), s.get(1, kind)]
+        kind = t[1]
         if t[0] <= -1:
             return
         if count == 1 or (count == 2 and t[1] == 1):
@@ -95,7 +91,7 @@ def _read_teachings(reader: text_reader, guild: Guild, vnum: guild_vnum) -> None
             raise reader.fail(f"guild #{vnum.value:d}: expected a skill or feat and 1 or 2, got '{line}'")
 
 
-def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
+def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
     """One guild; returns the record after it, which the guild may have read already."""
     context = f"GM #{vnum.value:d} in GM file {reader.name}"
     guild = Guild(g)
@@ -130,11 +126,11 @@ def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
         slot = 1
         at = 0
         while slot < FLAG_WORDS and at < len(with_who):
-            n = [0]
-            if scan_ints(with_who[at:], n) != 1:
+            (n,) = scanf(with_who[at:], "%d")
+            if n is None:
                 mud_log("SYSERR: Can't parse GM_WITH_WHO line in {}: '{}'", context, with_who)
                 break
-            guild.with_who = guild.with_who.with_word(slot, uint32(n[0]))
+            guild.with_who = guild.with_who.with_word(slot, uint32(n))
             while at < len(with_who) and (is_digit(with_who[at]) or with_who[at] == "-"):
                 at += 1
             while at < len(with_who) and not (is_digit(with_who[at]) or with_who[at] == "-"):
@@ -152,54 +148,42 @@ def _read_guild(g: GameWorld, reader: text_reader, vnum: guild_vnum) -> str:
     return following
 
 
-def read_guild_file(g: GameWorld, reader: text_reader) -> None:
+def loads(g: GameWorld, reader: TextReader) -> None:
+    """A guild file's guilds, into g.guilds; load_error if it can't be read."""
     context = f"beginning of GM file {reader.name}"
     following = reader.tilde_string(context)
     while following:  # quirk: an empty record ends the file, whatever is after it
         if following[0] == "$":
             return
         if following[0] == "#":
-            f = fields(following[1:])
-            n = f.number(0)
-            if not f.count:
+            (n,) = scanf(following[1:], "%d")
+            if n is None:
                 raise reader.fail(f"expected a number after the '#', got '{following}'")
             following = _read_guild(g, reader, guild_vnum(n))
             continue
         following = reader.tilde_string(context)  # anything else isn't a guild, and is passed over
 
 
-def save_guilds(g: GameWorld, zone: Zone | None) -> bool:
-    """Writes every guild of the zone to <zone>.gld."""
-    if zone is None:
-        mud_log("SYSERR: no zone given.")
-        return False
-    out = text_writer(f"{GLD_PREFIX}{zone.number.value:d}.gld")
+def dumps(g: GameWorld, zone: Zone) -> str:
+    """The zone's guild file: every guild in its range."""
+    out: list[str] = []
     for vnum in g.guilds.vnums_in(guild_vnum(genolc_zone_bottom(zone)), guild_vnum(zone.top)):
         guild = g.guilds.find(vnum)
         if guild is None:
             continue
-        out.write(f"#{vnum.value:d}~\n")
-        for skill in Skill:
-            if guild.teaches(skill):
-                out.write(f"{skill.id:d} 1\n")
-        for feat in sorted(guild.feats):
-            out.write(f"{feat:d} 2\n")
-        out.write(f"-1\n{guild.charge:>1.2f}\n")
-        out.write(f"{guild.no_such_skill or '%s ERROR'}~\n{guild.not_enough_gold or '%s ERROR'}~\n")
+        out.append(f"#{vnum.value:d}~\n")
+        out += [f"{skill.id:d} 1\n" for skill in Skill if guild.teaches(skill)]
+        out += [f"{feat:d} 2\n" for feat in sorted(guild.feats)]
+        out.append(f"-1\n{guild.charge:>1.2f}\n")
+        out.append(f"{guild.no_such_skill or '%s ERROR'}~\n{guild.not_enough_gold or '%s ERROR'}~\n")
         gm = -1
         if guild.gm is not None:
             index = g.mob_proto(guild.gm)
             assert index is not None
             gm = index.vnum.value
-        out.write(
+        out.append(
             f"{guild.minlvl:d}\n{gm:d}\n{int32(guild.with_who.word(0)):d}\n{guild.open:d}\n{guild.close:d}\n"
         )  # the first with_who as signed, as always
-        out.write(" ".join(f"{int32(guild.with_who.word(i)):d}" for i in range(1, FLAG_WORDS)) + "\n")
-    out.write("$~\n")
-    if not out.commit():
-        mudlog(g, LogLevel.BRIEF, AdminLevel.GOD, True, "SYSERR: OLC: Cannot write guild file {}!", out.path)
-    if in_save_list(g, zone.number, SaveKind.GLD):
-        remove_from_save_list(g, zone.number, SaveKind.GLD)
-        create_world_index(g, zone.number, "gld")
-        mud_log("GenOLC: save_guilds: Saving guilds '{}'", out.path)
-    return True
+        out.append(" ".join(f"{int32(guild.with_who.word(i)):d}" for i in range(1, FLAG_WORDS)) + "\n")
+    out.append("$~\n")
+    return "".join(out)

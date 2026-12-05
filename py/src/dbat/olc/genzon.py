@@ -1,7 +1,5 @@
 """Zones in the editors, as libs/dbat/src/olc/genzon.cpp: their command lists, new zones, and what the savers use."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 import dataclasses
@@ -15,21 +13,16 @@ from dbat.consts import (
     WLD_PREFIX,
     ZON_PREFIX,
     AdminLevel,
-    LogLevel,
     SaveKind,
     ZoneFlag,
 )
 from dbat.entities import Zone
-from dbat.io.load_error import load_error
-from dbat.io.reader import scan_ints, text_reader
-from dbat.io.writer import replace_file, text_writer
 from dbat.olc.genolc import add_to_save_list
 from dbat.structs import Char, GameWorld, reset_com, room_vnum
-from dbat.util.formatting import str_format
-from dbat.util.log import mudlog
 from dbat.vnum import zone_vnum
+lazy from dbat.storage.world import create_zone_files
 
-__all__ = ["add_cmd_to_list", "count_commands", "create_new_zone", "create_world_index", "delete_zone_command", "empty_cmd_list",
+__all__ = ["add_cmd_to_list", "count_commands", "create_new_zone", "delete_zone_command", "empty_cmd_list",
            "new_command", "remove_room_zone_commands"]  # fmt: skip
 
 _PREFIXES = {
@@ -41,38 +34,6 @@ _PREFIXES = {
     "t": TRG_PREFIX,
     "g": GLD_PREFIX,
 }
-
-
-def create_world_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
-    """Adds <znum>.<type> to its kind's index, in order, if it isn't there."""
-    prefix = _PREFIXES.get(type_[:1])
-    if prefix is None:
-        return  # caller messed up
-    old_name = f"{prefix}/index"
-    try:
-        oldfile = text_reader.open(old_name)
-    except load_error:
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "SYSERR: OLC: Failed to open {}.", old_name)
-        return
-    newfile = text_writer(old_name)
-    # Index contents must be in order: search through the old file for the right place, insert the new file, then
-    # copy the rest over.
-    entry = f"{znum.value:d}.{type_}"
-    found = False
-    num = [0]  # a line that isn't a number keeps the last one's
-    while (line := oldfile.line()) is not None:
-        if line[:1] == "$":
-            newfile.write(entry + "\n$\n" if not found else "$\n")
-            break
-        if not found:
-            scan_ints(line, num)
-            if num[0] == znum.value:
-                found = True
-            elif num[0] > znum.value:
-                found = True
-                newfile.write(f"{entry}\n")
-        newfile.write(f"{line}\n")
-    newfile.commit()  # out with the old, in with the new
 
 
 def count_commands(cmds: list[reset_com]) -> int:
@@ -142,27 +103,10 @@ def create_new_zone(g: GameWorld, vzone_num: zone_vnum, bottom: room_vnum, top: 
         if i.bot <= room <= i.top:
             return "A zone already covers that area.\r\n"
 
-    # The zone's world files, empty but for the zone and its first room.
-    files = (
-        (str_format("{}{:d}.zon", ZON_PREFIX, vzone_num), str_format("#{:d}\nNew Zone~\n{:d} 30 2\nS\n$\n", vzone_num, vzone_num.value * 100 + 99),
-         "SYSERR: OLC: Can't write new zone file.", "Could not write zone file.\r\n"),
-        (str_format("{}{:d}.wld", WLD_PREFIX, vzone_num), str_format("#{:d}\nThe Beginning~\nNot much here.\n~\n{:d} 0 0\nS\n$\n", bottom, vzone_num),
-         "SYSERR: OLC: Can't write new world file.", "Could not write world file.\r\n"),
-        (str_format("{}{:d}.mob", MOB_PREFIX, vzone_num), "$\n", "SYSERR: OLC: Can't write new mob file.", "Could not write mobile file.\r\n"),
-        (str_format("{}{:d}.obj", OBJ_PREFIX, vzone_num), "$\n", "SYSERR: OLC: Can't write new obj file.", "Could not write object file.\r\n"),
-        (str_format("{}{:d}.shp", SHP_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new shop file.", "Could not write shop file.\r\n"),
-        (str_format("{}{:d}.trg", TRG_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new trigger file", "Could not write trigger file.\r\n"),
-        # quirk: a '/' more than the others
-        (str_format("{}/{:d}.gld", GLD_PREFIX, vzone_num), "$~\n", "SYSERR: OLC: Can't write new guild file", "Could not write guild file.\r\n"),
-    )  # fmt: skip
-    for path, text, log, error in files:
-        if not replace_file(path, text, False):
-            mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "{}", log)
-            return error
-
-    # Update index files.
-    for kind in ("zon", "wld", "mob", "obj", "shp", "trg", "gld"):
-        create_world_index(g, vzone_num, kind)
+    # The zone's world files, empty but for the zone and its first room, and their index entries.
+    error = create_zone_files(g, vzone_num, bottom)
+    if error is not None:
+        return error
 
     zone = g.zones.emplace(vzone_num)
     zone.name = "New Zone"

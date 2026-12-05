@@ -22,7 +22,6 @@ from dbat.consts import (
     StringAdd,
     act_to,
 )
-from dbat.db.world.rooms import save_rooms
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.net.messages import act, act_target
@@ -37,6 +36,7 @@ from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, yes_or_no
 from dbat.skills import Skill
+from dbat.storage.world import save_rooms
 from dbat.structs import (
     GameWorld,
     descriptor_data,

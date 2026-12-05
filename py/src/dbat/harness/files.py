@@ -187,7 +187,7 @@ def _base(kind: str) -> Any:
     triggers; or "protos", its zones, triggers, rooms, mobs and objects, but no shops or guilds, which cases load."""
     from dbat.consts import BootMode
     from dbat.db.db import renum_world
-    from dbat.db.world.boot import boot_index
+    from dbat.storage.world import boot_index
 
     g = _fresh_world()
     if kind == "empty":
@@ -237,9 +237,9 @@ class kind:
 
 
 def _reader(c: case_context) -> Any:
-    from dbat.io.reader import text_reader
+    from dbat.storage.files import open_text
 
-    return text_reader.open(c.path)
+    return open_text(c.path)
 
 
 def _world_roots(*names: str) -> Callable[[case_context], dict[str, Any]]:
@@ -287,15 +287,9 @@ def _kinds() -> list[kind]:
     from dbat.db.text.levels import load_levels
     from dbat.db.text.socials import read_socials
     from dbat.db.text.textfiles import read_page
-    from dbat.db.world.guilds import read_guild_file
-    from dbat.db.world.mobiles import read_mob_file
-    from dbat.db.world.objects import read_object_file
-    from dbat.db.world.rooms import read_room_file
-    from dbat.db.world.shops import read_shop_file
-    from dbat.db.world.triggers import read_trigger_file
-    from dbat.db.world.zones import read_zone_file
     from dbat.entities.assemblies import assemblyBootAssemblies
     from dbat.io.reader import read_index
+    from dbat.legacy import guilds, mobiles, objects, rooms, shops, triggers, zones
     from dbat.structs import account
     from dbat.vnum import obj_vnum, room_vnum
 
@@ -359,7 +353,7 @@ def _kinds() -> list[kind]:
             w / "world/zon/3.zon",
             "world/zon/3.zon",
             "empty",
-            _load_world_file(read_zone_file),
+            _load_world_file(zones.loads),
             _world_roots("zones"),
         ),
         kind(
@@ -367,7 +361,7 @@ def _kinds() -> list[kind]:
             w / "world/trg/3.trg",
             "world/trg/3.trg",
             "zones",
-            _load_world_file(read_trigger_file),
+            _load_world_file(triggers.loads),
             _world_roots("trigger_prototypes"),
         ),
         kind(
@@ -375,7 +369,7 @@ def _kinds() -> list[kind]:
             w / "world/wld/3.wld",
             "world/wld/3.wld",
             "scripts",
-            _load_world_file(read_room_file),
+            _load_world_file(rooms.loads),
             _world_roots("rooms"),
         ),
         kind(
@@ -383,7 +377,7 @@ def _kinds() -> list[kind]:
             w / "world/wld/0.wld",
             "world/wld/0.wld",
             "scripts",
-            _load_world_file(read_room_file),
+            _load_world_file(rooms.loads),
             _world_roots("rooms"),
         ),
         kind(
@@ -391,7 +385,7 @@ def _kinds() -> list[kind]:
             w / "world/mob/3.mob",
             "world/mob/3.mob",
             "scripts",
-            _load_world_file(read_mob_file),
+            _load_world_file(mobiles.loads),
             _world_roots("mob_prototypes"),
         ),
         kind(
@@ -399,7 +393,7 @@ def _kinds() -> list[kind]:
             w / "world/obj/3.obj",
             "world/obj/3.obj",
             "scripts",
-            _load_world_file(read_object_file),
+            _load_world_file(objects.loads),
             _world_roots("object_prototypes"),
         ),
         kind(
@@ -407,7 +401,7 @@ def _kinds() -> list[kind]:
             w / "world/obj/0.obj",
             "world/obj/0.obj",
             "scripts",
-            _load_world_file(read_object_file),
+            _load_world_file(objects.loads),
             _world_roots("object_prototypes"),
         ),
         kind(
@@ -415,7 +409,7 @@ def _kinds() -> list[kind]:
             w / "world/shp/3.shp",
             "world/shp/3.shp",
             "protos",
-            _load_world_file(read_shop_file),
+            _load_world_file(shops.loads),
             _world_roots("shops"),
         ),
         kind(
@@ -423,7 +417,7 @@ def _kinds() -> list[kind]:
             w / "world/gld/3.gld",
             "world/gld/3.gld",
             "protos",
-            _load_world_file(read_guild_file),
+            _load_world_file(guilds.loads),
             _world_roots("guilds"),
         ),
         kind("index", w / "world/obj/index", "world/obj/index", "empty", lambda c: read_index(c.path), lambda c: {}),

@@ -43,7 +43,6 @@ from dbat.consts import (
     crit_type,
 )
 from dbat.db.boards import create_new_board, save_board
-from dbat.db.world.objects import save_objects
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
@@ -68,6 +67,7 @@ from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import script_editor
 from dbat.olc.session import begin_editing, leave_olc, log_stops_editing, olc_session, open_session, yes_or_no
 from dbat.skills import Skill, Spell, is_spell, label_of
+from dbat.storage.world import save_objects
 from dbat.structs import GameWorld, descriptor_data, extra_descr_data, obj_vnum
 from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
