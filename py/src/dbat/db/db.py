@@ -16,12 +16,12 @@ from dbat.consts import (
     Sun,
     auto_pwipe,
 )
-from dbat.db.boards import init_boards
 from dbat.db.players.index import clean_pfiles
 from dbat.entities import Zone
 from dbat.entities.objects import init_obj_unique_hash
 from dbat.io.load_error import load_error
 from dbat.io.paths import ensure_directory
+from dbat.storage.boards import init_boards
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
 from dbat.storage.houses import boot_houses
 from dbat.storage.players import load_index

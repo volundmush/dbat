@@ -27,7 +27,6 @@ from collections.abc import Callable
 from pathlib import Path
 
 from dbat.consts import CONFIG_FILE
-from dbat.db.boards import save_board
 from dbat.db.db import boot_db
 from dbat.db.objsave import Crash_crashsave
 from dbat.dg import interpreter as dg_run
@@ -40,6 +39,7 @@ from dbat.harness.statedump import section_of, state_dump
 from dbat.io.files import read_text
 from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
+from dbat.storage.boards import save_board
 from dbat.storage.etc import (
     load_config,
     load_toplist,

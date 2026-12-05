@@ -41,7 +41,6 @@
 1 py/src/dbat/olc/gedit.py
 1 py/src/dbat/olc/improved_edit.py
 2 py/src/dbat/olc/modify.py
-1 py/src/dbat/olc/oedit.py
 1 py/src/dbat/olc/sedit.py
 1 py/src/dbat/olc/tedit.py
 2 py/src/dbat/structs.py

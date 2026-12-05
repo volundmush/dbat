@@ -17,7 +17,7 @@ from dbat.consts import (
     SkillKind,
     StringAdd,
 )
-from dbat.db.boards import board_discard_message, save_board
+from dbat.db.boards import board_discard_message
 from dbat.db.mail import notify_if_playing, store_mail
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
@@ -26,6 +26,7 @@ from dbat.olc.improved_edit import improved_editor_execute
 from dbat.olc.session import olc_session
 from dbat.olc.tedit import news_string_cleanup
 from dbat.skills import UNUSED_LABEL, Skill, label_of
+from dbat.storage.boards import save_board
 from dbat.structs import descriptor_data, obj_vnum
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg

@@ -267,10 +267,10 @@ def _load_world_file(read: Callable[[Any, Any], None]) -> Callable[[case_context
 
 
 def _kinds() -> list[kind]:
-    from dbat.db.boards import load_board
     from dbat.io.reader import read_index
     from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
     from dbat.net.output import write_to_output
+    from dbat.storage.boards import load_board
     from dbat.storage.etc import (
         load_assemblies,
         load_auction,
