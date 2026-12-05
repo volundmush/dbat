@@ -25,8 +25,6 @@
 1 py/src/dbat/net/game_loop.py
 2 py/src/dbat/net/nanny.py
 1 py/src/dbat/net/server.py
-29 py/src/dbat/olc/aedit.py
-12 py/src/dbat/olc/assedit.py
 36 py/src/dbat/olc/cedit.py
 1 py/src/dbat/olc/context_help.py
 12 py/src/dbat/olc/extra_desc.py

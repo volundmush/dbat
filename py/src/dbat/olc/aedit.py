@@ -1,7 +1,5 @@
 """The social editor, as libs/dbat/src/olc/aedit.cpp: one social, found by what it abbreviates, or new."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 import copy
@@ -15,18 +13,18 @@ from dbat.consts import (
     Position,
     SaveKind,
 )
-from dbat.net.output import write_to_output
+from dbat.olc.editor import Editor
+from dbat.olc.fields import REFUSED, Field, FieldKind, fields
 from dbat.olc.genolc import add_to_save_list, remove_from_save_list
-from dbat.olc.session import begin_editing, leave_olc, olc_session, open_session
+from dbat.olc.session import open_session
 from dbat.storage.text import save_socials
 from dbat.structs import GameWorld, descriptor_data, social_messg
-from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import delete_doubledollar, is_abbrev, parse_int
+from dbat.util.stringutils import delete_doubledollar, is_abbrev
 from dbat.vnum import raw_or_none
 
-__all__ = ["social_editor", "start_social_editor"]
+__all__ = ["SocialEditor", "start_social_editor"]
 
 # A social's messages, in the order the menu and astat list them: (key, label, prompt, the social_messg field)
 _MESSAGES = (
@@ -65,18 +63,20 @@ _MESSAGES = (
     ("m", "Others     [OBJ]", "Enter 'object' social shown to the Room when the object is found.", "others_obj_found"),
 )
 
-(
-    _CONFIRM_SAVE,
-    _CONFIRM_EDIT,
-    _CONFIRM_ADD,
-    _MAIN_MENU,
-    _NAME,
-    _SORT_AS,
-    _MIN_CHAR_POS,
-    _MIN_VICT_POS,
-    _MIN_LEVEL,
-    _MESSAGE,
-) = range(10)
+_COMMAND, _SORT_AS, _MIN_CHAR_POS, _MIN_VICT_POS, _MIN_LEVEL, _HIDE, *_MESSAGE_FIELDS = fields(
+    social_messg,
+    Field("command", FieldKind.TEXT, "Command", one_word=True),
+    Field("sort_as", FieldKind.TEXT, "Sort as Command", one_word=True),
+    Field("min_char_position", FieldKind.CHOICE, "Min Position[CH]", choices=Position),
+    Field("min_victim_position", FieldKind.CHOICE, "Min Position[VT]", choices=Position),
+    Field("min_level_char", FieldKind.NUMBER, "Min Level   [CH]", low=0),
+    Field("hide", FieldKind.TOGGLE, "Show if Invisible"),
+    *(
+        Field(attr, FieldKind.TEXT, label, empty_is_none=True, clean=delete_doubledollar)
+        for _, label, _, attr in _MESSAGES
+    ),
+)
+_BY_KEY = {key: (prompt, field) for (key, _, prompt, _), field in zip(_MESSAGES, _MESSAGE_FIELDS, strict=True)}
 
 
 def find_named_command(g: GameWorld, txt: str) -> str | None:
@@ -93,35 +93,43 @@ def _save_to_disk(g: GameWorld) -> None:
         remove_from_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
 
 
-class social_editor(olc_session):
+class SocialEditor(Editor):
     """The social editor: one social, found by what it abbreviates or new"""
 
-    def __init__(self, asked: str) -> None:
-        self.asking = _CONFIRM_EDIT
+    def __init__(self, d: descriptor_data, asked: str) -> None:
+        super().__init__(d)
         self.keyword = asked  # what the builder asked to edit
         self.index = 0  # the social in g.soc_mess_list, or past its end for a new one
         self.action = social_messg()  # the social as it's being edited
-        self.message: tuple[str, str, str, str] | None = None  # the message being asked for
         self.changed = False
 
-    def log_leaving(self, d: descriptor_data) -> None:
-        g = d.world
-        ch = nn(d.character)
-        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}", ch.display_name(), -1,
-               raw_or_none(ch.olc_zone))  # fmt: skip
+    def log_leave(self) -> None:
+        ch, g = self.ch, self.world
+        mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
+               ch.display_name(), -1, raw_or_none(ch.olc_zone))  # fmt: skip
 
-    def menu(self, d: descriptor_data) -> None:
+    def menu(self) -> None:
         a = self.action
-        messages = "".join(str_format("@g{}@n) {}: @c{}\r\n", key, label, getattr(a, field) if getattr(a, field) is not None else "<Null>")
-                           for key, label, _, field in _MESSAGES)  # fmt: skip
-        write_to_output(d, str_format(
-            "@n-- Action editor\r\n@gn@n) Command         : @y{:<15.15}@n @g1@n) Sort as Command  : @y{:<15.15}@n\r\n@g2@n) Min Position[CH]: @c{:<8.8}        @g3@n) Min Position [VT]: @c{:<8.8}\r\n@g4@n) Min Level   [CH]: @c{:<3d}             @g5@n) Show if Invisible: @c{}\r\n{}@gq@n) Quit\r\nEnter Choice:",
+        messages = "".join(
+            str_format(
+                "@g{}@n) {}: @c{}\r\n", key, label, getattr(a, attr) if getattr(a, attr) is not None else "<Null>"
+            )
+            for key, label, _, attr in _MESSAGES
+        )
+        self.send(
+            "@n-- Action editor\r\n"
+            "@gn@n) Command         : @y{:<15.15}@n @g1@n) Sort as Command  : @y{:<15.15}@n\r\n"
+            "@g2@n) Min Position[CH]: @c{:<8.8}        @g3@n) Min Position [VT]: @c{:<8.8}\r\n"
+            "@g4@n) Min Level   [CH]: @c{:<3d}             @g5@n) Show if Invisible: @c{}\r\n"
+            "{}@gq@n) Quit\r\nEnter Choice:",
             a.command, a.sort_as, a.min_char_position.label, a.min_victim_position.label, a.min_level_char,
-            "HIDDEN" if a.hide else "NOT HIDDEN", messages))  # fmt: skip
-        self.asking = _MAIN_MENU
+            "HIDDEN" if a.hide else "NOT HIDDEN", messages,
+        )  # fmt: skip
+        self.ask(self.main_choice)
 
-    def find_from(self, g: GameWorld, first: int) -> bool:
+    def find_from(self, first: int) -> bool:
         """Finds the first social from `first` on that the keyword abbreviates: True if there is one"""
+        g = self.world
         self.index = first
         while self.index <= g.top_of_socialt:
             if is_abbrev(self.keyword, g.soc_mess_list[self.index].command):
@@ -129,182 +137,139 @@ class social_editor(olc_session):
             self.index += 1
         return False
 
-    def ask(self, d: descriptor_data) -> None:
+    def adding(self) -> bool:
+        return self.index > self.world.top_of_socialt
+
+    def offer(self) -> None:
         """Asks whether to edit the social found, or to add a new one"""
-        g = d.world
-        if self.index > g.top_of_socialt:
-            write_to_output(d, str_format("Do you wish to add the '{}' action? ", self.keyword))
-            self.asking = _CONFIRM_ADD
+        if self.adding():
+            self.ask(self.confirm_add, str_format("Do you wish to add the '{}' action? ", self.keyword))
         else:
-            write_to_output(d, str_format("Do you wish to edit the '{}' action? ", g.soc_mess_list[self.index].command))
-            self.asking = _CONFIRM_EDIT
+            self.ask(self.confirm_edit, str_format("Do you wish to edit the '{}' action? ", self.found().command))
 
-    def setup_new(self) -> None:
-        a = self.action
-        a.command = self.keyword
-        a.sort_as = self.keyword
-        a.min_victim_position = Position.STANDING
-        a.min_char_position = Position.STANDING
-        a.char_no_arg = "This action is unfinished."
-        a.others_no_arg = "This action is unfinished."
+    def found(self) -> social_messg:
+        return self.world.soc_mess_list[self.index]
 
-    def save(self, g: GameWorld) -> None:
+    def confirm_edit(self, line: str) -> None:
+        match line[:1]:
+            case "y" | "Y":
+                self.action = copy.deepcopy(self.found())
+                self.changed = False
+                self.menu()
+            case "q" | "Q":
+                self.leave()
+            case "n" | "N":
+                if not self.find_from(self.index + 1) and find_named_command(self.world, self.keyword) is not None:
+                    self.leave()
+                    return
+                self.offer()
+            case _:
+                self.send("Invalid choice!\r\nDo you wish to edit the '{}' action? ", self.found().command)
+
+    def confirm_add(self, line: str) -> None:
+        match line[:1]:
+            case "y" | "Y":
+                a = self.action
+                a.command = a.sort_as = self.keyword
+                a.min_victim_position = a.min_char_position = Position.STANDING
+                a.char_no_arg = a.others_no_arg = "This action is unfinished."
+                self.menu()
+                self.changed = False
+            case "n" | "N" | "q" | "Q":
+                self.leave()
+            case _:
+                self.send("Invalid choice!\r\nDo you wish to add the '{}' action? ", self.keyword)
+
+    def confirm_save(self, line: str) -> None:
+        match line[:1]:
+            case "y" | "Y":
+                command = self.action.command
+                self.save()
+                mudlog(self.world, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "OLC: {} edits action {}",
+                       self.ch.display_name(), command)  # fmt: skip
+                self.leave()
+                self.send("Action saved to disk.\r\n")
+            case "n" | "N":
+                self.leave()
+            case _:
+                self.send("Invalid choice!\r\nDo you wish to save your changes? : ")
+
+    def save(self) -> None:
         """Puts the social into the table and writes the socials out"""
-        if self.index > g.top_of_socialt:
+        g = self.world
+        if self.adding():
             g.top_of_socialt += 1
             if len(g.soc_mess_list) > g.top_of_socialt:
                 g.soc_mess_list[g.top_of_socialt] = self.action
             else:
                 g.soc_mess_list.append(self.action)
         else:
-            self.action.act_nr = g.soc_mess_list[self.index].act_nr
+            self.action.act_nr = self.found().act_nr
             g.soc_mess_list[self.index] = self.action
         self.action = social_messg()  # the table's now
         create_command_list(g)
         add_to_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
         _save_to_disk(g)  # autosave by Rumble
 
-    def ask_position(self, d: descriptor_data, whose: str, following: int) -> None:
-        write_to_output(d, str_format("Enter the minimum position the {} has to be in to activate social:\r\n", whose))
-        for i in Position:
-            write_to_output(d, str_format("   {:d}) {}\r\n", i.id, i.label))
-        write_to_output(d, "Enter choice: ")
-        self.asking = following
-
-    def parse(self, d: descriptor_data, line: str) -> None:
-        g = d.world
+    def main_choice(self, line: str) -> None:
         answer = line[:1]
-        text = line
-        a = self.asking
-        action = self.action
-        ch = nn(d.character)
-        if a == _CONFIRM_SAVE:
-            if answer in ("y", "Y"):
-                command = action.command
-                self.save(g)
-                mudlog(
-                    g,
-                    LogLevel.COMPLETE,
-                    AdminLevel.IMPLEMENTOR,
-                    True,
-                    "OLC: {} edits action {}",
-                    ch.display_name(),
-                    command,
-                )
-                leave_olc(d)
-                write_to_output(d, "Action saved to disk.\r\n")
-            elif answer in ("n", "N"):
-                leave_olc(d)
-            else:
-                write_to_output(d, "Invalid choice!\r\nDo you wish to save your changes? : ")
-            return
-        if a == _CONFIRM_EDIT:
-            if answer in ("y", "Y"):
-                self.action = copy.deepcopy(g.soc_mess_list[self.index])  # setup_existing()
-                self.changed = False
-                self.menu(d)
-            elif answer in ("q", "Q"):
-                leave_olc(d)
-            elif answer in ("n", "N"):
-                if not self.find_from(g, self.index + 1) and find_named_command(g, self.keyword) is not None:
-                    leave_olc(d)
-                    return
-                self.ask(d)
-            else:
-                write_to_output(
-                    d,
-                    str_format(
-                        "Invalid choice!\r\nDo you wish to edit the '{}' action? ", g.soc_mess_list[self.index].command
-                    ),
-                )
-            return
-        if a == _CONFIRM_ADD:
-            if answer in ("y", "Y"):
-                self.setup_new()
-                self.menu(d)
-                self.changed = False
-            elif answer in ("n", "N", "q", "Q"):
-                leave_olc(d)
-            else:
-                write_to_output(d, str_format("Invalid choice!\r\nDo you wish to add the '{}' action? ", self.keyword))
-            return
-        if a == _MAIN_MENU:
-            if answer in ("q", "Q"):
+        match answer:
+            case "q" | "Q":
                 if self.changed:
-                    write_to_output(d, "Do you wish to save your changes? : ")
-                    self.asking = _CONFIRM_SAVE
+                    self.ask(self.confirm_save, "Do you wish to save your changes? : ")
                 else:
-                    leave_olc(d)
-            elif answer == "n":  # quirk: not 'N'
-                write_to_output(d, "Enter action name: ")
-                self.asking = _NAME
-            elif answer == "1":
-                write_to_output(d, "Enter sort info for this action (for the command listing): ")
-                self.asking = _SORT_AS
-            elif answer == "2":
-                self.ask_position(d, "Character", _MIN_CHAR_POS)
-            elif answer == "3":
-                self.ask_position(d, "Victim", _MIN_VICT_POS)
-            elif answer == "4":
-                write_to_output(d, "Enter new minimum level for social: ")
-                self.asking = _MIN_LEVEL
-            elif answer == "5":
-                action.hide = 0 if action.hide else 1
-                self.menu(d)
+                    self.leave()
+            case "n":  # quirk: not 'N'
+                self.ask_field(_COMMAND, "Enter action name: ")
+            case "1":
+                self.ask_field(_SORT_AS, "Enter sort info for this action (for the command listing): ")
+            case "2" | "3":
+                whose = "Character" if answer == "2" else "Victim"
+                positions = "".join(str_format("   {:d}) {}\r\n", p.id, p.label) for p in Position)
+                self.ask_field(_MIN_CHAR_POS if answer == "2" else _MIN_VICT_POS, str_format(
+                    "Enter the minimum position the {} has to be in to activate social:\r\n{}Enter choice: ", whose,
+                    positions))  # fmt: skip
+            case "4":
+                self.ask_field(_MIN_LEVEL, "Enter new minimum level for social: ")
+            case "5":
+                self.action.hide = 0 if self.action.hide else 1
+                self.menu()
                 self.changed = True
-            else:
-                row = next((r for r in _MESSAGES if r[0] == answer.lower()), None) if answer else None
-                if row is not None:
-                    old = getattr(action, row[3])
-                    write_to_output(
-                        d, str_format("{}\r\n[OLD]: {}\r\n[NEW]: ", row[2], old if old is not None else "NULL")
-                    )
-                    self.message = row
-                    self.asking = _MESSAGE
-                    return
-                self.menu(d)
-            return
-        if a in (_NAME, _SORT_AS):
-            if not text or " " in text:
-                self.menu(d)
+            case _ if (row := _BY_KEY.get(answer.lower())) is not None:
+                prompt, field = row
+                old = field.get(self.action)
+                self.ask_field(
+                    field, str_format("{}\r\n[OLD]: {}\r\n[NEW]: ", prompt, old if old is not None else "NULL")
+                )
+            case _:
+                self.menu()
+
+    def ask_field(self, field: Field, prompt: str) -> None:
+        """Asks for a field: what it won't take goes back to the menu, unchanged"""
+
+        def answer(line: str) -> None:
+            value = field.read(line)
+            if value is REFUSED:
+                self.menu()
                 return
-            if a == _NAME:
-                action.command = text
-            else:
-                action.sort_as = text
-        elif a in (_MIN_CHAR_POS, _MIN_VICT_POS):
-            position = Position.by_id(parse_int(text))
-            if not text or position is None:
-                self.menu(d)
-                return
-            if a == _MIN_CHAR_POS:
-                action.min_char_position = position
-            else:
-                action.min_victim_position = position
-        elif a == _MIN_LEVEL:
-            level = parse_int(text)
-            if not text or level < 0:
-                self.menu(d)
-                return
-            action.min_level_char = level
-        elif a == _MESSAGE:
-            setattr(action, nn(self.message)[3], delete_doubledollar(text) if text else None)
-        self.changed = True
-        self.menu(d)
+            field.set(self.action, value)
+            self.changed = True
+            self.menu()
+
+        self.ask(answer, prompt)
 
 
 def start_social_editor(d: descriptor_data, arg: str) -> None:
     """The end of do_oasis_aedit(): the social found (or the question of a new one), as the editor opens."""
     g = d.world
-    ch = nn(d.character)
-    editor = social_editor(arg)
+    editor = SocialEditor(d, arg)
     open_session(d, editor, "do_oasis")
-    if not editor.find_from(g, 0):
+    if not editor.find_from(0):
         name = find_named_command(g, arg)
         if name is not None:
-            ch.send("The '{}' command already exists ({}).\r\n", arg, name)
-            leave_olc(d)
+            editor.ch.send("The '{}' command already exists ({}).\r\n", arg, name)
+            editor.leave()
             return
-    editor.ask(d)
-    begin_editing(d, ConnectionState.AEDIT)
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", ch.display_name())
+    editor.offer()
+    editor.open(ConnectionState.AEDIT)
+    mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} starts editing actions.", editor.ch.display_name())
