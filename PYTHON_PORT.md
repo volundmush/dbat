@@ -1018,6 +1018,23 @@ GET    /api/v1/admin/{kind}/{id}/history          → who changed what, and when
   in the browser while playing a character over telnet or the web. They're
   separate sessions on the same account.
 
+### 7.2a What the Python OLC leaves for admin mode (2026-12-05)
+
+The telnet OLC was cleaned up first (§8.16), and some of it carries over:
+
+- **The field tables** (`olc/fields.py`): `fields_of(kind)` already gives
+  each editable field's attribute, kind, limits, label and help for rooms,
+  exits, objects, mobs, zones, shops, guilds, triggers, help, houses,
+  socials, assemblies and the config. A `/schema` endpoint and the generic
+  `list`/`show`/`set` commands can start from them, and `Field.read()` is
+  the validation `PATCH` needs.
+- **The world edits** are `GameWorld` methods (creating and deleting rooms,
+  prototypes, shops, guilds and zones; the unsaved list; zone commands as
+  `Zone` methods), so `POST`, `DELETE` and saving call what the OLC calls.
+- **`Character.can_edit_zone`** is the per-zone permission check to build on.
+- What doesn't carry over: the menus, `Editor.ask()` dialogs and the text
+  editor are telnet's.
+
 ### 7.3 Open questions
 
 - `[OPEN]` Where do edits go: live straight away, or into a draft that an
@@ -2061,6 +2078,85 @@ that JSON (§3, §4.3) can come in behind the same calls.
   over-long lines), which `tests/test_io.py` skips with the reason.
 - **Speed:** boot unchanged (14.5 s on the real data), save-all about 8%
   faster.
+
+### 8.16 The OLC, Pythonic (`[DECIDED]`, 2026-12-05)
+
+The Oasis OLC that came over from the C++ (`olc/`, 9,811 lines, plus
+trigedit's 351 and chargen's stat editor) was session classes with C inside:
+states numbered with `range(N)` and dispatched by long `if` chains, a
+`_CONTEXTS` dict for the help, 369 `write_to_output(d, ...)` calls, menus as
+one long format string each (22 files exempt from the line length), the same
+flag and list menus written out in every editor, and the world edits as free
+functions in `gen*.py`. It was rewritten in stages O0–O11 **with the same
+commands, menus and output**, and each editable field is described once for
+admin mode (§7) to read later.
+
+- **`Editor`** (`olc/editor.py`) holds its connection and its world, so no
+  method takes `d`. `ask(handler, prompt, help)` says where the next line
+  goes, and the help comes with the question; `ask_number` refuses text
+  that isn't a number. `parse(line)` calls the handler. A sub-dialog (extra
+  descriptions, the script list, a flag menu) is asked the same way and
+  returns through a `then` callback. `edit_text(slot, limit, done)` opens
+  the text editor; `send`, `clear_screen`, `open`, `attach`, `leave`,
+  `log_leave` and `release` are methods. The editors are `RoomEditor`,
+  `ObjectEditor` (oedit and iedit), `MobEditor`, `ZoneEditor`, `ShopEditor`,
+  `GuildEditor`, `ConfigEditor`, `HelpEditor`, `HouseEditor`,
+  `SocialEditor`, `AssemblyEditor`, `TextFileEditor`, `TriggerEditor` and
+  chargen's `StatPoints`. `ConnectionState.REDIT` and the rest stay (the
+  journeys, `who` and scripts read them).
+- **Widgets** (`olc/widgets.py`): `FlagMenu` and `ChoiceMenu` over
+  `list_columns`, each taking its texts so every editor's output stayed the
+  same. Menus with a layout of their own (redit's exits, zedit's command
+  list, gedit's and hsedit's) keep their own render code.
+- **Field tables** (`olc/fields.py`): `Field(attr, kind, label, help, ...)`
+  with a `FieldKind` (text, text block, number, decimal, choice, flags,
+  toggle, vnum, list), its limits, and `read()` turning what was typed into a
+  value or `REFUSED`. `fields(kind, ...)` registers a kind's table, and
+  `fields_of(kind)` returns it. There are tables for `Room` and its exits,
+  `Object`, `Character` (mob prototypes), `Zone`, `Shop`, `Guild`,
+  `Trigger`, help entries, houses, socials, assemblies and the config
+  (cedit's options describe their own `Field`).
+- **The text editor** (`olc/text_editor.py`): a `TextEditor` on the
+  connection (`d.text_editor`) with its `TextSlot`, limit and a `done`
+  callback, which replaces `string_add`'s choices by connection state:
+  boards, mail, news, the nanny and each OLC editor pass their own. The
+  improved-edit commands (`/s`, `/l`, `/f`, `/r`, ...) take the
+  `TextEditor`. `modify.py` is gone, and `do_skillset` moved to the wizard
+  commands.
+- **World edits** are `GameWorld` methods, from the `WorldEdits` mixin in
+  `entities/world_edits.py`: `put_room`/`delete_room`, putting and deleting
+  object and mob prototypes, `put_shop`, `put_guild`, `create_zone`, and the
+  unsaved list (`mark_unsaved`, `mark_saved`, `is_unsaved`, `save_all`).
+  Copies are entity methods (`Room.copy`, `Shop.copy_from`), a zone's reset
+  commands are `Zone` methods (`insert_command`, `delete_command`,
+  `remove_room_commands`), and `Character.can_edit_zone` replaces the free
+  function.
+- **Commands**: the openers, lists (`rlist`, `olist`, ..., `links`), copy,
+  `dig` and `buildwalk` are in `commands/olc.py`, with their shared checks
+  as helpers (`zone_to_edit`, `zone_to_save`). `session.py`, `oasis*.py`,
+  `genolc.py` and the `gen*.py` modules are gone.
+- **The ratchet:** `tools/check-olc.py` counts `write_to_output(d, ...)` in
+  an OLC class, states as `range()`, `noqa: E501`, `.asking`, snake_case
+  class names, and imports of the deleted modules anywhere. It is at 0.
+- **Verification:** O0 added 47 journeys (`py/tests/scenes/olc_more.grid`,
+  since the C++ grid is frozen) for the parse cases the 291 old ones missed,
+  and listed what no journey can reach in `olc_unreached.md`. The olc driver
+  stayed byte-identical through O9, with every other driver and the round
+  trip.
+- **Quirks (O10):** kept until the review, then the user approved a fix for
+  57 of 61 (T1–T3, O1–O9, S1–S4, R1, B1–B4, B6–B10, M1–M5, Z1–Z3, G1–G2,
+  A1–A3, D1–D3, D5–D16, C1–C3); kept on purpose: R2 (an empty name shows
+  "undefined", as saving writes), B5 (copying counts as a change), D4
+  (gedit's feats list has no help entry to give) and D17 (saving writes
+  "undefined" for an empty name, since the files need a text). hedit's ban on
+  two named players was deleted. They are listed under "Quirks fixed" in
+  §10, and those builders or players notice are in `CHANGELOG_GAMEPLAY.md`.
+  The olc, login and bot references were recorded again, and every changed
+  journey was put down to its fix; the bot's records changed only in their
+  output fingerprints.
+- **Size:** `olc/` is 7,587 lines and trigedit 327; `commands/olc.py` grew
+  from 297 to 1,567 with the openers, lists and dig, and `world_edits.py` is
+  506. In all, 10,459 lines became 9,987. Speed unchanged.
 
 ## 9. Phases
 
@@ -4038,6 +4134,16 @@ Traps met while porting the commands (P5):
 | Extra descriptions | Reversed on every load of a room, object or object record. | Kept in the file's order. |
 | Object affects and spells | Shared one count, so spells started after the affects. | Each its own count. |
 | News headings | A heading with no title showed the one before. | Shows none. |
+| OLC text editor (T1–T3) | `/f` read up to planted `\0`s and lost words; `/f` with a range skipped an empty line before it and wrote the next twice; `/r` refused a short replacement (an unsigned wrap). | A plain word-wrap; the lines before kept; the real length. |
+| OLC openers and lists (O1–O9) | `redit save` saved "zone" bottom-vnum; "save N" was refused if room N was being edited; `iedit` with no name searched anyway; `gedit save N` saved the zone holding vnum N; a ban on a player named both Tepsih and Rogoshen; `links -1` and `tlist`'s "-1 to -1"; dig and buildwalk made rooms in a throwaway editor. | The builder's zone; no check for save; stops; zone N; ban deleted; the zone named; no editor. |
+| OLC shared parts (S1–S4) | Column lists numbered a blank entry past the names; script position n went after the nth trigger; wiznet "z" removed every "z " in the line, and not "Z "; an off-menu number left an unfinished extra description. | Real names only; nth place; only the leading "z "/"Z "; dropped, as 0 does. |
+| redit (R1) | An invalid delete answer showed the menu as if changed. | Asks again. |
+| oedit and iedit (B1–B4, B6–B10) | A note's value 1 waited for an answer; "Set." always; **iedit's X deleted the prototype and every copy**; an empty text couldn't be set; material and perm affects one past the last; iedit's quit unlogged; the spell check used level, not admin level; iedit showed item 0. | Skipped; Set./Not Set.; refused in iedit; always set; capped; logged; admin level; the vnum. |
+| medit (M1–M5) | **The numbers-only gate trapped the script submenu and the delete question**; wiznet marked a change; AFF flags one past the last; "cleaning" cleared TAMED; the class answer ignored. | Gate on number questions only; no change; refused; clears CHARM, POISON, GROUP, SLEEP; set by number. |
+| zedit (Z1–Z3) | Door direction and wear position one past the last; a refused command letter kept; saving counted skipped G/E/P commands, putting commands out of order. | Refused; not kept; counts only those kept. |
+| trigedit (G1, G2) | Copying a trigger took the source's prototype, moving its live copies on save; an out-of-range type counted as a change. | Keeps its own; ignored. |
+| Small editors (A1–A3, D1–D3, D5–D16) | aedit's "N"; assedit ignored a bad type and added missing components; gedit couldn't take -1, the last trader type, or refuse unlisted feats; hedit checked one later match; hsedit's "q", dates, guest clearing, full list, per-line log and **delete clearing BFS_MARK, not HOUSE**; custom equipment's 200/150 message, restring's menu, and a purchase ignoring other answers. | Either case; asked again, refused; -1, all types, listed feats; all matches; fixed, HOUSE and HOUSE_CRASH cleared; 150, its menu, asked again. |
+| Chargen (C1–C3) | Recipe Int. refused an android as suppressing; "Late Sleeper and Late Sleeper"; "enter B to switch" where N switches. | "As an android you don't eat."; "…and Insomniac"; N. |
 
 ## Decision log
 
@@ -4110,3 +4216,6 @@ Traps met while porting the commands (P5):
 | 2026-12-04 | Save and load made Pythonic (§8.15), stages L0–L9, formats unchanged: `dbat/legacy/<kind>.py` holds pure `loads`/`dumps`, `dbat/storage/<area>.py` is the only thing the game calls (paths, atomic writes, logging), game features left `db/`, and `db/` and `io/` are gone; `check-file-io` at 0. Byte-identical through L7. |
 | 2026-12-05 | Every save/load quirk fixed (§8.15, §10 "Quirks fixed"): missing fields take defaults, never the previous line's; lines are read once and whole; damaged files log rather than exit; a save keeps what the file held. Gameplay: mobs gain their file's hit roll as accuracy (409 of 2,300 real mobs), rent keeps its cost per day, the host is always recorded. |
 | 2026-12-05 | Also fixed, found after the review: extra descriptions keep the file's order (rooms, objects, object records), affects and spells are counted apart, a guild missing its with-whom line is refused and empty guild records passed over, news headings don't borrow titles. |
+| 2026-12-05 | The OLC made Pythonic (§8.16), stages O0–O11, same commands, menus and output: `Editor` with `ask()` instead of numbered states, `FlagMenu`/`ChoiceMenu`, a `TextEditor` with a `done` callback, world edits as `GameWorld`/`Zone`/entity methods, openers and lists in `commands/olc.py`; `session`, `oasis`, `modify` and `gen*` gone; `check-olc` at 0. Byte-identical through O9. |
+| 2026-12-05 | Admin mode's groundwork: each editable field described once (`olc/fields.py`, `fields_of(kind)`), for its schema and generic commands (§7.2a). |
+| 2026-12-05 | 57 of 61 OLC and chargen quirks fixed (§10 "Quirks fixed"), among them iedit's X deleting a whole prototype, medit's trapped delete and script submenu, hsedit's delete leaving a house, and trigedit copies moving live triggers. Kept: R2, B5, D4, D17. hedit's ban on two named players deleted, as those players are gone. |

@@ -513,7 +513,7 @@ class descriptor_data:
     original: Character | None = None
     snooping: descriptor_data | None = None
     snoop_by: descriptor_data | None = None
-    olc: object | None = None  # std::unique_ptr<olc_session>
+    olc: object | None = None  # the olc.editor.Editor in use (std::unique_ptr<olc_session>)
     acct: account = field(default_factory=lambda: account())
     loadplay: str = ""
     writenew: int = 0
