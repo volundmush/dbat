@@ -2,12 +2,11 @@
 (olc/statedit.cpp): the race, the looks, the sensei, the questionnaire, the alignment, the skills, the genomes and the
 traits, each a connection state of its own (each registered as its state's menu, net/menus.py)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
+from enum import Enum, auto
 
 from dbat.consts import (
     SECS_PER_MUD_YEAR,
@@ -33,7 +32,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import set_flag
 from dbat.game_enum import GameEnum
-from dbat.net.menus import register_menu
+from dbat.net.menus import menu
 from dbat.net.messages import show_help
 from dbat.olc.editor import Editor
 from dbat.races import Race, genome_by_id, genome_name
@@ -51,15 +50,14 @@ from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 lazy from dbat.net.session import GameSession
 
-__all__ = ["StatPoints", "cedit_creation", "start_stat_points", "stats_disp_menu"]
+__all__ = ["StatPoints"]
 
 
 def _first_char(s: str) -> str:
     return s[:1] or "\0"
 
 
-def _display_races_sub(d: GameSession) -> None:
-    ch = nn(d.character)
+def _list_races(ch: Character) -> None:
     i = 0
     for r in Race.all():
         if not r.playable or not r.allows_sex(ch.sex):
@@ -71,14 +69,13 @@ def _display_races_sub(d: GameSession) -> None:
 def _display_races(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YRace SELECTION menu:\r\n@D---------------------------------------\r\n@n")
-    _display_races_sub(d)
+    _list_races(ch)
     ch.send("\n @BR@W) @CRandom Race Selection!\r\n@n")
     ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
     ch.send("\n@WRace: @n")
 
 
-def _display_classes_sub(d: GameSession) -> None:
-    ch = nn(d.character)
+def _list_senseis(ch: Character) -> None:
     i = 0
     for s in Sensei.all():
         if not s.pc_ok or not s.available_for(ch.race):
@@ -90,7 +87,7 @@ def _display_classes_sub(d: GameSession) -> None:
 def _display_classes(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YSensei SELECTION menu:\r\n@D--------------------------------------\r\n@n")
-    _display_classes_sub(d)
+    _list_senseis(ch)
     ch.send("\n @BR@W) @CRandom Sensei Selection!\r\n@n")
     ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
     ch.send("\n@WSensei: @n")
@@ -99,7 +96,7 @@ def _display_classes(d: GameSession) -> None:
 def _display_races_help(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YRace HELP menu:\r\n@G--------------------------------------------\r\n@n")
-    _display_races_sub(d)
+    _list_races(ch)
     ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
     ch.send("\n@WHelp on Race #: @n")
 
@@ -107,99 +104,149 @@ def _display_races_help(d: GameSession) -> None:
 def _display_classes_help(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YClass HELP menu:\r\n@G-------------------------------------------\r\n@n")
-    _display_classes_sub(d)
+    _list_senseis(ch)
     ch.send("\n @BT@W) @CToggle between SELECTION/HELP Menu\r\n@n")
     ch.send("\n@WHelp on Class #: @n")
 
 
 # ---- Traits: the bonuses and negatives --------------------------------
 
-# What stops a character taking a trait: another trait taken already, or being an android or a demon.
-_TAKEN, _ANDROID, _DEMON = 1, 2, 3
+
+class _Bar(Enum):
+    """What stops a character taking a trait: another trait taken already, or being an android or a demon."""
+
+    TAKEN = auto()
+    ANDROID = auto()
+    DEMON = auto()
 
 
 @dataclass(frozen=True, slots=True)
-class _trait_bar:
-    when: int = 0
+class _TraitBar:
+    when: _Bar
     other: BonusTrait | None = None  # the trait, for taken
     says: str = ""  # what to say instead of the usual, if anything
 
 
-def _excludes(other: BonusTrait, says: str = "") -> _trait_bar:
-    return _trait_bar(_TAKEN, other, says)
+def _excludes(other: BonusTrait, says: str = "") -> _TraitBar:
+    return _TraitBar(_Bar.TAKEN, other, says)
 
 
-def _not_android(says: str = "") -> _trait_bar:
-    return _trait_bar(_ANDROID, None, says)
+def _not_android(says: str = "") -> _TraitBar:
+    return _TraitBar(_Bar.ANDROID, None, says)
 
 
-def _not_demon(says: str) -> _trait_bar:
-    return _trait_bar(_DEMON, None, says)
+def _not_demon(says: str) -> _TraitBar:
+    return _TraitBar(_Bar.DEMON, None, says)
 
 
 @dataclass(frozen=True, slots=True)
-class _trait:
+class _Trait:
     line: str  # its line in the menu, the cost included
     cost: int  # negative for a bonus (points spent), positive for a negative (points gained)
-    bars: tuple[_trait_bar, ...] = field(default_factory=tuple)  # checked in order
+    bars: tuple[_TraitBar, ...] = field(default_factory=tuple)  # checked in order
 
 
 # In BonusTrait's order. Most exclusions go both ways, each written at both ends.
-_TRAITS: dict[BonusTrait, _trait] = dict(zip(BonusTrait, (
+_TRAITS: dict[BonusTrait, _Trait] = dict(zip(BonusTrait, (
     # the bonuses: they cost points
-    _trait("Thrifty     - -10% Shop Buy Cost and +10% Shop Sell Cost             @D[@G-2pts @D]", -2, (_excludes(BonusTrait.IMPULSE),)),
-    _trait("Prodigy     - +25% Experience Gained Until Level 80                  @D[@G-5pts @D]", -5),
-    _trait("Quick Study - Character auto-trains skills faster                    @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SLOW_LEARNER),)),
-    _trait("Die Hard    - Life Force's PL regen doubled, but cost is the same    @D[@G-6pts @D]", -6, (_not_android(),)),
-    _trait("Brawler     - Physical attacks do 20% more damage                    @D[@G-4pts @D]", -4),
-    _trait("Destroyer   - Damaged Rooms act as regen rooms for you               @D[@G-3pts @D]", -3),
-    _trait("Hard Worker - Physical rewards better + activity drains less stamina @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SLACKER),)),
-    _trait("Healer      - Heal/First-aid/Vigor/Repair restore +10%               @D[@G-3pts @D]", -3),
-    _trait("Loyal       - +20% Experience When Grouped As Follower               @D[@G-2pts @D]", -2, (_excludes(BonusTrait.LONER),)),
-    _trait("Brawny      - Strength gains +2 every 10 levels, Train STR + 75%     @D[@G-5pts @D]", -5, (_excludes(BonusTrait.WIMP),)),
-    _trait("Scholarly   - Intelligence gains +2 every 10 levels, Train INT + 75% @D[@G-5pts @D]", -5, (_excludes(BonusTrait.DULL),)),
-    _trait("Sage        - Wisdom gains +2 every 10 levels, Train WIS + 75%       @D[@G-5pts @D]", -5, (_excludes(BonusTrait.FOOLISH),)),
-    _trait("Agile       - Agility gains +2 every 10 levels, Train AGL + 75%      @D[@G-4pts @D]", -4, (_excludes(BonusTrait.CLUMSY),)),
-    _trait("Quick       - Speed gains +2 every 10 levels, Train SPD + 75%        @D[@G-6pts @D]", -6, (_excludes(BonusTrait.SLOW),)),
-    _trait("Sturdy      - Constitution +2 every 10 levels, Train CON + 75%       @D[@G-5pts @D]", -5, (_excludes(BonusTrait.FRAIL),)),
-    _trait("Thick Skin  - -20% Physical and -10% ki dmg received                 @D[@G-5pts @D]", -5, (_excludes(BonusTrait.THIN_SKIN),)),
-    _trait("Recipe Int. - Food cooked by you lasts longer/heals better           @D[@G-2pts @D]", -2, (_not_android("As an android you don't eat.\n\n"),)),
-    _trait("Fireproof   - -50% Fire Dmg taken, -10% ki, immunity to burn         @D[@G-4pts @D]", -4, (_not_demon("As a demon you are already fireproof.\r\n"), _excludes(BonusTrait.FIRE_PRONE))),
-    _trait("Powerhitter - 15% critical hits will be x4 instead of x2             @D[@G-4pts @D]", -4, (_excludes(BonusTrait.SOFT),)),
-    _trait("Healthy     - 40% chance to recover from ill effects when sleeping   @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SICKLY),)),
-    _trait("Insomniac   - Can't Sleep. Immune to yoikominminken and paralysis    @D[@G-2pts @D]", -2, (_excludes(BonusTrait.LATE), _not_android())),
-    _trait("Evasive     - +15% to dodge rolls                                    @D[@G-3pts @D]", -3, (_excludes(BonusTrait.PUNCHING_BAG),)),
-    _trait("The Wall    - +20% chance to block                                   @D[@G-3pts @D]", -3, (_excludes(BonusTrait.PUSHOVER),)),
-    _trait("Accurate    - +20% chance to hit physical, +10% to hit with ki       @D[@G-4pts @D]", -4, (_excludes(BonusTrait.POOR_DEPTH),)),
-    _trait("Energy Leech- -2% ki damage received for every 5 character levels,   @D[@G-5pts @D]\n                  @cas long as you can take that ki to your charge pool.@D        ", -5, (_excludes(BonusTrait.INTOLERANT),)),
-    _trait("Good Memory - +2 Skill Slots initially, +1 every 20 levels after     @D[@G-6pts @D]", -6, (_excludes(BonusTrait.BAD_MEMORY),)),
+    _Trait("Thrifty     - -10% Shop Buy Cost and +10% Shop Sell Cost             @D[@G-2pts @D]", -2,
+           (_excludes(BonusTrait.IMPULSE),)),
+    _Trait("Prodigy     - +25% Experience Gained Until Level 80                  @D[@G-5pts @D]", -5),
+    _Trait("Quick Study - Character auto-trains skills faster                    @D[@G-3pts @D]", -3,
+           (_excludes(BonusTrait.SLOW_LEARNER),)),
+    _Trait("Die Hard    - Life Force's PL regen doubled, but cost is the same    @D[@G-6pts @D]", -6,
+           (_not_android(),)),
+    _Trait("Brawler     - Physical attacks do 20% more damage                    @D[@G-4pts @D]", -4),
+    _Trait("Destroyer   - Damaged Rooms act as regen rooms for you               @D[@G-3pts @D]", -3),
+    _Trait("Hard Worker - Physical rewards better + activity drains less stamina @D[@G-3pts @D]", -3,
+           (_excludes(BonusTrait.SLACKER),)),
+    _Trait("Healer      - Heal/First-aid/Vigor/Repair restore +10%               @D[@G-3pts @D]", -3),
+    _Trait("Loyal       - +20% Experience When Grouped As Follower               @D[@G-2pts @D]", -2,
+           (_excludes(BonusTrait.LONER),)),
+    _Trait("Brawny      - Strength gains +2 every 10 levels, Train STR + 75%     @D[@G-5pts @D]", -5,
+           (_excludes(BonusTrait.WIMP),)),
+    _Trait("Scholarly   - Intelligence gains +2 every 10 levels, Train INT + 75% @D[@G-5pts @D]", -5,
+           (_excludes(BonusTrait.DULL),)),
+    _Trait("Sage        - Wisdom gains +2 every 10 levels, Train WIS + 75%       @D[@G-5pts @D]", -5,
+           (_excludes(BonusTrait.FOOLISH),)),
+    _Trait("Agile       - Agility gains +2 every 10 levels, Train AGL + 75%      @D[@G-4pts @D]", -4,
+           (_excludes(BonusTrait.CLUMSY),)),
+    _Trait("Quick       - Speed gains +2 every 10 levels, Train SPD + 75%        @D[@G-6pts @D]", -6,
+           (_excludes(BonusTrait.SLOW),)),
+    _Trait("Sturdy      - Constitution +2 every 10 levels, Train CON + 75%       @D[@G-5pts @D]", -5,
+           (_excludes(BonusTrait.FRAIL),)),
+    _Trait("Thick Skin  - -20% Physical and -10% ki dmg received                 @D[@G-5pts @D]", -5,
+           (_excludes(BonusTrait.THIN_SKIN),)),
+    _Trait("Recipe Int. - Food cooked by you lasts longer/heals better           @D[@G-2pts @D]", -2,
+           (_not_android("As an android you don't eat.\n\n"),)),
+    _Trait("Fireproof   - -50% Fire Dmg taken, -10% ki, immunity to burn         @D[@G-4pts @D]", -4,
+           (_not_demon("As a demon you are already fireproof.\r\n"), _excludes(BonusTrait.FIRE_PRONE))),
+    _Trait("Powerhitter - 15% critical hits will be x4 instead of x2             @D[@G-4pts @D]", -4,
+           (_excludes(BonusTrait.SOFT),)),
+    _Trait("Healthy     - 40% chance to recover from ill effects when sleeping   @D[@G-3pts @D]", -3,
+           (_excludes(BonusTrait.SICKLY),)),
+    _Trait("Insomniac   - Can't Sleep. Immune to yoikominminken and paralysis    @D[@G-2pts @D]", -2,
+           (_excludes(BonusTrait.LATE), _not_android())),
+    _Trait("Evasive     - +15% to dodge rolls                                    @D[@G-3pts @D]", -3,
+           (_excludes(BonusTrait.PUNCHING_BAG),)),
+    _Trait("The Wall    - +20% chance to block                                   @D[@G-3pts @D]", -3,
+           (_excludes(BonusTrait.PUSHOVER),)),
+    _Trait("Accurate    - +20% chance to hit physical, +10% to hit with ki       @D[@G-4pts @D]", -4,
+           (_excludes(BonusTrait.POOR_DEPTH),)),
+    _Trait("Energy Leech- -2% ki damage received for every 5 character levels,   @D[@G-5pts @D]\n"
+           "                  @cas long as you can take that ki to your charge pool.@D        ", -5,
+           (_excludes(BonusTrait.INTOLERANT),)),
+    _Trait("Good Memory - +2 Skill Slots initially, +1 every 20 levels after     @D[@G-6pts @D]", -6,
+           (_excludes(BonusTrait.BAD_MEMORY),)),
     # the negatives: they give points
-    _trait("Soft Touch  - Half damage for all hit locations                      @D[@G+5pts @D]", 5, (_excludes(BonusTrait.POWER_HIT),)),
-    _trait("Late Sleeper- Can only wake automatically. 33% every hour if maxed   @D[@G+5pts @D]", 5, (_excludes(BonusTrait.INSOMNIAC, "@RLate Sleeper and Insomniac are mutually exclusive.\n\n"), _not_android())),
-    _trait("Impulse Shop- +25% shop costs                                        @D[@G+3pts @D]", 3),
-    _trait("Sickly      - Suffer from harmful effects longer                     @D[@G+5pts @D]", 5, (_excludes(BonusTrait.HEALTHY),)),
-    _trait("Punching Bag- -15% to dodge rolls                                    @D[@G+3pts @D]", 3, (_excludes(BonusTrait.EVASIVE),)),
-    _trait("Pushover    - -20% block chance                                      @D[@G+3pts @D]", 3, (_excludes(BonusTrait.WALL),)),
-    _trait("Poor D. Perc- -20% chance to hit with physical, -10% with ki         @D[@G+4pts @D]", 4, (_excludes(BonusTrait.ACCURATE),)),
-    _trait("Thin Skin   - +20% physical and +10% ki damage received              @D[@G+4pts @D]", 4, (_excludes(BonusTrait.THICK_SKIN),)),
-    _trait("Fireprone   - +50% Fire Dmg taken, +10% ki, always burned            @D[@G+5pts @D]", 5, (_excludes(BonusTrait.FIREPROOF),)),
-    _trait("Energy Int. - +2% ki damage received for every 5 character levels,   @D[@G+6pts @D]\n                  @rif you have ki charged you have 10% chance to lose   \n                  it and to take 1/4th damage equal to it.@D                    ", 6, (_excludes(BonusTrait.LEECH),)),
-    _trait("Coward      - Can't Attack Enemy With 150% Your Powerlevel           @D[@G+6pts @D]", 6),
-    _trait("Arrogant    - Cannot Suppress                                        @D[@G+1pt  @D]", 1),
-    _trait("Unfocused   - Charge concentration randomly breaks                   @D[@G+3pts @D]", 3),
-    _trait("Slacker     - Physical activity drains more stamina                  @D[@G+3pts @D]", 3, (_excludes(BonusTrait.HARD_WORKER),)),
-    _trait("Slow Learner- Character auto-trains skills slower                    @D[@G+3pts @D]", 3, (_excludes(BonusTrait.QUICK_STUDY),)),
-    _trait("Masochistic - Defense Skills Cap At 75                               @D[@G+5pts @D]", 5),
-    _trait("Mute        - Can't use IC speech related commands                   @D[@G+4pts @D]", 4),
-    _trait("Wimp        - Strength is capped at 45                               @D[@G+6pts @D]", 6, (_excludes(BonusTrait.BRAWNY),)),
-    _trait("Dull        - Intelligence is capped at 45                           @D[@G+6pts @D]", 6, (_excludes(BonusTrait.SCHOLARLY),)),
-    _trait("Foolish     - Wisdom is capped at 45                                 @D[@G+6pts @D]", 6, (_excludes(BonusTrait.SAGE),)),
-    _trait("Clumsy      - Agility is capped at 45                                @D[@G+3pts @D]", 3, (_excludes(BonusTrait.AGILE),)),
-    _trait("Slow        - Speed is capped at 45                                  @D[@G+6pts @D]", 6, (_excludes(BonusTrait.QUICK),)),
-    _trait("Frail       - Constitution capped at 45                              @D[@G+4pts @D]", 4, (_excludes(BonusTrait.STURDY),)),
-    _trait("Sadistic    - Half Experience Gained For Quick Kills                 @D[@G+3pts @D]", 3),
-    _trait("Loner       - Can't Group, +5% Train gains, +10% to physical gains   @D[@G+2pts @D]", 2, (_excludes(BonusTrait.LOYAL),)),
-    _trait("Bad Memory  - -5 Skill Slots                                         @D[@G+6pts @D]", 6, (_excludes(BonusTrait.GOOD_MEMORY),)),
+    _Trait("Soft Touch  - Half damage for all hit locations                      @D[@G+5pts @D]", 5,
+           (_excludes(BonusTrait.POWER_HIT),)),
+    _Trait("Late Sleeper- Can only wake automatically. 33% every hour if maxed   @D[@G+5pts @D]", 5,
+           (_excludes(BonusTrait.INSOMNIAC, "@RLate Sleeper and Insomniac are mutually exclusive.\n\n"),
+            _not_android())),
+    _Trait("Impulse Shop- +25% shop costs                                        @D[@G+3pts @D]", 3),
+    _Trait("Sickly      - Suffer from harmful effects longer                     @D[@G+5pts @D]", 5,
+           (_excludes(BonusTrait.HEALTHY),)),
+    _Trait("Punching Bag- -15% to dodge rolls                                    @D[@G+3pts @D]", 3,
+           (_excludes(BonusTrait.EVASIVE),)),
+    _Trait("Pushover    - -20% block chance                                      @D[@G+3pts @D]", 3,
+           (_excludes(BonusTrait.WALL),)),
+    _Trait("Poor D. Perc- -20% chance to hit with physical, -10% with ki         @D[@G+4pts @D]", 4,
+           (_excludes(BonusTrait.ACCURATE),)),
+    _Trait("Thin Skin   - +20% physical and +10% ki damage received              @D[@G+4pts @D]", 4,
+           (_excludes(BonusTrait.THICK_SKIN),)),
+    _Trait("Fireprone   - +50% Fire Dmg taken, +10% ki, always burned            @D[@G+5pts @D]", 5,
+           (_excludes(BonusTrait.FIREPROOF),)),
+    _Trait("Energy Int. - +2% ki damage received for every 5 character levels,   @D[@G+6pts @D]\n"
+           "                  @rif you have ki charged you have 10% chance to lose   \n"
+           "                  it and to take 1/4th damage equal to it.@D                    ", 6,
+           (_excludes(BonusTrait.LEECH),)),
+    _Trait("Coward      - Can't Attack Enemy With 150% Your Powerlevel           @D[@G+6pts @D]", 6),
+    _Trait("Arrogant    - Cannot Suppress                                        @D[@G+1pt  @D]", 1),
+    _Trait("Unfocused   - Charge concentration randomly breaks                   @D[@G+3pts @D]", 3),
+    _Trait("Slacker     - Physical activity drains more stamina                  @D[@G+3pts @D]", 3,
+           (_excludes(BonusTrait.HARD_WORKER),)),
+    _Trait("Slow Learner- Character auto-trains skills slower                    @D[@G+3pts @D]", 3,
+           (_excludes(BonusTrait.QUICK_STUDY),)),
+    _Trait("Masochistic - Defense Skills Cap At 75                               @D[@G+5pts @D]", 5),
+    _Trait("Mute        - Can't use IC speech related commands                   @D[@G+4pts @D]", 4),
+    _Trait("Wimp        - Strength is capped at 45                               @D[@G+6pts @D]", 6,
+           (_excludes(BonusTrait.BRAWNY),)),
+    _Trait("Dull        - Intelligence is capped at 45                           @D[@G+6pts @D]", 6,
+           (_excludes(BonusTrait.SCHOLARLY),)),
+    _Trait("Foolish     - Wisdom is capped at 45                                 @D[@G+6pts @D]", 6,
+           (_excludes(BonusTrait.SAGE),)),
+    _Trait("Clumsy      - Agility is capped at 45                                @D[@G+3pts @D]", 3,
+           (_excludes(BonusTrait.AGILE),)),
+    _Trait("Slow        - Speed is capped at 45                                  @D[@G+6pts @D]", 6,
+           (_excludes(BonusTrait.QUICK),)),
+    _Trait("Frail       - Constitution capped at 45                              @D[@G+4pts @D]", 4,
+           (_excludes(BonusTrait.STURDY),)),
+    _Trait("Sadistic    - Half Experience Gained For Quick Kills                 @D[@G+3pts @D]", 3),
+    _Trait("Loner       - Can't Group, +5% Train gains, +10% to physical gains   @D[@G+2pts @D]", 2,
+           (_excludes(BonusTrait.LOYAL),)),
+    _Trait("Bad Memory  - -5 Skill Slots                                         @D[@G+6pts @D]", 6,
+           (_excludes(BonusTrait.GOOD_MEMORY),)),
 ), strict=True))  # fmt: skip
 
 
@@ -219,7 +266,12 @@ def _display_bonus_menu(ch: Character, negatives: bool) -> None:
                 ch.send("@R{:<2d}@D)@r {} <@g{}@D>\n", trait.id - 14, t.line, "X" if ch.has_bonus(trait) else " ")
         ch.send("\n@CB@D)@c Show Bonuses@n\n")
     ch.send("@CX@D)@c Exit Traits Section and complete your character@n\n")
-    ch.send("@D---------------------------------------\n[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n", ch.ccpoints, ch.negcount)  # fmt: skip
+    ch.send(
+        "@D---------------------------------------\n"
+        "[@WCurrent Points Pool@W: @y{:d}@D] [@WPTS From Neg@W: @y{:d}@D]@w\n",
+        ch.ccpoints,
+        ch.negcount,
+    )
 
 
 def _trait_choice(arg: str, negatives: bool) -> BonusTrait | None:
@@ -235,8 +287,8 @@ def _trait_barred(ch: Character, value: BonusTrait, negatives: bool) -> bool:
     for bar in _TRAITS[value].bars:
         applies = (
             (bar.other is not None and ch.has_bonus(bar.other))
-            or (bar.when == _ANDROID and ch.race is Race.ANDROID)
-            or (bar.when == _DEMON and ch.race is Race.DEMON)
+            or (bar.when is _Bar.ANDROID and ch.race is Race.ANDROID)
+            or (bar.when is _Bar.DEMON and ch.race is Race.DEMON)
         )
         if not applies:
             continue
@@ -251,9 +303,9 @@ def _trait_barred(ch: Character, value: BonusTrait, negatives: bool) -> bool:
     return False
 
 
-def _exchange_ccpoints(ch: Character, value: BonusTrait) -> None:
-    """Takes the trait, or gives it back if taken already, paying or refunding its points."""
-    negatives = nn(ch.desc).state != ConnectionState.BONUS
+def _exchange_ccpoints(ch: Character, value: BonusTrait, negatives: bool) -> None:
+    """Takes the trait, or gives it back if taken already, paying or refunding its points (in the negatives menu, or
+    the bonuses)."""
     t = _TRAITS[value]
 
     if ch.has_bonus(value):
@@ -326,8 +378,17 @@ def _reject_option(d: GameSession) -> None:
 
 def _has_hair(ch: Character) -> bool:
     """Races with hair (rather than horns, a forelock, antennae or nothing)."""
-    return (ch.race is Race.HUMAN or ch.race is Race.SAIYAN or ch.race is Race.KONATSU or ch.race is Race.MUTANT or ch.race is Race.ANDROID
-            or ch.race is Race.KAI or ch.race is Race.HALFBREED or ch.race is Race.TRUFFLE or (ch.race is Race.HOSHIJIN and ch.is_female()))  # fmt: skip
+    return (
+        ch.race is Race.HUMAN
+        or ch.race is Race.SAIYAN
+        or ch.race is Race.KONATSU
+        or ch.race is Race.MUTANT
+        or ch.race is Race.ANDROID
+        or ch.race is Race.KAI
+        or ch.race is Race.HALFBREED
+        or ch.race is Race.TRUFFLE
+        or (ch.race is Race.HOSHIJIN and ch.is_female())
+    )
 
 
 def _has_length(ch: Character) -> bool:
@@ -347,7 +408,8 @@ def _show_racial_menu(d: GameSession) -> None:
     if nn(d.character).race is Race.HALFBREED:
         d.send("@YWhat race do you prefer to by identified with?\r\n")
         d.send(
-            "@cThis controls how others first view you and whether you start with\na tail and how fast it regrows when missing.\r\n"
+            "@cThis controls how others first view you and whether you start with\n"
+            "a tail and how fast it regrows when missing.\r\n"
         )
         d.send("@D---------------------------------------@n\r\n")
         d.send("@B1@W)@C Human\n@B2@W)@C Saiyan\r\n")
@@ -444,8 +506,14 @@ def _show_feature_menu(d: GameSession) -> None:
 
 
 # Height (cm) and weight (kg) ranges offered at creation: (min height, max height, min weight, max weight)
-_NORMAL_SIZES = ((100, 120, 25, 30), (120, 140, 30, 35), (140, 160, 35, 45), (160, 180, 45, 60), (180, 200, 60, 80),
-                 (200, 220, 80, 100))  # fmt: skip
+_NORMAL_SIZES = (
+    (100, 120, 25, 30),
+    (120, 140, 30, 35),
+    (140, 160, 35, 45),
+    (160, 180, 45, 60),
+    (180, 200, 60, 80),
+    (200, 220, 80, 100),
+)
 _TRUFFLE_SIZES = ((20, 35, 5, 8), (35, 40, 8, 10), (40, 50, 10, 12), (50, 60, 12, 15), (60, 70, 15, 18))
 
 
@@ -491,8 +559,11 @@ def _show_alignment_menu(d: GameSession) -> None:
     d.send("@C             Alignment Menu@n\r\n")
     d.send("@D---------------------------------------@n\r\n")
     alignment = nn(d.character).alignment + _answers_alignment(d)  # the answers aren't applied yet
-    d.send("@cCurrent Alignment@D: {}{}@n\r\n", "@R" if alignment < -50 else ("@C" if alignment > 50 else "@G"),
-                                     align_name(alignment))  # fmt: skip
+    d.send(
+        "@cCurrent Alignment@D: {}{}@n\r\n",
+        "@R" if alignment < -50 else ("@C" if alignment > 50 else "@G"),
+        align_name(alignment),
+    )
     d.send("@YThis is the alignment your character has based on your choices.\r\n")
     d.send("Choose to keep this alignment with no penalty, or choose new\r\n")
     d.send("alignment and suffer a -5% PL and -1 stat (random) penalty.\r\n@n")
@@ -528,11 +599,13 @@ def _show_mutation_menu(d: GameSession, heading: str, rubbery_less: bool) -> Non
     d.send("@B 7@W) @CPoisonous           @c-Immune to poison, poison bite attack.@C@n\n")
     if rubbery_less:
         d.send(
-            "@B 8@W) @CRubbery Body        @c-10% less physical dmg to you is reduced and attacker takes that much loss in stamina.@C@n\n"
+            "@B 8@W) @CRubbery Body        @c-10% less physical dmg to you is reduced and attacker "
+            "takes that much loss in stamina.@C@n\n"
         )
     else:
         d.send(
-            "@B 8@W) @CRubbery Body        @c-10% of physical dmg to you is reduced and attacker takes that much loss in stamina.@C@n\n"
+            "@B 8@W) @CRubbery Body        @c-10% of physical dmg to you is reduced and attacker "
+            "takes that much loss in stamina.@C@n\n"
         )
     d.send("@B 9@w) @CInnate Telepathy    @c-Start with telepathy at SLVL 50@n\n")
     d.send("@B10@w) @CNatural Energy      @c-Get 5% of your ki damage refunded back into your current ki total.@n\n")
@@ -553,8 +626,7 @@ def _show_genome_menu(d: GameSession, heading: str) -> None:
 
 def _show_chosen_genomes(d: GameSession) -> None:
     names = [*(genome_name(race) for race in nn(d.character).genomes), "Unselected", "Unselected"]
-    d.send("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0],
-                                     names[1])  # fmt: skip
+    d.send("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0], names[1])
 
 
 def _ask_bonuses(d: GameSession, choose: str) -> None:
@@ -579,8 +651,18 @@ def _finish_bonuses(d: GameSession) -> None:
 
 def _show_rolled_stats(d: GameSession) -> None:
     ch = nn(d.character)
-    d.send("\r\n@rStr@w: [@m{:>2d}@w] @rDex@w: [@m{:>2d}@w]\r\n@rCon@w: [@m{:>2d}@w] @rInt@w: [@m{:>2d}@w]\r\n@rWis@w: [@m{:>2d}@w] @rCha@w: [@m{:>2d}@w]@n",
-        ch.aff_abils.str, ch.aff_abils.dex, ch.aff_abils.con, ch.aff_abils.intel, ch.aff_abils.wis, ch.aff_abils.cha)  # fmt: skip
+    d.send(
+        "\r\n"
+        "@rStr@w: [@m{:>2d}@w] @rDex@w: [@m{:>2d}@w]\r\n"
+        "@rCon@w: [@m{:>2d}@w] @rInt@w: [@m{:>2d}@w]\r\n"
+        "@rWis@w: [@m{:>2d}@w] @rCha@w: [@m{:>2d}@w]@n",
+        ch.aff_abils.str,
+        ch.aff_abils.dex,
+        ch.aff_abils.con,
+        ch.aff_abils.intel,
+        ch.aff_abils.wis,
+        ch.aff_abils.cha,
+    )
 
 
 def _finish_creation(d: GameSession) -> None:
@@ -595,27 +677,45 @@ def _finish_creation(d: GameSession) -> None:
     save_index(g)
     d.send("{}\r\n*** PRESS RETURN: ", g.motd)
     d.state = ConnectionState.READ_MOTD
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
-           ch.sensei_name())  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        AdminLevel.GOD,
+        True,
+        "New player: {} [{} {}]",
+        ch.display_name(),
+        ch.true_race_name(),
+        ch.sensei_name(),
+    )
 
 
 # ---- Race and sex -----------------------------------------------------
 
 
-def _state_qrace(d: GameSession, arg: str) -> None:
-    """CON_QRACE / CON_RACE_HELP"""
+@menu(ConnectionState.QRACE, prompt=_display_races)
+def _race(d: GameSession, arg: str) -> None:
+    _choose_race(d, arg, False)
+
+
+@menu(ConnectionState.RACE_HELP, prompt=_display_races_help)
+def _race_help(d: GameSession, arg: str) -> None:
+    _choose_race(d, arg, True)
+
+
+def _choose_race(d: GameSession, arg: str, help: bool) -> None:
+    """CON_QRACE, or CON_RACE_HELP's help on a race"""
     ch = nn(d.character)
     if not arg or (len(arg) == 1 and arg[0].upper() != "T"):
         d.send("\r\nThat's not a race.\r\nRace: ")
         return
     if len(arg) == 1:  # T: toggle between the selection and help menus
-        d.enter(ConnectionState.RACE_HELP if d.state == ConnectionState.QRACE else ConnectionState.QRACE)
+        d.enter(ConnectionState.QRACE if help else ConnectionState.RACE_HELP)
         return
     chosen_race = partial_match(arg, [r for r in Race.all() if r.playable and r.allows_sex(ch.sex)])
     if chosen_race is None:
         d.send("\r\nThat's not a race.\r\nRace: ")
         return
-    if d.state == ConnectionState.RACE_HELP:
+    if help:
         show_help(d, chosen_race.name)
         return
     if chosen_race.rpp_cost:
@@ -624,7 +724,8 @@ def _state_qrace(d: GameSession, arg: str) -> None:
     _next_step(d)
 
 
-def _state_racial(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.RACIAL, prompt=_show_racial_menu)
+def _racial(d: GameSession, arg: str) -> None:
     """CON_RACIAL"""
     ch = nn(d.character)
     choice = _menu_choice(arg, "12" if ch.race is Race.HALFBREED else "123")
@@ -638,7 +739,8 @@ def _state_racial(d: GameSession, arg: str) -> None:
 _SEXES = (Sex.MALE, Sex.FEMALE, Sex.NEUTRAL)
 
 
-def _state_qsex(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.QSEX, prompt=_show_sex_prompt)
+def _sex(d: GameSession, arg: str) -> None:
     """CON_QSEX: query sex of new user (Nameks aren't asked)"""
     choice = _menu_choice(arg, "mfn")
     if choice < 0:
@@ -662,7 +764,14 @@ _APPEARANCES: dict[ConnectionState, tuple[str, Sequence[GameEnum], str]] = {
 }
 
 
-def _state_appearance(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.HAIR_LENGTH, prompt=_show_length_menu)
+@menu(ConnectionState.HAIR_COLOR, prompt=_show_color_menu)
+@menu(ConnectionState.HAIR_STYLE, prompt=_show_hair_style_menu)
+@menu(ConnectionState.SKIN, prompt=_show_skin_menu)
+@menu(ConnectionState.EYE, prompt=_show_eye_menu)
+@menu(ConnectionState.DISTINGUISHING_FEATURE, prompt=_show_feature_menu)
+@menu(ConnectionState.AURA, prompt=_show_aura_menu)
+def _appearance(d: GameSession, arg: str) -> None:
     """CON_HAIRL, CON_HAIRC, CON_HAIRS, CON_SKIN, CON_EYE, CON_DISTFEA, CON_AURA"""
     keys, values, field_name = _APPEARANCES[d.state]
     choice = _menu_choice(arg, keys)
@@ -673,7 +782,8 @@ def _state_appearance(d: GameSession, arg: str) -> None:
     _next_step(d)
 
 
-def _state_hw(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.HEIGHT_WEIGHT, prompt=_show_size_menu)
+def _size(d: GameSession, arg: str) -> None:
     """CON_HW"""
     sizes = _size_ranges(nn(d.character))
     choice = _menu_choice(arg, "123456")
@@ -687,50 +797,73 @@ def _state_hw(d: GameSession, arg: str) -> None:
 # ---- Sensei -----------------------------------------------------------
 
 
-def _state_qclass(d: GameSession, arg: str) -> None:
-    """CON_QCLASS / CON_CLASS_HELP"""
+@menu(ConnectionState.QCLASS, prompt=_display_classes)
+def _sensei(d: GameSession, arg: str) -> None:
+    _choose_sensei(d, arg, False)
+
+
+@menu(ConnectionState.CLASS_HELP, prompt=_display_classes_help)
+def _sensei_help(d: GameSession, arg: str) -> None:
+    _choose_sensei(d, arg, True)
+
+
+def _choose_sensei(d: GameSession, arg: str, help: bool) -> None:
+    """CON_QCLASS, or CON_CLASS_HELP's help on a sensei"""
     ch = nn(d.character)
     if len(arg) == 1:
         if arg[0].upper() != "T":  # T: toggle between the selection and help menus
             d.send("\r\nThat's not a sensei.\r\nSensei: ")
         else:
-            d.enter(ConnectionState.QCLASS if d.state == ConnectionState.CLASS_HELP else ConnectionState.CLASS_HELP)
+            d.enter(ConnectionState.QCLASS if help else ConnectionState.CLASS_HELP)
         return
     chosen_sensei = partial_match(arg, [s for s in Sensei.all() if s.pc_ok and s.available_for(ch.race)])
     if chosen_sensei is None:
         d.send("\r\nThat's not a sensei.\r\nSensei: ")
         return
-    if d.state == ConnectionState.CLASS_HELP:
+    if help:
         show_help(d, chosen_sensei.name)
         return
     ch.sensei = chosen_sensei
     if ch.race is not Race.ANDROID:  # an android's model, asked next, says its own
         d.send(
-            "\r\n@RAnswer The following questions carefully, they construct your alignment\r\nand affect your stats.\r\n\r\n"
+            "\r\n"
+            "@RAnswer The following questions carefully, they construct your alignment\r\n"
+            "and affect your stats.\r\n"
+            "\r\n"
         )
         d.send("@WQuestion (@G1@W out of @g10@W)\r\n")
     _next_step(d)
 
 
-def _state_android(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.ANDROID, prompt=_show_model_menu)
+def _android_model(d: GameSession, arg: str) -> None:
     """CON_ANDROID"""
     ch = nn(d.character)
     c = _first_char(arg)
     if c == "1":
         set_flag(ch, PlayerFlag.ABSORB, True)
         d.send(
-            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your liking.\r\n\r\n"
+            "\r\n"
+            "@RAnswer The following questions carefully, they may construct your alignment in "
+            "conflict with your trainer, or your stats contrary to your liking.\r\n"
+            "\r\n"
         )
         d.send("\r\n@WQuestion (@G1@W out of @g10@W)")
     elif c == "2":
         set_flag(ch, PlayerFlag.REPAIR, True)
         d.send(
-            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your linking.\r\n\r\n"
+            "\r\n"
+            "@RAnswer The following questions carefully, they may construct your alignment in "
+            "conflict with your trainer, or your stats contrary to your linking.\r\n"
+            "\r\n"
         )
     elif c == "3":
         set_flag(ch, PlayerFlag.SENSEM, True)
         d.send(
-            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer or your stats contrary to your liking.\r\n\r\n"
+            "\r\n"
+            "@RAnswer The following questions carefully, they may construct your alignment in "
+            "conflict with your trainer or your stats contrary to your liking.\r\n"
+            "\r\n"
         )
     else:
         d.send("@wThat is not a correct selection, try again.@n\r\n")
@@ -796,79 +929,84 @@ def _roll_starting_stats(ch: Character) -> None:
     _roll_starting_abilities(ch)
 
 
-# In the order of the ability penalty's roll: none, str, con, wis, intel, cha, dex
-_ABILITIES = ("", "str", "con", "wis", "intel", "cha", "dex")
+# In the order of the ability penalty's roll
+_ABILITIES = ("str", "con", "wis", "intel", "cha", "dex")
 
 
-def _add_ability(ch: Character, which: int, n: int) -> None:
-    if which:
-        name = _ABILITIES[which]
+def _add_ability(ch: Character, name: str, n: int) -> None:
+    if name:
         setattr(ch.real_abils, name, getattr(ch.real_abils, name) + n)
 
 
-# What an answer does to a base stat (PL, ST or KI): a fixed amount, a rand_number range added or taken away, or
-# roll_stats' roll
-_NONE, _FIXED, _ADD, _TAKE, _DICE = range(5)
+class _How(Enum):
+    """What an answer does to a base stat (PL, ST or KI): nothing, a fixed amount, a rand_number range added or taken
+    away, or roll_stats' roll."""
+
+    NONE = auto()
+    FIXED = auto()
+    ADD = auto()
+    TAKE = auto()
+    DICE = auto()
 
 
 @dataclass(frozen=True, slots=True)
-class _gain:
-    how: int = _NONE
+class _Gain:
+    how: _How = _How.NONE
     lo: int = 0
     hi: int = 0  # for dice, roll_stats' type and bonus
 
 
-def _plus(n: int) -> _gain:
-    return _gain(_FIXED, n, 0)
+def _plus(n: int) -> _Gain:
+    return _Gain(_How.FIXED, n, 0)
 
 
-def _add(lo: int, hi: int) -> _gain:
-    return _gain(_ADD, lo, hi)
+def _add(lo: int, hi: int) -> _Gain:
+    return _Gain(_How.ADD, lo, hi)
 
 
-def _take(lo: int, hi: int) -> _gain:
-    return _gain(_TAKE, lo, hi)
+def _take(lo: int, hi: int) -> _Gain:
+    return _Gain(_How.TAKE, lo, hi)
 
 
-def _dice(type_: int, bonus: int) -> _gain:
-    return _gain(_DICE, type_, bonus)
+def _dice(type_: int, bonus: int) -> _Gain:
+    return _Gain(_How.DICE, type_, bonus)
 
 
-def _gained(ch: Character, how: _gain) -> int:
+def _gained(ch: Character, how: _Gain) -> int:
     g = ch.world
-    if how.how == _FIXED:
+    if how.how is _How.FIXED:
         return how.lo
-    if how.how == _ADD:
+    if how.how is _How.ADD:
         return rand_number(g, how.lo, how.hi)
-    if how.how == _TAKE:
+    if how.how is _How.TAKE:
         return -rand_number(g, how.lo, how.hi)
-    if how.how == _DICE:
+    if how.how is _How.DICE:
         return ch.roll_stats(how.lo, how.hi)
     return 0
 
 
 @dataclass(frozen=True, slots=True)
-class _answer:
+class _Answer:
     """An answer, and what it does, in this order."""
 
     text: str = ""  # empty past the last
     alignment: int = 0  # added
     gold_add: int = 0
     gold_set: int = -1  # or left alone
-    pl: _gain = _gain()
-    st: _gain = _gain()
-    ki: _gain = _gain()
-    raise_: int = 0  # an ability raised by one
+    pl: _Gain = _Gain()
+    st: _Gain = _Gain()
+    ki: _Gain = _Gain()
+    raise_: str = ""  # an ability raised by one
     choice: int = 0  # or left alone
     flag: PlayerFlag | None = None  # a PLR_* set, or none
 
 
 @dataclass(frozen=True, slots=True)
-class _question:
+class _Question:
     state: ConnectionState
     gap: bool  # a blank line before "Answer the following question"
     ask: str
-    answers: tuple[_answer, ...] = ()  # or none, and choices shows them
+    answers: tuple[_Answer, ...] = ()  # or none, and choices shows them
     choices: Callable[[GameSession], None] | None = None
 
 
@@ -895,59 +1033,103 @@ def _show_ages(d: GameSession) -> None:
         d.send("@BH@W)@C 70@n    @BI@W)@C 75@n\r\n")
 
 
-_STR, _CON, _WIS, _INTEL, _CHA, _DEX = 1, 2, 3, 4, 5, 6
-
 # The ten questions, in order; question 10 (the age) has its own handler.
 _QUESTIONS = (
-    _question(ConnectionState.Q1, False, "@wYou go to train one day, but do not know the best\r\nway to approach it, What do you do?\r\n", (
-        _answer("Ask someone with more experience what to do.", pl=_dice(5, 25), st=_dice(8, 50), ki=_dice(6, 50)),
-        _answer("Jump in with some nice classic pushups!", pl=_dice(5, 55), st=_dice(8, 40), ki=_dice(6, 40)),
-        _answer("Search for something magical to increase my strength.", pl=_dice(5, 125), st=_dice(8, 50), ki=_dice(6, 40)),
-        _answer("Practice my favorite skills instead of working just on my body.", pl=_dice(5, 65), st=_dice(8, 65), ki=_dice(6, 65), flag=PlayerFlag.SKILLP),
-        _answer("Spar with a friend so we can both improve our abilities.", pl=_dice(5, 75), st=_dice(8, 100), ki=_dice(6, 75)))),
-    _question(ConnectionState.Q2, False, "@wYou are faced with the strongest opponent you have ever\r\nfaced in your life. You both have beat each other to the\r\nlimits of both your strengths. A situation has presented \r\nan opportunity to win the fight, what do you do?\r\n", (
-        _answer("Kill my opponent in a very brutal fashion!", alignment=-200),
-        _answer("Disable my opponent, but spare their life.", alignment=100),
-        _answer("Kill my opponent, I have no other choice.", alignment=10),
-        _answer("Try to evade my opponent till I can get away.", alignment=0),
-        _answer("Take their head clean off and bathe in their blood!", alignment=-400))),
-    _question(ConnectionState.Q3, False, "@wYou are one day offered a means to gain incredible strength\r\nby some extraordinary means. The only problem is it requires\r\nthe lives of innocents to obtain. What do you do?\r\n", (
-        _answer("Hell yeah I take the opportunity to get stronger!", alignment=-100, pl=_plus(100), st=_plus(80), ki=_plus(10)),
-        _answer("I refuse to gain unnatural strength.", alignment=10, pl=_plus(25), st=_plus(25), ki=_plus(25)),
-        _answer("I refuse to gain strength at the cost of the innocent.", alignment=50, pl=_plus(20), st=_plus(20), ki=_plus(20)),
-        _answer("I kill that many innocents before breakfast anyway...", alignment=-200, pl=_plus(100), st=_plus(100), ki=_plus(100)))),
-    _question(ConnectionState.Q4, False, "@wOne day you are offered a way to make a lot of money, but in order\r\nto do so you will need to stop training for a whole month to\r\nhandle business. What do you do?\r\n", (
-        _answer("I take the opportunity, with more money I can train better later.", gold_add=1000, pl=_take(10, 30), st=_take(10, 30), ki=_take(10, 30)),
-        _answer("I refuse to waste my time. What I need is some nice hard training.", gold_set=0, pl=_add(50, 165), st=_add(50, 165), ki=_add(50, 165)),
-        _answer("Hmm. With more money I can live better, certainly that is worth the time.", gold_set=2500, pl=_take(15, 25), st=_take(15, 25), ki=_take(15, 25)),
-        _answer("I choose to earn a little money while still training instead.", gold_set=150, pl=_add(25, 80), st=_add(25, 80), ki=_add(25, 80)))),
-    _question(ConnectionState.Q5, False, "@wYou are introduced to a new way of training one day, what do you do?\r\n", (
-        _answer("I prefer my way, it has worked so far.", pl=_add(0, 40)),
-        _answer("I am open to new possibilites, sure.", pl=_add(-30, 80)),
-        _answer("I will at least try it, for a little while.", pl=_add(-25, 60)),
-        _answer("No way is superior to eating spinach everyday...", pl=_add(0, 50)))),
-    _question(ConnectionState.Q6, True, "@wYou have an enemy before you, what is your prefered method to attack him?@n\r\n", (
-        _answer("I prefer to defend rather than attack.", pl=_add(0, 15), st=_add(0, 15), choice=1),
-        _answer("I prefer to throw a strong punch at the enemy's throat.", pl=_add(0, 30), choice=2),
-        _answer("I prefer to send a devestating kick at the enemy's neck.", pl=_add(0, 30), choice=3),
-        _answer("I prefer to smash them with a two-handed slam!", pl=_add(0, 30), choice=4),
-        _answer("I prefer to throw one of my many energy attacks!", ki=_add(0, 50), choice=5))),
-    _question(ConnectionState.Q7, True, "@wYou are camped out one night in a field, the sky is clear and the\r\nstars visible. Looking at them, what thought crosses your mind?@n\r\n", (
-        _answer("One day, I am going to conquer every one of those.", alignment=-10, raise_=_STR),
-        _answer("I really wish I had brought that special someone along as this is a great night for romance", alignment=10, raise_=_CHA),
-        _answer("Those stars hold greater meaning to you than just planets, they dictate\r\nyour life or guide you and those arround you in one form or another.", raise_=_WIS),
-        _answer("You'd very much like to travel into space to get to one of these stars to study all that it holds.", raise_=_INTEL))),
-    _question(ConnectionState.Q8, True, "@wOne day, you are on the way home. You happen to walk past two\r\nof your best friends about to lock horns. Do you@n\r\n", (
-        _answer("You try to talk them out of it. With a silver tongue, you can stop the fight before it has began.", alignment=10, raise_=_CHA),
-        _answer("It's clear that they are quite chuffed about something, you could stop the fight now but they may just try again later. It's best to investigate and find out the source of the problem.", alignment=20, raise_=_WIS),
-        _answer("Pick the one you like the most and help them to win.", alignment=-10, raise_=_STR),
-        _answer("You try to sneak past them, reckoning no matter what you do there its a no win situation, so long as they don't see you.", alignment=-20, raise_=_DEX))),
-    _question(ConnectionState.Q9, True, "@wAs a kid you were confronted with this. On the way from the bakery,\r\na group of kids corner you in an alley and the leader demands that\r\nyou surrender your jam donut to him. Do you...@n\r\n", (
-        _answer("Throw the donut up in the air, hoping that the leader will pay enough attention to it so that you can get at least one good shot in.", raise_=_STR),
-        _answer("Surrender the donut for now but come back later with your friends and gain your revenge.", alignment=-30, raise_=_WIS),
-        _answer("Give him the donut, then return to the baker. You tell him a sob story and convince him to give you a replacement donut.", alignment=-10, raise_=_CHA),
-        _answer("It's better just to do as he says and leave it to that. After all its only a donut.", alignment=-5, raise_=_INTEL))),
-    _question(ConnectionState.Q10, True, "@wWhat do you wish your starting age to be?@n\r\n", (), _show_ages),
+    _Question(ConnectionState.Q1, False,
+              "@wYou go to train one day, but do not know the best\r\n"
+              "way to approach it, What do you do?\r\n", (
+        _Answer("Ask someone with more experience what to do.", pl=_dice(5, 25), st=_dice(8, 50), ki=_dice(6, 50)),
+        _Answer("Jump in with some nice classic pushups!", pl=_dice(5, 55), st=_dice(8, 40), ki=_dice(6, 40)),
+        _Answer("Search for something magical to increase my strength.",
+                pl=_dice(5, 125), st=_dice(8, 50), ki=_dice(6, 40)),
+        _Answer("Practice my favorite skills instead of working just on my body.",
+                pl=_dice(5, 65), st=_dice(8, 65), ki=_dice(6, 65), flag=PlayerFlag.SKILLP),
+        _Answer("Spar with a friend so we can both improve our abilities.",
+                pl=_dice(5, 75), st=_dice(8, 100), ki=_dice(6, 75)))),
+    _Question(ConnectionState.Q2, False,
+              "@wYou are faced with the strongest opponent you have ever\r\n"
+              "faced in your life. You both have beat each other to the\r\n"
+              "limits of both your strengths. A situation has presented \r\n"
+              "an opportunity to win the fight, what do you do?\r\n", (
+        _Answer("Kill my opponent in a very brutal fashion!", alignment=-200),
+        _Answer("Disable my opponent, but spare their life.", alignment=100),
+        _Answer("Kill my opponent, I have no other choice.", alignment=10),
+        _Answer("Try to evade my opponent till I can get away.", alignment=0),
+        _Answer("Take their head clean off and bathe in their blood!", alignment=-400))),
+    _Question(ConnectionState.Q3, False,
+              "@wYou are one day offered a means to gain incredible strength\r\n"
+              "by some extraordinary means. The only problem is it requires\r\n"
+              "the lives of innocents to obtain. What do you do?\r\n", (
+        _Answer("Hell yeah I take the opportunity to get stronger!",
+                alignment=-100, pl=_plus(100), st=_plus(80), ki=_plus(10)),
+        _Answer("I refuse to gain unnatural strength.", alignment=10, pl=_plus(25), st=_plus(25), ki=_plus(25)),
+        _Answer("I refuse to gain strength at the cost of the innocent.",
+                alignment=50, pl=_plus(20), st=_plus(20), ki=_plus(20)),
+        _Answer("I kill that many innocents before breakfast anyway...",
+                alignment=-200, pl=_plus(100), st=_plus(100), ki=_plus(100)))),
+    _Question(ConnectionState.Q4, False,
+              "@wOne day you are offered a way to make a lot of money, but in order\r\n"
+              "to do so you will need to stop training for a whole month to\r\n"
+              "handle business. What do you do?\r\n", (
+        _Answer("I take the opportunity, with more money I can train better later.",
+                gold_add=1000, pl=_take(10, 30), st=_take(10, 30), ki=_take(10, 30)),
+        _Answer("I refuse to waste my time. What I need is some nice hard training.",
+                gold_set=0, pl=_add(50, 165), st=_add(50, 165), ki=_add(50, 165)),
+        _Answer("Hmm. With more money I can live better, certainly that is worth the time.",
+                gold_set=2500, pl=_take(15, 25), st=_take(15, 25), ki=_take(15, 25)),
+        _Answer("I choose to earn a little money while still training instead.",
+                gold_set=150, pl=_add(25, 80), st=_add(25, 80), ki=_add(25, 80)))),
+    _Question(ConnectionState.Q5, False,
+              "@wYou are introduced to a new way of training one day, what do you do?\r\n", (
+        _Answer("I prefer my way, it has worked so far.", pl=_add(0, 40)),
+        _Answer("I am open to new possibilites, sure.", pl=_add(-30, 80)),
+        _Answer("I will at least try it, for a little while.", pl=_add(-25, 60)),
+        _Answer("No way is superior to eating spinach everyday...", pl=_add(0, 50)))),
+    _Question(ConnectionState.Q6, True,
+              "@wYou have an enemy before you, what is your prefered method to attack him?@n\r\n", (
+        _Answer("I prefer to defend rather than attack.", pl=_add(0, 15), st=_add(0, 15), choice=1),
+        _Answer("I prefer to throw a strong punch at the enemy's throat.", pl=_add(0, 30), choice=2),
+        _Answer("I prefer to send a devestating kick at the enemy's neck.", pl=_add(0, 30), choice=3),
+        _Answer("I prefer to smash them with a two-handed slam!", pl=_add(0, 30), choice=4),
+        _Answer("I prefer to throw one of my many energy attacks!", ki=_add(0, 50), choice=5))),
+    _Question(ConnectionState.Q7, True,
+              "@wYou are camped out one night in a field, the sky is clear and the\r\n"
+              "stars visible. Looking at them, what thought crosses your mind?@n\r\n", (
+        _Answer("One day, I am going to conquer every one of those.", alignment=-10, raise_="str"),
+        _Answer("I really wish I had brought that special someone along as this is a great night for romance",
+                alignment=10, raise_="cha"),
+        _Answer("Those stars hold greater meaning to you than just planets, they dictate\r\n"
+                "your life or guide you and those arround you in one form or another.",
+                raise_="wis"),
+        _Answer("You'd very much like to travel into space to get to one of these stars to study all that it holds.",
+                raise_="intel"))),
+    _Question(ConnectionState.Q8, True,
+              "@wOne day, you are on the way home. You happen to walk past two\r\n"
+              "of your best friends about to lock horns. Do you@n\r\n", (
+        _Answer("You try to talk them out of it. With a silver tongue, you can stop the fight before it has began.",
+                alignment=10, raise_="cha"),
+        _Answer("It's clear that they are quite chuffed about something, you could stop the fight now but they may "
+                "just try again later. It's best to investigate and find out the source of the problem.",
+                alignment=20, raise_="wis"),
+        _Answer("Pick the one you like the most and help them to win.", alignment=-10, raise_="str"),
+        _Answer("You try to sneak past them, reckoning no matter what you do there its a no win situation, so long "
+                "as they don't see you.",
+                alignment=-20, raise_="dex"))),
+    _Question(ConnectionState.Q9, True,
+              "@wAs a kid you were confronted with this. On the way from the bakery,\r\n"
+              "a group of kids corner you in an alley and the leader demands that\r\n"
+              "you surrender your jam donut to him. Do you...@n\r\n", (
+        _Answer("Throw the donut up in the air, hoping that the leader will pay enough attention to it so that you "
+                "can get at least one good shot in.",
+                raise_="str"),
+        _Answer("Surrender the donut for now but come back later with your friends and gain your revenge.",
+                alignment=-30, raise_="wis"),
+        _Answer("Give him the donut, then return to the baker. You tell him a sob story and convince him to give you "
+                "a replacement donut.",
+                alignment=-10, raise_="cha"),
+        _Answer("It's better just to do as he says and leave it to that. After all its only a donut.",
+                alignment=-5, raise_="intel"))),
+    _Question(ConnectionState.Q10, True, "@wWhat do you wish your starting age to be?@n\r\n", (), _show_ages),
 )  # fmt: skip
 
 
@@ -973,18 +1155,18 @@ def _ask_question(d: GameSession) -> None:
     d.send("@w\r\nMake a selection:@n\r\n")
 
 
-def _apply_answer(ch: Character, a: _answer) -> None:
+def _apply_answer(ch: Character, a: _Answer) -> None:
     if a.alignment:
         ch.alignment = ch.alignment + a.alignment
     if a.gold_add:
         ch.gold = ch.gold + a.gold_add
     if a.gold_set >= 0:
         ch.gold = a.gold_set
-    if a.pl.how != _NONE:
+    if a.pl.how is not _How.NONE:
         ch.basepl = ch.basepl + _gained(ch, a.pl)
-    if a.st.how != _NONE:
+    if a.st.how is not _How.NONE:
         ch.basest = ch.basest + _gained(ch, a.st)
-    if a.ki.how != _NONE:
+    if a.ki.how is not _How.NONE:
         ch.baseki = ch.baseki + _gained(ch, a.ki)
     _add_ability(ch, a.raise_, 1)
     if a.choice:
@@ -998,7 +1180,8 @@ def _answers_alignment(d: GameSession) -> int:
     return sum(_QUESTIONS[i].answers[a].alignment for i, a in enumerate(d.chargen.answers))
 
 
-def _state_question(d: GameSession, arg: str) -> None:
+@menu(*(q.state for q in _QUESTIONS[:-1]), prompt=_ask_question)
+def _answer_question(d: GameSession, arg: str) -> None:
     """CON_Q1 to CON_Q9"""
     n = _question_number(d.state)
     c = _first_char(arg)
@@ -1020,7 +1203,8 @@ def _age_chosen(ch: Character, choice: int) -> int:
     return _OLD_AGES[0 if _long_lived(ch) else 1 if ch.race is Race.NAMEK else 2][choice - 16]
 
 
-def _state_qx(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.Q10, prompt=_ask_question)
+def _age(d: GameSession, arg: str) -> None:
     """CON_QX: starting age"""
     choice = _menu_choice(arg, "123456789abcdefghi")
     if choice < 0:
@@ -1034,7 +1218,8 @@ def _state_qx(d: GameSession, arg: str) -> None:
 _ALIGNMENTS = (1000, 799, 599, 299, 0, -299, -599, -799, -1000)  # CON_ALIGN's, from 1
 
 
-def _state_align(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.ALIGN, prompt=_show_alignment_menu)
+def _alignment(d: GameSession, arg: str) -> None:
     """CON_ALIGN: keep the questionnaire's alignment, or pick one at a cost"""
     choice = _menu_choice(arg, "k123456789")
     if choice < 0:
@@ -1043,16 +1228,23 @@ def _state_align(d: GameSession, arg: str) -> None:
     d.chargen.alignment = choice
     if choice == 0:
         d.send(
-            "@CWould you like to keep skills gained from your sensei/race combo (skills, not abilities)\r\nor would you prefer to keep those skill slots empty? If you choose\r\nto forget then you will receive 200 PS in exchange.@n\r\n"
+            "@CWould you like to keep skills gained from your sensei/race combo (skills, not "
+            "abilities)\r\n"
+            "or would you prefer to keep those skill slots empty? If you choose\r\n"
+            "to forget then you will receive 200 PS in exchange.@n\r\n"
         )
     else:
         d.send(
-            "@CWould you like to keep skills gained from your sensei/race combo (skills, not abilities)\r\nor would you prefer to keep those skill slots empty? If you choose\r\nto forget then you get 200 PS in exchange.@n\r\n"
+            "@CWould you like to keep skills gained from your sensei/race combo (skills, not "
+            "abilities)\r\n"
+            "or would you prefer to keep those skill slots empty? If you choose\r\n"
+            "to forget then you get 200 PS in exchange.@n\r\n"
         )
     _next_step(d)
 
 
-def _state_skills(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.SKILLS, prompt=_show_skills_prompt)
+def _skills(d: GameSession, arg: str) -> None:
     """CON_SKILLS: keep the sensei/race skills, or forget them for 200 practice sessions"""
     forget = str_eq_nocase(arg, "forget")
     if not forget and not str_eq_nocase(arg, "keep"):
@@ -1127,7 +1319,8 @@ def _bio_genome(d: GameSession, arg: str) -> None:
     _show_chosen_genomes(d)
 
 
-def _state_genome(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.GENOME)
+def _genome(d: GameSession, arg: str) -> None:
     """CON_GENOME"""
     if nn(d.character).race is Race.MUTANT:
         _mutant_genome(d, arg)
@@ -1179,7 +1372,7 @@ def _enter_bonuses(d: GameSession) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _step:
+class _Step:
     """A step of creation: who is asked it (everyone, without), what not being asked sets, and what entering it shows,
     where that isn't its state's prompt."""
 
@@ -1190,26 +1383,25 @@ class _step:
 
 
 _STEPS = (
-    _step(ConnectionState.QRACE),
-    _step(ConnectionState.RACIAL, _asked_racial),
-    _step(ConnectionState.QSEX, _asked_sex, _skip_sex),
-    _step(ConnectionState.HAIR_LENGTH, _has_length),
-    _step(ConnectionState.HAIR_COLOR, _asked_hair_color, _skip_hair_color),
-    _step(ConnectionState.HAIR_STYLE, _asked_hair_style, _skip_hair_style),
-    _step(ConnectionState.SKIN),
-    _step(ConnectionState.EYE),
-    _step(ConnectionState.DISTINGUISHING_FEATURE),
-    _step(ConnectionState.HEIGHT_WEIGHT),
-    _step(ConnectionState.AURA),
-    _step(ConnectionState.QCLASS),
-    _step(ConnectionState.ANDROID, Race.ANDROID.matches),
-    _step(ConnectionState.Q1), _step(ConnectionState.Q2), _step(ConnectionState.Q3), _step(ConnectionState.Q4), _step(ConnectionState.Q5), _step(ConnectionState.Q6), _step(ConnectionState.Q7),
-    _step(ConnectionState.Q8), _step(ConnectionState.Q9), _step(ConnectionState.Q10),
-    _step(ConnectionState.ALIGN),
-    _step(ConnectionState.SKILLS),
-    _step(ConnectionState.GENOME, _asked_genomes, None, _ask_genomes),
-    _step(ConnectionState.BONUS, None, None, _enter_bonuses),
-)  # fmt: skip
+    _Step(ConnectionState.QRACE),
+    _Step(ConnectionState.RACIAL, _asked_racial),
+    _Step(ConnectionState.QSEX, _asked_sex, _skip_sex),
+    _Step(ConnectionState.HAIR_LENGTH, _has_length),
+    _Step(ConnectionState.HAIR_COLOR, _asked_hair_color, _skip_hair_color),
+    _Step(ConnectionState.HAIR_STYLE, _asked_hair_style, _skip_hair_style),
+    _Step(ConnectionState.SKIN),
+    _Step(ConnectionState.EYE),
+    _Step(ConnectionState.DISTINGUISHING_FEATURE),
+    _Step(ConnectionState.HEIGHT_WEIGHT),
+    _Step(ConnectionState.AURA),
+    _Step(ConnectionState.QCLASS),
+    _Step(ConnectionState.ANDROID, Race.ANDROID.matches),
+    *(_Step(q.state) for q in _QUESTIONS),
+    _Step(ConnectionState.ALIGN),
+    _Step(ConnectionState.SKILLS),
+    _Step(ConnectionState.GENOME, _asked_genomes, None, _ask_genomes),
+    _Step(ConnectionState.BONUS, None, None, _enter_bonuses),
+)
 
 
 def _next_step(d: GameSession) -> None:
@@ -1250,7 +1442,7 @@ def _apply_draft(d: GameSession) -> None:
     if dr.alignment > 0:  # at a cost
         ch.alignment = _ALIGNMENTS[dr.alignment - 1]
         ch.lose_base_power_level_percent(0.2, False)
-        _add_ability(ch, rand_number(g, 1, 6), -1)  # and lose a random point of one ability
+        _add_ability(ch, _ABILITIES[rand_number(g, 1, 6) - 1], -1)  # and lose a random point of one ability
     if dr.forget:
         ch.practice_points = ch.practice_points + 200
         set_flag(ch, PlayerFlag.FORGET, True)
@@ -1264,9 +1456,18 @@ def _apply_draft(d: GameSession) -> None:
         ch.set_skill_base(Skill.FOCUS, 30)
 
 
-def _state_traits(d: GameSession, arg: str) -> None:
-    """CON_BONUS / CON_NEGATIVE: buy bonus traits, or take negative ones for points"""
-    negatives = d.state == ConnectionState.NEGATIVE
+@menu(ConnectionState.BONUS)
+def _bonuses(d: GameSession, arg: str) -> None:
+    _traits(d, arg, False)
+
+
+@menu(ConnectionState.NEGATIVE)
+def _negatives(d: GameSession, arg: str) -> None:
+    _traits(d, arg, True)
+
+
+def _traits(d: GameSession, arg: str, negatives: bool) -> None:
+    """CON_BONUS (buy bonus traits) or CON_NEGATIVE (take negative ones for points)"""
     ch = nn(d.character)
     if not arg:
         _display_bonus_menu(ch, negatives)
@@ -1294,11 +1495,12 @@ def _state_traits(d: GameSession, arg: str) -> None:
         ch.send("@RThat is not an option.\r\n")
         ch.send("@wChoose: ")
     else:
-        _exchange_ccpoints(ch, value)
+        _exchange_ccpoints(ch, value, negatives)
         ch.send("@wChoose: ")
 
 
-def _state_qrollstats(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.QROLLSTATS)
+def _roll_stats(d: GameSession, arg: str) -> None:
     """CON_QROLLSTATS: the configured way of setting base stats, then the end of creation"""
     g = d.world
     ch = nn(d.character)
@@ -1306,31 +1508,34 @@ def _state_qrollstats(d: GameSession, arg: str) -> None:
     method = g.config_info.creation.method
     if reroll and method == CreationMethod.METHOD_1:
         if _first_char(arg).upper() != "Y":
-            cedit_creation(ch)
+            _creation_stats(ch)
             _show_rolled_stats(d)
             d.send("\r\n\r\nKeep these stats? (y/N)")
             return
     elif method in (CreationMethod.METHOD_2, CreationMethod.METHOD_3):
         if reroll and method == CreationMethod.METHOD_2:
             if _first_char(arg).upper() != "Y":
-                cedit_creation(ch)
+                _creation_stats(ch)
                 _show_rolled_stats(d)
                 d.send("Initial statistics, you may reassign individual numbers\r\n")
                 d.send("between statistics after choosing yes.\r\n")
                 d.send("\r\n\r\nKeep these stats? (y/N)")
                 return
         else:
-            cedit_creation(ch)
-        start_stat_points(d, g.config_info.play.initial_points if method == CreationMethod.METHOD_3 else 0)
+            _creation_stats(ch)
+        if not isinstance(d.olc, StatPoints):
+            d.olc = StatPoints(d, lambda: _stats_assigned(d))
+        d.olc.points = g.config_info.play.initial_points if method == CreationMethod.METHOD_3 else 0
         d.state = ConnectionState.QSTATS
-        stats_disp_menu(d)
+        d.olc.menu()
         return
     else:
-        cedit_creation(ch)
+        _creation_stats(ch)
     _finish_creation(d)
 
 
-def _state_qstats(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.QSTATS)
+def _stat_points(d: GameSession, arg: str) -> None:
     """CON_QSTATS: assigning points to stats (creation methods 2 and 3), until the pool's "q" (_stats_assigned)"""
     assert isinstance(d.olc, StatPoints)
     d.olc.parse(arg)
@@ -1345,48 +1550,20 @@ def _stats_assigned(d: GameSession) -> None:
     a = ch.aff_abils
     total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
-    mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True,
-           "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
-           a.str, a.dex, a.con, a.intel, a.wis, a.cha, total)  # fmt: skip
-
-
-# Character creation's menus (N6 makes them decorated handlers)
-_MENUS = (
-    (ConnectionState.QRACE, _state_qrace, _display_races),
-    (ConnectionState.RACE_HELP, _state_qrace, _display_races_help),
-    (ConnectionState.RACIAL, _state_racial, _show_racial_menu),
-    (ConnectionState.QSEX, _state_qsex, _show_sex_prompt),
-    (ConnectionState.HAIR_LENGTH, _state_appearance, _show_length_menu),
-    (ConnectionState.HAIR_COLOR, _state_appearance, _show_color_menu),
-    (ConnectionState.HAIR_STYLE, _state_appearance, _show_hair_style_menu),
-    (ConnectionState.SKIN, _state_appearance, _show_skin_menu),
-    (ConnectionState.EYE, _state_appearance, _show_eye_menu),
-    (ConnectionState.DISTINGUISHING_FEATURE, _state_appearance, _show_feature_menu),
-    (ConnectionState.HEIGHT_WEIGHT, _state_hw, _show_size_menu),
-    (ConnectionState.AURA, _state_appearance, _show_aura_menu),
-    (ConnectionState.QCLASS, _state_qclass, _display_classes),
-    (ConnectionState.CLASS_HELP, _state_qclass, _display_classes_help),
-    (ConnectionState.ANDROID, _state_android, _show_model_menu),
-    (ConnectionState.Q1, _state_question, _ask_question),
-    (ConnectionState.Q2, _state_question, _ask_question),
-    (ConnectionState.Q3, _state_question, _ask_question),
-    (ConnectionState.Q4, _state_question, _ask_question),
-    (ConnectionState.Q5, _state_question, _ask_question),
-    (ConnectionState.Q6, _state_question, _ask_question),
-    (ConnectionState.Q7, _state_question, _ask_question),
-    (ConnectionState.Q8, _state_question, _ask_question),
-    (ConnectionState.Q9, _state_question, _ask_question),
-    (ConnectionState.Q10, _state_qx, _ask_question),
-    (ConnectionState.ALIGN, _state_align, _show_alignment_menu),
-    (ConnectionState.SKILLS, _state_skills, _show_skills_prompt),
-    (ConnectionState.GENOME, _state_genome, None),
-    (ConnectionState.BONUS, _state_traits, None),
-    (ConnectionState.NEGATIVE, _state_traits, None),
-    (ConnectionState.QROLLSTATS, _state_qrollstats, None),
-    (ConnectionState.QSTATS, _state_qstats, None),
-)
-for _state, _parse, _prompt in _MENUS:
-    register_menu(_state, _parse, _prompt)
+    mudlog(
+        g,
+        LogLevel.COMPLETE,
+        AdminLevel.GOD,
+        True,
+        "Str: {:>2d} Dex: {:>2d} Con: {:>2d} Int: {:>2d} Wis:  {:>2d} Cha: {:>2d} mod total: {:>2d}",
+        a.str,
+        a.dex,
+        a.con,
+        a.intel,
+        a.wis,
+        a.cha,
+        total,
+    )
 
 
 # ---- Statedit: character creation's stat points (olc/statedit.cpp) --------------------------------------------------
@@ -1406,8 +1583,16 @@ class StatPoints(Editor):
     def log_leave(self) -> None:
         """only on a disconnection: creation ends the points itself"""
         ch = self.ch
-        mudlog(self.world, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} stops editing zone {:d} allowed zone {:d}",
-               ch.display_name(), raw_or_none(None), raw_or_none(ch.olc_zone))  # fmt: skip
+        mudlog(
+            self.world,
+            LogLevel.BRIEF,
+            AdminLevel.IMMORTAL,
+            True,
+            "OLC: {} stops editing zone {:d} allowed zone {:d}",
+            ch.display_name(),
+            raw_or_none(None),
+            raw_or_none(ch.olc_zone),
+        )
 
     def menu(self) -> None:
         ch = self.ch
@@ -1425,8 +1610,14 @@ class StatPoints(Editor):
             " <| @BC@W) @rCharisma     : @m{:>3d}@W     |>\r\n"
             " <| @BQ@W) @CQuit@W                   |>\r\n"
             "-<[@y===========================@W]>-@n\r\n\r\n",
-            self.points, r.str, r.dex, r.con, r.intel, r.wis, r.cha,
-        )  # fmt: skip
+            self.points,
+            r.str,
+            r.dex,
+            r.con,
+            r.intel,
+            r.wis,
+            r.cha,
+        )
         ch.send("Enter Letter to Change: ")
         self.ask(self.choose)
 
@@ -1467,18 +1658,7 @@ class StatPoints(Editor):
         return value
 
 
-def start_stat_points(d: GameSession, points: int) -> None:
-    if not isinstance(d.olc, StatPoints):
-        d.olc = StatPoints(d, lambda: _stats_assigned(d))
-    d.olc.points = points
-
-
-def stats_disp_menu(d: GameSession) -> None:
-    assert isinstance(d.olc, StatPoints)
-    d.olc.menu()
-
-
-def cedit_creation(ch: Character) -> None:
+def _creation_stats(ch: Character) -> None:
     """(class.cpp) The configured creation method's stats; every method is the same now."""
     racial_body_parts(ch)
     ch.reset_affected_abilities()
