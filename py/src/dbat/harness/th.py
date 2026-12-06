@@ -29,7 +29,7 @@ from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
 from dbat.net.connection import add_descriptor
 from dbat.net.game_loop import game_process_commands
-from dbat.net.nanny import enter_player_game
+from dbat.net.login import enter_player_game
 from dbat.net.transport import NO_TRANSPORT
 from dbat.races import Race
 from dbat.senseis import Sensei

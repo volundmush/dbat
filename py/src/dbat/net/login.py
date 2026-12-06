@@ -1,9 +1,10 @@
-"""Logging in and entering the game, as libs/dbat/src/net/nanny.cpp: the account and character menus a connection goes
-through before it plays, and entering the game. (Character creation's states are chargen's.)"""
-
-# ruff: noqa: E501 - made from the C++ one for one
+"""Logging in and entering the game, as libs/dbat/src/net/nanny.cpp: the account and character menus a session goes
+through before it plays (each registered as its state's menu, net/menus.py), and entering the game. (Character
+creation's menus are chargen's.)"""
 
 from __future__ import annotations
+
+from enum import Enum, auto
 
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
@@ -34,7 +35,7 @@ from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
-from dbat.net.accounts import empty_account_slots_named, save_account, userCreate, userDelete, userLoad, userRead
+from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act, act_target
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
@@ -55,7 +56,7 @@ from dbat.storage.players import (
     sensed,
 )
 from dbat.storage.rent import delete_backup, delete_rent_file, load_rent
-from dbat.structs import ChargenDraft, GameWorld, con_state, player_special_data
+from dbat.structs import ChargenDraft, GameWorld, player_special_data
 from dbat.systems.bans import Valid_Name, isbanned
 from dbat.systems.boards import board_login_notices
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
@@ -74,13 +75,12 @@ from dbat.util.stringutils import CAP, add_commas, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.dg import events
-lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.context_help import context_help
 lazy from dbat.olc.editor import Editor
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
-__all__ = ["enter_player_game", "nanny", "show_state_prompt"]
+__all__ = ["enter_player_game", "parse_line", "show_account_menu"]
 
 
 def start_room(ch: Character) -> room_vnum:
@@ -205,7 +205,7 @@ def enter_player_game(d: GameSession) -> int:
     load_result = place_player(d)
     if not d.account.customfile:
         create_customs(d)
-        save_account(d)
+        d.account.save()
     reset_session_state(ch)
 
     if intro_known(ch, ch) == 2:
@@ -289,7 +289,9 @@ def _pay_login_interest(ch: Character, reconnecting: bool) -> None:
         per_day = min(7500, ch.bank_gold // 100 * 2)
     total = per_day * days
     ch.bank_gold = ch.bank_gold + total
-    ch.send("Interest happened while you were away, {:d} times.\r\n@cBank Interest@D: @Y{}@n\r\n", days, add_commas(total))  # fmt: skip
+    ch.send(
+        "Interest happened while you were away, {:d} times.\r\n@cBank Interest@D: @Y{}@n\r\n", days, add_commas(total)
+    )
 
 
 def _login_notices(d: GameSession, reconnecting: bool) -> None:
@@ -303,22 +305,32 @@ def _login_notices(d: GameSession, reconnecting: bool) -> None:
             ch.send("\r\nYou have mail waiting.\r\n")
     board_login_notices(ch)
     if ch.lastpl < g.NEWSUPDATE:
-        ch.send("\r\n@GThe NEWS file has been updated, type 'news {:d}' to see the latest entry or 'news list' to see available entries.@n\r\n", g.LASTNEWS)  # fmt: skip
+        ch.send(
+            "\r\n@GThe NEWS file has been updated, type 'news {:d}' to see the latest entry or 'news list' to see"
+            " available entries.@n\r\n",
+            g.LASTNEWS,
+        )
     _pay_login_interest(ch, reconnecting)
 
 
 # ---- Logging in to a character already in the game -------------------
 
-# How d takes over a body already in the game.
-_NONE, _RECONNECT, _USURP, _UNSWITCH = range(4)
+
+class _Takeover(Enum):
+    """How a session takes over a body already in the game."""
+
+    NONE = auto()
+    RECONNECT = auto()  # one left with no connection
+    USURP = auto()  # one another connection is playing
+    UNSWITCH = auto()  # an immortal's own body, which another connection had switched away from
 
 
-def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
+def _close_other_connections(d: GameSession) -> tuple[Character | None, _Takeover]:
     """Disconnects every other connection controlling the character d logs in as, and returns the body d should take,
     if any (an immortal's that was switched away from, or one in use), and how."""
     g = d.world
     target: Character | None = None
-    how = _NONE
+    how = _Takeover.NONE
     id_ = nn(d.character).idnum
     for k in g.each_connection():
         if k is d:
@@ -329,7 +341,7 @@ def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
             k.state = ConnectionState.CLOSE
             if target is None:
                 target = k.original
-                how = _UNSWITCH
+                how = _Takeover.UNSWITCH
             if k.character is not None:
                 k.character.desc = None
             k.character = None
@@ -346,7 +358,7 @@ def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
                     d.snoop_by = k.snoop_by
                     k.snoop_by = None
                 target = k.character
-                how = _USURP
+                how = _Takeover.USURP
             k.character.desc = None
             k.character = None
             k.original = None
@@ -355,7 +367,9 @@ def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
     return target, how
 
 
-def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how: int) -> tuple[Character | None, int]:
+def _sweep_linkless_bodies(
+    g: GameWorld, id_: int, target: Character | None, how: _Takeover
+) -> tuple[Character | None, _Takeover]:
     """Of the character's bodies left with no connection, keeps the first as the target if there's none yet, and
     extracts the rest (theoretically there are none)."""
     for ch in g.each_character():
@@ -363,7 +377,7 @@ def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how
             continue
         if target is None:
             target = ch
-            how = _RECONNECT
+            how = _Takeover.RECONNECT
             continue
         # we've found a duplicate - blow him away, dumping his eq in limbo.
         if ch.in_room is not None:
@@ -380,8 +394,15 @@ def _reconnected(d: GameSession) -> None:
     _pay_player_count_rewards(g, _update_player_count(g))
     ch.time.logon = g.now()
     act("$n has reconnected.", True, ch, None, None, act_target(act_to.room))
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.MORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
-           ch.display_name(), d.host)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.MORTAL, ch.invis_level),
+        True,
+        "{} [{}] has reconnected.",
+        ch.display_name(),
+        d.host,
+    )
     ch.rp = d.account.rpp
     _login_notices(d, True)
 
@@ -390,19 +411,39 @@ def _usurped(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
     d.send("You take over your own body, already in use!\r\n")
-    act("$n suddenly keels over in pain, surrounded by a white aura...\r\n$n's body has been taken over by a new spirit!",
-        True, ch, None, None, act_target(act_to.room))  # fmt: skip
+    act(
+        "$n suddenly keels over in pain, surrounded by a white aura...\r\n"
+        "$n's body has been taken over by a new spirit!",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.room),
+    )
     ch.rp = d.account.rpp
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True,
-           "{} has re-logged in ... disconnecting old socket.", ch.display_name())  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.IMMORTAL, ch.invis_level),
+        True,
+        "{} has re-logged in ... disconnecting old socket.",
+        ch.display_name(),
+    )
 
 
 def _unswitched(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
     d.send("Reconnecting to unswitched char.")
-    mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
-           ch.display_name(), d.host)  # fmt: skip
+    mudlog(
+        g,
+        LogLevel.NORMAL,
+        max(AdminLevel.IMMORTAL, ch.invis_level),
+        True,
+        "{} [{}] has reconnected.",
+        ch.display_name(),
+        d.host,
+    )
 
 
 def _perform_dupe_check(d: GameSession) -> bool:
@@ -422,11 +463,11 @@ def _perform_dupe_check(d: GameSession) -> bool:
     set_flag(target, PlayerFlag.WRITING, False)
     set_flag(target, AffFlag.GROUP, False)
     d.state = ConnectionState.PLAYING
-    if how == _RECONNECT:
+    if how is _Takeover.RECONNECT:
         _reconnected(d)
-    elif how == _USURP:
+    elif how is _Takeover.USURP:
         _usurped(d)
-    elif how == _UNSWITCH:
+    elif how is _Takeover.UNSWITCH:
         _unswitched(d)
     return True
 
@@ -455,7 +496,7 @@ def _payout(g: GameWorld, num: int) -> None:
             k.account.rpp += rpp
             ch.rp = k.account.rpp
             ch.trp = ch.trp + rpp
-            save_account(k)
+            k.account.save()
             ch.send(_PAYOUT_WHY[rpp - 1])
             ch.rewtime = g.LASTPAYOUT
 
@@ -476,9 +517,9 @@ def _acceptable_name(g: GameWorld, typed: str) -> str | None:
 
 def _character_missing(d: GameSession) -> None:
     """The account's slot names a character with no player file: empty it."""
-    empty_account_slots_named(d, d.loading)
+    d.account.empty_slots_named(d.loading)
     d.loading = ""
-    save_account(d)
+    d.account.save()
     d.enter(ConnectionState.UMENU)
     d.send("Character missing. Emptying slot.\r\n")
 
@@ -504,7 +545,7 @@ def _start_new_character(d: GameSession, name: str) -> None:
     ch.name = CAP(name)
     ch.rp = d.account.rpp
     d.account.slots[d.new_slot - 1] = ch.name
-    save_account(d)
+    d.account.save()
     d.chargen = ChargenDraft()
     d.enter(ConnectionState.QRACE)
 
@@ -558,8 +599,15 @@ def _log_in_character(d: GameSession) -> None:
     if ch.total_level() < g.circle_restrict < 101:
         d.enter(ConnectionState.UMENU)
         d.send("The game is temporarily restricted to at least {:d} level.\r\n", g.circle_restrict)
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Request for character load denied for {} [{}] (wizlock)", ch.display_name(),
-               d.host)  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.NORMAL,
+            AdminLevel.GOD,
+            True,
+            "Request for character load denied for {} [{}] (wizlock)",
+            ch.display_name(),
+            d.host,
+        )
         return
     # check and make sure no other copies of this player are logged in
     if _perform_dupe_check(d):
@@ -570,9 +618,9 @@ def _log_in_character(d: GameSession) -> None:
     d.state = ConnectionState.MENU
 
 
-def _state_get_name(d: GameSession, arg: str) -> None:
-    """CON_GET_NAME: the name of a new character for an empty slot, or (after Return) the character in the slot
-    chosen."""
+@menu(ConnectionState.GET_NAME)
+def _character_name(d: GameSession, arg: str) -> None:
+    """The name of a new character for an empty slot, or (after Return) the character in the slot chosen."""
     g = d.world
     if d.character is not None:
         d.character.free()
@@ -607,8 +655,9 @@ def _state_get_name(d: GameSession, arg: str) -> None:
         _log_in_character(d)
 
 
-def _state_name_cnfrm(d: GameSession, arg: str) -> None:
-    """CON_NAME_CNFRM: wait for conf. of new name"""
+@menu(ConnectionState.CONFIRM_NAME)
+def _confirm_name(d: GameSession, arg: str) -> None:
+    """Is that the new character's name? (quirk: nothing enters this state, Q7)"""
     g = d.world
     ch = nn(d.character)
     if _first_char(arg).upper() == "Y":
@@ -649,8 +698,9 @@ def _state_name_cnfrm(d: GameSession, arg: str) -> None:
         d.send("Please type Yes or No: ")
 
 
-def _state_get_user(d: GameSession, typed: str) -> None:
-    """CON_GET_USER: the account's name."""
+@menu(ConnectionState.GET_USER)
+def _account_name(d: GameSession, typed: str) -> None:
+    """The account's name: an existing account's, or a new one's."""
     g = d.world
     if isbanned(g, d.host) is not Ban.NONE:
         d.send("You have been banned. Have a nice day.\r\n")
@@ -683,12 +733,11 @@ def _state_get_user(d: GameSession, typed: str) -> None:
             d.state = ConnectionState.CLOSE
         else:
             d.account.user = arg
-            d.send("You want you user name to be, {}?\r\n", d.account.user)
-            d.send("Yes or no: \n")
+            _ask_account_name_confirmed(d, "you")  # quirk: "you" (Q12)
             d.state = ConnectionState.USER_CONF
     elif g.circle_restrict == 101:
         d.account.user = arg
-        userLoad(d, d.account.user)
+        d.account.load(d.account.user)
         if d.account.level == 0:
             d.send("The mud is locked for mortals at this time.\r\n")
             g.send_to_imm(str_format("{} rejected by wizlock", d.account.user))
@@ -698,19 +747,16 @@ def _state_get_user(d: GameSession, typed: str) -> None:
             g.send_to_imm(str_format("Username, {}, logging in.", arg))
             d.state = ConnectionState.PASSWORD
     else:
-        userLoad(d, arg)
+        d.account.load(arg)
         d.send("Password: \r\n")
         g.send_to_imm(str_format("Username, {}, logging in.", arg))
         d.state = ConnectionState.PASSWORD
 
 
-def _state_user_conf(d: GameSession, arg: str) -> None:
-    """CON_USER_CONF: is that the account's name?"""
+@menu(ConnectionState.USER_CONF)
+def _confirm_account_name(d: GameSession, arg: str) -> None:
+    """Is that the new account's name?"""
     g = d.world
-    if not arg:
-        d.send("You want your user name to be, {}?\r\n", d.account.user)
-        d.send("Yes or no: \n")
-        return
     if str_eq_nocase(arg, "yes") or str_eq_nocase(arg, "y"):
         d.send("User Account, {}, created.\r\nEnter Email:\n", d.account.user)
         d.send("Remember your email must be valid and matching the example given.\n")
@@ -722,8 +768,12 @@ def _state_user_conf(d: GameSession, arg: str) -> None:
         d.send("Enter Username: \n")
         d.state = ConnectionState.GET_USER
     else:
-        d.send("You want you user name to be, {}?\r\n", d.account.user)
-        d.send("Yes or no: \n")
+        _ask_account_name_confirmed(d, "your" if not arg else "you")  # quirk: "you" but for an empty line (Q12)
+
+
+def _ask_account_name_confirmed(d: GameSession, your: str) -> None:
+    d.send("You want {} user name to be, {}?\r\n", your, d.account.user)
+    d.send("Yes or no: \n")
 
 
 def _fits_user_file(value: str, max_length: int) -> bool:
@@ -731,63 +781,56 @@ def _fits_user_file(value: str, max_length: int) -> bool:
     return not value.startswith("*") and len(value) <= max_length and " " not in value and "\t" not in value
 
 
-def _state_get_email(d: GameSession, arg: str) -> None:
-    """CON_GET_EMAIL"""
-    if account_exists(d.account.user) and not arg:
-        d.send("Email, or M for menu?\r\n")
-        return
+@menu(ConnectionState.GET_EMAIL)
+def _email(d: GameSession, arg: str) -> None:
+    """A new account's email, or a new email for this one (or M for the menu)."""
+    existing = account_exists(d.account.user)
     if not arg:
-        d.send("Email?\r\n")
-        return
-    if str_eq_nocase(arg, "M") and account_exists(d.account.user):
+        d.send("Email, or M for menu?\r\n" if existing else "Email?\r\n")
+    elif existing and str_eq_nocase(arg, "M"):
         d.enter(ConnectionState.UMENU)
     elif ".com" not in arg and ".net" not in arg and ".org" not in arg:
         d.send("Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
     elif not _fits_user_file(arg, MAX_EMAIL_LENGTH):
-        d.send("Emails can be at most {:d} characters, with no spaces, and can't start with '*'. Email?\r\n",
-            MAX_EMAIL_LENGTH)  # fmt: skip
-    elif account_exists(d.account.user):
-        d.account.email = search_replace(arg, "@", "<AT>")
-        save_account(d)
-        d.enter(ConnectionState.UMENU)
+        text = "Emails can be at most {:d} characters, with no spaces, and can't start with '*'. Email?\r\n"
+        d.send(text, MAX_EMAIL_LENGTH)
     else:
         d.account.email = search_replace(arg, "@", "<AT>")
-        d.send("Your email is: {}\n", d.account.email)
-        d.send("Password: \r\n")
-        d.state = ConnectionState.NEW_PASSWORD
+        if existing:
+            d.account.save()
+            d.enter(ConnectionState.UMENU)
+        else:
+            d.send("Your email is: {}\n", d.account.email)
+            d.send("Password: \r\n")
+            d.state = ConnectionState.NEW_PASSWORD
 
 
-def _state_newpasswd(d: GameSession, arg: str) -> None:
-    """CON_NEWPASSWD"""
-    if account_exists(d.account.user) and not arg:
-        d.send("Password, or M for menu?\r\n")
-        return
+@menu(ConnectionState.NEW_PASSWORD)
+def _new_password(d: GameSession, arg: str) -> None:
+    """A new account's password, or a new password for this one (or M for the menu)."""
+    existing = account_exists(d.account.user)
+    or_menu = ", or M for menu" if existing else ""
     if not arg:
-        d.send("Password?\r\n")
-        return
-    if str_eq_nocase(arg, "M") and account_exists(d.account.user):
+        d.send("Password{}?\r\n", or_menu)
+    elif existing and str_eq_nocase(arg, "M"):
         d.enter(ConnectionState.UMENU)
-    elif len(arg) > MAX_PWD_LENGTH and account_exists(d.account.user):
-        d.send("Password is too long. Password, or M for menu?\r\n")
     elif len(arg) > MAX_PWD_LENGTH:
-        d.send("Password is too long. Password?\r\n")
+        d.send("Password is too long. Password{}?\r\n", or_menu)
     elif not _fits_user_file(arg, MAX_PWD_LENGTH):
-        d.send("Passwords can't contain spaces or start with '*'. Password{}?\r\n",
-                                         ", or M for menu" if account_exists(d.account.user) else "")  # fmt: skip
-    elif account_exists(d.account.user):
-        d.send("Your password and user account have been fully saved.\r\n")
-        d.account.password = arg
-        save_account(d)
-        d.enter(ConnectionState.UMENU)
+        d.send("Passwords can't contain spaces or start with '*'. Password{}?\r\n", or_menu)
     else:
         d.send("Your password and user account have been fully saved.\r\n")
         d.account.password = arg
-        userCreate(d)
+        if existing:
+            d.account.save()
+        elif d.account.create():
+            create_customs(d)
         d.enter(ConnectionState.UMENU)
 
 
-def _state_password(d: GameSession, arg: str) -> None:
-    """CON_PASSWORD"""
+@menu(ConnectionState.PASSWORD)
+def _password(d: GameSession, arg: str) -> None:
+    """The account's password, or Return for another account."""
     g = d.world
     if not arg:
         d.send("Enter Password or Return:\r\n")
@@ -812,38 +855,71 @@ def _state_password(d: GameSession, arg: str) -> None:
     d.bad_passwords += 1
     if d.bad_passwords >= g.config_info.operation.max_bad_pws:
         d.send("Too many wrong passwords. Disconnecting.\r\n")
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Disconnecting [{}] after {:d} wrong passwords (last tried for {}).", d.host,
-               d.bad_passwords, CAP(d.account.user))  # fmt: skip
+        mudlog(
+            g,
+            LogLevel.NORMAL,
+            AdminLevel.GOD,
+            True,
+            "Disconnecting [{}] after {:d} wrong passwords (last tried for {}).",
+            d.host,
+            d.bad_passwords,
+            CAP(d.account.user),
+        )
         d.state = ConnectionState.CLOSE
         return
     d.send("Password is wrong. Password or Return?\r\n")
     d.send("(Return will ask for a different username)\r\n")
 
 
+def show_account_menu(d: GameSession) -> None:
+    """The account menu: the account, its character slots, and the options."""
+    a = d.account
+    d.send("                 @RUser Menu@n\n")
+    d.send("@D=============================================@n\r\n")
+    d.send("@D|@gUser Account  @D: @w{:<27}@D|@n\n", a.user)
+    d.send("@D|@gEmail Address @D: @w{:<27}@D|@n\n", a.email)
+    d.send("@D|@gMax Characters@D: @w{:<27d}@D|@n\n", a.total)
+    d.send("@D|@gRP Points     @D: @w{:<27d}@D|@n\n", a.rpp)
+    d.send("@D=============================================@n\r\n\r\n")
+    d.send("      @D[@y----@YSelect A Character Slot@y----@D]@n\n")
+    for n in range(1, MAX_ACCOUNT_SLOTS + 1):
+        if n <= 3 or a.total >= n:
+            d.send("                @B(@W{:d}@B) @C{}@n\n", n, a.slots[n - 1])
+    d.send("\n")
+    d.send("      @D[@y---- @YSelect Another Option @y----@D]@n\n")
+    d.send("                @B(@WB@B) @CBuy New C. Slot @D(@R15 RPP@D)@n\n")
+    d.send("                @B(@WC@B) @CUser's Customs\n")
+    d.send("                @B(@WD@B) @RDelete User@n\n")
+    d.send("                @B(@WE@B) @CEmail@n\n")
+    d.send("                @B(@WP@B) @CNew Password@n\n")
+    d.send("                @B(@WQ@B) @CQuit@n\n")
+    d.send("\r\nMake your choice: \n")
+
+
 def _buy_slot(d: GameSession) -> None:
     """Account menu B: a fourth or fifth character slot for 15 RPP."""
     if d.account.total not in (3, 4):
-        userRead(d)
+        show_account_menu(d)
         d.send("You can't have more than 5 character slots.\n")
     elif d.account.rpp < 15:
-        userRead(d)
+        show_account_menu(d)
         d.send("You need at least 15 RPP to purchase a new character slot.\n")
     else:
         d.account.rpp -= 15
         d.account.total += 1
-        save_account(d)
-        userRead(d)
+        d.account.save()
+        show_account_menu(d)
         d.send("New slot purchased, -15 RPP.\n")
 
 
 def _choose_slot(d: GameSession, n: int) -> None:
     """Account menu 1-5: create a character in an empty slot, or load the one in it."""
     if n < 1 or n > MAX_ACCOUNT_SLOTS:
-        userRead(d)
+        show_account_menu(d)
         d.send("That is not an option.\n")
         return
     if n > 3 and d.account.total < n:
-        userRead(d)
+        show_account_menu(d)
         d.send("You only have {:d} character slots avaialable!\r\n", d.account.total)
         return
     name = d.account.slots[n - 1]
@@ -898,10 +974,11 @@ _ACCOUNT_OPTIONS = (
 )
 
 
-def _state_umenu(d: GameSession, arg: str) -> None:
-    """CON_UMENU"""
+@menu(ConnectionState.UMENU, prompt=show_account_menu)
+def _account_menu(d: GameSession, arg: str) -> None:
+    """The account menu: a character slot, or one of the options."""
     if not arg:
-        userRead(d)
+        show_account_menu(d)
         return
     for key, choose in _ACCOUNT_OPTIONS:
         if str_eq_nocase(arg, key):
@@ -910,8 +987,9 @@ def _state_umenu(d: GameSession, arg: str) -> None:
     _choose_slot(d, c_atol(arg))
 
 
-def _state_rmotd(d: GameSession, arg: str) -> None:
-    """CON_RMOTD: read CR after printing motd"""
+@menu(ConnectionState.READ_MOTD)
+def _motd_read(d: GameSession, arg: str) -> None:
+    """The message of the day read: any line goes on to the menu."""
     g = d.world
     d.send(g.config_info.operation.MENU)
     d.state = ConnectionState.MENU
@@ -958,8 +1036,10 @@ def _enter_game(d: GameSession) -> None:
     _login_notices(d, False)
     if ch.race is not Race.ANDROID:
         send_to_sense(0, "You sense someone appear suddenly", ch)
-        blip = str_format("@D[@GBlip@D]@Y {}\r\n@RSomeone has suddenly entered your scouter detection range!@n.",
-                          add_commas(ch.current_power_level()))  # fmt: skip
+        blip = str_format(
+            "@D[@GBlip@D]@Y {}\r\n@RSomeone has suddenly entered your scouter detection range!@n.",
+            add_commas(ch.current_power_level()),
+        )
         send_to_scouter(blip, ch, 0, 0)
     if load_result == 2:  # rented items lost
         ch.send(
@@ -981,8 +1061,9 @@ def _description_written(d: GameSession, action: StringAdd) -> None:
     d.state = ConnectionState.MENU
 
 
-def _state_menu(d: GameSession, arg: str) -> None:
-    """CON_MENU: get selection from main menu"""
+@menu(ConnectionState.MENU)
+def _main_menu(d: GameSession, arg: str) -> None:
+    """The character's menu: enter the game, write a description, the account menu, or delete the character."""
     g = d.world
     c = _first_char(arg)
     ch = nn(d.character)
@@ -996,25 +1077,34 @@ def _state_menu(d: GameSession, arg: str) -> None:
             d.send("Current description:\r\n{}", ch.description)
         d.send("Enter the new text you'd like others to see when they look at you.\r\n")
         send_editor_help(d)
-        TextEditor.open(d, TextSlot(ch, "description"), EXDSCR_LENGTH, restores=True,
-                        done=lambda action: _description_written(d, action), writing=False)  # fmt: skip
+        TextEditor.open(
+            d,
+            TextSlot(ch, "description"),
+            EXDSCR_LENGTH,
+            restores=True,
+            done=lambda action: _description_written(d, action),
+            writing=False,
+        )
         d.state = ConnectionState.EXDESC
     elif c == "3":
         d.enter(ConnectionState.UMENU)
     elif c == "4":
         d.send(
-            '\r\nYOU ARE ABOUT TO DELETE THIS CHARACTER PERMANENTLY.\r\nARE YOU ABSOLUTELY SURE?\r\n\r\nPlease type "yes" to confirm: '
+            "\r\nYOU ARE ABOUT TO DELETE THIS CHARACTER PERMANENTLY.\r\nARE YOU ABSOLUTELY SURE?\r\n\r\n"
+            'Please type "yes" to confirm: '
         )
         d.state = ConnectionState.DELETE_CONFIRM_2
     else:
         d.send("\r\nThat's not a menu choice!\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
 
 
-def _state_delcnf1(d: GameSession, arg: str) -> None:
-    """CON_DELCNF1"""
+@menu(ConnectionState.DELETE_CONFIRM_1)
+def _confirm_account_delete(d: GameSession, arg: str) -> None:
+    """Delete the account and all its characters? (quirk: only "yes" or "YES", Q15)"""
     if arg in ("yes", "YES"):
         d.send("Your user and character files have been deleted. Good bye.\n")
-        userDelete(d)
+        if not d.account.delete(d.world):
+            d.send("Error. Your user file doesn't even exist!\n")
         d.state = ConnectionState.CLOSE
     elif arg in ("no", "NO"):
         d.enter(ConnectionState.UMENU)
@@ -1037,13 +1127,13 @@ def _refund_deleted_character(d: GameSession) -> None:
         d.send("@D[@gSince your race doesn't cost RPP to level before 40 you are refunded 0 RPP.@D]@n\r\n")
     refund = race_rpp_refund(ch.race)
     if refund and level > 1:
-        d.send("@D[@g{:d} RPP refunded to your account for your {} character.@D]@n\r\n", refund,
-                                         ch.true_race_name())  # fmt: skip
+        d.send("@D[@g{:d} RPP refunded to your account for your {} character.@D]@n\r\n", refund, ch.true_race_name())
         d.account.rpp += refund
 
 
-def _state_delcnf2(d: GameSession, arg: str) -> None:
-    """CON_DELCNF2"""
+@menu(ConnectionState.DELETE_CONFIRM_2)
+def _confirm_character_delete(d: GameSession, arg: str) -> None:
+    """Delete the character? (quirk: only "yes" or "YES", Q15)"""
     g = d.world
     ch = nn(d.character)
     if arg in ("yes", "YES"):
@@ -1066,71 +1156,56 @@ def _state_delcnf2(d: GameSession, arg: str) -> None:
         delete_backup(ch)
         d.send("Character '{}' deleted!\r\n", ch.display_name())
         _refund_deleted_character(d)
-        mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "User {} has deleted character {} (lev {:d}).", d.account.user,
-               ch.display_name(), ch.total_level())  # fmt: skip
-        empty_account_slots_named(d, ch.display_name())
-        save_account(d)
+        mudlog(
+            g,
+            LogLevel.NORMAL,
+            AdminLevel.GOD,
+            True,
+            "User {} has deleted character {} (lev {:d}).",
+            d.account.user,
+            ch.display_name(),
+            ch.total_level(),
+        )
+        d.account.empty_slots_named(ch.display_name())
+        d.account.save()
         d.enter(ConnectionState.UMENU)
         return
     d.send("\r\nCharacter not deleted.\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
     d.state = ConnectionState.MENU
 
 
-_LOGIN_STATES = (
-    con_state(ConnectionState.GET_NAME, _state_get_name),
-    con_state(ConnectionState.CONFIRM_NAME, _state_name_cnfrm),
-    con_state(ConnectionState.GET_USER, _state_get_user),
-    con_state(ConnectionState.USER_CONF, _state_user_conf),
-    con_state(ConnectionState.GET_EMAIL, _state_get_email),
-    con_state(ConnectionState.NEW_PASSWORD, _state_newpasswd),
-    con_state(ConnectionState.PASSWORD, _state_password),
-    con_state(ConnectionState.UMENU, _state_umenu, userRead),
-    con_state(ConnectionState.READ_MOTD, _state_rmotd),
-    con_state(ConnectionState.MENU, _state_menu),
-    con_state(ConnectionState.DELETE_CONFIRM_1, _state_delcnf1),
-    con_state(ConnectionState.DELETE_CONFIRM_2, _state_delcnf2),
+# The editors' states (P7), and the equipment order's menus: context help is answered first
+_EDITOR_STATES = (
+    ConnectionState.OEDIT,
+    ConnectionState.IEDIT,
+    ConnectionState.ZEDIT,
+    ConnectionState.SEDIT,
+    ConnectionState.MEDIT,
+    ConnectionState.REDIT,
+    ConnectionState.CEDIT,
+    ConnectionState.AEDIT,
+    ConnectionState.TRIGEDIT,
+    ConnectionState.ASSEDIT,
+    ConnectionState.GEDIT,
+    ConnectionState.HEDIT,
+    ConnectionState.HSEDIT,
 )
 
-# The editors' states (P7)
-_OLC_STATES = (ConnectionState.OEDIT, ConnectionState.IEDIT, ConnectionState.ZEDIT, ConnectionState.SEDIT, ConnectionState.MEDIT, ConnectionState.REDIT, ConnectionState.CEDIT, ConnectionState.AEDIT, ConnectionState.TRIGEDIT,
-               ConnectionState.ASSEDIT, ConnectionState.GEDIT, ConnectionState.HEDIT, ConnectionState.HSEDIT)  # fmt: skip
 
-
-def _olc_parse(d: GameSession, arg: str) -> None:
+@menu(*_EDITOR_STATES, help=True)
+def _editor_line(d: GameSession, arg: str) -> None:
     if isinstance(d.olc, Editor):
         d.olc.parse(arg)
 
 
-def _pobj_parse(d: GameSession, arg: str) -> None:
+@menu(ConnectionState.PLAYER_OBJECT, help=True)
+def _equipment_order_line(d: GameSession, arg: str) -> None:
     if d.order is not None:
         d.order.parse(arg)
 
 
-# The equipment order's menus: answered by context help first, as the editors' are
-_POBJ_STATE = con_state(ConnectionState.PLAYER_OBJECT, _pobj_parse, None, True)
-
-
-def _find_state(state: ConnectionState) -> con_state | None:
-    """The state's row: the editors', then the login menus', then character creation's."""
-    if state == ConnectionState.PLAYER_OBJECT:
-        return _POBJ_STATE
-    if state in _OLC_STATES:
-        return con_state(state, _olc_parse, None, True)
-    found = next((s for s in _LOGIN_STATES if s.state == state), None)
-    if found is None:
-        found = next((s for s in CHARGEN_STATES if s.state == state), None)
-    return found
-
-
-def show_state_prompt(d: GameSession) -> None:
-    """The prompt of the state d is in, if it has one."""
-    s = _find_state(d.state)
-    if s is not None and s.prompt is not None:
-        s.prompt(d)  # type: ignore[operator]
-
-
-def nanny(d: GameSession, line: str) -> None:
-    """Runs a line of input from a connection that isn't playing, by its state's handler."""
+def parse_line(d: GameSession, line: str) -> None:
+    """Runs a line typed by a session that isn't playing, by its state's menu."""
     # as long as the input buffer it once went through holds, and up to a '\0', where the C string it was ended
     arg = skip_spaces(line)[: MAX_INPUT_LENGTH - 1]
     arg = arg.split("\0", 1)[0]
@@ -1138,18 +1213,20 @@ def nanny(d: GameSession, line: str) -> None:
     if d.character is None:
         _new_character(d)
 
-    s = _find_state(d.state)
-    if s is not None:
-        # send context-sensitive help if need be
-        if s.olc and context_help(d, arg):
+    found = find_menu(d.state)
+    if found is not None:
+        if found.help and context_help(d, arg):
             return
-        s.parse(d, arg)  # type: ignore[operator]
+        found.parse(d, arg)
         return
 
     # It's possible, if enough pulses are missed, to kick someone off while they are at the password prompt. We'll just
     # defer to let the game_loop() axe them.
     if d.state == ConnectionState.CLOSE:
         return
-    mud_log("SYSERR: Nanny: illegal state of con'ness ({:d}) for '{}'; closing connection.", d.state.id,
-            d.character.display_name() if d.character is not None else "<unknown>")  # fmt: skip
+    mud_log(
+        "SYSERR: Nanny: illegal state of con'ness ({:d}) for '{}'; closing connection.",
+        d.state.id,
+        d.character.display_name() if d.character is not None else "<unknown>",
+    )
     d.state = ConnectionState.DISCONNECT  # Safest to do.

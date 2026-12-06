@@ -151,9 +151,7 @@ def save_player(ch: Character) -> None:
     if ch.trp < ch.rp:
         ch.trp = ch.rp
     if d is not None and d.account.user:
-        from dbat.net.accounts import save_account
-
-        save_account(d)
+        d.account.save()
 
     # remove affects from eq and spells (from char_to_store)
     char_eq: list[tuple[WearSlot, Object]] = [

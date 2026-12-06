@@ -30,7 +30,7 @@ from dbat.entities.character_utils import (
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name, room_get_zone
-from dbat.net.accounts import fingerUser
+from dbat.net.accounts import finger_account
 from dbat.storage.etc import read_toplist_names
 from dbat.storage.players import account_exists, load_player
 from dbat.structs import player_special_data
@@ -65,7 +65,7 @@ class CmdFinger(Command):
         if not account_exists(arg):
             ch.send("That user does not exist\r\n")
             return
-        fingerUser(ch, arg)
+        finger_account(ch, arg)
 
 
 # The ranks who lists, by admin level: the heading, and the least and most level.

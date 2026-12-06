@@ -10,6 +10,7 @@ semantics")."""
 
 from __future__ import annotations
 
+import copy
 import sys
 import time
 from dataclasses import dataclass, field
@@ -96,7 +97,6 @@ __all__ = [
     "board_memory",
     "board_msg",
     "component_data",
-    "con_state",
     "config_data",
     "crash_save_data",
     "creation_data",
@@ -165,7 +165,6 @@ SIZEOF: dict[str, int] = {
     "OutputBuffer": 40,
     "GameSession": 1216,
     "act_msgs": 56,
-    "con_state": 32,
     "game_data": 168,
     "crash_save_data": 28,
     "room_numbers": 36,
@@ -224,6 +223,67 @@ class Account:
     level: int = 0
     customfile: bool = False
     rbank: int = 0
+
+    def load(self, name: str) -> bool:
+        """name's account file read over this one; False if there's none, or it can't be read (which is logged)."""
+        from dbat.storage.players import account_path, read_account
+
+        got = read_account(name, self)
+        if got is None:
+            return False
+        if not got:
+            mud_log("ERROR: could not load user, {}, from filename, {}.", name, account_path(name) or "")
+            return False
+        return True
+
+    def save(self) -> None:
+        """Writes the account (none without a name), its name capitalised and its empty slots "Empty"; the name is
+        capitalised here too once it's written."""
+        from dbat.storage.players import write_account
+
+        if not self.user:
+            return
+        saved = copy.copy(self)
+        saved.slots = [slot or "Empty" for slot in self.slots]
+        saved.user = CAP(saved.user)
+        if write_account(self.user, saved):
+            self.user = saved.user
+
+    def create(self) -> bool:
+        """Writes a new account's file, with three slots, all empty, and no RPP, and takes those; False if it
+        couldn't be written."""
+        from dbat.storage.players import write_account
+
+        made = Account(user=CAP(self.user), email=self.email, password=self.password, total=3, rpp=0,
+                       slots=["Empty"] * 5, level=0, customfile=True, rbank=0)  # fmt: skip
+        if not write_account(self.user, made):
+            return False
+        # quirk: the level and customfile written aren't taken (Q5)
+        self.user = made.user
+        self.total = made.total
+        self.rpp = made.rpp
+        self.rbank = made.rbank
+        self.slots = list(made.slots)
+        return True
+
+    def delete(self, g: GameWorld) -> bool:
+        """Removes the account's file and its characters from the player index; False if it has no file."""
+        from dbat.storage.players import account_path, delete_account
+        from dbat.systems.player_index import remove_player
+
+        if account_path(self.user) is None:
+            return False
+        for slot in self.slots:
+            if not str_eq_nocase(slot, "Empty"):
+                player_i = g.player_index(slot)
+                if player_i >= 0:
+                    remove_player(g, player_i)
+        delete_account(self.user)
+        return True
+
+    def empty_slots_named(self, name: str) -> None:
+        """Empties every slot holding name (a character deleted or missing)."""
+        self.slots = ["Empty" if str_eq_nocase(name, slot) else slot for slot in self.slots]
 
 
 @dataclass(slots=True, eq=False)
@@ -464,16 +524,6 @@ class act_msgs:
     to_vict: str = ""
     to_room: str = ""
     hide: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class con_state:
-    """dbat/con_states.hpp"""
-
-    state: ConnectionState = ConnectionState.PLAYING
-    parse: object | None = None
-    prompt: object | None = None
-    olc: bool = False
 
 
 @dataclass(slots=True, eq=False)

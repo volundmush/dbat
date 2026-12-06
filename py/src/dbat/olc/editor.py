@@ -6,7 +6,7 @@ typed goes to as a handler, asked for with ask(), with the context help for that
             self.ask(self.set_name, "Enter action name: ")
 
 So an editor has no numbered states: each question is the method that takes its answer. The text editor works the
-same way: edit_text() opens it, and calls back when it closes. The connection holds its editor (d.olc), and nanny()
+same way: edit_text() opens it, and calls back when it closes. The connection holds its editor (d.olc), and d.parse()
 gives it every line typed in an editor's state (parse())."""
 
 from __future__ import annotations

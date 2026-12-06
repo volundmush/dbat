@@ -43,7 +43,7 @@ from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.relocate import char_to_room
 from dbat.game_enum import GameEnum
-from dbat.net.accounts import reward_offline_user, save_account
+from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import act, act_target
 from dbat.skills import UNUSED_LABEL, Skill, label_of
 from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
@@ -285,7 +285,7 @@ class CmdReward(Command):
             vict.trp = vict.trp + amt
         d = nn(vict.desc)
         d.account.rpp += amt
-        save_account(d)
+        d.account.save()
 
 
 class CmdPermission(Command):

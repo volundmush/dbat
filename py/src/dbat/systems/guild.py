@@ -29,7 +29,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Guild, Zone
 from dbat.entities.flags import has_flag
-from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -715,8 +714,9 @@ def _handle_gain(keeper: Character, guild: Guild, ch: Character, argument: str) 
             ch.send("You need at least {:d} RPP to gain the next level.\r\n", rpp_cost)
         else:
             ch.rp = ch.rp - rpp_cost
-            nn(ch.desc).account.rpp = ch.rp
-            save_account(ch.desc)
+            account = nn(ch.desc).account
+            account.rpp = ch.rp
+            account.save()
             ch.send("@D(@cRPP@W: @w-{:d}@D)@n\n\n", rpp_cost)
             gain_level(ch, whichclass)
     else:

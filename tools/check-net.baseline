@@ -1,9 +1,4 @@
 # check-net.py's counts: <C-shaped things in the networking, and its old names anywhere> <file>. Lower it with tools/check-net.py --update.
-2 py/src/dbat/commands/informative/who.py
-2 py/src/dbat/harness/reference.py
-5 py/src/dbat/net/accounts.py
-40 py/src/dbat/net/chargen.py
+8 py/src/dbat/net/chargen.py
 1 py/src/dbat/net/connection.py
-2 py/src/dbat/net/copyover.py
 1 py/src/dbat/net/game_loop.py
-31 py/src/dbat/net/nanny.py

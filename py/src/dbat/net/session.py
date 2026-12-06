@@ -198,8 +198,16 @@ class GameSession:
         return read_input(self)
 
     def enter(self, state: ConnectionState) -> None:
-        """Into a state, and its prompt shown, if it has one (a menu's, say)."""
-        from dbat.net.nanny import show_state_prompt
+        """Into a state, and its menu's prompt shown, if it has one."""
+        from dbat.net.menus import find_menu
 
         self.state = state
-        show_state_prompt(self)
+        found = find_menu(state)
+        if found is not None and found.prompt is not None:
+            found.prompt(self)
+
+    def parse(self, line: str) -> None:
+        """Runs a line typed while not playing, by the menu of the state it's in (net/login.py)."""
+        from dbat.net.login import parse_line
+
+        parse_line(self, line)

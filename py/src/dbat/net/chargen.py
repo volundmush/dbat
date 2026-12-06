@@ -1,6 +1,6 @@
 """Character creation, as libs/dbat/src/net/chargen.cpp, with the stat points of creation methods 2 and 3
 (olc/statedit.cpp): the race, the looks, the sensei, the questionnaire, the alignment, the skills, the genomes and the
-traits, each a connection state of its own (CHARGEN_STATES, which nanny() runs)."""
+traits, each a connection state of its own (each registered as its state's menu, net/menus.py)."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
@@ -33,13 +33,13 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import set_flag
 from dbat.game_enum import GameEnum
+from dbat.net.menus import register_menu
 from dbat.net.messages import show_help
 from dbat.olc.editor import Editor
 from dbat.races import Race, genome_by_id, genome_name
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_index, save_player
-from dbat.structs import con_state
 from dbat.systems.player_index import create_entry
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
@@ -51,7 +51,7 @@ from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
 lazy from dbat.net.session import GameSession
 
-__all__ = ["CHARGEN_STATES", "StatPoints", "cedit_creation", "start_stat_points", "stats_disp_menu"]
+__all__ = ["StatPoints", "cedit_creation", "start_stat_points", "stats_disp_menu"]
 
 
 def _first_char(s: str) -> str:
@@ -1350,40 +1350,43 @@ def _stats_assigned(d: GameSession) -> None:
            a.str, a.dex, a.con, a.intel, a.wis, a.cha, total)  # fmt: skip
 
 
-CHARGEN_STATES = (
-    con_state(ConnectionState.QRACE, _state_qrace, _display_races),
-    con_state(ConnectionState.RACE_HELP, _state_qrace, _display_races_help),
-    con_state(ConnectionState.RACIAL, _state_racial, _show_racial_menu),
-    con_state(ConnectionState.QSEX, _state_qsex, _show_sex_prompt),
-    con_state(ConnectionState.HAIR_LENGTH, _state_appearance, _show_length_menu),
-    con_state(ConnectionState.HAIR_COLOR, _state_appearance, _show_color_menu),
-    con_state(ConnectionState.HAIR_STYLE, _state_appearance, _show_hair_style_menu),
-    con_state(ConnectionState.SKIN, _state_appearance, _show_skin_menu),
-    con_state(ConnectionState.EYE, _state_appearance, _show_eye_menu),
-    con_state(ConnectionState.DISTINGUISHING_FEATURE, _state_appearance, _show_feature_menu),
-    con_state(ConnectionState.HEIGHT_WEIGHT, _state_hw, _show_size_menu),
-    con_state(ConnectionState.AURA, _state_appearance, _show_aura_menu),
-    con_state(ConnectionState.QCLASS, _state_qclass, _display_classes),
-    con_state(ConnectionState.CLASS_HELP, _state_qclass, _display_classes_help),
-    con_state(ConnectionState.ANDROID, _state_android, _show_model_menu),
-    con_state(ConnectionState.Q1, _state_question, _ask_question),
-    con_state(ConnectionState.Q2, _state_question, _ask_question),
-    con_state(ConnectionState.Q3, _state_question, _ask_question),
-    con_state(ConnectionState.Q4, _state_question, _ask_question),
-    con_state(ConnectionState.Q5, _state_question, _ask_question),
-    con_state(ConnectionState.Q6, _state_question, _ask_question),
-    con_state(ConnectionState.Q7, _state_question, _ask_question),
-    con_state(ConnectionState.Q8, _state_question, _ask_question),
-    con_state(ConnectionState.Q9, _state_question, _ask_question),
-    con_state(ConnectionState.Q10, _state_qx, _ask_question),
-    con_state(ConnectionState.ALIGN, _state_align, _show_alignment_menu),
-    con_state(ConnectionState.SKILLS, _state_skills, _show_skills_prompt),
-    con_state(ConnectionState.GENOME, _state_genome),
-    con_state(ConnectionState.BONUS, _state_traits),
-    con_state(ConnectionState.NEGATIVE, _state_traits),
-    con_state(ConnectionState.QROLLSTATS, _state_qrollstats),
-    con_state(ConnectionState.QSTATS, _state_qstats),
+# Character creation's menus (N6 makes them decorated handlers)
+_MENUS = (
+    (ConnectionState.QRACE, _state_qrace, _display_races),
+    (ConnectionState.RACE_HELP, _state_qrace, _display_races_help),
+    (ConnectionState.RACIAL, _state_racial, _show_racial_menu),
+    (ConnectionState.QSEX, _state_qsex, _show_sex_prompt),
+    (ConnectionState.HAIR_LENGTH, _state_appearance, _show_length_menu),
+    (ConnectionState.HAIR_COLOR, _state_appearance, _show_color_menu),
+    (ConnectionState.HAIR_STYLE, _state_appearance, _show_hair_style_menu),
+    (ConnectionState.SKIN, _state_appearance, _show_skin_menu),
+    (ConnectionState.EYE, _state_appearance, _show_eye_menu),
+    (ConnectionState.DISTINGUISHING_FEATURE, _state_appearance, _show_feature_menu),
+    (ConnectionState.HEIGHT_WEIGHT, _state_hw, _show_size_menu),
+    (ConnectionState.AURA, _state_appearance, _show_aura_menu),
+    (ConnectionState.QCLASS, _state_qclass, _display_classes),
+    (ConnectionState.CLASS_HELP, _state_qclass, _display_classes_help),
+    (ConnectionState.ANDROID, _state_android, _show_model_menu),
+    (ConnectionState.Q1, _state_question, _ask_question),
+    (ConnectionState.Q2, _state_question, _ask_question),
+    (ConnectionState.Q3, _state_question, _ask_question),
+    (ConnectionState.Q4, _state_question, _ask_question),
+    (ConnectionState.Q5, _state_question, _ask_question),
+    (ConnectionState.Q6, _state_question, _ask_question),
+    (ConnectionState.Q7, _state_question, _ask_question),
+    (ConnectionState.Q8, _state_question, _ask_question),
+    (ConnectionState.Q9, _state_question, _ask_question),
+    (ConnectionState.Q10, _state_qx, _ask_question),
+    (ConnectionState.ALIGN, _state_align, _show_alignment_menu),
+    (ConnectionState.SKILLS, _state_skills, _show_skills_prompt),
+    (ConnectionState.GENOME, _state_genome, None),
+    (ConnectionState.BONUS, _state_traits, None),
+    (ConnectionState.NEGATIVE, _state_traits, None),
+    (ConnectionState.QROLLSTATS, _state_qrollstats, None),
+    (ConnectionState.QSTATS, _state_qstats, None),
 )
+for _state, _parse, _prompt in _MENUS:
+    register_menu(_state, _parse, _prompt)
 
 
 # ---- Statedit: character creation's stat points (olc/statedit.cpp) --------------------------------------------------

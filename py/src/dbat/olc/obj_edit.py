@@ -18,7 +18,6 @@ from dbat.consts import (
 )
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
-from dbat.net.accounts import save_account
 from dbat.storage.players import append_custom
 from dbat.structs import obj_vnum
 from dbat.systems.races import get_size
@@ -92,7 +91,7 @@ class EquipmentOrder:
         self._answer = answer
 
     def parse(self, line: str) -> None:
-        """nanny()'s handler for CON_POBJ"""
+        """The equipment order's menu (CON_POBJ): runs a line typed in it."""
         if self._answer is not None:
             self._answer(line)
 
@@ -313,7 +312,7 @@ class CustomOrder(EquipmentOrder):
         d.order = None
         ch.rp = ch.rp - 20
         d.account.rpp -= 20
-        save_account(d)
+        d.account.save()
         obj.size = get_size(ch)
         set_flag(obj, ExtraFlag.CUSTOM, True)
         g.send_to_imm(str_format("Custom Eq: {} has bought: {}.", ch.display_name(), obj.short_description))

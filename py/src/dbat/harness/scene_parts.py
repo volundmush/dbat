@@ -937,7 +937,7 @@ def account_named(ch: Character, user: str, playing: bool = True) -> None:
     d = ch.desc
     assert d is not None
     d.account.user = user
-    _game("save_account")(d)
+    d.account.save()
     if not playing:
         d.account.user = ""
 

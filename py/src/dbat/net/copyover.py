@@ -24,9 +24,8 @@ from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.load_error import load_error
 from dbat.net import platform
-from dbat.net.accounts import userLoad
 from dbat.net.connection import close_socket, init_descriptor, set_empty_account
-from dbat.net.nanny import enter_player_game
+from dbat.net.login import enter_player_game
 from dbat.net.output import send_now
 from dbat.net.transport import SocketTransport
 from dbat.storage.etc import (
@@ -109,7 +108,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         return  # nope: closed
     d = GameSession(g)
     init_descriptor(d, transport)  # set up various stuff
-    set_empty_account(d)  # what a new connection has, for userLoad() to fill in
+    set_empty_account(d)  # what a new connection has, for Account.load() to fill in
     d.host = host[:HOST_LENGTH]
     g.descriptors.add(d.number, d)
     d.state = ConnectionState.CLOSE
@@ -127,7 +126,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         set_flag(ch, PlayerFlag.WRITING, False)
         set_flag(ch, PlayerFlag.MAILING, False)
         set_flag(ch, PlayerFlag.CRYO, False)
-        userLoad(d, user)
+        d.account.load(user)
         found = True
     if not found:  # Player file not found?!
         send_now(transport, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")

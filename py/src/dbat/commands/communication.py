@@ -126,7 +126,6 @@ class CmdVoice(Command):
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
-        from dbat.net.accounts import save_account
 
         text = skip_spaces(argument)
         if ch.is_npc():
@@ -154,7 +153,7 @@ class CmdVoice(Command):
         ch.rp = ch.rp - 1
         assert ch.desc is not None
         ch.desc.account.rpp = ch.rp
-        save_account(ch.desc)
+        ch.desc.account.save()
         ch.send("@D(@cRPP@W: @w-1@D)@n\n\n")
 
 

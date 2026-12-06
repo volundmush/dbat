@@ -22,7 +22,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target, arena_watch
 from dbat.skills import Skill
 from dbat.storage.players import save_player
@@ -392,7 +391,7 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     d = ch.desc
     assert d is not None
     d.account.rpp = ch.rp
-    save_account(d)
+    d.account.save()
     save_player(ch)
     _receipt(ch, item)
     g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), item.cost))

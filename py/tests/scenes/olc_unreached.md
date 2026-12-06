@@ -26,7 +26,7 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - The "abort from an unknown origin" SYSERR is gone: whoever opens the editor says whether an abort restores the text.
 - systems/boards.py `_post_written`'s "Unable to find your message": aborting a post whose message is gone; nothing
   removes it while it's being written.
-- net/nanny.py `_description_written` on an abort: the main menu's description (CON_EXDESC), outside OLC; the login
+- net/login.py `_description_written` on an abort: the main menu's description (CON_EXDESC), outside OLC; the login
   driver doesn't abort one.
 
 ## Not reached, by reason (the rest)

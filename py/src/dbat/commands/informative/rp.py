@@ -31,7 +31,7 @@ from dbat.entities.relocate import (
     obj_to_room,
 )
 from dbat.entities.room_utils import room_sect
-from dbat.net.accounts import reward_offline_user, save_account
+from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -666,13 +666,13 @@ class CmdExchange(Command):
         else:
             vict.rp = vict.rp + amt
             nn(vict.desc).account.rpp += amt
-            save_account(vict.desc)
+            nn(vict.desc).account.save()
             vict.trp = vict.trp + amt
             save_player(vict)
             vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
         ch.rp = ch.rp - amt
         nn(ch.desc).account.rpp -= amt
-        save_account(ch.desc)
+        nn(ch.desc).account.save()
         arg = CAP(arg)
         ch.send("@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)
         mudlog(

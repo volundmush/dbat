@@ -27,7 +27,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.net.accounts import save_account
 from dbat.net.messages import act, act_target
 from dbat.races import Race
 from dbat.skills import Skill
@@ -92,7 +91,7 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     d = ch.desc
     assert d is not None
     d.account.rpp = ch.rp
-    save_account(d)
+    d.account.save()
     save_player(ch)
     ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)
     g.send_to_imm(str_format("RPP Purchase: {} {:d}", ch.display_name(), pay))

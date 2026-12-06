@@ -35,7 +35,6 @@ from dbat.entities.game_world import game_world_create
 from dbat.harness import cases as cases_module
 from dbat.harness.cases import REFERENCE, Outcome, Tally, read_transcripts, write_transcript
 from dbat.harness.statedump import section_of, state_dump
-from dbat.net.accounts import save_account, userLoad
 from dbat.olc.cedit import save_config
 from dbat.storage.boards import save_board
 from dbat.storage.etc import (
@@ -147,8 +146,8 @@ def roundtrip(g: GameWorld) -> None:
         for name in names:
             if name.endswith(".usr"):
                 d = GameSession(g)
-                userLoad(d, name.removesuffix(".usr"))
-                save_account(d)
+                d.account.load(name.removesuffix(".usr"))
+                d.account.save()
     for z in g.zones.all():
         save_mobiles(g, z)
         save_objects(g, z)

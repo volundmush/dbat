@@ -24,7 +24,6 @@ from dbat.entities.object_utils import broken_update
 from dbat.entities.relocate import char_to_room
 from dbat.net.connection import check_idle_menu, check_idle_passwords, close_socket
 from dbat.net.messages import act, act_target
-from dbat.net.nanny import nanny
 from dbat.structs import GameWorld
 from dbat.systems.aliases import find_alias, perform_complex_alias
 from dbat.util.args import take_word
@@ -95,7 +94,7 @@ def game_process_commands(g: GameWorld) -> None:
             d.text_editor.add_line(comm)
             continue
         if d.state != ConnectionState.PLAYING:  # In menus, etc.
-            nanny(d, comm)
+            d.parse(comm)
             continue
         if aliased:  # To prevent recursive aliases.
             d.has_prompt = True  # To get newline before next cmd output.
