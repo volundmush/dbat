@@ -41,7 +41,6 @@ __all__ = [
     "race_find",
     "race_find_form",
     "race_flag_to_tier",
-    "race_rpp_refund",
     "racial_body_parts",
     "set_height_and_weight_by_race",
     "wield_type",
@@ -418,8 +417,3 @@ def race_echo_revert(ch: Character, tier: int) -> None:
 def race_find(arg: str, sex: Sex, pc_only: bool) -> Race | None:
     """The race named exactly arg (ignoring case) that may have sex, and be played if pc_only; None for none."""
     return partial_match(arg, [r for r in Race.all() if (r.playable or not pc_only) and r.allows_sex(sex)], exact=True)
-
-
-def race_rpp_refund(r: Race) -> int:
-    """RPP refunded for deleting a character of race r: none (quirk: the C++'s table is commented out)."""
-    return 0

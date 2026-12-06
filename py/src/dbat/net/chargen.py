@@ -47,7 +47,6 @@ from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
-from dbat.vnum import raw_or_none
 lazy from dbat.net.session import GameSession
 
 __all__ = ["StatPoints"]
@@ -744,7 +743,7 @@ def _sex(d: GameSession, arg: str) -> None:
     """CON_QSEX: query sex of new user (Nameks aren't asked)"""
     choice = _menu_choice(arg, "mfn")
     if choice < 0:
-        d.send("That is not a sex..\r\nWhat IS your sex? ")
+        d.send("That is not a sex.\r\nWhat IS your sex? ")
         return
     nn(d.character).sex = _SEXES[choice]
     _next_step(d)
@@ -835,39 +834,24 @@ def _choose_sensei(d: GameSession, arg: str, help: bool) -> None:
     _next_step(d)
 
 
+_MODELS = (PlayerFlag.ABSORB, PlayerFlag.REPAIR, PlayerFlag.SENSEM)  # CON_ANDROID's, from 1
+
+
 @menu(ConnectionState.ANDROID, prompt=_show_model_menu)
 def _android_model(d: GameSession, arg: str) -> None:
     """CON_ANDROID"""
-    ch = nn(d.character)
-    c = _first_char(arg)
-    if c == "1":
-        set_flag(ch, PlayerFlag.ABSORB, True)
-        d.send(
-            "\r\n"
-            "@RAnswer The following questions carefully, they may construct your alignment in "
-            "conflict with your trainer, or your stats contrary to your liking.\r\n"
-            "\r\n"
-        )
-        d.send("\r\n@WQuestion (@G1@W out of @g10@W)")
-    elif c == "2":
-        set_flag(ch, PlayerFlag.REPAIR, True)
-        d.send(
-            "\r\n"
-            "@RAnswer The following questions carefully, they may construct your alignment in "
-            "conflict with your trainer, or your stats contrary to your linking.\r\n"
-            "\r\n"
-        )
-    elif c == "3":
-        set_flag(ch, PlayerFlag.SENSEM, True)
-        d.send(
-            "\r\n"
-            "@RAnswer The following questions carefully, they may construct your alignment in "
-            "conflict with your trainer or your stats contrary to your liking.\r\n"
-            "\r\n"
-        )
-    else:
+    choice = _menu_choice(arg, "123")
+    if choice < 0:
         d.send("@wThat is not a correct selection, try again.@n\r\n")
         return
+    set_flag(nn(d.character), _MODELS[choice], True)
+    d.send(
+        "\r\n"
+        "@RAnswer The following questions carefully, they may construct your alignment in "
+        "conflict with your trainer, or your stats contrary to your liking.\r\n"
+        "\r\n"
+    )
+    d.send("@WQuestion (@G1@W out of @g10@W)\r\n")
     _next_step(d)
 
 
@@ -1581,18 +1565,7 @@ class StatPoints(Editor):
         self.finished = finished
 
     def log_leave(self) -> None:
-        """only on a disconnection: creation ends the points itself"""
-        ch = self.ch
-        mudlog(
-            self.world,
-            LogLevel.BRIEF,
-            AdminLevel.IMMORTAL,
-            True,
-            "OLC: {} stops editing zone {:d} allowed zone {:d}",
-            ch.display_name(),
-            raw_or_none(None),
-            raw_or_none(ch.olc_zone),
-        )
+        """Nothing: creation's stat points aren't building."""
 
     def menu(self) -> None:
         ch = self.ch

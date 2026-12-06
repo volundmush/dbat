@@ -162,9 +162,8 @@ def _auto_vitals(ch: Character) -> str:
         text += str_format("PL: {:d} ", ch.current_power_level())
     if ch.current_stamina() * 4 < ch.maximum_stamina():
         text += str_format("STA: {:d} ", ch.current_stamina())
-    # quirk: ki() is always 0 and max_ki a bonus (normally 0), not the maximum, so this never shows (Q21)
-    if ch.ki() * 4 < ch.max_ki:
-        text += str_format("KI: {:d} ", ch.ki())
+    if ch.current_ki() * 4 < ch.maximum_ki():
+        text += str_format("KI: {:d} ", ch.current_ki())
     return text
 
 
@@ -212,7 +211,7 @@ def _status_line(g: GameWorld, d: GameSession, ch: Character) -> str:
     if has_flag(ch, PrefFlag.AFK) and decorated:
         parts.append("AFK - ")
     if has_flag(ch, PlayerFlag.FISHING) and decorated:
-        parts.append("FISHING -")  # quirk: no space after it, as the others have (Q22)
+        parts.append("FISHING - ")
     return "".join(parts) + "@n\n" if parts else ""
 
 

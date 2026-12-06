@@ -6,14 +6,7 @@ journeys are in login_more.grid.
 
 Of the 2,681 lines in scope, 205 are unreached (657 before N0's journeys); all are listed here.
 
-## Dead code (for the N8 quirk review)
-- net/login.py `_confirm_name` (CON_NAME_CNFRM): nothing enters the state; a new character's name is
-  confirmed by the account menu's slot instead.
-- net/login.py `_start_new_character`'s and `_remake_deleted_character`'s "Invalid name" when the name is being made on
-  another connection. `Valid_Name`'s check looks for a creating character's idnum of -1, but a new character's is 0, so
-  two accounts can make the same name at once ("more: account, the same new name twice at once" shows it).
-- net/login.py `_refund_deleted_character`: the race's own refund on deleting a character; `race_rpp_refund()` is always
-  0.
+## Dead code
 - net/chargen.py 1242, 1244: `_next_step` from a help menu; choosing in a help menu shows the help and never steps on.
 - net/chargen.py 1310, 1312, 1314: a base PL, ki or stamina of 0 or less after creation's rolls; the rolls never give
   one.
@@ -22,12 +15,11 @@ Of the 2,681 lines in scope, 205 are unreached (657 before N0's journeys); all a
 - net/chargen.py 866: a trait's gain that is neither a dice roll nor a fixed number; every trait is one of the two.
 - net/login.py `parse_line`: a session in a state no menu knows, or a menu line with no character; every state
   that can be entered has a handler, and logging in always makes the character first.
-- net/chargen.py 1429-1431 `StatPoints.log_leave`: hanging up during stat points ("more: chargen, hanging up during
-  stat points") closes the connection, which frees a character who isn't playing before it lets go of the editor, so
-  `Editor.leave()` finds no character and logs nothing.
+- net/chargen.py `StatPoints.log_leave` (which logs nothing since N8, Q20): hanging up during stat points ("more:
+  chargen, hanging up during stat points") frees a character who isn't playing before it lets go of the editor, so
+  `Editor.leave()` finds no character and never calls it.
 - net/input.py 32: a queued line longer than an input line; typed lines are cut before they're queued, and aliases
   can't grow one past it.
-- net/prompt.py `_auto_vitals`'s KI (57 then), which compares `ki()`, always 0 (a quirk for N8).
 - net/prompt.py `_gauge`'s percentage with a maximum ki or stamina of 0 or less (305, 331 then); a playing character
   always has some.
 
@@ -77,49 +69,48 @@ too: running a copyover out from a journey would exec the test process.
 - net/output.py 50 then (now `OutputBuffer.write`'s overflow notice): one text whose colour codes grow it past the
   whole buffer; `colourize` stops counting at the buffer's size.
 
-## Quirks found so far (for the N8 review)
+## Quirks reviewed in N8
 
-Kept byte-identical until N8, which proposes a fix for each. The list grows as the stages read the code.
+Kept byte-identical through N1-N7, then reviewed in N8 (2026-12-06): the user approved every proposed fix. Each fixed
+quirk's journeys were re-recorded and traced to it; the four with no journey got one ("more: input, a line too long by
+one space", "more: input, history's oldest line", "more: account, deleting it, in any case", "more: stat, its lists").
 
 ```
-Marked in the code (# quirk):
- Q1  input.py   a NUL byte ends what's kept of an unfinished line, and a line with a NUL before its newline has no newline
- Q2  input.py   "Line too long" only when a doubled $ fills the last of the room; any other long line is cut silently
- Q3  colour.py  a colour number read by atoi's rules (leading spaces, a sign)
- Q4  login.py   login interest: reconnecting pays the bank's rate, entering from the menu 2% (max 7,500/day)
- Q5  structs.py  Account.create: the level and customfile written aren't kept in memory; create_customs() then makes
-                the file
+Fixed:
+ Q1  input.py    a NUL byte is dropped like any unprintable one; the rest of the line, and its newline, are kept
+ Q2  input.py    "Line too long" whenever something printable is cut, not only a $ doubled into the last of the room
+ Q3  colour.py   @[num] reads its digits only (atoi's leading spaces and sign gave a colour; 12 golden vectors changed)
+ Q4  login.py    login interest is the bank's rate, as reconnecting and the hourly payout pay; the menu's 2% is gone
+ Q5  structs.py  Account.create writes customfile 0, as memory has it; the first entry still makes the customs file
+ Q6  session.py  "!text" looks back through every history slot, the oldest too
+ Q7  login.py    _confirm_name (CON_NAME_CNFRM, which nothing entered) removed; the state stays in the enum
+ Q8  bans.py     Valid_Name refuses a name a player with no idnum yet has in another session (it looked for -1)
+ Q9  login.py    "Character missing...", "That character is already taken.", "The game is temporarily restricted...",
+                 "Nothing was deleted. Phew." come before the menu they return to
+ Q10 login.py    "Reconnecting to unswitched char." ends its line
+ Q11 login.py    "Your account has been usurped..." ends its line
+ Q12 login.py    "You want your user name to be"
+ Q13 login.py    "Enter New Password, or M for menu:"
+ Q14 login.py    "character slots available!"
+ Q15 login.py    account and character deletion take yes and no in any case
+ Q16 connection.py "Sorry, Dragonball Advent Truth is full right now"
+ Q17 accounts.py finger: "That user's account file can't be read."; the unused RP Bank line is gone
+ Q18 chargen.py  the android models have one message ("liking"), then "Question (1 out of 10)" with its line ending
+ Q19 chargen.py  "That is not a sex."
+ Q20 chargen.py  StatPoints.log_leave logs nothing (it said "OLC: ... stops editing zone", and could never run)
+ Q21 prompt.py   the automatic prompt's KI compares current_ki() with maximum_ki(), as PL and STA do
+ Q22 prompt.py   "FISHING - "
+ Q23 login.py    the race refund on deletion, always 0, and race_rpp_refund() removed
+ Q26 info.py     stat room/obj/char lists count what each name sends (colour codes too) and wrap near column 62; a
+                 short last line is ended
+ Q27 output.py   a lone "\r" of an interrupted prompt counts as nothing sent
 
-Found in N0:
- Q6  input.py   history: "!text" searches from the newest back but never looks at the oldest slot
- Q7  login.py   CON_NAME_CNFRM's handler (_confirm_name) is dead: nothing enters the state
- Q8  bans.py/login Valid_Name's "being made on another connection" check needs idnum -1; new characters have 0, so two
-                accounts can create the same name at once (login's two "Invalid name" branches dead)
- Q9  login.py   messages sent after the menu they return to: "Character missing. Emptying slot.", "That character is
-                already taken.", "The game is temporarily restricted...", "Nothing was deleted. Phew."
- Q10 login.py   "Reconnecting to unswitched char." has no line ending
- Q11 login.py   "Your account has been usurped by someone who knows its password!@n" has no line ending
- Q12 login.py   "You want you user name to be" (twice) vs "You want your user name to be" (once)
- Q13 login.py   "Enter New Password, or M for menu::" (two colons)
- Q14 login.py   "You only have {} character slots avaialable!"
- Q15 login.py   account and character deletion take only "yes"/"YES" exactly ("Yes" refused)
- Q16 connection.py the full-game message says "CircleMUD is full right now"
- Q17 accounts.py finger: "That user is bugged! Report to Iovan."; "RP Bank ... (unused!)"
- Q18 chargen.py android model: option 2 says "contrary to your linking"; only option 1 shows "Question (1 out of 10)",
-                and it has no line ending
- Q19 chargen.py "That is not a sex.." (two dots)
- Q20 chargen.py StatPoints.log_leave ("OLC: ... stops editing zone ...") is dead: GameSession.close frees the character first
- Q21 prompt.py  the automatic prompt's KI compares ki() (always 0) with max_ki (a bonus, normally 0, not the maximum),
-                so it never shows; PL and STA compare the real current and maximum values
- Q22 prompt.py  "FISHING -" lacks the space the other flags have ("FISHING - ")
- Q23 login.py   _refund_deleted_character's race refund on deletion is always 0 (race_rpp_refund's table commented
-                out) -- dead branch
- Q24 vitals.py  set_current_stamina_percent sets nothing (out of scope: entities; noted only)
- Q25 login.py   _motd_read ignores what's typed (any line goes to the menu) -- probably intended; note only
+Kept:
+ Q24 vitals.py   set_current_stamina_percent sets nothing (entities, outside this plan)
+ Q25 login.py    _motd_read takes any line on to the menu (intended)
 
-Found in N4:
- Q26 info.py    stat room adds send()'s return, the room left in the output, to its column count, so it wraps after
-                every name (send_to_char's return in the C++ too)
- Q27 output.py  when only the "\r" of an interrupted prompt's "\r\n" is sent, it counts as one character of the output
-                sent, which is then dropped
+Found in N8, awaiting a decision:
+ Q28 login.py    _confirm_name (Q7) held the only checks that a new character may be made: a site banned for new
+                 characters only (Ban.NEW) is instead refused at the account name, like any ban, so its players can't
+                 log in at all; and a wizlock below 101 doesn't stop new characters
 ```

@@ -81,17 +81,15 @@ class History:
         self.pos = (self.pos + 1) % HISTORY_SIZE
 
     def recall(self, prefix: str) -> str | None:
-        """The latest line in the ring that prefix abbreviates (it becomes the last), or None. It looks back from the
-        newest, and stops before the oldest (quirk: that one is never looked at)."""
+        """The latest line in the ring that prefix abbreviates (it becomes the last), or None, looking back from the
+        newest to the oldest."""
         from dbat.util.stringutils import is_abbrev
 
-        at = (self.pos - 1) % HISTORY_SIZE
-        while at != self.pos:
-            line = self.lines[at]
+        for back in range(1, HISTORY_SIZE + 1):
+            line = self.lines[(self.pos - back) % HISTORY_SIZE]
             if line and is_abbrev(prefix, line):
                 self.last = line
                 return line
-            at = (at - 1) % HISTORY_SIZE
         return None
 
 

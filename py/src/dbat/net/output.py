@@ -82,8 +82,8 @@ def flush_output(t: GameSession) -> FlushResult:
     if t.has_prompt:  # it interrupts the last prompt
         t.has_prompt = False
         sent = send_now(t.transport, packet)
-        if sent is not None and sent >= 2:  # quirk: a lone "\r" sent counts as a character of the output (Q27)
-            sent -= 2
+        if sent is not None:  # the "\r\n" isn't output (all or part of it sent, none of the output was)
+            sent = max(0, sent - 2)
     else:
         sent = send_now(t.transport, unprompted)
     if sent is None:

@@ -25,11 +25,8 @@ class ReadResult(Enum):
 
 
 def _find_newline(raw: str, start: int) -> int | None:
-    """Where the next newline in raw is, from start on; none if there is none before a NUL byte (quirk: the C string
-    the input was ended there)."""
+    """Where the next newline in raw is, from start on, if there is one."""
     for i in range(start, len(raw)):
-        if raw[i] == "\0":
-            return None
         if raw[i] in NEWLINES:
             return i
     return None
@@ -38,10 +35,6 @@ def _find_newline(raw: str, start: int) -> int | None:
 def _read_available(t: GameSession) -> int | ReadResult:
     """Reads what has come for t onto its raw input, until there's a newline: where the first is, or WAITING, or LOST.
     Returns after the first read with nothing in it, so a client that sends no newline never holds the game up."""
-    # quirk: what is kept of an unfinished line ends at a NUL byte in it, as the C string it was
-    nul = t.raw_input.find("\0")
-    if nul != -1:
-        t.raw_input = t.raw_input[:nul]
     while True:
         room = MAX_RAW_INPUT_LENGTH - 1 - len(t.raw_input)
         if room == 0:
@@ -61,7 +54,8 @@ def _read_available(t: GameSession) -> int | ReadResult:
 
 def clean_line(raw: str) -> tuple[str, bool]:
     """The line in raw: backspace and DEL rub out, only printable ASCII is kept, and each $ is doubled, all within
-    MAX_INPUT_LENGTH - 1; and whether it was cut ("Line too long")."""
+    MAX_INPUT_LENGTH - 1 (a NUL byte, like any other unprintable one, is dropped); and whether it was cut, something
+    printable left over ("Line too long")."""
     text: list[str] = []
     room = MAX_INPUT_LENGTH - 1
     i = 0
@@ -74,8 +68,7 @@ def clean_line(raw: str) -> tuple[str, bool]:
             text.append("$$" if c == "$" else c)
             room -= 2 if c == "$" else 1
         i += 1
-    # quirk: only a $ doubled into the last of the room counts as too long; any other long line is just cut
-    return "".join(text), room == 0 and i < len(raw)
+    return "".join(text), any(" " <= c <= "~" for c in raw[i:])
 
 
 def substitute(orig: str, typed: str) -> str | None:
@@ -154,7 +147,5 @@ def read_input(t: GameSession) -> ReadResult:
         while begin < len(raw) and raw[begin] in NEWLINES:
             begin += 1
         end = _find_newline(raw, begin)
-    # the rest waits for its newline (quirk: up to any NUL byte in it)
-    nul = raw.find("\0", begin)
-    t.raw_input = raw[begin:] if nul == -1 else raw[begin:nul]
+    t.raw_input = raw[begin:]  # the rest waits for its newline
     return ReadResult.LINES

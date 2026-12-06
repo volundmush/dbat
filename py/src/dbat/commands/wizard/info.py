@@ -134,7 +134,7 @@ from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_ints, scan_range
 from dbat.util.ctype import is_digit, lower
-from dbat.util.formatting import printf_digits, printf_width, str_format
+from dbat.util.formatting import Formattable, printf_digits, printf_width, str_format
 from dbat.util.screen import CCCYN, CCNRM, CCYEL
 from dbat.util.stringutils import (
     CAP,
@@ -153,6 +153,13 @@ lazy from dbat.commands.olc import print_zone
 
 def _yesno(a: int) -> str:
     return "YES" if a else "NO"
+
+
+def _send_counted(ch: Character, fmt: str, *args: Formattable) -> int:
+    """Sends the text, and says how long it is (colour codes and all), for a list wrapped at a column."""
+    text = str_format(fmt, *args)
+    ch.send(text)
+    return len(text)
 
 
 def _next_char_in_room(room: Room, k: Character) -> bool:
@@ -328,12 +335,14 @@ def _do_stat_room(ch: Character) -> None:
         if not ch.can_see(k):
             continue
 
-        column += ch.send("{} @y{}@n({})", "," if found else "", k.display_name(), "PC" if not k.is_npc() else ("NPC" if not k.is_mob() else "MOB"))  # fmt: skip
+        column += _send_counted(ch, "{} @y{}@n({})", "," if found else "", k.display_name(), "PC" if not k.is_npc() else ("NPC" if not k.is_mob() else "MOB"))  # fmt: skip
         found += 1
         if column >= 62:
             ch.send("{}\r\n", "," if _next_char_in_room(rm, k) else "")
             found = 0
             column = 0
+    if column:  # the last line, not wrapped
+        ch.send("\r\n")
 
     if rm.contents:
         ch.send("Contents:@g")
@@ -344,12 +353,14 @@ def _do_stat_room(ch: Character) -> None:
             if not ch.can_see_object(j):
                 continue
 
-            column += ch.send("{} {}", "," if found else "", j.short_description)
+            column += _send_counted(ch, "{} {}", "," if found else "", j.short_description)
             found += 1
             if column >= 62:
                 ch.send("{}\r\n", "," if _next_obj_in(rm.contents, j) else "")
                 found = 0
                 column = 0
+        if column:
+            ch.send("\r\n")
         ch.send("@n")
 
     for i in Direction:
@@ -471,12 +482,14 @@ def _do_stat_object(ch: Character, j: Object) -> None:
 
         found = 0
         for j2 in j.inventory:
-            column += ch.send("{} {}", "," if found else "", j2.short_description)
+            column += _send_counted(ch, "{} {}", "," if found else "", j2.short_description)
             found += 1
             if column >= 62:
                 ch.send("{}\r\n", "," if _next_obj_in(j.contains, j2) else "")
                 found = 0
                 column = 0
+        if column:
+            ch.send("\r\n")
         ch.send("@n")
 
     found = 0
@@ -611,13 +624,15 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         ch.send("Hunger: {:d}, Thirst: {:d}, Drunk: {:d}\r\n", k.condition(Condition.HUNGER), k.condition(Condition.THIRST), k.condition(Condition.DRUNK))  # fmt: skip
 
     master = k.master
-    column = ch.send("Master is: {}, Followers are:", master.display_name() if master is not None else "<none>")
+    column = _send_counted(
+        ch, "Master is: {}, Followers are:", master.display_name() if master is not None else "<none>"
+    )
     if not k.follower_ids:
         ch.send(" <none>\r\n")
     else:
         followers = list(k.followers)
         for n, f in enumerate(followers):
-            column += ch.send("{} {}", "," if found else "", f.name_seen_by(ch))
+            column += _send_counted(ch, "{} {}", "," if found else "", f.name_seen_by(ch))
             found += 1
             if column >= 62:
                 ch.send("{}\r\n", "," if n + 1 < len(followers) else "")

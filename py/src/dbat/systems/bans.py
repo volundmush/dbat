@@ -13,11 +13,11 @@ from dbat.consts import (
     LogLevel,
 )
 from dbat.entities import Character
-from dbat.entities.characters import desc_is_playing
 from dbat.structs import GameWorld, ban_list_element
 from dbat.util.args import take_arg
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
+lazy from dbat.net.session import GameSession
 lazy from dbat.storage.etc import save_bans
 
 __all__ = ["Valid_Name", "do_ban", "do_unban", "free_ban_list", "isbanned"]
@@ -97,13 +97,15 @@ def do_unban(ch: Character, argument: str) -> None:
     save_bans(g)
 
 
-def Valid_Name(g: GameWorld, newname: str) -> bool:
-    """Whether newname may be a character's: not being made on another connection (a creating character's idnum is
-    -1), with a vowel, and with nothing in the invalid list in it."""
+def Valid_Name(g: GameWorld, newname: str, asking: GameSession) -> bool:
+    """Whether newname may be a character's (or an account's): not a new character's being made in another session
+    (a player with no idnum yet), with a vowel, and with nothing in the invalid list in it."""
     for dt in g.each_connection():
         ch = dt.character
-        if ch is not None and ch.display_name() and str_eq_nocase(ch.display_name(), newname) and ch.idnum == -1:
-            return desc_is_playing(dt)
+        if dt is asking or ch is None or ch.is_npc() or ch.idnum:
+            continue
+        if ch.display_name() and str_eq_nocase(ch.display_name(), newname):
+            return False
     # invalid if it has no vowels
     if not any(c in "aeiouyAEIOUY" for c in newname):
         return False

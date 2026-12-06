@@ -48,7 +48,6 @@ from dbat.consts.other.screen import (
     ANSISEPSTR,
     ANSISTART,
 )
-from dbat.util.cscan import c_atol
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 from dbat.util.stringutils import until_nul
@@ -147,7 +146,10 @@ def colourize(g: HasRng, txt: str, parse: bool, choices: Mapping[int, str], maxl
             at += 1
             if at == n:
                 break  # "@[" ending the text: nothing more
-            i = c_atol(txt[at:])  # quirk: atoi()'s rules, leading spaces and a sign too
+            digits = at
+            while digits < n and is_digit(txt[digits]):
+                digits += 1
+            i = int(txt[at:digits]) if digits > at else 0  # its digits only
             if i < 0 or i >= NUM_COLOR:
                 i = COLOR_NORMAL
             replacement = _choice(choices, i)

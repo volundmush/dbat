@@ -63,7 +63,7 @@ from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import do_start
 from dbat.systems.mail import has_mail
 from dbat.systems.player_index import remove_player
-from dbat.systems.races import race_rpp_refund, racial_body_parts
+from dbat.systems.races import racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
 from dbat.util.asserts import nn
@@ -270,23 +270,18 @@ def _parse_name(typed: str) -> str | None:
 # ---- Notices at login -------------------------------------------------
 
 
-def _pay_login_interest(ch: Character, reconnecting: bool) -> None:
-    """Interest owed since the last payout, for one to three days. Reconnecting pays the bank's own rate; entering from
-    the menu pays 2% (at most 7,500 a day), and says so even when that's nothing. (quirk: two rates)"""
+def _pay_login_interest(ch: Character) -> None:
+    """Interest owed since the last payout, for one to three days, at the bank's rate (as it's paid to those
+    online)."""
     g = ch.world
     if g.LASTINTEREST == 0 or ch.lastint >= g.LASTINTEREST:
         return
     diff = g.LASTINTEREST - ch.lastint
     days = max(1, min(3, diff // 86400))
     ch.lastint = g.LASTINTEREST
-    if reconnecting:
-        per_day = ch.bank_interest()
-        if not per_day:
-            return
-    else:
-        if ch.bank_gold <= 0:
-            return
-        per_day = min(7500, ch.bank_gold // 100 * 2)
+    per_day = ch.bank_interest()
+    if per_day <= 0:
+        return
     total = per_day * days
     ch.bank_gold = ch.bank_gold + total
     ch.send(
@@ -310,7 +305,7 @@ def _login_notices(d: GameSession, reconnecting: bool) -> None:
             " available entries.@n\r\n",
             g.LASTNEWS,
         )
-    _pay_login_interest(ch, reconnecting)
+    _pay_login_interest(ch)
 
 
 # ---- Logging in to a character already in the game -------------------
@@ -434,7 +429,7 @@ def _usurped(d: GameSession) -> None:
 def _unswitched(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
-    d.send("Reconnecting to unswitched char.")
+    d.send("Reconnecting to unswitched char.\r\n")
     mudlog(
         g,
         LogLevel.NORMAL,
@@ -501,14 +496,14 @@ def _payout(g: GameWorld, num: int) -> None:
             ch.rewtime = g.LASTPAYOUT
 
 
-def _acceptable_name(g: GameWorld, typed: str) -> str | None:
+def _acceptable_name(g: GameWorld, typed: str, d: GameSession) -> str | None:
     """A character name: letters only, 2 to MAX_NAME_LENGTH of them, allowed, and not a fill or reserved word."""
     name = _parse_name(typed)
     if name is None:
         return None
     ok = (
         2 <= len(name) <= MAX_NAME_LENGTH
-        and Valid_Name(g, name)
+        and Valid_Name(g, name, d)
         and not is_fill_word(name)
         and not is_reserved_word(name)
     )
@@ -520,8 +515,8 @@ def _character_missing(d: GameSession) -> None:
     d.account.empty_slots_named(d.loading)
     d.loading = ""
     d.account.save()
-    d.enter(ConnectionState.UMENU)
     d.send("Character missing. Emptying slot.\r\n")
+    d.enter(ConnectionState.UMENU)
 
 
 def _new_character(d: GameSession) -> Character:
@@ -538,7 +533,7 @@ def _start_new_character(d: GameSession, name: str) -> None:
     """A new character in the empty slot chosen: on to creation."""
     g = d.world
     # Check for multiple creations of a character.
-    if not Valid_Name(g, name):
+    if not Valid_Name(g, name, d):
         d.send("Invalid name, please try another.\r\nName: ")
         return
     ch = nn(d.character)
@@ -561,7 +556,7 @@ def _remake_deleted_character(d: GameSession, name: str) -> None:
     nn(d.character).free()
     d.character = None  # Valid_Name looks at every connection's character
     # Check for multiple creations...
-    if not Valid_Name(g, name):
+    if not Valid_Name(g, name, d):
         d.send("@YInvalid name@n, please try @Canother.@n\r\nName: ")
         return
     ch = _new_character(d)
@@ -597,8 +592,8 @@ def _log_in_character(d: GameSession) -> None:
         d.state = ConnectionState.CLOSE
         return
     if ch.total_level() < g.circle_restrict < 101:
-        d.enter(ConnectionState.UMENU)
         d.send("The game is temporarily restricted to at least {:d} level.\r\n", g.circle_restrict)
+        d.enter(ConnectionState.UMENU)
         mudlog(
             g,
             LogLevel.NORMAL,
@@ -632,7 +627,7 @@ def _character_name(d: GameSession, arg: str) -> None:
             d.send("Enter name: ")
             return
         d.loading = arg
-    tmp_name = _acceptable_name(g, d.loading)
+    tmp_name = _acceptable_name(g, d.loading, d)
     if not tmp_name:
         d.send("Invalid name, please try another.\r\nName: ")
         return
@@ -644,8 +639,8 @@ def _character_name(d: GameSession, arg: str) -> None:
             _start_new_character(d, tmp_name)
         return
     if d.new_slot > 0:
-        d.enter(ConnectionState.UMENU)
         d.send("That character is already taken.\r\n")
+        d.enter(ConnectionState.UMENU)
         d.new_slot = 0
         return
     ch.pfilepos = player_i
@@ -653,49 +648,6 @@ def _character_name(d: GameSession, arg: str) -> None:
         _remake_deleted_character(d, tmp_name)
     else:
         _log_in_character(d)
-
-
-@menu(ConnectionState.CONFIRM_NAME)
-def _confirm_name(d: GameSession, arg: str) -> None:
-    """Is that the new character's name? (quirk: nothing enters this state, Q7)"""
-    g = d.world
-    ch = nn(d.character)
-    if _first_char(arg).upper() == "Y":
-        if isbanned(g, d.host) >= Ban.NEW:
-            mudlog(
-                g,
-                LogLevel.NORMAL,
-                AdminLevel.GOD,
-                True,
-                "Request for new char {} denied from [{}] (siteban)",
-                ch.name,
-                d.host,
-            )
-            d.send("Sorry, new characters are not allowed from your site!\r\n")
-            d.state = ConnectionState.CLOSE
-            return
-        if g.circle_restrict:
-            d.send("Sorry, new players can't be created at the moment.\r\n")
-            mudlog(
-                g,
-                LogLevel.NORMAL,
-                AdminLevel.GOD,
-                True,
-                "Request for new char {} denied from [{}] (wizlock)",
-                ch.name,
-                d.host,
-            )
-            d.state = ConnectionState.CLOSE
-            return
-        d.idle_ticks = 0
-        d.send("@MNew character.@n\r\nGive me a @gpassword@n for @C{}@n: ", ch.name)
-        d.state = ConnectionState.NEW_PASSWORD
-    elif _first_char(arg) in ("n", "N"):
-        d.send("Okay, what IS it, then? ")
-        ch.name = ""
-        d.state = ConnectionState.GET_NAME
-    else:
-        d.send("Please type Yes or No: ")
 
 
 @menu(ConnectionState.GET_USER)
@@ -713,7 +665,7 @@ def _account_name(d: GameSession, typed: str) -> None:
         d.send("Try again, username?\r\n")
         return
     arg = CAP(typed)
-    if not Valid_Name(g, arg):
+    if not Valid_Name(g, arg, d):
         d.send("Invalid name. Username?\r\n")
         return
     if not all(("a" <= c <= "z") or ("A" <= c <= "Z") for c in arg):
@@ -733,7 +685,7 @@ def _account_name(d: GameSession, typed: str) -> None:
             d.state = ConnectionState.CLOSE
         else:
             d.account.user = arg
-            _ask_account_name_confirmed(d, "you")  # quirk: "you" (Q12)
+            _ask_account_name_confirmed(d)
             d.state = ConnectionState.USER_CONF
     elif g.circle_restrict == 101:
         d.account.user = arg
@@ -768,11 +720,11 @@ def _confirm_account_name(d: GameSession, arg: str) -> None:
         d.send("Enter Username: \n")
         d.state = ConnectionState.GET_USER
     else:
-        _ask_account_name_confirmed(d, "your" if not arg else "you")  # quirk: "you" but for an empty line (Q12)
+        _ask_account_name_confirmed(d)
 
 
-def _ask_account_name_confirmed(d: GameSession, your: str) -> None:
-    d.send("You want {} user name to be, {}?\r\n", your, d.account.user)
+def _ask_account_name_confirmed(d: GameSession) -> None:
+    d.send("You want your user name to be, {}?\r\n", d.account.user)
     d.send("Yes or no: \n")
 
 
@@ -847,7 +799,7 @@ def _password(d: GameSession, arg: str) -> None:
                 continue
             if str_eq_nocase(k.account.user, d.account.user):
                 k.state = ConnectionState.DISCONNECT if k.state == ConnectionState.PLAYING else ConnectionState.CLOSE
-                k.send("Your account has been usurped by someone who knows its password!@n")
+                k.send("Your account has been usurped by someone who knows its password!@n\r\n")
         d.enter(ConnectionState.UMENU)
         return
     g.send_to_imm(str_format("Username, {}, password failure!", CAP(d.account.user)))
@@ -920,7 +872,7 @@ def _choose_slot(d: GameSession, n: int) -> None:
         return
     if n > 3 and d.account.total < n:
         show_account_menu(d)
-        d.send("You only have {:d} character slots avaialable!\r\n", d.account.total)
+        d.send("You only have {:d} character slots available!\r\n", d.account.total)
         return
     name = d.account.slots[n - 1]
     if str_eq_nocase(name, "Empty"):
@@ -942,7 +894,7 @@ def _option_quit(d: GameSession) -> None:
 
 
 def _option_password(d: GameSession) -> None:
-    d.send("Enter New Password, or M for menu::\n")
+    d.send("Enter New Password, or M for menu:\n")
     d.state = ConnectionState.NEW_PASSWORD
 
 
@@ -1100,22 +1052,22 @@ def _main_menu(d: GameSession, arg: str) -> None:
 
 @menu(ConnectionState.DELETE_CONFIRM_1)
 def _confirm_account_delete(d: GameSession, arg: str) -> None:
-    """Delete the account and all its characters? (quirk: only "yes" or "YES", Q15)"""
-    if arg in ("yes", "YES"):
+    """Delete the account and all its characters? (yes or no, in any case)"""
+    if str_eq_nocase(arg, "yes"):
         d.send("Your user and character files have been deleted. Good bye.\n")
         if not d.account.delete(d.world):
             d.send("Error. Your user file doesn't even exist!\n")
         d.state = ConnectionState.CLOSE
-    elif arg in ("no", "NO"):
-        d.enter(ConnectionState.UMENU)
+    elif str_eq_nocase(arg, "no"):
         d.send("Nothing was deleted. Phew.\n")
+        d.enter(ConnectionState.UMENU)
     else:
         d.send("Clearly type yes or no. Yes to delete and no to return to the menu.\nYes or no:\n")
 
 
 def _refund_deleted_character(d: GameSession) -> None:
     """RPP back for a deleted character: 2 for every 10 levels, once past level 19 (past 40 for the races that level
-    free that far; none for the restricted races), and the race's own refund past level 1."""
+    free that far; none for the restricted races)."""
     ch = nn(d.character)
     level = ch.total_level()
     cheap = ch.is_cheap_race()
@@ -1125,18 +1077,14 @@ def _refund_deleted_character(d: GameSession) -> None:
         d.account.rpp += refund
     if cheap and level <= 40:
         d.send("@D[@gSince your race doesn't cost RPP to level before 40 you are refunded 0 RPP.@D]@n\r\n")
-    refund = race_rpp_refund(ch.race)
-    if refund and level > 1:
-        d.send("@D[@g{:d} RPP refunded to your account for your {} character.@D]@n\r\n", refund, ch.true_race_name())
-        d.account.rpp += refund
 
 
 @menu(ConnectionState.DELETE_CONFIRM_2)
 def _confirm_character_delete(d: GameSession, arg: str) -> None:
-    """Delete the character? (quirk: only "yes" or "YES", Q15)"""
+    """Delete the character? (yes or no, in any case)"""
     g = d.world
     ch = nn(d.character)
-    if arg in ("yes", "YES"):
+    if str_eq_nocase(arg, "yes"):
         if has_flag(ch, PlayerFlag.FROZEN):
             d.send("You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
             d.state = ConnectionState.CLOSE

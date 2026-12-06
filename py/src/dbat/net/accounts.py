@@ -20,7 +20,7 @@ def finger_account(ch: Character, name: str) -> None:
         ch.send("That user doesn't exist.\r\n")
         return
     if not got:
-        ch.send("That user is bugged! Report to Iovan.\r\n")
+        ch.send("That user's account file can't be read.\r\n")
         return
 
     ch.send("@D[@gUsername   @D: @w{:<30}@D]@n\r\n", a.user)
@@ -32,7 +32,6 @@ def finger_account(ch: Character, name: str) -> None:
     ch.send("@D[@gTotal Slots@D: @w{:<30d}@D]@n\r\n", a.total)
     ch.send("@D[@gRP Points  @D: @w{:<30d}@D]@n\r\n", a.rpp)
     if ch.admlevel >= AdminLevel.IMMORTAL:
-        ch.send("@D[@gRP Bank    @D: @w{:<30d}@D]@n (unused!)\r\n", a.rbank)
         for n in range(1, MAX_ACCOUNT_SLOTS + 1):
             ch.send("@D[@gCh. Slot {:d} @D: @w{:<30}@D]@n\r\n", n, a.slots[n - 1])
         ch.send("\n")

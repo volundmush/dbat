@@ -101,7 +101,7 @@ def admit(g: GameWorld, transport: Transport, host: str) -> GameSession | None:
     """A session for a newly connected client, greeted, unless the game is full or the site isn't welcome."""
     # make sure we have room for it
     if sum(1 for _ in g.each_connection()) >= g.config_info.operation.max_playing:
-        _refuse(transport, "Sorry, CircleMUD is full right now... please try again later!\r\n")
+        _refuse(transport, "Sorry, Dragonball Advent Truth is full right now... please try again later!\r\n")
         return None
 
     site = host[:HOST_LENGTH]

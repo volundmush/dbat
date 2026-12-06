@@ -90,6 +90,15 @@ line "no"
 line "d"
 line "yes"
 
+journey "more: account, deleting it, in any case"
+    rich_account()
+line "Tester"
+line "Pa55word1"
+line "d"
+line "No"
+line "d"
+line "Yes"
+
 journey "more: account, a character missing"
     missing_in_slot()
 line "Tester"
@@ -325,6 +334,30 @@ after "say five"
 after "!lo"
 after "!say"
 after "!nothing"
+
+journey "more: input, a line too long by one space" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@fill 8191 $"
+after "@raw ab\\r\\n"
+
+journey "more: input, history's oldest line" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "say alpha"
+after "look"
+after "look"
+after "look"
+after "look"
+after "!say"
 
 journey "more: output, one text past the whole buffer" drive
 line "Tester"
@@ -990,6 +1023,30 @@ after "Tester"
 after "Pa55word1"
 after "d"
 after "yes"
+
+journey "more: stat, its lists" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    let m0 = read_mobile(323)
+    char_to_room(m0, char_get_in_room(att))
+    let m1 = read_mobile(323)
+    char_to_room(m1, char_get_in_room(att))
+    let m2 = read_mobile(323)
+    char_to_room(m2, char_get_in_room(att))
+    let m3 = read_mobile(323)
+    char_to_room(m3, char_get_in_room(att))
+    let m4 = read_mobile(323)
+    char_to_room(m4, char_get_in_room(att))
+    let m5 = read_mobile(323)
+    char_to_room(m5, char_get_in_room(att))
+after "stat room"
+after "stat Testchar"
 
 journey "more: finger, an account" drive
 line "Tester"

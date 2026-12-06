@@ -263,15 +263,17 @@ class Account:
         from dbat.storage.players import write_account
 
         made = Account(user=CAP(self.user), email=self.email, password=self.password, total=3, rpp=0,
-                       slots=["Empty"] * 5, level=0, customfile=True, rbank=0)  # fmt: skip
+                       slots=["Empty"] * 5, level=0, customfile=False, rbank=0)  # fmt: skip
         if not write_account(self.user, made):
             return False
-        # quirk: the level and customfile written aren't taken (Q5)
+        # (no customs file yet: entering the game first makes one)
         self.user = made.user
         self.total = made.total
         self.rpp = made.rpp
         self.rbank = made.rbank
         self.slots = list(made.slots)
+        self.level = made.level
+        self.customfile = made.customfile
         return True
 
     def delete(self, g: GameWorld) -> bool:
