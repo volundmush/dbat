@@ -64,11 +64,12 @@ from dbat.storage.players import (
 from dbat.storage.rent import load_rent
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
-from dbat.structs import GameWorld, descriptor_data, player_special_data
+from dbat.structs import GameWorld, player_special_data
 from dbat.systems.rent import Crash_crashsave
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
 from dbat.vnum import trig_vnum
+lazy from dbat.net.session import GameSession
 
 __all__ = ["main", "run"]
 
@@ -145,7 +146,7 @@ def roundtrip(g: GameWorld) -> None:
     for _, _, names in os.walk("user"):  # every account, by its file's name
         for name in names:
             if name.endswith(".usr"):
-                d = descriptor_data(g)
+                d = GameSession(g)
                 userLoad(d, name.removesuffix(".usr"))
                 save_account(d)
     for z in g.zones.all():

@@ -42,7 +42,6 @@ from dbat.skills import Skill, Spell
 from dbat.structs import (
     GameWorld,
     affected_type,
-    descriptor_data,
     extra_descr_data,
     help_index_element,
     obj_affected_type,
@@ -50,6 +49,7 @@ from dbat.structs import (
     room_direction_data,
 )
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+lazy from dbat.net.session import GameSession
 
 ARENA = room_vnum(301)  # the training yard, with its dummies
 
@@ -682,7 +682,7 @@ def is_snooped(ch: Character) -> bool:
     return ch.desc.snoop_by is not None
 
 
-def desc_character(d: descriptor_data) -> Character | None:
+def desc_character(d: GameSession) -> Character | None:
     return d.character
 
 

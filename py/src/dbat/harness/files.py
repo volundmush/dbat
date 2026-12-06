@@ -296,7 +296,7 @@ def _kinds() -> list[kind]:
     from dbat.storage.rent import load_rent
     from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
     from dbat.storage.world import read_index
-    from dbat.structs import account
+    from dbat.structs import Account
     from dbat.vnum import obj_vnum, room_vnum
 
     w = WORLD
@@ -329,14 +329,14 @@ def _kinds() -> list[kind]:
         return lambda c: load_house(c.g, room_vnum(vnum))
 
     def account_file(c: case_context) -> object:
-        c.account = account()
+        c.account = Account()
         return read_account("zorbexb", c.account)
 
     def customs(c: case_context) -> object:
-        c.d.acct.user = "zorbexb"
+        c.d.account.user = "zorbexb"
         if (customs := read_customs("zorbexb", False)) is not None:
             write_to_output(c.d, customs)
-        return c.d.out.text
+        return c.d.output.text
 
     def intros(c: case_context) -> object:
         return [intro_name(c.ch, word) for word in ("tallguy", "redhair", "Nobody", "nothing")]
@@ -627,7 +627,8 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     from dbat.entities import Character
     from dbat.entities.characters import clear_char
     from dbat.load_error import load_error
-    from dbat.structs import descriptor_data, player_special_data
+    from dbat.net.session import GameSession
+    from dbat.structs import player_special_data
     from dbat.util.encoding import encode
     from dbat.util.log import set_logfile
 
@@ -659,7 +660,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
 
             register_character(c.ch)
             char_to_room(c.ch, next(iter(g.rooms.vnums())))
-    c.d = descriptor_data(g)
+    c.d = GameSession(g)
     before = snapshot(k.roots(c))
     result: object = None
     try:
@@ -675,7 +676,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     roots = k.roots(c)
     roots["returned"] = result
     if k.name != "customs":
-        roots["sent"] = c.d.out.text
+        roots["sent"] = c.d.output.text
     after = snapshot(roots)
     out.append("".join(line + "\n" for line in changes(before, after)))
     shutil.rmtree(work, ignore_errors=True)

@@ -16,11 +16,12 @@ from dbat.consts import (
 from dbat.olc.editor import Editor
 from dbat.olc.fields import REFUSED, Field, FieldKind, fields
 from dbat.storage.text import save_socials
-from dbat.structs import GameWorld, descriptor_data, social_messg
+from dbat.structs import GameWorld, social_messg
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import delete_doubledollar, is_abbrev
 from dbat.vnum import raw_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["SocialEditor", "start_social_editor"]
 
@@ -94,7 +95,7 @@ def _save_to_disk(g: GameWorld) -> None:
 class SocialEditor(Editor):
     """The social editor: one social, found by what it abbreviates or new"""
 
-    def __init__(self, d: descriptor_data, asked: str) -> None:
+    def __init__(self, d: GameSession, asked: str) -> None:
         super().__init__(d)
         self.keyword = asked  # what the builder asked to edit
         self.index = 0  # the social in g.soc_mess_list, or past its end for a new one
@@ -257,7 +258,7 @@ class SocialEditor(Editor):
         self.ask(answer, prompt)
 
 
-def start_social_editor(d: descriptor_data, arg: str) -> None:
+def start_social_editor(d: GameSession, arg: str) -> None:
     """The end of do_oasis_aedit(): the social found (or the question of a new one), as the editor opens."""
     g = d.world
     editor = SocialEditor(d, arg)

@@ -25,13 +25,14 @@ from dbat.olc.editor import Answer, Editor
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.storage.etc import save_house_control
 from dbat.storage.houses import delete_house
-from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum
+from dbat.structs import GameWorld, house_control_rec, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import asctime_text, parse_int, upper_first
 from dbat.value_semantics import assign
 from dbat.vnum import raw_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["HouseEditor", "start_house_editor"]
 
@@ -78,7 +79,7 @@ def _menu_date(when: int, never: str) -> str:
 class HouseEditor(Editor):
     """The house editor: the house in one room, as the house control list has it, or new"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.zone: Zone | None = None  # the zone the house's room is in
         self.number = room_vnum(0)  # the house's room, set before the editor opens
@@ -471,7 +472,7 @@ class HouseEditor(Editor):
         self.done()
 
 
-def start_house_editor(d: descriptor_data, editor: HouseEditor, number: int) -> None:
+def start_house_editor(d: GameSession, editor: HouseEditor, number: int) -> None:
     """The end of do_oasis_hsedit(): the house (or a new one) copied into the editor, and its menu."""
     g = d.world
     ch = nn(d.character)

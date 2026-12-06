@@ -598,10 +598,10 @@ def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
                 ch.send("That person doesn't exist.\r\n")
                 return True
             d = nn(ch.desc)
-            if not d.acct.user:
+            if not d.account.user:
                 ch.send("There is an error. Report to Iovan.")
                 return True
-            if any(str_eq_nocase(vict.display_name(), slot) for slot in d.acct.slots):
+            if any(str_eq_nocase(vict.display_name(), slot) for slot in d.account.slots):
                 ch.send("You can not transfer money to your own offline characters...")
                 vict.free()
                 return True

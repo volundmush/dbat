@@ -69,16 +69,15 @@ from dbat.game_enum import GameEnum
 from dbat.races import Race, genome_by_id
 from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
-from dbat.structs import (
-    GameWorld,
-    affected_type,
-    descriptor_data,
-    extra_descr_data,
-    player_special_data,
-)
+from dbat.structs import GameWorld, affected_type, extra_descr_data, player_special_data
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
+lazy from dbat.net.session import GameSession
 lazy from dbat.storage.players import remember_sensed
+
+
+def desc_set_connected(d: GameSession, v: ConnectionState) -> None:
+    d.connected = v
 
 
 def char_get_in_room(ch: Character) -> room_vnum | None:
@@ -201,11 +200,11 @@ def char_set_class(ch: MobTemplate, v: Sensei) -> None:
     ch.sensei = v
 
 
-def char_get_desc(ch: Character) -> descriptor_data | None:
+def char_get_desc(ch: Character) -> GameSession | None:
     return ch.desc
 
 
-def char_set_desc(ch: Character, v: descriptor_data | None) -> None:
+def char_set_desc(ch: Character, v: GameSession | None) -> None:
     ch.desc = v
 
 
@@ -534,7 +533,7 @@ def extract_obj(obj: Object) -> None:
     obj.extract()
 
 
-def each_desc(g: GameWorld) -> Iterator[descriptor_data]:
+def each_desc(g: GameWorld) -> Iterator[GameSession]:
     return g.each_connection()
 
 

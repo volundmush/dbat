@@ -12,9 +12,9 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, ConnectionState, LogLevel, ScriptType
 from dbat.net.output import write_to_output
-from dbat.structs import descriptor_data
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import log_level_of, mud_log
+lazy from dbat.net.session import GameSession
 
 if TYPE_CHECKING:
     from dbat.dg.program import Line
@@ -133,7 +133,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
         ch.send("@g[ {}{} ]\r\n@n", text, ctx)
 
 
-def report_compile_errors(trig: TriggerTemplate, d: descriptor_data | None = None) -> None:
+def report_compile_errors(trig: TriggerTemplate, d: GameSession | None = None) -> None:
     """Logs why trig's script doesn't compile, a line per error, and tells d too if there is one (trigedit's
     builder)."""
     from dbat.dg.program import Program

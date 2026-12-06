@@ -28,6 +28,7 @@ from dbat.net.accounts import userLoad
 from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
+from dbat.net.transport import SocketTransport
 from dbat.storage.etc import (
     CopyoverMalformed,
     CopyoverPlayer,
@@ -38,11 +39,12 @@ from dbat.storage.etc import (
 )
 from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
-from dbat.structs import GameWorld, descriptor_data, player_special_data, room_vnum
+from dbat.structs import GameWorld, player_special_data, room_vnum
 from dbat.systems.rent import Crash_crashsave, Crash_rentsave
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import until_nul
+lazy from dbat.net.session import GameSession
 
 __all__ = ["copyover_check", "copyover_recover", "execute_copyover", "game_info"]
 
@@ -86,9 +88,10 @@ def _close_orphaned_sockets(g: GameWorld) -> None:
     would otherwise wait forever on a game that doesn't know they're there."""
     closed = 0
     for h in platform.open_sockets():
-        claimed = h == g.listener or any(d.sock == h for d in g.each_connection())
+        claimed = h == g.listener or any(d.transport.handle == h for d in g.each_connection())
         if not claimed:
-            write_to_descriptor(h, "\n\rSomething went wrong during the folding. Please log back in.\n\r")
+            lost = "\n\rSomething went wrong during the folding. Please log back in.\n\r"
+            write_to_descriptor(SocketTransport(h), lost)
             platform.close(h)
             closed += 1
     if closed:
@@ -101,13 +104,14 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         mud_log("SYSERR: copyover_recover: descriptor {:d} for {} isn't a connection.", sock, name)
         return
     # Write something, and check if it goes error-free
-    if write_to_descriptor(sock, "\n\rFolding initiated...\n\r") < 0:
+    transport = SocketTransport(sock)
+    if write_to_descriptor(transport, "\n\rFolding initiated...\n\r") < 0:
         return  # nope: closed
-    d = descriptor_data(g)
-    init_descriptor(d, sock)  # set up various stuff
+    d = GameSession(g)
+    init_descriptor(d, transport)  # set up various stuff
     set_empty_account(d)  # what a new connection has, for userLoad() to fill in
     d.host = host[:HOST_LENGTH]
-    g.descriptors.add(d.desc_num, d)
+    g.descriptors.add(d.number, d)
     d.connected = ConnectionState.CLOSE
 
     # Now, find the pfile
@@ -126,10 +130,10 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         userLoad(d, user)
         found = True
     if not found:  # Player file not found?!
-        write_to_descriptor(sock, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
+        write_to_descriptor(transport, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
         close_socket(d)
         return
-    write_to_descriptor(sock, "\n\rFolding complete.\n\r")
+    write_to_descriptor(transport, "\n\rFolding complete.\n\r")
     set_loadroom = ch.load_room
     ch.load_room = loadroom
     enter_player_game(d)
@@ -162,7 +166,7 @@ def copyover_recover(g: GameWorld) -> None:
     _close_orphaned_sockets(g)
 
 
-def _copyover_player(d: descriptor_data) -> Character | None:
+def _copyover_player(d: GameSession) -> Character | None:
     """Whoever a connection's player really is: someone switched into a mob is still themselves."""
     player = d.original if d.original is not None else d.character
     return player if player is not None and not player.is_npc() and desc_is_playing(d) else None
@@ -181,8 +185,10 @@ def _write_copyover_file(g: GameWorld) -> bool:
             room = here
         elif was is not None and was > room_vnum(1):
             room = was
-        sock = d.sock if isinstance(d.sock, int) else -1
-        players.append(CopyoverPlayer(sock, player.display_name(), d.host or "unknown", room, d.acct.user or "Empty"))
+        handle = d.transport.handle
+        sock = handle if handle is not None else -1
+        user = d.account.user or "Empty"
+        players.append(CopyoverPlayer(sock, player.display_name(), d.host or "unknown", room, user))
     return write_copyover(players, g.circle_restrict)
 
 
@@ -233,18 +239,20 @@ def execute_copyover(g: GameWorld) -> None:
     kept: list[int] = []
     for d in list(g.each_connection()):
         player = _copyover_player(d)
-        sock = d.sock if isinstance(d.sock, int) else platform.no_handle
+        transport = d.transport
+        handle = transport.handle
+        sock = handle if handle is not None else platform.no_handle
         if player is None:
-            write_to_descriptor(sock, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
+            write_to_descriptor(transport, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
             close_socket(d)  # throw'em out
             continue
-        if d.out.text:
-            write_to_descriptor(sock, until_nul(d.out.text))  # whatever they haven't been sent yet (to a '\0')
+        if d.output.text:
+            write_to_descriptor(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')
         if d.connected != ConnectionState.PLAYING:
-            write_to_descriptor(sock, "\n\rWhatever you were editing has been lost.\n\r")
+            write_to_descriptor(transport, "\n\rWhatever you were editing has been lost.\n\r")
         Crash_rentsave(player, 0)
         save_player(player)
-        write_to_descriptor(sock, _FOLD)
+        write_to_descriptor(transport, _FOLD)
         kept.append(sock)
 
     # Everything the game was started with, so that it comes back the same, and in the same place.

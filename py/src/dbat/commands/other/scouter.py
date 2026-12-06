@@ -38,7 +38,7 @@ from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import intro_known, save_player
-from dbat.structs import descriptor_data, obj_vnum, room_vnum
+from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -46,6 +46,7 @@ from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int, str_eq_nocase
 from dbat.vnum import opt_ge, opt_gt, opt_le
+lazy from dbat.net.session import GameSession
 
 __all__ = ["CmdEavesdrop", "CmdScouter", "CmdSnet", "CmdTelepathy", "check_eq"]
 
@@ -380,7 +381,7 @@ def _snet_blocked(ch: Character) -> str:
     return ""
 
 
-def _snet_reaches(ch: Character, d: descriptor_data) -> bool:
+def _snet_reaches(ch: Character, d: GameSession) -> bool:
     """Whether a mortal with a scouter is where ch's message can reach them"""
     g = ch.world
     assert d.character is not None

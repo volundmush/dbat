@@ -22,9 +22,7 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import (
-    GameWorld,
-)
+from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice
 from dbat.vnum import obj_vnum, room_vnum

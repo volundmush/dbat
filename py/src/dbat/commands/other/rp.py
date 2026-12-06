@@ -34,7 +34,7 @@ from dbat.skills import Skill
 from dbat.storage.files import append as append_file
 from dbat.storage.paths import file_size
 from dbat.storage.players import save_player
-from dbat.structs import descriptor_data, obj_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import get_obj_in_list_vis, search_target
@@ -43,6 +43,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.obj_edit import start_custom_order, start_restring
 
 __all__ = [
@@ -55,7 +56,7 @@ __all__ = [
 ]
 
 
-def log_custom(d: descriptor_data, obj: Object) -> None:
+def log_custom(d: GameSession, obj: Object) -> None:
     """A custom piece of equipment bought, written to the custom file (unless it has grown too big)."""
     g = d.world
     try:
@@ -90,7 +91,7 @@ def _pay_rpp(ch: Character, pay: int) -> None:
     ch.rp = ch.rp - pay
     d = ch.desc
     assert d is not None
-    d.acct.rpp = ch.rp
+    d.account.rpp = ch.rp
     save_account(d)
     save_player(ch)
     ch.send("@R{:d}@W RPP paid for your selection. Enjoy!@n\r\n", pay)

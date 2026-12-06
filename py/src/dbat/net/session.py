@@ -1,0 +1,120 @@
+"""A game session (PYTHON_PORT.md §8.17): one player's connection to the game, whatever carries it (its transport),
+with what it's doing (its state), what it has typed and not yet run, what it is yet to be sent, and the account and
+character it is logged in as. (It was the C++'s descriptor_data.)"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+
+from dbat.consts import HISTORY_SIZE, LARGE_BUFSIZE, MAX_INPUT_LENGTH, SMALL_BUFSIZE, ConnectionState
+from dbat.net.transport import NO_TRANSPORT, Transport
+from dbat.structs import Account, ChargenDraft
+lazy from dbat.entities import Character
+lazy from dbat.net.platform import readiness
+lazy from dbat.olc.obj_edit import EquipmentOrder
+lazy from dbat.olc.text_editor import TextEditor
+lazy from dbat.structs import GameWorld
+
+__all__ = ["CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
+
+
+@dataclass(slots=True, eq=False)
+class QueuedLine:
+    """A line waiting to be run: typed, or put there by an alias."""
+
+    text: str = ""
+    aliased: bool = False
+
+
+@dataclass(slots=True, eq=False)
+class CommandQueue:
+    """The lines a session has typed (or its aliases have queued) and not yet run, one a pulse; typed counts those
+    typed, for the flood check."""
+
+    lines: deque[QueuedLine] = field(default_factory=lambda: deque[QueuedLine]())
+    typed: int = 0
+
+    def put(self, text: str, aliased: bool) -> None:
+        self.lines.append(QueuedLine(text, aliased))
+        if not aliased:
+            self.typed += 1
+
+    def get(self) -> QueuedLine | None:
+        """The next line, or None; no longer than an input line."""
+        if not self.lines:
+            return None
+        line = self.lines.popleft()
+        if not line.aliased:
+            self.typed -= 1
+        if len(line.text) > MAX_INPUT_LENGTH - 1:  # lines are queued at most this long
+            line.text = line.text[: MAX_INPUT_LENGTH - 1]
+        return line
+
+    def push_front(self, other: CommandQueue) -> None:
+        """Puts other's lines before this one's, in their order (a complex alias's expansion)."""
+        self.lines.extendleft(reversed(other.lines))
+        self.typed += other.typed
+
+    def clear(self) -> None:
+        """Throws away what's waiting (the "--" command, and closing)."""
+        self.lines.clear()
+        self.typed = 0
+
+
+@dataclass(slots=True, eq=False)
+class History:
+    """What was typed: the last line ("!" repeats it), and the last HISTORY_SIZE in a ring, pos the next to replace
+    ("!text" looks back through them)."""
+
+    last: str = ""
+    lines: list[str] = field(default_factory=lambda: [""] * HISTORY_SIZE)
+    pos: int = 0
+
+
+@dataclass(slots=True, eq=False)
+class OutputBuffer:
+    """What a session is yet to be sent. It holds SMALL_BUFSIZE - 1 characters until a text doesn't fit, then
+    LARGE_BUFSIZE - 1 (large); when that's full, it is in the overflow state and takes nothing more."""
+
+    text: str = ""
+    large: bool = False
+
+    def room(self) -> int:
+        """How many more characters it holds."""
+        return (LARGE_BUFSIZE if self.large else SMALL_BUFSIZE) - 1 - len(self.text)
+
+
+@dataclass(slots=True, eq=False)
+class GameSession:
+    """A player's session, with its world (the first field, with no default, as an entity has), so a session's
+    functions take no GameWorld beside it."""
+
+    world: GameWorld = field(repr=False)
+    transport: Transport = field(default=NO_TRANSPORT)
+    host: str = ""
+    bad_passwords: int = 0  # wrong passwords typed at the account's prompt
+    idle_ticks: int = 0  # ticks idle in a menu or at a password, for the time-outs
+    connected: ConnectionState = ConnectionState.PLAYING
+    number: int = 0  # from 1 to 999, for who and the logs
+    login_time: int = 0
+    text_editor: TextEditor | None = None  # while a text is being written
+    draft: str = ""  # the letter being written
+    has_prompt: bool = False
+    ready: readiness | None = None  # what the server's poll found of the transport
+    raw_input: str = ""  # what has come of a line not yet ended
+    history: History = field(default_factory=lambda: History())
+    output: OutputBuffer = field(default_factory=lambda: OutputBuffer())
+    commands: CommandQueue = field(default_factory=lambda: CommandQueue())
+    character: Character | None = None
+    original: Character | None = None  # an immortal's own body, while switched into another
+    snooping: GameSession | None = None
+    snoop_by: GameSession | None = None
+    olc: object | None = None  # the olc.editor.Editor in use
+    account: Account = field(default_factory=lambda: Account())
+    loading: str = ""  # the character being loaded from the account menu's slot
+    new_slot: int = 0  # the account slot (1-5) a new character is being made in, or 0
+    chargen: ChargenDraft = field(default_factory=lambda: ChargenDraft())
+    news_title: str = ""  # tedit's heading for the news entry being written
+    order: EquipmentOrder | None = None  # an order at the equipment menus (CON_POBJ)
+    title: str = ""

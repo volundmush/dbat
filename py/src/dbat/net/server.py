@@ -177,7 +177,8 @@ def _game_loop(g: GameWorld) -> None:
         polled.add(listener, False)
         descs = list(g.each_connection())
         for d in descs:
-            polled.add(d.sock if isinstance(d.sock, int) else platform.no_handle, True)
+            handle = d.transport.handle
+            polled.add(handle if handle is not None else platform.no_handle, True)
         while (waited := polled.wait(0)) != "ready":
             if waited == "failed":  # a signal arriving here is no reason to stop
                 platform.report_error("SYSERR: poll")
@@ -207,7 +208,7 @@ def _game_loop(g: GameWorld) -> None:
         # Send queued output out to the operating system (ultimately to user).
         for d in g.each_connection():
             r = d.ready
-            if d.out.text and isinstance(r, platform.readiness) and r.writable:
+            if d.output.text and isinstance(r, platform.readiness) and r.writable:
                 if process_output(d) < 0:
                     mud_log("ERROR: Tried to send output to dead socket!")
                 else:

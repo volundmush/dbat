@@ -34,7 +34,7 @@ from dbat.olc.widgets import list_columns
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.world import save_mobiles
-from dbat.structs import descriptor_data, mob_vnum
+from dbat.structs import mob_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -43,6 +43,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
+lazy from dbat.net.session import GameSession
 
 __all__ = ["MobEditor", "start_mob_editor"]
 
@@ -216,7 +217,7 @@ class MobEditor(Editor):
     """The mob editor: a copy of a mobile prototype, put into the world on saving. Most questions take numbers only
     (gated): the others' answers lose their '~'s."""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = mob_vnum(0)
         self.zone: Zone | None = None
@@ -509,7 +510,7 @@ class MobEditor(Editor):
             self.done()
 
 
-def start_mob_editor(d: descriptor_data, editor: MobEditor, number: int) -> None:
+def start_mob_editor(d: GameSession, editor: MobEditor, number: int) -> None:
     """The end of do_oasis_medit(): the prototype (or a new mobile) copied into the editor, and its menu."""
     g = d.world
     ch = editor.ch

@@ -18,13 +18,13 @@ from dbat.entities import Character, MobPrototype
 from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.structs import descriptor_data
 from dbat.systems.class_ import birth_age, max_age
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
 from dbat.vnum import mob_vnum, raw_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["char_assign", "clear_char", "vnum_mobile"]
 
@@ -95,7 +95,7 @@ _PLAYING = frozenset(
 )
 
 
-def desc_is_playing(d: descriptor_data) -> bool:
+def desc_is_playing(d: GameSession) -> bool:
     """(descriptor_utils.cpp) Whether d is in the game: playing, or in an editor."""
     return d.connected in _PLAYING
 

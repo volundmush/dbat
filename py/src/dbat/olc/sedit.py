@@ -23,13 +23,14 @@ from dbat.olc.editor import Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
 from dbat.storage.world import save_shops
-from dbat.structs import descriptor_data, mob_vnum, obj_vnum, room_vnum, shop_buy_data, shop_vnum
+from dbat.structs import mob_vnum, obj_vnum, room_vnum, shop_buy_data, shop_vnum
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, vnum_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["ShopEditor", "start_shop_editor"]
 
@@ -94,7 +95,7 @@ def _erase_at(items: list[object], n: int) -> None:
 class ShopEditor(Editor):
     """The shop editor: a copy of one shop, put into the world when saved"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.zone: Zone | None = None
         self.number = shop_vnum(0)  # set before the editor is shown
@@ -402,7 +403,7 @@ class ShopEditor(Editor):
         self.namelist_menu()
 
 
-def start_shop_editor(d: descriptor_data, editor: ShopEditor, number: int) -> None:
+def start_shop_editor(d: GameSession, editor: ShopEditor, number: int) -> None:
     """The end of do_oasis_sedit(): the shop (or a new one) copied into the editor, and its menu."""
     g = d.world
     ch = editor.ch

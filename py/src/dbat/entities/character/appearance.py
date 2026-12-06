@@ -23,8 +23,8 @@ class Appearance:
 
     def account_name(self: Character) -> str:
         """The account the character's connection is logged in to, or "NOUSER"."""
-        if self.desc is not None and self.desc.acct.user:
-            return self.desc.acct.user
+        if self.desc is not None and self.desc.account.user:
+            return self.desc.account.user
         return "NOUSER"
 
     def display_title(self: Character) -> str:

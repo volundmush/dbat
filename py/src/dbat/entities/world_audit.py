@@ -10,9 +10,10 @@ from dbat.consts import ConnectionState, Direction, WearSlot
 from dbat.entities import Character, Object
 from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
 from dbat.util.formatting import Formattable, str_format
 from dbat.vnum import raw_or_none, room_vnum
+lazy from dbat.net.session import GameSession
 
 __all__ = ["world_audit"]
 
@@ -293,7 +294,7 @@ def _audit_object(a: _audit, obj: Object) -> None:
         a.problem("object {:d}: contains an object that isn't in the game", vnum)
 
 
-def _is_open(d: descriptor_data) -> bool:
+def _is_open(d: GameSession) -> bool:
     """Is d an open connection?"""
     g = d.world
     return any(other is d for _, other in g.descriptors.visit())

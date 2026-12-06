@@ -231,7 +231,7 @@ class CmdReward(Command):
                 k.connected == ConnectionState.PLAYING
                 and k.character is not None
                 and not k.character.is_npc()
-                and str_eq_nocase(k.acct.user, arg)
+                and str_eq_nocase(k.account.user, arg)
             ):
                 vict = k.character
 
@@ -284,7 +284,7 @@ class CmdReward(Command):
         if 0 < amt <= 29:
             vict.trp = vict.trp + amt
         d = nn(vict.desc)
-        d.acct.rpp += amt
+        d.account.rpp += amt
         save_account(d)
 
 

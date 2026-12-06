@@ -32,18 +32,18 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.storage.etc import save_time
 from dbat.storage.files import TextFile
 from dbat.storage.files import append as append_file
-from dbat.structs import descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text, until_nul
 lazy from dbat.commands.wizard.server import CmdReload
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = ["TEDIT_FILES", "TextFileEditor", "news_string_cleanup", "start_text_file_editor"]
 
 
-def news_string_cleanup(d: descriptor_data, terminator: StringAdd) -> None:
+def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
     """The news entry written: appended to the news file, with everyone playing told; or aborted."""
     g = d.world
     storage = NEWS_FILE
@@ -54,13 +54,13 @@ def news_string_cleanup(d: descriptor_data, terminator: StringAdd) -> None:
         else:
             tmstr = asctime_text(g.now())
             draft = d.draft.replace("\r", "")
-            entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.newsbuf,
+            entry = str_format("#{:d} {}\n@cUpdated By@D: @C{:<13} @cDate@D: @Y{}@n\n{}\n", g.TOP_OF_NEWS, d.news_title,
                                ch.display_name(), tmstr, draft)  # fmt: skip
             if not append_file(storage, entry):
                 mudlog(g, LogLevel.COMPLETE, AdminLevel.IMPLEMENTOR, True, "SYSERR: Can't write file '{}'.", storage)
                 ch.send("The news file couldn't be opened; your entry was not saved.\r\n")
             else:
-                d.newsbuf = ""
+                d.news_title = ""
                 g.NEWSUPDATE = g.now()
                 save_time(g, g.time_info)
                 for i in g.each_connection():
@@ -85,7 +85,7 @@ def news_string_cleanup(d: descriptor_data, terminator: StringAdd) -> None:
 class TextFileEditor(Editor):
     """Editing one of the text files: the text editor does it all, and this writes the file out when it's saved"""
 
-    def __init__(self, d: descriptor_data, path: str) -> None:
+    def __init__(self, d: GameSession, path: str) -> None:
         super().__init__(d)
         self.file = path  # where the text is written
 

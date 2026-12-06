@@ -30,9 +30,10 @@ from dbat.legacy import accounts, aliases, intros, pfile, player_index, script_v
 from dbat.load_error import load_error
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
-from dbat.structs import GameWorld, account, affected_type, descriptor_data, script_data
+from dbat.structs import Account, GameWorld, affected_type, script_data
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = [
     "account_exists",
@@ -149,7 +150,7 @@ def save_player(ch: Character) -> None:
 
     if ch.trp < ch.rp:
         ch.trp = ch.rp
-    if d is not None and d.acct.user:
+    if d is not None and d.account.user:
         from dbat.net.accounts import save_account
 
         save_account(d)
@@ -422,7 +423,7 @@ def account_exists(name: str) -> bool:
     return True
 
 
-def read_account(name: str, a: account) -> bool | None:
+def read_account(name: str, a: Account) -> bool | None:
     """name's account file read over a: True; False if it can't be read; None if there can be none (no name)."""
     path = player_file(PlayerFile.ACCOUNT, name)
     if path is None:
@@ -439,7 +440,7 @@ def account_path(name: str) -> str | None:
     return player_file(PlayerFile.ACCOUNT, name)
 
 
-def write_account(name: str, a: account) -> bool:
+def write_account(name: str, a: Account) -> bool:
     """Writes a to name's account file; False, and logged, if it couldn't."""
     path = player_file(PlayerFile.ACCOUNT, name)
     if path is None:
@@ -460,14 +461,14 @@ def delete_account(name: str) -> bool:
     return True
 
 
-def create_customs(d: descriptor_data) -> None:
+def create_customs(d: GameSession) -> None:
     """The customs file of d's account, if it hasn't one."""
-    if d.acct.customfile:
+    if d.account.customfile:
         return
-    path = player_file(PlayerFile.CUSTOMS, d.acct.user)
+    path = player_file(PlayerFile.CUSTOMS, d.account.user)
     if path is None:
         return
-    d.acct.customfile = True
+    d.account.customfile = True
     if not files.replace(path, "@D--@RUser @GC@gustom@Gs@D--@n\n", True):
         mud_log("ERROR: could not create custom file.")
 

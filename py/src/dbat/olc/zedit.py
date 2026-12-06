@@ -28,7 +28,6 @@ from dbat.storage.world import save_zone
 from dbat.structs import (
     Char,
     GameWorld,
-    descriptor_data,
     guild_vnum,
     mob_vnum,
     obj_vnum,
@@ -44,6 +43,7 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
+lazy from dbat.net.session import GameSession
 
 __all__ = ["ZoneEditor", "new_zone", "start_zone_editor"]
 
@@ -241,7 +241,7 @@ fields(
 class ZoneEditor(Editor):
     """The zone editor: the reset commands of one room of a zone, and the zone's own settings"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.room = room_vnum(0)
         self.zone: Zone | None = None  # the zone in the game
@@ -662,7 +662,7 @@ def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_v
     ch.send("Zone created successfully.\r\n")
 
 
-def start_zone_editor(d: descriptor_data, editor: ZoneEditor, number: int) -> None:
+def start_zone_editor(d: GameSession, editor: ZoneEditor, number: int) -> None:
     """The end of do_oasis_zedit(): the room's commands and the zone's settings copied into the editor, and its menu."""
     g = d.world
     ch = editor.ch

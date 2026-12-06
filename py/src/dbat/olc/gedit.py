@@ -23,13 +23,14 @@ from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
 from dbat.skills import Skill
 from dbat.storage.world import save_guilds
-from dbat.structs import descriptor_data, guild_vnum, mob_vnum
+from dbat.structs import guild_vnum, mob_vnum
 from dbat.systems.spec_procs import guild as guild_proc
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
 from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["GuildEditor", "start_guild_editor"]
 
@@ -76,7 +77,7 @@ def _limit(n: int, lo: int, hi: int) -> int:
 class GuildEditor(Editor):
     """The guild editor: a copy of one guild, put into the world when saved"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.zone: Zone | None = None
         self.number = guild_vnum(0)  # set before the editor is shown
@@ -275,7 +276,7 @@ class GuildEditor(Editor):
         self.teaching_menu(which)
 
 
-def start_guild_editor(d: descriptor_data, editor: GuildEditor, number: int) -> None:
+def start_guild_editor(d: GameSession, editor: GuildEditor, number: int) -> None:
     """The end of do_oasis_gedit(): the guild (or a new one) copied into the editor, and its menu."""
     g = d.world
     ch = editor.ch

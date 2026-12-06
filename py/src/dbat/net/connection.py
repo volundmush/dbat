@@ -1,5 +1,5 @@
-"""Connections, as libs/dbat/src/net/connection.cpp: the player limit, accepting, closing, idle checks. A descriptor's
-sock is its socket's file descriptor (an int), or None for the harness's descriptors that have none."""
+"""Connections, as libs/dbat/src/net/connection.cpp: the player limit, accepting, closing, idle checks. A session's
+transport carries its bytes: a socket, or none for the harness's sessions (net/transport.py)."""
 
 # ruff: noqa: E501 - made from the C++ one for one
 
@@ -24,15 +24,16 @@ from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
-from dbat.net.input import flush_input_queue
 from dbat.net.messages import act, act_target
 from dbat.net.output import reset_output, write_to_descriptor, write_to_output
+from dbat.net.transport import NO_TRANSPORT, SocketTransport, Transport
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, descriptor_data, player_special_data
+from dbat.structs import GameWorld, player_special_data
 from dbat.systems.bans import isbanned
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas, str_eq_nocase
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.editor import Editor
 
 __all__ = [
@@ -41,11 +42,6 @@ __all__ = [
     "check_idle_passwords",
     "close_all_sockets",
     "close_socket",
-    "desc_discard_output",
-    "desc_output",
-    "desc_rewrite_output",
-    "desc_set_connected",
-    "desc_socket",
     "game_add_connection",
     "get_max_players",
     "init_descriptor",
@@ -54,9 +50,9 @@ __all__ = [
 ]
 
 
-def init_descriptor(newd: descriptor_data, sock: object | None) -> None:
+def init_descriptor(newd: GameSession, transport: Transport) -> None:
     g = newd.world
-    newd.sock = sock
+    newd.transport = transport
     newd.login_time = g.now()
     newd.has_prompt = True  # prompt is part of greetings
     newd.connected = ConnectionState.GET_USER
@@ -67,32 +63,15 @@ def init_descriptor(newd: descriptor_data, sock: object | None) -> None:
             g.last_desc = 1
         if not (g.descriptors.find(g.last_desc) is not None and g.descriptors.size() < 999):
             break
-    newd.desc_num = g.last_desc
+    newd.number = g.last_desc
 
 
-def add_descriptor(g: GameWorld, sock: object | None, host: str) -> descriptor_data:
-    d = descriptor_data(g)
+def add_descriptor(g: GameWorld, transport: Transport, host: str) -> GameSession:
+    d = GameSession(g)
     d.host = host[:HOST_LENGTH]
-    init_descriptor(d, sock)
-    g.descriptors.add(d.desc_num, d)
+    init_descriptor(d, transport)
+    g.descriptors.add(d.number, d)
     return d
-
-
-def desc_output(d: descriptor_data) -> str:
-    return d.out.text
-
-
-def desc_discard_output(d: descriptor_data) -> None:
-    g = d.world
-    reset_output(g, d.out)
-
-
-def desc_rewrite_output(d: descriptor_data, text: str) -> None:
-    d.out.text = text
-
-
-def desc_set_connected(d: descriptor_data, v: ConnectionState) -> None:
-    d.connected = v
 
 
 def get_max_players(g: GameWorld) -> int:
@@ -111,26 +90,22 @@ def get_max_players(g: GameWorld) -> int:
     return max_descs
 
 
-def _flush_queues(d: descriptor_data) -> None:
+def _flush_queues(d: GameSession) -> None:
     """Empty the queues before closing connection."""
     g = d.world
-    reset_output(g, d.out)
-    flush_input_queue(d)
+    reset_output(g, d.output)
+    d.commands.clear()
 
 
-def desc_socket(d: descriptor_data) -> int:
-    return d.sock if isinstance(d.sock, int) else platform.no_handle
-
-
-def set_empty_account(d: descriptor_data) -> None:
+def set_empty_account(d: GameSession) -> None:
     """What a connection holds before it has logged in to an account."""
-    d.acct.user = "Empty"
-    d.acct.pass_ = "Empty"
-    d.acct.email = "Empty"
-    d.acct.slots = ["Empty"] * len(d.acct.slots)
+    d.account.user = "Empty"
+    d.account.password = "Empty"
+    d.account.email = "Empty"
+    d.account.slots = ["Empty"] * len(d.account.slots)
 
 
-def _set_color(d: descriptor_data) -> None:
+def _set_color(d: GameSession) -> None:
     g = d.world
     if d.character is None:
         ch = Character(g)
@@ -164,7 +139,7 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     """Takes on a connected socket, unless the game is full or the site isn't welcome."""
     # make sure we have room for it
     if sum(1 for _ in g.each_connection()) >= g.config_info.operation.max_playing:
-        write_to_descriptor(desc, "Sorry, CircleMUD is full right now... please try again later!\r\n")
+        write_to_descriptor(SocketTransport(desc), "Sorry, CircleMUD is full right now... please try again later!\r\n")
         platform.close(desc)
         return 0
 
@@ -173,7 +148,9 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     # one host may not take all the slots
     from_same_ip = sum(1 for other in g.each_connection() if other.host == site)
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
-        write_to_descriptor(desc, "Too many connections from your address. Please close some and try again.\r\n")
+        write_to_descriptor(
+            SocketTransport(desc), "Too many connections from your address. Please close some and try again.\r\n"
+        )
         platform.close(desc)
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection from [{}] refused: already {:d} connections from it", site,
                from_same_ip)  # fmt: skip
@@ -185,10 +162,10 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection attempt denied from [{}]", site)
         return 0
 
-    newd = descriptor_data(g)
+    newd = GameSession(g)
     newd.host = site
-    init_descriptor(newd, desc)
-    g.descriptors.add(newd.desc_num, newd)
+    init_descriptor(newd, SocketTransport(desc))
+    g.descriptors.add(newd.number, newd)
     _set_color(newd)
     return 0
 
@@ -198,12 +175,11 @@ def close_all_sockets(g: GameWorld) -> None:
         close_socket(d)
 
 
-def close_socket(d: descriptor_data) -> None:
+def close_socket(d: GameSession) -> None:
     g = d.world
-    g.descriptors.remove(d.desc_num, d)
-    if isinstance(d.sock, int):
-        platform.close(d.sock)
-    d.sock = None
+    g.descriptors.remove(d.number, d)
+    d.transport.close()
+    d.transport = NO_TRANSPORT
     _flush_queues(d)
 
     # Forget snooping
@@ -237,15 +213,15 @@ def close_socket(d: descriptor_data) -> None:
         d.original.desc = None
 
     # the account's strings go with d; only a real one (not _set_color()'s "Empty") is worth a word
-    if d.acct.user and not str_eq_nocase(d.acct.user, "Empty"):
-        mud_log("Freeing User: {}", d.acct.user)
+    if d.account.user and not str_eq_nocase(d.account.user, "Empty"):
+        mud_log("Freeing User: {}", d.account.user)
 
     # Kill any OLC stuff (every editor, and character creation's stat points, keep theirs in d.olc)
     if d.olc is not None:
         _leave_olc(d)
 
 
-def _leave_olc(d: descriptor_data) -> None:
+def _leave_olc(d: GameSession) -> None:
     if isinstance(d.olc, Editor):
         d.olc.leave()
 
@@ -256,8 +232,8 @@ def _time_out_idle(g: GameWorld, states: tuple[ConnectionState, ...], warning: s
     for d in g.each_connection():
         if d.connected not in states:
             continue
-        if not d.idle_tics:
-            d.idle_tics += 1
+        if not d.idle_ticks:
+            d.idle_ticks += 1
             if warning:
                 write_to_output(d, warning)
             continue

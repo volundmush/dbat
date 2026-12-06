@@ -658,20 +658,20 @@ class CmdExchange(Command):
             if (
                 k.connected == ConnectionState.PLAYING
                 and not nn(k.character).is_npc()
-                and str_eq_nocase(k.acct.user, arg)
+                and str_eq_nocase(k.account.user, arg)
             ):
                 vict = k.character
         if vict is None:
             reward_offline_user(g, arg, amt)
         else:
             vict.rp = vict.rp + amt
-            nn(vict.desc).acct.rpp += amt
+            nn(vict.desc).account.rpp += amt
             save_account(vict.desc)
             vict.trp = vict.trp + amt
             save_player(vict)
             vict.send("@W{} gives @C{:d}@W of their RPP to you. How nice!\r\n", ch.display_name(), amt)
         ch.rp = ch.rp - amt
-        nn(ch.desc).acct.rpp -= amt
+        nn(ch.desc).account.rpp -= amt
         save_account(ch.desc)
         arg = CAP(arg)
         ch.send("@WYou exchange @C{:d}@W RPP to user @c{}@W for a warm fuzzy feeling.\r\n", amt, arg)

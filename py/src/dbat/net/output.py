@@ -3,22 +3,19 @@
 
 from __future__ import annotations
 
-from dbat.consts import LARGE_BUFSIZE, MAX_SOCK_BUF, SMALL_BUFSIZE, ConnectionState, PrefFlag
+from dbat.consts import LARGE_BUFSIZE, MAX_SOCK_BUF, ConnectionState, PrefFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.net.colour import colourize
-from dbat.structs import GameWorld, descriptor_data, output_buffer
+from dbat.structs import GameWorld
 from dbat.util.encoding import encode
 from dbat.util.formatting import str_format
+lazy from dbat.net.session import GameSession, OutputBuffer
+lazy from dbat.net.transport import Transport
 
-__all__ = ["process_output", "reset_output", "space", "write_to_descriptor", "write_to_output"]
+__all__ = ["process_output", "reset_output", "write_to_descriptor", "write_to_output"]
 
 text_overflow = "**OVERFLOW**\r\n"
-
-
-def space(out: output_buffer) -> int:
-    """What the buffer has room for: SMALL_BUFSIZE - 1 until a text doesn't fit, then LARGE_BUFSIZE - 1."""
-    return (LARGE_BUFSIZE if out.large else SMALL_BUFSIZE) - 1 - len(out.text)
 
 
 def _color_on(ch: Character) -> bool:
@@ -27,11 +24,11 @@ def _color_on(ch: Character) -> bool:
     return ps is not None and PrefFlag.COLOR in ps.pref
 
 
-def write_to_output(t: descriptor_data, text: str) -> int:
+def write_to_output(t: GameSession, text: str) -> int:
     """text added to t's output, colour codes worked out for its character; the room left."""
     g = t.world
-    out = t.out
-    if space(out) == 0:  # if we're in the overflow state already, ignore this new output
+    out = t.output
+    if out.room() == 0:  # if we're in the overflow state already, ignore this new output
         return 0
 
     # as much as a whole output buffer holds, so one long text (help, lists) is never cut short here; the rest is
@@ -61,17 +58,17 @@ def write_to_output(t: descriptor_data, text: str) -> int:
 
     # If the text just barely fits, then it's switched to a large buffer instead (unless it already is the large
     # buffer: then it fills it, and we are in the overflow state).
-    if not (space(out) > size or (out.large and space(out) == size)):
+    if not (out.room() > size or (out.large and out.room() == size)):
         g.buf_switches += 1
         out.large = True
         # the most connections that have had a large buffer at once (each kept the one it got from a pool)
         g.buf_large_in_use += 1
         g.buf_largecount = max(g.buf_largecount, g.buf_large_in_use)
     out.text += pending
-    return space(out)
+    return out.room()
 
 
-def reset_output(g: GameWorld, out: output_buffer) -> None:
+def reset_output(g: GameWorld, out: OutputBuffer) -> None:
     if out.large:
         g.buf_large_in_use -= 1
     out.large = False
@@ -88,7 +85,7 @@ def _chars_in(text: str, sent: int) -> int:
     return len(text)
 
 
-def process_output(t: descriptor_data) -> int:
+def process_output(t: GameSession) -> int:
     """Send all of the output that we've accumulated for a player out to the player's descriptor: the output, the
     overflow notice if it overflowed, a blank line for a player who isn't in compact mode, and the prompt, after a
     \\r\\n if it interrupts the last prompt. (GARBAGE_SPACE in MAX_SOCK_BUF leaves room for what goes around the
@@ -98,10 +95,10 @@ def process_output(t: descriptor_data) -> int:
     from dbat.net.prompt import make_prompt
 
     # we may need this \\r\\n for later -- see below
-    packet = "\r\n" + t.out.text
+    packet = "\r\n" + t.output.text
 
     # if we're in the overflow state, notify the user
-    if space(t.out) == 0:
+    if t.output.room() == 0:
         packet += "**OVERFLOW**\r\n"
 
     # add the extra CRLF if the person isn't in compact mode
@@ -124,14 +121,13 @@ def process_output(t: descriptor_data) -> int:
 
     # now, send the output. If this is an 'interruption', use the prepended CRLF, otherwise send the straight output
     # sans CRLF.
-    handle = t.sock if isinstance(t.sock, int) else -1
     if t.has_prompt:
         t.has_prompt = False
-        result = write_to_descriptor(handle, packet)
+        result = write_to_descriptor(t.transport, packet)
         if result >= 2:
             result -= 2
     else:
-        result = write_to_descriptor(handle, osb)
+        result = write_to_descriptor(t.transport, osb)
 
     if result < 0:  # Oops, fatal error. Bye!
         close_socket(t)
@@ -142,30 +138,30 @@ def process_output(t: descriptor_data) -> int:
     # Handle snooping: prepend "% " and send to snooper.
     if t.snoop_by is not None:
         write_to_output(t.snoop_by, str_format(
-            "\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n", t.out.text))  # fmt: skip
+            "\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n", t.output.text))  # fmt: skip
     # The common case: all saved output was handed off to the kernel buffer.
-    if result >= len(t.out.text):
+    if result >= len(t.output.text):
         # back to an empty small buffer (a large one goes back to the pool)
-        reset_output(g, t.out)
+        reset_output(g, t.output)
         # If the overflow message or prompt were partially written, save the rest, to go first next time. It fits:
         # the prompt is never near the small buffer's size.
         if result < len(osb):
-            t.out.text = osb[result:]
+            t.output.text = osb[result:]
     else:
         # Not all data in buffer sent. result < output buffersize.
-        t.out.text = t.out.text[result:]
+        t.output.text = t.output.text[result:]
     return result
 
 
-def write_to_descriptor(desc: int, txt: str) -> int:
-    """Writes txt to the socket until all of it is with the system, or the socket is full: how many characters it
-    took (>= 0), or -1 if there was an error, so that the player should be cut off."""
+def write_to_descriptor(transport: Transport, txt: str) -> int:
+    """Writes txt to the transport until all of it is with the system, or it is full: how many characters it took
+    (>= 0), or -1 if there was an error, so that the player should be cut off."""
     from dbat.net import platform
 
     data = encode(txt)
     write_total = 0
     while write_total < len(data):
-        sent = platform.send_some(desc, data[write_total:])
+        sent = transport.send(data[write_total:])
         if sent.status == platform.io_status.would_block:  # Temporary failure -- socket buffer full.
             break
         if sent.status != platform.io_status.done:

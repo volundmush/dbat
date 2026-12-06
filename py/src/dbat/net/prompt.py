@@ -17,17 +17,17 @@ from dbat.consts import (
 )
 from dbat.entities.flags import has_flag
 from dbat.races import Race
-from dbat.structs import descriptor_data
 from dbat.systems.class_ import level_exp
 from dbat.systems.mail import has_mail
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, add_commas
+lazy from dbat.net.session import GameSession
 
 __all__ = ["make_prompt"]
 
 
-def make_prompt(d: descriptor_data) -> str:
+def make_prompt(d: GameSession) -> str:
     """The prompt for d: the editor's, or a player's (what they asked to see), or a switched immortal's mob's name.
     Truncated at MAX_PROMPT_LENGTH - 1 characters, at the end."""
     g = d.world

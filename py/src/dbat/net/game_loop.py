@@ -23,15 +23,16 @@ from dbat.entities.characters import desc_is_playing
 from dbat.entities.object_utils import broken_update
 from dbat.entities.relocate import char_to_room
 from dbat.net.connection import check_idle_menu, check_idle_passwords, close_socket
-from dbat.net.input import get_from_q, process_input
+from dbat.net.input import process_input
 from dbat.net.messages import act, act_target
 from dbat.net.nanny import nanny
 from dbat.net.output import process_output
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
 from dbat.systems.aliases import find_alias, perform_complex_alias
 from dbat.util.args import take_word
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
+lazy from dbat.net.session import GameSession
 
 __all__ = [
     "game_finish_descriptors",
@@ -43,7 +44,7 @@ __all__ = [
 ]
 
 
-def perform_alias(d: descriptor_data, line: str) -> tuple[bool, str]:
+def perform_alias(d: GameSession, line: str) -> tuple[bool, str]:
     """(alias.cpp) The line through the character's aliases: whether a complex one queued its lines, and the line."""
     ch = d.character
     assert ch is not None
@@ -63,16 +64,16 @@ def perform_alias(d: descriptor_data, line: str) -> tuple[bool, str]:
         return False, line
     if a.type == ALIAS_SIMPLE:
         return False, a.replacement[: MAX_INPUT_LENGTH - 1]
-    perform_complex_alias(d.input, rest, a)
+    perform_complex_alias(d.commands, rest, a)
     return True, line
 
 
-def game_read_input(d: descriptor_data) -> int:
+def game_read_input(d: GameSession) -> int:
     """Reads what d has sent, queueing its lines: as process_input()."""
     return process_input(d)
 
 
-def game_send_output(d: descriptor_data) -> int:
+def game_send_output(d: GameSession) -> int:
     return process_output(d)
 
 
@@ -86,7 +87,7 @@ def game_process_commands(g: GameWorld) -> None:
             if ch.wait:
                 continue
 
-        nxt = get_from_q(d.input)
+        nxt = d.commands.get()
         if nxt is None:
             continue
         comm, aliased = nxt.text, nxt.aliased
@@ -114,7 +115,7 @@ def game_process_commands(g: GameWorld) -> None:
         else:
             queued, comm = perform_alias(d, comm)  # Run it through aliasing system
             if queued:
-                nxt = get_from_q(d.input)
+                nxt = d.commands.get()
                 if nxt is not None:
                     comm = nxt.text
         assert ch is not None

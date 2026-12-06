@@ -9,7 +9,7 @@ the fields after its last line as they were.
 from __future__ import annotations
 
 from dbat.legacy.text import TextReader, scanf
-from dbat.structs import account
+from dbat.structs import Account
 from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["ACCOUNT_FIELDS", "customs", "customs_with", "dumps", "intro_name", "loads", "locked_out", "lockout_names"]
@@ -18,7 +18,7 @@ __all__ = ["ACCOUNT_FIELDS", "customs", "customs_with", "dumps", "intro_name", "
 ACCOUNT_FIELDS: tuple[tuple[str, str], ...] = (
     ("user", "str"),
     ("email", "str"),
-    ("pass_", "str"),
+    ("password", "str"),
     ("total", "int"),
     ("rpp", "int"),
     *((f"slots.{i}", "str") for i in range(5)),
@@ -28,20 +28,20 @@ ACCOUNT_FIELDS: tuple[tuple[str, str], ...] = (
 )
 
 
-def _get(a: account, name: str) -> object:
+def _get(a: Account, name: str) -> object:
     if name.startswith("slots."):
         return a.slots[int(name[6:])]
     return getattr(a, name)
 
 
-def _set(a: account, name: str, value: object) -> None:
+def _set(a: Account, name: str, value: object) -> None:
     if name.startswith("slots."):
         a.slots[int(name[6:])] = value  # type: ignore[assignment]
     else:
         setattr(a, name, value)
 
 
-def loads(text: str, a: account) -> None:
+def loads(text: str, a: Account) -> None:
     """An account file read over a, field by field."""
     r = TextReader("", text)
     for name, kind in ACCOUNT_FIELDS:
@@ -56,7 +56,7 @@ def loads(text: str, a: account) -> None:
             _set(a, name, scanf(line, "%d").get(0, int(bool(_get(a, name)))) == 1)  # only a 1 ever said yes
 
 
-def dumps(a: account) -> str:
+def dumps(a: Account) -> str:
     lines = (f"{int(bool(_get(a, f))):d}\n" if kind == "bool" else f"{_get(a, f)}\n" for f, kind in ACCOUNT_FIELDS)
     return "".join(lines)
 

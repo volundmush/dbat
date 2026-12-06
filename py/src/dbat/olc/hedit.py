@@ -22,11 +22,12 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot
 from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
-from dbat.structs import GameWorld, descriptor_data, help_index_element
+from dbat.structs import GameWorld, help_index_element
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import is_abbrev, parse_int, until_nul
+lazy from dbat.net.session import GameSession
 
 __all__ = ["HelpEditor", "save_help_to_disk", "start_help_editor"]
 
@@ -50,7 +51,7 @@ def save_help_to_disk(g: GameWorld) -> None:
 class HelpEditor(Editor):
     """The help editor: one entry, found by a keyword or new; only one builder at a time edits help (g.HEDITS)"""
 
-    def __init__(self, d: descriptor_data, asked: str) -> None:
+    def __init__(self, d: GameSession, asked: str) -> None:
         super().__init__(d)
         self.keyword = asked  # what the builder asked to edit
         self.index: int | None = None  # the entry in g.help_table being edited, None for a new one
@@ -214,7 +215,7 @@ class HelpEditor(Editor):
             self.send("That is not a valid choice!\r\nEnter min level:-\r\n] ")
 
 
-def start_help_editor(d: descriptor_data, arg: str) -> None:
+def start_help_editor(d: GameSession, arg: str) -> None:
     """The end of do_oasis_hedit(): the entry found (or the question of a new one), as the editor opens."""
     g = d.world
     editor = HelpEditor(d, arg)

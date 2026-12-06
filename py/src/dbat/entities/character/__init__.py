@@ -69,7 +69,7 @@ from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Object, Room
-    from dbat.structs import affected_type, descriptor_data, player_special_data, script_data, script_memory
+    from dbat.structs import GameSession, affected_type, player_special_data, script_data, script_memory
 
 __all__ = ["Character", "MobPrototype", "MobTemplate"]
 
@@ -189,7 +189,7 @@ class Character(
     carrying: id_list = field(default_factory=lambda: id_list())
     carry_weight: int = 0
     carry_items: int = 0
-    desc: descriptor_data | None = None
+    desc: GameSession | None = None
     loguser: str = ""
     script: script_data | None = None
     memory: list[script_memory] = field(default_factory=lambda: [])  # oldest first

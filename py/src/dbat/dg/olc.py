@@ -27,7 +27,7 @@ from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.olc.widgets import FlagMenu
 from dbat.storage.world import save_triggers
-from dbat.structs import descriptor_data, trig_vnum
+from dbat.structs import trig_vnum
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -35,6 +35,7 @@ from dbat.util.log import mudlog
 from dbat.util.stringutils import compare_nocase_n, parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
+lazy from dbat.net.session import GameSession
 
 __all__ = ["TriggerEditor", "format_script", "start_trigger_editor"]
 
@@ -66,7 +67,7 @@ fields(
 class TriggerEditor(Editor):
     """The trigger editor: a copy of one trigger, with its script as text, compiled and put into the world on saving"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = trig_vnum(0)
         self.zone: Zone | None = None
@@ -249,7 +250,7 @@ def _begins(line: str, word: str) -> bool:
     return len(line) >= len(word) and compare_nocase_n(line, word, len(word)) == 0
 
 
-def start_trigger_editor(d: descriptor_data, editor: TriggerEditor, number: trig_vnum) -> None:
+def start_trigger_editor(d: GameSession, editor: TriggerEditor, number: trig_vnum) -> None:
     """The end of do_oasis_trigedit(): the trigger (or a new one) copied into the editor, and its menu."""
     g = d.world
     ch = editor.ch

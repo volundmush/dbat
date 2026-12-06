@@ -1,5 +1,5 @@
 """Player level object editing, as libs/dbat/src/olc/obj_edit.cpp: a player's order at the equipment menus
-(CON_POBJ), custom equipment built for RPP or one of their things restrung. It lives on the connection (d.pobj), and
+(CON_POBJ), custom equipment built for RPP or one of their things restrung. It lives on the connection (d.order), and
 isn't an OLC editor: the player isn't building, and isn't shown or logged as using OLC. It asks its questions as the
 editors do, each answer going to the method asked for it."""
 
@@ -21,11 +21,12 @@ from dbat.entities.flags import set_flag
 from dbat.net.accounts import save_account
 from dbat.net.output import write_to_output
 from dbat.storage.players import append_custom
-from dbat.structs import descriptor_data, obj_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.stringutils import parse_int, str_eq_nocase
+lazy from dbat.net.session import GameSession
 
 __all__ = ["CustomOrder", "EquipmentOrder", "Restring", "start_custom_order", "start_restring"]
 
@@ -76,7 +77,7 @@ type _Answer = Callable[[str], None]
 class EquipmentOrder:
     """What the player is ordering, and what the next line typed answers."""
 
-    def __init__(self, d: descriptor_data, name: str, short_desc: str, long_desc: str) -> None:
+    def __init__(self, d: GameSession, name: str, short_desc: str, long_desc: str) -> None:
         self.d = d
         self.name = name
         self.short_desc = short_desc
@@ -98,7 +99,7 @@ class EquipmentOrder:
 
     def finish(self) -> None:
         """The player is done with the menu"""
-        self.d.pobj = None
+        self.d.order = None
         self.d.connected = ConnectionState.PLAYING
 
     def menu(self) -> None:
@@ -156,7 +157,7 @@ class Restring(EquipmentOrder):
 
     _QUESTION = "Save current changes and be charged?\r\nYes or No\r\n"
 
-    def __init__(self, d: descriptor_data, obj: Object) -> None:
+    def __init__(self, d: GameSession, obj: Object) -> None:
         super().__init__(d, obj.name, obj.short_description, obj.description)
         self.was = obj.short_description
         self.restrung_id = obj.id
@@ -220,7 +221,7 @@ class CustomOrder(EquipmentOrder):
 
     _QUESTION = "@wPurchase this custom piece? (Y or N)@n\r\n"
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d, "Generic Armor Vest", "@cGeneric @DArmor @WVest@n",
                          "@wA @cgeneric @Darmor @Wvest@w is lying here@n")  # fmt: skip
 
@@ -310,27 +311,27 @@ class CustomOrder(EquipmentOrder):
             obj.value[VAL_WEAPON_DAMTYPE] = _CUSTOM_DAMAGE[self.weapon].number()
             obj.level = 20
         set_flag(obj, ExtraFlag.SLOT2, True)
-        d.pobj = None
+        d.order = None
         ch.rp = ch.rp - 20
-        d.acct.rpp -= 20
+        d.account.rpp -= 20
         save_account(d)
         obj.size = get_size(ch)
         set_flag(obj, ExtraFlag.CUSTOM, True)
         g.send_to_imm(str_format("Custom Eq: {} has bought: {}.", ch.display_name(), obj.short_description))
         if not ch.is_npc():
-            append_custom(nn(ch.desc).acct.user, obj.short_description)
+            append_custom(nn(ch.desc).account.user, obj.short_description)
         log_custom(d, obj)
 
 
-def start_custom_order(d: descriptor_data) -> None:
+def start_custom_order(d: GameSession) -> None:
     """Starts the custom equipment menu, on a generic armour vest"""
     d.connected = ConnectionState.PLAYER_OBJECT
-    d.pobj = CustomOrder(d)
-    d.pobj.menu()
+    d.order = CustomOrder(d)
+    d.order.menu()
 
 
-def start_restring(d: descriptor_data, obj: Object) -> None:
+def start_restring(d: GameSession, obj: Object) -> None:
     """Starts the restring menu for obj"""
     d.connected = ConnectionState.PLAYER_OBJECT
-    d.pobj = Restring(d, obj)
-    d.pobj.menu()
+    d.order = Restring(d, obj)
+    d.order.menu()

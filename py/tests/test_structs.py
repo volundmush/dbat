@@ -4,6 +4,7 @@ default, and the containers keep the C++'s orders."""
 from __future__ import annotations
 
 import dataclasses
+from collections import deque
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ import dbat.structs as structs
 from dbat.consts import ExitFlag
 from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
 from dbat.entities.game_world import game_world_create
+from dbat.net.session import CommandQueue, GameSession, History, OutputBuffer, QueuedLine
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.vnum import obj_vnum, room_vnum
 
@@ -20,12 +22,13 @@ ALL = (
     [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)]
     + [getattr(entities, n) for n in entities.__all__]
     + [TriggerTemplate, TriggerPrototype, Trigger]
+    + [GameSession, CommandQueue, QueuedLine, History, OutputBuffer]
 )
 
 
 def mutable(x: object) -> bool:
     """Whether x can be changed in place (a vnum or a Char, frozen dataclasses, can't: sharing one is fine)."""
-    if isinstance(x, (list, dict, id_list, id_table, vnum_table)):
+    if isinstance(x, (list, dict, deque, id_list, id_table, vnum_table)):
         return True
     return dataclasses.is_dataclass(x) and not isinstance(x, type) and not type(x).__dataclass_params__.frozen  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
 
@@ -33,7 +36,7 @@ def mutable(x: object) -> bool:
 @pytest.mark.parametrize("cls", ALL, ids=lambda c: c.__name__)
 def test_builds_with_nothing_shared(cls: type) -> None:
     world = game_world_create()
-    takes_world = cls.__name__ in entities.__all__ or cls is structs.descriptor_data
+    takes_world = cls.__name__ in entities.__all__ or cls is GameSession
     make: Any = cls
     a, b = (make(world), make(world)) if takes_world else (make(), make())
     for f in (f for f in dataclasses.fields(a) if f.name != "world"):  # one world, shared on purpose
@@ -52,7 +55,7 @@ def test_defaults_are_the_cplusplus() -> None:
     assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
     obj = entities.Object(game_world_create())
     assert obj.value == [0] * 16 and obj.affected == []
-    assert structs.account().pass_ == ""
+    assert structs.Account().password == ""
 
 
 def test_game_world_create() -> None:

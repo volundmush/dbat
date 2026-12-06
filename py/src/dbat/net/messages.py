@@ -23,12 +23,13 @@ from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.output import write_to_output
 from dbat.skills import Skill
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import compare_nocase_n
 from dbat.vnum import room_vnum
 lazy from dbat.dg import events
+lazy from dbat.net.session import GameSession
 
 __all__ = [
     "act",
@@ -351,7 +352,7 @@ def act_triple_vict_last(m: act_msgs, ch: Character | None, obj: Object | None, 
     act(m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
 
 
-def show_help(t: descriptor_data, entry: str) -> None:
+def show_help(t: GameSession, entry: str) -> None:
     """Shows the first help entry with a keyword that starts with entry."""
     g = t.world
     table = g.help_table

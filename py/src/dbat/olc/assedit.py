@@ -10,9 +10,10 @@ from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate, assem
 from dbat.olc.editor import Editor
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.storage.etc import save_assemblies
-from dbat.structs import assembly_data, component_data, descriptor_data, obj_vnum
+from dbat.structs import assembly_data, component_data, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
+lazy from dbat.net.session import GameSession
 
 __all__ = ["AssemblyEditor", "start_assembly_editor"]
 
@@ -32,7 +33,7 @@ def _component_number(line: str) -> int:
 class AssemblyEditor(Editor):
     """The assembly editor: one assembly, saved however the builder leaves"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = obj_vnum(0)  # the object assembled
         self.type = AssemblyType.MAKE
@@ -144,7 +145,7 @@ class AssemblyEditor(Editor):
         self.menu()
 
 
-def start_assembly_editor(d: descriptor_data, vnum: obj_vnum) -> None:
+def start_assembly_editor(d: GameSession, vnum: obj_vnum) -> None:
     """The end of do_assedit(): the assembly copied into the editor, and its menu."""
     g = d.world
     editor = AssemblyEditor(d)

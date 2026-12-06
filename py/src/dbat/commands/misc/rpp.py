@@ -391,7 +391,7 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
     ch.rp = ch.rp - item.cost
     d = ch.desc
     assert d is not None
-    d.acct.rpp = ch.rp
+    d.account.rpp = ch.rp
     save_account(d)
     save_player(ch)
     _receipt(ch, item)

@@ -14,9 +14,9 @@ from dbat.consts import PlayerFlag, StringAdd
 from dbat.entities.flags import set_flag
 from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import run_command
-from dbat.structs import descriptor_data
 from dbat.util.asserts import nn
 from dbat.util.stringutils import delete_doubledollar
+lazy from dbat.net.session import GameSession
 
 __all__ = ["TextEditor", "TextSlot", "smash_tilde"]
 
@@ -49,7 +49,7 @@ class TextEditor:
 
     __slots__ = ("before", "d", "done", "limit", "restores", "target", "text")
 
-    def __init__(self, d: descriptor_data, target: TextSlot, limit: int, restores: bool,
+    def __init__(self, d: GameSession, target: TextSlot, limit: int, restores: bool,
                  done: Callable[[StringAdd], None] | None) -> None:  # fmt: skip
         self.d = d
         self.target = target
@@ -60,7 +60,7 @@ class TextEditor:
         self.done = done
 
     @classmethod
-    def open(cls, d: descriptor_data, target: TextSlot, limit: int, *, restores: bool,
+    def open(cls, d: GameSession, target: TextSlot, limit: int, *, restores: bool,
              done: Callable[[StringAdd], None] | None = None, writing: bool = True) -> TextEditor:  # fmt: skip
         """The editor started on d, writing into target, as a player who is writing (unless writing is False); done is
         told how it closed."""

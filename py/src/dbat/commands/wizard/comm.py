@@ -198,7 +198,7 @@ class CmdNewsedit(Command):
         ch.send("@D---------------------------------------------------------@n\n")
         d = nn(ch.desc)
         send_editor_help(d)
-        d.newsbuf = skip_spaces(argument)
+        d.news_title = skip_spaces(argument)
         g.TOP_OF_NEWS = lookup
         g.LASTNEWS = lookup
         d.draft = ""

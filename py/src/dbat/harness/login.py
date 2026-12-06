@@ -27,7 +27,8 @@ from dbat.harness.cases import CaseExit, Tally, fork_case, read_transcripts
 from dbat.harness.scene_run import Frame, run_setup
 from dbat.harness.scenes import Statement, load_entries
 from dbat.harness.techniques import entry_args
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
+lazy from dbat.net.session import GameSession
 
 __all__ = ["main", "run_shard"]
 
@@ -111,7 +112,7 @@ def _hash_of(data: bytes) -> int:
 class _client:
     """One client: the game's end of the connection and the client's."""
 
-    d: descriptor_data | None = None
+    d: GameSession | None = None
     peer: int = -1
 
 
@@ -130,13 +131,12 @@ class _journey_run:
 
     def received(self) -> str:
         """What the game has sent the client (one character for each byte, as the C++ record holds it)."""
-        from dbat.net.connection import desc_output
         from dbat.net.game_loop import game_send_output
 
         c = self.c
         if c.d is None or c.peer < 0:
             return ""
-        if desc_output(c.d) and game_send_output(c.d) < 0:
+        if c.d.output.text and game_send_output(c.d) < 0:
             return ""
         got = b""
         while True:
@@ -226,7 +226,7 @@ class _journey_run:
         """The network journeys' own doings; False if line isn't one."""
         import socket as _socket
 
-        from dbat.net.connection import close_socket, desc_output, desc_socket
+        from dbat.net.connection import close_socket
         from dbat.net.game_loop import game_read_input, game_send_output
         from dbat.net.output import write_to_output
 
@@ -260,10 +260,10 @@ class _journey_run:
         elif line.startswith("@stall "):
             # sends n times without the client reading: the socket fills
             n = int(line[7:].split()[0])
-            while n > 0 and self.still_connected() and desc_output(d):
+            while n > 0 and self.still_connected() and d.output.text:
                 game_send_output(d)
                 n -= 1
-            left = len(desc_output(d)) if self.still_connected() else 0
+            left = len(d.output.text) if self.still_connected() else 0
             self.print(f"{line}\n{left} bytes still waiting\n")
         elif line == "@eof":
             # the client closes its sending side: the game reads the end of the stream
@@ -277,13 +277,13 @@ class _journey_run:
         elif line == "@drain":
             got = ""
             rounds = 0
-            while rounds < 100 and self.still_connected() and desc_output(d):
+            while rounds < 100 and self.still_connected() and d.output.text:
                 got += self.received()
                 rounds += 1
             self.print(f"> {line}\n" + self.summary(got))
         elif line.startswith("@sndbuf "):
             n = int(line[8:].split()[0])
-            for fd, opt in ((desc_socket(d), _socket.SO_SNDBUF), (c.peer, _socket.SO_RCVBUF)):
+            for fd, opt in ((d.transport.handle, _socket.SO_SNDBUF), (c.peer, _socket.SO_RCVBUF)):
                 sock = _socket.socket(fileno=fd)
                 sock.setsockopt(_socket.SOL_SOCKET, opt, n)
                 sock.detach()

@@ -40,7 +40,7 @@ from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple
 from dbat.olc.improved_edit import send_editor_help
 from dbat.skills import Skill
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
 from dbat.systems.boards import board_respond, board_vnum_of, write_board_message
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -51,6 +51,7 @@ from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace, str_eq_nocase
 from dbat.vnum import room_vnum
 lazy from dbat.dg import events
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = [
@@ -152,7 +153,7 @@ class CmdVoice(Command):
             return
         ch.rp = ch.rp - 1
         assert ch.desc is not None
-        ch.desc.acct.rpp = ch.rp
+        ch.desc.account.rpp = ch.rp
         save_account(ch.desc)
         ch.send("@D(@cRPP@W: @w-1@D)@n\n\n")
 
@@ -422,13 +423,13 @@ def _player_by_account(g: GameWorld, name: str) -> Character | None:
     """The player playing whose account is `name`, or has it in it, or an immortal whose name does; the first
     found."""
 
-    def matches(k: descriptor_data) -> bool:
+    def matches(k: GameSession) -> bool:
         c = k.character
-        if k.connected != ConnectionState.PLAYING or c is None or c.is_npc() or not k.acct.user:
+        if k.connected != ConnectionState.PLAYING or c is None or c.is_npc() or not k.account.user:
             return False
         return (
-            str_eq_nocase(k.acct.user, name)
-            or _until_nul(name) in _until_nul(k.acct.user)
+            str_eq_nocase(k.account.user, name)
+            or _until_nul(name) in _until_nul(k.account.user)
             or (
                 (str_eq_nocase(c.display_name(), name) or name in c.display_name())
                 and c.admlevel >= AdminLevel.IMMORTAL
@@ -785,7 +786,7 @@ _GEMOTE = _channel(
 )
 
 
-def _hears(ch: Character, i: descriptor_data, c: _channel) -> bool:
+def _hears(ch: Character, i: GameSession, c: _channel) -> bool:
     """Whether whoever is at i hears ch on the channel."""
     g = ch.world
     who = i.character

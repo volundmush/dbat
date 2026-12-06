@@ -70,8 +70,7 @@ lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object, obj_get_vnum
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.output import write_to_output
-lazy from dbat.olc.obj_edit import EquipmentOrder
-lazy from dbat.olc.text_editor import TextEditor
+lazy from dbat.net.session import GameSession
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
@@ -83,9 +82,10 @@ lazy from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
     "SIZEOF",
+    "Account",
+    "ChargenDraft",
     "GameWorld",
     "abil_data",
-    "account",
     "act_msgs",
     "advance_data",
     "affected_type",
@@ -96,13 +96,11 @@ __all__ = [
     "board_info",
     "board_memory",
     "board_msg",
-    "chargen_draft",
     "component_data",
     "con_state",
     "config_data",
     "crash_save_data",
     "creation_data",
-    "descriptor_data",
     "dg_run_ctx",
     "disabled_data",
     "extra_descr_data",
@@ -117,7 +115,6 @@ __all__ = [
     "mob_special_data",
     "obj_affected_type",
     "obj_spellbook_spell",
-    "output_buffer",
     "player_index_element",
     "player_special_data",
     "reset_com",
@@ -136,15 +133,13 @@ __all__ = [
     "time_info_data",
     "transform_bonus",
     "transforms_available",
-    "txt_line",
-    "txt_q",
     "wait_event_data",
     "weather_data",
 ]
 
 # Each struct's sizeof() in the C++ (64-bit Linux), for the boot's logs of how much memory records take
 SIZEOF: dict[str, int] = {
-    "account": 280,
+    "Account": 280,
     "extra_descr_data": 64,
     "obj_affected_type": 12,
     "affected_type": 20,
@@ -165,11 +160,11 @@ SIZEOF: dict[str, int] = {
     "transforms_available": 16,
     "weather_data": 16,
     "time_info_data": 16,
-    "chargen_draft": 52,
-    "txt_line": 40,
-    "txt_q": 88,
-    "output_buffer": 40,
-    "descriptor_data": 1216,
+    "ChargenDraft": 52,
+    "QueuedLine": 40,
+    "CommandQueue": 88,
+    "OutputBuffer": 40,
+    "GameSession": 1216,
     "act_msgs": 56,
     "con_state": 32,
     "game_data": 168,
@@ -218,12 +213,12 @@ SIZEOF: dict[str, int] = {
 
 
 @dataclass(slots=True, eq=False)
-class account:
-    """dbat/account.hpp"""
+class Account:
+    """A user account: its name, email and password, its character slots, and its RPP (dbat/account.hpp)."""
 
     user: str = ""
     email: str = ""
-    pass_: str = ""
+    password: str = ""
     total: int = 0
     rpp: int = 0
     slots: list[str] = field(default_factory=lambda: [""] * 5)
@@ -452,75 +447,14 @@ class time_info_data:
 
 
 @dataclass(slots=True, eq=False)
-class chargen_draft:
-    """dbat/chargen_draft.hpp"""
+class ChargenDraft:
+    """What character creation has chosen so far that isn't on the character yet (dbat/chargen_draft.hpp)."""
 
     size: int = -1
     answers: list[int] = field(default_factory=lambda: [0] * 9)
     age: int = -1
     alignment: int = 0
     forget: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class txt_line:
-    """dbat/descriptor.hpp"""
-
-    text: str = ""
-    aliased: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class txt_q:
-    """dbat/descriptor.hpp"""
-
-    lines: list[txt_line] = field(default_factory=lambda: [])
-    typed: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class output_buffer:
-    """dbat/descriptor.hpp"""
-
-    text: str = ""
-    large: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class descriptor_data:
-    """dbat/descriptor.hpp; with its world (the first field, with no default, as an entity has), so a connection's
-    functions take no GameWorld beside it."""
-
-    world: GameWorld = field(repr=False)
-    sock: object | None = None  # net::socket
-    host: str = ""
-    bad_pws: int = 0
-    idle_tics: int = 0
-    connected: ConnectionState = ConnectionState.PLAYING
-    desc_num: int = 0
-    login_time: int = 0
-    text_editor: TextEditor | None = None  # while a text is being written
-    draft: str = ""
-    has_prompt: bool = False
-    ready: object | None = None  # net::readiness
-    raw_input: str = ""
-    last_input: str = ""
-    out: output_buffer = field(default_factory=lambda: output_buffer())
-    history: list[str] = field(default_factory=lambda: [""] * 5)
-    history_pos: int = 0
-    input: txt_q = field(default_factory=lambda: txt_q())
-    character: Character | None = None
-    original: Character | None = None
-    snooping: descriptor_data | None = None
-    snoop_by: descriptor_data | None = None
-    olc: object | None = None  # the olc.editor.Editor in use (std::unique_ptr<olc_session>)
-    acct: account = field(default_factory=lambda: account())
-    loadplay: str = ""
-    writenew: int = 0
-    chargen: chargen_draft = field(default_factory=lambda: chargen_draft())
-    newsbuf: str = ""
-    pobj: EquipmentOrder | None = None  # an order at the equipment menus (CON_POBJ)
-    title: str = ""
 
 
 @dataclass(slots=True, eq=False)
@@ -918,7 +852,7 @@ class GameWorld(WorldEdits):
     top_of_p_table: int = 0
     top_of_p_file: int = 0
     top_idnum: int = 0
-    descriptors: id_table[descriptor_data] = field(default_factory=lambda: id_table[descriptor_data]())
+    descriptors: id_table[GameSession] = field(default_factory=lambda: id_table[GameSession]())
     buf_large_in_use: int = 0
     buf_largecount: int = 0
     buf_overflows: int = 0
@@ -1055,7 +989,7 @@ class GameWorld(WorldEdits):
         """Every object in the game, wherever it is."""
         return walk([(id_, 0) for id_, _ in self.objects.visit()], lambda id_: self.objects.find(id_), lambda _: 0)
 
-    def each_connection(self) -> Iterator[descriptor_data]:
+    def each_connection(self) -> Iterator[GameSession]:
         """Every connection, playing or not."""
         return walk([(num, 0) for num, _ in self.descriptors.visit()], self.descriptors.find, lambda _: 0)
 

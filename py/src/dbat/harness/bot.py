@@ -41,10 +41,11 @@ from dbat.harness.cases import REFERENCE, CaseExit, Tally, fork_case, read_trans
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.cscan import c_atol, scanf
 from dbat.util.stringutils import parse_int
+lazy from dbat.net.session import GameSession
 
 __all__ = ["main", "run_shard"]
 
@@ -63,7 +64,7 @@ def _roll(state: list[int], sides: int) -> int:
 @dataclass(slots=True)
 class _connection:
     label: str
-    d: descriptor_data
+    d: GameSession
     peer: int  # the client's end of its socket, or -1 for a player made by spawn
 
 
@@ -96,18 +97,16 @@ class _replay:
             fp = ((fp ^ b) * 1099511628211) & _MASK64
         self.fingerprint = fp
 
-    def _mask(self, d: descriptor_data) -> None:
-        from dbat.net.connection import desc_output, desc_rewrite_output
+    def _mask(self, d: GameSession) -> None:
 
-        if " [trig #" in desc_output(d):
-            desc_rewrite_output(d, th.th_mask_script_context(desc_output(d)))
+        if " [trig #" in d.output.text:
+            d.output.text = th.th_mask_script_context(d.output.text)
 
     def _send_real_output(self, c: _connection) -> None:
         """A connection's output goes through the game's real output code, and the client reads it."""
-        from dbat.net.connection import desc_output
         from dbat.net.game_loop import game_send_output
 
-        if desc_output(c.d) and game_send_output(c.d) >= 0:
+        if c.d.output.text and game_send_output(c.d) >= 0:
             while True:
                 try:
                     data = os.read(c.peer, 32768)
@@ -118,7 +117,7 @@ class _replay:
                 self._fingerprint_bytes(data)
 
     def take_all_output(self) -> None:
-        from dbat.net.connection import desc_discard_output, desc_output
+        from dbat.net.output import reset_output
         from dbat.util.encoding import encode
 
         self.forget_closed_connections()
@@ -128,8 +127,8 @@ class _replay:
                 self._send_real_output(c)
         for d in self.g.each_connection():
             self._mask(d)
-            self._fingerprint_bytes(encode(desc_output(d)))
-            desc_discard_output(d)
+            self._fingerprint_bytes(encode(d.output.text))
+            reset_output(d.world, d.output)
 
     # ---- the connections ----
 
@@ -147,7 +146,7 @@ class _replay:
     def find_connection(self, label: str) -> _connection | None:
         return next((c for c in self.connections if c.label == label), None)
 
-    def add_connection(self, label: str, d: descriptor_data, peer: int) -> None:
+    def add_connection(self, label: str, d: GameSession, peer: int) -> None:
         self.connections.append(_connection(label[:15], d, peer))
 
     # ---- the journal's lines ----
@@ -223,7 +222,7 @@ class _replay:
         return (s[0], s[1], s[2] & _MASK64, s[3], s[4]) if s.read == 5 else None
 
 
-def nn_desc(ch: Character) -> descriptor_data:
+def nn_desc(ch: Character) -> GameSession:
     assert ch.desc is not None
     return ch.desc
 

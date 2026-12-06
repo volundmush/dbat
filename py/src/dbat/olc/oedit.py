@@ -64,7 +64,7 @@ from dbat.olc.widgets import FlagMenu, list_columns
 from dbat.skills import Skill, Spell, is_spell, label_of
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.world import save_objects
-from dbat.structs import descriptor_data, extra_descr_data, obj_vnum
+from dbat.structs import extra_descr_data, obj_vnum
 from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -72,6 +72,7 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
+lazy from dbat.net.session import GameSession
 
 __all__ = ["ObjectEditor", "start_iedit", "start_object_editor"]
 
@@ -137,7 +138,7 @@ _TEXTS = (
 )
 
 
-def _show_extra_desc(d: descriptor_data, desc: extra_descr_data, has_next: bool) -> None:
+def _show_extra_desc(d: GameSession, desc: extra_descr_data, has_next: bool) -> None:
     clear_screen(d)
     write_to_output(d, str_format(
         "Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n"
@@ -449,7 +450,7 @@ class ObjectEditor(Editor):
     """The object editor: a copy of a prototype, put into the world on saving; or (iedit) of one object in the game,
     put back into it on quitting"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = obj_vnum(0)
         self.zone: Zone | None = None
@@ -966,7 +967,7 @@ class ObjectEditor(Editor):
         self.prompt_spellbook_menu()
 
 
-def start_object_editor(d: descriptor_data, editor: ObjectEditor, number: int) -> None:
+def start_object_editor(d: GameSession, editor: ObjectEditor, number: int) -> None:
     """The end of do_oasis_oedit(): the prototype (or a new object) copied into the editor, and its menu."""
     g = d.world
     ch = editor.ch
@@ -982,7 +983,7 @@ def start_object_editor(d: descriptor_data, editor: ObjectEditor, number: int) -
            ch.display_name(), nn(editor.zone).number, raw_or_none(ch.olc_zone))  # fmt: skip
 
 
-def start_iedit(d: descriptor_data, k: Object) -> None:
+def start_iedit(d: GameSession, k: Object) -> None:
     """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script"""
     editor = ObjectEditor(d)
     editor.attach()

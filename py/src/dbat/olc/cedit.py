@@ -27,7 +27,7 @@ from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.storage.files import TextFile
-from dbat.structs import GameWorld, config_data, descriptor_data
+from dbat.structs import GameWorld, config_data
 from dbat.systems.spec_assign import assign_rooms
 from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
@@ -38,6 +38,7 @@ from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import str_eq_nocase, until_nul
 from dbat.value_semantics import assign
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["CEDIT_OPTIONS", "ConfigEditor", "ConfigOption", "OptionType", "config_load_option", "save_config",
            "start_config_editor"]  # fmt: skip
@@ -1023,7 +1024,7 @@ def _real_number(text: str) -> float | None:
 class ConfigEditor(Editor):
     """The configuration editor: a copy of the configuration, put in its place when saved"""
 
-    def __init__(self, d: descriptor_data, frm: config_data) -> None:
+    def __init__(self, d: GameSession, frm: config_data) -> None:
         super().__init__(d)
         self.config = copy.deepcopy(frm)
         self.config.CONFFILE = ""
@@ -1210,7 +1211,7 @@ class ConfigEditor(Editor):
             self.send("Game configuration saved to memory.\r\n")
 
 
-def start_config_editor(d: descriptor_data) -> None:
+def start_config_editor(d: GameSession) -> None:
     """do_oasis_cedit() with no argument: the configuration copied into the editor, and its menu."""
     g = d.world
     editor = ConfigEditor(d, g.config_info)

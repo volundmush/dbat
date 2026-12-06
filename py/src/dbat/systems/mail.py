@@ -28,12 +28,13 @@ from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.structs import GameWorld, descriptor_data, mail_letter
+from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 lazy from dbat.storage.etc import save_mail
 
@@ -153,7 +154,7 @@ def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, 
                     done=lambda action: _letter_written(d, recipient, action))  # fmt: skip
 
 
-def _letter_written(d: descriptor_data, recipient: int, action: StringAdd) -> None:
+def _letter_written(d: GameSession, recipient: int, action: StringAdd) -> None:
     """The letter finished: sent to recipient when saved"""
     g = d.world
     ch = nn(d.character)

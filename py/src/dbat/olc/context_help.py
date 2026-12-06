@@ -5,11 +5,11 @@ from __future__ import annotations
 
 from dbat.consts import CONTEXT_HELP_STRING, MAX_INPUT_LENGTH, ContextHelp
 from dbat.net.output import write_to_output
-from dbat.structs import descriptor_data
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 lazy from dbat.commands.informative.help import CmdHelp
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.editor import Editor
 
 __all__ = ["context_help"]
@@ -18,7 +18,7 @@ __all__ = ["context_help"]
 FIND_HELP_CHAR = "*"
 
 
-def context_help(d: descriptor_data, arg: str) -> bool:
+def context_help(d: GameSession, arg: str) -> bool:
     """ "help" typed in an editor's state: the help on the topic after it, or the editor's context's help. False if
     the line isn't asking for help."""
     g = d.world

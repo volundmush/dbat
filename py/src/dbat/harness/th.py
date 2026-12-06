@@ -27,22 +27,24 @@ from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
-from dbat.net.connection import add_descriptor, desc_discard_output, desc_output, desc_rewrite_output
+from dbat.net.connection import add_descriptor
 from dbat.net.game_loop import game_process_commands
-from dbat.net.input import write_to_q
 from dbat.net.nanny import enter_player_game
+from dbat.net.output import reset_output
+from dbat.net.transport import NO_TRANSPORT
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
 from dbat.storage.files import read as read_text
 from dbat.storage.players import save_index, save_player
-from dbat.structs import GameWorld, descriptor_data, player_special_data
+from dbat.structs import GameWorld, player_special_data
 from dbat.systems.class_ import birth_age, do_start
 from dbat.systems.player_index import create_entry
 from dbat.systems.rent import Crash_crashsave
 from dbat.util.formatting import str_format
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum
+lazy from dbat.net.session import GameSession
 
 __all__ = [
     "FIXTURE",
@@ -183,12 +185,12 @@ def th_shutdown(g: GameWorld) -> None:
         shutil.rmtree(_temp_dir, ignore_errors=True)
 
 
-def _new_test_descriptor(g: GameWorld) -> descriptor_data:
-    d = add_descriptor(g, None, "test")
+def _new_test_descriptor(g: GameWorld) -> GameSession:
+    d = add_descriptor(g, NO_TRANSPORT, "test")
     d.connected = ConnectionState.PLAYING  # as it was made: the caller puts the player in the game
-    d.acct.user = d.acct.pass_ = d.acct.email = "Test"
-    d.acct.slots = ["Empty"] * len(d.acct.slots)
-    d.acct.customfile = True
+    d.account.user = d.account.password = d.account.email = "Test"
+    d.account.slots = ["Empty"] * len(d.account.slots)
+    d.account.customfile = True
     return d
 
 
@@ -227,18 +229,18 @@ def th_type(ch: Character, line: str) -> None:
     g = ch.world
     d = ch.desc
     assert d is not None
-    write_to_q(line[: MAX_INPUT_LENGTH - 1], d.input, False)  # process_input() never lets a longer line through
+    d.commands.put(line[: MAX_INPUT_LENGTH - 1], False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0
     game_process_commands(g)
 
 
-def th_connect(g: GameWorld) -> tuple[descriptor_data | None, int]:
+def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
     """A new connection over a socket pair: the game's end is a connection like any other (from 127.0.0.1), and the
     client's end is returned with it. A connection the game refuses is (None, -1), its end closed."""
     import socket
 
-    from dbat.net.connection import desc_socket, game_add_connection
+    from dbat.net.connection import game_add_connection
 
     ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
     ours.setblocking(False)
@@ -247,13 +249,13 @@ def th_connect(g: GameWorld) -> tuple[descriptor_data | None, int]:
     game_add_connection(g, game_fd, "127.0.0.1")
     # a new connection goes on the front, and a refused one is closed
     newest = g.descriptors.newest()
-    if newest is not None and desc_socket(newest) == game_fd:
+    if newest is not None and newest.transport.handle == game_fd:
         return newest, peer
     os.close(peer)
     return None, -1
 
 
-def th_send(d: descriptor_data, peer: int, data: bytes) -> bool:
+def th_send(d: GameSession, peer: int, data: bytes) -> bool:
     """The client sends data, and the game reads it and runs what it can: False if the game closed the connection."""
     g = d.world
     from dbat.net.connection import close_socket
@@ -312,14 +314,14 @@ def th_output(ch: Character) -> str:
     """What ch has been sent since it was last taken, its script errors' context masked."""
     d = ch.desc
     assert d is not None
-    if " [trig #" in desc_output(d):
-        desc_rewrite_output(d, th_mask_script_context(desc_output(d)))
-    return desc_output(d)
+    if " [trig #" in d.output.text:
+        d.output.text = th_mask_script_context(d.output.text)
+    return d.output.text
 
 
 def th_take_output(ch: Character) -> None:
     assert ch.desc is not None
-    desc_discard_output(ch.desc)
+    reset_output(ch.desc.world, ch.desc.output)
 
 
 def th_file_text(path: str) -> str:
@@ -412,10 +414,10 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     return ch
 
 
-def th_type_at(d: descriptor_data, line: str) -> None:
+def th_type_at(d: GameSession, line: str) -> None:
     """Queues a line of input on d and runs it, as if it had just been typed."""
     g = d.world
-    write_to_q(line[: MAX_INPUT_LENGTH - 1], d.input, False)  # process_input() never lets a longer line through
+    d.commands.put(line[: MAX_INPUT_LENGTH - 1], False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0
     game_process_commands(g)

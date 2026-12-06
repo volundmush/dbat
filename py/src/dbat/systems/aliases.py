@@ -23,10 +23,10 @@ from dbat.consts import (
     MAX_RAW_INPUT_LENGTH,
 )
 from dbat.entities import Character
-from dbat.net.input import write_to_q
-from dbat.structs import alias_data, txt_q
+from dbat.structs import alias_data
 from dbat.util.args import take_word
 from dbat.util.stringutils import delete_doubledollar, str_eq_nocase
+lazy from dbat.net.session import CommandQueue
 
 __all__ = ["do_alias", "find_alias", "perform_complex_alias"]
 
@@ -77,10 +77,10 @@ def do_alias(ch: Character, argument: str) -> None:
 NUM_TOKENS = 9
 
 
-def perform_complex_alias(input_q: txt_q, orig: str, a: alias_data) -> None:
+def perform_complex_alias(input_q: CommandQueue, orig: str, a: alias_data) -> None:
     """The alias's lines, put at the front of the input queue: each at most MAX_RAW_INPUT_LENGTH - 1 long as it is
     built, then queued cut to a command's length."""
-    temp_queue = txt_q()
+    temp_queue = CommandQueue()
     line = ""
 
     def append(more: str) -> None:
@@ -88,7 +88,7 @@ def perform_complex_alias(input_q: txt_q, orig: str, a: alias_data) -> None:
         line += more[: max(0, MAX_RAW_INPUT_LENGTH - 1 - len(line))]
 
     def queue() -> None:
-        write_to_q(line[: MAX_INPUT_LENGTH - 1], temp_queue, True)
+        temp_queue.put(line[: MAX_INPUT_LENGTH - 1], True)
 
     # First, parse the original string: its words, split at spaces
     words = orig[: MAX_RAW_INPUT_LENGTH - 1]
@@ -122,4 +122,4 @@ def perform_complex_alias(input_q: txt_q, orig: str, a: alias_data) -> None:
     queue()
 
     # push our temp_queue on to the _front_ of the input queue
-    input_q.lines[0:0] = temp_queue.lines
+    input_q.push_front(temp_queue)

@@ -11,8 +11,9 @@ from dbat.consts import MAX_MESSAGE_LENGTH, ContextHelp
 from dbat.olc.editor import Editor, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot, smash_tilde
-from dbat.structs import descriptor_data, extra_descr_data
+from dbat.structs import extra_descr_data
 from dbat.util.stringutils import parse_int
+lazy from dbat.net.session import GameSession
 
 __all__ = ["ExtraDescStyle", "ExtraDescs"]
 
@@ -21,7 +22,7 @@ __all__ = ["ExtraDescStyle", "ExtraDescs"]
 class ExtraDescStyle:
     """How one editor's submenu reads and behaves: each had its own"""
 
-    show: Callable[[descriptor_data, extra_descr_data, bool], None]
+    show: Callable[[GameSession, extra_descr_data, bool], None]
     keyword_prompt: str
     description_prompt: str
     says_unfinished: bool  # going on from an unfinished description says why it can't, rather than nothing

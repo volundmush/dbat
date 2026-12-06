@@ -47,7 +47,6 @@ from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
 from dbat.structs import (
     GameWorld,
-    descriptor_data,
     guild_vnum,
     id_list,
     mob_vnum,
@@ -76,6 +75,7 @@ from dbat.util.stringutils import (
 )
 from dbat.vnum import raw_or_none, vnum, vnum_or_none, vnum_range
 lazy from dbat.dg.olc import TriggerEditor, start_trigger_editor
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.aedit import start_social_editor
 lazy from dbat.olc.assedit import start_assembly_editor
 lazy from dbat.olc.editor import clear_screen
@@ -695,7 +695,7 @@ def do_oasis_cedit(ch: Character, argument: str) -> None:
     save_config(g, None)
 
 
-def _assedit_usage(d: descriptor_data) -> None:
+def _assedit_usage(d: GameSession) -> None:
     nn(d.character).send("Usage: assedit <vnum>\r\n")
     nn(d.character).send("     : assedit new <vnum>\r\n")
     nn(d.character).send("     : assedit delete <vnum>\r\n")

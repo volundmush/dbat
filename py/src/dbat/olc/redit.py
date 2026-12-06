@@ -33,14 +33,7 @@ from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
 from dbat.storage.world import save_rooms
-from dbat.structs import (
-    descriptor_data,
-    extra_descr_data,
-    obj_vnum,
-    room_direction_data,
-    room_vnum,
-    trig_vnum,
-)
+from dbat.structs import extra_descr_data, obj_vnum, room_direction_data, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -48,6 +41,7 @@ from dbat.util.log import mudlog
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, vnum_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
+lazy from dbat.net.session import GameSession
 
 __all__ = ["REMODEL_DROID", "RoomEditor", "redit_save_internally", "start_room_editor"]
 
@@ -118,7 +112,7 @@ _EXIT_FIELDS = (
 _BUILDERS_ONLY = "3456789abcdefgwxsz"
 
 
-def _show_extra_desc(d: descriptor_data, desc: extra_descr_data, has_next: bool) -> None:
+def _show_extra_desc(d: GameSession, desc: extra_descr_data, has_next: bool) -> None:
     clear_screen(d)
     shown = (desc.keyword or "<NONE>", desc.description or "<NONE>")
     write_to_output(
@@ -179,7 +173,7 @@ fields(
 class RoomEditor(Editor):
     """The room editor: a copy of one room, its exits, extra descriptions and triggers, put into the world on saving"""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         super().__init__(d)
         self.vnum = room_vnum(0)
         self.zone: Zone | None = None
@@ -463,7 +457,7 @@ def redit_save_internally(room: Room, vnum: room_vnum, zone: Zone, triggers: lis
     there.scripts.assign_from_prototype()
 
 
-def start_room_editor(d: descriptor_data, editor: RoomEditor, number: int) -> None:
+def start_room_editor(d: GameSession, editor: RoomEditor, number: int) -> None:
     """The end of do_oasis_redit(): the room (or a new one) copied into the editor, and its menu."""
     g = d.world
     ch = nn(d.character)

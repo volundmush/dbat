@@ -41,7 +41,7 @@ from dbat.races import Race, genome_by_id, genome_name
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_index, save_player
-from dbat.structs import con_state, descriptor_data
+from dbat.structs import con_state
 from dbat.systems.player_index import create_entry
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
@@ -52,6 +52,7 @@ from dbat.util.match import partial_match
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import parse_int, str_eq_nocase
 from dbat.vnum import raw_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["CHARGEN_STATES", "StatPoints", "cedit_creation", "start_stat_points", "stats_disp_menu"]
 
@@ -60,7 +61,7 @@ def _first_char(s: str) -> str:
     return s[:1] or "\0"
 
 
-def _display_races_sub(d: descriptor_data) -> None:
+def _display_races_sub(d: GameSession) -> None:
     ch = nn(d.character)
     i = 0
     for r in Race.all():
@@ -70,7 +71,7 @@ def _display_races_sub(d: descriptor_data) -> None:
         ch.send("@C{:<15}@D[@R{:d} RPP@D]@n{}", r.name, r.rpp_cost, "\r\n" if not i % 2 else "   ")
 
 
-def _display_races(d: descriptor_data) -> None:
+def _display_races(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YRace SELECTION menu:\r\n@D---------------------------------------\r\n@n")
     _display_races_sub(d)
@@ -79,7 +80,7 @@ def _display_races(d: descriptor_data) -> None:
     ch.send("\n@WRace: @n")
 
 
-def _display_classes_sub(d: descriptor_data) -> None:
+def _display_classes_sub(d: GameSession) -> None:
     ch = nn(d.character)
     i = 0
     for s in Sensei.all():
@@ -89,7 +90,7 @@ def _display_classes_sub(d: descriptor_data) -> None:
         ch.send("@C{}@n{}", s.name, "\r\n" if not i % 2 else "\t")
 
 
-def _display_classes(d: descriptor_data) -> None:
+def _display_classes(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YSensei SELECTION menu:\r\n@D--------------------------------------\r\n@n")
     _display_classes_sub(d)
@@ -98,7 +99,7 @@ def _display_classes(d: descriptor_data) -> None:
     ch.send("\n@WSensei: @n")
 
 
-def _display_races_help(d: descriptor_data) -> None:
+def _display_races_help(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YRace HELP menu:\r\n@G--------------------------------------------\r\n@n")
     _display_races_sub(d)
@@ -106,7 +107,7 @@ def _display_races_help(d: descriptor_data) -> None:
     ch.send("\n@WHelp on Race #: @n")
 
 
-def _display_classes_help(d: descriptor_data) -> None:
+def _display_classes_help(d: GameSession) -> None:
     ch = nn(d.character)
     ch.send("\r\n@YClass HELP menu:\r\n@G-------------------------------------------\r\n@n")
     _display_classes_sub(d)
@@ -319,7 +320,7 @@ def _menu_choice(arg: str, keys: str) -> int:
     return keys.find(arg[0].lower())
 
 
-def _reject_option(d: descriptor_data) -> None:
+def _reject_option(d: GameSession) -> None:
     write_to_output(d, "That is not an acceptable option.\r\n")
 
 
@@ -344,7 +345,7 @@ def _has_length(ch: Character) -> bool:
     )
 
 
-def _show_racial_menu(d: descriptor_data) -> None:
+def _show_racial_menu(d: GameSession) -> None:
     """CON_RACIAL: how a halfbreed or an android is first seen"""
     if nn(d.character).race is Race.HALFBREED:
         write_to_output(d, "@YWhat race do you prefer to by identified with?\r\n")
@@ -361,11 +362,11 @@ def _show_racial_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_sex_prompt(d: descriptor_data) -> None:
+def _show_sex_prompt(d: GameSession) -> None:
     write_to_output(d, "\r\n@wWhat is your sex @W(@BM@W/@MF@W/@GN@W)@w?@n")
 
 
-def _show_length_menu(d: descriptor_data) -> None:
+def _show_length_menu(d: GameSession) -> None:
     """CON_HAIRL: hair, horn, forelock or antenna length"""
     ch = nn(d.character)
     if _has_hair(ch):
@@ -383,7 +384,7 @@ def _show_length_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_color_menu(d: descriptor_data) -> None:
+def _show_color_menu(d: GameSession) -> None:
     """CON_HAIRC: hair colour, or wing colour for female Arlians"""
     write_to_output(
         d, str_format("@Y{} color SELECTION menu:\r\n", "Wing" if nn(d.character).race is Race.ARLIAN else "Hair")
@@ -397,7 +398,7 @@ def _show_color_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_hair_style_menu(d: descriptor_data) -> None:
+def _show_hair_style_menu(d: GameSession) -> None:
     write_to_output(d, "@YHair style SELECTION menu:\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
     write_to_output(d, "@B1@W)@C Plain     @B2@W)@C Mohawk    @B3@W)@C Spiky\r\n")
@@ -407,7 +408,7 @@ def _show_hair_style_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_skin_menu(d: descriptor_data) -> None:
+def _show_skin_menu(d: GameSession) -> None:
     write_to_output(d, "@YSkin color SELECTION menu:\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
     write_to_output(d, "@B1@W)@C White  @B2@W)@C Black  @B3@W)@C Green\r\n")
@@ -417,7 +418,7 @@ def _show_skin_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_eye_menu(d: descriptor_data) -> None:
+def _show_eye_menu(d: GameSession) -> None:
     write_to_output(d, "@YEye color SELECTION menu:\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
     write_to_output(d, "@B1@W)@C Blue  @B2@W)@C Black  @B3@W)@C Green\r\n")
@@ -427,7 +428,7 @@ def _show_eye_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_feature_menu(d: descriptor_data) -> None:
+def _show_feature_menu(d: GameSession) -> None:
     ch = nn(d.character)
     write_to_output(d, "@YWhat do you want to be your most distinguishing feature:\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
@@ -461,7 +462,7 @@ def _size_ranges(ch: Character) -> tuple[tuple[int, int, int, int], ...]:
     return _NORMAL_SIZES[:3] if ch.race is Race.ICER else _NORMAL_SIZES
 
 
-def _show_size_menu(d: descriptor_data) -> None:
+def _show_size_menu(d: GameSession) -> None:
     sizes = _size_ranges(nn(d.character))
     write_to_output(d, "@YWhat Height/Weight Range do you prefer:\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
@@ -470,7 +471,7 @@ def _show_size_menu(d: descriptor_data) -> None:
     write_to_output(d, "\n@WMake a selection:@n ")
 
 
-def _show_aura_menu(d: descriptor_data) -> None:
+def _show_aura_menu(d: GameSession) -> None:
     write_to_output(d, "@YAura color SELECTION menu:\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
     write_to_output(d, "@B1@W)@C White  @B2@W)@C Blue@n\r\n")
@@ -481,7 +482,7 @@ def _show_aura_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_model_menu(d: descriptor_data) -> None:
+def _show_model_menu(d: GameSession) -> None:
     """CON_ANDROID"""
     write_to_output(d, "\r\n@YChoose your model type.\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
@@ -491,7 +492,7 @@ def _show_model_menu(d: descriptor_data) -> None:
     write_to_output(d, "@w\r\nMake a selection:@n\r\n")
 
 
-def _show_alignment_menu(d: descriptor_data) -> None:
+def _show_alignment_menu(d: GameSession) -> None:
     """CON_ALIGN: keep the questionnaire's alignment, or pick one"""
     write_to_output(d, "@C             Alignment Menu@n\r\n")
     write_to_output(d, "@D---------------------------------------@n\r\n")
@@ -515,12 +516,12 @@ def _show_alignment_menu(d: descriptor_data) -> None:
     write_to_output(d, "Choose: \r\n")
 
 
-def _show_skills_prompt(d: descriptor_data) -> None:
+def _show_skills_prompt(d: GameSession) -> None:
     """CON_SKILLS"""
     write_to_output(d, "keep or forget: \r\n")
 
 
-def _show_mutation_menu(d: descriptor_data, heading: str, rubbery_less: bool) -> None:
+def _show_mutation_menu(d: GameSession, heading: str, rubbery_less: bool) -> None:
     """rubbery_less picks between the two wordings the original menus used."""
     write_to_output(d, heading)
     write_to_output(d, "@D--------------------------------------------------------@n\n")
@@ -549,7 +550,7 @@ def _show_mutation_menu(d: descriptor_data, heading: str, rubbery_less: bool) ->
     )
 
 
-def _show_genome_menu(d: descriptor_data, heading: str) -> None:
+def _show_genome_menu(d: GameSession, heading: str) -> None:
     write_to_output(d, heading)
     write_to_output(d, "@D--------------------------------------------------------@n\n")
     write_to_output(d, "@B1@W) @CHuman   @c- @CHigher PS gains from fighting@n\n")
@@ -562,13 +563,13 @@ def _show_genome_menu(d: descriptor_data, heading: str) -> None:
     write_to_output(d, "@B8@w) @CKonatsu @c- @C40% higher chance to multihit on physical attacks.\r\n")
 
 
-def _show_chosen_genomes(d: descriptor_data) -> None:
+def _show_chosen_genomes(d: GameSession) -> None:
     names = [*(genome_name(race) for race in nn(d.character).genomes), "Unselected", "Unselected"]
     write_to_output(d, str_format("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0],
                                      names[1]))  # fmt: skip
 
 
-def _ask_bonuses(d: descriptor_data, choose: str) -> None:
+def _ask_bonuses(d: GameSession, choose: str) -> None:
     """The traits menu that follows skills, mutations or genomes."""
     _display_bonus_menu(nn(d.character), False)
     write_to_output(d, "@CThis menu (and the Negatives menu) are for selecting various traits about your character.\n")
@@ -576,7 +577,7 @@ def _ask_bonuses(d: descriptor_data, choose: str) -> None:
     d.connected = ConnectionState.BONUS
 
 
-def _finish_bonuses(d: descriptor_data) -> None:
+def _finish_bonuses(d: GameSession) -> None:
     """Leaving the traits menus: unspent creation points become practice sessions."""
     ch = nn(d.character)
     ch.negcount = 0
@@ -588,14 +589,14 @@ def _finish_bonuses(d: descriptor_data) -> None:
     d.connected = ConnectionState.QROLLSTATS
 
 
-def _show_rolled_stats(d: descriptor_data) -> None:
+def _show_rolled_stats(d: GameSession) -> None:
     ch = nn(d.character)
     write_to_output(d, str_format(
         "\r\n@rStr@w: [@m{:>2d}@w] @rDex@w: [@m{:>2d}@w]\r\n@rCon@w: [@m{:>2d}@w] @rInt@w: [@m{:>2d}@w]\r\n@rWis@w: [@m{:>2d}@w] @rCha@w: [@m{:>2d}@w]@n",
         ch.aff_abils.str, ch.aff_abils.dex, ch.aff_abils.con, ch.aff_abils.intel, ch.aff_abils.wis, ch.aff_abils.cha))  # fmt: skip
 
 
-def _finish_creation(d: descriptor_data) -> None:
+def _finish_creation(d: GameSession) -> None:
     """Saves the finished character and shows the MOTD."""
     g = d.world
     ch = nn(d.character)
@@ -614,7 +615,7 @@ def _finish_creation(d: descriptor_data) -> None:
 # ---- Race and sex -----------------------------------------------------
 
 
-def _state_qrace(d: descriptor_data, arg: str) -> None:
+def _state_qrace(d: GameSession, arg: str) -> None:
     """CON_QRACE / CON_RACE_HELP"""
     ch = nn(d.character)
     if not arg or (len(arg) == 1 and arg[0].upper() != "T"):
@@ -636,7 +637,7 @@ def _state_qrace(d: descriptor_data, arg: str) -> None:
     _next_step(d)
 
 
-def _state_racial(d: descriptor_data, arg: str) -> None:
+def _state_racial(d: GameSession, arg: str) -> None:
     """CON_RACIAL"""
     ch = nn(d.character)
     choice = _menu_choice(arg, "12" if ch.race is Race.HALFBREED else "123")
@@ -650,7 +651,7 @@ def _state_racial(d: descriptor_data, arg: str) -> None:
 _SEXES = (Sex.MALE, Sex.FEMALE, Sex.NEUTRAL)
 
 
-def _state_qsex(d: descriptor_data, arg: str) -> None:
+def _state_qsex(d: GameSession, arg: str) -> None:
     """CON_QSEX: query sex of new user (Nameks aren't asked)"""
     choice = _menu_choice(arg, "mfn")
     if choice < 0:
@@ -674,7 +675,7 @@ _APPEARANCES: dict[ConnectionState, tuple[str, Sequence[GameEnum], str]] = {
 }
 
 
-def _state_appearance(d: descriptor_data, arg: str) -> None:
+def _state_appearance(d: GameSession, arg: str) -> None:
     """CON_HAIRL, CON_HAIRC, CON_HAIRS, CON_SKIN, CON_EYE, CON_DISTFEA, CON_AURA"""
     keys, values, field_name = _APPEARANCES[d.connected]
     choice = _menu_choice(arg, keys)
@@ -685,7 +686,7 @@ def _state_appearance(d: descriptor_data, arg: str) -> None:
     _next_step(d)
 
 
-def _state_hw(d: descriptor_data, arg: str) -> None:
+def _state_hw(d: GameSession, arg: str) -> None:
     """CON_HW"""
     sizes = _size_ranges(nn(d.character))
     choice = _menu_choice(arg, "123456")
@@ -699,7 +700,7 @@ def _state_hw(d: descriptor_data, arg: str) -> None:
 # ---- Sensei -----------------------------------------------------------
 
 
-def _state_qclass(d: descriptor_data, arg: str) -> None:
+def _state_qclass(d: GameSession, arg: str) -> None:
     """CON_QCLASS / CON_CLASS_HELP"""
     ch = nn(d.character)
     if len(arg) == 1:
@@ -728,7 +729,7 @@ def _state_qclass(d: descriptor_data, arg: str) -> None:
     _next_step(d)
 
 
-def _state_android(d: descriptor_data, arg: str) -> None:
+def _state_android(d: GameSession, arg: str) -> None:
     """CON_ANDROID"""
     ch = nn(d.character)
     c = _first_char(arg)
@@ -888,7 +889,7 @@ class _question:
     gap: bool  # a blank line before "Answer the following question"
     ask: str
     answers: tuple[_answer, ...] = ()  # or none, and choices shows them
-    choices: Callable[[descriptor_data], None] | None = None
+    choices: Callable[[GameSession], None] | None = None
 
 
 def _long_lived(ch: Character) -> bool:
@@ -896,7 +897,7 @@ def _long_lived(ch: Character) -> bool:
     return ch.race is Race.KAI or ch.race is Race.DEMON or ch.race is Race.MAJIN
 
 
-def _show_ages(d: descriptor_data) -> None:
+def _show_ages(d: GameSession) -> None:
     ch = nn(d.character)
     write_to_output(d, "@B1@W)@C  8@n    @B2@W)@C 10@n\r\n")
     write_to_output(d, "@B3@W)@C 12@n    @B4@W)@C 14@n\r\n")
@@ -974,7 +975,7 @@ def _question_number(state: ConnectionState) -> int:
     return next(i for i, q in enumerate(_QUESTIONS) if q.state == state)
 
 
-def _ask_question(d: descriptor_data) -> None:
+def _ask_question(d: GameSession) -> None:
     """CON_Q1 to CON_QX. Question 1's heading is its caller's."""
     n = _question_number(d.connected)
     q = _QUESTIONS[n]
@@ -1012,12 +1013,12 @@ def _apply_answer(ch: Character, a: _answer) -> None:
         set_flag(ch, a.flag, True)
 
 
-def _answers_alignment(d: descriptor_data) -> int:
+def _answers_alignment(d: GameSession) -> int:
     """The alignment the answers picked give, added to the character's when they're applied."""
     return sum(_QUESTIONS[i].answers[a].alignment for i, a in enumerate(d.chargen.answers))
 
 
-def _state_question(d: descriptor_data, arg: str) -> None:
+def _state_question(d: GameSession, arg: str) -> None:
     """CON_Q1 to CON_Q9"""
     n = _question_number(d.connected)
     c = _first_char(arg)
@@ -1039,7 +1040,7 @@ def _age_chosen(ch: Character, choice: int) -> int:
     return _OLD_AGES[0 if _long_lived(ch) else 1 if ch.race is Race.NAMEK else 2][choice - 16]
 
 
-def _state_qx(d: descriptor_data, arg: str) -> None:
+def _state_qx(d: GameSession, arg: str) -> None:
     """CON_QX: starting age"""
     choice = _menu_choice(arg, "123456789abcdefghi")
     if choice < 0:
@@ -1053,7 +1054,7 @@ def _state_qx(d: descriptor_data, arg: str) -> None:
 _ALIGNMENTS = (1000, 799, 599, 299, 0, -299, -599, -799, -1000)  # CON_ALIGN's, from 1
 
 
-def _state_align(d: descriptor_data, arg: str) -> None:
+def _state_align(d: GameSession, arg: str) -> None:
     """CON_ALIGN: keep the questionnaire's alignment, or pick one at a cost"""
     choice = _menu_choice(arg, "k123456789")
     if choice < 0:
@@ -1073,7 +1074,7 @@ def _state_align(d: descriptor_data, arg: str) -> None:
     _next_step(d)
 
 
-def _state_skills(d: descriptor_data, arg: str) -> None:
+def _state_skills(d: GameSession, arg: str) -> None:
     """CON_SKILLS: keep the sensei/race skills, or forget them for 200 practice sessions"""
     forget = str_eq_nocase(arg, "forget")
     if not forget and not str_eq_nocase(arg, "keep"):
@@ -1083,7 +1084,7 @@ def _state_skills(d: descriptor_data, arg: str) -> None:
     _next_step(d)
 
 
-def _ask_genomes(d: descriptor_data) -> None:
+def _ask_genomes(d: GameSession) -> None:
     """Entering CON_GENOME: a mutant's mutation, or a bio's two genomes."""
     ch = nn(d.character)
     if ch.race is Race.MUTANT:
@@ -1099,7 +1100,7 @@ def _ask_genomes(d: descriptor_data) -> None:
 # ---- Genomes, traits and stats ---------------------------------------
 
 
-def _mutant_genome(d: descriptor_data, arg: str) -> None:
+def _mutant_genome(d: GameSession, arg: str) -> None:
     """Mutants pick one mutation; the next input rolls the second, and the one after moves on."""
     g = d.world
     ch = nn(d.character)
@@ -1127,7 +1128,7 @@ def _mutant_genome(d: descriptor_data, arg: str) -> None:
         ch.add_mutation(choice)
 
 
-def _bio_genome(d: descriptor_data, arg: str) -> None:
+def _bio_genome(d: GameSession, arg: str) -> None:
     """Bios pick two different genomes; the input after the second moves on."""
     ch = nn(d.character)
     if len(ch.genomes) == 2:
@@ -1151,7 +1152,7 @@ def _bio_genome(d: descriptor_data, arg: str) -> None:
     _show_chosen_genomes(d)
 
 
-def _state_genome(d: descriptor_data, arg: str) -> None:
+def _state_genome(d: GameSession, arg: str) -> None:
     """CON_GENOME"""
     if nn(d.character).race is Race.MUTANT:
         _mutant_genome(d, arg)
@@ -1198,7 +1199,7 @@ def _skip_hair_style(ch: Character) -> None:
     ch.hairs = HairStyle.NONE
 
 
-def _enter_bonuses(d: descriptor_data) -> None:
+def _enter_bonuses(d: GameSession) -> None:
     _ask_bonuses(d, "@wChoose: ")
 
 
@@ -1210,7 +1211,7 @@ class _step:
     state: ConnectionState
     asked: Callable[[Character], bool] | None = None
     skipped: Callable[[Character], None] | None = None
-    enter: Callable[[descriptor_data], None] | None = None
+    enter: Callable[[GameSession], None] | None = None
 
 
 _STEPS = (
@@ -1236,7 +1237,7 @@ _STEPS = (
 )  # fmt: skip
 
 
-def _next_step(d: descriptor_data) -> None:
+def _next_step(d: GameSession) -> None:
     """On from the step d is at to the next it's asked."""
     at = (
         ConnectionState.QRACE
@@ -1258,7 +1259,7 @@ def _next_step(d: descriptor_data) -> None:
             s.skipped(ch)
 
 
-def _apply_draft(d: descriptor_data) -> None:
+def _apply_draft(d: GameSession) -> None:
     """What the draft's choices do, in the order they were made: the size, the base stats and abilities rolled and then
     each answer, the age, the alignment chosen over the answers', the skills forgotten, the genomes'."""
     g = d.world
@@ -1288,7 +1289,7 @@ def _apply_draft(d: descriptor_data) -> None:
         ch.set_skill_base(Skill.FOCUS, 30)
 
 
-def _state_traits(d: descriptor_data, arg: str) -> None:
+def _state_traits(d: GameSession, arg: str) -> None:
     """CON_BONUS / CON_NEGATIVE: buy bonus traits, or take negative ones for points"""
     negatives = d.connected == ConnectionState.NEGATIVE
     ch = nn(d.character)
@@ -1322,7 +1323,7 @@ def _state_traits(d: descriptor_data, arg: str) -> None:
         ch.send("@wChoose: ")
 
 
-def _state_qrollstats(d: descriptor_data, arg: str) -> None:
+def _state_qrollstats(d: GameSession, arg: str) -> None:
     """CON_QROLLSTATS: the configured way of setting base stats, then the end of creation"""
     g = d.world
     ch = nn(d.character)
@@ -1354,18 +1355,18 @@ def _state_qrollstats(d: descriptor_data, arg: str) -> None:
     _finish_creation(d)
 
 
-def _state_qstats(d: descriptor_data, arg: str) -> None:
+def _state_qstats(d: GameSession, arg: str) -> None:
     """CON_QSTATS: assigning points to stats (creation methods 2 and 3), until the pool's "q" (_stats_assigned)"""
     assert isinstance(d.olc, StatPoints)
     d.olc.parse(arg)
 
 
-def _stats_assigned(d: descriptor_data) -> None:
+def _stats_assigned(d: GameSession) -> None:
     g = d.world
     d.olc = None
     _finish_creation(d)
     ch = nn(d.character)
-    ch.rp = d.acct.rpp
+    ch.rp = d.account.rpp
     a = ch.aff_abils
     total = a.str // 2 + a.con // 2 + a.wis // 2 + a.intel // 2 + a.dex // 2 + a.cha // 2
     total -= 30
@@ -1419,7 +1420,7 @@ _STATS = (("s", "str"), ("i", "intel"), ("w", "wis"), ("d", "dex"), ("n", "con")
 class StatPoints(Editor):
     """Character creation's stat points: a pool the new character's base stats are bought from; "q" finishes."""
 
-    def __init__(self, d: descriptor_data, finished: Callable[[], None]) -> None:
+    def __init__(self, d: GameSession, finished: Callable[[], None]) -> None:
         super().__init__(d)
         self.points = 0  # left in the pool
         self.finished = finished
@@ -1488,13 +1489,13 @@ class StatPoints(Editor):
         return value
 
 
-def start_stat_points(d: descriptor_data, points: int) -> None:
+def start_stat_points(d: GameSession, points: int) -> None:
     if not isinstance(d.olc, StatPoints):
         d.olc = StatPoints(d, lambda: _stats_assigned(d))
     d.olc.points = points
 
 
-def stats_disp_menu(d: descriptor_data) -> None:
+def stats_disp_menu(d: GameSession) -> None:
     assert isinstance(d.olc, StatPoints)
     d.olc.menu()
 

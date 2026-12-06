@@ -36,13 +36,14 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, board_info, board_memory, board_msg, descriptor_data
+from dbat.structs import GameWorld, board_info, board_memory, board_msg
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, until_nul
 from dbat.vnum import obj_vnum, raw_or_none
+lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 lazy from dbat.storage.boards import create_board, save_board
 
@@ -317,7 +318,7 @@ def _start_post(board: board_info, msg: board_msg, ch: Character) -> None:
     _announce_new_post(g, board.vnum)
 
 
-def _post_written(d: descriptor_data, board_vnum: obj_vnum, slot: TextSlot, action: StringAdd) -> None:
+def _post_written(d: GameSession, board_vnum: obj_vnum, slot: TextSlot, action: StringAdd) -> None:
     """The post finished: the board saved, or the post taken off it again"""
     g = d.world
     board = g.board(board_vnum)

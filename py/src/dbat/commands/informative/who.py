@@ -45,7 +45,7 @@ from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
     from dbat.entities import Object
-    from dbat.structs import GameWorld, descriptor_data
+    from dbat.structs import GameSession, GameWorld
     from dbat.vnum import room_vnum
 
 __all__ = ["CmdFinger", "CmdToplist", "CmdUsers", "CmdWhere", "CmdWho", "CmdWhois"]
@@ -87,7 +87,7 @@ def _in_rank(tch: Character, rank: tuple[str, int, int]) -> bool:
     return rank[1] <= tch.admlevel <= rank[2]
 
 
-def _player_of(d: descriptor_data) -> Character | None:
+def _player_of(d: GameSession) -> Character | None:
     """The one playing through d, as who and users list them: the body left behind by one who has switched."""
     if not desc_is_playing(d):
         return None
@@ -125,7 +125,7 @@ def _char_is_spoiled(ch: Character) -> bool:
     return ch.time.played > 86400
 
 
-def _who_line(ch: Character, d: descriptor_data, tch: Character) -> None:
+def _who_line(ch: Character, d: GameSession, tch: Character) -> None:
     line_color = "@w"
     usr = str_format(
         "@W(@R{}@W){}",
@@ -328,14 +328,14 @@ class CmdUsers(Command):
                 alias = d.character.name
             else:
                 alias = "UNDEFINED"
-            user = d.acct.user or "UNKNOWN"
+            user = d.account.user or "UNKNOWN"
             line = str_format(
-                "{:>3d} {:<20} {:<20} {:<14} {:<3} {:<8} {:>1} ", d.desc_num, alias, user, state, idletime, timeptr, "N"
+                "{:>3d} {:<20} {:<20} {:<14} {:<3} {:<8} {:>1} ", d.number, alias, user, state, idletime, timeptr, "N"
             )
             if d.host:
-                line += str_format("\n{:>3d} [{} Site: {}]\r\n", d.desc_num, user, d.host)
+                line += str_format("\n{:>3d} [{} Site: {}]\r\n", d.number, user, d.host)
             else:
-                line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.desc_num, user)
+                line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.number, user)
 
             if d.connected != ConnectionState.PLAYING:
                 line = str_format("@g{}@n", line)

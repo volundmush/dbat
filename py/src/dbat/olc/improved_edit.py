@@ -8,13 +8,13 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
 from dbat.net.output import write_to_output
-from dbat.structs import descriptor_data
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.cscan import scanf
 from dbat.util.ctype import is_alpha
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import CAP, count_color_chars, parse_int, until_nul
 lazy from dbat.dg.olc import format_script
+lazy from dbat.net.session import GameSession
 
 if TYPE_CHECKING:
     from dbat.olc.text_editor import TextEditor
@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 __all__ = ["run_command", "send_editor_help"]
 
 
-def send_editor_help(d: descriptor_data) -> None:
+def send_editor_help(d: GameSession) -> None:
     write_to_output(d, "Instructions: /s to save, /h for more options.\r\n")
 
 

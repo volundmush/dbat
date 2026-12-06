@@ -55,8 +55,9 @@ from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, descriptor_data, room_direction_data, social_messg
+from dbat.structs import GameWorld, room_direction_data, social_messg
 from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
+lazy from dbat.net.session import GameSession
 
 __all__ = ["constant", "helper"]
 
@@ -104,7 +105,7 @@ def prefers(ch: Character, flag: PrefFlag) -> None:
 def _account(ch: Character, user: str) -> None:
     """... known by this account name."""
     if ch.desc is not None:
-        ch.desc.acct.user = user
+        ch.desc.account.user = user
 
 
 def accounts(att: Character, victim: Character) -> None:
@@ -163,7 +164,7 @@ def board_here(g: GameWorld) -> None:
 # ---- informative ---------------------------------------------------------------------------------------------------
 
 
-def clear_host(d: descriptor_data) -> None:
+def clear_host(d: GameSession) -> None:
     """Empties a connection's host."""
     d.host = ""
 
@@ -935,10 +936,10 @@ def account_named(ch: Character, user: str, playing: bool = True) -> None:
     """... with a user file for this account name, which ch plays unless asked."""
     d = ch.desc
     assert d is not None
-    d.acct.user = user
+    d.account.user = user
     _game("save_account")(d)
     if not playing:
-        d.acct.user = ""
+        d.account.user = ""
 
 
 def one_of_a_kind(att: Character) -> Object:

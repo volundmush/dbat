@@ -170,7 +170,7 @@ class CmdDc(Command):
         if not num_to_dc:
             ch.send("Usage: DC <user number> (type USERS for a list)\r\n")
             return
-        d = next((conn for conn in g.each_connection() if conn.desc_num == num_to_dc), None)
+        d = next((conn for conn in g.each_connection() if conn.number == num_to_dc), None)
         if d is None:
             ch.send("No such connection.\r\n")
             return

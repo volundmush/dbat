@@ -19,19 +19,20 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
 from dbat.olc.text_editor import TextEditor, TextSlot
-from dbat.structs import GameWorld, descriptor_data
+from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.asserts import nn
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none, zone_vnum
+lazy from dbat.net.session import GameSession
 
 __all__ = ["Answer", "Editor", "clear_screen", "minus_without_digit", "text_or_undefined", "wiznet_text", "yes_or_no"]
 
 type Answer = Callable[[str], None]  # what takes the next line typed
 
 
-def clear_screen(d: descriptor_data) -> None:
+def clear_screen(d: GameSession) -> None:
     """The builder's screen cleared, if they asked for that (only player characters use OLC anyway)."""
     if has_flag(nn(d.character), PrefFlag.CLS):
         write_to_output(d, "\x1b[H\x1b[J")
@@ -67,7 +68,7 @@ class Editor:
     """An editor, for one connection: asks questions and takes their answers. A subclass logs its builder leaving
     (log_leave()), and frees what it holds when it goes (release())."""
 
-    def __init__(self, d: descriptor_data) -> None:
+    def __init__(self, d: GameSession) -> None:
         self.d = d
         self._answer: Answer | None = None
         self._help: ContextHelp | None = None
