@@ -300,7 +300,7 @@ class CmdArena(Command):
             found = False
             ch.send("@D---@CFighters in the arena@D---@n\r\n")
             for d in g.each_connection():
-                if d.connected != ConnectionState.PLAYING or d.character is None or not d.character.in_arena():
+                if d.state != ConnectionState.PLAYING or d.character is None or not d.character.in_arena():
                     continue
                 act(
                     str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
@@ -320,7 +320,7 @@ class CmdArena(Command):
             ch.send("That is not a valid fighter number\r\n")
             return
         fighting = any(
-            d.connected == ConnectionState.PLAYING
+            d.state == ConnectionState.PLAYING
             and d.character is not None
             and d.character.idnum == num
             and d.character.in_arena()

@@ -187,7 +187,7 @@ def th_shutdown(g: GameWorld) -> None:
 
 def _new_test_descriptor(g: GameWorld) -> GameSession:
     d = add_descriptor(g, NO_TRANSPORT, "test")
-    d.connected = ConnectionState.PLAYING  # as it was made: the caller puts the player in the game
+    d.state = ConnectionState.PLAYING  # as it was made: the caller puts the player in the game
     d.account.user = d.account.password = d.account.email = "Test"
     d.account.slots = ["Empty"] * len(d.account.slots)
     d.account.customfile = True
@@ -216,7 +216,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     save_index(g)
 
     enter_player_game(d)
-    d.connected = ConnectionState.PLAYING
+    d.state = ConnectionState.PLAYING
     if ch.total_level() == 0:
         do_start(ch)
     ch.set_admin_level(admlevel)
@@ -409,7 +409,7 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
         close_socket(d)
         return None
     enter_player_game(d)
-    d.connected = ConnectionState.PLAYING
+    d.state = ConnectionState.PLAYING
     th_take_output(ch)
     return ch
 

@@ -11,13 +11,11 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_zone
-from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import intro_known
 from dbat.structs import GameWorld, room_vnum
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.stringutils import add_commas
 lazy from dbat.storage.players import sensed
 
@@ -38,7 +36,7 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
     for i in g.each_connection():
         tch = i.character
         if (
-            i.connected is ConnectionState.PLAYING
+            i.state is ConnectionState.PLAYING
             and tch is not None
             and tch.is_awake()
             and tch.is_outside()
@@ -47,11 +45,9 @@ def fly_zone(zone: Zone, messg: str, ch: Character) -> None:
             and tch is not ch
         ):
             if has_flag(tch, PlayerFlag.DISGUISED):
-                write_to_output(i, str_format("A disguised figure {}", messg))
+                i.send("A disguised figure {}", messg)
             else:
-                write_to_output(
-                    i, str_format("{}{} {}", "" if intro_known(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
-                )
+                i.send("{}{} {}", "" if intro_known(tch, ch) == 1 else "A ", tch.introduced_name(ch), messg)
 
 
 def _stronger_or_weaker(ch: Character, tch: Character) -> str:
@@ -102,7 +98,7 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
         return
 
     for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
+        if i.state != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
         obj = tch.equipment[WearSlot.EYE]
@@ -124,38 +120,30 @@ def send_to_sense(type_: int, messg: str, ch: Character) -> None:
             continue
         if type_ == 0:
             if ch.effective_maximum_power_level() > tch.effective_maximum_power_level():
-                write_to_output(i, str_format("{} who is stronger than you. They are nearby.\r\n", messg))
+                i.send("{} who is stronger than you. They are nearby.\r\n", messg)
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.9:
-                write_to_output(i, str_format("{} who is near your strength. They are nearby.\r\n", messg))
+                i.send("{} who is near your strength. They are nearby.\r\n", messg)
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.6:
-                write_to_output(i, str_format("{} who is a good bit weaker than you. They are nearby.\r\n", messg))
+                i.send("{} who is a good bit weaker than you. They are nearby.\r\n", messg)
             elif ch.effective_maximum_power_level() >= tch.effective_maximum_power_level() * 0.4:
-                write_to_output(i, str_format("{} who is a lot weaker than you. They are nearby.\r\n", messg))
+                i.send("{} who is a lot weaker than you. They are nearby.\r\n", messg)
             else:
                 continue
             if intro_known(tch, ch) == 1:
-                write_to_output(i, str_format("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch)))
+                i.send("@YYou recognise this signal as @y{}@Y!@n\r\n", tch.introduced_name(ch))
             elif sensed(ch, tch):
-                write_to_output(i, "@YYou recognise this signal, but don't seem to know their name.@n\r\n")
+                i.send("@YYou recognise this signal, but don't seem to know their name.@n\r\n")
         elif planet_check(ch, tch):
             blah = ch.sense_location()
             power = _stronger_or_weaker(ch, tch)
             align = _aura(ch)
             who = tch.introduced_name(ch) if intro_known(tch, ch) == 1 else "someone"
             if "land" in messg:
-                write_to_output(
-                    i,
-                    str_format(
-                        "@YYou sense {}{}{} {}! They appear to have landed at...@G{}@n\r\n",
-                        who,
-                        power,
-                        align,
-                        messg,
-                        blah,
-                    ),
+                i.send(
+                    "@YYou sense {}{}{} {}! They appear to have landed at...@G{}@n\r\n", who, power, align, messg, blah
                 )
             else:
-                write_to_output(i, str_format("@YYou sense {}{}{} {}!@n\r\n", who, power, align, messg))
+                i.send("@YYou sense {}{}{} {}!@n\r\n", who, power, align, messg)
 
 
 # The planets a scouter's signal doesn't leave: one on any of them is unseen from off it
@@ -203,7 +191,7 @@ def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
         return
 
     for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
+        if i.state != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
         obj = tch.equipment[WearSlot.EYE]
@@ -227,34 +215,28 @@ def send_to_scouter(messg: str, ch: Character, num: int, type_: int) -> None:
         if type_ == 0:
             if num == 1:
                 if hidden:
-                    write_to_output(i, "@D[@GBlip@D]@r Rising Powerlevel Detected@D:@Y ??????????\r\n")
+                    i.send("@D[@GBlip@D]@r Rising Powerlevel Detected@D:@Y ??????????\r\n")
                 else:
-                    write_to_output(i, str_format("{}@n", messg))
+                    i.send("{}@n", messg)
             elif hidden:
-                write_to_output(i, "@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
+                i.send("@D[@GBlip@D]@r Nearby Powerlevel Detected@D:@Y ??????????\r\n")
             else:
-                write_to_output(i, str_format("{}\r\n", messg))
+                i.send("{}\r\n", messg)
         elif type_ == 1 and tch.skill(Skill.SENSE) < 20:
             if hidden:
-                write_to_output(i, str_format("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg))
+                i.send("@D[@GBlip@D]@w {}. @RPL@D:@Y ??????????\r\n", messg)
             else:
-                write_to_output(
-                    i,
-                    str_format("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(ch.current_power_level())),
-                )
+                i.send("@D[Blip@D]@w {}. @RPL@D:@Y {}@n\r\n\r\n", messg, add_commas(ch.current_power_level()))
         elif type_ == 2 and tch.skill(Skill.SENSE) < 20:
             blah = ch.sense_location()
             if hidden:
-                write_to_output(i, str_format("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah))
+                i.send("@D[@GBlip@D]@w {} at... @G{}. @RPL@D:@Y ??????????\r\n", messg, blah)
             else:
-                write_to_output(
-                    i,
-                    str_format(
-                        "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n",
-                        messg,
-                        blah,
-                        add_commas(ch.current_power_level()),
-                    ),
+                i.send(
+                    "@D[Blip@D]@w {} at... @G{}. @RPL@D:@Y {}@n\r\n\r\n",
+                    messg,
+                    blah,
+                    add_commas(ch.current_power_level()),
                 )
 
 
@@ -282,7 +264,7 @@ def send_to_worlds(ch: Character) -> None:
         return
 
     for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
+        if i.state != ConnectionState.PLAYING:
             continue
         who = nn(i.character)
         for planet in _QUAKE_PLANETS:

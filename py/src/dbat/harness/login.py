@@ -173,7 +173,7 @@ class _journey_run:
         is_open = th.th_send(d, self.c.peer, typed)
         self.print(f"> {line}\n" + (self.received() if is_open else "(closed)\n"))
         if is_open and self.still_connected():
-            self.print(f"\n[state {d.connected.id:d}]\n")
+            self.print(f"\n[state {d.state.id:d}]\n")
 
     def answer_for(self, gr: login_grid, j: journey, state: int, used: list[int]) -> str:
         """The next answer for this state: the journey's own in turn, then the defaults in turn, then "1"."""
@@ -195,7 +195,7 @@ class _journey_run:
         for _ in range(200):
             if self.c.d is None or not self.still_connected():
                 return
-            state = self.c.d.connected.id
+            state = self.c.d.state.id
             if state == ConnectionState.PLAYING.id:
                 return
             repeats = repeats + 1 if state == last else 0
@@ -220,7 +220,7 @@ class _journey_run:
         got = self.received() if is_open else "(closed)\n"
         self.print(f"> {label}\n" + (self.summary(got) if summarized and is_open else got))
         if is_open and self.still_connected():
-            self.print(f"\n[state {d.connected.id:d}]\n")
+            self.print(f"\n[state {d.state.id:d}]\n")
 
     def network_line(self, line: str) -> bool:
         """The network journeys' own doings; False if line isn't one."""
@@ -228,7 +228,6 @@ class _journey_run:
 
         from dbat.net.connection import close_socket
         from dbat.net.game_loop import game_read_input, game_send_output
-        from dbat.net.output import write_to_output
 
         c = self.c
         d = c.d
@@ -245,17 +244,17 @@ class _journey_run:
             # text for the client straight into its output, n pieces of length (each ending in a newline)
             n, length = int(parts[0]), int(parts[1])
             for _ in range(n):
-                write_to_output(d, "o" * (length - 2) + "\r\n")
+                d.send("o" * (length - 2) + "\r\n")
             self.print(f"> {line}\n" + self.summary(self.received()))
         elif line.startswith("@text ") and (m := _number(line, 6)) is not None:
             # one text of n copies of a piece, straight into the client's output
             n, at = m
-            write_to_output(d, _unescape(line[at:]).decode("latin-1") * max(n, 0))
+            d.send(_unescape(line[at:]).decode("latin-1") * max(n, 0))
             got = self.received()
             self.print(f"> {line}\n" + (self.summary(got) if len(got) > 400 else got))
         elif line.startswith("@colours "):
             # one text of n colour codes, which grows past the pending buffer when they are turned into ANSI
-            write_to_output(d, "@R" * max(int(line[9:].split()[0]), 0))
+            d.send("@R" * max(int(line[9:].split()[0]), 0))
             self.print(f"> {line}\n" + self.summary(self.received()))
         elif line.startswith("@stall "):
             # sends n times without the client reading: the socket fills

@@ -4,10 +4,8 @@ editor's state (an editor's own context comes with OLC, P7)."""
 from __future__ import annotations
 
 from dbat.consts import CONTEXT_HELP_STRING, MAX_INPUT_LENGTH, ContextHelp
-from dbat.net.output import write_to_output
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 lazy from dbat.commands.informative.help import CmdHelp
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.editor import Editor
@@ -36,7 +34,7 @@ def context_help(d: GameSession, arg: str) -> bool:
         if help_[0] == FIND_HELP_CHAR:
             CmdHelp.run(nn(d.character), help_[1 : 1 + most])
         else:
-            write_to_output(d, str_format("\r\n{}\r\n>  ", help_))
+            d.send("\r\n{}\r\n>  ", help_)
         return True
     CmdHelp.run(nn(d.character), topic[:most])
     return True

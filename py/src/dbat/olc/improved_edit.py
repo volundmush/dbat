@@ -7,7 +7,6 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
-from dbat.net.output import write_to_output
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.cscan import scanf
 from dbat.util.ctype import is_alpha
@@ -23,7 +22,7 @@ __all__ = ["run_command", "send_editor_help"]
 
 
 def send_editor_help(d: GameSession) -> None:
-    write_to_output(d, "Instructions: /s to save, /h for more options.\r\n")
+    d.send("Instructions: /s to save, /h for more options.\r\n")
 
 
 ALL_LINES = 999999  # the last line of a range given no end
@@ -288,7 +287,7 @@ def _clear_text(ed: TextEditor, args: str) -> None:
 
 
 def _format_lines(ed: TextEditor, args: str) -> None:
-    if ed.d.connected == ConnectionState.TRIGEDIT:  # a script is indented by its blocks instead
+    if ed.d.state == ConnectionState.TRIGEDIT:  # a script is indented by its blocks instead
         ed.send(str_format("Script {}formatted.\r\n", "" if format_script(ed) else "not "))
         return
     indent = _flagged(args, "i")

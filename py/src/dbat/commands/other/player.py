@@ -35,7 +35,6 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.net.messages import act, act_msgs, act_target, act_triple
-from dbat.net.output import write_to_output
 from dbat.races import Race
 from dbat.skills import Spell
 from dbat.storage.files import append as append_file
@@ -184,7 +183,7 @@ class CmdQuit(Command):
             ch.extract()  # Char is saved before extracting.
         # Remove any snoopers
         if desc.snoop_by is not None:
-            write_to_output(desc.snoop_by, "Your victim is no longer among us.\r\n")
+            desc.snoop_by.send("Your victim is no longer among us.\r\n")
             desc.snoop_by.snooping = None
             desc.snoop_by = None
 

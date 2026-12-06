@@ -34,8 +34,6 @@ from dbat.entities.character_utils import (
 from dbat.entities.flags import set_flag
 from dbat.game_enum import GameEnum
 from dbat.net.messages import show_help
-from dbat.net.nanny import enter_state
-from dbat.net.output import write_to_output
 from dbat.olc.editor import Editor
 from dbat.races import Race, genome_by_id, genome_name
 from dbat.senseis import Sensei
@@ -46,7 +44,6 @@ from dbat.systems.player_index import create_entry
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
 from dbat.util.cscan import c_atol
-from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import rand_number
@@ -256,7 +253,7 @@ def _trait_barred(ch: Character, value: BonusTrait, negatives: bool) -> bool:
 
 def _exchange_ccpoints(ch: Character, value: BonusTrait) -> None:
     """Takes the trait, or gives it back if taken already, paying or refunding its points."""
-    negatives = nn(ch.desc).connected != ConnectionState.BONUS
+    negatives = nn(ch.desc).state != ConnectionState.BONUS
     t = _TRAITS[value]
 
     if ch.has_bonus(value):
@@ -321,7 +318,7 @@ def _menu_choice(arg: str, keys: str) -> int:
 
 
 def _reject_option(d: GameSession) -> None:
-    write_to_output(d, "That is not an acceptable option.\r\n")
+    d.send("That is not an acceptable option.\r\n")
 
 
 # ---- Prompts: what each state shows on entering it -------------------
@@ -348,22 +345,21 @@ def _has_length(ch: Character) -> bool:
 def _show_racial_menu(d: GameSession) -> None:
     """CON_RACIAL: how a halfbreed or an android is first seen"""
     if nn(d.character).race is Race.HALFBREED:
-        write_to_output(d, "@YWhat race do you prefer to by identified with?\r\n")
-        write_to_output(
-            d,
-            "@cThis controls how others first view you and whether you start with\na tail and how fast it regrows when missing.\r\n",
+        d.send("@YWhat race do you prefer to by identified with?\r\n")
+        d.send(
+            "@cThis controls how others first view you and whether you start with\na tail and how fast it regrows when missing.\r\n"
         )
-        write_to_output(d, "@D---------------------------------------@n\r\n")
-        write_to_output(d, "@B1@W)@C Human\n@B2@W)@C Saiyan\r\n")
+        d.send("@D---------------------------------------@n\r\n")
+        d.send("@B1@W)@C Human\n@B2@W)@C Saiyan\r\n")
     else:
-        write_to_output(d, "@YWhat do you want to be identified as at first glance?\r\n")
-        write_to_output(d, "@D---------------------------------------@n\r\n")
-        write_to_output(d, "@B1@W)@C Android\n@B2@W)@C Human\n@B3@W)@C Robotic Humanoid\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+        d.send("@YWhat do you want to be identified as at first glance?\r\n")
+        d.send("@D---------------------------------------@n\r\n")
+        d.send("@B1@W)@C Android\n@B2@W)@C Human\n@B3@W)@C Robotic Humanoid\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_sex_prompt(d: GameSession) -> None:
-    write_to_output(d, "\r\n@wWhat is your sex @W(@BM@W/@MF@W/@GN@W)@w?@n")
+    d.send("\r\n@wWhat is your sex @W(@BM@W/@MF@W/@GN@W)@w?@n")
 
 
 def _show_length_menu(d: GameSession) -> None:
@@ -377,76 +373,74 @@ def _show_length_menu(d: GameSession) -> None:
         part, shortest = "Forelock", "Tiny"
     else:
         part, shortest = "Antenae", "Tiny"
-    write_to_output(d, str_format("@Y{} Length SELECTION menu:\r\n", part))
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, str_format("@B1@W)@C {}  @B2@W)@C Short  @B3@W)@C Medium\r\n", shortest))
-    write_to_output(d, "@B4@W)@C Long  @B5@W)@C Really Long@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("@Y{} Length SELECTION menu:\r\n", part)
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C {}  @B2@W)@C Short  @B3@W)@C Medium\r\n", shortest)
+    d.send("@B4@W)@C Long  @B5@W)@C Really Long@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_color_menu(d: GameSession) -> None:
     """CON_HAIRC: hair colour, or wing colour for female Arlians"""
-    write_to_output(
-        d, str_format("@Y{} color SELECTION menu:\r\n", "Wing" if nn(d.character).race is Race.ARLIAN else "Hair")
-    )
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C Black  @B2@W)@C Brown  @B3@W)@C Blonde\r\n")
-    write_to_output(d, "@B4@W)@C Grey   @B5@W)@C Red    @B6@W)@C Orange@n\r\n")
-    write_to_output(d, "@B7@W)@C Green  @B8@W)@C Blue   @B9@W)@C Pink\r\n")
-    write_to_output(d, "@BA@W)@C Purple @BB@W)@C Silver @BC@W)@C Crimson@n\r\n")
-    write_to_output(d, "@BD@W)@C White@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("@Y{} color SELECTION menu:\r\n", "Wing" if nn(d.character).race is Race.ARLIAN else "Hair")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C Black  @B2@W)@C Brown  @B3@W)@C Blonde\r\n")
+    d.send("@B4@W)@C Grey   @B5@W)@C Red    @B6@W)@C Orange@n\r\n")
+    d.send("@B7@W)@C Green  @B8@W)@C Blue   @B9@W)@C Pink\r\n")
+    d.send("@BA@W)@C Purple @BB@W)@C Silver @BC@W)@C Crimson@n\r\n")
+    d.send("@BD@W)@C White@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_hair_style_menu(d: GameSession) -> None:
-    write_to_output(d, "@YHair style SELECTION menu:\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C Plain     @B2@W)@C Mohawk    @B3@W)@C Spiky\r\n")
-    write_to_output(d, "@B4@W)@C Curly     @B5@W)@C Uneven    @B6@W)@C Ponytail@n\r\n")
-    write_to_output(d, "@B7@W)@C Afro      @B8@W)@C Fade      @B9@W)@C Crew Cut\r\n")
-    write_to_output(d, "@BA@W)@C Feathered @BB@W)@C Dred Locks@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("@YHair style SELECTION menu:\r\n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C Plain     @B2@W)@C Mohawk    @B3@W)@C Spiky\r\n")
+    d.send("@B4@W)@C Curly     @B5@W)@C Uneven    @B6@W)@C Ponytail@n\r\n")
+    d.send("@B7@W)@C Afro      @B8@W)@C Fade      @B9@W)@C Crew Cut\r\n")
+    d.send("@BA@W)@C Feathered @BB@W)@C Dred Locks@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_skin_menu(d: GameSession) -> None:
-    write_to_output(d, "@YSkin color SELECTION menu:\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C White  @B2@W)@C Black  @B3@W)@C Green\r\n")
-    write_to_output(d, "@B4@W)@C Orange @B5@W)@C Yellow @B6@W)@C Red@n\r\n")
-    write_to_output(d, "@B7@W)@C Grey   @B8@W)@C Blue   @B9@W)@C Aqua\r\n")
-    write_to_output(d, "@BA@W)@C Pink   @BB@W)@C Purple @BC@W)@C Tan@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("@YSkin color SELECTION menu:\r\n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C White  @B2@W)@C Black  @B3@W)@C Green\r\n")
+    d.send("@B4@W)@C Orange @B5@W)@C Yellow @B6@W)@C Red@n\r\n")
+    d.send("@B7@W)@C Grey   @B8@W)@C Blue   @B9@W)@C Aqua\r\n")
+    d.send("@BA@W)@C Pink   @BB@W)@C Purple @BC@W)@C Tan@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_eye_menu(d: GameSession) -> None:
-    write_to_output(d, "@YEye color SELECTION menu:\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C Blue  @B2@W)@C Black  @B3@W)@C Green\r\n")
-    write_to_output(d, "@B4@W)@C Brown @B5@W)@C Red    @B6@W)@C Aqua@n\r\n")
-    write_to_output(d, "@B7@W)@C Pink  @B8@W)@C Purple @B9@W)@C Crimson\r\n")
-    write_to_output(d, "@BA@W)@C Gold  @BB@W)@C Amber  @BC@W)@C Emerald@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("@YEye color SELECTION menu:\r\n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C Blue  @B2@W)@C Black  @B3@W)@C Green\r\n")
+    d.send("@B4@W)@C Brown @B5@W)@C Red    @B6@W)@C Aqua@n\r\n")
+    d.send("@B7@W)@C Pink  @B8@W)@C Purple @B9@W)@C Crimson\r\n")
+    d.send("@BA@W)@C Gold  @BB@W)@C Amber  @BC@W)@C Emerald@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_feature_menu(d: GameSession) -> None:
     ch = nn(d.character)
-    write_to_output(d, "@YWhat do you want to be your most distinguishing feature:\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C My Eyes@n\r\n")
+    d.send("@YWhat do you want to be your most distinguishing feature:\r\n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C My Eyes@n\r\n")
     if ch.race is Race.MAJIN:
-        write_to_output(d, "@B2@W)@C My Forelock@n\r\n")
+        d.send("@B2@W)@C My Forelock@n\r\n")
     elif ch.race is Race.NAMEK or ch.race is Race.ARLIAN:
-        write_to_output(d, "@B2@W)@C My Antennae@n\r\n")
+        d.send("@B2@W)@C My Antennae@n\r\n")
     elif ch.race is Race.ICER or ch.race is Race.DEMON:
-        write_to_output(d, "@B2@W)@C My Horns@n\r\n")
+        d.send("@B2@W)@C My Horns@n\r\n")
     elif ch.hairl == HairLength.BALD:
-        write_to_output(d, "@B2@W)@C My Baldness@n\r\n")
+        d.send("@B2@W)@C My Baldness@n\r\n")
     else:
-        write_to_output(d, "@B2@W)@C My Hair@n\r\n")
-    write_to_output(d, "@B3@W)@C My Skin@n\r\n")
-    write_to_output(d, "@B4@W)@C My Height@n\r\n")
-    write_to_output(d, "@B5@W)@C My Weight@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+        d.send("@B2@W)@C My Hair@n\r\n")
+    d.send("@B3@W)@C My Skin@n\r\n")
+    d.send("@B4@W)@C My Height@n\r\n")
+    d.send("@B5@W)@C My Weight@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 # Height (cm) and weight (kg) ranges offered at creation: (min height, max height, min weight, max weight)
@@ -464,136 +458,129 @@ def _size_ranges(ch: Character) -> tuple[tuple[int, int, int, int], ...]:
 
 def _show_size_menu(d: GameSession) -> None:
     sizes = _size_ranges(nn(d.character))
-    write_to_output(d, "@YWhat Height/Weight Range do you prefer:\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
+    d.send("@YWhat Height/Weight Range do you prefer:\r\n")
+    d.send("@D---------------------------------------@n\r\n")
     for i, (h0, h1, w0, w1) in enumerate(sizes):
-        write_to_output(d, str_format("@B{:d}@W)@C {:d}-{:d}cm, {:d}-{:d}kg@n\r\n", i + 1, h0, h1, w0, w1))
-    write_to_output(d, "\n@WMake a selection:@n ")
+        d.send("@B{:d}@W)@C {:d}-{:d}cm, {:d}-{:d}kg@n\r\n", i + 1, h0, h1, w0, w1)
+    d.send("\n@WMake a selection:@n ")
 
 
 def _show_aura_menu(d: GameSession) -> None:
-    write_to_output(d, "@YAura color SELECTION menu:\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C White  @B2@W)@C Blue@n\r\n")
-    write_to_output(d, "@B3@W)@C Red    @B4@W)@C Green@n\r\n")
-    write_to_output(d, "@B5@W)@C Pink   @B6@W)@C Purple@n\r\n")
-    write_to_output(d, "@B7@W)@C Yellow @B8@W)@C Black@n\r\n")
-    write_to_output(d, "@B9@W)@C Orange@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("@YAura color SELECTION menu:\r\n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C White  @B2@W)@C Blue@n\r\n")
+    d.send("@B3@W)@C Red    @B4@W)@C Green@n\r\n")
+    d.send("@B5@W)@C Pink   @B6@W)@C Purple@n\r\n")
+    d.send("@B7@W)@C Yellow @B8@W)@C Black@n\r\n")
+    d.send("@B9@W)@C Orange@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_model_menu(d: GameSession) -> None:
     """CON_ANDROID"""
-    write_to_output(d, "\r\n@YChoose your model type.\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@B1@W)@C Absorbtion Model@n\r\n")
-    write_to_output(d, "@B2@W)@C Repair Model@n\r\n")
-    write_to_output(d, "@B3@W)@C Sense, Powersense Model@n\r\n")
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+    d.send("\r\n@YChoose your model type.\r\n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@B1@W)@C Absorbtion Model@n\r\n")
+    d.send("@B2@W)@C Repair Model@n\r\n")
+    d.send("@B3@W)@C Sense, Powersense Model@n\r\n")
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _show_alignment_menu(d: GameSession) -> None:
     """CON_ALIGN: keep the questionnaire's alignment, or pick one"""
-    write_to_output(d, "@C             Alignment Menu@n\r\n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
+    d.send("@C             Alignment Menu@n\r\n")
+    d.send("@D---------------------------------------@n\r\n")
     alignment = nn(d.character).alignment + _answers_alignment(d)  # the answers aren't applied yet
-    write_to_output(d, str_format("@cCurrent Alignment@D: {}{}@n\r\n", "@R" if alignment < -50 else ("@C" if alignment > 50 else "@G"),
-                                     align_name(alignment)))  # fmt: skip
-    write_to_output(d, "@YThis is the alignment your character has based on your choices.\r\n")
-    write_to_output(d, "Choose to keep this alignment with no penalty, or choose new\r\n")
-    write_to_output(d, "alignment and suffer a -5% PL and -1 stat (random) penalty.\r\n@n")
-    write_to_output(d, "@D---------------------------------------@n\r\n")
-    write_to_output(d, "@BK@W) @wKeep This Alignment@n\r\n")
-    write_to_output(d, "@B1@W) @wSaintly@n\r\n")
-    write_to_output(d, "@B2@W) @wValiant@n\r\n")
-    write_to_output(d, "@B3@W) @wHero@n\r\n")
-    write_to_output(d, "@B4@W) @wDo-gooder@n\r\n")
-    write_to_output(d, "@B5@W) @wNeutral\r\n")
-    write_to_output(d, "@B6@W) @wCrook@n\r\n")
-    write_to_output(d, "@B7@W) @wVillain@n\r\n")
-    write_to_output(d, "@B8@W) @wTerrible@n\r\n")
-    write_to_output(d, "@B9@W) @wHorribly Evil@n\r\n")
-    write_to_output(d, "Choose: \r\n")
+    d.send("@cCurrent Alignment@D: {}{}@n\r\n", "@R" if alignment < -50 else ("@C" if alignment > 50 else "@G"),
+                                     align_name(alignment))  # fmt: skip
+    d.send("@YThis is the alignment your character has based on your choices.\r\n")
+    d.send("Choose to keep this alignment with no penalty, or choose new\r\n")
+    d.send("alignment and suffer a -5% PL and -1 stat (random) penalty.\r\n@n")
+    d.send("@D---------------------------------------@n\r\n")
+    d.send("@BK@W) @wKeep This Alignment@n\r\n")
+    d.send("@B1@W) @wSaintly@n\r\n")
+    d.send("@B2@W) @wValiant@n\r\n")
+    d.send("@B3@W) @wHero@n\r\n")
+    d.send("@B4@W) @wDo-gooder@n\r\n")
+    d.send("@B5@W) @wNeutral\r\n")
+    d.send("@B6@W) @wCrook@n\r\n")
+    d.send("@B7@W) @wVillain@n\r\n")
+    d.send("@B8@W) @wTerrible@n\r\n")
+    d.send("@B9@W) @wHorribly Evil@n\r\n")
+    d.send("Choose: \r\n")
 
 
 def _show_skills_prompt(d: GameSession) -> None:
     """CON_SKILLS"""
-    write_to_output(d, "keep or forget: \r\n")
+    d.send("keep or forget: \r\n")
 
 
 def _show_mutation_menu(d: GameSession, heading: str, rubbery_less: bool) -> None:
     """rubbery_less picks between the two wordings the original menus used."""
-    write_to_output(d, heading)
-    write_to_output(d, "@D--------------------------------------------------------@n\n")
-    write_to_output(d, "@B 1@W) @CExtreme Speed       @c-+30% to Speed Index @C@n\n")
-    write_to_output(d, "@B 2@W) @CInc. Cell Regen     @c-LF regen refills 12% instead of 5%@C@n\n")
-    write_to_output(
-        d, "@B 3@W) @CExtreme Reflexes    @c-+10 to parry, block, and dodge. +10 agility at creation.@C@n\n"
-    )
-    write_to_output(d, "@B 4@W) @CInfravision         @c-+5 to spot hiding, can see in dark @C@n\n")
-    write_to_output(d, "@B 5@W) @CNatural Camo        @c-+10 to hide/sneak rolls@C@n\n")
-    write_to_output(d, "@B 6@W) @CLimb Regen          @c-Limbs regen almost instantly.@C@n\n")
-    write_to_output(d, "@B 7@W) @CPoisonous           @c-Immune to poison, poison bite attack.@C@n\n")
+    d.send(heading)
+    d.send("@D--------------------------------------------------------@n\n")
+    d.send("@B 1@W) @CExtreme Speed       @c-+30% to Speed Index @C@n\n")
+    d.send("@B 2@W) @CInc. Cell Regen     @c-LF regen refills 12% instead of 5%@C@n\n")
+    d.send("@B 3@W) @CExtreme Reflexes    @c-+10 to parry, block, and dodge. +10 agility at creation.@C@n\n")
+    d.send("@B 4@W) @CInfravision         @c-+5 to spot hiding, can see in dark @C@n\n")
+    d.send("@B 5@W) @CNatural Camo        @c-+10 to hide/sneak rolls@C@n\n")
+    d.send("@B 6@W) @CLimb Regen          @c-Limbs regen almost instantly.@C@n\n")
+    d.send("@B 7@W) @CPoisonous           @c-Immune to poison, poison bite attack.@C@n\n")
     if rubbery_less:
-        write_to_output(
-            d,
-            "@B 8@W) @CRubbery Body        @c-10% less physical dmg to you is reduced and attacker takes that much loss in stamina.@C@n\n",
+        d.send(
+            "@B 8@W) @CRubbery Body        @c-10% less physical dmg to you is reduced and attacker takes that much loss in stamina.@C@n\n"
         )
     else:
-        write_to_output(
-            d,
-            "@B 8@W) @CRubbery Body        @c-10% of physical dmg to you is reduced and attacker takes that much loss in stamina.@C@n\n",
+        d.send(
+            "@B 8@W) @CRubbery Body        @c-10% of physical dmg to you is reduced and attacker takes that much loss in stamina.@C@n\n"
         )
-    write_to_output(d, "@B 9@w) @CInnate Telepathy    @c-Start with telepathy at SLVL 50@n\n")
-    write_to_output(
-        d, "@B10@w) @CNatural Energy      @c-Get 5% of your ki damage refunded back into your current ki total.@n\n"
-    )
+    d.send("@B 9@w) @CInnate Telepathy    @c-Start with telepathy at SLVL 50@n\n")
+    d.send("@B10@w) @CNatural Energy      @c-Get 5% of your ki damage refunded back into your current ki total.@n\n")
 
 
 def _show_genome_menu(d: GameSession, heading: str) -> None:
-    write_to_output(d, heading)
-    write_to_output(d, "@D--------------------------------------------------------@n\n")
-    write_to_output(d, "@B1@W) @CHuman   @c- @CHigher PS gains from fighting@n\n")
-    write_to_output(d, "@B2@W) @CSaiyan  @c- @CSaiyan fight gains (halved)@n\n")
-    write_to_output(d, "@B3@W) @CNamek   @c- @CNo food needed@n\n")
-    write_to_output(d, "@B4@W) @CIcer    @c- @C+20% damage for Tier 4 attacks@n\n")
-    write_to_output(d, "@B5@W) @CTruffle @c- @CGrant Truffle Auto-train bonus@n\n")
-    write_to_output(d, "@B6@W) @CArlian  @c- @CGrants Arlian Adrenaline ability@n\n\n")
-    write_to_output(d, "@B7@W) @CKai     @c- @CStart with SLVL 30 Telepathy and SLVL 30 Focus.\r\n")
-    write_to_output(d, "@B8@w) @CKonatsu @c- @C40% higher chance to multihit on physical attacks.\r\n")
+    d.send(heading)
+    d.send("@D--------------------------------------------------------@n\n")
+    d.send("@B1@W) @CHuman   @c- @CHigher PS gains from fighting@n\n")
+    d.send("@B2@W) @CSaiyan  @c- @CSaiyan fight gains (halved)@n\n")
+    d.send("@B3@W) @CNamek   @c- @CNo food needed@n\n")
+    d.send("@B4@W) @CIcer    @c- @C+20% damage for Tier 4 attacks@n\n")
+    d.send("@B5@W) @CTruffle @c- @CGrant Truffle Auto-train bonus@n\n")
+    d.send("@B6@W) @CArlian  @c- @CGrants Arlian Adrenaline ability@n\n\n")
+    d.send("@B7@W) @CKai     @c- @CStart with SLVL 30 Telepathy and SLVL 30 Focus.\r\n")
+    d.send("@B8@w) @CKonatsu @c- @C40% higher chance to multihit on physical attacks.\r\n")
 
 
 def _show_chosen_genomes(d: GameSession) -> None:
     names = [*(genome_name(race) for race in nn(d.character).genomes), "Unselected", "Unselected"]
-    write_to_output(d, str_format("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0],
-                                     names[1]))  # fmt: skip
+    d.send("@D----[@gGenome 1@W: @G{}@D]----[@gGenome 2@W: @G{}@D]----", names[0],
+                                     names[1])  # fmt: skip
 
 
 def _ask_bonuses(d: GameSession, choose: str) -> None:
     """The traits menu that follows skills, mutations or genomes."""
     _display_bonus_menu(nn(d.character), False)
-    write_to_output(d, "@CThis menu (and the Negatives menu) are for selecting various traits about your character.\n")
-    write_to_output(d, choose)
-    d.connected = ConnectionState.BONUS
+    d.send("@CThis menu (and the Negatives menu) are for selecting various traits about your character.\n")
+    d.send(choose)
+    d.state = ConnectionState.BONUS
 
 
 def _finish_bonuses(d: GameSession) -> None:
     """Leaving the traits menus: unspent creation points become practice sessions."""
     ch = nn(d.character)
     ch.negcount = 0
-    write_to_output(d, "\r\n@wTo check the bonuses/negatives you have in game use the status command")
+    d.send("\r\n@wTo check the bonuses/negatives you have in game use the status command")
     if ch.ccpoints > 0:
-        write_to_output(d, "\r\n@GYour left over points were spent on Practice Sessions@w")
+        d.send("\r\n@GYour left over points were spent on Practice Sessions@w")
         ch.practice_points = ch.practice_points + 100 * ch.ccpoints
-    write_to_output(d, "\r\n*** PRESS RETURN: ")
-    d.connected = ConnectionState.QROLLSTATS
+    d.send("\r\n*** PRESS RETURN: ")
+    d.state = ConnectionState.QROLLSTATS
 
 
 def _show_rolled_stats(d: GameSession) -> None:
     ch = nn(d.character)
-    write_to_output(d, str_format(
-        "\r\n@rStr@w: [@m{:>2d}@w] @rDex@w: [@m{:>2d}@w]\r\n@rCon@w: [@m{:>2d}@w] @rInt@w: [@m{:>2d}@w]\r\n@rWis@w: [@m{:>2d}@w] @rCha@w: [@m{:>2d}@w]@n",
-        ch.aff_abils.str, ch.aff_abils.dex, ch.aff_abils.con, ch.aff_abils.intel, ch.aff_abils.wis, ch.aff_abils.cha))  # fmt: skip
+    d.send("\r\n@rStr@w: [@m{:>2d}@w] @rDex@w: [@m{:>2d}@w]\r\n@rCon@w: [@m{:>2d}@w] @rInt@w: [@m{:>2d}@w]\r\n@rWis@w: [@m{:>2d}@w] @rCha@w: [@m{:>2d}@w]@n",
+        ch.aff_abils.str, ch.aff_abils.dex, ch.aff_abils.con, ch.aff_abils.intel, ch.aff_abils.wis, ch.aff_abils.cha)  # fmt: skip
 
 
 def _finish_creation(d: GameSession) -> None:
@@ -606,8 +593,8 @@ def _finish_creation(d: GameSession) -> None:
     ch.init_new_player()
     save_player(ch)
     save_index(g)
-    write_to_output(d, str_format("{}\r\n*** PRESS RETURN: ", g.motd))
-    d.connected = ConnectionState.READ_MOTD
+    d.send("{}\r\n*** PRESS RETURN: ", g.motd)
+    d.state = ConnectionState.READ_MOTD
     mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "New player: {} [{} {}]", ch.display_name(), ch.true_race_name(),
            ch.sensei_name())  # fmt: skip
 
@@ -619,20 +606,20 @@ def _state_qrace(d: GameSession, arg: str) -> None:
     """CON_QRACE / CON_RACE_HELP"""
     ch = nn(d.character)
     if not arg or (len(arg) == 1 and arg[0].upper() != "T"):
-        write_to_output(d, "\r\nThat's not a race.\r\nRace: ")
+        d.send("\r\nThat's not a race.\r\nRace: ")
         return
     if len(arg) == 1:  # T: toggle between the selection and help menus
-        enter_state(d, ConnectionState.RACE_HELP if d.connected == ConnectionState.QRACE else ConnectionState.QRACE)
+        d.enter(ConnectionState.RACE_HELP if d.state == ConnectionState.QRACE else ConnectionState.QRACE)
         return
     chosen_race = partial_match(arg, [r for r in Race.all() if r.playable and r.allows_sex(ch.sex)])
     if chosen_race is None:
-        write_to_output(d, "\r\nThat's not a race.\r\nRace: ")
+        d.send("\r\nThat's not a race.\r\nRace: ")
         return
-    if d.connected == ConnectionState.RACE_HELP:
+    if d.state == ConnectionState.RACE_HELP:
         show_help(d, chosen_race.name)
         return
     if chosen_race.rpp_cost:
-        write_to_output(d, str_format("\r\n{:d} RPP will be paid upon your first level up.\r\n", chosen_race.rpp_cost))
+        d.send("\r\n{:d} RPP will be paid upon your first level up.\r\n", chosen_race.rpp_cost)
     ch.race = chosen_race
     _next_step(d)
 
@@ -655,7 +642,7 @@ def _state_qsex(d: GameSession, arg: str) -> None:
     """CON_QSEX: query sex of new user (Nameks aren't asked)"""
     choice = _menu_choice(arg, "mfn")
     if choice < 0:
-        write_to_output(d, "That is not a sex..\r\nWhat IS your sex? ")
+        d.send("That is not a sex..\r\nWhat IS your sex? ")
         return
     nn(d.character).sex = _SEXES[choice]
     _next_step(d)
@@ -677,7 +664,7 @@ _APPEARANCES: dict[ConnectionState, tuple[str, Sequence[GameEnum], str]] = {
 
 def _state_appearance(d: GameSession, arg: str) -> None:
     """CON_HAIRL, CON_HAIRC, CON_HAIRS, CON_SKIN, CON_EYE, CON_DISTFEA, CON_AURA"""
-    keys, values, field_name = _APPEARANCES[d.connected]
+    keys, values, field_name = _APPEARANCES[d.state]
     choice = _menu_choice(arg, keys)
     if choice < 0:
         _reject_option(d)
@@ -705,27 +692,23 @@ def _state_qclass(d: GameSession, arg: str) -> None:
     ch = nn(d.character)
     if len(arg) == 1:
         if arg[0].upper() != "T":  # T: toggle between the selection and help menus
-            write_to_output(d, "\r\nThat's not a sensei.\r\nSensei: ")
+            d.send("\r\nThat's not a sensei.\r\nSensei: ")
         else:
-            enter_state(
-                d,
-                ConnectionState.QCLASS if d.connected == ConnectionState.CLASS_HELP else ConnectionState.CLASS_HELP,
-            )
+            d.enter(ConnectionState.QCLASS if d.state == ConnectionState.CLASS_HELP else ConnectionState.CLASS_HELP)
         return
     chosen_sensei = partial_match(arg, [s for s in Sensei.all() if s.pc_ok and s.available_for(ch.race)])
     if chosen_sensei is None:
-        write_to_output(d, "\r\nThat's not a sensei.\r\nSensei: ")
+        d.send("\r\nThat's not a sensei.\r\nSensei: ")
         return
-    if d.connected == ConnectionState.CLASS_HELP:
+    if d.state == ConnectionState.CLASS_HELP:
         show_help(d, chosen_sensei.name)
         return
     ch.sensei = chosen_sensei
     if ch.race is not Race.ANDROID:  # an android's model, asked next, says its own
-        write_to_output(
-            d,
-            "\r\n@RAnswer The following questions carefully, they construct your alignment\r\nand affect your stats.\r\n\r\n",
+        d.send(
+            "\r\n@RAnswer The following questions carefully, they construct your alignment\r\nand affect your stats.\r\n\r\n"
         )
-        write_to_output(d, "@WQuestion (@G1@W out of @g10@W)\r\n")
+        d.send("@WQuestion (@G1@W out of @g10@W)\r\n")
     _next_step(d)
 
 
@@ -735,25 +718,22 @@ def _state_android(d: GameSession, arg: str) -> None:
     c = _first_char(arg)
     if c == "1":
         set_flag(ch, PlayerFlag.ABSORB, True)
-        write_to_output(
-            d,
-            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your liking.\r\n\r\n",
+        d.send(
+            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your liking.\r\n\r\n"
         )
-        write_to_output(d, "\r\n@WQuestion (@G1@W out of @g10@W)")
+        d.send("\r\n@WQuestion (@G1@W out of @g10@W)")
     elif c == "2":
         set_flag(ch, PlayerFlag.REPAIR, True)
-        write_to_output(
-            d,
-            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your linking.\r\n\r\n",
+        d.send(
+            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer, or your stats contrary to your linking.\r\n\r\n"
         )
     elif c == "3":
         set_flag(ch, PlayerFlag.SENSEM, True)
-        write_to_output(
-            d,
-            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer or your stats contrary to your liking.\r\n\r\n",
+        d.send(
+            "\r\n@RAnswer The following questions carefully, they may construct your alignment in conflict with your trainer or your stats contrary to your liking.\r\n\r\n"
         )
     else:
-        write_to_output(d, "@wThat is not a correct selection, try again.@n\r\n")
+        d.send("@wThat is not a correct selection, try again.@n\r\n")
         return
     _next_step(d)
 
@@ -899,20 +879,20 @@ def _long_lived(ch: Character) -> bool:
 
 def _show_ages(d: GameSession) -> None:
     ch = nn(d.character)
-    write_to_output(d, "@B1@W)@C  8@n    @B2@W)@C 10@n\r\n")
-    write_to_output(d, "@B3@W)@C 12@n    @B4@W)@C 14@n\r\n")
-    write_to_output(d, "@B5@W)@C 16@n    @B6@W)@C 18@n\r\n")
-    write_to_output(d, "@B7@W)@C 20@n    @B8@W)@C 22@n\r\n")
-    write_to_output(d, "@B9@W)@C 24@n    @BA@W)@C 26@n\r\n")
-    write_to_output(d, "@BB@W)@C 28@n    @BC@W)@C 30@n\r\n")
-    write_to_output(d, "@BD@W)@C 40@n    @BE@W)@C 50@n\r\n")
-    write_to_output(d, "@BF@W)@C 60@n    @BG@W)@C 65@n\r\n")
+    d.send("@B1@W)@C  8@n    @B2@W)@C 10@n\r\n")
+    d.send("@B3@W)@C 12@n    @B4@W)@C 14@n\r\n")
+    d.send("@B5@W)@C 16@n    @B6@W)@C 18@n\r\n")
+    d.send("@B7@W)@C 20@n    @B8@W)@C 22@n\r\n")
+    d.send("@B9@W)@C 24@n    @BA@W)@C 26@n\r\n")
+    d.send("@BB@W)@C 28@n    @BC@W)@C 30@n\r\n")
+    d.send("@BD@W)@C 40@n    @BE@W)@C 50@n\r\n")
+    d.send("@BF@W)@C 60@n    @BG@W)@C 65@n\r\n")
     if _long_lived(ch):
-        write_to_output(d, "@BH@W)@C 500@n   @BI@W)@C 800@n\r\n")
+        d.send("@BH@W)@C 500@n   @BI@W)@C 800@n\r\n")
     elif ch.race is Race.NAMEK:
-        write_to_output(d, "@BH@W)@C 250@n   @BI@W)@C 400@n\r\n")
+        d.send("@BH@W)@C 250@n   @BI@W)@C 400@n\r\n")
     else:
-        write_to_output(d, "@BH@W)@C 70@n    @BI@W)@C 75@n\r\n")
+        d.send("@BH@W)@C 70@n    @BI@W)@C 75@n\r\n")
 
 
 _STR, _CON, _WIS, _INTEL, _CHA, _DEX = 1, 2, 3, 4, 5, 6
@@ -977,20 +957,20 @@ def _question_number(state: ConnectionState) -> int:
 
 def _ask_question(d: GameSession) -> None:
     """CON_Q1 to CON_QX. Question 1's heading is its caller's."""
-    n = _question_number(d.connected)
+    n = _question_number(d.state)
     q = _QUESTIONS[n]
     if n + 1 > 1:
-        write_to_output(d, str_format("\r\n@WQuestion (@G{:d}@W out of @g10@W)\r\n", n + 1))
+        d.send("\r\n@WQuestion (@G{:d}@W out of @g10@W)\r\n", n + 1)
     if q.gap:
-        write_to_output(d, "\r\n")
-    write_to_output(d, "@YAnswer the following question:\r\n")
-    write_to_output(d, q.ask)
-    write_to_output(d, "@D---------------------------------------@n\r\n")
+        d.send("\r\n")
+    d.send("@YAnswer the following question:\r\n")
+    d.send(q.ask)
+    d.send("@D---------------------------------------@n\r\n")
     if q.choices is not None:
         q.choices(d)
     for i, a in enumerate(q.answers):
-        write_to_output(d, str_format("@B{:d}@W)@C {}@n\r\n", i + 1, a.text))
-    write_to_output(d, "@w\r\nMake a selection:@n\r\n")
+        d.send("@B{:d}@W)@C {}@n\r\n", i + 1, a.text)
+    d.send("@w\r\nMake a selection:@n\r\n")
 
 
 def _apply_answer(ch: Character, a: _answer) -> None:
@@ -1020,7 +1000,7 @@ def _answers_alignment(d: GameSession) -> int:
 
 def _state_question(d: GameSession, arg: str) -> None:
     """CON_Q1 to CON_Q9"""
-    n = _question_number(d.connected)
+    n = _question_number(d.state)
     c = _first_char(arg)
     if c < "1" or ord(c) >= ord("1") + len(_QUESTIONS[n].answers):
         _reject_option(d)
@@ -1058,18 +1038,16 @@ def _state_align(d: GameSession, arg: str) -> None:
     """CON_ALIGN: keep the questionnaire's alignment, or pick one at a cost"""
     choice = _menu_choice(arg, "k123456789")
     if choice < 0:
-        write_to_output(d, "That is not an acceptable option! Choose again...\r\n")
+        d.send("That is not an acceptable option! Choose again...\r\n")
         return
     d.chargen.alignment = choice
     if choice == 0:
-        write_to_output(
-            d,
-            "@CWould you like to keep skills gained from your sensei/race combo (skills, not abilities)\r\nor would you prefer to keep those skill slots empty? If you choose\r\nto forget then you will receive 200 PS in exchange.@n\r\n",
+        d.send(
+            "@CWould you like to keep skills gained from your sensei/race combo (skills, not abilities)\r\nor would you prefer to keep those skill slots empty? If you choose\r\nto forget then you will receive 200 PS in exchange.@n\r\n"
         )
     else:
-        write_to_output(
-            d,
-            "@CWould you like to keep skills gained from your sensei/race combo (skills, not abilities)\r\nor would you prefer to keep those skill slots empty? If you choose\r\nto forget then you get 200 PS in exchange.@n\r\n",
+        d.send(
+            "@CWould you like to keep skills gained from your sensei/race combo (skills, not abilities)\r\nor would you prefer to keep those skill slots empty? If you choose\r\nto forget then you get 200 PS in exchange.@n\r\n"
         )
     _next_step(d)
 
@@ -1091,10 +1069,10 @@ def _ask_genomes(d: GameSession) -> None:
         _show_mutation_menu(d, "\n@RSelect a mutation. A second will be chosen automatically..\n", d.chargen.forget)
     else:
         _show_genome_menu(d, "\n@RSelect two genomes to be your primary DNA strains.\n")
-    write_to_output(d, "@wChoose: ")
+    d.send("@wChoose: ")
     ch.genomes.clear()
     ch.mutations.clear()
-    d.connected = ConnectionState.GENOME
+    d.state = ConnectionState.GENOME
 
 
 # ---- Genomes, traits and stats ---------------------------------------
@@ -1105,26 +1083,23 @@ def _mutant_genome(d: GameSession, arg: str) -> None:
     g = d.world
     ch = nn(d.character)
     _show_mutation_menu(d, "\n@RSelect a mutation. A second will be chosen automatically..\n", True)
-    write_to_output(d, "\n@wChoose: ")
+    d.send("\n@wChoose: ")
     if len(ch.mutations) == 1:
         second = nn(Mutation.by_id(rand_number(g, 1, 8)))
         while not ch.add_mutation(second):
             second = nn(Mutation.by_id(rand_number(g, 1, 8)))
-        write_to_output(
-            d,
-            str_format("@CRolling second mutation... Your second mutation is @D[@Y{}@D]@n\r\n", second.label),
-        )
+        d.send("@CRolling second mutation... Your second mutation is @D[@Y{}@D]@n\r\n", second.label)
     elif ch.mutations:
         _next_step(d)
     elif not arg:
-        write_to_output(d, "That is not an acceptable choice!\r\n")
-        write_to_output(d, "\n@wChoose: ")
+        d.send("That is not an acceptable choice!\r\n")
+        d.send("\n@wChoose: ")
     else:
         choice = Mutation.by_id(c_atol(arg))
         if choice is None:
-            write_to_output(d, "That is not an acceptable choice!\r\n")
+            d.send("That is not an acceptable choice!\r\n")
             return
-        write_to_output(d, str_format("@CYou have chosen the mutation @D[@Y{}@D]@n\r\n", choice.label))
+        d.send("@CYou have chosen the mutation @D[@Y{}@D]@n\r\n", choice.label)
         ch.add_mutation(choice)
 
 
@@ -1137,16 +1112,16 @@ def _bio_genome(d: GameSession, arg: str) -> None:
     if not arg:
         _show_genome_menu(d, "@RSelect two genomes to be your primary DNA strains.\n")
         _show_chosen_genomes(d)
-        write_to_output(d, "\n@wChoose: ")
+        d.send("\n@wChoose: ")
         return
     select = genome_by_id(c_atol(arg))
     if select is None:
         _show_genome_menu(d, "@RSelect two genomes to be your primary DNA strains.\n")
-        write_to_output(d, "@RThat is not an acceptable selection. @WTry again:@n\n")
+        d.send("@RThat is not an acceptable selection. @WTry again:@n\n")
         return
     if not ch.add_genome(select):
-        write_to_output(d, "You can't choose the same thing for both genomes!\r\n")
-        write_to_output(d, "\n@wChoose: ")
+        d.send("You can't choose the same thing for both genomes!\r\n")
+        d.send("\n@wChoose: ")
         return
     _show_genome_menu(d, "@RSelect two genomes to be your primary DNA strains.\n")
     _show_chosen_genomes(d)
@@ -1241,10 +1216,10 @@ def _next_step(d: GameSession) -> None:
     """On from the step d is at to the next it's asked."""
     at = (
         ConnectionState.QRACE
-        if d.connected == ConnectionState.RACE_HELP
+        if d.state == ConnectionState.RACE_HELP
         else ConnectionState.QCLASS
-        if d.connected == ConnectionState.CLASS_HELP
-        else d.connected
+        if d.state == ConnectionState.CLASS_HELP
+        else d.state
     )
     n = next(i for i, s in enumerate(_STEPS) if s.state == at)
     ch = nn(d.character)
@@ -1253,7 +1228,7 @@ def _next_step(d: GameSession) -> None:
             if s.enter is not None:
                 s.enter(d)
             else:
-                enter_state(d, s.state)
+                d.enter(s.state)
             return
         if s.skipped is not None:
             s.skipped(ch)
@@ -1291,7 +1266,7 @@ def _apply_draft(d: GameSession) -> None:
 
 def _state_traits(d: GameSession, arg: str) -> None:
     """CON_BONUS / CON_NEGATIVE: buy bonus traits, or take negative ones for points"""
-    negatives = d.connected == ConnectionState.NEGATIVE
+    negatives = d.state == ConnectionState.NEGATIVE
     ch = nn(d.character)
     if not arg:
         _display_bonus_menu(ch, negatives)
@@ -1303,7 +1278,7 @@ def _state_traits(d: GameSession, arg: str) -> None:
     elif str_eq_nocase(arg, "b" if negatives else "n"):
         _display_bonus_menu(ch, not negatives)
         ch.send("@wChoose: ")
-        d.connected = ConnectionState.BONUS if negatives else ConnectionState.NEGATIVE
+        d.state = ConnectionState.BONUS if negatives else ConnectionState.NEGATIVE
     elif str_eq_nocase(arg, "x"):
         _apply_draft(d)
         if negatives:  # negatives can take base stats to zero or below
@@ -1333,21 +1308,21 @@ def _state_qrollstats(d: GameSession, arg: str) -> None:
         if _first_char(arg).upper() != "Y":
             cedit_creation(ch)
             _show_rolled_stats(d)
-            write_to_output(d, "\r\n\r\nKeep these stats? (y/N)")
+            d.send("\r\n\r\nKeep these stats? (y/N)")
             return
     elif method in (CreationMethod.METHOD_2, CreationMethod.METHOD_3):
         if reroll and method == CreationMethod.METHOD_2:
             if _first_char(arg).upper() != "Y":
                 cedit_creation(ch)
                 _show_rolled_stats(d)
-                write_to_output(d, "Initial statistics, you may reassign individual numbers\r\n")
-                write_to_output(d, "between statistics after choosing yes.\r\n")
-                write_to_output(d, "\r\n\r\nKeep these stats? (y/N)")
+                d.send("Initial statistics, you may reassign individual numbers\r\n")
+                d.send("between statistics after choosing yes.\r\n")
+                d.send("\r\n\r\nKeep these stats? (y/N)")
                 return
         else:
             cedit_creation(ch)
         start_stat_points(d, g.config_info.play.initial_points if method == CreationMethod.METHOD_3 else 0)
-        d.connected = ConnectionState.QSTATS
+        d.state = ConnectionState.QSTATS
         stats_disp_menu(d)
         return
     else:

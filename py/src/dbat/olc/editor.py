@@ -17,7 +17,6 @@ from dbat.consts import AdminLevel, ConnectionState, ContextHelp, LogLevel, Play
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
-from dbat.net.output import write_to_output
 from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
@@ -35,7 +34,7 @@ type Answer = Callable[[str], None]  # what takes the next line typed
 def clear_screen(d: GameSession) -> None:
     """The builder's screen cleared, if they asked for that (only player characters use OLC anyway)."""
     if has_flag(nn(d.character), PrefFlag.CLS):
-        write_to_output(d, "\x1b[H\x1b[J")
+        d.send("\x1b[H\x1b[J")
 
 
 def text_or_undefined(text: str) -> str:
@@ -84,7 +83,7 @@ class Editor:
 
     def send(self, fmt: str, *args: Formattable) -> None:
         """Text to the builder, formatted as str_format() formats it if there are args."""
-        write_to_output(self.d, str_format(fmt, *args) if args else fmt)
+        self.d.send(str_format(fmt, *args) if args else fmt)
 
     def clear_screen(self) -> None:
         clear_screen(self.d)
@@ -145,7 +144,7 @@ class Editor:
     def open(self, state: ConnectionState) -> None:
         """The editor is open: the connection goes into its state, the room sees the builder start, and the builder is
         writing."""
-        self.d.connected = state
+        self.d.state = state
         act("$n starts using OLC.", True, self.d.character, None, None, act_target(act_to.room))
         set_flag(self.ch, PlayerFlag.WRITING, True)
 
@@ -156,7 +155,7 @@ class Editor:
             set_flag(d.character, PlayerFlag.WRITING, False)
             act("$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
             self.log_leave()
-            d.connected = ConnectionState.PLAYING
+            d.state = ConnectionState.PLAYING
         d.olc = None
         self.release()
 

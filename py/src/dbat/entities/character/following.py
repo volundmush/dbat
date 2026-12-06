@@ -54,7 +54,7 @@ class Following:
 
         act("You stop following $N.", False, self, None, master, act_target(act_to.actor))
         act("$n stops following $N.", True, self, None, master, act_target(act_to.notvict))
-        if not (master.is_dead() or (master.desc is not None and master.desc.connected == ConnectionState.MENU)):
+        if not (master.is_dead() or (master.desc is not None and master.desc.state == ConnectionState.MENU)):
             act("$n stops following you.", True, self, None, master, act_target(act_to.vict))
 
         if self.has_group():

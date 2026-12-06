@@ -204,7 +204,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         session = dd.olc
         if (
             not save
-            and dd.connected == ConnectionState.REDIT
+            and dd.state == ConnectionState.REDIT
             and isinstance(session, RoomEditor)
             and session.vnum == room_vnum(number)
         ):
@@ -247,11 +247,7 @@ def do_oasis_oedit(ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if (
-            dd.connected == ConnectionState.OEDIT
-            and isinstance(session, ObjectEditor)
-            and session.vnum == obj_vnum(number)
-        ):
+        if dd.state == ConnectionState.OEDIT and isinstance(session, ObjectEditor) and session.vnum == obj_vnum(number):
             ch.send("That object is currently being edited by {}.\r\n", nn(dd.character).name_seen_by(ch))
             return
 
@@ -306,11 +302,7 @@ def do_oasis_medit(ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if (
-            dd.connected == ConnectionState.MEDIT
-            and isinstance(session, MobEditor)
-            and session.vnum == mob_vnum(number)
-        ):
+        if dd.state == ConnectionState.MEDIT and isinstance(session, MobEditor) and session.vnum == mob_vnum(number):
             ch.send("That mobile is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
@@ -368,7 +360,7 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
         session = dd.olc
         if (
             not save
-            and dd.connected == ConnectionState.ZEDIT
+            and dd.state == ConnectionState.ZEDIT
             and isinstance(session, ZoneEditor)
             and session.room == room_vnum(number)
         ):
@@ -408,7 +400,7 @@ def do_oasis_sedit(ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         if (
-            dd.connected == ConnectionState.SEDIT
+            dd.state == ConnectionState.SEDIT
             and isinstance(session, ShopEditor)
             and session.number == shop_vnum(number)
         ):
@@ -445,7 +437,7 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
     for dd in g.each_connection():
         session = dd.olc
         if (
-            dd.connected == ConnectionState.GEDIT
+            dd.state == ConnectionState.GEDIT
             and isinstance(session, GuildEditor)
             and session.number == guild_vnum(number)
         ):
@@ -471,7 +463,7 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
     d = ch.desc
 
     # No building as a mob or while being forced.
-    if ch.is_npc() or d is None or d.connected != ConnectionState.PLAYING:
+    if ch.is_npc() or d is None or d.state != ConnectionState.PLAYING:
         return
     if g.HEDITS:
         ch.send("Sorry, only one person can edit help files at a time.\r\n")
@@ -521,7 +513,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         session = dd.olc
         if (
             not save
-            and dd.connected == ConnectionState.HSEDIT
+            and dd.state == ConnectionState.HSEDIT
             and isinstance(session, HouseEditor)
             and session.number == room_vnum(number)
         ):
@@ -575,7 +567,7 @@ def do_oasis_aedit(ch: Character, argument: str) -> None:
         ch.send("You don't have access to editing socials.\r\n")
         return
     for dd in g.each_connection():
-        if dd.connected == ConnectionState.AEDIT:
+        if dd.state == ConnectionState.AEDIT:
             ch.send("Sorry, only one can edit socials at a time.\r\n")
             return
 
@@ -661,7 +653,7 @@ def do_oasis_trigedit(ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        if dd.connected == ConnectionState.TRIGEDIT and isinstance(session, TriggerEditor) and session.vnum == number:
+        if dd.state == ConnectionState.TRIGEDIT and isinstance(session, TriggerEditor) and session.vnum == number:
             ch.send("That trigger is currently being edited by {}.\r\n", nn(dd.character).display_name())
             return
 
@@ -706,7 +698,7 @@ def do_assedit(ch: Character, argument: str) -> None:
     if ch.is_npc():
         return
     for dd in g.each_connection():
-        if dd.connected == ConnectionState.ASSEDIT:
+        if dd.state == ConnectionState.ASSEDIT:
             ch.send("Assemblies are already being editted by someone.\r\n")
             return
 
@@ -1325,7 +1317,7 @@ class OasisCommand(Command):
         # Prevent forcing people in OLC to edit other stuff: 'force' hands the line to the command interpreter whatever
         # the victim's state, and someone in OLC has their input go to nanny() instead. -- Welcor 09/03 (thanks to Mark
         # Garringer for the bug report)
-        if self.ch.desc.connected != ConnectionState.PLAYING:
+        if self.ch.desc.state != ConnectionState.PLAYING:
             return
         self.edit()
 

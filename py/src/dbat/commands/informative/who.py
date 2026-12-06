@@ -160,7 +160,7 @@ def _who_line(ch: Character, d: GameSession, tch: Character) -> None:
     if d.original is not None:
         ch.send(" (out of body)")
 
-    tag = _EDIT_TAGS.get(d.connected)
+    tag = _EDIT_TAGS.get(d.state)
     if tag is not None:
         ch.send("{}", tag)
     for flag, tag, immortals_see_only in _WHO_FLAGS:
@@ -288,9 +288,9 @@ class CmdUsers(Command):
 
         num_can_see = 0
         for d in g.each_connection():
-            if d.connected != ConnectionState.PLAYING and playing:
+            if d.state != ConnectionState.PLAYING and playing:
                 continue
-            if d.connected == ConnectionState.PLAYING and deadweight:
+            if d.state == ConnectionState.PLAYING and deadweight:
                 continue
             if desc_is_playing(d):
                 tch = _player_of(d)
@@ -311,15 +311,9 @@ class CmdUsers(Command):
 
             timeptr = asctime_text(d.login_time)[11:19]  # the time of day
 
-            state = (
-                "Switched" if d.connected == ConnectionState.PLAYING and d.original is not None else d.connected.label
-            )
+            state = "Switched" if d.state == ConnectionState.PLAYING and d.original is not None else d.state.label
             idletime = ""
-            if (
-                d.character is not None
-                and d.connected == ConnectionState.PLAYING
-                and d.character.admlevel <= ch.admlevel
-            ):
+            if d.character is not None and d.state == ConnectionState.PLAYING and d.character.admlevel <= ch.admlevel:
                 idletime = str_format("{:>3d}", d.character.timer * SECS_PER_MUD_HOUR // SECS_PER_REAL_MIN)
 
             if d.original is not None and d.original.name:
@@ -337,9 +331,9 @@ class CmdUsers(Command):
             else:
                 line += str_format("\n{:>3d} [{} Site: Hostname unknown]\r\n", d.number, user)
 
-            if d.connected != ConnectionState.PLAYING:
+            if d.state != ConnectionState.PLAYING:
                 line = str_format("@g{}@n", line)
-            if d.connected != ConnectionState.PLAYING or ch.can_see(nn(d.character)):
+            if d.state != ConnectionState.PLAYING or ch.can_see(nn(d.character)):
                 ch.send(line)
                 num_can_see += 1
 
@@ -351,7 +345,7 @@ def _perform_mortal_where(ch: Character, arg: str) -> None:
     if not arg:
         ch.send("Players in your Zone\r\n--------------------\r\n")
         for d in g.each_connection():
-            if d.connected != ConnectionState.PLAYING or d.character is ch:
+            if d.state != ConnectionState.PLAYING or d.character is ch:
                 continue
             i = d.original if d.original is not None else d.character
             if i is None or i.in_room is None or not ch.can_see(i):

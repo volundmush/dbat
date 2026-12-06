@@ -568,7 +568,7 @@ def _do_stat_character(ch: Character, k: Character) -> None:
 
     desc = k.desc
     if desc is not None:
-        buf = desc.connected.label
+        buf = desc.state.label
         ch.send(", Connected: {}", buf)
 
     if k.is_npc():
@@ -1048,7 +1048,7 @@ def _show_snoop(ch: Character, value: str) -> None:
     for d in g.each_connection():
         if d.snooping is None or d.character is None:
             continue
-        if d.connected != ConnectionState.PLAYING or ch.admlevel < d.character.admlevel:
+        if d.state != ConnectionState.PLAYING or ch.admlevel < d.character.admlevel:
             continue
         if not ch.can_see(d.character) or d.character.in_room is None:
             continue

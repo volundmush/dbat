@@ -656,7 +656,7 @@ class CmdExchange(Command):
         vict: Character | None = None
         for k in g.each_connection():
             if (
-                k.connected == ConnectionState.PLAYING
+                k.state == ConnectionState.PLAYING
                 and not nn(k.character).is_npc()
                 and str_eq_nocase(k.account.user, arg)
             ):

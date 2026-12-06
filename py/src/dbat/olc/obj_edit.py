@@ -19,7 +19,6 @@ from dbat.consts import (
 from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.net.accounts import save_account
-from dbat.net.output import write_to_output
 from dbat.storage.players import append_custom
 from dbat.structs import obj_vnum
 from dbat.systems.races import get_size
@@ -87,7 +86,7 @@ class EquipmentOrder:
         self._answer: _Answer | None = None
 
     def send(self, fmt: str, *args: Formattable) -> None:
-        write_to_output(self.d, str_format(fmt, *args) if args else fmt)
+        self.d.send(str_format(fmt, *args) if args else fmt)
 
     def ask(self, answer: _Answer) -> None:
         self._answer = answer
@@ -100,7 +99,7 @@ class EquipmentOrder:
     def finish(self) -> None:
         """The player is done with the menu"""
         self.d.order = None
-        self.d.connected = ConnectionState.PLAYING
+        self.d.state = ConnectionState.PLAYING
 
     def menu(self) -> None:
         raise NotImplementedError
@@ -299,7 +298,7 @@ class CustomOrder(EquipmentOrder):
             return
 
         self.send("@wPurchase complete.@n\r\n")
-        d.connected = ConnectionState.PLAYING
+        d.state = ConnectionState.PLAYING
         obj = nn(g.read_object(_CUSTOM_ARMOR if self.weapon == 0 else _CUSTOM_WEAPON))
         ch.inventory.add(obj)
         if self.weapon == 0 and self.type < len(_CUSTOM_WEAR) and (wear := _CUSTOM_WEAR[self.type]) is not None:
@@ -325,13 +324,13 @@ class CustomOrder(EquipmentOrder):
 
 def start_custom_order(d: GameSession) -> None:
     """Starts the custom equipment menu, on a generic armour vest"""
-    d.connected = ConnectionState.PLAYER_OBJECT
+    d.state = ConnectionState.PLAYER_OBJECT
     d.order = CustomOrder(d)
     d.order.menu()
 
 
 def start_restring(d: GameSession, obj: Object) -> None:
     """Starts the restring menu for obj"""
-    d.connected = ConnectionState.PLAYER_OBJECT
+    d.state = ConnectionState.PLAYER_OBJECT
     d.order = Restring(d, obj)
     d.order.menu()

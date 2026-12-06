@@ -36,7 +36,7 @@ def make_prompt(d: GameSession) -> str:
     ch = d.character
     if d.text_editor is not None:
         ch = nn(ch)
-        if d.connected == ConnectionState.EXDESC:
+        if d.state == ConnectionState.EXDESC:
             prompt = "Enter Description(/h for editor help)> "
         elif has_flag(ch, PlayerFlag.WRITING) and not has_flag(ch, PlayerFlag.MAILING):
             prompt = "Enter Message(/h for editor help)> "
@@ -44,7 +44,7 @@ def make_prompt(d: GameSession) -> str:
             prompt = "Enter Mail Message(/h for editor help)> "
         else:
             prompt = "Enter Message> "
-    elif d.connected == ConnectionState.PLAYING and not nn(ch).is_npc():
+    elif d.state == ConnectionState.PLAYING and not nn(ch).is_npc():
         ch = nn(ch)
         if ch.invis_level:
             prompt += str_format("i{:d} ", ch.invis_level)
@@ -397,7 +397,7 @@ def make_prompt(d: GameSession) -> str:
             prompt += "\n"
         if len(prompt) < 5:
             prompt += ">\n"
-    elif d.connected == ConnectionState.PLAYING and nn(ch).is_npc():
+    elif d.state == ConnectionState.PLAYING and nn(ch).is_npc():
         name = nn(ch).display_name()
         prompt = str_format("{}>\n", CAP(name))
     if len(prompt) >= MAX_PROMPT_LENGTH:

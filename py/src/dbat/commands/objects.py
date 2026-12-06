@@ -1039,7 +1039,7 @@ def _auction_message(i: AuctionState, bid: int, capitalised: bool = False) -> st
 def _auc_send_to_all(g: GameWorld, messg: str, buyer: bool) -> None:
     """To everyone playing but in the time chamber or the past, as the buyer or the seller says it."""
     for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
+        if i.state != ConnectionState.PLAYING:
             continue
         tch = nn(i.character)
         if has_flag(g.room(tch.in_room), RoomFlag.HBTC) or has_flag(g.room(tch.in_room), RoomFlag.PAST):
@@ -1394,7 +1394,7 @@ def _place_bid(ch: Character, lot: Object, amount: int) -> None:
     mud_log("AUCTION: {} has bid {} on {}", ch.display_name(), lot.short_description, add_commas(amount))
     for d in g.each_connection():
         tch = d.character
-        if d.connected != ConnectionState.PLAYING or tch is None or tch.is_npc() or tch.equipment[WearSlot.EYE] is None:
+        if d.state != ConnectionState.PLAYING or tch is None or tch.is_npc() or tch.equipment[WearSlot.EYE] is None:
             continue
         if tch is ch:
             ch.send(

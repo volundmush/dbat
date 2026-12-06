@@ -79,7 +79,7 @@ def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
 
     # Common cleanup code.
     d.draft = ""
-    d.connected = ConnectionState.PLAYING
+    d.state = ConnectionState.PLAYING
 
 
 class TextFileEditor(Editor):
@@ -136,7 +136,7 @@ class TextFileEditor(Editor):
             self.send("Edit aborted.\r\n")
             act("$n stops editing some scrolls.", True, self.ch, None, None, act_target(act_to.room))
         self.leave()
-        self.d.connected = ConnectionState.PLAYING
+        self.d.state = ConnectionState.PLAYING
 
 
 # What tedit edits: (the game's text, how long it may be, its file), by do_tedit()'s fields
@@ -170,4 +170,4 @@ def start_text_file_editor(ch: Character, which: str) -> None:
     TextEditor.open(d, slot, size, restores=True, done=lambda action: editor.text_closed(slot, action))
     act("$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
     set_flag(ch, PlayerFlag.WRITING, True)
-    d.connected = ConnectionState.TEDIT
+    d.state = ConnectionState.TEDIT

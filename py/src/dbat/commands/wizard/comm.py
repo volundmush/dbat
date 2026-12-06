@@ -205,7 +205,7 @@ class CmdNewsedit(Command):
         TextEditor.open(
             d, TextSlot(d, "draft"), 2000, restores=True, done=lambda action: news_string_cleanup(d, action)
         )
-        d.connected = ConnectionState.NEWSEDIT
+        d.state = ConnectionState.NEWSEDIT
 
 
 class EchoBase(Command):
@@ -405,7 +405,7 @@ class CmdWiznet(Command):
             ch.send("God channel status:\r\n")
             for d in g.each_connection():
                 if (
-                    d.connected != ConnectionState.PLAYING
+                    d.state != ConnectionState.PLAYING
                     or d.character is None
                     or d.character.admlevel < AdminLevel.IMMORTAL
                     or not ch.can_see(d.character)

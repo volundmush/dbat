@@ -11,7 +11,6 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AdminLevel, ConnectionState, LogLevel, ScriptType
-from dbat.net.output import write_to_output
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import log_level_of, mud_log
 lazy from dbat.net.session import GameSession
@@ -123,7 +122,7 @@ def script_log(g: GameWorld, text: str, *args: Formattable) -> None:
     mud_log("SCRIPT ERR: {}{}", text, ctx)
     for _, i in g.descriptors.visit():
         ch = i.character
-        if i.connected != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
+        if i.state != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
         if ch.admlevel < AdminLevel.BUILDER or PlayerFlag.WRITING in ps.player_flags:
@@ -146,6 +145,6 @@ def report_compile_errors(trig: TriggerTemplate, d: GameSession | None = None) -
         ln = prog.lines[e.line]
         mud_log("SCRIPT ERR: {} [trig #{:d} '{}', line {:d}: {}]", e.message, vnum, trig.name, ln.number, ln.body())
         if d is not None:
-            write_to_output(d, str_format("Error: line {:d}: {}\r\n", ln.number, e.message))
+            d.send("Error: line {:d}: {}\r\n", ln.number, e.message)
     if d is not None and not prog.runs():
-        write_to_output(d, "This trigger will not run until its errors are fixed.\r\n")
+        d.send("This trigger will not run until its errors are fixed.\r\n")

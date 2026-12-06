@@ -386,7 +386,7 @@ def _snet_reaches(ch: Character, d: GameSession) -> bool:
     g = ch.world
     assert d.character is not None
     from_, there = ch.in_room, d.character.in_room
-    if d.connected != ConnectionState.PLAYING or there == from_:
+    if d.state != ConnectionState.PLAYING or there == from_:
         return False
     if has_flag(g.room(there), RoomFlag.HBTC) or has_flag(g.room(there), RoomFlag.PAST):
         return False
@@ -609,7 +609,7 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
     for d in g.each_connection():
         who = d.character
         if (
-            d.connected != ConnectionState.PLAYING
+            d.state != ConnectionState.PLAYING
             or who is None
             or who is ch
             or who.race is Race.ANDROID

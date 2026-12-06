@@ -173,7 +173,6 @@ def _choice_skills(ch: Character) -> None:
 def do_start(ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
     g = ch.world
-    from dbat.net.output import write_to_output
     from dbat.storage.players import save_player
     from dbat.systems.local_limits import set_title
 
@@ -305,7 +304,7 @@ def do_start(ch: Character) -> None:
     if ch.race == Race.SAIYAN and rand_number(g, 1, 100) >= 95:
         set_flag(ch, PlayerFlag.LSSJ, True)
         assert ch.desc is not None
-        write_to_output(ch.desc, "@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
+        ch.desc.send("@GYou were one of the few born a Legendary Super Saiyan!@n\r\n")
     ch.restore_vitals(True)
 
     assert ch.player_specials is not None

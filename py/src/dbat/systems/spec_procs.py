@@ -176,7 +176,7 @@ def _scouter_news(ch: Character, text: str) -> None:
     """text to everyone else playing who wears a scouter."""
     g = ch.world
     for d in g.each_connection():
-        if d.connected != ConnectionState.PLAYING or nn(d.character).is_npc():
+        if d.state != ConnectionState.PLAYING or nn(d.character).is_npc():
             continue
         if d.character is ch:
             continue
@@ -253,7 +253,7 @@ def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
             save_auction(g)
 
             for d in g.each_connection():
-                if d.connected != ConnectionState.PLAYING or nn(d.character).is_npc():
+                if d.state != ConnectionState.PLAYING or nn(d.character).is_npc():
                     continue
                 other = nn(d.character)
                 if other is ch:

@@ -196,7 +196,7 @@ def Crash_save_all(g: GameWorld) -> None:
     """(The receptionist's) Everyone playing whose things changed has them, and themselves, saved."""
 
     for d in g.each_connection():
-        if d.connected == ConnectionState.PLAYING and not nn(d.character).is_npc():
+        if d.state == ConnectionState.PLAYING and not nn(d.character).is_npc():
             ch = nn(d.character)
             if has_flag(ch, PlayerFlag.CRASH):
                 Crash_crashsave(ch)

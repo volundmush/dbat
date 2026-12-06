@@ -428,7 +428,7 @@ class Senses:
                 set_flag(self, AffFlag.HIDE, False)
         elif type_ == 2:
             for d in g.each_connection():
-                if d.connected != ConnectionState.PLAYING:
+                if d.state != ConnectionState.PLAYING:
                     continue
                 tch = d.character
                 assert tch is not None
@@ -452,7 +452,7 @@ class Senses:
             act("@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", True, self, None, None,
                 act_target(act_to.actor))  # fmt: skip
             for d in g.each_connection():
-                if d.connected != ConnectionState.PLAYING:
+                if d.state != ConnectionState.PLAYING:
                     continue
                 tch = d.character
                 assert tch is not None

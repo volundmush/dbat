@@ -44,7 +44,6 @@ from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
 from dbat.net.messages import act, act_target
-from dbat.net.output import write_to_output
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
@@ -140,10 +139,9 @@ _TEXTS = (
 
 def _show_extra_desc(d: GameSession, desc: extra_descr_data, has_next: bool) -> None:
     clear_screen(d)
-    write_to_output(d, str_format(
-        "Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n"
+    d.send("Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n"
         "@g3@n) Goto next description: {}\r\n@g0@n) Quit\r\nEnter choice : ",
-        desc.keyword or "<NONE>", desc.description or "<NONE>", "Set." if has_next else "Not set."))  # fmt: skip
+        desc.keyword or "<NONE>", desc.description or "<NONE>", "Set." if has_next else "Not set.")  # fmt: skip
 
 
 _EXTRA_DESCS = ExtraDescStyle(
@@ -758,7 +756,7 @@ class ObjectEditor(Editor):
                ch.display_name(), raw_or_none(obj_get_vnum(live)))  # fmt: skip
         self.log_leave()
         set_flag(ch, PlayerFlag.WRITING, False)
-        d.connected = ConnectionState.PLAYING
+        d.state = ConnectionState.PLAYING
         act("$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
         d.olc = None
 
@@ -997,4 +995,4 @@ def start_iedit(d: GameSession, k: Object) -> None:
     editor.vnum = k.item_number if k.item_number is not None else obj_vnum(0)
     editor.menu()
     act("$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
-    d.connected = ConnectionState.IEDIT
+    d.state = ConnectionState.IEDIT

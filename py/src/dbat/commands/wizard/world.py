@@ -291,7 +291,7 @@ class CmdTransfer(Command):
                 return
             for i in g.each_connection():
                 if (
-                    i.connected == ConnectionState.PLAYING
+                    i.state == ConnectionState.PLAYING
                     and i.character is not None
                     and i.character is not ch
                     and i.character.admlevel < ch.admlevel
@@ -463,7 +463,7 @@ class CmdReturn(Command):
         usurper = d.original.desc
         if usurper is not None:
             usurper.character = None
-            usurper.connected = ConnectionState.DISCONNECT
+            usurper.state = ConnectionState.DISCONNECT
         d.character = d.original
         d.original = None
         d.character.desc = d
@@ -594,7 +594,7 @@ class CmdPurge(Command):
                 )
                 d = vict.desc
                 if d is not None:
-                    d.connected = ConnectionState.CLOSE
+                    d.state = ConnectionState.CLOSE
                     d.character = None
                     vict.desc = None
             vict.extract()
@@ -668,7 +668,7 @@ class CmdForce(Command):
         for i in g.each_connection():
             vict = i.character
             if (
-                i.connected != ConnectionState.PLAYING
+                i.state != ConnectionState.PLAYING
                 or vict is None
                 or (not vict.is_npc() and vict.admlevel >= ch.admlevel)
             ):

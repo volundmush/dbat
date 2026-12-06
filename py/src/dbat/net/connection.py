@@ -25,12 +25,11 @@ from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
 from dbat.net.messages import act, act_target
-from dbat.net.output import reset_output, write_to_descriptor, write_to_output
+from dbat.net.output import reset_output, write_to_descriptor
 from dbat.net.transport import NO_TRANSPORT, SocketTransport, Transport
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, player_special_data
 from dbat.systems.bans import isbanned
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas, str_eq_nocase
 lazy from dbat.net.session import GameSession
@@ -55,7 +54,7 @@ def init_descriptor(newd: GameSession, transport: Transport) -> None:
     newd.transport = transport
     newd.login_time = g.now()
     newd.has_prompt = True  # prompt is part of greetings
-    newd.connected = ConnectionState.GET_USER
+    newd.state = ConnectionState.GET_USER
     # Numbers run from 1 to 999 and wrap, skipping any still in use.
     while True:
         g.last_desc += 1
@@ -114,17 +113,13 @@ def _set_color(d: GameSession) -> None:
         d.character = ch
         ch.desc = d
     set_flag(d.character, PrefFlag.COLOR, True)
-    write_to_output(d, g.GREETANSI)
-    write_to_output(d, "\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
-    write_to_output(d, str_format("@D                 ---(@CPeak Logon Count Today@W: @w{:>4d}@D)---@n\r\n", g.PCOUNT))
-    write_to_output(
-        d, str_format("@D                 ---(@CHighest Logon Count   @W: @w{:>4d}@D)---@n\r\n", g.HIGHPCOUNT)
-    )
-    write_to_output(d, str_format("@D                 ---(@CTotal Era {:d} Characters@W: @w{:>4}@D)---@n\r\n", CURRENT_ERA,
-                                     add_commas(g.ERAPLAYERS)))  # fmt: skip
-    write_to_output(
-        d, "\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n"
-    )
+    d.send(g.GREETANSI)
+    d.send("\r\n@w                  Welcome to Dragonball Advent Truth\r\n")
+    d.send("@D                 ---(@CPeak Logon Count Today@W: @w{:>4d}@D)---@n\r\n", g.PCOUNT)
+    d.send("@D                 ---(@CHighest Logon Count   @W: @w{:>4d}@D)---@n\r\n", g.HIGHPCOUNT)
+    d.send("@D                 ---(@CTotal Era {:d} Characters@W: @w{:>4}@D)---@n\r\n", CURRENT_ERA,
+                                     add_commas(g.ERAPLAYERS))  # fmt: skip
+    d.send("\r\n@cEnter your desired username or the username you have already made.\n@CEnter Username:@n\r\n")
     set_empty_account(d)
 
 
@@ -186,7 +181,7 @@ def close_socket(d: GameSession) -> None:
     if d.snooping is not None:
         d.snooping.snoop_by = None
     if d.snoop_by is not None:
-        write_to_output(d.snoop_by, "Your victim is no longer among us.\r\n")
+        d.snoop_by.send("Your victim is no longer among us.\r\n")
         d.snoop_by.snooping = None
 
     if d.character is not None:
@@ -195,7 +190,7 @@ def close_socket(d: GameSession) -> None:
         # Plug memory leak, from Eric Green.
         if not d.character.is_npc() and has_flag(d.character, PlayerFlag.MAILING) and d.text_editor is not None:
             d.text_editor = None  # the letter being written, in d.draft
-        if desc_is_playing(d) or d.connected == ConnectionState.DISCONNECT:
+        if desc_is_playing(d) or d.state == ConnectionState.DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character
             # We are guaranteed to have a person.
             act("$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
@@ -230,15 +225,15 @@ def _time_out_idle(g: GameWorld, states: tuple[ConnectionState, ...], warning: s
     """Connections idle in one of states: the first time they're found, they're given a tic's grace (and warning, if
     there is one); the next, they're closed."""
     for d in g.each_connection():
-        if d.connected not in states:
+        if d.state not in states:
             continue
         if not d.idle_ticks:
             d.idle_ticks += 1
             if warning:
-                write_to_output(d, warning)
+                d.send(warning)
             continue
-        write_to_output(d, "\r\nTimed out... goodbye.\r\n")
-        d.connected = ConnectionState.CLOSE
+        d.send("\r\nTimed out... goodbye.\r\n")
+        d.state = ConnectionState.CLOSE
 
 
 def check_idle_passwords(g: GameWorld) -> None:

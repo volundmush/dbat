@@ -165,7 +165,7 @@ def _show_output(out: list[str], who: str, ch: Character) -> None:
     text = th.th_output(ch)
     if who and not text:  # the others are shown only when they're sent something
         return
-    out.append(f"{who}{_as_written(text)}\n[state {d.connected.id:d}]\n")
+    out.append(f"{who}{_as_written(text)}\n[state {d.state.id:d}]\n")
     th.th_take_output(ch)
 
 

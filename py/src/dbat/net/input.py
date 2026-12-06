@@ -6,7 +6,7 @@ for each byte (as Latin-1 reads it), so the C++'s byte limits hold; a typed line
 from __future__ import annotations
 
 from dbat.consts import HISTORY_SIZE, MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
-from dbat.net.output import write_to_descriptor, write_to_output
+from dbat.net.output import write_to_descriptor
 from dbat.util.args import skip_spaces
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -95,13 +95,13 @@ def perform_subst(t: GameSession, orig: str, subst: str) -> str | None:
     # the text to replace runs from after the first '^' to the second
     second = subst.find("^", 1)
     if second == -1:
-        write_to_output(t, "Invalid substitution.\r\n")
+        t.send("Invalid substitution.\r\n")
         return None
     first = subst[1:second]
     # now, see if the contents of the first string appear in the original
     at = orig.find(first)
     if at == -1:
-        write_to_output(t, "Invalid substitution.\r\n")
+        t.send("Invalid substitution.\r\n")
         return None
     # everything in the original up to it, the replacement, then the rest of the original, within the line's length
     room = MAX_INPUT_LENGTH - 1
@@ -122,7 +122,7 @@ def _handle_typed(t: GameSession, tmp: str, cut: bool) -> bool:
         if write_to_descriptor(t.transport, buffer) < 0:
             return False
     if t.snoop_by is not None:
-        write_to_output(t.snoop_by, str_format("% {}\r\n", tmp))
+        t.snoop_by.send("% {}\r\n", tmp)
     failed_subst = False
 
     if tmp == "!":  # Redo last command.
@@ -135,7 +135,7 @@ def _handle_typed(t: GameSession, tmp: str, cut: bool) -> bool:
             if t.history.lines[cnt] and is_abbrev(commandln, t.history.lines[cnt]):
                 tmp = t.history.lines[cnt]
                 t.history.last = tmp
-                write_to_output(t, str_format("{}\r\n", tmp))
+                t.send("{}\r\n", tmp)
                 break
             if cnt == 0:  # At top, loop to bottom.
                 cnt = HISTORY_SIZE
@@ -155,7 +155,7 @@ def _handle_typed(t: GameSession, tmp: str, cut: bool) -> bool:
             t.history.pos = 0
     # the '--' command flushes the queue - Jamdog - 9th May 2007
     if tmp == "--":
-        write_to_output(t, "All queued commands cancelled.\r\n")
+        t.send("All queued commands cancelled.\r\n")
         t.commands.clear()  # only the commands: pending output stays
         failed_subst = True  # and don't queue the -- itself
     if not failed_subst:

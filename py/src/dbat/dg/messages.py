@@ -115,13 +115,12 @@ def write_with_names(arg: str, ch: Character, targets: act_to) -> None:
 
 def send_to_zone(messg: str, zone: Zone) -> None:
     g = zone.world
-    from dbat.net.output import write_to_output
 
     if not messg:
         return
     for i in g.each_connection():
         c = i.character
-        if i.connected is ConnectionState.PLAYING and c is not None and c.is_awake() and c.in_room is not None:
+        if i.state is ConnectionState.PLAYING and c is not None and c.is_awake() and c.in_room is not None:
             r = g.room(c.in_room)
             if (r.zone if r is not None else None) is zone:
-                write_to_output(i, messg)
+                i.send(messg)

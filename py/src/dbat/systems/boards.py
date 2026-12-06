@@ -34,7 +34,6 @@ from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
-from dbat.net.output import write_to_output
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, board_info, board_memory, board_msg
 from dbat.util.args import skip_spaces
@@ -70,11 +69,7 @@ def memory_slot(g: GameWorld, msg: board_msg) -> int:
 def message_being_written(g: GameWorld, msg: board_msg) -> bool:
     """True if a player's editor is currently writing into this message."""
     for _, d in g.descriptors.visit():
-        if (
-            d.connected is ConnectionState.PLAYING
-            and d.text_editor is not None
-            and d.text_editor.target.is_(msg, "data")
-        ):
+        if d.state is ConnectionState.PLAYING and d.text_editor is not None and d.text_editor.target.is_(msg, "data"):
             return True
     return False
 
@@ -324,11 +319,11 @@ def _post_written(d: GameSession, board_vnum: obj_vnum, slot: TextSlot, action: 
     board = g.board(board_vnum)
     if action == StringAdd.ABORT:
         if board_discard_message(board, slot):
-            write_to_output(d, "Post aborted.\r\n")
+            d.send("Post aborted.\r\n")
         else:
-            write_to_output(d, "Unable to find your message to delete it!\r\n")
+            d.send("Unable to find your message to delete it!\r\n")
     else:
-        write_to_output(d, "\r\nPost saved.\r\n")
+        d.send("\r\nPost saved.\r\n")
         save_board(g, board)
 
 
@@ -392,7 +387,7 @@ def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
     msg.data = str_format(
         "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
     )
-    write_to_output(nn(ch.desc), msg.data)
+    nn(ch.desc).send(msg.data)
     _start_post(board, msg, ch)
 
 

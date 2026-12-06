@@ -27,7 +27,7 @@ from dbat.net import platform
 from dbat.net.accounts import userLoad
 from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
-from dbat.net.output import write_to_descriptor, write_to_output
+from dbat.net.output import write_to_descriptor
 from dbat.net.transport import SocketTransport
 from dbat.storage.etc import (
     CopyoverMalformed,
@@ -52,7 +52,7 @@ __all__ = ["copyover_check", "copyover_recover", "execute_copyover", "game_info"
 def game_info(g: GameWorld, text: str) -> None:
     """A copyover notice to everyone playing (or editing rooms, objects or mobs)."""
     for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING and i.connected not in (
+        if i.state != ConnectionState.PLAYING and i.state not in (
             ConnectionState.REDIT,
             ConnectionState.OEDIT,
             ConnectionState.MEDIT,
@@ -60,9 +60,9 @@ def game_info(g: GameWorld, text: str) -> None:
             continue
         if i.character is None:
             continue
-        write_to_output(i, "@r-@R=@D<@GCOPYOVER@D>@R=@r- @W")
-        write_to_output(i, text)
-        write_to_output(i, "@n\r\n@R>>>@GMake sure to pick up your bed items and save.@n\r\n")
+        i.send("@r-@R=@D<@GCOPYOVER@D>@R=@r- @W")
+        i.send(text)
+        i.send("@n\r\n@R>>>@GMake sure to pick up your bed items and save.@n\r\n")
 
 
 def copyover_check(g: GameWorld) -> None:
@@ -112,7 +112,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     set_empty_account(d)  # what a new connection has, for userLoad() to fill in
     d.host = host[:HOST_LENGTH]
     g.descriptors.add(d.number, d)
-    d.connected = ConnectionState.CLOSE
+    d.state = ConnectionState.CLOSE
 
     # Now, find the pfile
     ch = Character(g)
@@ -138,7 +138,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     ch.load_room = loadroom
     enter_player_game(d)
     ch.load_room = set_loadroom
-    d.connected = ConnectionState.PLAYING
+    d.state = ConnectionState.PLAYING
     look_at_room(ch.in_room, ch, 0)
     if has_flag(ch, AffFlag.HAYASA):
         ch.speedboost = int(ch.situational_speed() * 0.5)
@@ -248,7 +248,7 @@ def execute_copyover(g: GameWorld) -> None:
             continue
         if d.output.text:
             write_to_descriptor(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')
-        if d.connected != ConnectionState.PLAYING:
+        if d.state != ConnectionState.PLAYING:
             write_to_descriptor(transport, "\n\rWhatever you were editing has been lost.\n\r")
         Crash_rentsave(player, 0)
         save_player(player)

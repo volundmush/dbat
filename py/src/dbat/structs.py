@@ -69,7 +69,6 @@ lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_
 lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object, obj_get_vnum
 lazy from dbat.net.messages import arena_watch
-lazy from dbat.net.output import write_to_output
 lazy from dbat.net.session import GameSession
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
@@ -1178,7 +1177,7 @@ class GameWorld(WorldEdits):
     def players_in_room(self, room: room_vnum | None) -> int:
         num_players = 0
         for i in self.each_connection():
-            if i.connected != ConnectionState.PLAYING:
+            if i.state != ConnectionState.PLAYING:
                 continue
             if i.character is None:
                 continue
@@ -1278,9 +1277,9 @@ class GameWorld(WorldEdits):
             for id_ in r.people.ids():
                 i = self.characters.find(id_)
                 if i is not None and i.desc is not None:
-                    write_to_output(i.desc, text)
+                    i.desc.send(text)
         for _, d in self.descriptors.visit():
-            if d.connected != ConnectionState.PLAYING or d.character is None:
+            if d.state != ConnectionState.PLAYING or d.character is None:
                 continue
             ch = d.character
             if (
@@ -1288,19 +1287,19 @@ class GameWorld(WorldEdits):
                 and PrefFlag.ARENAWATCH in ch.player_specials.pref
                 and arena_watch(ch) == room
             ):
-                write_to_output(d, str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text))
+                d.send("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", text)
             if ch.listenroom is not None and ch.listenroom.value > 0:
                 roll = rand_number(self, 1, 101)
                 if ch.listenroom == room and ch.skill(Skill.EAVESDROP) > roll:
-                    write_to_output(d, str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text))
+                    d.send("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", text)
 
     def send_to_all(self, text: str) -> None:
         """text to everyone playing."""
 
         for i in self.each_connection():
-            if i.connected != ConnectionState.PLAYING:
+            if i.state != ConnectionState.PLAYING:
                 continue
-            write_to_output(i, text)
+            i.send(text)
 
     def send_to_outdoor(self, text: str) -> None:
         """text to everyone playing who's awake and outdoors."""
@@ -1308,11 +1307,11 @@ class GameWorld(WorldEdits):
         if not text:
             return
         for i in self.each_connection():
-            if i.connected != ConnectionState.PLAYING or i.character is None:
+            if i.state != ConnectionState.PLAYING or i.character is None:
                 continue
             if not i.character.is_awake() or not i.character.is_outside():
                 continue
-            write_to_output(i, text)
+            i.send(text)
 
     def send_to_moon(self, text: str) -> None:
         """text to everyone playing who's awake and can see a moon."""
@@ -1320,27 +1319,26 @@ class GameWorld(WorldEdits):
         if not text:
             return
         for i in self.each_connection():
-            if i.connected != ConnectionState.PLAYING or i.character is None:
+            if i.state != ConnectionState.PLAYING or i.character is None:
                 continue
             if not i.character.is_awake() or not i.character.has_moon():
                 continue
-            write_to_output(i, text)
+            i.send(text)
 
     def send_to_planet(self, type_: int, planet: RoomFlag, text: str) -> None:
         """text to everyone awake on the planet (type 0), or to those outside there who spot it."""
-        from dbat.net.output import write_to_output
         from dbat.util.rng import axion_dice
 
         if not text:
             return
         for i in self.each_connection():
             tch = i.character
-            if i.connected != ConnectionState.PLAYING or tch is None:
+            if i.state != ConnectionState.PLAYING or tch is None:
                 continue
             if not tch.is_awake() or not has_flag(self.room(tch.in_room), planet):
                 continue
             if type_ == 0 or (tch.is_outside() and tch.skill(Skill.SPOT) >= axion_dice(self, -5)):
-                write_to_output(i, text)
+                i.send(text)
 
     def send_to_range(self, start: room_vnum, finish: room_vnum, text: str) -> None:
         """text to everyone with a descriptor in the rooms from start to finish (Thx to Jamie Nelson of 4D)."""
@@ -1353,23 +1351,22 @@ class GameWorld(WorldEdits):
             if start <= j <= finish:
                 for i in self.room_people(j):
                     if i.desc is not None:
-                        write_to_output(i.desc, text)
+                        i.desc.send(text)
 
     def send_to_imm(self, text: str) -> None:
         """(broadcast.cpp) text to the immortals playing who log, and to the log."""
         if not text:
             return
-        from dbat.net.output import write_to_output
 
         for _, i in self.descriptors.visit():
             c = i.character
-            if i.connected != ConnectionState.PLAYING or c is None:
+            if i.state != ConnectionState.PLAYING or c is None:
                 continue
             if c.admlevel == AdminLevel.MORTAL or not has_flag(c, PrefFlag.LOG2) or has_flag(c, PlayerFlag.WRITING):
                 continue
-            write_to_output(i, "@g[ Log: ")
-            write_to_output(i, text)
-            write_to_output(i, " ]@n\n")
+            i.send("@g[ Log: ")
+            i.send(text)
+            i.send(" ]@n\n")
         mud_log("{}", text)
 
     def log_imm_action(self, text: str) -> None:

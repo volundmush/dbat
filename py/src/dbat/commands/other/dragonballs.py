@@ -678,7 +678,7 @@ def shenron_hears(ch: Character, text: str) -> bool:
 
     w = _wisher(g, ch)
     for d in g.each_connection():
-        if d.connected != ConnectionState.PLAYING or d.character is None or d.character.display_name() not in text:
+        if d.state != ConnectionState.PLAYING or d.character is None or d.character.display_name() not in text:
             continue
         if None in w.named:
             w.named[w.named.index(None)] = d.character

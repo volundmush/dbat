@@ -228,7 +228,7 @@ class CmdReward(Command):
         vict: Character | None = None  # the last of the user's characters playing
         for k in g.each_connection():
             if (
-                k.connected == ConnectionState.PLAYING
+                k.state == ConnectionState.PLAYING
                 and k.character is not None
                 and not k.character.is_npc()
                 and str_eq_nocase(k.account.user, arg)
@@ -361,8 +361,8 @@ class CmdLockout(Command):
         Crash_rentsave(vict, 0)
         vict.extract()
         _lock_write(ch, vict.display_name())
-        if d is not None and d.connected != ConnectionState.PLAYING:
-            d.connected = ConnectionState.CLOSE
+        if d is not None and d.state != ConnectionState.PLAYING:
+            d.state = ConnectionState.CLOSE
             d.character = None
             vict.desc = None
 

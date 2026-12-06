@@ -22,7 +22,6 @@ from dbat.consts import (
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.net.messages import act, act_target
-from dbat.net.output import write_to_output
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
@@ -115,11 +114,9 @@ _BUILDERS_ONLY = "3456789abcdefgwxsz"
 def _show_extra_desc(d: GameSession, desc: extra_descr_data, has_next: bool) -> None:
     clear_screen(d)
     shown = (desc.keyword or "<NONE>", desc.description or "<NONE>")
-    write_to_output(
-        d, str_format("@g1@n) Keyword: @y{}\r\n@g2@n) Description:\r\n@y{}\r\n@g3@n) Goto next description: ", *shown)
-    )
-    write_to_output(d, "Set.\r\n" if has_next else "Not Set.\r\n")
-    write_to_output(d, "Enter choice (0 to quit) : ")
+    d.send(str_format("@g1@n) Keyword: @y{}\r\n@g2@n) Description:\r\n@y{}\r\n@g3@n) Goto next description: ", *shown))
+    d.send("Set.\r\n" if has_next else "Not Set.\r\n")
+    d.send("Enter choice (0 to quit) : ")
 
 
 _EXTRA_DESCS = ExtraDescStyle(

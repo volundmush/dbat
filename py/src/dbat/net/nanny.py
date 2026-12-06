@@ -36,7 +36,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
 from dbat.net.accounts import empty_account_slots_named, save_account, userCreate, userDelete, userLoad, userRead
 from dbat.net.messages import act, act_target
-from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
@@ -81,7 +80,7 @@ lazy from dbat.olc.context_help import context_help
 lazy from dbat.olc.editor import Editor
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
-__all__ = ["enter_player_game", "enter_state", "nanny"]
+__all__ = ["enter_player_game", "nanny", "show_state_prompt"]
 
 
 def start_room(ch: Character) -> room_vnum:
@@ -299,7 +298,7 @@ def _login_notices(d: GameSession, reconnecting: bool) -> None:
     ch = nn(d.character)
     if has_mail(g, ch.idnum):
         if reconnecting:
-            write_to_output(d, "You have mail waiting.\r\n")
+            d.send("You have mail waiting.\r\n")
         else:
             ch.send("\r\nYou have mail waiting.\r\n")
     board_login_notices(ch)
@@ -326,8 +325,8 @@ def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
             continue
         if k.original is not None and k.original.idnum == id_:
             # Original descriptor was switched, booting it and restoring normal body control.
-            write_to_output(d, "\r\nMultiple login detected -- disconnecting.\r\n")
-            k.connected = ConnectionState.CLOSE
+            d.send("\r\nMultiple login detected -- disconnecting.\r\n")
+            k.state = ConnectionState.CLOSE
             if target is None:
                 target = k.original
                 how = _UNSWITCH
@@ -340,8 +339,8 @@ def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
             CmdReturn.run(k.character)
         elif k.character is not None and k.character.idnum == id_:
             # Character taking over their own body.
-            if target is None and k.connected == ConnectionState.PLAYING:
-                write_to_output(k, "\r\nThis body has been usurped!\r\n")
+            if target is None and k.state == ConnectionState.PLAYING:
+                k.send("\r\nThis body has been usurped!\r\n")
                 if k.snoop_by is not None:
                     k.snoop_by.snooping = d
                     d.snoop_by = k.snoop_by
@@ -351,8 +350,8 @@ def _close_other_connections(d: GameSession) -> tuple[Character | None, int]:
             k.character.desc = None
             k.character = None
             k.original = None
-            write_to_output(k, "\r\nMultiple login detected -- disconnecting.\r\n")
-            k.connected = ConnectionState.CLOSE
+            k.send("\r\nMultiple login detected -- disconnecting.\r\n")
+            k.state = ConnectionState.CLOSE
     return target, how
 
 
@@ -377,7 +376,7 @@ def _sweep_linkless_bodies(g: GameWorld, id_: int, target: Character | None, how
 def _reconnected(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
-    write_to_output(d, "Reconnecting.\r\n")
+    d.send("Reconnecting.\r\n")
     _pay_player_count_rewards(g, _update_player_count(g))
     ch.time.logon = g.now()
     act("$n has reconnected.", True, ch, None, None, act_target(act_to.room))
@@ -390,7 +389,7 @@ def _reconnected(d: GameSession) -> None:
 def _usurped(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
-    write_to_output(d, "You take over your own body, already in use!\r\n")
+    d.send("You take over your own body, already in use!\r\n")
     act("$n suddenly keels over in pain, surrounded by a white aura...\r\n$n's body has been taken over by a new spirit!",
         True, ch, None, None, act_target(act_to.room))  # fmt: skip
     ch.rp = d.account.rpp
@@ -401,7 +400,7 @@ def _usurped(d: GameSession) -> None:
 def _unswitched(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
-    write_to_output(d, "Reconnecting to unswitched char.")
+    d.send("Reconnecting to unswitched char.")
     mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} [{}] has reconnected.",
            ch.display_name(), d.host)  # fmt: skip
 
@@ -422,7 +421,7 @@ def _perform_dupe_check(d: GameSession) -> bool:
     set_flag(target, PlayerFlag.MAILING, False)
     set_flag(target, PlayerFlag.WRITING, False)
     set_flag(target, AffFlag.GROUP, False)
-    d.connected = ConnectionState.PLAYING
+    d.state = ConnectionState.PLAYING
     if how == _RECONNECT:
         _reconnected(d)
     elif how == _USURP:
@@ -480,8 +479,8 @@ def _character_missing(d: GameSession) -> None:
     empty_account_slots_named(d, d.loading)
     d.loading = ""
     save_account(d)
-    enter_state(d, ConnectionState.UMENU)
-    write_to_output(d, "Character missing. Emptying slot.\r\n")
+    d.enter(ConnectionState.UMENU)
+    d.send("Character missing. Emptying slot.\r\n")
 
 
 def _new_character(d: GameSession) -> Character:
@@ -499,7 +498,7 @@ def _start_new_character(d: GameSession, name: str) -> None:
     g = d.world
     # Check for multiple creations of a character.
     if not Valid_Name(g, name):
-        write_to_output(d, "Invalid name, please try another.\r\nName: ")
+        d.send("Invalid name, please try another.\r\nName: ")
         return
     ch = nn(d.character)
     ch.name = CAP(name)
@@ -507,7 +506,7 @@ def _start_new_character(d: GameSession, name: str) -> None:
     d.account.slots[d.new_slot - 1] = ch.name
     save_account(d)
     d.chargen = ChargenDraft()
-    enter_state(d, ConnectionState.QRACE)
+    d.enter(ConnectionState.QRACE)
 
 
 def _remake_deleted_character(d: GameSession, name: str) -> None:
@@ -522,7 +521,7 @@ def _remake_deleted_character(d: GameSession, name: str) -> None:
     d.character = None  # Valid_Name looks at every connection's character
     # Check for multiple creations...
     if not Valid_Name(g, name):
-        write_to_output(d, "@YInvalid name@n, please try @Canother.@n\r\nName: ")
+        d.send("@YInvalid name@n, please try @Canother.@n\r\nName: ")
         return
     ch = _new_character(d)
     ch.name = CAP(name)
@@ -530,7 +529,7 @@ def _remake_deleted_character(d: GameSession, name: str) -> None:
     set_flag(ch, PrefFlag.COLOR, True)
     ch.rp = d.account.rpp
     d.chargen = ChargenDraft()
-    enter_state(d, ConnectionState.QRACE)
+    d.enter(ConnectionState.QRACE)
 
 
 def _log_in_character(d: GameSession) -> None:
@@ -544,7 +543,7 @@ def _log_in_character(d: GameSession) -> None:
     set_flag(ch, PlayerFlag.CRYO, False)
     set_flag(ch, AffFlag.GROUP, False)
     if isbanned(g, d.host) == Ban.SELECT and not has_flag(ch, PlayerFlag.SITEOK):
-        write_to_output(d, "Sorry, this char has not been cleared for login from your site!\r\n")
+        d.send("Sorry, this char has not been cleared for login from your site!\r\n")
         mudlog(
             g,
             LogLevel.NORMAL,
@@ -554,13 +553,11 @@ def _log_in_character(d: GameSession) -> None:
             ch.display_name(),
             d.host,
         )
-        d.connected = ConnectionState.CLOSE
+        d.state = ConnectionState.CLOSE
         return
     if ch.total_level() < g.circle_restrict < 101:
-        enter_state(d, ConnectionState.UMENU)
-        write_to_output(
-            d, str_format("The game is temporarily restricted to at least {:d} level.\r\n", g.circle_restrict)
-        )
+        d.enter(ConnectionState.UMENU)
+        d.send("The game is temporarily restricted to at least {:d} level.\r\n", g.circle_restrict)
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Request for character load denied for {} [{}] (wizlock)", ch.display_name(),
                d.host)  # fmt: skip
         return
@@ -568,9 +565,9 @@ def _log_in_character(d: GameSession) -> None:
     if _perform_dupe_check(d):
         return
     d.idle_ticks = 0
-    write_to_output(d, str_format("\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU))
+    d.send("\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
     ch.rp = d.account.rpp
-    d.connected = ConnectionState.MENU
+    d.state = ConnectionState.MENU
 
 
 def _state_get_name(d: GameSession, arg: str) -> None:
@@ -584,12 +581,12 @@ def _state_get_name(d: GameSession, arg: str) -> None:
     set_flag(ch, PrefFlag.COLOR, True)
     if d.new_slot > 0:
         if not arg:
-            write_to_output(d, "Enter name: ")
+            d.send("Enter name: ")
             return
         d.loading = arg
     tmp_name = _acceptable_name(g, d.loading)
     if not tmp_name:
-        write_to_output(d, "Invalid name, please try another.\r\nName: ")
+        d.send("Invalid name, please try another.\r\nName: ")
         return
     player_i = load_player(tmp_name, ch)
     if player_i < 0:
@@ -599,8 +596,8 @@ def _state_get_name(d: GameSession, arg: str) -> None:
             _start_new_character(d, tmp_name)
         return
     if d.new_slot > 0:
-        enter_state(d, ConnectionState.UMENU)
-        write_to_output(d, "That character is already taken.\r\n")
+        d.enter(ConnectionState.UMENU)
+        d.send("That character is already taken.\r\n")
         d.new_slot = 0
         return
     ch.pfilepos = player_i
@@ -625,11 +622,11 @@ def _state_name_cnfrm(d: GameSession, arg: str) -> None:
                 ch.name,
                 d.host,
             )
-            write_to_output(d, "Sorry, new characters are not allowed from your site!\r\n")
-            d.connected = ConnectionState.CLOSE
+            d.send("Sorry, new characters are not allowed from your site!\r\n")
+            d.state = ConnectionState.CLOSE
             return
         if g.circle_restrict:
-            write_to_output(d, "Sorry, new players can't be created at the moment.\r\n")
+            d.send("Sorry, new players can't be created at the moment.\r\n")
             mudlog(
                 g,
                 LogLevel.NORMAL,
@@ -639,94 +636,94 @@ def _state_name_cnfrm(d: GameSession, arg: str) -> None:
                 ch.name,
                 d.host,
             )
-            d.connected = ConnectionState.CLOSE
+            d.state = ConnectionState.CLOSE
             return
         d.idle_ticks = 0
-        write_to_output(d, str_format("@MNew character.@n\r\nGive me a @gpassword@n for @C{}@n: ", ch.name))
-        d.connected = ConnectionState.NEW_PASSWORD
+        d.send("@MNew character.@n\r\nGive me a @gpassword@n for @C{}@n: ", ch.name)
+        d.state = ConnectionState.NEW_PASSWORD
     elif _first_char(arg) in ("n", "N"):
-        write_to_output(d, "Okay, what IS it, then? ")
+        d.send("Okay, what IS it, then? ")
         ch.name = ""
-        d.connected = ConnectionState.GET_NAME
+        d.state = ConnectionState.GET_NAME
     else:
-        write_to_output(d, "Please type Yes or No: ")
+        d.send("Please type Yes or No: ")
 
 
 def _state_get_user(d: GameSession, typed: str) -> None:
     """CON_GET_USER: the account's name."""
     g = d.world
     if isbanned(g, d.host) is not Ban.NONE:
-        write_to_output(d, "You have been banned. Have a nice day.\r\n")
-        d.connected = ConnectionState.CLOSE
+        d.send("You have been banned. Have a nice day.\r\n")
+        d.state = ConnectionState.CLOSE
         return
     if not typed:
-        write_to_output(d, "Enter your desired username or the username you have already made.\nUsername?\r\n")
+        d.send("Enter your desired username or the username you have already made.\nUsername?\r\n")
         return
     if str_eq_nocase(typed, "index"):
-        write_to_output(d, "Try again, username?\r\n")
+        d.send("Try again, username?\r\n")
         return
     arg = CAP(typed)
     if not Valid_Name(g, arg):
-        write_to_output(d, "Invalid name. Username?\r\n")
+        d.send("Invalid name. Username?\r\n")
         return
     if not all(("a" <= c <= "z") or ("A" <= c <= "Z") for c in arg):
-        write_to_output(d, "Letters only: no spaces, numbers or punctuation. Username?\r\n")
+        d.send("Letters only: no spaces, numbers or punctuation. Username?\r\n")
         return
     if len(arg) < 3:
-        write_to_output(d, "Name must at least be 3 characters long, username?\r\n")
+        d.send("Name must at least be 3 characters long, username?\r\n")
         return
     if len(arg) > 10:
-        write_to_output(d, "Name must be at most 10 characters long, username?\r\n")
+        d.send("Name must be at most 10 characters long, username?\r\n")
         return
     if not account_exists(arg):
         if g.circle_restrict == 101:
-            write_to_output(d, "The mud is locked for mortals at this time.\r\n")
-            write_to_output(d, "Please check: www.advent-truth.com/forum for further details.\r\n")
+            d.send("The mud is locked for mortals at this time.\r\n")
+            d.send("Please check: www.advent-truth.com/forum for further details.\r\n")
             g.send_to_imm(str_format("{} rejected by wizlock", arg))
-            d.connected = ConnectionState.CLOSE
+            d.state = ConnectionState.CLOSE
         else:
             d.account.user = arg
-            write_to_output(d, str_format("You want you user name to be, {}?\r\n", d.account.user))
-            write_to_output(d, "Yes or no: \n")
-            d.connected = ConnectionState.USER_CONF
+            d.send("You want you user name to be, {}?\r\n", d.account.user)
+            d.send("Yes or no: \n")
+            d.state = ConnectionState.USER_CONF
     elif g.circle_restrict == 101:
         d.account.user = arg
         userLoad(d, d.account.user)
         if d.account.level == 0:
-            write_to_output(d, "The mud is locked for mortals at this time.\r\n")
+            d.send("The mud is locked for mortals at this time.\r\n")
             g.send_to_imm(str_format("{} rejected by wizlock", d.account.user))
-            d.connected = ConnectionState.CLOSE
+            d.state = ConnectionState.CLOSE
         else:
-            write_to_output(d, "Password: \r\n")
+            d.send("Password: \r\n")
             g.send_to_imm(str_format("Username, {}, logging in.", arg))
-            d.connected = ConnectionState.PASSWORD
+            d.state = ConnectionState.PASSWORD
     else:
         userLoad(d, arg)
-        write_to_output(d, "Password: \r\n")
+        d.send("Password: \r\n")
         g.send_to_imm(str_format("Username, {}, logging in.", arg))
-        d.connected = ConnectionState.PASSWORD
+        d.state = ConnectionState.PASSWORD
 
 
 def _state_user_conf(d: GameSession, arg: str) -> None:
     """CON_USER_CONF: is that the account's name?"""
     g = d.world
     if not arg:
-        write_to_output(d, str_format("You want your user name to be, {}?\r\n", d.account.user))
-        write_to_output(d, "Yes or no: \n")
+        d.send("You want your user name to be, {}?\r\n", d.account.user)
+        d.send("Yes or no: \n")
         return
     if str_eq_nocase(arg, "yes") or str_eq_nocase(arg, "y"):
-        write_to_output(d, str_format("User Account, {}, created.\r\nEnter Email:\n", d.account.user))
-        write_to_output(d, "Remember your email must be valid and matching the example given.\n")
-        write_to_output(d, "[Example: iovan@@advent-truth.com]\n")
+        d.send("User Account, {}, created.\r\nEnter Email:\n", d.account.user)
+        d.send("Remember your email must be valid and matching the example given.\n")
+        d.send("[Example: iovan@@advent-truth.com]\n")
         g.send_to_imm(str_format("Username, {}, creating.", CAP(d.account.user)))
-        d.connected = ConnectionState.GET_EMAIL
+        d.state = ConnectionState.GET_EMAIL
     elif str_eq_nocase(arg, "no") or str_eq_nocase(arg, "n"):
         d.account.user = "Empty"
-        write_to_output(d, "Enter Username: \n")
-        d.connected = ConnectionState.GET_USER
+        d.send("Enter Username: \n")
+        d.state = ConnectionState.GET_USER
     else:
-        write_to_output(d, str_format("You want you user name to be, {}?\r\n", d.account.user))
-        write_to_output(d, "Yes or no: \n")
+        d.send("You want you user name to be, {}?\r\n", d.account.user)
+        d.send("Yes or no: \n")
 
 
 def _fits_user_file(value: str, max_length: int) -> bool:
@@ -737,160 +734,157 @@ def _fits_user_file(value: str, max_length: int) -> bool:
 def _state_get_email(d: GameSession, arg: str) -> None:
     """CON_GET_EMAIL"""
     if account_exists(d.account.user) and not arg:
-        write_to_output(d, "Email, or M for menu?\r\n")
+        d.send("Email, or M for menu?\r\n")
         return
     if not arg:
-        write_to_output(d, "Email?\r\n")
+        d.send("Email?\r\n")
         return
     if str_eq_nocase(arg, "M") and account_exists(d.account.user):
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
     elif ".com" not in arg and ".net" not in arg and ".org" not in arg:
-        write_to_output(d, "Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
+        d.send("Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
     elif not _fits_user_file(arg, MAX_EMAIL_LENGTH):
-        write_to_output(d, str_format(
-            "Emails can be at most {:d} characters, with no spaces, and can't start with '*'. Email?\r\n",
-            MAX_EMAIL_LENGTH))  # fmt: skip
+        d.send("Emails can be at most {:d} characters, with no spaces, and can't start with '*'. Email?\r\n",
+            MAX_EMAIL_LENGTH)  # fmt: skip
     elif account_exists(d.account.user):
         d.account.email = search_replace(arg, "@", "<AT>")
         save_account(d)
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
     else:
         d.account.email = search_replace(arg, "@", "<AT>")
-        write_to_output(d, str_format("Your email is: {}\n", d.account.email))
-        write_to_output(d, "Password: \r\n")
-        d.connected = ConnectionState.NEW_PASSWORD
+        d.send("Your email is: {}\n", d.account.email)
+        d.send("Password: \r\n")
+        d.state = ConnectionState.NEW_PASSWORD
 
 
 def _state_newpasswd(d: GameSession, arg: str) -> None:
     """CON_NEWPASSWD"""
     if account_exists(d.account.user) and not arg:
-        write_to_output(d, "Password, or M for menu?\r\n")
+        d.send("Password, or M for menu?\r\n")
         return
     if not arg:
-        write_to_output(d, "Password?\r\n")
+        d.send("Password?\r\n")
         return
     if str_eq_nocase(arg, "M") and account_exists(d.account.user):
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
     elif len(arg) > MAX_PWD_LENGTH and account_exists(d.account.user):
-        write_to_output(d, "Password is too long. Password, or M for menu?\r\n")
+        d.send("Password is too long. Password, or M for menu?\r\n")
     elif len(arg) > MAX_PWD_LENGTH:
-        write_to_output(d, "Password is too long. Password?\r\n")
+        d.send("Password is too long. Password?\r\n")
     elif not _fits_user_file(arg, MAX_PWD_LENGTH):
-        write_to_output(d, str_format("Passwords can't contain spaces or start with '*'. Password{}?\r\n",
-                                         ", or M for menu" if account_exists(d.account.user) else ""))  # fmt: skip
+        d.send("Passwords can't contain spaces or start with '*'. Password{}?\r\n",
+                                         ", or M for menu" if account_exists(d.account.user) else "")  # fmt: skip
     elif account_exists(d.account.user):
-        write_to_output(d, "Your password and user account have been fully saved.\r\n")
+        d.send("Your password and user account have been fully saved.\r\n")
         d.account.password = arg
         save_account(d)
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
     else:
-        write_to_output(d, "Your password and user account have been fully saved.\r\n")
+        d.send("Your password and user account have been fully saved.\r\n")
         d.account.password = arg
         userCreate(d)
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
 
 
 def _state_password(d: GameSession, arg: str) -> None:
     """CON_PASSWORD"""
     g = d.world
     if not arg:
-        write_to_output(d, "Enter Password or Return:\r\n")
-        write_to_output(d, "(Return will ask for a different username)\r\n")
+        d.send("Enter Password or Return:\r\n")
+        d.send("(Return will ask for a different username)\r\n")
         return
     if str_eq_nocase("return", arg):
         d.account.user = "Empty"
-        write_to_output(d, "Username?\r\n")
-        d.connected = ConnectionState.GET_USER
+        d.send("Username?\r\n")
+        d.state = ConnectionState.GET_USER
         return
     if str_eq_nocase(d.account.password, arg):
         for k in g.each_connection():
             if k is d or not k.account.user or not d.account.user:
                 continue
             if str_eq_nocase(k.account.user, d.account.user):
-                k.connected = (
-                    ConnectionState.DISCONNECT if k.connected == ConnectionState.PLAYING else ConnectionState.CLOSE
-                )
-                write_to_output(k, "Your account has been usurped by someone who knows its password!@n")
-        enter_state(d, ConnectionState.UMENU)
+                k.state = ConnectionState.DISCONNECT if k.state == ConnectionState.PLAYING else ConnectionState.CLOSE
+                k.send("Your account has been usurped by someone who knows its password!@n")
+        d.enter(ConnectionState.UMENU)
         return
     g.send_to_imm(str_format("Username, {}, password failure!", CAP(d.account.user)))
     mud_log("{} BAD PASSWORD from [{}]", CAP(d.account.user), d.host)
     d.bad_passwords += 1
     if d.bad_passwords >= g.config_info.operation.max_bad_pws:
-        write_to_output(d, "Too many wrong passwords. Disconnecting.\r\n")
+        d.send("Too many wrong passwords. Disconnecting.\r\n")
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "Disconnecting [{}] after {:d} wrong passwords (last tried for {}).", d.host,
                d.bad_passwords, CAP(d.account.user))  # fmt: skip
-        d.connected = ConnectionState.CLOSE
+        d.state = ConnectionState.CLOSE
         return
-    write_to_output(d, "Password is wrong. Password or Return?\r\n")
-    write_to_output(d, "(Return will ask for a different username)\r\n")
+    d.send("Password is wrong. Password or Return?\r\n")
+    d.send("(Return will ask for a different username)\r\n")
 
 
 def _buy_slot(d: GameSession) -> None:
     """Account menu B: a fourth or fifth character slot for 15 RPP."""
     if d.account.total not in (3, 4):
         userRead(d)
-        write_to_output(d, "You can't have more than 5 character slots.\n")
+        d.send("You can't have more than 5 character slots.\n")
     elif d.account.rpp < 15:
         userRead(d)
-        write_to_output(d, "You need at least 15 RPP to purchase a new character slot.\n")
+        d.send("You need at least 15 RPP to purchase a new character slot.\n")
     else:
         d.account.rpp -= 15
         d.account.total += 1
         save_account(d)
         userRead(d)
-        write_to_output(d, "New slot purchased, -15 RPP.\n")
+        d.send("New slot purchased, -15 RPP.\n")
 
 
 def _choose_slot(d: GameSession, n: int) -> None:
     """Account menu 1-5: create a character in an empty slot, or load the one in it."""
     if n < 1 or n > MAX_ACCOUNT_SLOTS:
         userRead(d)
-        write_to_output(d, "That is not an option.\n")
+        d.send("That is not an option.\n")
         return
     if n > 3 and d.account.total < n:
         userRead(d)
-        write_to_output(d, str_format("You only have {:d} character slots avaialable!\r\n", d.account.total))
+        d.send("You only have {:d} character slots avaialable!\r\n", d.account.total)
         return
     name = d.account.slots[n - 1]
     if str_eq_nocase(name, "Empty"):
-        write_to_output(d, "Enter New Character Name: \n")
+        d.send("Enter New Character Name: \n")
         d.new_slot = n
-        d.connected = ConnectionState.GET_NAME
+        d.state = ConnectionState.GET_NAME
     elif locked_out(name) and d.account.level <= 0:
-        write_to_output(d, "That character has been locked out for rule violations. Play another character.\n")
+        d.send("That character has been locked out for rule violations. Play another character.\n")
     else:
-        write_to_output(d, str_format("Loading character, {}.\r\n***Press Return***\n", name))
+        d.send("Loading character, {}.\r\n***Press Return***\n", name)
         d.loading = name
         d.new_slot = 0
-        d.connected = ConnectionState.GET_NAME
+        d.state = ConnectionState.GET_NAME
 
 
 def _option_quit(d: GameSession) -> None:
-    write_to_output(d, "Thanks for visiting!\n")
-    d.connected = ConnectionState.CLOSE
+    d.send("Thanks for visiting!\n")
+    d.state = ConnectionState.CLOSE
 
 
 def _option_password(d: GameSession) -> None:
-    write_to_output(d, "Enter New Password, or M for menu::\n")
-    d.connected = ConnectionState.NEW_PASSWORD
+    d.send("Enter New Password, or M for menu::\n")
+    d.state = ConnectionState.NEW_PASSWORD
 
 
 def _option_customs(d: GameSession) -> None:
-    write_to_output(d, "\n")
+    d.send("\n")
     if (customs := read_customs(d.account.user, False)) is not None:
-        write_to_output(d, customs)
-    write_to_output(d, "\r\n@n--Press Enter--\n@n")
+        d.send(customs)
+    d.send("\r\n@n--Press Enter--\n@n")
 
 
 def _option_email(d: GameSession) -> None:
-    write_to_output(d, "Enter New Email, or M for menu:\n")
-    d.connected = ConnectionState.GET_EMAIL
+    d.send("Enter New Email, or M for menu:\n")
+    d.state = ConnectionState.GET_EMAIL
 
 
 def _option_delete(d: GameSession) -> None:
-    write_to_output(d, "Are you sure you want to delete your user file and all its characters? Yes or no:\n")
-    d.connected = ConnectionState.DELETE_CONFIRM_1
+    d.send("Are you sure you want to delete your user file and all its characters? Yes or no:\n")
+    d.state = ConnectionState.DELETE_CONFIRM_1
 
 
 # The account menu's options other than the slots, each a letter in either case.
@@ -919,8 +913,8 @@ def _state_umenu(d: GameSession, arg: str) -> None:
 def _state_rmotd(d: GameSession, arg: str) -> None:
     """CON_RMOTD: read CR after printing motd"""
     g = d.world
-    write_to_output(d, g.config_info.operation.MENU)
-    d.connected = ConnectionState.MENU
+    d.send(g.config_info.operation.MENU)
+    d.state = ConnectionState.MENU
 
 
 def _settle_entered_player(ch: Character) -> None:
@@ -944,7 +938,7 @@ def _enter_game(d: GameSession) -> None:
     g = d.world
     ch = nn(d.character)
     if locked_out(ch.display_name()) and d.account.level <= 0:
-        write_to_output(d, "That character has been locked out for rule violations. Play another character.\n")
+        d.send("That character has been locked out for rule violations. Play another character.\n")
         return
     load_result = enter_player_game(d)
     ch.send(g.config_info.operation.WELC_MESSG)
@@ -954,7 +948,7 @@ def _enter_game(d: GameSession) -> None:
     ch.time.logon = g.now()
     events.greet(ch, None)
     events.greet_remembered(ch)
-    d.connected = ConnectionState.PLAYING
+    d.state = ConnectionState.PLAYING
     _pay_player_count_rewards(g, oldcount)
 
     if ch.total_level() == 0:
@@ -982,9 +976,9 @@ def _description_written(d: GameSession, action: StringAdd) -> None:
     """The description written from the main menu (CON_EXDESC): back to the menu."""
     g = d.world
     if action == StringAdd.ABORT:
-        write_to_output(d, "Description aborted.\r\n")
-    write_to_output(d, g.config_info.operation.MENU)
-    d.connected = ConnectionState.MENU
+        d.send("Description aborted.\r\n")
+    d.send(g.config_info.operation.MENU)
+    d.state = ConnectionState.MENU
 
 
 def _state_menu(d: GameSession, arg: str) -> None:
@@ -993,43 +987,40 @@ def _state_menu(d: GameSession, arg: str) -> None:
     c = _first_char(arg)
     ch = nn(d.character)
     if c == "0":
-        write_to_output(d, "Goodbye.\r\n")
-        d.connected = ConnectionState.CLOSE
+        d.send("Goodbye.\r\n")
+        d.state = ConnectionState.CLOSE
     elif c == "1":
         _enter_game(d)
     elif c == "2":
         if ch.description:
-            write_to_output(d, str_format("Current description:\r\n{}", ch.description))
-        write_to_output(d, "Enter the new text you'd like others to see when they look at you.\r\n")
+            d.send("Current description:\r\n{}", ch.description)
+        d.send("Enter the new text you'd like others to see when they look at you.\r\n")
         send_editor_help(d)
         TextEditor.open(d, TextSlot(ch, "description"), EXDSCR_LENGTH, restores=True,
                         done=lambda action: _description_written(d, action), writing=False)  # fmt: skip
-        d.connected = ConnectionState.EXDESC
+        d.state = ConnectionState.EXDESC
     elif c == "3":
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
     elif c == "4":
-        write_to_output(
-            d,
-            '\r\nYOU ARE ABOUT TO DELETE THIS CHARACTER PERMANENTLY.\r\nARE YOU ABSOLUTELY SURE?\r\n\r\nPlease type "yes" to confirm: ',
+        d.send(
+            '\r\nYOU ARE ABOUT TO DELETE THIS CHARACTER PERMANENTLY.\r\nARE YOU ABSOLUTELY SURE?\r\n\r\nPlease type "yes" to confirm: '
         )
-        d.connected = ConnectionState.DELETE_CONFIRM_2
+        d.state = ConnectionState.DELETE_CONFIRM_2
     else:
-        write_to_output(
-            d, str_format("\r\nThat's not a menu choice!\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
-        )
+        d.send("\r\nThat's not a menu choice!\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
 
 
 def _state_delcnf1(d: GameSession, arg: str) -> None:
     """CON_DELCNF1"""
     if arg in ("yes", "YES"):
-        write_to_output(d, "Your user and character files have been deleted. Good bye.\n")
+        d.send("Your user and character files have been deleted. Good bye.\n")
         userDelete(d)
-        d.connected = ConnectionState.CLOSE
+        d.state = ConnectionState.CLOSE
     elif arg in ("no", "NO"):
-        enter_state(d, ConnectionState.UMENU)
-        write_to_output(d, "Nothing was deleted. Phew.\n")
+        d.enter(ConnectionState.UMENU)
+        d.send("Nothing was deleted. Phew.\n")
     else:
-        write_to_output(d, "Clearly type yes or no. Yes to delete and no to return to the menu.\nYes or no:\n")
+        d.send("Clearly type yes or no. Yes to delete and no to return to the menu.\nYes or no:\n")
 
 
 def _refund_deleted_character(d: GameSession) -> None:
@@ -1040,16 +1031,14 @@ def _refund_deleted_character(d: GameSession) -> None:
     cheap = ch.is_cheap_race()
     if (level > 40) if cheap else (level > 19 and not ch.is_restricted_race()):
         refund = level // 10 * 2
-        write_to_output(
-            d, str_format("@D[@g{:d} RPP refunded to your account for your character's levels.@D]@n\r\n", refund)
-        )
+        d.send("@D[@g{:d} RPP refunded to your account for your character's levels.@D]@n\r\n", refund)
         d.account.rpp += refund
     if cheap and level <= 40:
-        write_to_output(d, "@D[@gSince your race doesn't cost RPP to level before 40 you are refunded 0 RPP.@D]@n\r\n")
+        d.send("@D[@gSince your race doesn't cost RPP to level before 40 you are refunded 0 RPP.@D]@n\r\n")
     refund = race_rpp_refund(ch.race)
     if refund and level > 1:
-        write_to_output(d, str_format("@D[@g{:d} RPP refunded to your account for your {} character.@D]@n\r\n", refund,
-                                         ch.true_race_name()))  # fmt: skip
+        d.send("@D[@g{:d} RPP refunded to your account for your {} character.@D]@n\r\n", refund,
+                                         ch.true_race_name())  # fmt: skip
         d.account.rpp += refund
 
 
@@ -1059,8 +1048,8 @@ def _state_delcnf2(d: GameSession, arg: str) -> None:
     ch = nn(d.character)
     if arg in ("yes", "YES"):
         if has_flag(ch, PlayerFlag.FROZEN):
-            write_to_output(d, "You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
-            d.connected = ConnectionState.CLOSE
+            d.send("You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
+            d.state = ConnectionState.CLOSE
             return
         if ch.admlevel < AdminLevel.GREATER_GOD:
             set_flag(ch, PlayerFlag.DELETED, True)
@@ -1075,16 +1064,16 @@ def _state_delcnf2(d: GameSession, arg: str) -> None:
         delete_aliases(ch.display_name())
         delete_saved(ch.display_name())
         delete_backup(ch)
-        write_to_output(d, str_format("Character '{}' deleted!\r\n", ch.display_name()))
+        d.send("Character '{}' deleted!\r\n", ch.display_name())
         _refund_deleted_character(d)
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "User {} has deleted character {} (lev {:d}).", d.account.user,
                ch.display_name(), ch.total_level())  # fmt: skip
         empty_account_slots_named(d, ch.display_name())
         save_account(d)
-        enter_state(d, ConnectionState.UMENU)
+        d.enter(ConnectionState.UMENU)
         return
-    write_to_output(d, str_format("\r\nCharacter not deleted.\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU))
-    d.connected = ConnectionState.MENU
+    d.send("\r\nCharacter not deleted.\r\n{}\r\n{}", g.motd, g.config_info.operation.MENU)
+    d.state = ConnectionState.MENU
 
 
 _LOGIN_STATES = (
@@ -1133,9 +1122,9 @@ def _find_state(state: ConnectionState) -> con_state | None:
     return found
 
 
-def enter_state(d: GameSession, state: ConnectionState) -> None:
-    d.connected = state
-    s = _find_state(state)
+def show_state_prompt(d: GameSession) -> None:
+    """The prompt of the state d is in, if it has one."""
+    s = _find_state(d.state)
     if s is not None and s.prompt is not None:
         s.prompt(d)  # type: ignore[operator]
 
@@ -1149,7 +1138,7 @@ def nanny(d: GameSession, line: str) -> None:
     if d.character is None:
         _new_character(d)
 
-    s = _find_state(d.connected)
+    s = _find_state(d.state)
     if s is not None:
         # send context-sensitive help if need be
         if s.olc and context_help(d, arg):
@@ -1159,8 +1148,8 @@ def nanny(d: GameSession, line: str) -> None:
 
     # It's possible, if enough pulses are missed, to kick someone off while they are at the password prompt. We'll just
     # defer to let the game_loop() axe them.
-    if d.connected == ConnectionState.CLOSE:
+    if d.state == ConnectionState.CLOSE:
         return
-    mud_log("SYSERR: Nanny: illegal state of con'ness ({:d}) for '{}'; closing connection.", d.connected.id,
+    mud_log("SYSERR: Nanny: illegal state of con'ness ({:d}) for '{}'; closing connection.", d.state.id,
             d.character.display_name() if d.character is not None else "<unknown>")  # fmt: skip
-    d.connected = ConnectionState.DISCONNECT  # Safest to do.
+    d.state = ConnectionState.DISCONNECT  # Safest to do.

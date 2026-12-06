@@ -28,7 +28,6 @@ lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.net.messages import act, act_target
-lazy from dbat.net.output import write_to_output
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.storage.players import save_player
@@ -110,9 +109,9 @@ class Lifecycle:
                     if d is self.desc:
                         continue
                     if d.character is not None and self.idnum == d.character.idnum:
-                        d.connected = ConnectionState.CLOSE
-                self.desc.connected = ConnectionState.MENU
-                write_to_output(self.desc, g.config_info.operation.MENU)
+                        d.state = ConnectionState.CLOSE
+                self.desc.state = ConnectionState.MENU
+                self.desc.send(g.config_info.operation.MENU)
 
         # On with the character's assets...
         if self.follower_ids or self.master is not None:

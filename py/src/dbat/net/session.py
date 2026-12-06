@@ -15,6 +15,7 @@ lazy from dbat.net.platform import readiness
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.structs import GameWorld
+lazy from dbat.util.formatting import Formattable
 
 __all__ = ["CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
 
@@ -95,7 +96,7 @@ class GameSession:
     host: str = ""
     bad_passwords: int = 0  # wrong passwords typed at the account's prompt
     idle_ticks: int = 0  # ticks idle in a menu or at a password, for the time-outs
-    connected: ConnectionState = ConnectionState.PLAYING
+    state: ConnectionState = ConnectionState.PLAYING  # what it is doing: playing, a menu, an editor...
     number: int = 0  # from 1 to 999, for who and the logs
     login_time: int = 0
     text_editor: TextEditor | None = None  # while a text is being written
@@ -118,3 +119,17 @@ class GameSession:
     news_title: str = ""  # tedit's heading for the news entry being written
     order: EquipmentOrder | None = None  # an order at the equipment menus (CON_POBJ)
     title: str = ""
+
+    def send(self, fmt: str, *args: Formattable) -> int:
+        """Sends the text (formatted as str_format() formats it, if there are args): the room left in the output."""
+        from dbat.net.output import write_to_output
+        from dbat.util.formatting import str_format
+
+        return write_to_output(self, str_format(fmt, *args) if args else fmt)
+
+    def enter(self, state: ConnectionState) -> None:
+        """Into a state, and its prompt shown, if it has one (a menu's, say)."""
+        from dbat.net.nanny import show_state_prompt
+
+        self.state = state
+        show_state_prompt(self)

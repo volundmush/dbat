@@ -97,7 +97,7 @@ _PLAYING = frozenset(
 
 def desc_is_playing(d: GameSession) -> bool:
     """(descriptor_utils.cpp) Whether d is in the game: playing, or in an editor."""
-    return d.connected in _PLAYING
+    return d.state in _PLAYING
 
 
 # Character's fields that point at other entities, and the array of them: `*mob = *proto` shares what they point at

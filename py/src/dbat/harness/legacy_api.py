@@ -77,7 +77,7 @@ lazy from dbat.storage.players import remember_sensed
 
 
 def desc_set_connected(d: GameSession, v: ConnectionState) -> None:
-    d.connected = v
+    d.state = v
 
 
 def char_get_in_room(ch: Character) -> room_vnum | None:

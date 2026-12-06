@@ -385,7 +385,7 @@ def do_track(ch: Character, argument: str) -> None:
     if str_eq_nocase(arg, "scan"):
         count = 0
         for i in g.each_connection():
-            if i.connected != ConnectionState.PLAYING:
+            if i.state != ConnectionState.PLAYING:
                 continue
             other = nn(i.character)
             if other.race is Race.ANDROID:

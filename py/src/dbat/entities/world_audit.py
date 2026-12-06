@@ -385,7 +385,7 @@ def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
         a.problem("the affect list holds someone who isn't in the game")
 
     for _, d in g.descriptors.visit():
-        if d.character is not None and d.connected == ConnectionState.PLAYING and not a.has_char(d.character):
+        if d.character is not None and d.state == ConnectionState.PLAYING and not a.has_char(d.character):
             a.problem("a connection is playing a character who isn't in the game")
 
     _audit_connections(g, a)

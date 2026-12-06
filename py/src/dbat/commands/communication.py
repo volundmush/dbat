@@ -425,7 +425,7 @@ def _player_by_account(g: GameWorld, name: str) -> Character | None:
 
     def matches(k: GameSession) -> bool:
         c = k.character
-        if k.connected != ConnectionState.PLAYING or c is None or c.is_npc() or not k.account.user:
+        if k.state != ConnectionState.PLAYING or c is None or c.is_npc() or not k.account.user:
             return False
         return (
             str_eq_nocase(k.account.user, name)
@@ -715,7 +715,7 @@ class CmdPage(Command):
                 ch.send("You will never be godly enough to do that!\r\n")
                 return
             for d in g.each_connection():
-                if d.connected == ConnectionState.PLAYING and d.character is not None:
+                if d.state == ConnectionState.PLAYING and d.character is not None:
                     act(buf, False, ch, None, d.character, act_target(act_to.vict))
             return
         vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
@@ -790,7 +790,7 @@ def _hears(ch: Character, i: GameSession, c: _channel) -> bool:
     """Whether whoever is at i hears ch on the channel."""
     g = ch.world
     who = i.character
-    if i.connected != ConnectionState.PLAYING or i is ch.desc or who is None:
+    if i.state != ConnectionState.PLAYING or i is ch.desc or who is None:
         return False
     if not who.is_npc() and (has_flag(who, c.off_flag) or has_flag(who, PlayerFlag.WRITING)):
         return False

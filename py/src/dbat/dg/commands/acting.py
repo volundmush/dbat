@@ -91,7 +91,7 @@ def do_mforce(ch: Character, argument: str) -> None:
                 continue
             if (
                 vch is not ch
-                and i.connected is ConnectionState.PLAYING
+                and i.state is ConnectionState.PLAYING
                 and vch.in_room == ch.in_room
                 and vch.total_level() < ch.total_level()
                 and ch.can_see(vch)

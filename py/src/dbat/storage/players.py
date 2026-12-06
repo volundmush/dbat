@@ -140,7 +140,7 @@ def save_player(ch: Character) -> None:
         if d.host:
             ch.host = d.host
         # We only update the time.played and time.logon if the character is playing.
-        if d.connected == ConnectionState.PLAYING:
+        if d.state == ConnectionState.PLAYING:
             ch.time.played = ch.time.played + (g.now() - ch.time.logon)
             ch.time.logon = g.now()
 

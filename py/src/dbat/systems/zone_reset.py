@@ -100,7 +100,7 @@ def is_empty(g: GameWorld, zone_nr: Zone | None) -> bool:
     from dbat.consts import PrefFlag
 
     for i in g.each_connection():
-        if i.connected != ConnectionState.PLAYING:
+        if i.state != ConnectionState.PLAYING:
             continue
         ch = i.character
         assert ch is not None

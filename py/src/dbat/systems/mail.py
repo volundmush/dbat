@@ -27,7 +27,6 @@ from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
-from dbat.net.output import write_to_output
 from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -160,10 +159,10 @@ def _letter_written(d: GameSession, recipient: int, action: StringAdd) -> None:
     ch = nn(d.character)
     if action == StringAdd.SAVE:
         store_mail(g, recipient, ch.idnum, d.draft)
-        write_to_output(d, "Message sent!\r\n")
+        d.send("Message sent!\r\n")
         notify_if_playing(ch, recipient)
     else:
-        write_to_output(d, "Mail aborted.\r\n")
+        d.send("Mail aborted.\r\n")
     d.draft = ""  # store_mail() keeps its own copy
 
 

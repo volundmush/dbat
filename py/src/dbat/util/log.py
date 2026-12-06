@@ -63,7 +63,7 @@ def mudlog(g: object, type_: LogLevel, level: int, file: bool, text: str, *args:
     level = max(level, AdminLevel.IMMORTAL)
     for _, i in g.descriptors.visit():
         ch = i.character
-        if i.connected != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
+        if i.state != ConnectionState.PLAYING or ch is None or ch.player_specials is None:  # switch
             continue
         ps = ch.player_specials
         if ch.admlevel < level or PlayerFlag.WRITING in ps.player_flags:

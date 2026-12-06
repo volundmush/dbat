@@ -177,7 +177,7 @@ def _out_of_the_arena(ch: Character, killer: Character | None) -> None:
 def _unwatch(ch: Character) -> None:
     """Nobody watches ch in the arena any more."""
     for d in ch.world.each_connection():
-        if d.connected != ConnectionState.PLAYING:
+        if d.state != ConnectionState.PLAYING:
             continue
         watcher = nn(d.character)
         if has_flag(watcher, PrefFlag.ARENAWATCH) and watcher.arenawatch == ch.idnum:

@@ -183,15 +183,15 @@ class CmdDc(Command):
 
         # CON_DISCONNECT closes an in-game socket, CON_CLOSE one out of the game; someone disconnected by two immortals in
         # the same 1/10th of a second is caught here. -gg
-        if d.connected in (ConnectionState.DISCONNECT, ConnectionState.CLOSE):
+        if d.state in (ConnectionState.DISCONNECT, ConnectionState.CLOSE):
             ch.send("They're already being disconnected.\r\n")
         else:
             # Remember that we can disconnect people not in the game and that rather confuses the code when it expected
             # there to be a character context.
-            if d.connected == ConnectionState.PLAYING:
-                d.connected = ConnectionState.DISCONNECT
+            if d.state == ConnectionState.PLAYING:
+                d.state = ConnectionState.DISCONNECT
             else:
-                d.connected = ConnectionState.CLOSE
+                d.state = ConnectionState.CLOSE
             ch.send("Connection #{:d} closed.\r\n", num_to_dc)
             mud_log("(GC) Connection closed by {}.", ch.display_name())
 

@@ -95,7 +95,7 @@ def game_process_commands(g: GameWorld) -> None:
         if ch is not None:
             # Reset the idle timer & pull char back from void if necessary
             ch.timer = 0
-            if d.connected == ConnectionState.PLAYING and ch.was_in_room is not None:
+            if d.state == ConnectionState.PLAYING and ch.was_in_room is not None:
                 if ch.in_room is not None:
                     ch.leave()
                 char_to_room(ch, ch.was_in_room)
@@ -107,7 +107,7 @@ def game_process_commands(g: GameWorld) -> None:
         if d.text_editor is not None:  # Writing boards, mail, etc.
             d.text_editor.add_line(comm)
             continue
-        if d.connected != ConnectionState.PLAYING:  # In menus, etc.
+        if d.state != ConnectionState.PLAYING:  # In menus, etc.
             nanny(d, comm)
             continue
         if aliased:  # To prevent recursive aliases.
@@ -124,16 +124,15 @@ def game_process_commands(g: GameWorld) -> None:
 
 def game_finish_descriptors(g: GameWorld) -> None:
     """Marks the end of a pass over the input: prompts anyone left without output, closes anyone who is leaving."""
-    from dbat.net.output import write_to_output
 
     # Print prompts for other descriptors who had no other output
     for d in g.each_connection():
         if not d.has_prompt:
-            write_to_output(d, "@n")
+            d.send("@n")
             d.has_prompt = True
     # Kick out folks in the CON_CLOSE or CON_DISCONNECT state
     for d in g.each_connection():
-        if d.connected in (ConnectionState.CLOSE, ConnectionState.DISCONNECT):
+        if d.state in (ConnectionState.CLOSE, ConnectionState.DISCONNECT):
             close_socket(d)
 
 

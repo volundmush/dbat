@@ -21,7 +21,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.output import write_to_output
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
@@ -49,7 +48,7 @@ def arena_watch(ch: Character) -> room_vnum | None:
     found = False
     room: room_vnum | None = None
     for d in g.each_connection():
-        if d.connected != ConnectionState.PLAYING:
+        if d.state != ConnectionState.PLAYING:
             continue
         assert d.character is not None
         if d.character.in_arena() and ch.arenawatch == d.character.idnum:
@@ -195,7 +194,7 @@ def _perform_act(orig: str, ch: Character | None, obj: Object | None, vict_obj: 
 
     # capitalised only if it goes to a connection, though the trigger and last_act_message see it too (quirk)
     if to.desc is not None:
-        write_to_output(to.desc, CAP(message))
+        to.desc.send(CAP(message))
 
     if to.is_npc() and g.dg_act_check and to is not ch:
         events.act(to, message, ch, dg_victim, obj, dg_target)
@@ -275,7 +274,7 @@ def act(
         for i in g.each_connection():
             c = i.character
             if (
-                i.connected is ConnectionState.PLAYING
+                i.state is ConnectionState.PLAYING
                 and c is not None
                 and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
                 and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
@@ -299,7 +298,7 @@ def act(
 
     if type_.value & act_to.room.value:  # quirk: act_to.notvict too, which has the bit
         for d in g.each_connection():
-            if d.connected != ConnectionState.PLAYING:
+            if d.state != ConnectionState.PLAYING:
                 continue
             dc = d.character
             assert dc is not None
@@ -366,4 +365,4 @@ def show_help(t: GameSession, entry: str) -> None:
             hi = mid
     if lo == len(table) or compare_nocase_n(table[lo].keywords, entry, n):
         return
-    write_to_output(t, str_format("\r\n{}\r\n", table[lo].entry))
+    t.send("\r\n{}\r\n", table[lo].entry)

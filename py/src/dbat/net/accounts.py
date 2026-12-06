@@ -6,12 +6,10 @@ import copy
 
 from dbat.consts import MAX_ACCOUNT_SLOTS, AdminLevel
 from dbat.entities import Character
-from dbat.net.output import write_to_output
 from dbat.storage.players import account_path, create_customs, delete_account, read_account, read_customs, write_account
 from dbat.structs import Account, GameWorld
 from dbat.systems.player_index import remove_player
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.stringutils import CAP, str_eq_nocase
 lazy from dbat.net.session import GameSession
@@ -121,7 +119,7 @@ def userDelete(d: GameSession) -> None:
     """Delete A User Account."""
     g = d.world
     if account_path(d.account.user) is None:
-        write_to_output(d, "Error. Your user file doesn't even exist!\n")
+        d.send("Error. Your user file doesn't even exist!\n")
         return
     for slot in d.account.slots:
         if not str_eq_nocase(slot, "Empty"):
@@ -133,23 +131,23 @@ def userDelete(d: GameSession) -> None:
 
 def userRead(d: GameSession) -> None:
     """The account menu."""
-    write_to_output(d, "                 @RUser Menu@n\n")
-    write_to_output(d, "@D=============================================@n\r\n")
-    write_to_output(d, str_format("@D|@gUser Account  @D: @w{:<27}@D|@n\n", d.account.user))
-    write_to_output(d, str_format("@D|@gEmail Address @D: @w{:<27}@D|@n\n", d.account.email))
-    write_to_output(d, str_format("@D|@gMax Characters@D: @w{:<27d}@D|@n\n", d.account.total))
-    write_to_output(d, str_format("@D|@gRP Points     @D: @w{:<27d}@D|@n\n", d.account.rpp))
-    write_to_output(d, "@D=============================================@n\r\n\r\n")
-    write_to_output(d, "      @D[@y----@YSelect A Character Slot@y----@D]@n\n")
+    d.send("                 @RUser Menu@n\n")
+    d.send("@D=============================================@n\r\n")
+    d.send("@D|@gUser Account  @D: @w{:<27}@D|@n\n", d.account.user)
+    d.send("@D|@gEmail Address @D: @w{:<27}@D|@n\n", d.account.email)
+    d.send("@D|@gMax Characters@D: @w{:<27d}@D|@n\n", d.account.total)
+    d.send("@D|@gRP Points     @D: @w{:<27d}@D|@n\n", d.account.rpp)
+    d.send("@D=============================================@n\r\n\r\n")
+    d.send("      @D[@y----@YSelect A Character Slot@y----@D]@n\n")
     for n in range(1, MAX_ACCOUNT_SLOTS + 1):
         if n <= 3 or d.account.total >= n:
-            write_to_output(d, str_format("                @B(@W{:d}@B) @C{}@n\n", n, d.account.slots[n - 1]))
-    write_to_output(d, "\n")
-    write_to_output(d, "      @D[@y---- @YSelect Another Option @y----@D]@n\n")
-    write_to_output(d, "                @B(@WB@B) @CBuy New C. Slot @D(@R15 RPP@D)@n\n")
-    write_to_output(d, "                @B(@WC@B) @CUser's Customs\n")
-    write_to_output(d, "                @B(@WD@B) @RDelete User@n\n")
-    write_to_output(d, "                @B(@WE@B) @CEmail@n\n")
-    write_to_output(d, "                @B(@WP@B) @CNew Password@n\n")
-    write_to_output(d, "                @B(@WQ@B) @CQuit@n\n")
-    write_to_output(d, "\r\nMake your choice: \n")
+            d.send("                @B(@W{:d}@B) @C{}@n\n", n, d.account.slots[n - 1])
+    d.send("\n")
+    d.send("      @D[@y---- @YSelect Another Option @y----@D]@n\n")
+    d.send("                @B(@WB@B) @CBuy New C. Slot @D(@R15 RPP@D)@n\n")
+    d.send("                @B(@WC@B) @CUser's Customs\n")
+    d.send("                @B(@WD@B) @RDelete User@n\n")
+    d.send("                @B(@WE@B) @CEmail@n\n")
+    d.send("                @B(@WP@B) @CNew Password@n\n")
+    d.send("                @B(@WQ@B) @CQuit@n\n")
+    d.send("\r\nMake your choice: \n")

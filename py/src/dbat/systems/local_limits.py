@@ -901,7 +901,7 @@ def _check_idling(ch: Character) -> None:
         d = ch.desc
         if d is not None:
             ch.send("You are idle and are extracted safely from the game.\r\n")
-            d.connected = ConnectionState.DISCONNECT
+            d.state = ConnectionState.DISCONNECT
             # For the 'if (d->character)' test in close(). -gg 3/1/98 (Happy anniversary.)
             d.character = None
             ch.desc = None

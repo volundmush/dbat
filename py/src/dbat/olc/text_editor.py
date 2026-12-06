@@ -12,7 +12,6 @@ from dataclasses import dataclass
 
 from dbat.consts import PlayerFlag, StringAdd
 from dbat.entities.flags import set_flag
-from dbat.net.output import write_to_output
 from dbat.olc.improved_edit import run_command
 from dbat.util.asserts import nn
 from dbat.util.stringutils import delete_doubledollar
@@ -71,7 +70,7 @@ class TextEditor:
         return editor
 
     def send(self, text: str) -> None:
-        write_to_output(self.d, text)
+        self.d.send(text)
 
     def add_line(self, typed: str) -> None:
         """A line typed into the editor: text to add, an editor command, or "@" alone to end it"""

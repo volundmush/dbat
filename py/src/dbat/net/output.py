@@ -9,7 +9,6 @@ from dbat.entities.flags import has_flag
 from dbat.net.colour import colourize
 from dbat.structs import GameWorld
 from dbat.util.encoding import encode
-from dbat.util.formatting import str_format
 lazy from dbat.net.session import GameSession, OutputBuffer
 lazy from dbat.net.transport import Transport
 
@@ -103,17 +102,12 @@ def process_output(t: GameSession) -> int:
 
     # add the extra CRLF if the person isn't in compact mode
     ch = t.character
-    if (
-        t.connected == ConnectionState.PLAYING
-        and ch is not None
-        and not ch.is_npc()
-        and not has_flag(ch, PrefFlag.COMPACT)
-    ):
+    if t.state == ConnectionState.PLAYING and ch is not None and not ch.is_npc() and not has_flag(ch, PrefFlag.COMPACT):
         packet += "\r\n"
 
     # add a prompt
     packet += make_prompt(t)
-    if t.connected == ConnectionState.PLAYING:
+    if t.state == ConnectionState.PLAYING:
         assert ch is not None
         choices = ch.player_specials.color_choices if ch.player_specials is not None else {}
         packet = colourize(g, packet, _color_on(ch), choices, MAX_SOCK_BUF).text
@@ -137,8 +131,8 @@ def process_output(t: GameSession) -> int:
 
     # Handle snooping: prepend "% " and send to snooper.
     if t.snoop_by is not None:
-        write_to_output(t.snoop_by, str_format(
-            "\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n", t.output.text))  # fmt: skip
+        snooped = "\nvvvvvvvvvvvvv[Snoop]vvvvvvvvvvvvv\n{}\n^^^^^^^^^^^^^[Snoop]^^^^^^^^^^^^^\n"
+        t.snoop_by.send(snooped, t.output.text)
     # The common case: all saved output was handed off to the kernel buffer.
     if result >= len(t.output.text):
         # back to an empty small buffer (a large one goes back to the pool)
