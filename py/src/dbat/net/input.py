@@ -1,23 +1,27 @@
-"""Reading input and queueing typed lines, as libs/dbat/src/net/input.cpp. What a socket sends is kept a character
-for each byte (as Latin-1 reads it), so the C++'s byte limits hold; a typed line keeps only printable ASCII."""
-
-# ruff: noqa: E501 - made from the C++ one for one
+"""Reading what a session's client sends, and queueing the lines typed (PYTHON_PORT.md §8.17), as
+libs/dbat/src/net/input.cpp. What comes is kept a character for each byte (as Latin-1 reads it), so the C++'s byte
+limits hold; a typed line keeps only printable ASCII."""
 
 from __future__ import annotations
 
-from dbat.consts import HISTORY_SIZE, MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
+from enum import Enum, auto
+
+from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
 from dbat.net.output import write_to_descriptor
+from dbat.net.platform import io_status
 from dbat.util.args import skip_spaces
-from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import is_abbrev
 lazy from dbat.net.session import GameSession
 
-__all__ = ["perform_subst", "process_input"]
+__all__ = ["ReadResult", "read_input", "substitute"]
+
+NEWLINES = "\r\n"
 
 
-def _isnewl(c: str) -> bool:
-    return c in "\r\n"
+class ReadResult(Enum):
+    LINES = auto()  # whole lines came, and were queued
+    WAITING = auto()  # nothing whole yet
+    LOST = auto()  # the session is to be closed: its client is gone, or it flooded
 
 
 def _find_newline(raw: str, start: int) -> int | None:
@@ -26,172 +30,131 @@ def _find_newline(raw: str, start: int) -> int | None:
     for i in range(start, len(raw)):
         if raw[i] == "\0":
             return None
-        if _isnewl(raw[i]):
+        if raw[i] in NEWLINES:
             return i
     return None
 
 
-def _read_available(t: GameSession) -> tuple[str, int]:
-    """Reads what has come for t onto its raw input, until there's a newline: ("line", where the first is), ("waiting",
-    0) or ("lost", 0). Returns after the first read with nothing in it, so a client that sends no newline never holds
-    the game up."""
-    from dbat.net import platform
-
+def _read_available(t: GameSession) -> int | ReadResult:
+    """Reads what has come for t onto its raw input, until there's a newline: where the first is, or WAITING, or LOST.
+    Returns after the first read with nothing in it, so a client that sends no newline never holds the game up."""
     # quirk: what is kept of an unfinished line ends at a NUL byte in it, as the C string it was
     nul = t.raw_input.find("\0")
     if nul != -1:
         t.raw_input = t.raw_input[:nul]
     while True:
-        space_left = MAX_RAW_INPUT_LENGTH - 1 - len(t.raw_input)
-        if space_left == 0:
+        room = MAX_RAW_INPUT_LENGTH - 1 - len(t.raw_input)
+        if room == 0:
             mud_log("WARNING: process_input: about to close connection: input overflow")
-            return "lost", 0
+            return ReadResult.LOST
         start = len(t.raw_input)
-        got = t.transport.receive(space_left)
-        if got.status == platform.io_status.would_block:  # Just blocking, no problems.
-            return "waiting", 0
-        if got.status != platform.io_status.done:  # Error, disconnect them.
-            return "lost", 0
+        got = t.transport.receive(room)
+        if got.status == io_status.would_block:
+            return ReadResult.WAITING
+        if got.status != io_status.done:
+            return ReadResult.LOST
         t.raw_input += got.data.decode("latin-1")
-        # only what just came is searched
-        found = _find_newline(t.raw_input, start)
+        found = _find_newline(t.raw_input, start)  # only what just came is searched
         if found is not None:
-            return "line", found
+            return found
 
 
-def _clean_line(raw: str) -> tuple[str, bool]:
+def clean_line(raw: str) -> tuple[str, bool]:
     """The line in raw: backspace and DEL rub out, only printable ASCII is kept, and each $ is doubled, all within
     MAX_INPUT_LENGTH - 1; and whether it was cut ("Line too long")."""
     text: list[str] = []
-    space_left = MAX_INPUT_LENGTH - 1
+    room = MAX_INPUT_LENGTH - 1
     i = 0
-    # The '> 1' reserves room for a '$ => $$' expansion.
-    while space_left > 1 and i < len(raw):
+    while room > 1 and i < len(raw):  # (more than 1: room for a $ doubled)
         c = raw[i]
-        if c in ("\b", "\x7f"):  # handle backspacing or delete key
+        if c in ("\b", "\x7f"):
             if text:
-                dollar = text[-1] == "$"  # rubbing out a $ takes its double too
-                text.pop()
-                if dollar:
-                    text.pop()
-                    space_left += 2
-                else:
-                    space_left += 1
-        elif " " <= c <= "~":  # isascii() && isprint()
-            text.append(c)
-            if c == "$":  # if it's a $, double it
-                text.append("$")
-                space_left -= 2
-            else:
-                space_left -= 1
+                room += len(text.pop())  # rubbing out a $ takes its double too
+        elif " " <= c <= "~":
+            text.append("$$" if c == "$" else c)
+            room -= 2 if c == "$" else 1
         i += 1
     # quirk: only a $ doubled into the last of the room counts as too long; any other long line is just cut
-    return "".join(text), space_left == 0 and i < len(raw)
+    return "".join(text), room == 0 and i < len(raw)
 
 
-def perform_subst(t: GameSession, orig: str, subst: str) -> str | None:
-    """perform substitution for the '^..^' csh-esque syntax: orig with subst's "^old^new" done, or None (and said) if
-    it couldn't be."""
-    # the text to replace runs from after the first '^' to the second
-    second = subst.find("^", 1)
+def substitute(orig: str, typed: str) -> str | None:
+    """'^old^new', the csh-esque syntax: orig with old changed to new, within an input line's length; None if typed has
+    no second '^' or orig has no old."""
+    second = typed.find("^", 1)
     if second == -1:
-        t.send("Invalid substitution.\r\n")
         return None
-    first = subst[1:second]
-    # now, see if the contents of the first string appear in the original
-    at = orig.find(first)
+    old = typed[1:second]
+    at = orig.find(old)
     if at == -1:
-        t.send("Invalid substitution.\r\n")
         return None
-    # everything in the original up to it, the replacement, then the rest of the original, within the line's length
     room = MAX_INPUT_LENGTH - 1
     changed = orig[:at]
-    changed += subst[second + 1 :][: room - len(changed)]
-    if at + len(first) < len(orig):
-        changed += orig[at + len(first) :][: room - len(changed)]
+    changed += typed[second + 1 :][: room - len(changed)]
+    if at + len(old) < len(orig):
+        changed += orig[at + len(old) :][: room - len(changed)]
     return changed
 
 
-def _handle_typed(t: GameSession, tmp: str, cut: bool) -> bool:
+def _take_line(t: GameSession, line: str, cut: bool) -> bool:
     """What a typed line does before it is queued: '!' repeats the last command, '!text' the latest that starts with
-    text, '^old^new' the last with old changed to new, and '--' cancels what is queued. False if the connection is to
-    be closed."""
-    g = t.world
-    if cut:
-        buffer = str_format("Line too long.  Truncated to:\r\n{}\r\n", tmp)
-        if write_to_descriptor(t.transport, buffer) < 0:
-            return False
+    text, '^old^new' the last with old changed to new, and '--' cancels what is queued. False if the session is to be
+    closed."""
+    if cut and write_to_descriptor(t.transport, f"Line too long.  Truncated to:\r\n{line}\r\n") < 0:
+        return False
     if t.snoop_by is not None:
-        t.snoop_by.send("% {}\r\n", tmp)
-    failed_subst = False
-
-    if tmp == "!":  # Redo last command.
-        tmp = t.history.last
-    elif tmp.startswith("!"):
-        commandln = skip_spaces(tmp[1:])
-        starting_pos = t.history.pos
-        cnt = HISTORY_SIZE - 1 if t.history.pos == 0 else t.history.pos - 1
-        while cnt != starting_pos:
-            if t.history.lines[cnt] and is_abbrev(commandln, t.history.lines[cnt]):
-                tmp = t.history.lines[cnt]
-                t.history.last = tmp
-                t.send("{}\r\n", tmp)
-                break
-            if cnt == 0:  # At top, loop to bottom.
-                cnt = HISTORY_SIZE
-            cnt -= 1
-    elif tmp.startswith("^"):
-        changed = perform_subst(t, t.history.last, tmp)
+        t.snoop_by.send("% {}\r\n", line)
+    queue = True
+    if line == "!":
+        line = t.history.last
+    elif line.startswith("!"):
+        found = t.history.recall(skip_spaces(line[1:]))
+        if found is not None:
+            line = found
+            t.send("{}\r\n", line)
+    elif line.startswith("^"):
+        changed = substitute(t.history.last, line)
         if changed is None:
-            failed_subst = True
+            t.send("Invalid substitution.\r\n")
+            queue = False
         else:
-            tmp = changed
-            t.history.last = tmp
+            line = t.history.last = changed
     else:
-        t.history.last = tmp
-        t.history.lines[t.history.pos] = tmp  # Replace the old line.
-        t.history.pos += 1
-        if t.history.pos >= HISTORY_SIZE:  # Wrap to top.
-            t.history.pos = 0
-    # the '--' command flushes the queue - Jamdog - 9th May 2007
-    if tmp == "--":
+        t.history.record(line)
+    if line == "--":  # (Jamdog, 9th May 2007)
         t.send("All queued commands cancelled.\r\n")
-        t.commands.clear()  # only the commands: pending output stays
-        failed_subst = True  # and don't queue the -- itself
-    if not failed_subst:
-        # commands run at most one per pulse; a client sending far faster is flooding
-        if t.commands.typed >= MAX_QUEUED_INPUT:
-            write_to_descriptor(t.transport, "\r\nToo many commands waiting to run; disconnecting.\r\n")
-            mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Input flood from [{}]: more than {:d} commands queued; disconnecting.",
-                   t.host, MAX_QUEUED_INPUT)  # fmt: skip
-            return False
-        t.commands.put(tmp, False)
+        t.commands.clear()  # only the commands: what's to be sent stays
+        queue = False
+    if not queue:
+        return True
+    # commands run at most one a pulse; a client sending far faster is flooding
+    if t.commands.typed >= MAX_QUEUED_INPUT:
+        write_to_descriptor(t.transport, "\r\nToo many commands waiting to run; disconnecting.\r\n")
+        text = "Input flood from [{}]: more than {:d} commands queued; disconnecting."
+        mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text, t.host, MAX_QUEUED_INPUT)
+        return False
+    t.commands.put(line, False)
     return True
 
 
-def process_input(t: GameSession) -> int:
-    """Reads what t has sent, and queues each whole line in it: 1 if there were any, 0 if not yet, -1 if t is to be
-    closed. What follows the last newline waits for the next."""
-    outcome, newline = _read_available(t)
-    if outcome == "waiting":
-        return 0
-    if outcome == "lost":
-        return -1
-
+def read_input(t: GameSession) -> ReadResult:
+    """Reads what t's client has sent, and queues each whole line in it. What follows the last newline waits for the
+    next."""
+    found = _read_available(t)
+    if isinstance(found, ReadResult):
+        return found
     raw = t.raw_input
     begin = 0
-    line_end: int | None = newline
-    while line_end is not None:
-        text, cut = _clean_line(raw[begin:line_end])
-        if not _handle_typed(t, text, cut):
-            return -1
-        # past this line's newlines: \\r\\n, \\n\\r, or blank lines, which are skipped
-        begin = line_end
-        while begin < len(raw) and _isnewl(raw[begin]):
+    end: int | None = found
+    while end is not None:
+        line, cut = clean_line(raw[begin:end])
+        if not _take_line(t, line, cut):
+            return ReadResult.LOST
+        begin = end  # past this line's newlines: \r\n, \n\r, or blank lines, which are skipped
+        while begin < len(raw) and raw[begin] in NEWLINES:
             begin += 1
-        line_end = _find_newline(raw, begin)
-
+        end = _find_newline(raw, begin)
     # the rest waits for its newline (quirk: up to any NUL byte in it)
     nul = raw.find("\0", begin)
     t.raw_input = raw[begin:] if nul == -1 else raw[begin:nul]
-    return 1
+    return ReadResult.LINES

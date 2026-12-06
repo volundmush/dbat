@@ -11,6 +11,7 @@ from dbat.consts import HISTORY_SIZE, LARGE_BUFSIZE, MAX_INPUT_LENGTH, SMALL_BUF
 from dbat.net.transport import NO_TRANSPORT, Transport
 from dbat.structs import Account, ChargenDraft
 lazy from dbat.entities import Character
+lazy from dbat.net.input import ReadResult
 lazy from dbat.net.platform import readiness
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
@@ -72,6 +73,26 @@ class History:
     lines: list[str] = field(default_factory=lambda: [""] * HISTORY_SIZE)
     pos: int = 0
 
+    def record(self, line: str) -> None:
+        """A line typed: the last, and in the ring in place of the oldest."""
+        self.last = line
+        self.lines[self.pos] = line
+        self.pos = (self.pos + 1) % HISTORY_SIZE
+
+    def recall(self, prefix: str) -> str | None:
+        """The latest line in the ring that prefix abbreviates (it becomes the last), or None. It looks back from the
+        newest, and stops before the oldest (quirk: that one is never looked at)."""
+        from dbat.util.stringutils import is_abbrev
+
+        at = (self.pos - 1) % HISTORY_SIZE
+        while at != self.pos:
+            line = self.lines[at]
+            if line and is_abbrev(prefix, line):
+                self.last = line
+                return line
+            at = (at - 1) % HISTORY_SIZE
+        return None
+
 
 @dataclass(slots=True, eq=False)
 class OutputBuffer:
@@ -126,6 +147,12 @@ class GameSession:
         from dbat.util.formatting import str_format
 
         return write_to_output(self, str_format(fmt, *args) if args else fmt)
+
+    def read(self) -> ReadResult:
+        """Reads what the client has sent, and queues each whole line typed (net/input.py)."""
+        from dbat.net.input import read_input
+
+        return read_input(self)
 
     def enter(self, state: ConnectionState) -> None:
         """Into a state, and its prompt shown, if it has one (a menu's, say)."""

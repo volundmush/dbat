@@ -259,13 +259,13 @@ def th_send(d: GameSession, peer: int, data: bytes) -> bool:
     """The client sends data, and the game reads it and runs what it can: False if the game closed the connection."""
     g = d.world
     from dbat.net.connection import close_socket
-    from dbat.net.game_loop import game_read_input
+    from dbat.net.input import ReadResult
 
     try:
         os.write(peer, data)
     except OSError:
         return True  # the client's buffer is full: as far as the game knows, nothing was sent
-    if game_read_input(d) < 0:
+    if d.read() is ReadResult.LOST:
         close_socket(d)
         return False
     if d.character is not None:

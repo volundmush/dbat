@@ -227,7 +227,8 @@ class _journey_run:
         import socket as _socket
 
         from dbat.net.connection import close_socket
-        from dbat.net.game_loop import game_read_input, game_send_output
+        from dbat.net.game_loop import game_send_output
+        from dbat.net.input import ReadResult
 
         c = self.c
         d = c.d
@@ -269,7 +270,7 @@ class _journey_run:
             sock = _socket.socket(fileno=os.dup(c.peer))  # a duplicate: shutdown() acts on the socket itself
             sock.shutdown(_socket.SHUT_WR)
             sock.close()
-            is_open = game_read_input(d) >= 0
+            is_open = d.read() is not ReadResult.LOST
             if not is_open:
                 close_socket(d)
             self.print(f"> {line}\n" + ("(still open)" if is_open else "(closed)") + "\n")

@@ -23,7 +23,6 @@ from dbat.entities.characters import desc_is_playing
 from dbat.entities.object_utils import broken_update
 from dbat.entities.relocate import char_to_room
 from dbat.net.connection import check_idle_menu, check_idle_passwords, close_socket
-from dbat.net.input import process_input
 from dbat.net.messages import act, act_target
 from dbat.net.nanny import nanny
 from dbat.net.output import process_output
@@ -38,7 +37,6 @@ __all__ = [
     "game_finish_descriptors",
     "game_heartbeat",
     "game_process_commands",
-    "game_read_input",
     "game_send_output",
     "perform_alias",
 ]
@@ -66,11 +64,6 @@ def perform_alias(d: GameSession, line: str) -> tuple[bool, str]:
         return False, a.replacement[: MAX_INPUT_LENGTH - 1]
     perform_complex_alias(d.commands, rest, a)
     return True, line
-
-
-def game_read_input(d: GameSession) -> int:
-    """Reads what d has sent, queueing its lines: as process_input()."""
-    return process_input(d)
 
 
 def game_send_output(d: GameSession) -> int:

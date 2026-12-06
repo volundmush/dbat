@@ -30,7 +30,7 @@ from dbat.net import platform
 from dbat.net.connection import close_all_sockets, close_socket, get_max_players, new_descriptor
 from dbat.net.copyover import copyover_recover
 from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_process_commands
-from dbat.net.input import process_input
+from dbat.net.input import ReadResult
 from dbat.net.output import process_output
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
@@ -200,7 +200,7 @@ def _game_loop(g: GameWorld) -> None:
         # Process descriptors with input pending
         for d in g.each_connection():
             r = d.ready
-            if isinstance(r, platform.readiness) and r.readable and process_input(d) < 0:
+            if isinstance(r, platform.readiness) and r.readable and d.read() is ReadResult.LOST:
                 close_socket(d)
 
         game_process_commands(g)

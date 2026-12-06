@@ -6,7 +6,6 @@
 1 py/src/dbat/net/connection.py
 2 py/src/dbat/net/copyover.py
 1 py/src/dbat/net/game_loop.py
-1 py/src/dbat/net/input.py
 31 py/src/dbat/net/nanny.py
 1 py/src/dbat/net/prompt.py
 1 py/src/dbat/net/session.py
