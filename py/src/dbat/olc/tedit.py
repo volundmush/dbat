@@ -29,7 +29,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act, act_target
 from dbat.olc.editor import Editor
 from dbat.olc.improved_edit import send_editor_help
-from dbat.olc.session import open_session
 from dbat.storage.etc import save_time
 from dbat.storage.files import TextFile
 from dbat.storage.files import append as append_file
@@ -163,7 +162,7 @@ def start_text_file_editor(ch: Character, which: str) -> None:
     send_editor_help(d)
     ch.send("Edit file below:\r\n\r\n")
     editor = TextFileEditor(d, filename)
-    open_session(d, editor, "do_tedit")
+    editor.attach("do_tedit")
     buffer = getattr(g, attr)
     if buffer:
         ch.send("{}", until_nul(buffer))

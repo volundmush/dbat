@@ -33,7 +33,7 @@ from dbat.systems.bans import isbanned
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas, str_eq_nocase
-lazy from dbat.olc.session import leave_olc
+lazy from dbat.olc.editor import Editor
 
 __all__ = [
     "add_descriptor",
@@ -246,7 +246,8 @@ def close_socket(d: descriptor_data) -> None:
 
 
 def _leave_olc(d: descriptor_data) -> None:
-    leave_olc(d)
+    if isinstance(d.olc, Editor):
+        d.olc.leave()
 
 
 def _time_out_idle(g: GameWorld, states: tuple[ConnectionState, ...], warning: str) -> None:

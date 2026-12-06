@@ -77,7 +77,7 @@ lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.dg import events
 lazy from dbat.net.chargen import CHARGEN_STATES
 lazy from dbat.olc.context_help import context_help
-lazy from dbat.olc.session import olc_parse
+lazy from dbat.olc.editor import Editor
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
 
 __all__ = ["enter_player_game", "enter_state", "nanny"]
@@ -1107,7 +1107,8 @@ _OLC_STATES = (ConnectionState.OEDIT, ConnectionState.IEDIT, ConnectionState.ZED
 
 
 def _olc_parse(d: descriptor_data, arg: str) -> None:
-    olc_parse(d, arg)
+    if isinstance(d.olc, Editor):
+        d.olc.parse(arg)
 
 
 def _pobj_parse(d: descriptor_data, arg: str) -> None:

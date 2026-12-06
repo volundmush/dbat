@@ -19,7 +19,6 @@ from dbat.consts import (
     Position,
 )
 from dbat.net.copyover import execute_copyover, game_info
-from dbat.olc.genolc import save_all
 from dbat.storage.paths import touch
 from dbat.systems.bans import do_ban, do_unban
 from dbat.systems.disabled import do_disable
@@ -249,7 +248,7 @@ class CmdSaveall(Command):
         if ch.admlevel < AdminLevel.BUILDER:
             ch.send("You are not holy enough to use this privelege.\n\r")
         else:
-            save_all(g)
+            g.save_all()
             save_all_houses(g)
             ch.send("World and house files saved.\n\r")
 

@@ -19,12 +19,9 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Zone
 from dbat.entities.flags import toggle_flag
-from dbat.olc.editor import Answer, Editor
+from dbat.olc.editor import Answer, Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genolc import add_to_save_list
-from dbat.olc.genzon import create_new_zone
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
-from dbat.olc.session import log_stops_editing, yes_or_no
 from dbat.olc.text_editor import smash_tilde
 from dbat.olc.widgets import FlagMenu
 from dbat.storage.world import save_zone
@@ -59,7 +56,7 @@ def _limit(n: int, lo: int, hi: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _arg_kind:
+class _ArgKind:
     """One kind of argument: how it's asked for, why a number won't do, and what of it is kept"""
 
     ask: Callable[[ZoneEditor], None]
@@ -94,70 +91,70 @@ def _obj_exists(g: GameWorld, n: int) -> str:
     return "" if g.obj_proto(obj_vnum(n)) is not None else "That object does not exist, try again : "
 
 
-_MOB_VNUM = _arg_kind(
+_MOB_VNUM = _ArgKind(
     _say("Input mob's vnum : "),
     lambda g, n: "" if g.mob_proto(mob_vnum(n)) is not None else "That mobile does not exist, try again : ",
 )
-_OBJ_VNUM = _arg_kind(_say("Input object vnum : "), _obj_exists)
-_TRIGGER_TYPE = _arg_kind(
+_OBJ_VNUM = _ArgKind(_say("Input object vnum : "), _obj_exists)
+_TRIGGER_TYPE = _ArgKind(
     _say("Input trigger type (0:mob, 1:obj, 2:room) :"),
     lambda g, n: "Invalid input." if ScriptType.by_id(n) is None else "",
 )
-_MAX_LOADED = _arg_kind(
+_MAX_LOADED = _ArgKind(
     _say("Input the maximum number that can exist on the mud : "), None, lambda n: min(MAX_DUPLICATES, n)
 )
-_DOOR = _arg_kind(
+_DOOR = _ArgKind(
     _ask_door, lambda g, n: "Try again : " if n < 0 or n > len(Direction) else ""
 )  # quirk: one past the last
-_REMOVED_VNUM = _arg_kind(_say("Input object's vnum : "), _obj_exists)
-_TRIGGER_VNUM = _arg_kind(
+_REMOVED_VNUM = _ArgKind(_say("Input object's vnum : "), _obj_exists)
+_TRIGGER_VNUM = _ArgKind(
     _say("Enter the trigger VNum : "),
     lambda g, n: (
         "" if g.trigger_prototypes.find(trig_vnum(n)) is not None else "That trigger does not exist, try again : "
     ),
 )
-_CONTEXT = _arg_kind(_say("Global's context (0 for none) : "))
-_WEAR_POSITION = _arg_kind(
+_CONTEXT = _ArgKind(_say("Global's context (0 for none) : "))
+_WEAR_POSITION = _ArgKind(
     _ask_wear, lambda g, n: "Try again : " if n < 0 or n > len(WearSlot) else ""
 )  # quirk: one past the last
-_CONTAINER = _arg_kind(_say("Virtual number of the container : "), _obj_exists)
-_DOOR_STATE = _arg_kind(
+_CONTAINER = _ArgKind(_say("Virtual number of the container : "), _obj_exists)
+_DOOR_STATE = _ArgKind(
     _say("0)  Door open\r\n1)  Door closed\r\n2)  Door locked\r\nEnter state of the door : "),
     lambda g, n: "Try again : " if n < 0 or n > 2 else "",
 )
-_ROOM_MAX = _arg_kind(
+_ROOM_MAX = _ArgKind(
     _say("Input the max allowed to load from this room (Pressing enter == 0(ignore)) : "),
     None,
     lambda n: min(MAX_FROM_ROOM, n),
 )
-_CHANCE = _arg_kind(
+_CHANCE = _ArgKind(
     _say("Input the percentage chance of the load NOT occurring : "),
     lambda g, n: "Value must be from 0 to 100" if n < 0 or n > 100 else "",
 )
 
 
 @dataclass(frozen=True, slots=True)
-class _command_kind:
+class _CommandKind:
     """A reset command zedit can make: what it asks for, in order (which of its five arguments, and of what kind),
     and where the room goes"""
 
     letter: str
-    steps: tuple[tuple[int, _arg_kind], ...]
+    steps: tuple[tuple[int, _ArgKind], ...]
     room_first: bool  # arg1 is the room, not asked for
     room_third: bool  # arg3 is the room, once arg2 is in
     names_global: bool  # then the global's name and value (V)
 
 
 _COMMANDS = (
-    _command_kind("M", ((1, _MOB_VNUM), (2, _MAX_LOADED), (4, _ROOM_MAX), (5, _CHANCE)), False, True, False),
-    _command_kind("O", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (4, _ROOM_MAX), (5, _CHANCE)), False, True, False),
-    _command_kind("P", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (3, _CONTAINER), (5, _CHANCE)), False, False, False),
-    _command_kind("E", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (3, _WEAR_POSITION), (5, _CHANCE)), False, False, False),
-    _command_kind("D", ((2, _DOOR), (3, _DOOR_STATE)), True, False, False),
-    _command_kind("G", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (5, _CHANCE)), False, False, False),
-    _command_kind("R", ((2, _REMOVED_VNUM),), True, False, False),
-    _command_kind("T", ((1, _TRIGGER_TYPE), (2, _TRIGGER_VNUM)), False, True, False),
-    _command_kind("V", ((1, _TRIGGER_TYPE), (2, _CONTEXT)), False, True, True),
+    _CommandKind("M", ((1, _MOB_VNUM), (2, _MAX_LOADED), (4, _ROOM_MAX), (5, _CHANCE)), False, True, False),
+    _CommandKind("O", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (4, _ROOM_MAX), (5, _CHANCE)), False, True, False),
+    _CommandKind("P", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (3, _CONTAINER), (5, _CHANCE)), False, False, False),
+    _CommandKind("E", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (3, _WEAR_POSITION), (5, _CHANCE)), False, False, False),
+    _CommandKind("D", ((2, _DOOR), (3, _DOOR_STATE)), True, False, False),
+    _CommandKind("G", ((1, _OBJ_VNUM), (2, _MAX_LOADED), (5, _CHANCE)), False, False, False),
+    _CommandKind("R", ((2, _REMOVED_VNUM),), True, False, False),
+    _CommandKind("T", ((1, _TRIGGER_TYPE), (2, _TRIGGER_VNUM)), False, True, False),
+    _CommandKind("V", ((1, _TRIGGER_TYPE), (2, _CONTEXT)), False, True, True),
 )
 
 
@@ -256,7 +253,7 @@ class ZoneEditor(Editor):
         self.settings_changed = False
         self.commands_changed = False
         self.editing = 0  # the command being edited
-        self.kind: _command_kind | None = None
+        self.kind: _CommandKind | None = None
         self.step = 0
         self.flags = FlagMenu(
             self, ZoneFlag.labels(), ZoneFlag.count(), 2, gap=" ",
@@ -266,7 +263,7 @@ class ZoneEditor(Editor):
         )  # fmt: skip
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, nn(self.zone).number)
+        self.log_stops_editing(nn(self.zone).number)
 
     def command(self) -> reset_com:
         return self.edit.cmd[self.editing]
@@ -473,7 +470,7 @@ class ZoneEditor(Editor):
             zone.zone_flags = edit.zone_flags
             zone.min_level = edit.min_level
             zone.max_level = edit.max_level
-        add_to_save_list(g, zone.number, SaveKind.ZON)
+        g.mark_unsaved(zone.number, SaveKind.ZON)
 
     def range_loses_something(self, bot: int, top: int) -> bool:
         """Saving a zone only writes what's inside its range, so anything left outside would be gone for good after
@@ -657,7 +654,7 @@ class ZoneEditor(Editor):
 
 def new_zone(ch: Character, vzone_num: zone_vnum, bottom: room_vnum, top: room_vnum) -> None:
     g = ch.world
-    result = create_new_zone(g, vzone_num, bottom, top)
+    result = g.create_zone(vzone_num, bottom, top)
     if isinstance(result, str):
         ch.send("{}", result)
         return

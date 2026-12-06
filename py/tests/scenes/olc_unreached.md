@@ -1,6 +1,7 @@
 # OLC code no journey reaches, and why (PYTHON_PORT.md §8.16)
 
-Measured in O0 over the olc, commands, bot and login drivers and pytest, with the line numbers of that day. A stage
+Measured in O0 over the olc, commands, bot and login drivers and pytest, with the line numbers of that day (the
+modules O9 deleted are named by what replaced them). A stage
 that rewrites one of these either keeps it unreachable, removes it, or adds the journey that reaches it.
 
 ## olc/hsedit.py
@@ -12,7 +13,7 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - 285: `parse_guests`' last return; every guest state returns before it.
 - 405-409 reached by "hsedit, an atrium direction that leads nowhere".
 
-## olc/oasis.py
+## The openers (olc/oasis.py until O9; commands/olc.py since)
 - 131-132: a zone number of -1; the C++ got it by wrapping 4294967295, and Python's numbers don't wrap.
 - 198, 206, 345, 351, 522, 530: the builder in no room; a player is always in one.
 - 480-481, 622-623, 696-697, 743-744: an NPC or a connectionless caller; the commands are for players at a connection.
@@ -31,23 +32,24 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 ## Not reached, by reason (the rest)
 
 **Behind a quirk** (to come up in O10's review):
-- `genmob.delete_mobile`, `_extract_mobile_all`, and `MobEditor.confirm_delete`'s yes and no, `script_left`: medit
+- `GameWorld.delete_mob_prototype`, and `MobEditor.confirm_delete`'s yes and no, `script_left`: medit
   asks for numbers only (`ask_gated`), so the script submenu can't be left and deleting can't be answered (the C++
   plan's unfixed "numbers-only gate").
 
 **Failures the fixture can't produce** (a write that fails, a lookup the caller already made):
 - cedit 943-944, hedit 42-43, tedit 62-64 and 125-127, dg/olc 267-268: a file write failing.
-- genobj 88-89 and 103-104, genwld 88-89, genmob 141-146, medit 401-402, oedit 645-646, gengld 30-33, genshp 45-48,
-  genolc 165-167, zedit 442-444: an add, delete or save given something its caller has already checked.
-- genolc 149-158: saveall with help or socials unsaved (both are always saved to disk), or a save that fails.
+- `GameWorld.put_object_prototype`/`delete_object_prototype`/`delete_room`'s refusals, `put_shop`/`put_guild`'s zone
+  not found, `mark_unsaved`'s invalid zone, medit's and oedit's failed saves, `ZoneEditor.save`'s missing room: an
+  add, delete or save given something its caller has already checked.
+- `GameWorld.save_all` with help or socials unsaved (both are always saved to disk), or a save that fails.
 
 **Can't happen as the code stands:**
-- session 24/31/35, commands/olc 63: base-class methods every editor overrides.
-- commands/olc 53-59: an NPC, no connection, or a state not PLAYING. (Chargen's stat pool, `StatPoints` since O3,
+- `Editor.log_leave` and `OasisCommand.edit`: base-class methods every subclass overrides.
+- `OasisCommand.execute`: an NPC, no connection, or a state not PLAYING. (Chargen's stat pool, `StatPoints` since O3,
   takes its lines through the Editor's parse; the login driver reaches it.)
 - cedit 870-894: `config_load_option` for tags the fixture's etc/config lacks (port, float, message, string, text,
   obsolete); the real-data reference loads them.
-- cedit 945-946, genolc 185: the config in the save list; cedit never adds it (it saves to disk, or only to memory).
+- cedit's `save_config` and `GameWorld.show_unsaved`: the config in the save list; cedit never adds it (it saves to disk, or only to memory).
 - cedit 967-968, 987-988, script_editor 29-30: leading spaces or a sign before a number; the connection takes leading
   spaces off every line before an editor sees it.
 - context_help 36-37: a context help text starting with the find-help character; the driver writes its own texts.
@@ -56,7 +58,7 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - tedit 55-56, 70-71, 78-82, 151-155: an empty news save, a connection not playing, an unknown terminator.
 - zedit `_attached_to`'s "????", `_describe`'s "<Unknown Command>", `_command_room`'s D and R: a trigger type,
   command letter or door command the menus can't make.
-- oasis_list 169-170, 187-188: no mob or object prototypes at all; oasis_copy 43: a session method that does nothing.
+- commands/olc's mob and object lists with no prototypes at all.
 - obj_edit 185-188, 244-246, 318-319, 345-346: the restring shop's item vanishing, or menu steps it can't reach.
 - improved_edit 114-115, 392-393: formatting or listing an empty buffer, refused before.
 
@@ -64,7 +66,9 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 - improved_edit 148-150, 177-178, 209-212, 228-229: `/f` over a range that ends mid-paragraph, and a word that
   pushes a line past the page width.
 - zedit 609-610: a new command replacing an N.
-- genobj 114-126 (partly), 156-167, genwld 125-151, Zone.remove_room_commands and genzon.create_new_zone (partly): zone commands and exits pointing at
+- `GameWorld.delete_object_prototype`'s contents and zone commands, `delete_room`'s exits and zone commands,
+  `Zone.remove_room_commands` and `GameWorld.create_zone` (partly): zone commands and exits pointing at
   something deleted.
 - aedit 153-158, 196-197, 209-212; dg/olc 138-139, 295-296, 340-342; oedit 531-532, 920; sedit 172-175;
-  oasis_list 136-138, 155-158; oasis_copy 139-141; genolc 85-86.
+  commands/olc's zone links and room list exits to other zones, and tunnel into a zone that isn't there;
+  `npc_msg_format_problem`'s "%d before %s".

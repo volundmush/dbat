@@ -5,12 +5,12 @@ from __future__ import annotations
 
 from dbat.consts import CONTEXT_HELP_STRING, MAX_INPUT_LENGTH, ContextHelp
 from dbat.net.output import write_to_output
-from dbat.olc.session import olc_session
 from dbat.structs import descriptor_data
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 lazy from dbat.commands.informative.help import CmdHelp
+lazy from dbat.olc.editor import Editor
 
 __all__ = ["context_help"]
 
@@ -29,8 +29,8 @@ def context_help(d: descriptor_data, arg: str) -> bool:
         return False
     _, topic = take_arg(arg)  # the totally useless 'help' string..
     topic = skip_spaces(topic)
-    if not topic and isinstance(d.olc, olc_session):
-        context = d.olc.help_context(d)
+    if not topic and isinstance(d.olc, Editor):
+        context = d.olc.context_help
     if context is not None and g.context_help_list[context.id]:
         help_ = g.context_help_list[context.id]
         if help_[0] == FIND_HELP_CHAR:

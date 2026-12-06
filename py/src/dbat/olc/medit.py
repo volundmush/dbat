@@ -24,19 +24,17 @@ from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.characters import clear_char
 from dbat.entities.field_paths import set_path
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.olc.editor import Answer, Editor
+from dbat.olc.editor import Answer, Editor, text_or_undefined, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genmob import add_mobile, copy_mobile, delete_mobile, free_mobile
-from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_MOB_DESC, MAX_MOB_EXP, MAX_MOB_GOLD
 from dbat.olc.script_editor import ScriptList
-from dbat.olc.session import log_stops_editing, yes_or_no
 from dbat.olc.text_editor import TextSlot, smash_tilde
+from dbat.olc.widgets import list_columns
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.storage.world import save_mobiles
-from dbat.structs import GameWorld, descriptor_data, mob_vnum
+from dbat.structs import descriptor_data, mob_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -54,7 +52,7 @@ def _limit(n: int, lo: int, hi: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _number_field:
+class _NumberField:
     """A number of the main menu's that is only typed. Some are no longer kept, but still turn autobalance off."""
 
     key: str
@@ -64,29 +62,27 @@ class _number_field:
 
 
 _NUMBERS = (
-    _number_field("6", lambda m, n: set_path(m, "race_level", _limit(n, 1, 150)), False, ContextHelp.MEDIT_LEVEL),
-    _number_field(
-        "7", lambda m, n: setattr(m, "alignment", _limit(n, -1000, 1000)), False, ContextHelp.MEDIT_ALIGNMENT
-    ),
-    _number_field("8", lambda m, n: set_path(m, "accuracy_mod", _limit(n, 0, 50)), True, ContextHelp.MEDIT_ACCURACY),
-    _number_field("9", None, True, ContextHelp.MEDIT_DAMAGE),  # damage mod no longer exists
-    _number_field(
+    _NumberField("6", lambda m, n: set_path(m, "race_level", _limit(n, 1, 150)), False, ContextHelp.MEDIT_LEVEL),
+    _NumberField("7", lambda m, n: setattr(m, "alignment", _limit(n, -1000, 1000)), False, ContextHelp.MEDIT_ALIGNMENT),
+    _NumberField("8", lambda m, n: set_path(m, "accuracy_mod", _limit(n, 0, 50)), True, ContextHelp.MEDIT_ACCURACY),
+    _NumberField("9", None, True, ContextHelp.MEDIT_DAMAGE),  # damage mod no longer exists
+    _NumberField(
         "a", lambda m, n: set_path(m, "mob_specials.damnodice", _limit(n, 0, 30)), True, ContextHelp.MEDIT_NDD
     ),
-    _number_field(
+    _NumberField(
         "b", lambda m, n: set_path(m, "mob_specials.damsizedice", _limit(n, 0, 127)), True, ContextHelp.MEDIT_SDD
     ),
-    _number_field("c", None, True, ContextHelp.MEDIT_NUM_HP_DICE),  # hit dice no longer exist
-    _number_field("d", None, True, ContextHelp.MEDIT_SIZE_HP_DICE),
-    _number_field("e", None, True, ContextHelp.MEDIT_ADD_HP),
-    _number_field("f", lambda m, n: set_path(m, "armor", _limit(n, 10, 200000)), True, ContextHelp.MEDIT_AC),
-    _number_field("g", lambda m, n: set_path(m, "exp", _limit(n, 0, MAX_MOB_EXP)), True, ContextHelp.MEDIT_EXP),
-    _number_field("h", lambda m, n: set_path(m, "gold", _limit(n, 0, MAX_MOB_GOLD)), False, ContextHelp.MEDIT_GOLD),
+    _NumberField("c", None, True, ContextHelp.MEDIT_NUM_HP_DICE),  # hit dice no longer exist
+    _NumberField("d", None, True, ContextHelp.MEDIT_SIZE_HP_DICE),
+    _NumberField("e", None, True, ContextHelp.MEDIT_ADD_HP),
+    _NumberField("f", lambda m, n: set_path(m, "armor", _limit(n, 10, 200000)), True, ContextHelp.MEDIT_AC),
+    _NumberField("g", lambda m, n: set_path(m, "exp", _limit(n, 0, MAX_MOB_EXP)), True, ContextHelp.MEDIT_EXP),
+    _NumberField("h", lambda m, n: set_path(m, "gold", _limit(n, 0, MAX_MOB_GOLD)), False, ContextHelp.MEDIT_GOLD),
 )
 
 
 @dataclass(frozen=True, slots=True)
-class _text_field:
+class _TextField:
     """A one-line text of the main menu's"""
 
     key: str
@@ -95,9 +91,9 @@ class _text_field:
 
 
 _TEXTS = (
-    _text_field("2", lambda m, t: set_path(m, "name", text_or_undefined(t)), ContextHelp.MEDIT_ALIAS),
-    _text_field("3", lambda m, t: set_path(m, "short_descr", text_or_undefined(t)), ContextHelp.MEDIT_S_DESC),
-    _text_field(
+    _TextField("2", lambda m, t: set_path(m, "name", text_or_undefined(t)), ContextHelp.MEDIT_ALIAS),
+    _TextField("3", lambda m, t: set_path(m, "short_descr", text_or_undefined(t)), ContextHelp.MEDIT_S_DESC),
+    _TextField(
         "4", lambda m, t: set_path(m, "long_descr", "undefined" if not t else t + "\r\n"), ContextHelp.MEDIT_L_DESC
     ),
 )
@@ -131,7 +127,7 @@ def _personality_menu(e: MobEditor) -> None:
 
 def _npc_flags_menu(e: MobEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, MobFlag.labels(), MobFlag.count(), 1, "  ", 2)
+    list_columns(e, MobFlag.labels(), MobFlag.count(), 1, "  ", 2)
     e.send(
         str_format(
             "\r\nCurrent flags : @c{}@n\r\nEnter mob flags (0 to quit) : ", (e.mob.mob_flags.label_list() or "None ")
@@ -141,7 +137,7 @@ def _npc_flags_menu(e: MobEditor) -> None:
 
 def _aff_flags_menu(e: MobEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, AffFlag.labels().names[1:], AffFlag.count(), 1, "  ", 2)
+    list_columns(e, AffFlag.labels().names[1:], AffFlag.count(), 1, "  ", 2)
     e.send(
         str_format(
             "\r\nCurrent flags   : @c{}@n\r\nEnter aff flags (0 to quit) : ",
@@ -231,13 +227,15 @@ class MobEditor(Editor):
         self.in_script = False  # the script submenu is open: its questions are gated too
         self.script = ScriptList(self, ScriptType.MOB)
 
-    def release(self, g: GameWorld) -> None:
+    def release(self) -> None:
         if self.has_mob:
-            free_mobile(self.mob)
+            while self.mob.affected:
+                self.mob.remove_affect(self.mob.affected[0])
+            self.mob.scripts.extract()  # free any assigned scripts
             self.has_mob = False
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, nn(self.zone).number)
+        self.log_stops_editing(nn(self.zone).number)
 
     def ask(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
         super().ask(answer, prompt, help)
@@ -249,14 +247,14 @@ class MobEditor(Editor):
         super().ask(answer, prompt, help)
         self.gated = True
 
-    def parse(self, d: descriptor_data, line: str) -> None:
+    def parse(self, line: str) -> None:
         if self.gated:
             if not line or not (line[0].isdigit() or (line[0] == "-" and len(line) > 1 and line[1].isdigit())):
                 self.send("Field must be numerical, try again : ")
                 return
         else:
             line = smash_tilde(line)
-        super().parse(d, line)
+        super().parse(line)
 
     def edit_new(self) -> None:
         g = self.world
@@ -288,9 +286,10 @@ class MobEditor(Editor):
 
     def edit_copy_of(self, proto: MobPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
-        self.release(self.world)
+        self.release()
         self.mob = Character(self.world)
-        copy_mobile(self.mob, proto)
+        proto.check_strings()
+        self.mob.from_prototype(proto)
         self.has_mob = True
         self.script.triggers = list(self.mob.proto_script)
         self.mob.script = None
@@ -400,7 +399,9 @@ class MobEditor(Editor):
             return
         ch = self.ch
         if save:
-            if add_mobile(self.mob, self.vnum) == mob_vnum(-1):  # add_mobile gives back the vnum: only ever for -1
+            if self.world.put_mob_prototype(self.mob, self.vnum) == mob_vnum(
+                -1
+            ):  # add_mobile gives back the vnum: only ever for -1
                 mud_log("medit_save_internally: add_mobile failed.")
             else:
                 proto = nn(g.mob_proto(self.vnum))
@@ -419,11 +420,11 @@ class MobEditor(Editor):
                 self.send("Mobile saved to memory.\r\n")
         self.leave()
 
-    def set_text(self, t: _text_field, line: str) -> None:
+    def set_text(self, t: _TextField, line: str) -> None:
         t.set(self.mob, line)
         self.done()
 
-    def set_number(self, f: _number_field, line: str) -> None:
+    def set_number(self, f: _NumberField, line: str) -> None:
         m = self.mob
         if f.set is not None:
             f.set(m, parse_int(line))
@@ -505,7 +506,7 @@ class MobEditor(Editor):
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)
         if sure is True:
-            deleted = delete_mobile(self.world, self.mob.nr) is not None
+            deleted = self.world.delete_mob_prototype(self.mob.nr) is not None
             self.send("Mobile deleted.\r\n" if deleted else "Couldn't delete the mobile!\r\n")
             self.leave()
         elif sure is False:

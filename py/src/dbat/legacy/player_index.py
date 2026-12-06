@@ -7,9 +7,9 @@ and a "~" line to end it."""
 from __future__ import annotations
 
 from dbat.consts import AdminLevel
+from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, ascii_flags, scanf
-from dbat.olc.genolc import flag_letters
 from dbat.structs import player_index_element
 
 __all__ = ["dumps", "loads"]

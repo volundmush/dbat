@@ -16,8 +16,8 @@ from __future__ import annotations
 
 from dbat.consts import CUR_ZONE_VERSION, NO_ARG, AdminLevel, LogLevel
 from dbat.entities import Zone
+from dbat.flags import flag_letters
 from dbat.legacy.text import TextReader, ascii_flags, scanf
-from dbat.olc.genolc import flag_letters, genolc_zone_bottom
 from dbat.structs import GameWorld, reset_com
 from dbat.util.args import skip_spaces
 from dbat.util.formatting import Char, str_format
@@ -171,7 +171,7 @@ def dumps(g: GameWorld, zone: Zone) -> str:
             zone.number,
             zone.builders or "None.",
             zone.name or "undefined",
-            genolc_zone_bottom(zone),
+            zone.bot,
             zone.top,
             zone.lifespan,
             zone.reset_mode,

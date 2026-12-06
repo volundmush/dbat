@@ -22,11 +22,9 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.game_enum import member_or
-from dbat.olc.editor import Editor
+from dbat.olc.editor import Editor, text_or_undefined, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genolc import add_to_save_list, in_save_list, remove_from_save_list, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
-from dbat.olc.session import open_session, yes_or_no
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.storage.files import TextFile
 from dbat.structs import GameWorld, config_data, descriptor_data
@@ -969,8 +967,8 @@ def save_config(g: GameWorld, zone: Zone | None = None) -> bool:
 
     if not out.commit():
         return False  # still listed as unsaved
-    if in_save_list(g, None, SaveKind.CFG):
-        remove_from_save_list(g, None, SaveKind.CFG)
+    if g.is_unsaved(None, SaveKind.CFG):
+        g.mark_saved(None, SaveKind.CFG)
     return True
 
 
@@ -1045,7 +1043,7 @@ class ConfigEditor(Editor):
         assign(g.config_info, self.config)
         if reassign:  # if we changed the dts to/from dumps, reassign - Welcor
             _reassign_rooms(g)
-        add_to_save_list(g, None, SaveKind.CFG)
+        g.mark_unsaved(None, SaveKind.CFG)
 
     def menu(self) -> None:
         self.clear_screen()
@@ -1216,7 +1214,7 @@ def start_config_editor(d: descriptor_data) -> None:
     """do_oasis_cedit() with no argument: the configuration copied into the editor, and its menu."""
     g = d.world
     editor = ConfigEditor(d, g.config_info)
-    open_session(d, editor, "")
+    editor.attach()
     editor.menu()
     editor.open(ConnectionState.CEDIT)
     mudlog(g, LogLevel.BRIEF, AdminLevel.IMMORTAL, True, "OLC: {} starts editing the game configuration.",

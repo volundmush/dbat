@@ -45,11 +45,9 @@ from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.olc.editor import Editor
-from dbat.olc.extra_desc import ExtraDescs, extra_desc_style
+from dbat.olc.editor import Editor, clear_screen, text_or_undefined, yes_or_no
+from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genobj import add_object, copy_object, delete_object
-from dbat.olc.genolc import olc_list_columns, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import (
     MAX_CONTAINER_SIZE,
@@ -60,11 +58,9 @@ from dbat.olc.limits import (
     MAX_WEAPON_NDICE,
     MAX_WEAPON_SDICE,
 )
-from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import ScriptList
-from dbat.olc.session import log_stops_editing, open_session, yes_or_no
 from dbat.olc.text_editor import TextSlot, smash_tilde
-from dbat.olc.widgets import FlagMenu
+from dbat.olc.widgets import FlagMenu, list_columns
 from dbat.skills import Skill, Spell, is_spell, label_of
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.world import save_objects
@@ -88,7 +84,7 @@ def _limit(n: int, lo: int, hi: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _number_field:
+class _NumberField:
     """A number of the main menu's that is only typed: its key, prompt, and how it's kept"""
 
     key: str
@@ -102,30 +98,30 @@ def _set_timer(o: Object, n: int) -> None:
 
 
 _NUMBERS = (
-    _number_field(
+    _NumberField(
         "8",
         "Enter weight : ",
         lambda o, n: setattr(o, "weight", _limit(n, 0, MAX_OBJ_WEIGHT)),
         ContextHelp.OEDIT_WEIGHT,
     ),
-    _number_field(
+    _NumberField(
         "9", "Enter cost : ", lambda o, n: setattr(o, "cost", _limit(n, 0, MAX_OBJ_COST)), ContextHelp.OEDIT_COST
     ),
-    _number_field(
+    _NumberField(
         "a",
         "Enter cost per day : ",
         lambda o, n: setattr(o, "cost_per_day", _limit(n, 0, MAX_OBJ_RENT)),
         ContextHelp.OEDIT_COSTPERDAY,
     ),
-    _number_field("b", "Enter timer : ", _set_timer, ContextHelp.OEDIT_TIMER),
-    _number_field(
+    _NumberField("b", "Enter timer : ", _set_timer, ContextHelp.OEDIT_TIMER),
+    _NumberField(
         "m", "Enter new minimum level: ", lambda o, n: setattr(o, "level", max(n, 0)), ContextHelp.OEDIT_LEVEL
     ),
 )
 
 
 @dataclass(frozen=True, slots=True)
-class _text_field:
+class _TextField:
     """A text of the main menu's: its key, prompt, and the field it's kept in"""
 
     key: str
@@ -135,9 +131,9 @@ class _text_field:
 
 
 _TEXTS = (
-    _text_field("1", "Enter namelist : ", "name", ContextHelp.OEDIT_EDIT_NAMELIST),
-    _text_field("2", "Enter short desc : ", "short_description", ContextHelp.OEDIT_SHORTDESC),
-    _text_field("3", "Enter long desc :-\r\n| ", "description", ContextHelp.OEDIT_LONGDESC),
+    _TextField("1", "Enter namelist : ", "name", ContextHelp.OEDIT_EDIT_NAMELIST),
+    _TextField("2", "Enter short desc : ", "short_description", ContextHelp.OEDIT_SHORTDESC),
+    _TextField("3", "Enter long desc :-\r\n| ", "description", ContextHelp.OEDIT_LONGDESC),
 )
 
 
@@ -149,7 +145,7 @@ def _show_extra_desc(d: descriptor_data, desc: extra_descr_data, has_next: bool)
         desc.keyword or "<NONE>", desc.description or "<NONE>", "Set." if has_next else "Not set."))  # fmt: skip
 
 
-_EXTRA_DESCS = extra_desc_style(
+_EXTRA_DESCS = ExtraDescStyle(
     show=_show_extra_desc,
     keyword_prompt="Enter keywords, separated by spaces :-\r\n| ",
     description_prompt="Enter the extra description:\r\n\r\n",
@@ -170,13 +166,13 @@ type _list_menu = Callable[[ObjectEditor], None]
 
 def _type_menu(e: ObjectEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, ItemType.labels(), len(ItemType), 0, " ", 3)
+    list_columns(e, ItemType.labels(), len(ItemType), 0, " ", 3)
     e.send("\r\nEnter object type : ")
 
 
 def _material_menu(e: ObjectEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, Material.labels(), len(Material), 0, "", 3)
+    list_columns(e, Material.labels(), len(Material), 0, "", 3)
     e.send("\r\n@nEnter material type : ")
 
 
@@ -202,7 +198,7 @@ def _perm_menu(e: ObjectEditor) -> None:
 
 def _size_menu(e: ObjectEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, Size.labels(), len(Size), 1, "", 3)
+    list_columns(e, Size.labels(), len(Size), 1, "", 3)
     e.send("\r\nEnter object size : ")
 
 
@@ -228,7 +224,7 @@ def _spells_menu(e: ObjectEditor) -> None:
 
 def _armor_menu(e: ObjectEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, armor_type, MAX_ARMOR_TYPES + 1, 0, " ", 3)
+    list_columns(e, armor_type, MAX_ARMOR_TYPES + 1, 0, " ", 3)
     e.send("\r\nEnter armor proficiency type : ")
 
 
@@ -268,13 +264,13 @@ def _attack_menu(e: ObjectEditor) -> None:
 
 
 def _weapon_type_menu(e: ObjectEditor) -> None:
-    olc_list_columns(e.d, WeaponType.labels(), len(WeaponType), 0, " ", 3)
+    list_columns(e, WeaponType.labels(), len(WeaponType), 0, " ", 3)
     e.send("\r\nEnter the weapon type for determining proficiencies: \r\n")
 
 
 def _crit_menu(e: ObjectEditor) -> None:
     e.clear_screen()
-    olc_list_columns(e.d, crit_type, MAX_CRIT_TYPE + 1, 0, " ", 3)
+    list_columns(e, crit_type, MAX_CRIT_TYPE + 1, 0, " ", 3)
     e.send("\r\nEnter critical type : ")
 
 
@@ -292,7 +288,7 @@ ANY_TYPE = None  # a question or range for every item type
 
 
 @dataclass(frozen=True, slots=True)
-class _value_question:
+class _ValueQuestion:
     """What a value asks of an item type: a prompt, a list to choose from, or another value instead"""
 
     type: ItemType | None
@@ -302,8 +298,8 @@ class _value_question:
 
 
 @dataclass(frozen=True, slots=True)
-class _value_step:
-    questions: tuple[_value_question, ...] = ()
+class _ValueStep:
+    questions: tuple[_ValueQuestion, ...] = ()
     ranges: tuple[tuple[ItemType, int, int], ...] = ()  # (type, min, max): what a value of an item type may be
     otherwise: tuple[int, int] = (0, 0)  # the range of the types without one
     others: int = 0  # the value the types without a question go on to; 0 for the main menu
@@ -311,7 +307,7 @@ class _value_step:
     context: ContextHelp | None = None  # its help, if it has one
 
 
-_Q = _value_question
+_Q = _ValueQuestion
 _VALUE_1 = (
     _Q(ItemType.LIGHT, instead=3),
     _Q(ItemType.SCROLL, "Spell level : "),
@@ -414,16 +410,16 @@ _VALUE_5 = (_Q(ANY_TYPE, "Enter object default quality percentage (100% MAX): ")
 
 # The values asked for in turn: 1 to 4, the quality (5), 7 and 9. Value 2's answers are read by hand.
 _STEPS = (
-    _value_step(),
-    _value_step(_VALUE_1, _RANGES_1, (_INT_MIN, _INT_MAX), 5, 2, ContextHelp.OEDIT_VALUE_1),
-    _value_step(_VALUE_2, (), (0, 0), 5, 3, ContextHelp.OEDIT_VALUE_2),
-    _value_step(_VALUE_3, _RANGES_3, (-32000, 60000), 5, 4, ContextHelp.OEDIT_VALUE_3),
-    _value_step(_VALUE_4, _RANGES_4, (-32000, 32000), 5, 5, ContextHelp.OEDIT_VALUE_4),
-    _value_step(_VALUE_5, (), (1, 100), 0, 7, None),
-    _value_step(),
-    _value_step(_VALUE_7, _RANGES_7, (-32000, 32000), 9, 9, None),
-    _value_step(),
-    _value_step(_VALUE_9, _RANGES_9, (-32000, 32000), 0, 0, None),
+    _ValueStep(),
+    _ValueStep(_VALUE_1, _RANGES_1, (_INT_MIN, _INT_MAX), 5, 2, ContextHelp.OEDIT_VALUE_1),
+    _ValueStep(_VALUE_2, (), (0, 0), 5, 3, ContextHelp.OEDIT_VALUE_2),
+    _ValueStep(_VALUE_3, _RANGES_3, (-32000, 60000), 5, 4, ContextHelp.OEDIT_VALUE_3),
+    _ValueStep(_VALUE_4, _RANGES_4, (-32000, 32000), 5, 5, ContextHelp.OEDIT_VALUE_4),
+    _ValueStep(_VALUE_5, (), (1, 100), 0, 7, None),
+    _ValueStep(),
+    _ValueStep(_VALUE_7, _RANGES_7, (-32000, 32000), 9, 9, None),
+    _ValueStep(),
+    _ValueStep(_VALUE_9, _RANGES_9, (-32000, 32000), 0, 0, None),
 )
 
 fields(
@@ -481,7 +477,7 @@ class ObjectEditor(Editor):
         )  # fmt: skip
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, self.zone.number if self.zone is not None else None)
+        self.log_stops_editing(self.zone.number if self.zone is not None else None)
 
     def edit_new(self) -> None:
         obj = self.obj
@@ -500,7 +496,7 @@ class ObjectEditor(Editor):
 
     def edit_copy_of(self, proto: ObjectPrototype) -> None:
         """The prototype's copy to edit: its triggers go to the script editor, and it has none of its own"""
-        copy_object(self.obj, proto)
+        self.obj.from_prototype(proto)
         self.script.triggers = list(self.obj.proto_script)
         self.obj.script = None
         self.obj.proto_script = []
@@ -622,12 +618,12 @@ class ObjectEditor(Editor):
             case _:
                 self.menu()
 
-    def set_text(self, t: _text_field, line: str) -> None:
+    def set_text(self, t: _TextField, line: str) -> None:
         if getattr(self.obj, t.field):  # quirk: a text left empty can't be given one
             setattr(self.obj, t.field, text_or_undefined(smash_tilde(line)))
         self.done()
 
-    def set_number(self, f: _number_field, line: str) -> None:
+    def set_number(self, f: _NumberField, line: str) -> None:
         f.set(self.obj, parse_int(line))
         self.done()
 
@@ -642,7 +638,7 @@ class ObjectEditor(Editor):
     def confirm_delete(self, line: str) -> None:
         sure = yes_or_no(line)
         if sure is True:
-            deleted = delete_object(self.world, self.obj.item_number) is not None
+            deleted = self.world.delete_object_prototype(self.obj.item_number) is not None
             self.send("Object deleted.\r\n" if deleted else "Couldn't delete the object!\r\n")
             self.leave()
         elif sure is False:
@@ -694,7 +690,7 @@ class ObjectEditor(Editor):
         ch = self.ch
         match line[:1]:
             case "y" | "Y":
-                if add_object(self.obj, self.vnum) is None:
+                if g.put_object_prototype(self.obj, self.vnum) is None:
                     mud_log("oedit_save_internally: add_object failed.")
                 else:
                     proto = nn(g.obj_proto(self.vnum))
@@ -865,7 +861,7 @@ class ObjectEditor(Editor):
     def apply_list(self) -> None:
         """The applies one can be"""
         self.clear_screen()
-        olc_list_columns(self.d, Apply.labels(), len(Apply), 0, " ", 3)
+        list_columns(self, Apply.labels(), len(Apply), 0, " ", 3)
         self.send("\r\nEnter apply type (0 is no apply) : ")
         self.ask(self.apply_answer, help=ContextHelp.OEDIT_APPLY)
 
@@ -991,11 +987,11 @@ def start_iedit(d: descriptor_data, k: Object) -> None:
     """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script; quirk:
     its number shows as 0"""
     editor = ObjectEditor(d)
-    open_session(d, editor, "")
+    editor.attach()
     ch = editor.ch
     set_flag(k, ExtraFlag.UNIQUE_SAVE, True)
     set_flag(ch, PlayerFlag.WRITING, True)
-    copy_object(editor.obj, k)
+    obj_assign(editor.obj, k)
     editor.obj.script = None
     editor.individual = True
     editor.individual_id = k.id

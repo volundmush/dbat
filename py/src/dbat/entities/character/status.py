@@ -21,11 +21,12 @@ lazy from dbat.consts import (
     PlayerFlag,
     PrefFlag,
 )
-lazy from dbat.entities import Character, MobTemplate
+lazy from dbat.entities import Character, MobTemplate, Zone
 lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.senseis import Sensei
 lazy from dbat.structs import alias_data, player_special_data
+lazy from dbat.systems.search import is_name
 lazy from dbat.util.formatting import Formattable, str_format
 lazy from dbat.util.log import mud_log, mudlog
 lazy from dbat.vnum import mob_vnum, raw_or_none
@@ -35,6 +36,28 @@ __all__ = ["Status", "StatusTemplate"]
 
 class Status:
     __slots__ = ()
+
+    def can_edit_zone(self: Character, zone: Zone | None) -> bool:
+        """(oasis.cpp) Whether this builder may edit the zone: a high enough admin, one of its builders, or its
+        assigned builder."""
+        # no access if called with bad arguments
+        if self.desc is None or self.is_npc() or zone is None:
+            return False
+        # always access if ch is high enough level
+        if self.admlevel >= AdminLevel.GREATER_GOD:
+            return True
+        # always access if a player helped build the zone in the first place
+        if is_name(self.display_name(), zone.builders):
+            return True
+        own = self.olc_zone
+        # no access if you haven't been assigned a zone
+        if own is None:
+            return False
+        # no access if you're not at least LVL_BUILDER
+        if self.admlevel < AdminLevel.BUILDER:
+            return False
+        # always access if you're assigned to this zone
+        return self.world.zones.find(own) is zone
 
     def send(self: Character, fmt: str, *args: Formattable) -> int:
         """Sends ch the text (formatted as str_format() formats it, if there are args): nothing for a character with no
@@ -153,6 +176,23 @@ class Status:
 
 class StatusTemplate:
     __slots__ = ()
+
+    def check_strings(self: MobTemplate) -> None:
+        """A prototype's empty string gets "An undefined string." in its place, logged."""
+        g = self.world
+        index = g.mob_proto(self.nr)
+        assert index is not None
+        for field, what in (
+            ("long_descr", "long description"),
+            ("description", "detailed description"),
+            ("name", "alias list"),
+            ("short_descr", "short description"),
+        ):
+            if not getattr(self, field):
+                mudlog(
+                    g, LogLevel.BRIEF, AdminLevel.GOD, True, "GenOLC: Mob #{:d} has an invalid {}.", index.vnum, what
+                )
+                setattr(self, field, "An undefined string.")
 
     def is_npc(self: MobTemplate) -> bool:
         """No player_specials is what makes a character an NPC (a prototype is one: it has none)."""

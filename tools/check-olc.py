@@ -3,8 +3,9 @@
 This counts, per file, what the rewrite takes away:
 
 - in the OLC's files (py/src/dbat/olc, dg/olc.py, commands/olc.py and chargen's stat editor in net/chargen.py):
-  a write_to_output(d, ...) call, a module-level `... = range(N)` (states as numbers), a `noqa: E501` comment, a use
-  of `.asking` (the number of what an editor is asking), and a class named in snake_case;
+  a write_to_output(d, ...) call in a class (an editor writes with self.send(); a function of the connection's own,
+  send_editor_help(d) say, may write to it), a module-level `... = range(N)` (states as numbers), a `noqa: E501`
+  comment, a use of `.asking` (the number of what an editor is asking), and a class named in snake_case;
 - anywhere in the port: an import of the modules the rewrite deletes (dbat.olc.session, dbat.olc.oasis,
   dbat.olc.modify and dbat.olc.gen*).
 
@@ -58,12 +59,13 @@ def find(rel, text, tree):
     def counts(line):
         return spans is None or any(a <= line <= b for a, b in spans)
 
+    in_classes = {id(c) for k in ast.walk(tree) if isinstance(k, ast.ClassDef) for c in ast.walk(k)}
     for n in ast.walk(tree):
         line = getattr(n, 'lineno', 0)
         if not counts(line):
             continue
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == 'write_to_output' \
-                and n.args and isinstance(n.args[0], ast.Name) and n.args[0].id == 'd':
+                and n.args and isinstance(n.args[0], ast.Name) and n.args[0].id == 'd' and id(n) in in_classes:
             out.append((f, line, 'write_to_output(d, ...)'))
         elif isinstance(n, ast.Attribute) and n.attr == 'asking':
             out.append((f, line, '.asking'))

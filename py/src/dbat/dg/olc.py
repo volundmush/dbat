@@ -22,10 +22,8 @@ from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.dg.wizard import type_names
 from dbat.entities import Zone
 from dbat.name_table import name_table
-from dbat.olc.editor import Editor
+from dbat.olc.editor import Editor, text_or_undefined
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genolc import text_or_undefined
-from dbat.olc.session import log_stops_editing
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.olc.widgets import FlagMenu
 from dbat.storage.world import save_triggers
@@ -83,7 +81,7 @@ class TriggerEditor(Editor):
         )  # fmt: skip
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, nn(self.zone).number)
+        self.log_stops_editing(nn(self.zone).number)
 
     def edit_new(self) -> None:
         self.trig.name = "new trigger"

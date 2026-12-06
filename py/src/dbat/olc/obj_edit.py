@@ -56,7 +56,7 @@ _CUSTOM_WEAPON = obj_vnum(20098)
 
 
 @dataclass(frozen=True, slots=True)
-class _order_text:
+class _OrderText:
     """One of the order's texts: its menu choice, where it goes, and how long it may be"""
 
     choice: str
@@ -66,9 +66,9 @@ class _order_text:
     no_colour: bool  # colour codes refused
 
 
-_NAME = _order_text("1", "name", 100, "@wToo long. Limit is 100 character.@n\r\n", True)
-_SHORT = _order_text("2", "short_desc", 150, "@wToo long. Limit is 200 character.@n\r\n", False)  # quirk: says 200
-_LONG = _order_text("3", "long_desc", 200, "@wToo long. Limit is 200 character.@n\r\n", False)
+_NAME = _OrderText("1", "name", 100, "@wToo long. Limit is 100 character.@n\r\n", True)
+_SHORT = _OrderText("2", "short_desc", 150, "@wToo long. Limit is 200 character.@n\r\n", False)  # quirk: says 200
+_LONG = _OrderText("3", "long_desc", 200, "@wToo long. Limit is 200 character.@n\r\n", False)
 
 type _Answer = Callable[[str], None]
 
@@ -121,10 +121,10 @@ class EquipmentOrder:
         self.send("@CQ@D) @WQuit Menu@n\n")
         self.ask_main()
 
-    def ask_text(self, t: _order_text) -> None:
+    def ask_text(self, t: _OrderText) -> None:
         self.ask(lambda line: self.text_answer(t, line))
 
-    def text_answer(self, t: _order_text, line: str) -> None:
+    def text_answer(self, t: _OrderText, line: str) -> None:
         if not line:
             self.send("@wNothing entered. Keeping what was previously entered.@n\r\n")
             if isinstance(self, Restring) and t is not _NAME:  # quirk: the custom menu

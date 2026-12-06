@@ -18,9 +18,7 @@ from dbat.consts import (
 )
 from dbat.olc.editor import Editor
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genolc import add_to_save_list, remove_from_save_list
 from dbat.olc.improved_edit import send_editor_help
-from dbat.olc.session import open_session
 from dbat.olc.text_editor import TextSlot
 from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
@@ -43,7 +41,7 @@ _KEYWORDS, _ENTRY, _MIN_LEVEL = fields(
 def save_help_to_disk(g: GameWorld) -> None:
     if not save_help(g):
         return  # still listed as unsaved
-    remove_from_save_list(g, HEDIT_PERMISSION, SaveKind.HLP)
+    g.mark_saved(HEDIT_PERMISSION, SaveKind.HLP)
     # Reboot the help files.
     g.help_table.clear()
     index_boot(g, BootMode.HLP)
@@ -60,8 +58,8 @@ class HelpEditor(Editor):
         self.changed = False
         d.world.HEDITS = True
 
-    def release(self, g: GameWorld) -> None:
-        g.HEDITS = False
+    def release(self) -> None:
+        self.world.HEDITS = False
 
     def log_leave(self) -> None:
         mudlog(self.world, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "OLC: {} stops editing help files.",
@@ -119,7 +117,7 @@ class HelpEditor(Editor):
             g.help_table.append(copy.copy(self.help))
         else:
             g.help_table[self.index] = copy.copy(self.help)
-        add_to_save_list(g, HEDIT_PERMISSION, SaveKind.HLP)
+        g.mark_unsaved(HEDIT_PERMISSION, SaveKind.HLP)
         save_help_to_disk(g)
 
     def confirm_save(self, line: str) -> None:
@@ -222,7 +220,7 @@ def start_help_editor(d: descriptor_data, arg: str) -> None:
     """The end of do_oasis_hedit(): the entry found (or the question of a new one), as the editor opens."""
     g = d.world
     editor = HelpEditor(d, arg)
-    open_session(d, editor, "do_oasis")
+    editor.attach("do_oasis")
     editor.index = search_help(g, arg, AdminLevel.IMPLEMENTOR)
     editor.offer()
     editor.open(ConnectionState.HEDIT)

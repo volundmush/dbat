@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import ShopFlag, TradeFlag
 from dbat.entities.entity import Entity
+from dbat.value_semantics import assign
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
 
 if TYPE_CHECKING:
@@ -43,3 +44,7 @@ class Shop(Entity):
     bankAccount: int = 0
     lastsort: int = 0
     func: object | None = None
+
+    def copy_from(self, other: Shop) -> None:
+        """Every field of other (but its world), as an editor copies one in or out; the special procedure shared."""
+        assign(self, other, pointers=frozenset({"func"}))

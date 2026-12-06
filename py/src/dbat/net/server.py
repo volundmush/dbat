@@ -32,7 +32,6 @@ from dbat.net.copyover import copyover_recover
 from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_process_commands
 from dbat.net.input import process_input
 from dbat.net.output import process_output
-from dbat.olc.genolc import save_all
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
@@ -119,7 +118,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
     if isinstance(g.listener, int):
         platform.close(g.listener)
     if g.circle_reboot != 2:
-        save_all(g)
+        g.save_all()
     mud_log("Saving current MUD time.")
     save_time(g, g.time_info)
     if g.circle_reboot:

@@ -21,11 +21,11 @@ from __future__ import annotations
 
 from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, Sector
 from dbat.entities import Room, Zone
+from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
 from dbat.legacy.triggers import read_trigger_line
-from dbat.olc.genolc import flag_letters, genolc_zone_bottom
 from dbat.skills import Skill
 from dbat.structs import GameWorld, extra_descr_data, room_direction_data
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
@@ -157,7 +157,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
 def dumps(g: GameWorld, zone: Zone) -> str:
     """The zone's room file: every room in its range."""
     out: list[str] = []
-    for n in range(genolc_zone_bottom(zone), zone.top + 1):
+    for n in range(zone.bot, zone.top + 1):
         room = g.rooms.find(room_vnum(n))
         if room is None:
             continue

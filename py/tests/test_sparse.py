@@ -7,7 +7,6 @@ from dbat.consts import BonusTrait, Condition, Direction, History, Limb, NewsBoa
 from dbat.entities import Character, Object, Room
 from dbat.entities.characters import char_assign
 from dbat.entities.game_world import game_world_create
-from dbat.olc.genwld import copy_room_value
 from dbat.sparse import set_or_drop
 from dbat.structs import player_special_data, room_direction_data
 from dbat.vnum import room_vnum
@@ -54,7 +53,7 @@ def test_exits() -> None:
     for d in reversed(Direction):
         room.set_exit(d, room_direction_data(to_room=room_vnum(d.id)))
     assert [e.to_room for d in Direction if (e := room.exit(d)) is not None] == [room_vnum(d.id) for d in Direction]
-    copied = copy_room_value(room)
+    copied = room.copy()
     assert copied.exits is not room.exits and copied.exit(Direction.UP) is not room.exit(Direction.UP)
     room.set_exit(Direction.UP, None)
     assert room.exit(Direction.UP) is None and Direction.UP not in room.exits

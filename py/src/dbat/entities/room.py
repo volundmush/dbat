@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import dataclasses
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -54,6 +55,19 @@ class Room(Entity, RoomOwner):
     def uid(self) -> int:
         """The number DG Scripts know it by: ROOM_ID_BASE past its vnum."""
         return self.number.value + ROOM_ID_BASE
+
+    def copy(self) -> Room:
+        """A copy of the room as an editor makes one: its exits, extra descriptions, flags, triggers and lists copied,
+        its zone and script shared."""
+        return dataclasses.replace(
+            self,
+            ex_description=[dataclasses.replace(x) for x in self.ex_description],
+            exits={d: dataclasses.replace(e, exit_info=e.exit_info) for d, e in self.exits.items()},
+            room_flags=self.room_flags,
+            proto_script=list(self.proto_script),
+            contents=self.contents.copy(),
+            people=self.people.copy(),
+        )
 
     def exit(self, d: Direction) -> room_direction_data | None:
         return self.exits.get(d)

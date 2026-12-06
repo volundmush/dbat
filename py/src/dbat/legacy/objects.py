@@ -37,6 +37,7 @@ from dbat.consts import (
 from dbat.entities import ObjectTemplate, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.objects import clear_object
+from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import (
     article_in_lowercase,
@@ -48,7 +49,6 @@ from dbat.legacy.load_rules import (
 )
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.legacy.triggers import read_trigger_line
-from dbat.olc.genolc import flag_letters, genolc_zone_bottom
 from dbat.structs import GameWorld, extra_descr_data
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP
@@ -240,7 +240,7 @@ def dumps(g: GameWorld, zone: Zone) -> str:
     """The zone's object file: every object prototype in its range."""
     out = [
         _object(obj)
-        for vnum in g.object_prototypes.vnums_in(obj_vnum(genolc_zone_bottom(zone)), obj_vnum(zone.top))
+        for vnum in g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top))
         if (obj := g.object_prototypes.find(vnum)) is not None
     ]
     return "".join(out) + "$~\n"

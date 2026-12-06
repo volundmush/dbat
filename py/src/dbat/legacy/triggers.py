@@ -18,9 +18,9 @@ from dbat.dg.diagnostics import report_compile_errors
 from dbat.dg.program import lex
 from dbat.dg.triggers import TriggerPrototype, owner_type
 from dbat.entities import Character, ObjectTemplate, Room, Zone
+from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, ascii_flags, scanf
-from dbat.olc.genolc import flag_letters
 from dbat.structs import GameWorld
 from dbat.util.cint import uint32
 from dbat.util.log import mud_log, mudlog

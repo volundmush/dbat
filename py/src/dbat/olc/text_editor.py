@@ -62,8 +62,8 @@ class TextEditor:
     @classmethod
     def open(cls, d: descriptor_data, target: TextSlot, limit: int, *, restores: bool,
              done: Callable[[StringAdd], None] | None = None, writing: bool = True) -> TextEditor:  # fmt: skip
-        """The editor started on d, writing into target, as a player who is writing (unless writing is False). With no
-        done, the OLC session's text_done() is told (until every editor passes its own)."""
+        """The editor started on d, writing into target, as a player who is writing (unless writing is False); done is
+        told how it closed."""
         if writing and d.character is not None and not d.character.is_npc():
             set_flag(d.character, PlayerFlag.WRITING, True)
         editor = cls(d, target, limit, restores, done)
@@ -113,11 +113,6 @@ class TextEditor:
             self.target.set(self.text)  # the opener may read it from there
         if self.done is not None:
             self.done(action)
-        else:
-            from dbat.olc.session import olc_session
-
-            if isinstance(d.olc, olc_session):
-                d.olc.text_done(d, action)
         if d.text_editor is self:
             d.text_editor = None
         if d.character is not None and not d.character.is_npc():

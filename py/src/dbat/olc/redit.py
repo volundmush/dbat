@@ -23,16 +23,12 @@ from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.olc.editor import Editor
-from dbat.olc.extra_desc import ExtraDescs, extra_desc_style
+from dbat.olc.editor import Editor, clear_screen, text_or_undefined, yes_or_no
+from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genolc import text_or_undefined
-from dbat.olc.genwld import add_room, copy_room_value, delete_room
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_EXIT_DESC, MAX_ROOM_DESC, MAX_ROOM_NAME
-from dbat.olc.oasis import clear_screen
 from dbat.olc.script_editor import ScriptList
-from dbat.olc.session import log_stops_editing, yes_or_no
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
@@ -59,7 +55,7 @@ REMODEL_DROID = obj_vnum(19094)  # the R.A.D. a mortal remodels a room with
 
 
 @dataclass(frozen=True, slots=True)
-class _exit_choice:
+class _ExitChoice:
     """An exit of the main menu: the key choosing it, and how the menu names it"""
 
     key: str
@@ -69,18 +65,18 @@ class _exit_choice:
 
 # In the menu's two columns: the first six on the left, the others beside them
 _EXITS = (
-    _exit_choice("5", Direction.NORTH, "north"),
-    _exit_choice("6", Direction.EAST, "east"),
-    _exit_choice("7", Direction.SOUTH, "south"),
-    _exit_choice("8", Direction.WEST, "west"),
-    _exit_choice("9", Direction.UP, "up"),
-    _exit_choice("a", Direction.DOWN, "down"),
-    _exit_choice("b", Direction.NORTHWEST, "northwest"),
-    _exit_choice("c", Direction.NORTHEAST, "northeast"),
-    _exit_choice("d", Direction.SOUTHEAST, "southeast"),
-    _exit_choice("e", Direction.SOUTHWEST, "southwest"),
-    _exit_choice("f", Direction.INSIDE, "in"),
-    _exit_choice("g", Direction.OUTSIDE, "out"),
+    _ExitChoice("5", Direction.NORTH, "north"),
+    _ExitChoice("6", Direction.EAST, "east"),
+    _ExitChoice("7", Direction.SOUTH, "south"),
+    _ExitChoice("8", Direction.WEST, "west"),
+    _ExitChoice("9", Direction.UP, "up"),
+    _ExitChoice("a", Direction.DOWN, "down"),
+    _ExitChoice("b", Direction.NORTHWEST, "northwest"),
+    _ExitChoice("c", Direction.NORTHEAST, "northeast"),
+    _ExitChoice("d", Direction.SOUTHEAST, "southeast"),
+    _ExitChoice("e", Direction.SOUTHWEST, "southwest"),
+    _ExitChoice("f", Direction.INSIDE, "in"),
+    _ExitChoice("g", Direction.OUTSIDE, "out"),
 )
 
 
@@ -98,7 +94,7 @@ def _set_key(e: room_direction_data, n: int) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _exit_field:
+class _ExitField:
     """A number of the exit menu's, any negative one meaning none"""
 
     key: str
@@ -108,14 +104,14 @@ class _exit_field:
 
 
 _EXIT_FIELDS = (
-    _exit_field("4", "Enter key number : ", _set_key, ContextHelp.REDIT_EXIT_KEY),
-    _exit_field("7", "Enter lock DC number : ", _set_int("dclock"), None),
-    _exit_field("8", "Enter door search DC number : ", _set_int("dchide"), None),
-    _exit_field("a", "Enter DC for skill required to pass through exit : ", _set_int("dcmove"), None),
-    _exit_field("b", "Enter the SAVE TYPE for failed skill checks : ", _set_int("failsavetype"), None),
-    _exit_field("c", "Enter the DC to beat for SAVE from failed skill checks : ", _set_int("dcfailsave"), None),
-    _exit_field("d", "Enter the room to send play to for minor save failure : ", _set_room("failroom"), None),
-    _exit_field("e", "Enter the room to send play to for major save failure : ", _set_room("totalfailroom"), None),
+    _ExitField("4", "Enter key number : ", _set_key, ContextHelp.REDIT_EXIT_KEY),
+    _ExitField("7", "Enter lock DC number : ", _set_int("dclock"), None),
+    _ExitField("8", "Enter door search DC number : ", _set_int("dchide"), None),
+    _ExitField("a", "Enter DC for skill required to pass through exit : ", _set_int("dcmove"), None),
+    _ExitField("b", "Enter the SAVE TYPE for failed skill checks : ", _set_int("failsavetype"), None),
+    _ExitField("c", "Enter the DC to beat for SAVE from failed skill checks : ", _set_int("dcfailsave"), None),
+    _ExitField("d", "Enter the room to send play to for minor save failure : ", _set_room("failroom"), None),
+    _ExitField("e", "Enter the room to send play to for major save failure : ", _set_room("totalfailroom"), None),
 )
 
 # The main menu's choices only builders have: a mortal remodeling with a droid has the others
@@ -132,7 +128,7 @@ def _show_extra_desc(d: descriptor_data, desc: extra_descr_data, has_next: bool)
     write_to_output(d, "Enter choice (0 to quit) : ")
 
 
-_EXTRA_DESCS = extra_desc_style(
+_EXTRA_DESCS = ExtraDescStyle(
     show=_show_extra_desc,
     keyword_prompt="Enter keywords, separated by spaces : ",
     description_prompt="Enter extra description:\r\n\r\n",
@@ -216,7 +212,7 @@ class RoomEditor(Editor):
         return self.ch.admlevel < AdminLevel.IMMORTAL
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, nn(self.zone).number)
+        self.log_stops_editing(nn(self.zone).number)
 
     def done(self) -> None:
         """Something was changed: back to the main menu"""
@@ -242,7 +238,7 @@ class RoomEditor(Editor):
             half = len(_EXITS) // 2
             exits = ""
 
-            def to(e: _exit_choice) -> room_vnum | None:
+            def to(e: _ExitChoice) -> room_vnum | None:
                 ex = room.exit(e.dir)
                 return ex.to_room if ex is not None else None
 
@@ -398,7 +394,7 @@ class RoomEditor(Editor):
         sure = yes_or_no(line)
         if sure is True:
             self.send(
-                "Room deleted.\r\n" if delete_room(self.world, self.room.number) else "Couldn't delete the room!\r\n"
+                "Room deleted.\r\n" if self.world.delete_room(self.room.number) else "Couldn't delete the room!\r\n"
             )
             self.leave()
         elif sure is False:
@@ -449,7 +445,7 @@ class RoomEditor(Editor):
         self.exit().keyword = text_or_undefined(line)
         self.exit_menu()
 
-    def set_exit_number(self, f: _exit_field, line: str) -> None:
+    def set_exit_number(self, f: _ExitField, line: str) -> None:
         f.set(self.exit(), parse_int(line))
         self.exit_menu()
 
@@ -462,7 +458,7 @@ def redit_save_internally(room: Room, vnum: room_vnum, zone: Zone, triggers: lis
     g = room.world
     room.number = vnum
     room.zone = zone
-    add_room(room)
+    g.put_room(room)
     there = nn(g.room(vnum))
     there.proto_script = list(triggers)
     there.scripts.assign_from_prototype()
@@ -475,7 +471,7 @@ def start_room_editor(d: descriptor_data, editor: RoomEditor, number: int) -> No
     editor.vnum = room_vnum(number)
     existing = g.room(room_vnum(number))
     if existing is not None:
-        editor.room = copy_room_value(existing)
+        editor.room = existing.copy()
         # quirk: a room without a name or description gets "undefined"
         editor.room.name = text_or_undefined(editor.room.name)
         editor.room.description = text_or_undefined(editor.room.description)

@@ -76,8 +76,6 @@ from dbat.entities.room_utils import (
 from dbat.flags import GameFlag
 from dbat.name_table import name_table
 from dbat.net.messages import act, act_msgs, act_target, act_triple
-from dbat.olc.genolc import can_edit_zone
-from dbat.olc.oasis_copy import buildwalk
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -107,6 +105,7 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, fname, str_eq_nocase, until_nul
 from dbat.vnum import opt_gt, vnum_or_none
 lazy from dbat.commands.offense.general import CmdFlee
+lazy from dbat.commands.olc import buildwalk
 lazy from dbat.dg import events
 
 __all__ = [
@@ -707,7 +706,7 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     # No low level immortal scouting
     if (
         AdminLevel.IMMORTAL <= ch.admlevel < AdminLevel.GOD
-        and not can_edit_zone(ch, zone)
+        and not ch.can_edit_zone(zone)
         and has_flag(zone, ZoneFlag.QUEST)
     ):
         ch.send("This is a Quest zone.\r\n")

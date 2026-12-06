@@ -19,10 +19,8 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.olc.editor import Editor
+from dbat.olc.editor import Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.genshp import add_shop, copy_shop, set_npc_message
-from dbat.olc.session import log_stops_editing, yes_or_no
 from dbat.olc.text_editor import smash_tilde
 from dbat.storage.world import save_shops
 from dbat.structs import descriptor_data, mob_vnum, obj_vnum, room_vnum, shop_buy_data, shop_vnum
@@ -41,7 +39,7 @@ def _limit(n: int, lo: int, hi: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _field:
+class _Field:
     """A field the main menu asks for straight away: its key, and where the answer goes"""
 
     key: str
@@ -52,23 +50,23 @@ class _field:
 
 
 _FIELDS = (
-    _field("1", ContextHelp.SEDIT_OPEN1, "open1", "int"),
-    _field("2", ContextHelp.SEDIT_CLOSE1, "close1", "int"),
-    _field("3", ContextHelp.SEDIT_OPEN2, "open2", "int"),
-    _field("4", ContextHelp.SEDIT_CLOSE2, "close2", "int"),
-    _field("5", ContextHelp.SEDIT_BUY_PROFIT, "profit_buy", "float"),
-    _field("6", ContextHelp.SEDIT_SELL_PROFIT, "profit_sell", "float"),
-    _field("7", ContextHelp.SEDIT_NOITEM1, "no_such_item1", "str"),
-    _field("8", ContextHelp.SEDIT_NOITEM2, "no_such_item2", "str"),
-    _field("9", ContextHelp.SEDIT_NOCASH1, "missing_cash1", "str"),
-    _field("a", ContextHelp.SEDIT_NOCASH2, "missing_cash2", "str"),
-    _field("b", ContextHelp.SEDIT_NOBUY, "do_not_buy", "str"),
-    _field("c", ContextHelp.SEDIT_BUY, "message_buy", "str", True),
-    _field("d", ContextHelp.SEDIT_SELL, "message_sell", "str", True),
+    _Field("1", ContextHelp.SEDIT_OPEN1, "open1", "int"),
+    _Field("2", ContextHelp.SEDIT_CLOSE1, "close1", "int"),
+    _Field("3", ContextHelp.SEDIT_OPEN2, "open2", "int"),
+    _Field("4", ContextHelp.SEDIT_CLOSE2, "close2", "int"),
+    _Field("5", ContextHelp.SEDIT_BUY_PROFIT, "profit_buy", "float"),
+    _Field("6", ContextHelp.SEDIT_SELL_PROFIT, "profit_sell", "float"),
+    _Field("7", ContextHelp.SEDIT_NOITEM1, "no_such_item1", "str"),
+    _Field("8", ContextHelp.SEDIT_NOITEM2, "no_such_item2", "str"),
+    _Field("9", ContextHelp.SEDIT_NOCASH1, "missing_cash1", "str"),
+    _Field("a", ContextHelp.SEDIT_NOCASH2, "missing_cash2", "str"),
+    _Field("b", ContextHelp.SEDIT_NOBUY, "do_not_buy", "str"),
+    _Field("c", ContextHelp.SEDIT_BUY, "message_buy", "str", True),
+    _Field("d", ContextHelp.SEDIT_SELL, "message_sell", "str", True),
 )
 
 
-def _described(f: _field) -> Field:
+def _described(f: _Field) -> Field:
     """A main menu field, as the field table describes it"""
     if f.kind == "int":
         return Field(f.where, FieldKind.NUMBER, f.where, f.context, low=0, high=28)
@@ -105,7 +103,7 @@ class ShopEditor(Editor):
         self.changed = False
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, nn(self.zone).number)
+        self.log_stops_editing(nn(self.zone).number)
 
     def edit_new(self) -> None:
         """A new shop sells nothing, nowhere, and buys nothing, until the builder says otherwise"""
@@ -201,7 +199,7 @@ class ShopEditor(Editor):
         ch = self.ch
         if save:
             self.shop.vnum = self.number
-            add_shop(self.shop)
+            self.world.put_shop(self.shop)
             mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits shop {:d}",
                    ch.display_name(), self.number)  # fmt: skip
             if g.config_info.operation.auto_save_olc:
@@ -211,7 +209,7 @@ class ShopEditor(Editor):
                 self.send("Shop saved to memory.\r\n")
         self.leave()
 
-    def set_field(self, f: _field, line: str) -> None:
+    def set_field(self, f: _Field, line: str) -> None:
         """Stores the answer to one of the main menu's fields"""
         shop = self.shop
         if f.kind == "int":
@@ -220,7 +218,7 @@ class ShopEditor(Editor):
             _, value = scan_float(line, getattr(shop, f.where))
             setattr(shop, f.where, value)
         else:
-            setattr(shop, f.where, set_npc_message(self.d, getattr(shop, f.where), smash_tilde(line), f.allow_int))
+            setattr(shop, f.where, self.npc_message(getattr(shop, f.where), smash_tilde(line), f.allow_int))
         self.done()
 
     def set_keeper(self, line: str) -> None:
@@ -240,7 +238,7 @@ class ShopEditor(Editor):
     def copy_from(self, line: str) -> None:
         source = self.world.shop(shop_vnum(parse_int(line)))
         if source is not None:
-            copy_shop(self.shop, source)
+            self.shop.copy_from(source)
         else:
             self.send("That shop does not exist.\r\n")
         self.done()
@@ -411,7 +409,7 @@ def start_shop_editor(d: descriptor_data, editor: ShopEditor, number: int) -> No
     editor.number = shop_vnum(number)
     existing = g.shop(editor.number)
     if existing is not None:
-        copy_shop(editor.shop, existing)
+        editor.shop.copy_from(existing)
     else:
         editor.edit_new()
     editor.menu()

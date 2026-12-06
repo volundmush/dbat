@@ -15,8 +15,6 @@ from dbat.consts import (
 )
 from dbat.olc.editor import Editor
 from dbat.olc.fields import REFUSED, Field, FieldKind, fields
-from dbat.olc.genolc import add_to_save_list, remove_from_save_list
-from dbat.olc.session import open_session
 from dbat.storage.text import save_socials
 from dbat.structs import GameWorld, descriptor_data, social_messg
 from dbat.util.formatting import str_format
@@ -90,7 +88,7 @@ def find_named_command(g: GameWorld, txt: str) -> str | None:
 
 def _save_to_disk(g: GameWorld) -> None:
     if save_socials(g):  # otherwise still listed as unsaved
-        remove_from_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
+        g.mark_saved(AEDIT_PERMISSION, SaveKind.ACT)
 
 
 class SocialEditor(Editor):
@@ -208,7 +206,7 @@ class SocialEditor(Editor):
             g.soc_mess_list[self.index] = self.action
         self.action = social_messg()  # the table's now
         create_command_list(g)
-        add_to_save_list(g, AEDIT_PERMISSION, SaveKind.ACT)
+        g.mark_unsaved(AEDIT_PERMISSION, SaveKind.ACT)
         _save_to_disk(g)  # autosave by Rumble
 
     def main_choice(self, line: str) -> None:
@@ -263,7 +261,7 @@ def start_social_editor(d: descriptor_data, arg: str) -> None:
     """The end of do_oasis_aedit(): the social found (or the question of a new one), as the editor opens."""
     g = d.world
     editor = SocialEditor(d, arg)
-    open_session(d, editor, "do_oasis")
+    editor.attach("do_oasis")
     if not editor.find_from(0):
         name = find_named_command(g, arg)
         if name is not None:

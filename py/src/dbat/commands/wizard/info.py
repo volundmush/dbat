@@ -99,7 +99,6 @@ from dbat.entities.room_utils import (
 )
 from dbat.entities.world_audit import world_audit
 from dbat.name_table import type_name
-from dbat.olc.oasis_list import print_zone
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.storage.players import load_player
 from dbat.storage.rent import list_rent
@@ -149,6 +148,7 @@ from dbat.util.stringutils import (
     until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_range
+lazy from dbat.commands.olc import print_zone
 
 
 def _yesno(a: int) -> str:

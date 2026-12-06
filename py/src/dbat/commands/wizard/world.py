@@ -28,7 +28,6 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_zone
 from dbat.net.messages import act, act_target
-from dbat.olc.genolc import can_edit_zone, genolc_zone_bottom
 from dbat.storage.rent import delete_backup
 from dbat.structs import id_list, mob_vnum, obj_vnum, zone_vnum
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
@@ -110,7 +109,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
     assert rm is not None
     zone = rm.zone
     assert zone is not None
-    if not can_edit_zone(ch, zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
+    if not ch.can_edit_zone(zone) and ch.admlevel < AdminLevel.GOD and ZoneFlag.QUEST in zone.zone_flags:
         ch.send("This target is in a quest zone.\r\n")
         return None
     if ch.admlevel < AdminLevel.VICE_ADMIN and ZoneFlag.NOIMMORT in zone.zone_flags:
@@ -708,7 +707,7 @@ class CmdZreset(Command):
             return
 
         zone = room_get_zone(g, ch.in_room) if not arg or arg[0] == "." else g.zone(zone_vnum(parse_int(arg)))
-        if zone is None or (not can_edit_zone(ch, zone) and ch.admlevel <= AdminLevel.IMMORTAL):
+        if zone is None or (not ch.can_edit_zone(zone) and ch.admlevel <= AdminLevel.IMMORTAL):
             ch.send("You do not have permission to reset this zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
         zone.reset()
@@ -778,10 +777,10 @@ class CmdZpurge(Command):
         zone = nn(room_get_zone(g, ch.in_room)).number if not arg else zone_vnum(parse_int(arg))
         stored = g.zone(zone)
 
-        if stored is None or not can_edit_zone(ch, stored):
+        if stored is None or not ch.can_edit_zone(stored):
             ch.send("You cannot purge that zone. Try {:d}.\r\n", raw_or_none(ch.olc_zone))
             return
-        room = genolc_zone_bottom(stored)
+        room = stored.bot
         while room <= stored.top:
             if g.room(room_vnum(room)) is not None:
                 for mob in g.room_people(room_vnum(room)):

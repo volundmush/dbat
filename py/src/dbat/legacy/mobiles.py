@@ -35,6 +35,7 @@ from dbat.entities import Character, MobPrototype, MobTemplate, Zone
 from dbat.entities.affect import affect_checked_specific, affect_is_loadable
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
+from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import (
     article_in_lowercase,
@@ -46,8 +47,6 @@ from dbat.legacy.load_rules import (
 )
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
 from dbat.legacy.triggers import read_trigger_line
-from dbat.olc.genmob import check_mobile_strings
-from dbat.olc.genolc import flag_letters, genolc_zone_bottom
 from dbat.skills import ability_by_id
 from dbat.structs import GameWorld, affected_type
 from dbat.systems.races import get_size, set_height_and_weight_by_race
@@ -285,7 +284,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
 
 
 def _mob(g: GameWorld, vnum: mob_vnum, mob: MobPrototype) -> str:
-    check_mobile_strings(mob)
+    mob.check_strings()
     # its points are worked out as a character's would be: one made from it (a prototype has none of the rest)
     made = Character(g)
     made.from_prototype(mob)
@@ -315,7 +314,7 @@ def dumps(g: GameWorld, zone: Zone) -> str:
     """The zone's mob file: every mob prototype in its range."""
     out = [
         _mob(g, vnum, mob)
-        for vnum in g.mob_prototypes.vnums_in(mob_vnum(genolc_zone_bottom(zone)), mob_vnum(zone.top))
+        for vnum in g.mob_prototypes.vnums_in(mob_vnum(zone.bot), mob_vnum(zone.top))
         if (mob := g.mob_prototypes.find(vnum)) is not None
     ]
     return "".join(out) + "$\n"

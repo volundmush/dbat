@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from dbat.consts import TradeFlag
 from dbat.entities.entity import Entity
 from dbat.skills import Skill
+from dbat.value_semantics import assign
 from dbat.vnum import guild_vnum, mob_vnum
 
 __all__ = ["Guild"]
@@ -40,3 +41,7 @@ class Guild(Entity):
 
     def set_teaches_feat(self, feat: int, yes: bool) -> None:
         (self.feats.add if yes else self.feats.discard)(feat)
+
+    def copy_from(self, other: Guild) -> None:
+        """Every field of other (but its world), as an editor copies one in or out; the special procedure shared."""
+        assign(self, other, pointers=frozenset({"func"}))

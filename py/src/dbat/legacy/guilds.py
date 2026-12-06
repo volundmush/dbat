@@ -27,9 +27,9 @@ from dbat.consts import (
 )
 from dbat.entities import Guild, Zone
 from dbat.legacy.text import TextReader, scan_float, scanf
-from dbat.olc.genolc import genolc_zone_bottom, npc_msg_format_problem
 from dbat.skills import Skill
 from dbat.structs import GameWorld
+from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit
 from dbat.util.log import mud_log
@@ -165,7 +165,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
 def dumps(g: GameWorld, zone: Zone) -> str:
     """The zone's guild file: every guild in its range."""
     out: list[str] = []
-    for vnum in g.guilds.vnums_in(guild_vnum(genolc_zone_bottom(zone)), guild_vnum(zone.top)):
+    for vnum in g.guilds.vnums_in(guild_vnum(zone.bot), guild_vnum(zone.top)):
         guild = g.guilds.find(vnum)
         if guild is None:
             continue

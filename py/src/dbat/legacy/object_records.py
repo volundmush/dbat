@@ -34,9 +34,9 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_to_room,
 )
+from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import LineCursor, ascii_flags, scanf
-from dbat.olc.genolc import flag_letters
 from dbat.structs import GameWorld, extra_descr_data
 from dbat.util.cint import int32
 from dbat.util.log import mud_log

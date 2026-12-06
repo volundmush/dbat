@@ -24,7 +24,6 @@ from dbat.entities.room_utils import room_get_dir_option, room_get_name
 from dbat.name_table import name_table
 from dbat.olc.editor import Answer, Editor
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.session import log_stops_editing
 from dbat.storage.etc import save_house_control
 from dbat.storage.houses import delete_house
 from dbat.structs import GameWorld, descriptor_data, house_control_rec, room_vnum
@@ -111,15 +110,15 @@ class HouseEditor(Editor):
         self.changed = False
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, self.zone.number if self.zone is not None else None)
+        self.log_stops_editing(self.zone.number if self.zone is not None else None)
 
     def ask_as(self, mode: _Mode, answer: Answer, prompt: str = "") -> None:
         self.mode = mode
         self.ask(answer, prompt)
 
-    def parse(self, d: descriptor_data, line: str) -> None:
+    def parse(self, line: str) -> None:
         mudlog(self.world, LogLevel.COMPLETE, AdminLevel.BUILDER, False, "(LOG) hsedit_parse: OLC mode {:d}", self.mode)
-        super().parse(d, line)
+        super().parse(line)
 
     def done(self) -> None:
         """Something was changed: back to the main menu"""

@@ -35,8 +35,8 @@ from dbat.consts import (
 )
 from dbat.entities import Shop, Zone
 from dbat.legacy.text import TextReader, is_skipped_line, scan_float, scanf
-from dbat.olc.genolc import genolc_zone_bottom, npc_msg_format_problem
 from dbat.structs import GameWorld, shop_buy_data
+from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
@@ -256,7 +256,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
 def dumps(g: GameWorld, zone: Zone) -> str:
     """The zone's shop file: every shop in its range."""
     out = ["CircleMUD v3.0 Shop File~\n"]
-    for vnum in g.shops.vnums_in(shop_vnum(genolc_zone_bottom(zone)), shop_vnum(zone.top)):
+    for vnum in g.shops.vnums_in(shop_vnum(zone.bot), shop_vnum(zone.top)):
         shop = g.shops.find(vnum)
         if shop is None:
             continue

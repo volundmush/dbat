@@ -87,7 +87,7 @@ def _list_range(ed: TextEditor, args: str) -> tuple[int, int] | None:
     return low, high
 
 
-class _nul_text:
+class _NulText:
     """format_text()'s copy of the text, written through a character at a time: a "\\0" planted in it ends a word,
     and some are left there (quirk), so what is read from a place is the text up to the next "\\0". Reading past the
     end gives "\\0", as the C++ string's terminator."""
@@ -117,7 +117,7 @@ def _format_text(text: str, indent: bool, ed: TextEditor, maxlen: int, low: int,
         return None
 
     formatted: list[str] = []
-    copy = _nul_text(text)
+    copy = _NulText(text)
     at = 0
 
     # the lines before low, as they are; quirk: an empty one is passed over, and the line after it written twice

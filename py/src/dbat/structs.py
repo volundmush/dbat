@@ -42,6 +42,7 @@ from dbat.consts import (
     Sun,
 )
 from dbat.dg.variables import Variables
+from dbat.entities.world_edits import WorldEdits
 from dbat.registry import id_list, id_table, vnum_table
 from dbat.skills import Ability, Skill
 from dbat.util.formatting import Char
@@ -878,8 +879,8 @@ class save_list_data:
 
 
 @dataclass(slots=True, eq=False)
-class GameWorld:
-    """dbat/game_world.hpp"""
+class GameWorld(WorldEdits):
+    """dbat/game_world.hpp (and what the editors change, from WorldEdits)"""
 
     rooms: vnum_table[room_vnum, Room] = field(init=False)  # the entity tables: made in __post_init__, for the world
     characters: id_table[Character] = field(default_factory=lambda: id_table[Character]())

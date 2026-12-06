@@ -8,18 +8,17 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.consts import MAX_MESSAGE_LENGTH, ContextHelp
-from dbat.olc.editor import Editor
-from dbat.olc.genolc import text_or_undefined
+from dbat.olc.editor import Editor, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.structs import descriptor_data, extra_descr_data
 from dbat.util.stringutils import parse_int
 
-__all__ = ["ExtraDescs", "extra_desc_style"]
+__all__ = ["ExtraDescStyle", "ExtraDescs"]
 
 
 @dataclass(frozen=True, slots=True)
-class extra_desc_style:
+class ExtraDescStyle:
     """How one editor's submenu reads and behaves: each had its own"""
 
     show: Callable[[descriptor_data, extra_descr_data, bool], None]
@@ -33,7 +32,7 @@ class extra_desc_style:
 class ExtraDescs:
     """The submenu: opened on a list, it asks its owner's questions until the builder leaves it, then calls then()."""
 
-    def __init__(self, owner: Editor, how: extra_desc_style) -> None:
+    def __init__(self, owner: Editor, how: ExtraDescStyle) -> None:
         self.owner = owner
         self.how = how
         self.list: list[extra_descr_data] = []

@@ -88,10 +88,9 @@ from dbat.entities.affect import (
     affect_is_loadable,
 )
 from dbat.entities.field_paths import get_path, set_path
-from dbat.flags import GameFlag
+from dbat.flags import GameFlag, flag_letters
 from dbat.game_enum import Family, member_or
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, c_atoll, scanf
-from dbat.olc.genolc import flag_letters
 from dbat.races import Race, genome_by_id, genome_id
 from dbat.senseis import Sensei
 from dbat.skills import Skill, ability_by_id

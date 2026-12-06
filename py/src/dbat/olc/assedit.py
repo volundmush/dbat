@@ -9,7 +9,6 @@ from dbat.consts import AssemblyType, ConnectionState
 from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate, assemblyDestroy
 from dbat.olc.editor import Editor
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.session import log_stops_editing, open_session
 from dbat.storage.etc import save_assemblies
 from dbat.structs import assembly_data, component_data, descriptor_data, obj_vnum
 from dbat.util.asserts import nn
@@ -41,7 +40,7 @@ class AssemblyEditor(Editor):
         self.editing = 0  # the component being edited
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, None)
+        self.log_stops_editing(None)
 
     def menu(self) -> None:
         g = self.world
@@ -146,7 +145,7 @@ def start_assembly_editor(d: descriptor_data, vnum: obj_vnum) -> None:
     """The end of do_assedit(): the assembly copied into the editor, and its menu."""
     g = d.world
     editor = AssemblyEditor(d)
-    open_session(d, editor, "")
+    editor.attach()
     existing = g.assembly(vnum)
     if existing is None:
         editor.ch.send("That assembly does not exist\r\n")

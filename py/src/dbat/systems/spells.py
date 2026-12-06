@@ -54,7 +54,6 @@ lazy from dbat.dg import events
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import room_get_name
 lazy from dbat.net.messages import act, act_target
-lazy from dbat.olc.genolc import can_edit_zone
 lazy from dbat.systems.magic import mag_newsaves
 lazy from dbat.systems.search import isname
 lazy from dbat.systems.spell_parser import skill_name
@@ -435,7 +434,7 @@ def spell_portal(level: int, ch: Character, victim: Character | None, obj: Objec
         return
 
     zone = rm.zone
-    if not can_edit_zone(ch, zone) and has_flag(nn(zone), ZoneFlag.QUEST):
+    if not ch.can_edit_zone(zone) and has_flag(nn(zone), ZoneFlag.QUEST):
         ch.send("That target is in a quest zone.\r\n")
         return
     if has_flag(nn(zone), ZoneFlag.CLOSED) and ch.admlevel < AdminLevel.IMMORTAL:

@@ -32,7 +32,6 @@ from dbat.entities import Zone
 from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
 from dbat.legacy.text import TextReader, count_hash_records, index_entries, index_with
 from dbat.load_error import load_error
-from dbat.olc.genolc import genolc_zone_bottom, in_save_list, remove_from_save_list
 from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.formatting import str_format
@@ -171,8 +170,8 @@ def update_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
 
 def _after_olc_save(g: GameWorld, zone: Zone, kind: SaveKind, type_: str, verb: str, path: str) -> None:
     """A zone's file saved: if OLC had it to save, it is off the list and in its kind's index."""
-    if in_save_list(g, zone.number, kind):
-        remove_from_save_list(g, zone.number, kind)
+    if g.is_unsaved(zone.number, kind):
+        g.mark_saved(zone.number, kind)
         update_index(g, zone.number, type_)
         mud_log("GenOLC: save_{}: Saving {} '{}'", verb, verb, path)
 
@@ -196,7 +195,7 @@ def save_rooms(g: GameWorld, zone: Zone | None) -> bool:
     if zone is None:
         mud_log("SYSERR: no zone given.")
         return False
-    mud_log("GenOLC: save_rooms: Saving rooms in zone #{:d} ({:d}-{:d}).", zone.number, genolc_zone_bottom(zone),
+    mud_log("GenOLC: save_rooms: Saving rooms in zone #{:d} ({:d}-{:d}).", zone.number, zone.bot,
             zone.top)  # fmt: skip
     path = f"{WLD_PREFIX}{zone.number.value:d}.wld"
     if not files.replace(path, rooms.dumps(g, zone)):

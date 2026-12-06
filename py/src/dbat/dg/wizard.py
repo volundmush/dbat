@@ -100,7 +100,6 @@ def do_attach(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.commands.wizard.world import find_target_room
     from dbat.consts import FindFlag
-    from dbat.olc.genolc import can_edit_zone
     from dbat.systems.search import get_char_vis, get_obj_vis, search_target
     from dbat.util.args import take_arg
     from dbat.util.ctype import is_digit
@@ -130,7 +129,7 @@ def do_attach(ch: Character, argument: str) -> None:
         if not victim.is_npc():
             ch.send("Players can't have scripts.\r\n")
             return
-        if not can_edit_zone(ch, here.zone if here is not None else None):
+        if not ch.can_edit_zone(here.zone if here is not None else None):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         trig = _attach_new(ch, victim, tn, loc)
@@ -147,7 +146,7 @@ def do_attach(ch: Character, argument: str) -> None:
                 if obj is None:
                     ch.send("That object does not exist.\r\n")
                     return
-        if not can_edit_zone(ch, here.zone if here is not None else None):
+        if not ch.can_edit_zone(here.zone if here is not None else None):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         trig = _attach_new(ch, obj, tn, loc)
@@ -166,7 +165,7 @@ def do_attach(ch: Character, argument: str) -> None:
             ch.send("You need to supply a room number or . for current room.\r\n")
             return
         room = g.rooms.find(rnum)
-        if not can_edit_zone(ch, room.zone if room is not None else None):
+        if not ch.can_edit_zone(room.zone if room is not None else None):
             ch.send("You can only attach triggers in your own zone\r\n")
             return
         assert room is not None
@@ -182,7 +181,6 @@ def do_attach(ch: Character, argument: str) -> None:
 def do_detach(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.consts import FindFlag
-    from dbat.olc.genolc import can_edit_zone
     from dbat.systems.search import (
         get_char_room_vis,
         get_char_vis,
@@ -209,7 +207,7 @@ def do_detach(ch: Character, argument: str) -> None:
 
     if str_eq_nocase(arg1, "room") or str_eq_nocase(arg1, "wtr"):
         room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
-        if not can_edit_zone(ch, room.zone if room is not None else None):
+        if not ch.can_edit_zone(room.zone if room is not None else None):
             ch.send("You can only detach triggers in your own zone\r\n")
             return
         assert room is not None
@@ -266,14 +264,14 @@ def do_detach(ch: Character, argument: str) -> None:
             ch.send("Players don't have triggers.\r\n")
         elif victim.script is None:
             ch.send("That mob doesn't have any triggers.\r\n")
-        elif not can_edit_zone(ch, g.zone_holding(raw_or_none(victim.mob_vnum()))):
+        elif not ch.can_edit_zone(g.zone_holding(raw_or_none(victim.mob_vnum()))):
             ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(ch, victim, trigger, victim.short_descr)
     elif obj is not None:
         if obj.script is None:
             ch.send("That object doesn't have any triggers.\r\n")
-        elif not can_edit_zone(ch, g.zone_holding(raw_or_none(obj.item_number))):
+        elif not ch.can_edit_zone(g.zone_holding(raw_or_none(obj.item_number))):
             ch.send("You can only detach triggers in your own zone\r\n")
         else:
             _detach_from(ch, obj, trigger, obj.short_description or obj.name)

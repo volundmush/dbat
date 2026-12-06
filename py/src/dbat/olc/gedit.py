@@ -18,11 +18,8 @@ from dbat.consts import (
     guild_default_no_skill,
 )
 from dbat.entities import Guild, Zone
-from dbat.olc.editor import Answer, Editor
+from dbat.olc.editor import Answer, Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
-from dbat.olc.gengld import add_guild, copy_guild
-from dbat.olc.genshp import set_npc_message
-from dbat.olc.session import log_stops_editing, yes_or_no
 from dbat.olc.text_editor import smash_tilde
 from dbat.skills import Skill
 from dbat.storage.world import save_guilds
@@ -87,7 +84,7 @@ class GuildEditor(Editor):
         self.changed = False
 
     def log_leave(self) -> None:
-        log_stops_editing(self.d, nn(self.zone).number)
+        self.log_stops_editing(nn(self.zone).number)
 
     def edit_new(self) -> None:
         guild = self.guild = Guild(self.world)
@@ -167,7 +164,7 @@ class GuildEditor(Editor):
         if save:
             ch.send("Saving Guild to memory.\r\n")
             self.guild.vnum = self.number
-            add_guild(self.guild)
+            self.world.put_guild(self.guild)
             mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} edits guild {:d}",
                    ch.display_name(), self.number)  # fmt: skip
             if g.config_info.operation.auto_save_olc:
@@ -180,7 +177,7 @@ class GuildEditor(Editor):
     def set_message(self, field: Field) -> Answer:
         def answer(line: str) -> None:
             # a '~' would end the message early in the guild file
-            field.set(self.guild, set_npc_message(self.d, field.get(self.guild), smash_tilde(line), False))
+            field.set(self.guild, self.npc_message(field.get(self.guild), smash_tilde(line), False))
             self.done()
 
         return answer
@@ -280,7 +277,7 @@ def start_guild_editor(d: descriptor_data, editor: GuildEditor, number: int) -> 
     editor.number = guild_vnum(number)
     existing = g.guild(editor.number)
     if existing is not None:
-        copy_guild(editor.guild, existing)
+        editor.guild.copy_from(existing)
     else:
         editor.edit_new()
     editor.menu()

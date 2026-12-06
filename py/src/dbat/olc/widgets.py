@@ -1,5 +1,5 @@
 """The questions several editors ask the same way (PYTHON_PORT.md §8.16): a menu of flags to toggle by number, and a
-menu to choose one of by number, each laid out in columns by olc_list_columns(). Each takes its texts, so every
+menu to choose one of by number, each laid out in columns by list_columns(). Each takes its texts, so every
 editor's output stays as it was."""
 
 from __future__ import annotations
@@ -9,10 +9,17 @@ from dataclasses import dataclass
 
 from dbat.consts import ContextHelp
 from dbat.olc.editor import Editor
-from dbat.olc.genolc import olc_list_columns
 from dbat.util.stringutils import parse_int
 
-__all__ = ["ChoiceMenu", "FlagMenu"]
+__all__ = ["ChoiceMenu", "FlagMenu", "list_columns"]
+
+
+def list_columns(e: Editor, names: Sequence[str], count: int, first: int, gap: str, columns: int) -> None:
+    """A numbered menu of names, `columns` to a line: "@g%2d@n) %-20.20s" then gap after each name. Numbering starts at
+    first."""
+    for i in range(count):  # quirk: one past the end, as some menus ask, is the "\n" that once ended names
+        e.send("@g{:>2d}@n) {:<20.20}{}{}", i + first, names[i] if i < len(names) else "\n", gap,
+               "\r\n" if not (i + 1) % columns else "")  # fmt: skip
 
 
 @dataclass(slots=True)
@@ -36,7 +43,7 @@ class FlagMenu:
         e = self.editor
         if self.clears:
             e.clear_screen()
-        olc_list_columns(e.d, self.names, self.count, 1, self.gap, self.columns)
+        list_columns(e, self.names, self.count, 1, self.gap, self.columns)
         e.send(self.footer())
         e.ask(self.answer, help=self.help)
 
@@ -72,7 +79,7 @@ class ChoiceMenu:
     def show(self) -> None:
         e = self.editor
         e.clear_screen()
-        olc_list_columns(e.d, self.names, self.count, self.first, self.gap, self.columns)
+        list_columns(e, self.names, self.count, self.first, self.gap, self.columns)
         e.send(self.prompt)
         e.ask(self.answer, help=self.help)
 

@@ -75,6 +75,7 @@ lazy from dbat.commands.wizard.comm import CmdEmote
 __all__ = [
     "assign_the_shopkeepers",
     "npc_message",
+    "npc_msg_format_problem",
     "ok_shop_room",
     "shop_command",
     "shop_producing",
@@ -102,6 +103,34 @@ trade_letters = name_table(
         "No Horizon Walker", "No Loremaster", "No Mystic Theurge", "No Shadowdancer", "No Thaumaturgist",
     )
 )  # fmt: skip
+
+
+def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
+    """What's wrong with msg as a format for npc_message(): one %s, and (if allow_int) one %d after it, and %%; None
+    if nothing is."""
+    ss = ds = 0
+    i = 0
+    while i < len(msg):
+        if msg[i] != "%":
+            i += 1
+            continue
+        i += 1
+        if i == len(msg):
+            return "a '%' at the very end"
+        if msg[i] == "s":
+            ss += 1
+        elif msg[i] == "d" and allow_int:
+            if ss == 0:
+                return "%d before %s"
+            ds += 1
+        elif msg[i] != "%":
+            return f"invalid format '%{msg[i]}'"
+        i += 1
+    if ss > 1:
+        return "more than one %s"
+    if ds > 1:
+        return "more than one %d"
+    return None
 
 
 def npc_message(msg: str, name: str, amount: int = 0) -> str:

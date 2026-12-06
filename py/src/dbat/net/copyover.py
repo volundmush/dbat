@@ -28,7 +28,6 @@ from dbat.net.accounts import userLoad
 from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
 from dbat.net.output import write_to_descriptor, write_to_output
-from dbat.olc.genolc import save_all
 from dbat.storage.etc import (
     CopyoverMalformed,
     CopyoverPlayer,
@@ -226,7 +225,7 @@ def execute_copyover(g: GameWorld) -> None:
         return
 
     # Consider changing all saved areas here, if you use OLC
-    save_all(g)
+    g.save_all()
     save_time(g, g.time_info)
     save_all_houses(g)
     _save_players_without_connections(g)

@@ -1359,7 +1359,7 @@ def _state_qrollstats(d: descriptor_data, arg: str) -> None:
 def _state_qstats(d: descriptor_data, arg: str) -> None:
     """CON_QSTATS: assigning points to stats (creation methods 2 and 3), until the pool's "q" (_stats_assigned)"""
     assert isinstance(d.olc, StatPoints)
-    d.olc.parse(d, arg)
+    d.olc.parse(arg)
 
 
 def _stats_assigned(d: descriptor_data) -> None:
