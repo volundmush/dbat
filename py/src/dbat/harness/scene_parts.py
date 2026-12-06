@@ -998,13 +998,14 @@ def key_exit(g: GameWorld, key: int) -> None:
 # ---- login (test_login's journeys) ---------------------------------------------------------------------------------
 
 
-def _account_file(rpp: int, slots: int, first: str = "Empty") -> None:
+def _account_file(rpp: int, slots: int, first: str = "Empty", level: int = 1, customfile: int = 1) -> None:
     """An account already made, before connecting: Tester, with its password, these RPP and slots, and its first
-    character if named."""
+    character if named; a staff account (level 1) with its customs file, unless said."""
     os.makedirs("user/P-T", exist_ok=True)
     with open("user/P-T/tester.usr", "w", encoding="utf-8", newline="") as fl:
         fl.write(
-            f"Tester\ntester<AT>example.com\nPa55word1\n{slots}\n{rpp}\n{first}\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n"
+            f"Tester\ntester<AT>example.com\nPa55word1\n{slots}\n{rpp}\n{first}\nEmpty\nEmpty\nEmpty\nEmpty\n"
+            f"{level}\n{customfile}\n0\n"
         )
 
 
@@ -1042,6 +1043,154 @@ def deleted_in_slot(g: GameWorld) -> None:
     save_index(g)
     pc.free()
     _account_file(40, 3, "Gonechar")
+
+
+def mortal_account(g: GameWorld) -> None:
+    """(Python's own) An account of no staff level, as the wizlock refuses."""
+    _account_file(40, 3, level=0)
+
+
+def account_without_customs(g: GameWorld) -> None:
+    """(Python's own) An account that has no customs file yet, as entering the game makes."""
+    _account_file(40, 3, customfile=0)
+
+
+def missing_in_slot(g: GameWorld) -> None:
+    """(Python's own) The account's first slot holds Ghostchar, who has no player file."""
+    _account_file(40, 3, "Ghostchar")
+
+
+def locked_out_testchar(g: GameWorld) -> None:
+    """(Python's own) Testchar is in the lockout file (for rule violations)."""
+    from dbat.storage.paths import PlayerFile, player_file
+
+    path = player_file(PlayerFile.INTRO, "lockout")
+    assert path is not None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as fl:
+        fl.write("Testchar\n")
+
+
+def other_account_with_testchar(g: GameWorld) -> None:
+    """(Python's own) A second account, Other (password Pa55word1), whose first slot is Testchar, as Tester's will be:
+    two accounts can then play the same character."""
+    from dbat.storage.paths import PlayerFile, player_file
+
+    path = player_file(PlayerFile.ACCOUNT, "Other")
+    assert path is not None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as fl:
+        fl.write("Other\nother<AT>example.com\nPa55word1\n3\n40\nTestchar\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n")
+
+
+def second_player(g: GameWorld) -> None:
+    """(Python's own) A second account, Other (password Pa55word1), with a character ready to play in its first slot:
+    Otherchar, a human of Roshi's."""
+    from dbat.entities.characters import clear_char
+    from dbat.storage.paths import PlayerFile, player_file
+    from dbat.storage.players import save_index, save_player
+    from dbat.structs import player_special_data
+    from dbat.systems.player_index import create_entry
+
+    pc = Character(g)
+    clear_char(pc)
+    pc.player_specials = player_special_data()
+    pc.name = "Otherchar"
+    pc.race = Race.HUMAN
+    pc.sensei = Sensei.ROSHI
+    pc.pfilepos = create_entry(g, pc.name)
+    pc.init_new_player()
+    save_player(pc)
+    save_index(g)
+    pc.free()
+    path = player_file(PlayerFile.ACCOUNT, "Other")
+    assert path is not None
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="") as fl:
+        fl.write("Other\nother<AT>example.com\nPa55word1\n3\n40\nOtherchar\nEmpty\nEmpty\nEmpty\nEmpty\n1\n1\n0\n")
+
+
+def pulled_into_void(ch: Character) -> None:
+    """(Python's own) Ch idled into the void, as _check_idling() pulls a player there: in room 1, its room kept."""
+    from dbat.entities.relocate import char_to_room
+
+    ch.was_in_room = ch.in_room
+    ch.leave()
+    char_to_room(ch, room_vnum(1))
+
+
+def snoops(ch: Character, name: str) -> None:
+    """(Python's own) Ch's connection snoops the connection of the player called name, as snoop sets them."""
+    d = ch.desc
+    assert d is not None
+    victim = next(k for k in ch.world.each_connection() if k.character is not None and k.character.name == name)
+    d.snooping = victim
+    victim.snoop_by = d
+
+
+def _ban(g: GameWorld, kind: Ban) -> None:
+    from dbat.structs import ban_list_element
+
+    g.ban_list.insert(0, ban_list_element(site="127.0.0.1", type=kind))
+
+
+def new_banned_address(g: GameWorld) -> None:
+    """(Python's own) The clients' address may make no new characters."""
+    _ban(g, Ban.NEW)
+
+
+def select_banned_address(g: GameWorld) -> None:
+    """(Python's own) Only characters cleared for it (SITEOK) may log in from the clients' address."""
+    _ban(g, Ban.SELECT)
+
+
+def mail_waiting(ch: Character) -> None:
+    """(Python's own) A letter waits for ch."""
+    from dbat.structs import mail_letter
+
+    g = ch.world
+    g.mail.append(mail_letter(to=ch.idnum, from_=ch.idnum, time=g.now(), text="A letter.\n"))
+
+
+def interest_owed(ch: Character) -> None:
+    """(Python's own) Ch has money in the bank and two days' interest due."""
+    ch.bank_gold = 100000
+    ch.lastint = 1
+    ch.world.LASTINTEREST = 1 + 2 * 86400
+
+
+def vitals_percent(ch: Character, which: str, percent: int) -> None:
+    """(Python's own) For the prompt's bands: ch's charge, barrier, ki, stamina or health set to percent of its most
+    (the charge and barrier rounded up, so they reach the band)."""
+    import math
+
+    f = percent / 100
+    if which == "charge":
+        ch.charge = math.ceil(ch.maximum_ki() * f)
+    elif which == "barrier":
+        ch.barrier = math.ceil(ch.maximum_ki() * f)
+    elif which == "ki":
+        ch.set_current_ki_percent(f)
+    elif which == "stamina":
+        ch.stamina = f  # (set_current_stamina_percent() sets nothing)
+    elif which == "health":
+        ch.set_current_health_percent(f)
+    else:
+        raise ValueError(which)
+
+
+def combo_asks(ch: Character, strike: str) -> None:
+    """(Python's own) The strike ch's combo asks for next, by AttackKind's name ("" for none)."""
+    from dbat.combat.kinds import AttackKind
+
+    ch.combo = AttackKind[strike.upper()] if strike else None
+
+
+def playing_song(ch: Character) -> None:
+    """(Python's own) Ch plays the song of safety."""
+    from dbat.consts.songs import Song
+
+    ch.song = Song.SAFETY
 
 
 def points_method_2(g: GameWorld) -> None:
@@ -1088,7 +1237,14 @@ _PARTS: dict[str, dict[str, Callable[..., Any]]] = {
     "login": {"rich_account": rich_account, "full_account": full_account, "four_slot_account": four_slot_account,
               "deleted_in_slot": deleted_in_slot, "points_method_2": points_method_2,
               "points_method_2_no_reroll": points_method_2_no_reroll, "points_method_3": points_method_3,
-              "reroll_method_1": reroll_method_1, "one_player_game": one_player_game, "banned_address": banned_address},
+              "reroll_method_1": reroll_method_1, "one_player_game": one_player_game, "banned_address": banned_address,
+              "mortal_account": mortal_account, "account_without_customs": account_without_customs,
+              "missing_in_slot": missing_in_slot, "locked_out_testchar": locked_out_testchar,
+              "new_banned_address": new_banned_address, "select_banned_address": select_banned_address,
+              "mail_waiting": mail_waiting, "interest_owed": interest_owed, "vitals_percent": vitals_percent,
+              "combo_asks": combo_asks, "playing_song": playing_song,
+              "other_account_with_testchar": other_account_with_testchar, "second_player": second_player,
+              "snoops": snoops, "pulled_into_void": pulled_into_void},
     "items": {"appraiser": appraiser, "armless": armless, "auction": auction, "bag": bag, "bare": bare,
               "beacon": beacon, "bidder": bidder, "bread": bread, "calls": calls, "campfire": campfire,
               "capsule": capsule, "carry": carry, "conditions": conditions, "dummy": dummy, "flask": flask,

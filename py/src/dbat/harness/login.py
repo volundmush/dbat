@@ -33,6 +33,10 @@ __all__ = ["main", "run_shard"]
 
 TRANSCRIPT_TIME = 1700000000  # the clock, stopped
 GRID = Path(__file__).resolve().parents[4] / "libs/dbat/tests/scenes/login.grid"
+# Python's own journeys (the C++ grid is frozen), which may also use a scene entry (its indented statements run with att
+# the client's character, where it stands among the lines) and the @client NAME doing (to that client, connected the
+# first time it's named; the first is "main")
+MORE_GRID = Path(__file__).resolve().parents[3] / "tests/scenes/login_more.grid"
 
 
 @dataclass(slots=True)
@@ -43,6 +47,7 @@ class journey:
     by_state: list[tuple[int, str]] = field(default_factory=list[tuple[int, str]])  # after the lines, by state
     drive: bool = False
     after: list[str] = field(default_factory=list[str])  # typed once in the game, as the lines are
+    scenes: dict[str, list[Statement]] = field(default_factory=dict[str, list[Statement]])  # "@scene N"'s statements
 
 
 @dataclass(slots=True)
@@ -55,23 +60,33 @@ def load_grid() -> login_grid:
     from dbat.harness.scenes import SceneError
 
     gr = login_grid()
-    for e in load_entries(GRID):
+    in_after = False  # where a scene entry goes: among the lines, or the afters
+    entries = [e for path, inputs in ((GRID, ()), (MORE_GRID, ("att",))) for e in load_entries(path, inputs)]
+    for e in entries:
         args, flags = entry_args(e)
         if e.kind == "journey":
             j = journey(str(args[0]), drive="drive" in flags)
             if e.setup:
                 j.setup = e.setup
             gr.journeys.append(j)
+            in_after = False
         elif e.kind == "default_answer":
             gr.defaults.append((int(args[0]), str(args[1])))
         elif not gr.journeys:
             raise SceneError(f"{e.where}: a {e.kind} before any journey")
         elif e.kind == "line":
             gr.journeys[-1].lines.append(str(args[0]))
+            in_after = False
+        elif e.kind == "scene":
+            j = gr.journeys[-1]
+            key = f"@scene {len(j.scenes):d}"
+            j.scenes[key] = e.setup
+            (j.after if in_after else j.lines).append(key)
         elif e.kind == "answer":
             gr.journeys[-1].by_state.append((int(args[0]), str(args[1])))
         elif e.kind == "after":
             gr.journeys[-1].after.append(str(args[0]))
+            in_after = True
         else:
             raise SceneError(f"{e.where}: login.grid has no {e.kind}")
     return gr
@@ -103,10 +118,12 @@ class _client:
 class _journey_run:
     """A journey played: its record, as the C++ driver prints it."""
 
-    def __init__(self, g: GameWorld, out: list[str]) -> None:
+    def __init__(self, g: GameWorld, out: list[str], j: journey) -> None:
         self.g = g
         self.out = out
+        self.j = j
         self.c = _client()
+        self.clients = {"main": self.c}
 
     def print(self, text: str) -> None:
         self.out.append(text)
@@ -279,6 +296,15 @@ class _journey_run:
 
     def lines(self, lst: list[str]) -> None:
         for line in lst:
+            if line.startswith("@client "):
+                name = line[8:].strip()
+                self.print(f"{line}\n")
+                if name in self.clients:
+                    self.c = self.clients[name]
+                else:
+                    self.c = self.clients[name] = _client()
+                    self.connect()
+                continue
             if line == "@connect":
                 self.connect()
                 continue
@@ -291,6 +317,10 @@ class _journey_run:
                 continue
             if self.c.d is None or not self.still_connected():
                 self.print(f"> {line}\n(closed)\n")
+                continue
+            if line.startswith("@scene "):
+                run_setup(self.j.scenes[line], Frame(self.g, self.c.d.character, None, "login", {}, "login_more.grid"))
+                self.print(f"{line}\n")
                 continue
             if line.startswith("@") and self.network_line(line):
                 continue
@@ -361,7 +391,7 @@ def _play(g: GameWorld, gr: login_grid, j: journey, own: str, out: list[str]) ->
     circle_srandom(g, seed_for(j.name))
     if j.setup is not None:
         run_setup(j.setup, Frame(g, None, None, "login", {}, "login.grid"))
-    run = _journey_run(g, out)
+    run = _journey_run(g, out, j)
     run.connect()
     run.lines(j.lines)
     if j.drive:

@@ -1,0 +1,1024 @@
+# Python's own login journeys (PYTHON_PORT.md §8.17): the parse cases and branches libs/dbat/tests/scenes/login.grid
+# (frozen with the C++) doesn't reach, for the networking rewrite's safety net. The same format as login.grid, run by
+# the same driver (harness/login.py), after its journeys, with two more:
+#
+# scene                     its indented statements run with att the client's character, where it stands among the
+#                           lines (or the afters, after an after)
+# @client NAME              (a line) from here on, typed by that client, connected the first time it's named; the
+#                           first client is "main"
+#
+# A new account's character, Testchar, is made by driving creation with the defaults; "back in" is quitting and
+# logging in again from the account menu.
+
+# ---- accounts ----------------------------------------------------------------------------------------------------
+
+journey "more: account, wizlock, a new name"
+    world.circle_restrict = 101
+line "Newbie"
+
+journey "more: account, wizlock, a mortal account"
+    mortal_account()
+    world.circle_restrict = 101
+line "Tester"
+
+journey "more: account, wizlock, a staff account"
+    rich_account()
+    world.circle_restrict = 101
+line "Tester"
+line "Pa55word1"
+
+journey "more: account, an address banned for new characters"
+    new_banned_address()
+line "Tester"
+
+journey "more: account, the password, nothing then return"
+    rich_account()
+line "Tester"
+line ""
+line "return"
+line "Tester"
+line "Pa55word1"
+
+journey "more: account, a new email"
+    rich_account()
+line "Tester"
+line "Pa55word1"
+line "e"
+line ""
+line "nowhere"
+line "new@example.com"
+line "e"
+line "m"
+
+journey "more: account, a new password"
+    rich_account()
+line "Tester"
+line "Pa55word1"
+line "p"
+line ""
+line "averyveryverylongpasswordindeedthatgoesonandon"
+line "*star"
+line "has space"
+line "Newpass1"
+line "p"
+line "m"
+
+journey "more: account, a new account's password"
+line "Newbie"
+line "y"
+line "newbie@example.com"
+line ""
+line "averyveryverylongpasswordindeedthatgoesonandon"
+line "*star"
+line "Pa55word1"
+
+journey "more: account, buying slots"
+    rich_account()
+line "Tester"
+line "Pa55word1"
+line "b"
+line "b"
+line "b"
+
+journey "more: account, deleting it"
+    rich_account()
+line "Tester"
+line "Pa55word1"
+line "d"
+line "maybe"
+line "no"
+line "d"
+line "yes"
+
+journey "more: account, a character missing"
+    missing_in_slot()
+line "Tester"
+line "Pa55word1"
+line "1"
+line ""
+
+journey "more: account, logged in twice"
+    rich_account()
+line "Tester"
+line "Pa55word1"
+line "@client two"
+line "Tester"
+line "Pa55word1"
+line "@client main"
+line "@show"
+
+# ---- entering the game, and coming back ----------------------------------------------------------------------------
+
+journey "more: entering, what carries over" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_plr_set(att, player_flag::invstart, true)
+    char_plr_set(att, player_flag::rarm, true)
+    char_plr_set(att, player_flag::knocked, true)
+    char_plr_set(att, player_flag::healt, true)
+    char_plr_set(att, player_flag::thandw, true)
+    char_plr_set(att, player_flag::frozen, true)
+    char_set_rp(att, 50)
+    char_set_genome(att, 0, RACE_KAI)
+    mail_waiting(att)
+    interest_owed(att)
+    world.NEWSUPDATE = 2000000000
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "1"
+after ""
+after "1"
+
+journey "more: entering, an account without its customs" drive
+    account_without_customs()
+line "Tester"
+line "Pa55word1"
+line "1"
+line "Testchar"
+
+journey "more: reconnecting, with mail and interest" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    mail_waiting(att)
+    interest_owed(att)
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "1"
+after ""
+
+journey "more: reconnecting, a body in use" drive
+    other_account_with_testchar()
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@client two"
+after "Other"
+after "Pa55word1"
+after "1"
+after ""
+after "look"
+after "@client main"
+after "@show"
+
+journey "more: entering, a locked-out character" drive
+    locked_out_testchar()
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+answer CON_MENU "1"
+answer CON_MENU "3"
+answer CON_UMENU "1"
+answer CON_UMENU "q"
+
+journey "more: entering, a site that needs clearing" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_plr_set(att, player_flag::siteok, false)
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+scene
+    select_banned_address()
+after "1"
+after ""
+
+journey "more: entering, wizlocked for the character's level" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+scene
+    admin_set(att, ADMLVL_NONE)
+    world.circle_restrict = 50
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "1"
+after ""
+
+# ---- deleting a character ----------------------------------------------------------------------------------------
+
+journey "more: deleting, a levelled character" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    admin_set(att, ADMLVL_NONE)
+    char_set_class_level(att, 50)
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "1"
+after ""
+after "4"
+after "yes"
+
+journey "more: deleting, a frozen character" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_plr_set(att, player_flag::frozen, true)
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "1"
+after ""
+after "4"
+after "yes"
+
+journey "more: menu, a description aborted" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+answer CON_MENU "2"
+answer CON_MENU "1"
+answer CON_EXDESC "/a"
+
+# ---- input and output --------------------------------------------------------------------------------------------
+
+journey "more: input, a line too long by its dollars" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@raw a"
+after "@fill 8200 $"
+after "@raw \\r\\n"
+
+journey "more: input, a NUL in what's typed" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@raw say be\\x00fore\\r\\n"
+after "@raw say hal"
+after "@raw f\\x00way"
+after "@raw \\r\\n"
+
+journey "more: input, history going round" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "say one"
+after "say two"
+after "look"
+after "say four"
+after "say five"
+after "!lo"
+after "!say"
+after "!nothing"
+
+journey "more: output, one text past the whole buffer" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@text 100000 a"
+after "@colours 14000"
+
+journey "more: snooping, its echoes and its end" drive
+    second_player()
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@client two"
+after "Other"
+after "Pa55word1"
+after "1"
+after ""
+after "1"
+after "@client main"
+scene
+    snoops(att, "Otherchar")
+after "@client two"
+after "say watched"
+after "@raw a"
+after "@fill 8200 $"
+after "@raw \\r\\n"
+after "@client main"
+after "@show"
+after "@client two"
+after "@eof"
+after "@client main"
+after "@show"
+
+journey "more: idle, back from the void" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    pulled_into_void(att)
+after "look"
+
+# ---- character creation --------------------------------------------------------------------------------------------
+
+journey "more: chargen, a race that costs RPP" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+answer CON_QRACE "saiyan"
+
+journey "more: chargen, hanging up during stat points" drive
+    points_method_2_no_reroll()
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@eof"
+
+# ---- the prompt ----------------------------------------------------------------------------------------------
+
+journey "more: prompt, the flags" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    admin_set(att, ADMLVL_NONE)
+    char_plr_set(att, player_flag::selfd, true)
+    char_plr_set(att, player_flag::spar, true)
+    char_plr_set(att, player_flag::noshout, true)
+    char_plr_set(att, player_flag::fishing, true)
+    char_aff_set(att, aff_flag::flying, true)
+    char_aff_set(att, aff_flag::hide, true)
+    char_aff_set(att, aff_flag::position, true)
+    char_prf_set(att, pref_flag::buildwalk, true)
+    char_prf_set(att, pref_flag::afk, true)
+    char_set_kaioken(att, 2)
+    playing_song(att)
+    mail_waiting(att)
+    let dragged = read_mobile(323)
+    char_set_drag(att, dragged)
+    char_set_dragged(dragged, att)
+after "@pulse 1"
+after ""
+scene
+    char_plr_set(att, player_flag::selfd2, true)
+    char_set_race(att, RACE_HALFBREED)
+    char_prf_set(att, pref_flag::fury, true)
+    char_set_fury(att, 50)
+after "@pulse 1"
+after ""
+scene
+    char_plr_set(att, player_flag::fury, true)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::nodec, true)
+after "@pulse 1"
+after ""
+scene
+    admin_set(att, ADMLVL_IMMORT)
+    char_set_invis_level(att, 5)
+    char_prf_set(att, pref_flag::nodec, false)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::nmwarn, true)
+after "@pulse 1"
+after ""
+
+journey "more: prompt, the combos" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    combo_asks(att, "bash")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "headbutt")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "tailwhip")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "punch")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "kick")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "elbow")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "knee")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "roundhouse")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "uppercut")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "slam")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "heeldrop")
+after "@pulse 1"
+after ""
+scene
+    combo_asks(att, "")
+after "@pulse 1"
+after ""
+
+journey "more: prompt, seats" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    let seat = read_object(255)
+    char_set_sits(att, seat)
+    obj_set_sitting(seat, att)
+    char_plr_set(att, player_flag::healt, true)
+after "@pulse 1"
+after ""
+scene
+    char_plr_set(att, player_flag::healt, false)
+    char_set_position(att, POS_SITTING)
+after "@pulse 1"
+after ""
+scene
+    char_set_position(att, POS_RESTING)
+after "@pulse 1"
+after ""
+scene
+    char_set_position(att, POS_SLEEPING)
+after "@pulse 1"
+after ""
+
+journey "more: prompt, the charge" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    vitals_percent(att, "charge", 100)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 95)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 90)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 85)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 80)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 75)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 70)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 65)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 60)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 55)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 50)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 45)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 40)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 35)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 30)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 25)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 20)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 15)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 10)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 5)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 1)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::disperc, true)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::nodec, true)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::disperc, false)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "charge", 0)
+after "@pulse 1"
+after ""
+
+journey "more: prompt, the barrier" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_aff_set(att, aff_flag::sanctuary, true)
+    char_aff_set(att, aff_flag::fireshield, true)
+    vitals_percent(att, "barrier", 80)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 75)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 70)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 65)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 60)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 55)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 50)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 45)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 40)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 35)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 30)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 25)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 20)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 15)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 10)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 5)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 1)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "barrier", 0)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::disperc, true)
+    vitals_percent(att, "barrier", 30)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::nodec, true)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::disperc, false)
+after "@pulse 1"
+after ""
+
+journey "more: prompt, vitals" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_prf_set(att, pref_flag::dispki, true)
+    char_prf_set(att, pref_flag::dispmove, true)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 100)
+    vitals_percent(att, "ki", 100)
+    vitals_percent(att, "stamina", 100)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 40)
+    vitals_percent(att, "ki", 40)
+    vitals_percent(att, "stamina", 40)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 5)
+    vitals_percent(att, "ki", 5)
+    vitals_percent(att, "stamina", 5)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::disperc, true)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 100)
+    vitals_percent(att, "ki", 100)
+    vitals_percent(att, "stamina", 100)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 80)
+    vitals_percent(att, "ki", 80)
+    vitals_percent(att, "stamina", 80)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 60)
+    vitals_percent(att, "ki", 60)
+    vitals_percent(att, "stamina", 60)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 30)
+    vitals_percent(att, "ki", 30)
+    vitals_percent(att, "stamina", 30)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 5)
+    vitals_percent(att, "ki", 5)
+    vitals_percent(att, "stamina", 5)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 0)
+    vitals_percent(att, "ki", 0)
+    vitals_percent(att, "stamina", 0)
+after "@pulse 1"
+after ""
+scene
+    char_prf_set(att, pref_flag::disperc, false)
+    char_prf_set(att, pref_flag::disptnl, false)
+    char_prf_set(att, pref_flag::disphp, false)
+    char_prf_set(att, pref_flag::dispki, false)
+    char_prf_set(att, pref_flag::dispmove, false)
+after "@pulse 1"
+after ""
+
+journey "more: prompt, the clock, money and hunger" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_prf_set(att, pref_flag::distime, true)
+    char_prf_set(att, pref_flag::disgold, true)
+    char_prf_set(att, pref_flag::disprac, true)
+    char_prf_set(att, pref_flag::dishuth, true)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 48)
+    char_set_conditions(att, THIRST, 48)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 40)
+    char_set_conditions(att, THIRST, 40)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 30)
+    char_set_conditions(att, THIRST, 30)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 20)
+    char_set_conditions(att, THIRST, 20)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 15)
+    char_set_conditions(att, THIRST, 15)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 10)
+    char_set_conditions(att, THIRST, 10)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 5)
+    char_set_conditions(att, THIRST, 5)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, 0)
+    char_set_conditions(att, THIRST, 0)
+after "@pulse 1"
+after ""
+scene
+    char_set_conditions(att, HUNGER, -1)
+    char_set_conditions(att, THIRST, -1)
+after "@pulse 1"
+after ""
+scene
+    world.time_info.hours = 0
+after "@pulse 1"
+after ""
+scene
+    world.time_info.hours = 15
+after "@pulse 1"
+after ""
+
+journey "more: prompt, the automatic prompt" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    char_set_class_level(att, 500)
+    char_prf_set(att, pref_flag::dispauto, true)
+after "@pulse 1"
+after ""
+scene
+    vitals_percent(att, "health", 10)
+    vitals_percent(att, "ki", 10)
+    vitals_percent(att, "stamina", 10)
+after "@pulse 1"
+after ""
+
+# ---- more coming back, and two at once -----------------------------------------------------------------------------
+
+journey "more: deleting, a cheap race's character" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    admin_set(att, ADMLVL_NONE)
+    char_set_race(att, RACE_MUTANT)
+    char_set_class_level(att, 30)
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "1"
+after ""
+after "4"
+after "yes"
+
+journey "more: reconnecting, to a body switched away from" drive
+    other_account_with_testchar()
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    let critter = read_mobile(323)
+    char_to_room(critter, char_get_in_room(att))
+    do_switch(att, "critter13", 0, 0)
+after "@pulse 1"
+after ""
+after "@pulse 1"
+after "@client two"
+after "Other"
+after "Pa55word1"
+after "1"
+after ""
+after "@client main"
+after "@show"
+
+journey "more: account, the same new name twice at once"
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+line "@client two"
+line "Second"
+line "y"
+line "second@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+
+journey "more: account, deleting it with a character" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "quit"
+after "@leave"
+after "@connect"
+after "Tester"
+after "Pa55word1"
+after "d"
+after "yes"
+
+journey "more: finger, an account" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "finger tester"
+after "@pulse 1"
+scene
+    admin_set(att, ADMLVL_IMMORT)
+after "finger tester"
+after "@pulse 1"
+scene
+    admin_set(att, ADMLVL_NONE)
+after "finger tester"
+after "@pulse 1"
+after "finger nobody"
+
+journey "more: copyover, the warnings before one" drive
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+after "@pulse 1"
+scene
+    world.copyover_timer = 125
+after "@pulse 700"
+after "@show"
