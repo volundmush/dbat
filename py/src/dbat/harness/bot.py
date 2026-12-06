@@ -104,9 +104,9 @@ class _replay:
 
     def _send_real_output(self, c: _connection) -> None:
         """A connection's output goes through the game's real output code, and the client reads it."""
-        from dbat.net.game_loop import game_send_output
+        from dbat.net.output import FlushResult
 
-        if c.d.output.text and game_send_output(c.d) >= 0:
+        if c.d.output.text and c.d.flush() is not FlushResult.LOST:
             while True:
                 try:
                     data = os.read(c.peer, 32768)
@@ -117,7 +117,6 @@ class _replay:
                 self._fingerprint_bytes(data)
 
     def take_all_output(self) -> None:
-        from dbat.net.output import reset_output
         from dbat.util.encoding import encode
 
         self.forget_closed_connections()
@@ -128,7 +127,7 @@ class _replay:
         for d in self.g.each_connection():
             self._mask(d)
             self._fingerprint_bytes(encode(d.output.text))
-            reset_output(d.world, d.output)
+            d.output.reset(d.world)
 
     # ---- the connections ----
 

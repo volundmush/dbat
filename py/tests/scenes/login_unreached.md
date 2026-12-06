@@ -26,14 +26,16 @@ Of the 2,681 lines in scope, 205 are unreached (657 before N0's journeys); all a
   `Editor.leave()` finds no character and logs nothing.
 - net/input.py 32: a queued line longer than an input line; typed lines are cut before they're queued, and aliases
   can't grow one past it.
-- net/prompt.py 57: the automatic prompt's KI, which compares `ki()`, always 0 (a quirk for N8).
-- net/prompt.py 305, 331: a maximum ki or stamina of 0 or less; a playing character always has some.
+- net/prompt.py `_auto_vitals`'s KI (57 then), which compares `ki()`, always 0 (a quirk for N8).
+- net/prompt.py `_gauge`'s percentage with a maximum ki or stamina of 0 or less (305, 331 then); a playing character
+  always has some.
 
 ## Failures the fixture can't produce
 - net/accounts.py 35, 37-38, 65-66, 108, 122-123: an account file that can't be read or written, or that's gone while
   its owner is in the account menu.
 - net/connection.py 108-109: a player limit of 0 or less (the server exits); 159: an accept() that fails.
-- net/output.py 137-138, 173-174, net/input.py 147: a socket write that fails; the harness's sockets don't.
+- net/output.py `flush_output`'s and `send_now`'s lost client (137-138, 173-174 then), net/input.py 147: a socket
+  write that fails; the harness's sockets don't.
 - net/copyover.py 206-223: a copyover aborted because the server can't be run or the copyover file can't be written.
 
 ## Copyover's own process
@@ -64,11 +66,12 @@ too: running a copyover out from a journey would exec the test process.
   (none does in the fixture); 1479: a stat set above 100 with more than 100 points in the pool.
 - net/game_loop.py 59: an alias line with no first word; 156-167, 279-281: the heartbeat's UID and usage logs and the
   time save, out of scope (the heartbeat table).
-- net/prompt.py 41-46: the text editor's prompts while writing a board message or mail (needs a board or a
-  postmaster); 165: a charge below 1% of the maximum; 269, 281: a weighted or transformed character's PL colour; 308,
-  334: KI or STA above 100%; 396: a group's health; 404: a prompt longer than MAX_PROMPT_LENGTH.
-- net/output.py 50: one text whose colour codes grow it past the whole buffer; `colourize` stops counting at the
-  buffer's size.
+- net/prompt.py (N4 made it part functions; the differential check in N4 compared 20,000 random characters'
+  prompts, these parts included): `_editor_prompt` while writing a board message or mail (needs a board or a
+  postmaster); `_charge_line`'s charge below 1% of the maximum; `_power_level`'s colour for a weighted or transformed
+  character; `_percent_colour` above 100% for KI or STA; `_extras`' group health; the cut at MAX_PROMPT_LENGTH.
+- net/output.py 50 then (now `OutputBuffer.write`'s overflow notice): one text whose colour codes grow it past the
+  whole buffer; `colourize` stops counting at the buffer's size.
 
 ## Quirks found so far (for the N8 review)
 
@@ -107,4 +110,10 @@ Found in N0:
  Q23 nanny.py   1050-1052 race refund on deletion is always 0 (race_rpp_refund's table commented out) -- dead branch
  Q24 vitals.py  set_current_stamina_percent sets nothing (out of scope: entities; noted only)
  Q25 nanny.py   _state_rmotd ignores what's typed (any line goes to the menu) -- probably intended; note only
+
+Found in N4:
+ Q26 info.py    stat room adds send()'s return, the room left in the output, to its column count, so it wraps after
+                every name (send_to_char's return in the C++ too)
+ Q27 output.py  when only the "\r" of an interrupted prompt's "\r\n" is sent, it counts as one character of the output
+                sent, which is then dropped
 ```

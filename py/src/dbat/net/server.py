@@ -31,7 +31,7 @@ from dbat.net.connection import close_all_sockets, close_socket, get_max_players
 from dbat.net.copyover import copyover_recover
 from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_process_commands
 from dbat.net.input import ReadResult
-from dbat.net.output import process_output
+from dbat.net.output import FlushResult
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
@@ -209,7 +209,7 @@ def _game_loop(g: GameWorld) -> None:
         for d in g.each_connection():
             r = d.ready
             if d.output.text and isinstance(r, platform.readiness) and r.writable:
-                if process_output(d) < 0:
+                if d.flush() is FlushResult.LOST:
                     mud_log("ERROR: Tried to send output to dead socket!")
                 else:
                     d.has_prompt = True

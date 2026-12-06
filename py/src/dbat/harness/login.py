@@ -131,12 +131,12 @@ class _journey_run:
 
     def received(self) -> str:
         """What the game has sent the client (one character for each byte, as the C++ record holds it)."""
-        from dbat.net.game_loop import game_send_output
+        from dbat.net.output import FlushResult
 
         c = self.c
         if c.d is None or c.peer < 0:
             return ""
-        if c.d.output.text and game_send_output(c.d) < 0:
+        if c.d.output.text and c.d.flush() is FlushResult.LOST:
             return ""
         got = b""
         while True:
@@ -227,7 +227,6 @@ class _journey_run:
         import socket as _socket
 
         from dbat.net.connection import close_socket
-        from dbat.net.game_loop import game_send_output
         from dbat.net.input import ReadResult
 
         c = self.c
@@ -261,7 +260,7 @@ class _journey_run:
             # sends n times without the client reading: the socket fills
             n = int(line[7:].split()[0])
             while n > 0 and self.still_connected() and d.output.text:
-                game_send_output(d)
+                d.flush()
                 n -= 1
             left = len(d.output.text) if self.still_connected() else 0
             self.print(f"{line}\n{left} bytes still waiting\n")

@@ -25,7 +25,7 @@ from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
 from dbat.net.messages import act, act_target
-from dbat.net.output import reset_output, write_to_descriptor
+from dbat.net.output import send_now
 from dbat.net.transport import NO_TRANSPORT, SocketTransport, Transport
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, player_special_data
@@ -92,7 +92,7 @@ def get_max_players(g: GameWorld) -> int:
 def _flush_queues(d: GameSession) -> None:
     """Empty the queues before closing connection."""
     g = d.world
-    reset_output(g, d.output)
+    d.output.reset(g)
     d.commands.clear()
 
 
@@ -134,7 +134,7 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     """Takes on a connected socket, unless the game is full or the site isn't welcome."""
     # make sure we have room for it
     if sum(1 for _ in g.each_connection()) >= g.config_info.operation.max_playing:
-        write_to_descriptor(SocketTransport(desc), "Sorry, CircleMUD is full right now... please try again later!\r\n")
+        send_now(SocketTransport(desc), "Sorry, CircleMUD is full right now... please try again later!\r\n")
         platform.close(desc)
         return 0
 
@@ -143,9 +143,7 @@ def game_add_connection(g: GameWorld, desc: int, host: str) -> int:
     # one host may not take all the slots
     from_same_ip = sum(1 for other in g.each_connection() if other.host == site)
     if from_same_ip >= MAX_CONNECTIONS_PER_IP:
-        write_to_descriptor(
-            SocketTransport(desc), "Too many connections from your address. Please close some and try again.\r\n"
-        )
+        send_now(SocketTransport(desc), "Too many connections from your address. Please close some and try again.\r\n")
         platform.close(desc)
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "Connection from [{}] refused: already {:d} connections from it", site,
                from_same_ip)  # fmt: skip

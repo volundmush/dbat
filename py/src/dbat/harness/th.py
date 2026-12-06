@@ -30,7 +30,6 @@ from dbat.harness.legacy_api import player_path
 from dbat.net.connection import add_descriptor
 from dbat.net.game_loop import game_process_commands
 from dbat.net.nanny import enter_player_game
-from dbat.net.output import reset_output
 from dbat.net.transport import NO_TRANSPORT
 from dbat.races import Race
 from dbat.senseis import Sensei
@@ -321,7 +320,7 @@ def th_output(ch: Character) -> str:
 
 def th_take_output(ch: Character) -> None:
     assert ch.desc is not None
-    reset_output(ch.desc.world, ch.desc.output)
+    ch.desc.output.reset(ch.desc.world)
 
 
 def th_file_text(path: str) -> str:

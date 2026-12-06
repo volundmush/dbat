@@ -7,7 +7,7 @@ from __future__ import annotations
 from enum import Enum, auto
 
 from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
-from dbat.net.output import write_to_descriptor
+from dbat.net.output import send_now
 from dbat.net.platform import io_status
 from dbat.util.args import skip_spaces
 from dbat.util.log import mud_log, mudlog
@@ -100,7 +100,7 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
     """What a typed line does before it is queued: '!' repeats the last command, '!text' the latest that starts with
     text, '^old^new' the last with old changed to new, and '--' cancels what is queued. False if the session is to be
     closed."""
-    if cut and write_to_descriptor(t.transport, f"Line too long.  Truncated to:\r\n{line}\r\n") < 0:
+    if cut and send_now(t.transport, f"Line too long.  Truncated to:\r\n{line}\r\n") is None:
         return False
     if t.snoop_by is not None:
         t.snoop_by.send("% {}\r\n", line)
@@ -129,7 +129,7 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
         return True
     # commands run at most one a pulse; a client sending far faster is flooding
     if t.commands.typed >= MAX_QUEUED_INPUT:
-        write_to_descriptor(t.transport, "\r\nToo many commands waiting to run; disconnecting.\r\n")
+        send_now(t.transport, "\r\nToo many commands waiting to run; disconnecting.\r\n")
         text = "Input flood from [{}]: more than {:d} commands queued; disconnecting."
         mudlog(t.world, LogLevel.COMPLETE, AdminLevel.GOD, True, text, t.host, MAX_QUEUED_INPUT)
         return False

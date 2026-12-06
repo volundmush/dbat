@@ -27,7 +27,7 @@ from dbat.net import platform
 from dbat.net.accounts import userLoad
 from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.nanny import enter_player_game
-from dbat.net.output import write_to_descriptor
+from dbat.net.output import send_now
 from dbat.net.transport import SocketTransport
 from dbat.storage.etc import (
     CopyoverMalformed,
@@ -91,7 +91,7 @@ def _close_orphaned_sockets(g: GameWorld) -> None:
         claimed = h == g.listener or any(d.transport.handle == h for d in g.each_connection())
         if not claimed:
             lost = "\n\rSomething went wrong during the folding. Please log back in.\n\r"
-            write_to_descriptor(SocketTransport(h), lost)
+            send_now(SocketTransport(h), lost)
             platform.close(h)
             closed += 1
     if closed:
@@ -105,7 +105,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         return
     # Write something, and check if it goes error-free
     transport = SocketTransport(sock)
-    if write_to_descriptor(transport, "\n\rFolding initiated...\n\r") < 0:
+    if send_now(transport, "\n\rFolding initiated...\n\r") is None:
         return  # nope: closed
     d = GameSession(g)
     init_descriptor(d, transport)  # set up various stuff
@@ -130,10 +130,10 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         userLoad(d, user)
         found = True
     if not found:  # Player file not found?!
-        write_to_descriptor(transport, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
+        send_now(transport, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
         close_socket(d)
         return
-    write_to_descriptor(transport, "\n\rFolding complete.\n\r")
+    send_now(transport, "\n\rFolding complete.\n\r")
     set_loadroom = ch.load_room
     ch.load_room = loadroom
     enter_player_game(d)
@@ -243,16 +243,16 @@ def execute_copyover(g: GameWorld) -> None:
         handle = transport.handle
         sock = handle if handle is not None else platform.no_handle
         if player is None:
-            write_to_descriptor(transport, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
+            send_now(transport, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
             close_socket(d)  # throw'em out
             continue
         if d.output.text:
-            write_to_descriptor(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')
+            send_now(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')
         if d.state != ConnectionState.PLAYING:
-            write_to_descriptor(transport, "\n\rWhatever you were editing has been lost.\n\r")
+            send_now(transport, "\n\rWhatever you were editing has been lost.\n\r")
         Crash_rentsave(player, 0)
         save_player(player)
-        write_to_descriptor(transport, _FOLD)
+        send_now(transport, _FOLD)
         kept.append(sock)
 
     # Everything the game was started with, so that it comes back the same, and in the same place.

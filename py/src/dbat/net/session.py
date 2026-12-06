@@ -12,13 +12,14 @@ from dbat.net.transport import NO_TRANSPORT, Transport
 from dbat.structs import Account, ChargenDraft
 lazy from dbat.entities import Character
 lazy from dbat.net.input import ReadResult
+lazy from dbat.net.output import FlushResult
 lazy from dbat.net.platform import readiness
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.structs import GameWorld
 lazy from dbat.util.formatting import Formattable
 
-__all__ = ["CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
+__all__ = ["OVERFLOW", "CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
 
 
 @dataclass(slots=True, eq=False)
@@ -94,10 +95,14 @@ class History:
         return None
 
 
+OVERFLOW = "**OVERFLOW**\r\n"
+
+
 @dataclass(slots=True, eq=False)
 class OutputBuffer:
     """What a session is yet to be sent. It holds SMALL_BUFSIZE - 1 characters until a text doesn't fit, then
-    LARGE_BUFSIZE - 1 (large); when that's full, it is in the overflow state and takes nothing more."""
+    LARGE_BUFSIZE - 1 (large); when that's full, it is in the overflow state and takes nothing more. The world counts
+    the switches to a large buffer, the overflows, and the most large buffers in use at once (who's stats)."""
 
     text: str = ""
     large: bool = False
@@ -105,6 +110,32 @@ class OutputBuffer:
     def room(self) -> int:
         """How many more characters it holds."""
         return (LARGE_BUFSIZE if self.large else SMALL_BUFSIZE) - 1 - len(self.text)
+
+    def write(self, g: GameWorld, text: str, wanted: int) -> bool:
+        """Adds text, which would have been wanted characters long had all of it been kept (its colour codes worked
+        out); True if what didn't fit was cut off."""
+        if wanted >= LARGE_BUFSIZE:  # too long for any buffer: it ends with the overflow notice
+            text = text[: min(len(text), LARGE_BUFSIZE - 1 - len(OVERFLOW))] + OVERFLOW
+        cut = len(text) + len(self.text) + 1 > LARGE_BUFSIZE
+        if cut:  # as much as a large buffer has room for, which leaves it in the overflow state
+            text = text[: LARGE_BUFSIZE - len(self.text) - 1]
+            g.buf_overflows += 1
+        # a text that only just fits goes in a large buffer instead (unless this is one: then it fills it)
+        if not (self.room() > len(text) or (self.large and self.room() == len(text))):
+            g.buf_switches += 1
+            self.large = True
+            # each connection keeps the large buffer it got from the C++'s pool, so this counts those in use
+            g.buf_large_in_use += 1
+            g.buf_largecount = max(g.buf_largecount, g.buf_large_in_use)
+        self.text += text
+        return cut
+
+    def reset(self, g: GameWorld) -> None:
+        """Back to an empty small buffer (a large one goes back to the pool)."""
+        if self.large:
+            g.buf_large_in_use -= 1
+        self.large = False
+        self.text = ""
 
 
 @dataclass(slots=True, eq=False)
@@ -142,11 +173,23 @@ class GameSession:
     title: str = ""
 
     def send(self, fmt: str, *args: Formattable) -> int:
-        """Sends the text (formatted as str_format() formats it, if there are args): the room left in the output."""
-        from dbat.net.output import write_to_output
+        """Queues the text to be sent (formatted as str_format() formats it, if there are args), its colour codes
+        worked out for the character: the room left in the output (nothing is queued once it overflowed)."""
+        from dbat.net.output import colour_for
         from dbat.util.formatting import str_format
 
-        return write_to_output(self, str_format(fmt, *args) if args else fmt)
+        if self.output.room() == 0:
+            return 0
+        text, wanted = colour_for(self, str_format(fmt, *args) if args else fmt)
+        if self.output.write(self.world, text, wanted) and self.character is not None:
+            self.character.overf = True
+        return self.output.room()
+
+    def flush(self) -> FlushResult:
+        """Sends what's queued, with the prompt; closes the session if its client is gone (net/output.py)."""
+        from dbat.net.output import flush_output
+
+        return flush_output(self)
 
     def read(self) -> ReadResult:
         """Reads what the client has sent, and queues each whole line typed (net/input.py)."""
