@@ -206,6 +206,12 @@ class GameSession:
         if found is not None and found.prompt is not None:
             found.prompt(self)
 
+    def close(self) -> None:
+        """Closes the session: its transport, its queues, and its character's link (net/connection.py)."""
+        from dbat.net.connection import close_session
+
+        close_session(self)
+
     def parse(self, line: str) -> None:
         """Runs a line typed while not playing, by the menu of the state it's in (net/login.py)."""
         from dbat.net.login import parse_line

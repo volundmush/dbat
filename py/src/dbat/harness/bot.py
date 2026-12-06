@@ -153,7 +153,6 @@ class _replay:
     def do_action(self, line: bytes) -> None:
         """Does one journal line."""
         from dbat.entities.world_audit import world_audit
-        from dbat.net.connection import close_socket
         from dbat.util.encoding import decode
         from dbat.util.rng import circle_srandom
 
@@ -202,7 +201,7 @@ class _replay:
         elif text.startswith("leave "):
             c = self.find_connection(text[6:])
             if c is not None:
-                close_socket(c.d)  # what the game does when a connection hangs up
+                c.d.close()  # what the game does when a connection hangs up
         elif text.startswith("clock "):
             self.clock_jumps += c_atol(text[6:])
             g.pinned_time = START_TIME + self.clock_jumps + g.pulse // PASSES_PER_SEC

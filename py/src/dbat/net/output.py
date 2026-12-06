@@ -77,8 +77,6 @@ def _packet(t: GameSession) -> str:
 def flush_output(t: GameSession) -> FlushResult:
     """Sends what's queued for t, with the prompt, as much as its transport takes; what it doesn't take goes first
     next time. A snooper is sent a copy of the output."""
-    from dbat.net.connection import close_socket
-
     packet = _packet(t)
     unprompted = packet[2:]
     if t.has_prompt:  # it interrupts the last prompt
@@ -89,7 +87,7 @@ def flush_output(t: GameSession) -> FlushResult:
     else:
         sent = send_now(t.transport, unprompted)
     if sent is None:
-        close_socket(t)
+        t.close()
         return FlushResult.LOST
     if sent == 0:
         return FlushResult.FULL

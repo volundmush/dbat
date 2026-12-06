@@ -27,8 +27,7 @@ from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
-from dbat.net.connection import add_descriptor
-from dbat.net.game_loop import game_process_commands
+from dbat.net.game_loop import run_commands
 from dbat.net.login import enter_player_game
 from dbat.net.transport import NO_TRANSPORT
 from dbat.races import Race
@@ -163,9 +162,9 @@ def _boot_here(when: int, log_mode: str) -> GameWorld:
 
 def th_stop(g: GameWorld) -> None:
     """The game freed, as a shutdown frees it: its connections closed (the log closed too)."""
-    from dbat.net.connection import close_all_sockets
+    from dbat.net.connection import close_all
 
-    close_all_sockets(g)
+    close_all(g)
     if _logfile is not None:
         _logfile.close()
 
@@ -185,7 +184,7 @@ def th_shutdown(g: GameWorld) -> None:
 
 
 def _new_test_descriptor(g: GameWorld) -> GameSession:
-    d = add_descriptor(g, NO_TRANSPORT, "test")
+    d = g.accept(NO_TRANSPORT, "test")
     d.state = ConnectionState.PLAYING  # as it was made: the caller puts the player in the game
     d.account.user = d.account.password = d.account.email = "Test"
     d.account.slots = ["Empty"] * len(d.account.slots)
@@ -231,7 +230,7 @@ def th_type(ch: Character, line: str) -> None:
     d.commands.put(line[: MAX_INPUT_LENGTH - 1], False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0
-    game_process_commands(g)
+    run_commands(g)
 
 
 def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
@@ -239,13 +238,14 @@ def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
     client's end is returned with it. A connection the game refuses is (None, -1), its end closed."""
     import socket
 
-    from dbat.net.connection import game_add_connection
+    from dbat.net.connection import admit
+    from dbat.net.transport import SocketTransport
 
     ours, theirs = socket.socketpair(socket.AF_UNIX, socket.SOCK_STREAM)
     ours.setblocking(False)
     theirs.setblocking(False)
     game_fd, peer = ours.detach(), theirs.detach()
-    game_add_connection(g, game_fd, "127.0.0.1")
+    admit(g, SocketTransport(game_fd), "127.0.0.1")
     # a new connection goes on the front, and a refused one is closed
     newest = g.descriptors.newest()
     if newest is not None and newest.transport.handle == game_fd:
@@ -257,7 +257,6 @@ def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
 def th_send(d: GameSession, peer: int, data: bytes) -> bool:
     """The client sends data, and the game reads it and runs what it can: False if the game closed the connection."""
     g = d.world
-    from dbat.net.connection import close_socket
     from dbat.net.input import ReadResult
 
     try:
@@ -265,22 +264,22 @@ def th_send(d: GameSession, peer: int, data: bytes) -> bool:
     except OSError:
         return True  # the client's buffer is full: as far as the game knows, nothing was sent
     if d.read() is ReadResult.LOST:
-        close_socket(d)
+        d.close()
         return False
     if d.character is not None:
         d.character.wait = 0
-    game_process_commands(g)
+    run_commands(g)
     return True
 
 
 def th_pulses(g: GameWorld, n: int) -> None:
     """n pulses of the game: the commands waiting, the end of the pass, and the heartbeat."""
-    from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_process_commands
+    from dbat.net.game_loop import finish_sessions, game_heartbeat, run_commands
 
     while n > 0:
         n -= 1
-        game_process_commands(g)
-        game_finish_descriptors(g)
+        run_commands(g)
+        finish_sessions(g)
         g.pulse += 1
         game_heartbeat(g, g.pulse)
 
@@ -395,7 +394,6 @@ def th_flush_log() -> None:
 
 def th_existing_player(g: GameWorld, name: str) -> Character | None:
     """Logs in a copy of a player with a save file; None (the connection closed) if it can't be loaded."""
-    from dbat.net.connection import close_socket
     from dbat.storage.players import load_player
 
     d = _new_test_descriptor(g)
@@ -405,7 +403,7 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     ch.desc = d
     d.character = ch
     if load_player(name, ch) < 0:
-        close_socket(d)
+        d.close()
         return None
     enter_player_game(d)
     d.state = ConnectionState.PLAYING
@@ -419,4 +417,4 @@ def th_type_at(d: GameSession, line: str) -> None:
     d.commands.put(line[: MAX_INPUT_LENGTH - 1], False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0
-    game_process_commands(g)
+    run_commands(g)

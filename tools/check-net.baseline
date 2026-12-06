@@ -1,3 +1,1 @@
 # check-net.py's counts: <C-shaped things in the networking, and its old names anywhere> <file>. Lower it with tools/check-net.py --update.
-1 py/src/dbat/net/connection.py
-1 py/src/dbat/net/game_loop.py

@@ -226,7 +226,6 @@ class _journey_run:
         """The network journeys' own doings; False if line isn't one."""
         import socket as _socket
 
-        from dbat.net.connection import close_socket
         from dbat.net.input import ReadResult
 
         c = self.c
@@ -271,7 +270,7 @@ class _journey_run:
             sock.close()
             is_open = d.read() is not ReadResult.LOST
             if not is_open:
-                close_socket(d)
+                d.close()
             self.print(f"> {line}\n" + ("(still open)" if is_open else "(closed)") + "\n")
         elif line == "@drain":
             got = ""

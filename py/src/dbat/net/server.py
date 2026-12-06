@@ -27,9 +27,9 @@ from dbat.consts import (
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
 from dbat.net import platform
-from dbat.net.connection import close_all_sockets, close_socket, get_max_players, new_descriptor
+from dbat.net.connection import accept_waiting, close_all, get_max_players
 from dbat.net.copyover import copyover_recover
-from dbat.net.game_loop import game_finish_descriptors, game_heartbeat, game_process_commands
+from dbat.net.game_loop import finish_sessions, game_heartbeat, run_commands
 from dbat.net.input import ReadResult
 from dbat.net.output import FlushResult
 from dbat.storage.etc import load_config, load_toplist, save_time
@@ -114,7 +114,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
 
     Crash_save_all(g)
     mud_log("Closing all sockets.")
-    close_all_sockets(g)
+    close_all(g)
     if isinstance(g.listener, int):
         platform.close(g.listener)
     if g.circle_reboot != 2:
@@ -188,22 +188,22 @@ def _game_loop(g: GameWorld) -> None:
 
         # If there are new connections waiting, accept them. (They are polled from the next pulse on.)
         if polled.at(0).readable:
-            new_descriptor(g)
+            accept_waiting(g)
 
         # Kick out sockets in an error state, and hung-up ones with nothing left to read
         for d in g.each_connection():
             r = d.ready
             if isinstance(r, platform.readiness) and (r.failed or (r.hung_up and not r.readable)):
                 d.ready = platform.readiness()
-                close_socket(d)
+                d.close()
 
         # Process descriptors with input pending
         for d in g.each_connection():
             r = d.ready
             if isinstance(r, platform.readiness) and r.readable and d.read() is ReadResult.LOST:
-                close_socket(d)
+                d.close()
 
-        game_process_commands(g)
+        run_commands(g)
 
         # Send queued output out to the operating system (ultimately to user).
         for d in g.each_connection():
@@ -214,7 +214,7 @@ def _game_loop(g: GameWorld) -> None:
                 else:
                     d.has_prompt = True
 
-        game_finish_descriptors(g)
+        finish_sessions(g)
 
         # Now, we execute as many pulses as necessary--just one if we haven't missed any pulses, or make up for lost
         # time if we missed a few pulses by sleeping for too long.

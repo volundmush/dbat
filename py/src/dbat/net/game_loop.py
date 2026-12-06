@@ -1,5 +1,5 @@
 """The main loop, as libs/dbat/src/net/game_loop.cpp: so far running the commands queued on each connection, the end
-of a pass (game_finish_descriptors()), and the heartbeat's table, as the test harness drives them. A beat that isn't
+of a pass (finish_sessions()), and the heartbeat's table, as the test harness drives them. A beat that isn't
 ported raises when it comes due. (The loop itself and the sockets are P6.)"""
 
 from __future__ import annotations
@@ -22,20 +22,21 @@ from dbat.consts import (
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.object_utils import broken_update
 from dbat.entities.relocate import char_to_room
-from dbat.net.connection import check_idle_menu, check_idle_passwords, close_socket
+from dbat.net.connection import time_out_menus, time_out_passwords
 from dbat.net.messages import act, act_target
 from dbat.structs import GameWorld
 from dbat.systems.aliases import find_alias, perform_complex_alias
 from dbat.util.args import take_word
+from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-lazy from dbat.net.session import GameSession
+lazy from dbat.net.session import GameSession, QueuedLine
 
 __all__ = [
-    "game_finish_descriptors",
+    "finish_sessions",
     "game_heartbeat",
-    "game_process_commands",
     "perform_alias",
+    "run_commands",
 ]
 
 
@@ -63,52 +64,64 @@ def perform_alias(d: GameSession, line: str) -> tuple[bool, str]:
     return True, line
 
 
-def game_process_commands(g: GameWorld) -> None:
-    for _, d in list(g.descriptors.visit()):
+def _next_command(d: GameSession) -> QueuedLine | None:
+    """The line d is to run this pass, if any: none while its character waits out a command (each pass takes a pulse
+    off the wait). A character who runs one is pulled back from the void, if it idled there, and waits a pulse."""
+    ch = d.character
+    if ch is not None:
         # Not combined to retain --(d->wait) behavior. -gg 2/20/98. If no wait state, no subtraction. If there is a
         # wait state then 1 is subtracted. Therefore we don't go less than 0 ever and don't require an 'if' bracket.
-        ch = d.character
-        if ch is not None:
-            ch.wait = ch.wait - (1 if ch.wait > 0 else 0)
-            if ch.wait:
-                continue
+        ch.wait = ch.wait - (1 if ch.wait > 0 else 0)
+        if ch.wait:
+            return None
 
-        nxt = d.commands.get()
-        if nxt is None:
-            continue
-        comm, aliased = nxt.text, nxt.aliased
+    line = d.commands.get()
+    if line is None:
+        return None
 
-        if ch is not None:
-            # Reset the idle timer & pull char back from void if necessary
-            ch.timer = 0
-            if d.state == ConnectionState.PLAYING and ch.was_in_room is not None:
-                if ch.in_room is not None:
-                    ch.leave()
-                char_to_room(ch, ch.was_in_room)
-                ch.was_in_room = None
-                act("$n has returned.", True, ch, None, None, act_target(act_to.room))
-            ch.wait = 1
-        d.has_prompt = False
-
-        if d.text_editor is not None:  # Writing boards, mail, etc.
-            d.text_editor.add_line(comm)
-            continue
-        if d.state != ConnectionState.PLAYING:  # In menus, etc.
-            d.parse(comm)
-            continue
-        if aliased:  # To prevent recursive aliases.
-            d.has_prompt = True  # To get newline before next cmd output.
-        else:
-            queued, comm = perform_alias(d, comm)  # Run it through aliasing system
-            if queued:
-                nxt = d.commands.get()
-                if nxt is not None:
-                    comm = nxt.text
-        assert ch is not None
-        ch.execute_command(comm)  # Send it to interpreter
+    if ch is not None:
+        # Reset the idle timer & pull char back from void if necessary
+        ch.timer = 0
+        if d.state == ConnectionState.PLAYING and ch.was_in_room is not None:
+            if ch.in_room is not None:
+                ch.leave()
+            char_to_room(ch, ch.was_in_room)
+            ch.was_in_room = None
+            act("$n has returned.", True, ch, None, None, act_target(act_to.room))
+        ch.wait = 1
+    d.has_prompt = False
+    return line
 
 
-def game_finish_descriptors(g: GameWorld) -> None:
+def _run_command(d: GameSession, line: QueuedLine) -> None:
+    """A line to the text being written, the menu d is in, or (through the aliases) the command interpreter."""
+    comm = line.text
+    if d.text_editor is not None:  # Writing boards, mail, etc.
+        d.text_editor.add_line(comm)
+        return
+    if d.state != ConnectionState.PLAYING:  # In menus, etc.
+        d.parse(comm)
+        return
+    if line.aliased:  # To prevent recursive aliases.
+        d.has_prompt = True  # To get newline before next cmd output.
+    else:
+        queued, comm = perform_alias(d, comm)  # Run it through aliasing system
+        if queued:
+            nxt = d.commands.get()
+            if nxt is not None:
+                comm = nxt.text
+    nn(d.character).execute_command(comm)  # Send it to interpreter
+
+
+def run_commands(g: GameWorld) -> None:
+    """Each session runs the next line it has queued, if it isn't waiting."""
+    for _, d in list(g.descriptors.visit()):
+        line = _next_command(d)
+        if line is not None:
+            _run_command(d, line)
+
+
+def finish_sessions(g: GameWorld) -> None:
     """Marks the end of a pass over the input: prompts anyone left without output, closes anyone who is leaving."""
 
     # Print prompts for other descriptors who had no other output
@@ -119,7 +132,7 @@ def game_finish_descriptors(g: GameWorld) -> None:
     # Kick out folks in the CON_CLOSE or CON_DISCONNECT state
     for d in g.each_connection():
         if d.state in (ConnectionState.CLOSE, ConnectionState.DISCONNECT):
-            close_socket(d)
+            d.close()
 
 
 def _event_process(g: GameWorld) -> None:
@@ -207,7 +220,7 @@ def _ticks(g: GameWorld):
 
 
 @dataclass(frozen=True, slots=True)
-class _beat:
+class _Beat:
     """What the heartbeat does, and every how many pulses (some of the periods are the configuration's)."""
 
     every: Callable[[GameWorld], int]
@@ -268,31 +281,31 @@ def _timesave(g: GameWorld) -> None:
 
 
 # In the order the heartbeat does them (game_loop.cpp's HEARTBEAT)
-_HEARTBEAT: tuple[_beat, ...] = (
-    _beat(lambda g: 1, _event_process),
-    _beat(lambda g: PULSE_DG_SCRIPT, _script_trigger_check),
-    _beat(lambda g: _ticks(g).pulse_zone * PASSES_PER_SEC, _zone_update),
-    _beat(lambda g: _ticks(g).pulse_idlepwd * PASSES_PER_SEC, check_idle_passwords),  # 15 seconds
-    _beat(lambda g: PULSE_1SEC * 60, check_idle_menu),
-    _beat(lambda g: PULSE_1SEC * 60 * 60, _dg_log_uid_stats),  # 1 hour
-    _beat(lambda g: PULSE_2SEC, _base_and_fish),
-    _beat(lambda g: PULSE_1SEC * 15, _handle_songs),
-    _beat(lambda g: PULSE_1SEC, _wish_sys),
-    _beat(lambda g: _ticks(g).pulse_mobile * PASSES_PER_SEC, _mobile_activity),
-    _beat(lambda g: PULSE_AUCTION, _check_auction),
-    _beat(lambda g: _ticks(g).pulse_idlepwd * PASSES_PER_SEC // 15, _fight_stack),  # 1 second
-    _beat(
+_HEARTBEAT: tuple[_Beat, ...] = (
+    _Beat(lambda g: 1, _event_process),
+    _Beat(lambda g: PULSE_DG_SCRIPT, _script_trigger_check),
+    _Beat(lambda g: _ticks(g).pulse_zone * PASSES_PER_SEC, _zone_update),
+    _Beat(lambda g: _ticks(g).pulse_idlepwd * PASSES_PER_SEC, time_out_passwords),  # 15 seconds
+    _Beat(lambda g: PULSE_1SEC * 60, time_out_menus),
+    _Beat(lambda g: PULSE_1SEC * 60 * 60, _dg_log_uid_stats),  # 1 hour
+    _Beat(lambda g: PULSE_2SEC, _base_and_fish),
+    _Beat(lambda g: PULSE_1SEC * 15, _handle_songs),
+    _Beat(lambda g: PULSE_1SEC, _wish_sys),
+    _Beat(lambda g: _ticks(g).pulse_mobile * PASSES_PER_SEC, _mobile_activity),
+    _Beat(lambda g: PULSE_AUCTION, _check_auction),
+    _Beat(lambda g: _ticks(g).pulse_idlepwd * PASSES_PER_SEC // 15, _fight_stack),  # 1 second
+    _Beat(
         lambda g: (_ticks(g).pulse_idlepwd * PASSES_PER_SEC // 15) * 2,
         _homing_huge_broken,
     ),
-    _beat(lambda g: 1 * PASSES_PER_SEC, _copyover_check),  # EVERY second
-    _beat(lambda g: SECS_PER_MUD_HOUR * PASSES_PER_SEC, _hourly),
-    _beat(lambda g: (SECS_PER_MUD_HOUR // 3) * PASSES_PER_SEC, _point_update),
-    _beat(lambda g: _ticks(g).pulse_autosave * PASSES_PER_SEC, _autosave, lambda g: g.config_info.csd.auto_save),
-    _beat(lambda g: _ticks(g).pulse_sanity * 300 * PASSES_PER_SEC, _record_usage),
-    _beat(lambda g: _ticks(g).pulse_timesave * 900 * PASSES_PER_SEC, _timesave),
-    _beat(lambda g: 30 * PASSES_PER_SEC, _timed_dt),
-    _beat(lambda g: 1, _finish_extractions),  # Every pulse! Don't want them to stink the place up...
+    _Beat(lambda g: 1 * PASSES_PER_SEC, _copyover_check),  # EVERY second
+    _Beat(lambda g: SECS_PER_MUD_HOUR * PASSES_PER_SEC, _hourly),
+    _Beat(lambda g: (SECS_PER_MUD_HOUR // 3) * PASSES_PER_SEC, _point_update),
+    _Beat(lambda g: _ticks(g).pulse_autosave * PASSES_PER_SEC, _autosave, lambda g: g.config_info.csd.auto_save),
+    _Beat(lambda g: _ticks(g).pulse_sanity * 300 * PASSES_PER_SEC, _record_usage),
+    _Beat(lambda g: _ticks(g).pulse_timesave * 900 * PASSES_PER_SEC, _timesave),
+    _Beat(lambda g: 30 * PASSES_PER_SEC, _timed_dt),
+    _Beat(lambda g: 1, _finish_extractions),  # Every pulse! Don't want them to stink the place up...
 )
 
 

@@ -12,7 +12,6 @@ import sys
 from dbat.commands.informative.look import look_at_room
 from dbat.consts import (
     COPYOVER_FILE,
-    HOST_LENGTH,
     AdminLevel,
     AffFlag,
     ConnectionState,
@@ -24,7 +23,6 @@ from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.load_error import load_error
 from dbat.net import platform
-from dbat.net.connection import close_socket, init_descriptor, set_empty_account
 from dbat.net.login import enter_player_game
 from dbat.net.output import send_now
 from dbat.net.transport import SocketTransport
@@ -106,11 +104,8 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     transport = SocketTransport(sock)
     if send_now(transport, "\n\rFolding initiated...\n\r") is None:
         return  # nope: closed
-    d = GameSession(g)
-    init_descriptor(d, transport)  # set up various stuff
-    set_empty_account(d)  # what a new connection has, for Account.load() to fill in
-    d.host = host[:HOST_LENGTH]
-    g.descriptors.add(d.number, d)
+    d = g.accept(transport, host)
+    d.account.set_empty()  # what a new session has, for Account.load() to fill in
     d.state = ConnectionState.CLOSE
 
     # Now, find the pfile
@@ -130,7 +125,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
         found = True
     if not found:  # Player file not found?!
         send_now(transport, "\n\rSomehow, your character was lost during the folding. Sorry.\n\r")
-        close_socket(d)
+        d.close()
         return
     send_now(transport, "\n\rFolding complete.\n\r")
     set_loadroom = ch.load_room
@@ -243,7 +238,7 @@ def execute_copyover(g: GameWorld) -> None:
         sock = handle if handle is not None else platform.no_handle
         if player is None:
             send_now(transport, "\n\rSorry, we are rebooting. Come back in a few seconds.\n\r")
-            close_socket(d)  # throw'em out
+            d.close()  # throw'em out
             continue
         if d.output.text:
             send_now(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')

@@ -71,6 +71,7 @@ lazy from dbat.entities.object_utils import money_desc
 lazy from dbat.entities.objects import clear_object, obj_get_vnum
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.session import GameSession
+lazy from dbat.net.transport import Transport
 lazy from dbat.storage.files import append as append_file
 lazy from dbat.storage.paths import file_size
 lazy from dbat.systems.search import isname
@@ -223,6 +224,13 @@ class Account:
     level: int = 0
     customfile: bool = False
     rbank: int = 0
+
+    def set_empty(self) -> None:
+        """What a session holds before it has logged in to an account."""
+        self.user = "Empty"
+        self.password = "Empty"
+        self.email = "Empty"
+        self.slots = ["Empty"] * len(self.slots)
 
     def load(self, name: str) -> bool:
         """name's account file read over this one; False if there's none, or it can't be read (which is logged)."""
@@ -1041,6 +1049,26 @@ class GameWorld(WorldEdits):
     def each_connection(self) -> Iterator[GameSession]:
         """Every connection, playing or not."""
         return walk([(num, 0) for num, _ in self.descriptors.visit()], self.descriptors.find, lambda _: 0)
+
+    def accept(self, transport: Transport, host: str) -> GameSession:
+        """A new session on transport, from host, at the account name's prompt (its first prompt is the greeting's).
+        Numbers run from 1 to 999 and wrap, skipping any still in use."""
+        from dbat.consts import HOST_LENGTH, ConnectionState
+        from dbat.net.session import GameSession
+
+        d = GameSession(self, transport, host[:HOST_LENGTH])
+        d.login_time = self.now()
+        d.has_prompt = True
+        d.state = ConnectionState.GET_USER
+        while True:
+            self.last_desc += 1
+            if self.last_desc == 1000:
+                self.last_desc = 1
+            if not (self.descriptors.find(self.last_desc) is not None and self.descriptors.size() < 999):
+                break
+        d.number = self.last_desc
+        self.descriptors.add(d.number, d)
+        return d
 
     def each_fighting(self) -> Iterator[Character]:
         return each_member_of(self.combat_list)

@@ -35,7 +35,8 @@ Of the 2,681 lines in scope, 205 are unreached (657 before N0's journeys); all a
 - structs.py `Account.load`, `save`, `create` and `delete`, net/accounts.py `finger_account`'s bugged file (N5
   moved them; 35, 37-38, 65-66, 108, 122-123 then): an account file that can't be read or written, or that's gone while
   its owner is in the account menu.
-- net/connection.py 108-109: a player limit of 0 or less (the server exits); 159: an accept() that fails.
+- net/connection.py `get_max_players`: a player limit of 0 or less (the server exits); `accept_waiting`: an accept()
+  that fails.
 - net/output.py `flush_output`'s and `send_now`'s lost client (137-138, 173-174 then), net/input.py 147: a socket
   write that fails; the harness's sockets don't.
 - net/copyover.py 206-223: a copyover aborted because the server can't be run or the copyover file can't be written.
@@ -62,9 +63,9 @@ too: running a copyover out from a journey would exec the test process.
 - `Account.save` with no name, net/accounts.py `finger_account` and `reward_offline_user` (49, 62-63, 87-94 then):
   saving an account with no name, finger of an account that doesn't exist (finger checks the player first), and
   rewarding an account offline (`reward` and `rpp`, wizard commands).
-- net/connection.py 67: the 1,000th connection number wrapping to 1; 95: `desc_set_connected`, used only by the C++
-  scenes' bindings; 211: a snooper closing (only the snooped closing is journeyed); 221: hanging up while writing
-  mail; 237: closing while switched, with the body still connected.
+- structs.py `GameWorld.accept`: the 1,000th connection number wrapping to 1. net/connection.py `close_session`: a
+  snooper closing (only the snooped closing is journeyed), hanging up while writing mail, and closing while switched,
+  with the body still connected.
 - net/chargen.py 263-265: giving back a negative trait whose points are already spent; 634: a race that costs RPP
   (none does in the fixture); 1479: a stat set above 100 with more than 100 points in the pool.
 - net/game_loop.py 59: an alias line with no first word; 156-167, 279-281: the heartbeat's UID and usage logs and the
@@ -107,7 +108,7 @@ Found in N0:
  Q18 chargen.py android model: option 2 says "contrary to your linking"; only option 1 shows "Question (1 out of 10)",
                 and it has no line ending
  Q19 chargen.py "That is not a sex.." (two dots)
- Q20 chargen.py StatPoints.log_leave ("OLC: ... stops editing zone ...") is dead: close_socket frees the character first
+ Q20 chargen.py StatPoints.log_leave ("OLC: ... stops editing zone ...") is dead: GameSession.close frees the character first
  Q21 prompt.py  the automatic prompt's KI compares ki() (always 0) with max_ki (a bonus, normally 0, not the maximum),
                 so it never shows; PL and STA compare the real current and maximum values
  Q22 prompt.py  "FISHING -" lacks the space the other flags have ("FISHING - ")
