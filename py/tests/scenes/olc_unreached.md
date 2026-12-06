@@ -31,10 +31,8 @@ that rewrites one of these either keeps it unreachable, removes it, or adds the 
 
 ## Not reached, by reason (the rest)
 
-**Behind a quirk** (to come up in O10's review):
-- `GameWorld.delete_mob_prototype`, and `MobEditor.confirm_delete`'s yes and no, `script_left`: medit
-  asks for numbers only (`ask_gated`), so the script submenu can't be left and deleting can't be answered (the C++
-  plan's unfixed "numbers-only gate").
+**Behind a quirk:** none since O10 (medit's numbers-only gate, which kept its delete and script submenu out of reach, was
+fixed).
 
 **Failures the fixture can't produce** (a write that fails, a lookup the caller already made):
 - cedit 943-944, hedit 42-43, tedit 62-64 and 125-127, dg/olc 267-268: a file write failing.

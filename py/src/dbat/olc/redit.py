@@ -23,7 +23,7 @@ from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.olc.editor import Editor, clear_screen, text_or_undefined, yes_or_no
+from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
@@ -45,7 +45,7 @@ from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import parse_int, search_replace
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, vnum_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
@@ -380,7 +380,7 @@ class RoomEditor(Editor):
             case "s":
                 self.script.open(then=self.done)
             case "z":
-                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                message = wiznet_text(line)
                 CmdWiznet.run(self.ch, message)
             case _:
                 self.send("Invalid choice!")
@@ -401,7 +401,6 @@ class RoomEditor(Editor):
             self.menu()
         else:
             self.send("Please answer 'Y' or 'N': ")
-            self.done()  # quirk: and the main menu, as though something had changed
 
     def exit_choice(self, line: str) -> None:
         key = line[:1].lower()

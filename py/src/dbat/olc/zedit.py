@@ -19,7 +19,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Zone
 from dbat.entities.flags import toggle_flag
-from dbat.olc.editor import Answer, Editor, yes_or_no
+from dbat.olc.editor import Answer, Editor, wiznet_text, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.olc.text_editor import smash_tilde
@@ -41,7 +41,7 @@ from dbat.structs import (
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import parse_int, search_replace
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
@@ -103,9 +103,7 @@ _TRIGGER_TYPE = _ArgKind(
 _MAX_LOADED = _ArgKind(
     _say("Input the maximum number that can exist on the mud : "), None, lambda n: min(MAX_DUPLICATES, n)
 )
-_DOOR = _ArgKind(
-    _ask_door, lambda g, n: "Try again : " if n < 0 or n > len(Direction) else ""
-)  # quirk: one past the last
+_DOOR = _ArgKind(_ask_door, lambda g, n: "Try again : " if n < 0 or n >= len(Direction) else "")
 _REMOVED_VNUM = _ArgKind(_say("Input object's vnum : "), _obj_exists)
 _TRIGGER_VNUM = _ArgKind(
     _say("Enter the trigger VNum : "),
@@ -114,9 +112,7 @@ _TRIGGER_VNUM = _ArgKind(
     ),
 )
 _CONTEXT = _ArgKind(_say("Global's context (0 for none) : "))
-_WEAR_POSITION = _ArgKind(
-    _ask_wear, lambda g, n: "Try again : " if n < 0 or n > len(WearSlot) else ""
-)  # quirk: one past the last
+_WEAR_POSITION = _ArgKind(_ask_wear, lambda g, n: "Try again : " if n < 0 or n >= len(WearSlot) else "")
 _CONTAINER = _ArgKind(_say("Virtual number of the container : "), _obj_exists)
 _DOOR_STATE = _ArgKind(
     _say("0)  Door open\r\n1)  Door closed\r\n2)  Door locked\r\nEnter state of the door : "),
@@ -352,11 +348,11 @@ class ZoneEditor(Editor):
 
     def command_type_answer(self, line: str) -> None:
         letter = line[:1].upper()
-        self.command().command = Char.of(letter) if letter else Char(0)  # quirk: kept even when refused
         self.kind = next((k for k in _COMMANDS if k.letter == letter), None)
         if not letter or self.kind is None:
             self.send("Invalid choice, try again : ")
             return
+        self.command().command = Char.of(letter)
         if self.editing == 0:  # 'if-flag' not appropriate.
             self.command().if_flag = False
             self.start_arguments()
@@ -440,6 +436,7 @@ class ZoneEditor(Editor):
             return
         zone.remove_room_commands(self.room)
         mob_loaded = obj_loaded = False
+        kept = 0  # the commands put in so far
         subcmd = 0
         while (k := _letter(c := edit.cmd[subcmd])) != "S":
             skip = False
@@ -458,7 +455,8 @@ class ZoneEditor(Editor):
             else:
                 mob_loaded = obj_loaded = False
             if not skip:
-                zone.insert_command(c, subcmd)  # quirk: at its place among the room's, skipped ones and all
+                zone.insert_command(c, kept)
+                kept += 1
             subcmd += 1
         if self.settings_changed:
             zone.name = edit.name
@@ -541,7 +539,7 @@ class ZoneEditor(Editor):
             case "f":
                 self.flags.show()
             case "z":
-                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                message = wiznet_text(line)
                 CmdWiznet.run(ch, message)
             case _:
                 self.menu()

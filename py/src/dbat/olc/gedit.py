@@ -184,7 +184,12 @@ class GuildEditor(Editor):
 
     def set_trainer(self, line: str) -> None:
         g = self.world
-        if not line[:1].isdigit():  # quirk: so no guild master (-1) can't be asked for
+        if parse_int(line) == -1 and line.startswith("-1"):  # no guild master
+            self.guild.gm = None
+            self.guild.func = None
+            self.done()
+            return
+        if not line[:1].isdigit():
             self.send("Invalid response.\r\n")
             self.menu()
             return
@@ -223,9 +228,9 @@ class GuildEditor(Editor):
         self.ask_number(self.toggle_trader, help=_WITH_WHO.help)
 
     def toggle_trader(self, line: str) -> None:
-        trader = _limit(parse_int(line), 0, NUM_TRADERS - 1)
-        if trader > 0:  # quirk: the last can't be chosen
-            self.guild.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 2
+        trader = _limit(parse_int(line), 0, NUM_TRADERS)
+        if trader > 0:
+            self.guild.with_who ^= nn(TradeFlag.from_bit(trader - 1))  # 0 to NUM_TRADERS - 1
             self.no_train_menu()
             return
         self.done()
@@ -260,9 +265,9 @@ class GuildEditor(Editor):
             self.done()
             return
         guild = self.guild
-        if which is _Teaching.FEATS:  # quirk: any number is taken, listed or not, a negative one as the first
-            i = _limit(n, 0, NUM_FEATS_DEFINED - 1)
-            guild.set_teaches_feat(i, not guild.teaches_feat(i))
+        if which is _Teaching.FEATS:
+            if 0 <= n < NUM_FEATS_DEFINED and self.world.feat_list[n].in_game:  # only those listed
+                guild.set_teaches_feat(n, not guild.teaches_feat(n))
         else:
             skill = Skill.by_id(n)
             if skill is not None and skill in which.skills():

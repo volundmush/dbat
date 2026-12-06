@@ -85,7 +85,9 @@ class ExtraDescs:
                 elif self.how.says_unfinished:
                     e.send("You can't edit the next extra description without completing this one.\r\n")
                 self.menu()
-            case _ if self.how.others_leave:  # quirk: and an unfinished description stays
+            case _ if self.how.others_leave:  # as 0 does
+                if not self.finished():
+                    self.list[:] = [x for x in self.list if x is not self.editing]
                 self.then()
             case _:
                 self.menu()

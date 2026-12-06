@@ -26,7 +26,7 @@ from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mudlog
 from dbat.vnum import raw_or_none, zone_vnum
 
-__all__ = ["Answer", "Editor", "clear_screen", "minus_without_digit", "text_or_undefined", "yes_or_no"]
+__all__ = ["Answer", "Editor", "clear_screen", "minus_without_digit", "text_or_undefined", "wiznet_text", "yes_or_no"]
 
 type Answer = Callable[[str], None]  # what takes the next line typed
 
@@ -40,6 +40,11 @@ def clear_screen(d: descriptor_data) -> None:
 def text_or_undefined(text: str) -> str:
     """A text the builder left empty, as the files keep it"""
     return text if text else "undefined"
+
+
+def wiznet_text(line: str) -> str:
+    """What the main menu's "z" key sends to wiznet: the line, without the "z " (or "Z ") it starts with"""
+    return line[2:] if line[:2] in ("z ", "Z ") else line
 
 
 def yes_or_no(line: str) -> bool | None:

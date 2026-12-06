@@ -67,7 +67,7 @@ class _OrderText:
 
 
 _NAME = _OrderText("1", "name", 100, "@wToo long. Limit is 100 character.@n\r\n", True)
-_SHORT = _OrderText("2", "short_desc", 150, "@wToo long. Limit is 200 character.@n\r\n", False)  # quirk: says 200
+_SHORT = _OrderText("2", "short_desc", 150, "@wToo long. Limit is 150 character.@n\r\n", False)
 _LONG = _OrderText("3", "long_desc", 200, "@wToo long. Limit is 200 character.@n\r\n", False)
 
 type _Answer = Callable[[str], None]
@@ -127,10 +127,7 @@ class EquipmentOrder:
     def text_answer(self, t: _OrderText, line: str) -> None:
         if not line:
             self.send("@wNothing entered. Keeping what was previously entered.@n\r\n")
-            if isinstance(self, Restring) and t is not _NAME:  # quirk: the custom menu
-                self.custom_menu()
-            else:
-                self.menu()
+            self.menu()
             return
         if t.no_colour and "@" in line:
             self.send("@RNO COLORCODE IN THE KEYWORD NAME.@n")
@@ -296,7 +293,8 @@ class CustomOrder(EquipmentOrder):
             g.send_to_imm(str_format("Custom Eq: {} has canceled their custom eq construction.", ch.display_name()))
             self.finish()
             return
-        if not str_eq_nocase(line, "y"):  # quirk: anything else is ignored, and the question not asked again
+        if not str_eq_nocase(line, "y"):
+            self.send(self._QUESTION)
             return
 
         self.send("@wPurchase complete.@n\r\n")

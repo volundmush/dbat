@@ -88,9 +88,9 @@ def _list_range(ed: TextEditor, args: str) -> tuple[int, int] | None:
 
 
 class _NulText:
-    """format_text()'s copy of the text, written through a character at a time: a "\\0" planted in it ends a word,
-    and some are left there (quirk), so what is read from a place is the text up to the next "\\0". Reading past the
-    end gives "\\0", as the C++ string's terminator."""
+    """format_text()'s copy of the text, written through a character at a time: a "\\0" planted in it ends a word
+    (and is taken away again), so what is read from a place is the text up to the next "\\0". Reading past the end
+    gives "\\0", as the C++ string's terminator."""
 
     def __init__(self, text: str) -> None:
         self.chars = list(text)
@@ -120,18 +120,15 @@ def _format_text(text: str, indent: bool, ed: TextEditor, maxlen: int, low: int,
     copy = _NulText(text)
     at = 0
 
-    # the lines before low, as they are; quirk: an empty one is passed over, and the line after it written twice
+    # the lines before low, as they are
     i = 0
     while i < low - 1:
         rest = copy.from_(at)
-        first = len(rest) - len(rest.lstrip("\n"))
         newline = rest.find("\n")
-        if first == len(rest) or newline == -1:
+        if newline == -1:
             ed.send("There aren't that many lines!\r\n")
             return None
-        rest = rest[first:]
-        nl = rest.find("\n")
-        formatted.append((rest if nl == -1 else rest[:nl]) + "\n")
+        formatted.append(rest[: newline + 1])
         at += newline + 1
         i += 1
 
@@ -171,8 +168,10 @@ def _format_text(text: str, indent: bool, ed: TextEditor, maxlen: int, low: int,
 
             # At the end of the last line, with a delimiter last, at is on the newline after it: pass over the
             # newlines, so no extra blank line is added. (Welcor 04/04)
+            ended_at = None  # the line end that ends the word, if one does
             if _one_of("\n\r", copy[at]):
-                copy[at] = "\0"  # ends the word, and is left there
+                ended_at = (at, copy[at])
+                copy[at] = "\0"  # ends the word
                 at += 1
                 if copy[at] == "\n":
                     i += 1
@@ -206,6 +205,8 @@ def _format_text(text: str, indent: bool, ed: TextEditor, maxlen: int, low: int,
             line_chars += len(word)
             formatted.append(word)
             copy[at] = temp
+            if ended_at is not None:
+                copy[ended_at[0]] = ended_at[1]
 
         if cap_next_next and copy[at] != "\0":
             if line_chars + 3 - color_chars > PAGE_WIDTH:
@@ -319,8 +320,7 @@ def _replace_text(ed: TextEditor, args: str) -> None:
     if not ed.text:  # wb's fix for empty buffer replacement crashing
         return
     pattern, replacement = pieces[1], pieces[3]
-    # in size_t: a replacement shorter than the pattern by more than the text's length wraps around (quirk)
-    if (len(replacement) - len(pattern) + len(ed.text)) % (1 << 64) > ed.limit:
+    if len(ed.text) + len(replacement) - len(pattern) > ed.limit:
         ed.send("Not enough space left in buffer.\r\n")
         return
     ed.text, replaced = _replace_str(ed.text, pattern, replacement, all_, ed.limit)

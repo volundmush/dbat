@@ -4,7 +4,6 @@ control list has it, or new."""
 from __future__ import annotations
 
 import copy
-from enum import IntEnum
 
 from dbat.consts import (
     HOUSE_NUM_FLAGS,
@@ -41,28 +40,6 @@ _HOUSE_TYPES = name_table(("PLAYER_OWNED", "IMM_OWNED", "CLAN_OWNED", "UNOWNED")
 # The atrium directions' menu lines, in the order of the directions
 _ATRIUM_DIRECTIONS = ("North  ", "East   ", "South  ", "West   ", "Up     ", "Down   ", "NorthW ", "NorthE ", "SouthE ",
                       "SouthW ", "Inside ", "Outside")  # fmt: skip
-
-
-class _Mode(IntEnum):
-    """What the editor is asking, by the number each line typed is logged with ("hsedit_parse: OLC mode N")"""
-
-    MAIN_MENU = 0
-    CONFIRM_SAVE = 1
-    OWNER_MENU = 2
-    OWNER_NAME = 3
-    OWNER_ID = 4
-    ATRIUM = 6
-    DIR_MENU = 7
-    GUEST_MENU = 8
-    GUEST_ADD = 9
-    GUEST_DELETE = 10
-    GUEST_CLEAR = 11
-    FLAGS = 12
-    BUILD_DATE = 13
-    PAYMENT = 14
-    TYPE = 15
-    CONFIRM_DELETE = 16
-    NO_VNUM = 21
 
 
 fields(
@@ -103,7 +80,6 @@ class HouseEditor(Editor):
 
     def __init__(self, d: descriptor_data) -> None:
         super().__init__(d)
-        self.mode = _Mode.MAIN_MENU
         self.zone: Zone | None = None  # the zone the house's room is in
         self.number = room_vnum(0)  # the house's room, set before the editor opens
         self.house = house_control_rec()  # the house as it's being edited
@@ -111,14 +87,6 @@ class HouseEditor(Editor):
 
     def log_leave(self) -> None:
         self.log_stops_editing(self.zone.number if self.zone is not None else None)
-
-    def ask_as(self, mode: _Mode, answer: Answer, prompt: str = "") -> None:
-        self.mode = mode
-        self.ask(answer, prompt)
-
-    def parse(self, line: str) -> None:
-        mudlog(self.world, LogLevel.COMPLETE, AdminLevel.BUILDER, False, "(LOG) hsedit_parse: OLC mode {:d}", self.mode)
-        super().parse(line)
 
     def done(self) -> None:
         """Something was changed: back to the main menu"""
@@ -146,7 +114,7 @@ class HouseEditor(Editor):
             _HOUSE_TYPES[house.mode.id], _menu_date(house.built_on, "Unknown"), _menu_date(house.last_payment, "None"),
             _list_guests(g, house), (house.bitvector.mask_label_list() or "None "),
         )  # fmt: skip
-        self.ask_as(_Mode.MAIN_MENU, self.main_choice)
+        self.ask(self.main_choice)
 
     def owner_menu(self) -> None:
         g = self.world
@@ -155,7 +123,7 @@ class HouseEditor(Editor):
             "@gEnter choice : @n",
             g.player_name_or(self.house.owner, ""), self.house.owner,
         )  # fmt: skip  # no owner: "(null)", once
-        self.ask_as(_Mode.OWNER_MENU, self.owner_choice)
+        self.ask(self.owner_choice)
 
     def dir_menu(self) -> None:
         g = self.world
@@ -166,7 +134,7 @@ class HouseEditor(Editor):
             self.ch.send(
                 "WARNING: You cannot set an atium direction before selecting a valid room vnum\r\n(Press Enter)\r\n"
             )
-            self.ask_as(_Mode.NO_VNUM, lambda _: self.done())  # Just an 'enter' keypress - don't do anything
+            self.ask(lambda _: self.done())  # Just an 'enter' keypress - don't do anything
             return
         text = ""
         for direction in Direction:
@@ -175,7 +143,7 @@ class HouseEditor(Editor):
             text += str_format("@g{:d}@D)@g {}: @D(@c{}@D)\r\n", direction.id + 1, _ATRIUM_DIRECTIONS[direction.id],
                                "NO ROOM" if to is None else room_get_name(g, to))  # fmt: skip
         text += "@gQ@D)@g Back to main menu\r\n@gEnter atrium direction : @n"
-        self.ask_as(_Mode.DIR_MENU, self.dir_choice)
+        self.ask(self.dir_choice)
         self.ch.send(text)
 
     def type_menu(self) -> None:
@@ -185,7 +153,7 @@ class HouseEditor(Editor):
             if t.id % 2:
                 self.ch.send("\r\n")
         self.ch.send("\r\nEnter house type : ")
-        self.ask_as(_Mode.TYPE, self.set_type)
+        self.ask(self.set_type)
 
     def guest_menu(self) -> None:
         g = self.world
@@ -199,7 +167,7 @@ class HouseEditor(Editor):
             "@gQ@D)@g Back to main menu\r\n@gEnter selection @D(@gA@D/@gD@D/@gC@D/@gQ@D)@n: "
         )
         self.ch.send(text)
-        self.ask_as(_Mode.GUEST_MENU, self.guest_choice)
+        self.ask(self.guest_choice)
 
     def flags_menu(self) -> None:
         self.clear_screen()
@@ -209,7 +177,7 @@ class HouseEditor(Editor):
                 self.ch.send("\r\n")
         self.ch.send("\r\nHouse flags: @g{}@n\r\nEnter house flags, 0 to quit : ",
                      self.house.bitvector.mask_label_list() or "None ")  # fmt: skip
-        self.ask_as(_Mode.FLAGS, self.toggle_flag)
+        self.ask(self.toggle_flag)
 
     def save(self) -> None:
         """Puts the house into the house control list, and flags its rooms"""
@@ -252,9 +220,8 @@ class HouseEditor(Editor):
         if g.room(room) is None:
             mud_log("SYSERR: House {:d} had invalid vnum {:d}!", raw_or_none(self.house.vnum), raw_or_none(room))
         else:
-            # quirk: clears room_flag.bfs_mark, meant room_flag.house and room_flag.house_crash: their numbers or-ed as
-            # bits, 11 | 12 is 15
-            set_flag(g.room(room), RoomFlag.BFS_MARK, False)
+            set_flag(g.room(room), RoomFlag.HOUSE, False)
+            set_flag(g.room(room), RoomFlag.HOUSE_CRASH, False)
         delete_house(found.vnum)
         g.houses.remove(found)
         self.ch.send("House deleted.\r\n")
@@ -289,7 +256,7 @@ class HouseEditor(Editor):
         match answer:
             case "q" | "Q":
                 if self.changed:
-                    self.ask_as(_Mode.CONFIRM_SAVE, self.confirm_save, "")
+                    self.ask(self.confirm_save, "")
                     ch.send("Do you wish to save this house internally? : ")
                 else:
                     self.leave()
@@ -302,24 +269,24 @@ class HouseEditor(Editor):
                            "SYSERR: Invalid house VNUM in hsedit")  # fmt: skip
                 elif answer == "2":
                     ch.send("Enter atrium room vnum:")
-                    self.ask_as(_Mode.ATRIUM, self.set_atrium)
+                    self.ask(self.set_atrium)
                 else:
                     self.dir_menu()
             case "4":
                 self.type_menu()
             case "5":
                 ch.send("Set build date to now? (Y/N):")
-                self.ask_as(_Mode.BUILD_DATE, self.set_date(_Mode.BUILD_DATE))
+                self.ask(self.set_date(building=True))
             case "6":
                 ch.send("Set last payment as now? (Y/N) : ")
-                self.ask_as(_Mode.PAYMENT, self.set_date(_Mode.PAYMENT))
+                self.ask(self.set_date(building=False))
             case "7":
                 self.guest_menu()
             case "8":
                 self.flags_menu()
             case "x" | "X":
                 ch.send("Are you sure you want to delete this house? (Y/N) : ")
-                self.ask_as(_Mode.CONFIRM_DELETE, self.confirm_delete)
+                self.ask(self.confirm_delete)
             case _:
                 ch.send("Invalid choice!\r\n")
                 self.menu()
@@ -328,11 +295,11 @@ class HouseEditor(Editor):
         match line[:1]:
             case "1":
                 self.ch.send("Enter the name of the owner : ")
-                self.ask_as(_Mode.OWNER_NAME, self.set_owner(by_name=True))
+                self.ask(self.set_owner(by_name=True))
             case "2":
                 self.ch.send("Enter the user id of the owner : ")
-                self.ask_as(_Mode.OWNER_ID, self.set_owner(by_name=False))
-            case "Q":  # quirk: not 'q'
+                self.ask(self.set_owner(by_name=False))
+            case "Q" | "q":
                 self.menu()
             case _:
                 pass
@@ -391,22 +358,20 @@ class HouseEditor(Editor):
         self.house.atrium = exit_.to_room
         self.done()
 
-    def set_date(self, mode: _Mode) -> Answer:
-        def answer(line: str) -> None:  # quirk: any answer but 'n' counts as a change, though only 'y' makes one
+    def set_date(self, building: bool) -> Answer:
+        def answer(line: str) -> None:
             match line[:1]:
                 case "y" | "Y":
-                    if mode == _Mode.BUILD_DATE:
+                    if building:
                         self.house.built_on = self.world.now()
                     else:
                         self.house.last_payment = self.world.now()
+                    self.done()
                 case "n" | "N":
-                    self.ch.send("Build Date not changed\r\n" if mode == _Mode.BUILD_DATE
-                                 else "Last Payment Date not changed\r\n")  # fmt: skip
+                    self.ch.send("Build Date not changed\r\n" if building else "Last Payment Date not changed\r\n")
                     self.menu()
-                    return
                 case _:
-                    pass
-            self.done()
+                    self.ch.send("Set build date to now? (Y/N):" if building else "Set last payment as now? (Y/N) : ")
 
         return answer
 
@@ -429,7 +394,7 @@ class HouseEditor(Editor):
                     ch.send("Guest List Full! - delete some before adding more\r\nEnter selection (A/D/C/Q) : ")
                 else:
                     ch.send("Name of guest to add: ")
-                    self.ask_as(_Mode.GUEST_ADD, self.change_guest(adding=True))
+                    self.ask(self.change_guest(adding=True))
             case "d" | "D":
                 if not house.guests:
                     ch.send(
@@ -437,10 +402,10 @@ class HouseEditor(Editor):
                     )
                 else:
                     ch.send("Name of guest to delete : ")
-                    self.ask_as(_Mode.GUEST_DELETE, self.change_guest(adding=False))
+                    self.ask(self.change_guest(adding=False))
             case "c" | "C":
                 ch.send("Clear guest list? (Y/N) : ")
-                self.ask_as(_Mode.GUEST_CLEAR, self.clear_guests)
+                self.ask(self.clear_guests)
             case "q" | "Q":
                 self.menu()
             case _:
@@ -475,13 +440,12 @@ class HouseEditor(Editor):
     def clear_guests(self, line: str) -> None:
         match line[:1]:
             case "n" | "N":
-                self.ch.send("Invalid choice!")  # quirk: that's no answer
+                self.guest_menu()
             case "y" | "Y":
                 self.house.guests.clear()
                 self.ch.send("Guest List Cleared!")
                 self.changed = True
                 self.guest_menu()
-                self.done()  # quirk: and the main menu after it
             case _:
                 self.ch.send("Invalid choice!\r\nClear Guest List? (Y/N) : ")
 
@@ -516,7 +480,7 @@ def start_house_editor(d: descriptor_data, editor: HouseEditor, number: int) -> 
     if existing is not None:
         editor.house = copy.deepcopy(existing)
     elif len(g.houses) >= MAX_HOUSES:
-        # quirk: the session is left behind, though the builder isn't editing
+        d.olc = None  # (never opened)
         ch.send("MAX houses limit reached ({:d}) - Unable to create more.\r\n", MAX_HOUSES)
         mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
         return

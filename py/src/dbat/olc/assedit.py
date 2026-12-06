@@ -77,10 +77,7 @@ class AssemblyEditor(Editor):
                 save_assemblies(g)
                 self.leave()
             case "t" | "T":
-                for kind in AssemblyType:
-                    ch.send("@g{:>2d}@n) {:<20.20} {}", kind.id + 1, kind.label, "\r\n" if kind.id % 2 else "")
-                ch.send("Enter the assembly type : ")
-                self.ask(self.set_type)
+                self.type_menu()
             case "a" | "A":
                 ch.send("\r\nWhat is the vnum of the new component?")
                 self.ask(self.add_component)
@@ -93,20 +90,26 @@ class AssemblyEditor(Editor):
             case _:
                 self.menu()
 
+    def type_menu(self) -> None:
+        for kind in AssemblyType:
+            self.ch.send("@g{:>2d}@n) {:<20.20} {}", kind.id + 1, kind.label, "\r\n" if kind.id % 2 else "")
+        self.ch.send("Enter the assembly type : ")
+        self.ask(self.set_type)
+
     def set_type(self, line: str) -> None:
         if not line[:1].isdigit():
             self.menu()
         elif (kind := AssemblyType.by_id(_component_number(line) - 1)) is not None:
             self.type = kind
             self.menu()
-        # quirk: any other number is ignored, and the type is asked for again without asking
+        else:
+            self.type_menu()
 
     def add_component(self, line: str) -> None:
-        if not line[:1].isdigit():
+        if not line[:1].isdigit() or self.world.obj_proto(obj_vnum(_component_number(line))) is None:
             self.ch.send("That object does not exist. Please try again\r\n")
             self.menu()
             return
-        # quirk: whether the object exists isn't checked; the menu says ERROR for one that doesn't
         self.components.append(component_data(bExtract=True, bInRoom=False, lVnum=obj_vnum(_component_number(line))))
         self.menu()
 

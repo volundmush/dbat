@@ -217,7 +217,7 @@ class SocialEditor(Editor):
                     self.ask(self.confirm_save, "Do you wish to save your changes? : ")
                 else:
                     self.leave()
-            case "n":  # quirk: not 'N'
+            case "n" | "N":
                 self.ask_field(_COMMAND, "Enter action name: ")
             case "1":
                 self.ask_field(_SORT_AS, "Enter sort info for this action (for the command listing): ")

@@ -24,7 +24,7 @@ from dbat.entities import Character, MobPrototype, Zone
 from dbat.entities.characters import clear_char
 from dbat.entities.field_paths import set_path
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.olc.editor import Answer, Editor, text_or_undefined, yes_or_no
+from dbat.olc.editor import Answer, Editor, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.limits import MAX_MOB_DESC, MAX_MOB_EXP, MAX_MOB_GOLD
@@ -40,7 +40,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import parse_int, search_replace
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
@@ -224,7 +224,6 @@ class MobEditor(Editor):
         self.has_mob = False  # whether there's a mob to free
         self.changed = False
         self.gated = False  # the question asked takes numbers only
-        self.in_script = False  # the script submenu is open: its questions are gated too
         self.script = ScriptList(self, ScriptType.MOB)
 
     def release(self) -> None:
@@ -239,11 +238,10 @@ class MobEditor(Editor):
 
     def ask(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
         super().ask(answer, prompt, help)
-        self.gated = self.in_script
+        self.gated = False
 
     def ask_gated(self, answer: Answer, prompt: str = "", help: ContextHelp | None = None) -> None:
-        """A question taking numbers only (quirk: the script submenu and deleting too, which want letters: the
-        submenu can't be left, and nothing deleted)"""
+        """A question taking numbers only"""
         super().ask(answer, prompt, help)
         self.gated = True
 
@@ -372,22 +370,16 @@ class MobEditor(Editor):
                                ContextHelp.MEDIT_D_DESC)  # fmt: skip
                 self.changed = True
             case "s":
-                self.in_script = True
-                self.script.open(then=self.script_left)
+                self.script.open(then=self.done)
             case "w":
                 self.ask_gated(self.copy_from, "Copy what mob? ")
             case "x":
-                self.ask_gated(self.confirm_delete, "Are you sure you want to delete this mobile? ")
+                self.ask(self.confirm_delete, "Are you sure you want to delete this mobile? ")
             case "z":
-                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                message = wiznet_text(line)
                 CmdWiznet.run(self.ch, message)
-                self.done()  # quirk: as though something had changed
             case _:
                 self.menu()
-
-    def script_left(self) -> None:
-        self.in_script = False
-        self.done()
 
     def save_answer(self, line: str) -> None:
         g = self.world
@@ -448,11 +440,11 @@ class MobEditor(Editor):
         if n <= 0:
             self.done()
             return
-        if n <= AffFlag.count():  # the menu's numbers are the flags' (quirk: so the last toggles bit 79, past them)
+        if n < AffFlag.count():  # the menu's numbers are the flags'
             m.affected_by = m.affected_by.toggled_bit(n)
-        # Remove unwanted bits right away. quirk: clears aff_flag.tamed alone, meant aff_flag.charm, aff_flag.poison,
-        # aff_flag.group and aff_flag.sleep: their numbers or-ed as bits, 22 | 12 | 9 | 15 is 31
-        set_flag(m, AffFlag.TAMED, False)
+        # Remove unwanted bits right away.
+        for unwanted in (AffFlag.CHARM, AffFlag.POISON, AffFlag.GROUP, AffFlag.SLEEP):
+            set_flag(m, unwanted, False)
         _aff_flags_menu(self)
 
     def set_personality(self, line: str) -> None:
@@ -476,9 +468,10 @@ class MobEditor(Editor):
         self.mob.mob_specials.default_pos = nn(Position.by_id(_limit(parse_int(line), 0, len(Position) - 1)))
         self.done()
 
-    def set_class(self, line: str) -> None:  # quirk: the answer is ignored, and the class stays
-        if self.mob.sensei is Sensei.ROSHI:  # (the C++'s "no class": number 0)
-            self.mob.sensei = Sensei.COMMONER
+    def set_class(self, line: str) -> None:
+        sensei = Sensei.by_id(parse_int(line))
+        if sensei is not None:
+            self.mob.sensei = sensei
         self.done()
 
     def set_race(self, line: str) -> None:

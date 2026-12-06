@@ -17,9 +17,8 @@ __all__ = ["ChoiceMenu", "FlagMenu", "list_columns"]
 def list_columns(e: Editor, names: Sequence[str], count: int, first: int, gap: str, columns: int) -> None:
     """A numbered menu of names, `columns` to a line: "@g%2d@n) %-20.20s" then gap after each name. Numbering starts at
     first."""
-    for i in range(count):  # quirk: one past the end, as some menus ask, is the "\n" that once ended names
-        e.send("@g{:>2d}@n) {:<20.20}{}{}", i + first, names[i] if i < len(names) else "\n", gap,
-               "\r\n" if not (i + 1) % columns else "")  # fmt: skip
+    for i in range(min(count, len(names))):
+        e.send("@g{:>2d}@n) {:<20.20}{}{}", i + first, names[i], gap, "\r\n" if not (i + 1) % columns else "")
 
 
 @dataclass(slots=True)

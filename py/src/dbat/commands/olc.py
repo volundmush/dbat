@@ -41,7 +41,7 @@ from dbat.entities.room_utils import (
 )
 from dbat.net.messages import act, act_target
 from dbat.olc.cedit import save_config, start_config_editor
-from dbat.olc.editor import Editor, text_or_undefined
+from dbat.olc.editor import text_or_undefined
 from dbat.storage.etc import save_assemblies, save_house_control
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
@@ -123,9 +123,7 @@ def zone_to_save(ch: Character, named: str, lowest_own: zone_vnum | None = None)
         if own is not None and own >= lowest:
             zone = g.zone(own)
             if zone is not None:
-                number = zone.bot  # quirk: a room vnum, which the save then reads as a zone number
-    if number == -1:  # quirk: a number that wraps to -1, as 4294967295 does, names none
-        number = None
+                number = zone.number.value
     if number is None:
         ch.send("Save which zone?\r\n")
     return number
@@ -204,9 +202,9 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        # quirk: after "save", the zone's number read as a room's
         if (
-            dd.connected == ConnectionState.REDIT
+            not save
+            and dd.connected == ConnectionState.REDIT
             and isinstance(session, RoomEditor)
             and session.vnum == room_vnum(number)
         ):
@@ -275,8 +273,9 @@ def do_iedit(ch: Character, argument: str) -> None:
     g = ch.world
     arg, _ = take_arg(argument)
 
-    if not arg or not argument:  # quirk: and looks for it all the same
+    if not arg or not argument:
         ch.send("You must supply an object name.\r\n")
+        return
 
     k = get_obj_in_equip_vis(ch, search_target(arg), ch.equipment)
     if k is None:
@@ -367,9 +366,9 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
 
     for dd in g.each_connection():
         session = dd.olc
-        # quirk: after "save", the zone's number read as a room's
         if (
-            dd.connected == ConnectionState.ZEDIT
+            not save
+            and dd.connected == ConnectionState.ZEDIT
             and isinstance(session, ZoneEditor)
             and session.room == room_vnum(number)
         ):
@@ -456,8 +455,7 @@ def do_oasis_gedit(ch: Character, argument: str) -> None:
     d = nn(ch.desc)
     editor = GuildEditor(d)
     editor.attach("do_oasis_gedit")
-    # quirk: even "gedit save <zone>" finds the zone holding vnum <zone>, not zone <zone>
-    zone = editor.zone = zone_to_edit(ch, number, False)
+    zone = editor.zone = zone_to_edit(ch, number, save)
     if zone is None:
         d.olc = None
         return
@@ -477,14 +475,6 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
         return
     if g.HEDITS:
         ch.send("Sorry, only one person can edit help files at a time.\r\n")
-        return
-    # quirk: no one is both, so no one is refused
-    if (
-        ch.admlevel < AdminLevel.VICE_ADMIN
-        and str_eq_nocase("Tepsih", ch.display_name())
-        and str_eq_nocase("Rogoshen", ch.display_name())
-    ):
-        ch.send("Sorry you are incapable of editing help files at this time.\r\n")
         return
 
     arg, _ = take_arg(argument)
@@ -529,9 +519,9 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
     # Check that whatever it is isn't already being edited.
     for dd in g.each_connection():
         session = dd.olc
-        # quirk: after "save", the zone's number read as a room's
         if (
-            dd.connected == ConnectionState.HSEDIT
+            not save
+            and dd.connected == ConnectionState.HSEDIT
             and isinstance(session, HouseEditor)
             and session.number == room_vnum(number)
         ):
@@ -952,7 +942,7 @@ def do_oasis_links(ch: Character, argument: str) -> None:
         zvnum = zone_vnum(parse_int(arg))
         zrnum = g.zone(zvnum)
 
-    if zrnum is None or zvnum == zone_vnum(-1):  # quirk: a zone numbered -1 is found, then refused
+    if zrnum is None:
         ch.send("No zone was found with that number.\n\r")
         return
 
@@ -1116,25 +1106,14 @@ def list_triggers(ch: Character, range_: _Listing) -> None:
             ch.send("wld @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
         else:
             ch.send("mob @y{}@n\r\n", type_names(trig.attach_type, trig.trigger_type))
-    # quirk: listing a zone, the range is -1 to -1
-    if counter == 0:
+    if counter == 0 and range_.zone is not None:
+        ch.send("No triggers found in zone {:d}.\r\n", range_.zone.number)
+    elif counter == 0:
         ch.send("No triggers found from {:d} to {:d}.\r\n", range_.asked_min, range_.asked_max)
 
 
 def list_guilds_in(ch: Character, range_: _Listing) -> None:
     list_guilds(ch, range_.zone, vnum_range(range_.asked_min, range_.asked_max))
-
-
-class RoomMaker(Editor):
-    """dig and buildwalk make a room as redit would, for that moment in an editor of their own: quirk: so leaving it,
-    the room sees the builder stop using OLC, and the log has them stop editing the zone, never having started."""
-
-    def __init__(self, d: descriptor_data, zone: Zone) -> None:
-        super().__init__(d)
-        self.zone = zone
-
-    def log_leave(self) -> None:
-        self.log_stops_editing(self.zone.number)
 
 
 def _redit_find_new_vnum(zone: Zone) -> room_vnum | None:
@@ -1159,9 +1138,6 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
         elif (vnum := _redit_find_new_vnum(here_zone)) is None:
             ch.send("No free vnums are available in this zone!\r\n")
         else:
-            d = nn(ch.desc)
-            maker = RoomMaker(d, here_zone)
-            maker.attach("buildwalk()")
             room = Room(g)
             room.name = "New BuildWalk Room"
             room.description = str_format("This unfinished room was created by {}.\r\n", ch.display_name())
@@ -1173,7 +1149,6 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
             # Report room creation to user
             ch.send("@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
-            maker.leave()
             update_space(g)
             return True
     return False
@@ -1237,15 +1212,11 @@ def do_dig(ch: Character, argument: str) -> None:
         return
     # Now we know the builder is allowed to make the link. If the room doesn't exist, create it.
     if g.room(rrnum) is None:
-        d = nn(ch.desc)
-        maker = RoomMaker(d, zone)
-        maker.attach("do_dig")
         room = Room(g)
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
         ch.send("New room ({:d}) created.\r\n", raw_or_none(rvnum))
-        maker.leave()
         update_space(g)
         rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 

@@ -95,8 +95,7 @@ class ScriptList:
             if self.owner.world.trigger_prototypes.find(vnum) is None:
                 self.owner.send("Invalid Trigger VNUM!\r\nPlease enter position, vnum   (ex: 1, 200):")
                 return
-            # quirk: position 1 is the first, but any other n goes after the nth, or at the end
-            self.triggers.insert(0 if pos == 1 else min(pos, len(self.triggers)), vnum)
+            self.triggers.insert(min(pos - 1, len(self.triggers)), vnum)  # into place pos, or at the end
         self.menu()
 
     def delete(self, line: str) -> None:

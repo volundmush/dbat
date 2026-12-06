@@ -45,7 +45,7 @@ from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
 from dbat.net.messages import act, act_target
 from dbat.net.output import write_to_output
-from dbat.olc.editor import Editor, clear_screen, text_or_undefined, yes_or_no
+from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
@@ -69,7 +69,7 @@ from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import parse_int, search_replace
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
@@ -321,7 +321,6 @@ _VALUE_1 = (
     _Q(ItemType.FOUNTAIN, "Max drink units (-1 for unlimited) : "),
     _Q(ItemType.FOOD, "Hours to fill stomach : "),
     _Q(ItemType.MONEY, "Number of zenni : "),
-    _Q(ItemType.NOTE),  # quirk: meant for a language, it asks nothing, and waits for the value all the same
     _Q(ItemType.VEHICLE, "Enter room vnum of vehicle interior : "),
     _Q(ItemType.HATCH, "Enter vnum of the vehicle this hatch belongs to : "),
     _Q(ItemType.WINDOW, "Enter vnum of the vehicle this window belongs to, or -1 to specify the viewport room : "),
@@ -538,7 +537,7 @@ class ObjectEditor(Editor):
             "@gY@n) Size        : @c{}@n\r\n"
             "@gZ@n) Wiznet      :\r\n@gQ@n) Quit\r\nEnter choice : ",
             (obj.wear_flags.label_list() or "None "), obj.weight, obj.cost, obj.cost_per_day, obj.timer, values,
-            "Set.",  # quirk: always; it once asked whether the extra flags (an array) were there
+            "Set." if obj.ex_description else "Not Set.",
             obj.level, Material.label_of(obj.value[7]), (obj.bitvector.label_list() or "None "),
             "Set." if self.script.triggers else "Not Set.", obj.size.label,
         )  # fmt: skip
@@ -610,17 +609,18 @@ class ObjectEditor(Editor):
                     self.send("\r\nYou can't copy another object onto an individual object.\r\nEnter choice : ")
                     return
                 self.ask(self.copy_from, "Copy what object? ")
-            case "x":  # quirk: iedit too, which deletes the object's prototype
+            case "x" if self.individual:  # it would delete the object's prototype, and every copy of it
+                self.send("\r\nYou can't delete an individual object's prototype.\r\nEnter choice : ")
+            case "x":
                 self.ask(self.confirm_delete, "Are you sure you want to delete this object? ")
             case "z":
-                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                message = wiznet_text(line)
                 CmdWiznet.run(self.ch, message)
             case _:
                 self.menu()
 
     def set_text(self, t: _TextField, line: str) -> None:
-        if getattr(self.obj, t.field):  # quirk: a text left empty can't be given one
-            setattr(self.obj, t.field, text_or_undefined(smash_tilde(line)))
+        setattr(self.obj, t.field, text_or_undefined(smash_tilde(line)))
         self.done()
 
     def set_number(self, f: _NumberField, line: str) -> None:
@@ -667,7 +667,7 @@ class ObjectEditor(Editor):
             toggle_flag(self.obj, flag)
 
     def set_material(self, line: str) -> None:
-        self.obj.value[7] = _limit(parse_int(line), 0, len(Material))  # quirk: one past the last
+        self.obj.value[7] = _limit(parse_int(line), 0, len(Material) - 1)
         self.done()
 
     def toggle_perm(self, line: str) -> None:
@@ -675,9 +675,8 @@ class ObjectEditor(Editor):
         if n == 0:
             self.done()
             return
-        # Setting aff_flag.charm on objects like this is dangerous. The menu's numbers are the flags' (quirk: so the
-        # last toggles bit 79, past them)
-        if 0 < n <= AffFlag.count() and n != AffFlag.CHARM.bit:
+        # Setting aff_flag.charm on objects like this is dangerous. The menu's numbers are the flags'.
+        if 0 < n < AffFlag.count() and n != AffFlag.CHARM.bit:
             self.obj.bitvector = self.obj.bitvector.toggled_bit(n)
         _perm_menu(self)
 
@@ -756,7 +755,7 @@ class ObjectEditor(Editor):
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}",
                ch.display_name(), raw_or_none(obj_get_vnum(live)))  # fmt: skip
-        # quirk: without the leaving's log line
+        self.log_leave()
         set_flag(ch, PlayerFlag.WRITING, False)
         d.connected = ConnectionState.PLAYING
         act("$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
@@ -958,8 +957,8 @@ class ObjectEditor(Editor):
         if n < 0 or n >= SKILL_TABLE_SIZE:
             self.spell_list()
             return
-        # deny builders another of a spell already there (quirk: by their level, not their admin level)
-        if self.ch.total_level() < AdminLevel.IMPLEMENTOR and any(s.spellname == n for s in self.obj.spellbook):
+        # deny builders another of a spell already there
+        if self.ch.admlevel < AdminLevel.GREATER_GOD and any(s.spellname == n for s in self.obj.spellbook):
             self.send("Object already has that spell.")
             return
         spell = Spell.by_id(n)  # (a skill's or an unfilled number's level was 0)
@@ -984,8 +983,7 @@ def start_object_editor(d: descriptor_data, editor: ObjectEditor, number: int) -
 
 
 def start_iedit(d: descriptor_data, k: Object) -> None:
-    """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script; quirk:
-    its number shows as 0"""
+    """The end of do_iedit(): a private copy of k, as oedit makes, which isn't in the game and has no script"""
     editor = ObjectEditor(d)
     editor.attach()
     ch = editor.ch
@@ -995,6 +993,7 @@ def start_iedit(d: descriptor_data, k: Object) -> None:
     editor.obj.script = None
     editor.individual = True
     editor.individual_id = k.id
+    editor.vnum = k.item_number if k.item_number is not None else obj_vnum(0)
     editor.menu()
     act("$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
     d.connected = ConnectionState.IEDIT

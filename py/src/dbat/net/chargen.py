@@ -165,8 +165,7 @@ _TRAITS: dict[BonusTrait, _trait] = dict(zip(BonusTrait, (
     _trait("Quick       - Speed gains +2 every 10 levels, Train SPD + 75%        @D[@G-6pts @D]", -6, (_excludes(BonusTrait.SLOW),)),
     _trait("Sturdy      - Constitution +2 every 10 levels, Train CON + 75%       @D[@G-5pts @D]", -5, (_excludes(BonusTrait.FRAIL),)),
     _trait("Thick Skin  - -20% Physical and -10% ki dmg received                 @D[@G-5pts @D]", -5, (_excludes(BonusTrait.THIN_SKIN),)),
-    # quirk: Recipe Int. has nothing to suppress
-    _trait("Recipe Int. - Food cooked by you lasts longer/heals better           @D[@G-2pts @D]", -2, (_not_android("You are an android and can not suppress anyway.\n\n"),)),
+    _trait("Recipe Int. - Food cooked by you lasts longer/heals better           @D[@G-2pts @D]", -2, (_not_android("As an android you don't eat.\n\n"),)),
     _trait("Fireproof   - -50% Fire Dmg taken, -10% ki, immunity to burn         @D[@G-4pts @D]", -4, (_not_demon("As a demon you are already fireproof.\r\n"), _excludes(BonusTrait.FIRE_PRONE))),
     _trait("Powerhitter - 15% critical hits will be x4 instead of x2             @D[@G-4pts @D]", -4, (_excludes(BonusTrait.SOFT),)),
     _trait("Healthy     - 40% chance to recover from ill effects when sleeping   @D[@G-3pts @D]", -3, (_excludes(BonusTrait.SICKLY),)),
@@ -178,8 +177,7 @@ _TRAITS: dict[BonusTrait, _trait] = dict(zip(BonusTrait, (
     _trait("Good Memory - +2 Skill Slots initially, +1 every 20 levels after     @D[@G-6pts @D]", -6, (_excludes(BonusTrait.BAD_MEMORY),)),
     # the negatives: they give points
     _trait("Soft Touch  - Half damage for all hit locations                      @D[@G+5pts @D]", 5, (_excludes(BonusTrait.POWER_HIT),)),
-    # quirk: names itself twice
-    _trait("Late Sleeper- Can only wake automatically. 33% every hour if maxed   @D[@G+5pts @D]", 5, (_excludes(BonusTrait.INSOMNIAC, "@RLate Sleeper and Late Sleeper are mutually exclusive.\n\n"), _not_android())),
+    _trait("Late Sleeper- Can only wake automatically. 33% every hour if maxed   @D[@G+5pts @D]", 5, (_excludes(BonusTrait.INSOMNIAC, "@RLate Sleeper and Insomniac are mutually exclusive.\n\n"), _not_android())),
     _trait("Impulse Shop- +25% shop costs                                        @D[@G+3pts @D]", 3),
     _trait("Sickly      - Suffer from harmful effects longer                     @D[@G+5pts @D]", 5, (_excludes(BonusTrait.HEALTHY),)),
     _trait("Punching Bag- -15% to dodge rolls                                    @D[@G+3pts @D]", 3, (_excludes(BonusTrait.EVASIVE),)),
@@ -276,7 +274,7 @@ def _exchange_ccpoints(ch: Character, value: BonusTrait) -> None:
     if not negatives:
         if value.is_negative():
             _display_bonus_menu(ch, negatives)
-            ch.send("@RYou are not in the negatives menu, enter B to switch.\r\n")  # quirk: N switches
+            ch.send("@RYou are not in the negatives menu, enter N to switch.\r\n")
             return
         if ch.ccpoints + t.cost < 0:
             _display_bonus_menu(ch, negatives)

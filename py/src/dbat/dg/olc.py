@@ -22,7 +22,7 @@ from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.dg.wizard import type_names
 from dbat.entities import Zone
 from dbat.name_table import name_table
-from dbat.olc.editor import Editor, text_or_undefined
+from dbat.olc.editor import Editor, text_or_undefined, wiznet_text
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
 from dbat.olc.widgets import FlagMenu
@@ -32,7 +32,7 @@ from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import compare_nocase_n, parse_int, search_replace
+from dbat.util.stringutils import compare_nocase_n, parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 
@@ -91,9 +91,10 @@ class TriggerEditor(Editor):
         self.changed = False
 
     def edit_copy_of(self, proto: TriggerPrototype) -> None:
-        """quirk: copying another trigger copies which prototype it counts as too, which saving then gives this
-        trigger's prototype (TriggerPrototype.instances_of)"""
+        """A copy of proto's name, types and script to edit; the trigger still counts as the one being edited."""
+        own = self.trig.prototype
         self.trig.copy_from(proto)
+        self.trig.prototype = own
         self.script = nn(self.trig.program).script()  # read again when the trigger is saved
         self.changed = False
 
@@ -122,7 +123,7 @@ class TriggerEditor(Editor):
     def toggle_type(self, i: int) -> None:
         if 0 < i <= NUM_TRIG_TYPE_FLAGS:
             self.trig.trigger_type ^= 1 << (i - 1)  # the word, read as what the trigger is for
-        self.changed = True  # quirk: a number out of range too
+            self.changed = True
 
     def main_choice(self, line: str) -> None:
         match line[:1].lower():
@@ -154,7 +155,7 @@ class TriggerEditor(Editor):
             case "w":
                 self.ask(self.copy_from, "Copy what trigger? ")
             case "z":
-                message = search_replace(line, "z ", "")  # quirk: every "z " in it, and not "Z "
+                message = wiznet_text(line)
                 CmdWiznet.run(self.ch, message)
             case _:
                 self.menu()
