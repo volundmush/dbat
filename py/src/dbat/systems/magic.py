@@ -53,8 +53,7 @@ def affect_update(g: GameWorld) -> None:
     """Called from the heartbeat (causes spells to wear off)."""
     for i in g.each_affected():
         affects = list(i.affected)  # only the one at hand is removed, so what follows it stays as listed
-        for n, af in enumerate(affects):
-            next_ = affects[n + 1] if n + 1 < len(affects) else None
+        for af, next_ in zip(affects, [*affects[1:], None], strict=True):
             if af.duration >= 1:
                 af.duration -= 1
             elif af.duration == 0:

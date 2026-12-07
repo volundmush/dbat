@@ -57,7 +57,8 @@ the points listed.
   collector selling.
 - entities/zone.py `Zone.reset`: 'P' into a container that has gone, 'E' refused by its wear trigger, 'V' for a scripted
   mob, the rooms' lava cooling (both chances).
-- systems/weather.py: the remaining sky changes' chances, a hoshijin's error branches.
+- systems/weather.py: the remaining sky changes' chances; `_feel_star_phase`'s unknown phase (the wizard's set
+  clamps it to 0-2; M7 dropped `_phase_powerup`'s, which nothing could reach).
 
 ## Quirks found so far (for the M9 review)
 

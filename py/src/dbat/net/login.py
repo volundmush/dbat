@@ -64,7 +64,7 @@ from dbat.systems.class_ import do_start
 from dbat.systems.mail import has_mail
 from dbat.systems.player_index import remove_player
 from dbat.systems.races import racial_body_parts
-from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase
+from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase, star_phase_for_day
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.cscan import c_atol
@@ -178,8 +178,7 @@ def apply_race(ch: Character) -> None:
     else:
         oozaru_revert(ch)
     if ch.race is Race.HOSHIJIN:
-        day = g.time_info.day
-        star_phase(g, ch, 1 if day <= 14 else 2 if day <= 21 else 0)
+        star_phase(g, ch, star_phase_for_day(g.time_info.day))
 
     if ch.race is Race.ICER and not ch.skill(Skill.TAILWHIP):
         ch.set_skill_base(Skill.TAILWHIP, rand_number(g, 20, 30))
