@@ -1,0 +1,87 @@
+# The main loop's code no scene reaches, and why (PYTHON_PORT.md §8.18)
+
+Measured in M0 (2026-12-06) over every driver (login, commands, bot, live, techniques, combat, scripts fixture and
+synthetic, olc, statedump) and pytest, with functions named rather than lines, since the stages move them. A stage that
+rewrites one of these either keeps it unreachable, removes it, or adds what reaches it. M0's own scenes are in
+loop_more.scenes (harness/scene_loop.py), and the command line's checks in tests/test_server_options.py.
+
+Of the 2,316 lines in the loop's own files (net/server.py, net/game_loop.py, systems/local_limits.py, systems/mobact.py,
+systems/weather.py, systems/zone_reset.py, entities/zone.py), and the in-scope parts of systems/rent.py and
+storage/houses.py, 284 are unreached (951 before M0's scenes). The services in other modules (the wish system, the
+per-player tick, broken machines, affect_update, the auction lots, the DG id statistics) are reached in full but for
+the points listed.
+
+## Reached from M1 on, by unit tests of what M1 separates
+
+- net/server.py `_game_loop`: the signals (the wizlists reread, the emergency unban), the pulse arithmetic's two guards
+  (time going backwards, more than 30 seconds missed), a poll that fails or is interrupted while asleep, a connection
+  in error or hung up, one lost while reading or writing. The live server runs the loop, but none of these happen to
+  it. M1 moves the signals into `GameLoop.handle_signals()` and the arithmetic into `PulseClock`, which take tests; the
+  poll's failures stay in `PollDriver`, unreached.
+
+## Ends of the process
+
+- net/server.py `_checkpointing` (the deadlock timer's abort), `_load_surface_map`'s missing file (exits), `init_game`'s
+  reboot (exits 52), `main`'s data directory that can't be entered (exits) and syntax check mode (-c, boots the world
+  and exits); `_set_logname`'s value (-o is checked, but the log isn't opened by the tests).
+- net/server.py `_load_surface_map`'s word that isn't a number: the fixture's map has none.
+
+## The fixture world hasn't the place
+
+- systems/zone_reset.py `pre_reset` and `prereset_gauntlet_zone`: the Gauntlet's zone (24) isn't in it.
+- systems/local_limits.py `_void_load_room`'s special rooms (the past, 2002-2011, 2069, 2070, 101-139 and the senseis'
+  rooms): none is in it.
+- systems/local_limits.py `run_autowiz`: the configuration doesn't ask for autowiz (it runs ../bin/autowiz).
+
+## Dead, or nearly (for the M9 review)
+
+- systems/mobact.py `mobile_activity`'s aggressive mob noticing a player out loud ("I am going to get you!", and the
+  growl): the test before it asks for a humanoid that this branch's mobs aren't (marked quirk).
+- systems/mobact.py `mobile_activity`'s special procedure that keeps the mob busy: the fixture's mobs with SPEC have
+  procedures that return False; `_player_present` with no room.
+- systems/local_limits.py `_corpse`: a carried corpse's decay told to its room (a carried object has no room), and its
+  contents falling to the carrier's room after (the carried pass counts its timer down first).
+- systems/local_limits.py `_wearing_stardust`: 26 pieces with 22 places to wear them (marked quirk).
+- entities/zone.py `Zone.reset`'s 'T' room trigger for a room that doesn't exist and `attach`'s missing trigger: both
+  raise, as the C++ crashed.
+- entities/zone.py `Zone.reset`'s blocked reset: only the Gauntlet blocks one.
+
+## Left to chance, or needing several things at once
+
+- systems/local_limits.py: `_healthy_check`'s ailments not set up by the scene (wither, hydrozap); `_heal_limb`'s
+  ability loss on recovery (axion dice against constitution); `_breathe` drowning; `_lava_burns` killing; `_poison`
+  without a poisoner; the regeneration functions' combinations of an android absorber with a bed (`_hit_gain`,
+  `_mana_gain`, `_move_gain`); gravity wearing someone out (`_move_gain`); a late sleeper waking, a super saiyan's 300th
+  absorb, and telepathy learned from mental damage (`_update_flags`); a rent-free object's extraction and a portal
+  burning out in an empty room (`_point_update_objects`, `_burns_out`).
+- systems/mobact.py: a mob staying in its zone choosing an exit out of it, a shopkeeper's helper stealing, a junk
+  collector selling.
+- entities/zone.py `Zone.reset`: 'P' into a container that has gone, 'E' refused by its wear trigger, 'V' for a scripted
+  mob, the rooms' lava cooling (both chances).
+- systems/weather.py: the remaining sky changes' chances, a hoshijin's error branches.
+
+## Quirks found so far (for the M9 review)
+
+Kept byte-identical until M9, which proposes a fix for each. The list grows as the stages read the code.
+
+```
+Marked in the code (# quirk):
+ L1  server.py      the -f pass knows no other option, so "-d lib -f my.cfg" takes "lib" for the port and stops
+ L2  server.py      -x's message is logged before there is a log
+ L3  mobact.py      the aggressive mob's spoken notice asks for a humanoid it isn't, so it never speaks
+ L4  local_limits   the stardust armour's free zanzoken needs 26 pieces worn, with 22 places to wear them
+ L5  local_limits   a broken limb's "feels a little better" shows the right arm's condition, and the left leg's
+                    recovery says "as fully recovered"
+ L6  weather.py     the Eldritch Star's death phase takes the bonus away but leaves the phase where it was
+ L7  object_utils   once one gravity generator changes the gravity, every generator after it in the pass does too
+
+Found in M0:
+ L8  server.py      -x does nothing: xap_objs is set True after the options are read, whatever they say
+ L9  game_loop.py   the usage report's period is pulse_sanity * 300 seconds (2.5 hours by default; the C++'s
+                    comment says 5 minutes), and the configuration's pulse_usage is read but never used
+ L10 local_limits   at level 100, gain_exp tells a human the full PL and a halfbreed the full stamina, though they
+                    get 80% and 85% of it
+ L11 local_limits   a carried corpse decaying is never told to the room (a carried object has no room)
+ L12 weather.py     the pressure's season is months 9 to 16, but months run 0 to 11
+ L13 training.py    a switched-into android absorbing caps its drain by what the victim has, but takes none of it
+```

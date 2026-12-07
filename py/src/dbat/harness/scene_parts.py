@@ -1363,3 +1363,12 @@ _PARTS["olc"] = {"board_by": board_by, "droid_only": droid_only, "full_of_houses
                  "no_autosave": no_autosave,
                  "remodelable": remodelable, "rich": rich, "ten_players": ten_players, "with_droid": with_droid,
                  "zone_3": zone_3, "zone_4": zone_4}  # fmt: skip
+
+
+def _loop_parts() -> dict[str, Callable[..., Any]]:
+    from dbat.harness.scene_loop import PARTS
+
+    return dict(PARTS)
+
+
+_PARTS["loop"] = _loop_parts()

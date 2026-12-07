@@ -1,0 +1,66 @@
+# Python's own scenes (PYTHON_PORT.md §8.18): the main loop's services in the states no command or pulse of the other
+# drivers reaches, for the loop rewrite's safety net. The format is libs/dbat/tests/scene_lang.hpp's, run by the
+# techniques driver after the C++'s scenes, with the setups of harness/scene_loop.py. Each scene types "loopscene",
+# which is no command (the driver's COMMAND filter picks these out by it): the setup has run the service already.
+
+# ---- point_update(): regeneration, effects and gains (systems/local_limits.py) ----
+
+scene "regeneration by position and bed" "loopscene" seeds=1
+    upkeep_positions(att)
+scene "regeneration by race and room" "loopscene" seeds=1
+    upkeep_races(att)
+scene "regeneration by weather, room and state" "loopscene" seeds=1
+    upkeep_places(att)
+scene "effects that wear off or take hold" "loopscene" seeds=1
+    upkeep_effects(att)
+scene "experience, levels and conditions" "loopscene" seeds=1
+    gains(att)
+scene "the room's hazards, and relaxing" "loopscene" seeds=1
+    upkeep_hazards(att)
+scene "idling into the void, then out" "loopscene" seeds=1
+    upkeep_idling(att)
+scene "charge, lights, timers, the incapacitated and staff" "loopscene" seeds=1
+    upkeep_characters(att)
+scene "corpses, ice, portals, timers and hatches" "loopscene" seeds=1
+    upkeep_objects(att)
+
+# ---- weather_and_time(): the hours, the moon, the Eldritch Star, the sky and gardens (systems/weather.py) ----
+
+scene "days and nights across the month" "loopscene" seeds=1
+    weather_days(att)
+scene "the sky from every sky and pressure" "loopscene" seeds=1
+    weather_skies(att)
+scene "plants in a garden" "loopscene" seeds=1
+    weather_plants(att)
+
+# ---- zone_update() and Zone.reset() (systems/zone_reset.py, entities/zone.py) ----
+
+scene "every reset command, and the rooms' resets" "loopscene" seeds=1
+    zone_resets(att)
+scene "zones ageing, queued and reset" "loopscene" seeds=1
+    zone_updates(att)
+
+# ---- mobile_activity() (systems/mobact.py) ----
+
+scene "mobs gone special, aggressive, held, staying and remembering" "loopscene" seeds=1
+    mob_behaviours(att)
+
+# ---- the small services ----
+
+scene "Shenron's visit, and the shadow dragons" "loopscene" seeds=1
+    wishes(att)
+scene "broken gravity generators and ATMs" "loopscene" seeds=1
+    broken_machines(att)
+scene "affects wearing off" "loopscene" seeds=1
+    affects_wearing_off(att)
+scene "auction lots expiring" "loopscene" seeds=1
+    auction_lots(att)
+scene "a player's ticks" "loopscene" seeds=1
+    player_ticks(att)
+scene "the DG id statistics" "loopscene" seeds=1
+    uid_stats(att)
+
+# ---- the heartbeat (net/game_loop.py) ----
+
+scene "every beat at once, autosave too" "loopscene" seeds=1
+    heartbeat_all(att)
