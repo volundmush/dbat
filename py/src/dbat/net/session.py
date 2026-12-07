@@ -195,6 +195,12 @@ class GameSession:
 
         return read_input(self)
 
+    def take_lines(self) -> ReadResult:
+        """Queues each whole line typed in what has come in (raw_input), for a driver whose own reader put it there."""
+        from dbat.net.input import take_lines
+
+        return take_lines(self)
+
     def enter(self, state: ConnectionState) -> None:
         """Into a state, and its menu's prompt shown, if it has one."""
         from dbat.net.menus import find_menu

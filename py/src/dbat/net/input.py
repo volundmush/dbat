@@ -13,7 +13,7 @@ from dbat.util.args import skip_spaces
 from dbat.util.log import mud_log, mudlog
 lazy from dbat.net.session import GameSession
 
-__all__ = ["ReadResult", "read_input", "substitute"]
+__all__ = ["ReadResult", "read_input", "receive", "substitute", "take_lines"]
 
 NEWLINES = "\r\n"
 
@@ -32,9 +32,11 @@ def _find_newline(raw: str, start: int) -> int | None:
     return None
 
 
-def _read_available(t: GameSession) -> int | ReadResult:
-    """Reads what has come for t onto its raw input, until there's a newline: where the first is, or WAITING, or LOST.
-    Returns after the first read with nothing in it, so a client that sends no newline never holds the game up."""
+def receive(t: GameSession) -> ReadResult:
+    """Reads what has come for t's transport onto its raw input, until a newline comes: LINES (one has), WAITING, or
+    LOST. Returns after the first read with nothing in it, so a client that sends no newline never holds the game up.
+    (A driver whose own reader puts what comes on the raw input, an asyncio one, has the session take_lines()
+    instead.)"""
     while True:
         room = MAX_RAW_INPUT_LENGTH - 1 - len(t.raw_input)
         if room == 0:
@@ -47,9 +49,8 @@ def _read_available(t: GameSession) -> int | ReadResult:
         if got.status != io_status.done:
             return ReadResult.LOST
         t.raw_input += got.data.decode("latin-1")
-        found = _find_newline(t.raw_input, start)  # only what just came is searched
-        if found is not None:
-            return found
+        if _find_newline(t.raw_input, start) is not None:  # only what just came is searched
+            return ReadResult.LINES
 
 
 def clean_line(raw: str) -> tuple[str, bool]:
@@ -130,15 +131,12 @@ def _take_line(t: GameSession, line: str, cut: bool) -> bool:
     return True
 
 
-def read_input(t: GameSession) -> ReadResult:
-    """Reads what t's client has sent, and queues each whole line in it. What follows the last newline waits for the
-    next."""
-    found = _read_available(t)
-    if isinstance(found, ReadResult):
-        return found
+def take_lines(t: GameSession) -> ReadResult:
+    """Queues each whole line in t's raw input (what is left over holds no newline: it waits for the next): LINES, or
+    LOST if the session is to be closed (it flooded, or telling it a line was cut failed)."""
     raw = t.raw_input
     begin = 0
-    end: int | None = found
+    end = _find_newline(raw, begin)
     while end is not None:
         line, cut = clean_line(raw[begin:end])
         if not _take_line(t, line, cut):
@@ -149,3 +147,12 @@ def read_input(t: GameSession) -> ReadResult:
         end = _find_newline(raw, begin)
     t.raw_input = raw[begin:]  # the rest waits for its newline
     return ReadResult.LINES
+
+
+def read_input(t: GameSession) -> ReadResult:
+    """Reads what t's client has sent, and queues each whole line in it. What follows the last newline waits for the
+    next."""
+    got = receive(t)
+    if got is not ReadResult.LINES:
+        return got
+    return take_lines(t)

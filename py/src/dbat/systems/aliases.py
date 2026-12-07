@@ -26,9 +26,9 @@ from dbat.entities import Character
 from dbat.structs import alias_data
 from dbat.util.args import take_word
 from dbat.util.stringutils import delete_doubledollar, str_eq_nocase
-lazy from dbat.net.session import CommandQueue
+lazy from dbat.net.session import CommandQueue, GameSession
 
-__all__ = ["do_alias", "find_alias", "perform_complex_alias"]
+__all__ = ["do_alias", "find_alias", "perform_alias", "perform_complex_alias"]
 
 
 def find_alias(aliases: list[alias_data], s: str) -> alias_data | None:
@@ -123,3 +123,27 @@ def perform_complex_alias(input_q: CommandQueue, orig: str, a: alias_data) -> No
 
     # push our temp_queue on to the _front_ of the input queue
     input_q.push_front(temp_queue)
+
+
+def perform_alias(d: GameSession, line: str) -> tuple[bool, str]:
+    """(alias.cpp) The line through the character's aliases: whether a complex one queued its lines, and the line."""
+    ch = d.character
+    assert ch is not None
+    if ch.player_specials is None:  # Mobs don't have aliases.
+        return False, line
+    aliases = ch.aliases()
+    if not aliases:  # bail out immediately if the guy doesn't have any aliases
+        return False, line
+    # find the alias we're supposed to match
+    first_arg, rest = take_word(line)
+    # bail out if it's null
+    if not first_arg:
+        return False, line
+    # if the first arg is not an alias, return without doing anything
+    a = find_alias(aliases, first_arg)
+    if a is None:
+        return False, line
+    if a.type == ALIAS_SIMPLE:
+        return False, a.replacement[: MAX_INPUT_LENGTH - 1]
+    perform_complex_alias(d.commands, rest, a)
+    return True, line

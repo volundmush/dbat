@@ -11,17 +11,16 @@ storage/houses.py, 284 are unreached (951 before M0's scenes). The services in o
 per-player tick, broken machines, affect_update, the auction lots, the DG id statistics) are reached in full but for
 the points listed.
 
-## Reached from M1 on, by unit tests of what M1 separates
+## Reached by unit tests since M1, and what stays unreached
 
-- net/server.py `_game_loop`: the signals (the wizlists reread, the emergency unban), the pulse arithmetic's two guards
-  (time going backwards, more than 30 seconds missed), a poll that fails or is interrupted while asleep, a connection
-  in error or hung up, one lost while reading or writing. The live server runs the loop, but none of these happen to
-  it. M1 moves the signals into `GameLoop.handle_signals()` and the arithmetic into `PulseClock`, which take tests; the
-  poll's failures stay in `PollDriver`, unreached.
+- loop/game_loop.py `GameLoop.handle_signals` (the wizlists reread, the emergency unban) and loop/clock.py
+  `PulseClock.next`/`owed` (time going backwards, more than 30 seconds missed): tests/test_loop.py.
+- net/poll_driver.py `PollDriver`: a poll that fails or is interrupted while asleep, a connection in error or hung up,
+  one lost while reading or writing. The live server runs the driver, but none of these happen to it.
 
 ## Ends of the process
 
-- net/server.py `_checkpointing` (the deadlock timer's abort), `_load_surface_map`'s missing file (exits), `init_game`'s
+- net/server.py `_Checkpoint.check` (the deadlock timer's abort), `_load_surface_map`'s missing file (exits), `init_game`'s
   reboot (exits 52), `main`'s data directory that can't be entered (exits) and syntax check mode (-c, boots the world
   and exits); `_set_logname`'s value (-o is checked, but the log isn't opened by the tests).
 - net/server.py `_load_surface_map`'s word that isn't a number: the fixture's map has none.

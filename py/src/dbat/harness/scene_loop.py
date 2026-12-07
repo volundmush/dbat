@@ -944,10 +944,10 @@ def uid_stats(att: Character) -> None:
 
 
 def heartbeat_all(att: Character) -> None:
-    """game_heartbeat() at pulse 0, where every beat is due: the hourly and daily ones too, and autosave (on, its minute
+    """The heartbeat at pulse 0, where every beat is due: the hourly and daily ones too, and autosave (on, its minute
     come round), saving a house."""
     g = att.world
-    from dbat.net.game_loop import game_heartbeat
+    from dbat.loop.heartbeat import HEARTBEAT
     from dbat.structs import house_control_rec
 
     csd = g.config_info.csd
@@ -955,7 +955,7 @@ def heartbeat_all(att: Character) -> None:
     g.mins_since_crashsave = csd.autosave_time - 1
     g.houses.append(house_control_rec(vnum=ARENA, owner=att.idnum))
     _no_idling(g)
-    game_heartbeat(g, 0)
+    HEARTBEAT.run(g, 0)
     att.send("autosaved: {}\r\n", g.mins_since_crashsave == 0)
 
 

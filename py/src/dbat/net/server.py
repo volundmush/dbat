@@ -1,6 +1,7 @@
-"""The server: the command line (apps/server/src/main.cpp), and booting the game and running its loop (init_game() and
-game_loop(), libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). Step 1's loop is the C++'s: one
-synchronous poll a pass, PASSES_PER_SEC passes a second ([DECIDED], PYTHON_PORT.md).
+"""The server: the command line (apps/server/src/main.cpp), and booting the game and running its loop (init_game(),
+libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). The loop is loop/game_loop.py's GameLoop, driven
+by net/poll_driver.py's PollDriver: one synchronous poll a pass, PASSES_PER_SEC passes a second ([DECIDED] for Step 1,
+PYTHON_PORT.md).
 
     python -m dbat [-c] [-m] [-q] [-r] [-s] [-x] [-d dir] [-f config] [-o logfile] [port]
 """
@@ -9,7 +10,6 @@ from __future__ import annotations
 
 import os
 import sys
-import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -19,52 +19,47 @@ from dbat.consts import (
     KILLSCRIPT_FILE,
     MAP_COLS,
     MAP_ROWS,
-    OPT_USEC,
-    PASSES_PER_SEC,
-    AdminLevel,
-    LogLevel,
 )
 from dbat.entities.game_world import game_world_create
 from dbat.entities.world_audit import world_audit
+from dbat.loop.game_loop import GameLoop
 from dbat.net import platform
-from dbat.net.connection import accept_waiting, close_all, get_max_players
+from dbat.net.connection import close_all, get_max_players
 from dbat.net.copyover import copyover_recover
-from dbat.net.game_loop import finish_sessions, game_heartbeat, run_commands
-from dbat.net.input import ReadResult
-from dbat.net.output import FlushResult
+from dbat.net.poll_driver import PollDriver
 from dbat.storage.etc import load_config, load_toplist, save_time
 from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
 from dbat.structs import GameWorld, room_vnum
-from dbat.systems.bans import free_ban_list
 from dbat.systems.rent import Crash_save_all
-from dbat.systems.text_pages import reboot_wizlists
 from dbat.util.cscan import c_atol
-from dbat.util.log import mud_log, mudlog, setup_log
+from dbat.util.log import mud_log, setup_log
 from dbat.util.rng import circle_srandom
 
 __all__ = ["init_game", "main"]
 
-PULSE_TIME = OPT_USEC / 1_000_000  # one pass of the game loop, in seconds
-
-tics_passed = 0  # for checkpointing
 signals_received = platform.signal_flags()
 
 
-def _checkpointing() -> None:
-    """The deadlock timer ran out: unless the game loop has finished a pass since last time, it is stuck. Dying
-    anyway..."""
-    global tics_passed
-    if not tics_passed:
-        mud_log("SYSERR: CHECKPOINT shutdown: tics not updated. (Infinite loop suspected)")
-        os.abort()
-    tics_passed = 0
+@dataclass(slots=True, eq=False)
+class _Checkpoint:
+    """The deadlock timer's check: unless the game loop has finished a pass since the last time it ran out, it is
+    stuck. Dying anyway..."""
+
+    loop: GameLoop
+    passes: int = 0
+
+    def check(self) -> None:
+        if self.loop.passes == self.passes:
+            mud_log("SYSERR: CHECKPOINT shutdown: tics not updated. (Infinite loop suspected)")
+            os.abort()
+        self.passes = self.loop.passes
 
 
-def signal_setup() -> None:
+def signal_setup(loop: GameLoop) -> None:
     platform.install_signals(signals_received)
     # the MUD aborts itself if it gets caught in an infinite loop for more than 3 minutes
-    platform.start_deadlock_timer(180, _checkpointing)
+    platform.start_deadlock_timer(180, _Checkpoint(loop).check)
 
 
 def _load_surface_map(g: GameWorld) -> None:
@@ -100,8 +95,9 @@ def init_game(g: GameWorld, cmport: int) -> None:
         g.listener = platform.listen_on(g.config_info.operation.DFLT_IP, cmport)
     g.scheduler.clear()
     boot_db(g)
+    loop = GameLoop(g)
     mud_log("Signal trapping.")
-    signal_setup()
+    signal_setup(loop)
     mud_log("Loading Space Map. ")
     _load_surface_map(g)
     load_toplist(g)  # Load the toplist
@@ -110,7 +106,7 @@ def init_game(g: GameWorld, cmport: int) -> None:
     if g.fCopyOver:  # reload players
         copyover_recover(g)
     mud_log("Entering game loop.")
-    _game_loop(g)
+    PollDriver(loop, signals_received).run()
 
     Crash_save_all(g)
     mud_log("Closing all sockets.")
@@ -125,132 +121,6 @@ def init_game(g: GameWorld, cmport: int) -> None:
         mud_log("Rebooting.")
         sys.exit(52)  # what's so great about HHGTTG, anyhow?
     mud_log("Normal termination of game.")
-
-
-def _game_loop(g: GameWorld) -> None:
-    global tics_passed
-    listener = g.listener if isinstance(g.listener, int) else platform.no_handle
-    last_time = time.monotonic()  # when the last pulse was due
-    polled = platform.poll_set()  # [0] is the listener, then one per descriptor, in list order
-
-    # The Main Loop. The Big Cheese. The Top Dog. The Head Honcho. The..
-    while not g.circle_shutdown:
-        # SIGHUP/SIGINT/SIGTERM: leave the loop so init_game() saves everyone and closes down properly
-        if signals_received.shutdown:
-            mud_log("Received signal {:d} (SIGHUP, SIGINT or SIGTERM).  Shutting down...", signals_received.shutdown)
-            g.circle_shutdown = 1
-            break
-
-        # Sleep if we don't have any connections
-        if not g.descriptors.size():
-            alone = platform.poll_set()
-            alone.add(listener, False)
-            platform.drain_wakeup()
-            alone.add(platform.wakeup_handle(), False)  # a signal, which the C++'s poll() woke for
-            mud_log("No connections.  Going to sleep.")
-            outcome = alone.wait(-1)
-            if outcome == "interrupted" or (outcome == "ready" and alone.at(1).readable):
-                platform.drain_wakeup()
-                mud_log("Waking up to process signal.")
-            elif outcome == "failed":
-                platform.report_error("SYSERR: poll coma")
-            else:
-                mud_log("New connection.  Waking up.")
-            last_time = time.monotonic()
-            if signals_received.shutdown:
-                continue
-
-        # How long the previous pass took, and how many pulses were missed while asleep
-        now = time.monotonic()
-        process_time = max(now - last_time, 0.0)
-        missed_pulses = int(process_time // PULSE_TIME)
-        process_time %= PULSE_TIME
-
-        # Sleep until the next pulse is due (through any signals)
-        last_time = now - process_time + PULSE_TIME
-        delay = last_time - time.monotonic()
-        if delay > 0:
-            time.sleep(delay)
-
-        # Poll (without blocking) for new connections, input, output and hangups
-        polled.clear()
-        polled.add(listener, False)
-        descs = list(g.each_connection())
-        for d in descs:
-            handle = d.transport.handle
-            polled.add(handle if handle is not None else platform.no_handle, True)
-        while (waited := polled.wait(0)) != "ready":
-            if waited == "failed":  # a signal arriving here is no reason to stop
-                platform.report_error("SYSERR: poll")
-                return
-        for i, d in enumerate(descs, 1):
-            d.ready = polled.at(i)
-
-        # If there are new connections waiting, accept them. (They are polled from the next pulse on.)
-        if polled.at(0).readable:
-            accept_waiting(g)
-
-        # Kick out sockets in an error state, and hung-up ones with nothing left to read
-        for d in g.each_connection():
-            r = d.ready
-            if isinstance(r, platform.readiness) and (r.failed or (r.hung_up and not r.readable)):
-                d.ready = platform.readiness()
-                d.close()
-
-        # Process descriptors with input pending
-        for d in g.each_connection():
-            r = d.ready
-            if isinstance(r, platform.readiness) and r.readable and d.read() is ReadResult.LOST:
-                d.close()
-
-        run_commands(g)
-
-        # Send queued output out to the operating system (ultimately to user).
-        for d in g.each_connection():
-            r = d.ready
-            if d.output.text and isinstance(r, platform.readiness) and r.writable:
-                if d.flush() is FlushResult.LOST:
-                    mud_log("ERROR: Tried to send output to dead socket!")
-                else:
-                    d.has_prompt = True
-
-        finish_sessions(g)
-
-        # Now, we execute as many pulses as necessary--just one if we haven't missed any pulses, or make up for lost
-        # time if we missed a few pulses by sleeping for too long.
-        missed_pulses += 1
-        if missed_pulses <= 0:
-            mud_log("SYSERR: **BAD** MISSED_PULSES NONPOSITIVE ({:d}), TIME GOING BACKWARDS!!", missed_pulses)
-            missed_pulses = 1
-        # If we missed more than 30 seconds worth of pulses, just do 30 secs
-        if missed_pulses > 30 * PASSES_PER_SEC:
-            mud_log("SYSERR: Missed {:d} seconds worth of pulses.", missed_pulses // PASSES_PER_SEC)
-            missed_pulses = 30 * PASSES_PER_SEC
-        # Now execute the heartbeat functions
-        while missed_pulses:
-            missed_pulses -= 1
-            g.pulse += 1
-            game_heartbeat(g, g.pulse)
-
-        # Check for any signals we may have received.
-        if signals_received.reread_wizlist:
-            signals_received.reread_wizlist = False
-            mudlog(g, LogLevel.COMPLETE, AdminLevel.IMMORTAL, True, "Signal received - rereading wizlists.")
-            reboot_wizlists(g)
-        if signals_received.emergency_unban:
-            signals_received.emergency_unban = False
-            mudlog(
-                g,
-                LogLevel.BRIEF,
-                AdminLevel.IMMORTAL,
-                True,
-                "Received SIGUSR2 - completely unrestricting game (emergent)",
-            )
-            free_ban_list(g)
-            g.circle_restrict = 0
-            g.invalid_list.clear()
-
-        tics_passed += 1  # Update tics for deadlock protection
 
 
 # ---- the command line ----

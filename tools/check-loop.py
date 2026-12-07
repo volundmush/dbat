@@ -28,7 +28,6 @@ BASELINE = os.path.join(ROOT, 'tools', 'check-loop.baseline')
 SCOPE = (
     'loop/',
     'net/server.py',
-    'net/game_loop.py',
     'net/poll_driver.py',
     'systems/local_limits.py',
     'systems/mobact.py',
@@ -38,7 +37,7 @@ SCOPE = (
     'systems/player_tick.py',
     'entities/zone.py',
 )
-HEARTBEAT = ('net/game_loop.py', 'loop/heartbeat.py')
+HEARTBEAT = ('loop/heartbeat.py',)
 OLD_NAMES = ('wishSYS', 'clearMemory')
 OLD_PREFIX = re.compile(r'^Crash_')
 SNAKE = re.compile(r'^_?[a-z][a-z0-9_]*$')

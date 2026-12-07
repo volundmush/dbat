@@ -27,7 +27,7 @@ from dbat.entities import Character
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
-from dbat.net.game_loop import run_commands
+from dbat.loop.game_loop import GameLoop
 from dbat.net.login import enter_player_game
 from dbat.net.transport import NO_TRANSPORT
 from dbat.races import Race
@@ -230,7 +230,7 @@ def th_type(ch: Character, line: str) -> None:
     d.commands.put(line[: MAX_INPUT_LENGTH - 1], False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0
-    run_commands(g)
+    GameLoop(g).run_commands()
 
 
 def th_connect(g: GameWorld) -> tuple[GameSession | None, int]:
@@ -268,20 +268,17 @@ def th_send(d: GameSession, peer: int, data: bytes) -> bool:
         return False
     if d.character is not None:
         d.character.wait = 0
-    run_commands(g)
+    GameLoop(g).run_commands()
     return True
 
 
 def th_pulses(g: GameWorld, n: int) -> None:
-    """n pulses of the game: the commands waiting, the end of the pass, and the heartbeat."""
-    from dbat.net.game_loop import finish_sessions, game_heartbeat, run_commands
-
-    while n > 0:
-        n -= 1
-        run_commands(g)
-        finish_sessions(g)
-        g.pulse += 1
-        game_heartbeat(g, g.pulse)
+    """n pulses of the game: each a pass's commands waiting, its end, and the heartbeat."""
+    loop = GameLoop(g)
+    for _ in range(n):
+        loop.run_commands()
+        loop.finish_sessions()
+        loop.pulses(1)
 
 
 def th_mask_script_context(text: str) -> str:
@@ -417,4 +414,4 @@ def th_type_at(d: GameSession, line: str) -> None:
     d.commands.put(line[: MAX_INPUT_LENGTH - 1], False)  # process_input() never lets a longer line through
     if d.character is not None:
         d.character.wait = 0
-    run_commands(g)
+    GameLoop(g).run_commands()
