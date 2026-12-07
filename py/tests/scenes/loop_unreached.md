@@ -83,4 +83,10 @@ Found in M0:
  L11 local_limits   a carried corpse decaying is never told to the room (a carried object has no room)
  L12 weather.py     the pressure's season is months 9 to 16, but months run 0 to 11
  L13 player_tick    a switched-into android absorbing caps its drain by what the victim has, but takes none of it
+
+Found in M5:
+ L14 local_limits   an Arlian's own regeneration rate is set and then written over by everyone else's: in a
+                    regeneration room for ki, health and stamina, and elsewhere for health (only ki elsewhere keeps it)
+ L15 local_limits   a mind break wearing off costs wits by "no telepathy and 1 in 2, or no telepathy and 1 in 20": the
+                    second chance (meant for telepaths, surely) can never apply to them
 ```
