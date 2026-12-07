@@ -212,7 +212,7 @@ class Lifecycle:
             index = g.mob_proto(self.nr) if self.nr is not None else None
             if index is not None:  # prototyped, and still is
                 index.number -= 1
-            self.mob_specials.memory.clear()  # clearMemory()
+            self.forget_attackers()
             self.scripts.extract()
             self.memory = []  # extract_script_mem()
         else:

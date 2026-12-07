@@ -14,6 +14,7 @@ lazy from dbat.consts import (
     ExtraFlag,
     MobFlag,
     PlayerFlag,
+    PrefFlag,
     RoomFlag,
     act_to,
 )
@@ -290,6 +291,23 @@ class Combat:
         if self.is_npc() and has_flag(self, MobFlag.SPAR):
             return True
         return not self.is_npc() and has_flag(self, PlayerFlag.SPAR)
+
+    # ---- a mob's memory of who attacked it (mobact.cpp's remember() and clearMemory()) ----
+
+    def remember_attacker(self: Character, victim: Character) -> None:
+        """A mob remembers the player who attacked it, unless one of them is sparring or the player is above hassle."""
+        if not self.is_npc() or victim.is_npc() or has_flag(victim, PrefFlag.NOHASSLE):
+            return
+        present = self.mob_specials.memory.contains(victim.idnum)
+        if not present and not has_flag(self, MobFlag.SPAR) and not has_flag(victim, PlayerFlag.SPAR):
+            self.mob_specials.memory.add(victim.idnum)
+
+    def remembers(self: Character, victim: Character) -> bool:
+        """Whether a mob remembers victim attacking it."""
+        return self.mob_specials.memory.contains(victim.idnum)
+
+    def forget_attackers(self: Character) -> None:
+        self.mob_specials.memory.clear()
 
     def spar_trains(self: Character) -> bool:
         f = self.fighting

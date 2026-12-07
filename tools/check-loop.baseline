@@ -1,5 +1,4 @@
 # check-loop.py's counts: <C-shaped things in the loop and its services, and their old names anywhere> <file>. Lower it with tools/check-loop.py --update.
 2 py/src/dbat/entities/zone.py
-4 py/src/dbat/systems/mobact.py
 1 py/src/dbat/systems/weather.py
 1 py/src/dbat/systems/zone_reset.py

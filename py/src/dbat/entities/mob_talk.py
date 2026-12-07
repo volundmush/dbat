@@ -281,7 +281,7 @@ def _mob_respond(ch: Character | None, vict: Character | None, speech: str) -> b
                     set_flag(vict, MobFlag.SPAR, True)
                     return False
                 if vict.total_level() > 4 and vict.alignment >= 0:
-                    remember = int(vict.mob_specials.memory.contains(ch.idnum))
+                    remember = int(vict.remembers(ch))
                     if remember == True:  # noqa: E712
                         act(
                             "@w$n@W says, '@C$N you will die by my hand!@W'@n",

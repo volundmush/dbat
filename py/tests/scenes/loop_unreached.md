@@ -34,10 +34,10 @@ the points listed.
 
 ## Dead, or nearly (for the M9 review)
 
-- systems/mobact.py `mobile_activity`'s aggressive mob noticing a player out loud ("I am going to get you!", and the
-  growl): the test before it asks for a humanoid that this branch's mobs aren't (marked quirk).
-- systems/mobact.py `mobile_activity`'s special procedure that keeps the mob busy: the fixture's mobs with SPEC have
-  procedures that return False; `_player_present` with no room.
+- systems/mobact.py `_go_for`'s animal (the growl and the bite): no scene has an aggressive animal meet a player.
+  (Before M6 this said the growl was dead; it isn't, an animal growls. What is dead is its taking off, L3.)
+- systems/mobact.py `_busy`'s special procedure that keeps the mob busy: the fixture's mobs with SPEC have procedures
+  that return False; `_player_present` with no room.
 - systems/local_limits.py `_corpse`: a carried corpse's decay told to its room (a carried object has no room), and its
   contents falling to the carrier's room after (the carried pass counts its timer down first).
 - systems/local_limits.py `_wearing_stardust`: 26 pieces with 22 places to wear them (marked quirk).
@@ -67,7 +67,8 @@ Kept byte-identical until M9, which proposes a fix for each. The list grows as t
 Marked in the code (# quirk):
  L1  server.py      the -f pass knows no other option, so "-d lib -f my.cfg" takes "lib" for the port and stops
  L2  server.py      -x's message is logged before there is a log
- L3  mobact.py      the aggressive mob's spoken notice asks for a humanoid it isn't, so it never speaks
+ L3  mobact.py      an aggressive animal never takes off after flying prey: the test asks for a humanoid (it was
+                    written down in M0 as never speaking; corrected in M6)
  L4  local_limits   the stardust armour's free zanzoken needs 26 pieces worn, with 22 places to wear them
  L5  local_limits   a broken limb's "feels a little better" shows the right arm's condition, and the left leg's
                     recovery says "as fully recovered"

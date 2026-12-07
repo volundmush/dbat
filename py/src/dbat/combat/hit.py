@@ -57,7 +57,6 @@ lazy from dbat.dg import events
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.systems.class_ import level_exp
 lazy from dbat.systems.local_limits import gain_exp
-lazy from dbat.systems.mobact import remember
 
 if TYPE_CHECKING:
     from dbat.structs import GameWorld
@@ -551,7 +550,7 @@ def noticed(hit: Hit) -> None:
         return
     events.hit_percent(vict)
     if vict.is_humanoid() and not ch.is_npc() and (not ch.is_sparring() or not vict.is_sparring()):
-        remember(vict, ch)
+        vict.remember_attacker(ch)
     if vict.current_power_level() > vict.effective_maximum_power_level() // 4:
         vict.lasthit = ch.idnum
 
