@@ -133,6 +133,17 @@
 - OLC: wiznet from an editor ("z message") keeps every "z " inside the message, and "Z message" works too. [Volund]
 - OLC: smaller fixes: oedit's extra descriptions row says "Not Set." when there are none; an empty text field can be given a text; material, affect flags, door directions and wear positions can't be set one past the last; a note's value 1 no longer waits for an answer; medit sets a mob's class and clears the right flags; assedit asks for the type again and refuses a component that doesn't exist; hedit finds every later match; hsedit's dates, guest clearing and "q" behave; aedit's name key takes "N"; zedit doesn't keep a refused command letter. [Volund]
 - OLC: dig and buildwalk no longer tell the room that the builder stops using OLC, nor log that they stop editing a zone they never started. [Volund]
+- Login: interest paid while you were away is the bank's own rate whichever way you come back, as it is paid to those online, rather than a smaller 2% (at most 7,500 a day) when entering from the menu; nothing is announced when there is nothing to pay. [Volund]
+- Login: two accounts can no longer make a character of the same name at the same time; the second is told the name is invalid. [Volund]
+- Login: a site banned only for new characters can log in to its accounts and play its existing characters, and is refused only when making a new one, rather than being refused at the account name; while the game is wizlocked, no new characters can be made. Either way the player goes back to the account menu. [Volund]
+- Login: "Character missing. Emptying slot.", "That character is already taken.", "The game is temporarily restricted..." and "Nothing was deleted. Phew." come before the menu they return to, rather than after it. [Volund]
+- Login: deleting an account or a character takes yes or no in any case ("Yes" was refused). [Volund]
+- Login: "You want your user name to be", "Enter New Password, or M for menu:", "character slots available", "Sorry, Dragonball Advent Truth is full right now"; "Reconnecting to unswitched char." and "Your account has been usurped..." end their lines. [Volund]
+- Chargen: every android model is told the same thing ("contrary to your liking"), followed by "Question (1 out of 10)" on its own line; "That is not a sex." has one dot. [Volund]
+- The automatic prompt shows your KI when it is below a quarter of its maximum, as it does PL and stamina; it never showed. [Volund]
+- The prompt's "FISHING - " has its space, as the other flags do. [Volund]
+- A typed line cut short for being too long always says "Line too long", rather than only when doubled dollar signs filled the last place; a NUL byte sent by a client is dropped rather than ending the line; `!text` looks back through all five remembered lines, the oldest too. [Volund]
+- Immortals: `stat room`, `stat` on an object and `stat` on a character wrap their lists of people, contents and followers near the 62nd column, rather than after every name; finger says "That user's account file can't be read." for a damaged account, and no longer shows the unused RP bank. [Volund]
 
 # 2.9.3
 - Fixing fireshield message to not get all mishmoshed. [Volund]

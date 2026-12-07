@@ -788,6 +788,34 @@ POST   /api/v1/chargen/drafts/{id}/finalize → validate everything and create t
   session layer independent of the transport, so that adding WebTransport means
   adding a transport adapter and nothing else.
 
+### 6.2a What the Python networking leaves for Step 2 (2026-12-06)
+
+Step 1's networking was cleaned up (§8.17), and some of it carries over:
+
+- **The transport seam.** A `GameSession` holds a `Transport` (`send`,
+  `receive`, `close`, `handle`) and knows nothing else of its socket, so a
+  WebSocket, a portal's HTTP session or WebTransport is one more
+  implementation beside `SocketTransport` and the harness's `NoTransport`.
+  Today's protocol is synchronous and non-blocking (each call says done,
+  would block, closed or failed); an asyncio adapter would feed `receive`
+  from what its reader queued and drain `send` into its writer. `handle`
+  is only for the poll and copyover, which Step 2 drops.
+- **Where a `Connection` splits off.** The session keeps the state, menus,
+  buffers and prompt; a later `Connection` (one client's link, which a
+  portal or a reconnect can swap under a session) takes the transport and
+  the host.
+- **The menus.** Login, the account menu and chargen are handlers in a
+  registry by state (`@menu`), each working on the session through `send`,
+  `enter` and its fields, so the portal's pre-play (§6.2) can take them as
+  they are, or a REST endpoint can call the rules behind them (`Account`'s
+  methods, `Valid_Name`).
+- **One choke point for output.** Everything a session is sent goes through
+  `GameSession.send` and `OutputBuffer.write`, and the prompt is built from
+  parts (vitals, charge, barrier, status flags...), which map onto the fields
+  of a prompt-and-vitals message (§6.3, §6.5).
+- **Not ready:** the loop is still the C++'s poll (`server.py`), `act()` and
+  the commands write text, and copyover passes descriptors.
+
 ### 6.3 Session protocol (`[PROPOSED]`)
 
 `[DECIDED]` Messages are JSON. What follows is a proposal for their structure,
@@ -1985,8 +2013,8 @@ W0–W7). Nothing changed in play: every stage was byte-identical.
   `g = ch.world` (from the first such parameter), so the rest is as it was.
   `tools/check-world-param.py` counts those that still do, against a
   baseline; it is at 0.
-- **Connections** carry their world: `descriptor_data.world` is the first
-  field, with no default, so chargen, the nanny and every OLC editor (as
+- **Connections** carry their world: `descriptor_data.world` (now
+  `GameSession.world`, §8.17) is the first field, with no default, so chargen, the nanny and every OLC editor (as
   methods too) take none.
 - **`act()`** takes the world from `ch`, else `obj`, else `vict_obj` if it is
   an entity; with none of them it does nothing.
@@ -2157,6 +2185,102 @@ admin mode (§7) to read later.
 - **Size:** `olc/` is 7,587 lines and trigedit 327; `commands/olc.py` grew
   from 297 to 1,567 with the openers, lists and dig, and `world_edits.py` is
   506. In all, 10,459 lines became 9,987. Speed unchanged.
+
+### 8.17 The player's networking, Pythonic (`[DECIDED]`, 2026-12-06)
+
+The networking a player goes through came over from the C++ one for one: a
+`descriptor_data` struct with C-named fields, used through free functions
+(`write_to_output(d, ...)` 666 times, `desc_*` wrappers for single fields,
+`d.connected = ...` assigned 177 times); `isinstance(d.sock, int)` wherever
+the socket was touched; the menus as `con_state` rows found by a linear
+search, their handlers named after the C (`_state_delcnf1`); the accounts as
+camelCase functions on an `account` struct; `-1`/`0`/`1` returns; and
+`noqa: E501` over input, the prompt, the nanny, chargen and connections. It
+was rewritten in stages N0–N9 **with the same menus, output, files and
+timing**, and a seam between a session and what carries its bytes.
+
+Scope: the player's path (the session, input, output and the prompt, colour,
+the login and account menus, chargen, accepting, closing and idle time-outs,
+copyover, and the main loop's pass over the sessions). `platform.py`'s system
+calls, `server.py`'s loop, the heartbeat and `act()` are as they were.
+
+- **`GameSession`** (`net/session.py`, was `descriptor_data`), with its world
+  as the first field. Not named `Connection`: a `Connection` is to be split
+  off from it later (§6), at the transport seam. Its fields have Python
+  names (`account`, `output`, `commands`, `number`, `bad_passwords`,
+  `idle_ticks`, `new_slot`, `loading`, `state` for `connected`), and its
+  methods are `send(fmt, *args)` (formats only with args, as
+  `Character.send`; returns the room left, which `shop.py` reads), `enter(state)`
+  (the state and its menu's prompt), `read()` → `ReadResult`
+  (`LINES`/`WAITING`/`LOST`), `flush()` → `FlushResult` (`SENT`/`FULL`/
+  `LOST`), `parse(line)` (the state's menu) and `close()`. Its parts are
+  classes: `OutputBuffer` (`room`, `write`, `reset`; the overflow rules,
+  counted in characters), `CommandQueue` (a deque that counts the lines
+  typed, for the flood check), `History` (`record`, `recall`) and
+  `QueuedLine`. `Account` (in `structs.py`, `password` for `pass_`) has
+  `load`, `save`, `create`, `delete`, `set_empty` and `empty_slots_named`;
+  `accounts.py` keeps only `finger_account` and `reward_offline_user`.
+  `ConnectionState` is unchanged: the journeys, `who`, scripts and copyover
+  read it.
+- **The transport seam** (`net/transport.py`): a `Transport` protocol
+  (`send`, `receive`, `close`, and `handle`, the descriptor for the poll and
+  copyover, or None), with `SocketTransport` over `platform`'s calls and
+  `NoTransport` (`NO_TRANSPORT`) for the harness's sessions and closed ones.
+  What a session does with its bytes (cleaning input, the history, buffering,
+  overflow, the prompt) stays the session's; `send_now(transport, text)`
+  counts what was taken back in characters.
+- **Input** (`net/input.py`): `clean_line`, `substitute` (pure) and the
+  typed-line rules (`!`, `!text`, `^old^new`, `--`, the flood limit) as
+  named functions, with the same limits.
+- **Output and the prompt** (`net/output.py`, `net/prompt.py`):
+  `colour_for` and `flush_output` behind `send` and `flush`; the prompt is a
+  sequence of part functions, each its text or "", over tables for the
+  charge, barrier, hunger and thirst bars (checked against the old prompt on
+  20,000 random characters).
+- **Menus** (`net/menus.py`): a registry of `Menu(parse, prompt, help)` by
+  state, filled by `@menu(ConnectionState.X, prompt=..., help=...)`;
+  `find_menu(state)` imports the menu modules on first use. `nanny.py` is
+  `login.py`, its handlers named for what they do (`_account_name`,
+  `_password`, `_account_menu`, `_main_menu`, `_confirm_character_delete`,
+  ...), with a `_Takeover` enum for reconnecting and usurping; the editors'
+  states and the equipment order register there with `help=True`. Chargen's
+  handlers register the same way (the help menus and the negatives menu as
+  wrappers passing a flag, so no handler compares states), its tables are
+  PascalCase classes (`_Trait`, `_Answer`, `_Question`, `_Step`), and its
+  kinds are enums.
+- **Lifecycle** (`net/connection.py`, `net/game_loop.py`):
+  `GameWorld.accept(transport, host)` makes, numbers and registers a session;
+  `admit()` takes a newly connected client (or refuses it, through its
+  transport), `accept_waiting()` takes one from the listener, `close_all()`
+  and `GameSession.close()` close; the idle time-outs are
+  `time_out_passwords` and `time_out_menus`. The loop's pass is
+  `run_commands` (each session's `_next_command`, then `_run_command`: the
+  text editor, the menu, or the aliases and the interpreter) and
+  `finish_sessions`. Copyover writes `transport.handle`; its file is
+  unchanged.
+- **The ratchet:** `tools/check-net.py` counts `write_to_output(`,
+  `descriptor_data`, `.connected`, `isinstance(... .sock, int)` and the
+  camelCase account functions anywhere, and `noqa`, `range()` states,
+  snake_case classes and `con_state(` in the networking. It went from 896 to
+  0.
+- **Verification:** N0 measured coverage and added journeys
+  (`py/tests/scenes/login_more.grid`, 50 now, since the C++ grid is frozen;
+  657 unreached lines of 2,681 became 205, each listed with its reason in
+  `login_unreached.md`). The login driver stayed byte-identical through N7,
+  with every other driver, the live server's copyover and the round trip.
+- **Quirks (N8):** 27 found, kept until the review; the user approved a fix
+  for 25, and kept Q24 (`set_current_stamina_percent`, in the entities) and
+  Q25 (any line leaves the MOTD, as intended). Q28, found in the review (the
+  checks on making a new character lived only in a handler nothing reached),
+  was fixed after it. They are under "Quirks fixed" in §10, and what players
+  notice is in `CHANGELOG_GAMEPLAY.md`. The login, bot and techniques
+  references were recorded again and every change put down to its fix: the
+  bot's 333 changed fingerprints by replaying each journal under the old and
+  new code (only the fixed texts differ), its nine changed account files to
+  Q5. Twelve golden colour vectors changed by hand (Q3).
+- **Size:** `net/` went from 5,858 lines to 6,039, as lines that were exempt
+  from the line length were wrapped (`menus.py` 56, `session.py` 217,
+  `transport.py` 75). The pulse benchmark is a little faster (about 5%).
 
 ## 9. Phases
 
@@ -4144,6 +4268,17 @@ Traps met while porting the commands (P5):
 | trigedit (G1, G2) | Copying a trigger took the source's prototype, moving its live copies on save; an out-of-range type counted as a change. | Keeps its own; ignored. |
 | Small editors (A1–A3, D1–D3, D5–D16) | aedit's "N"; assedit ignored a bad type and added missing components; gedit couldn't take -1, the last trader type, or refuse unlisted feats; hedit checked one later match; hsedit's "q", dates, guest clearing, full list, per-line log and **delete clearing BFS_MARK, not HOUSE**; custom equipment's 200/150 message, restring's menu, and a purchase ignoring other answers. | Either case; asked again, refused; -1, all types, listed feats; all matches; fixed, HOUSE and HOUSE_CRASH cleared; 150, its menu, asked again. |
 | Chargen (C1–C3) | Recipe Int. refused an android as suppressing; "Late Sleeper and Late Sleeper"; "enter B to switch" where N switches. | "As an android you don't eat."; "…and Insomniac"; N. |
+| Typed input (Q1, Q2, Q6) | A NUL byte ended the line kept, and a line with one lost its newline; "Line too long" only when a doubled `$` filled the last place; `!text` never looked at the oldest history line. | NULs dropped like any unprintable byte; told whenever a line is cut; every history line searched. |
+| Colour codes (Q3) | `@[num]` read by atoi's rules (leading spaces, a sign). | Its digits only. |
+| Login interest (Q4) | Reconnecting paid the bank's 4% (at most 25,000 a day); entering from the menu 2% (at most 7,500), announced even at 0. | The bank's rate both ways, as online; nothing said for nothing. |
+| Accounts (Q5, Q17) | A new account's file said its customs file existed when it didn't; finger said "That user is bugged! Report to Iovan." and showed the unused RP bank. | The file says not yet (the first entry makes it); "That user's account file can't be read."; no RP bank line. |
+| Login menus (Q7, Q9–Q15, Q23) | A name-confirmation handler nothing entered; four messages came after the menu they returned to; two lines with no line ending; "you user name", "menu::", "avaialable"; deletion took only "yes"/"YES"; a race refund on deletion that was always 0. | Removed; before the menu; ended; fixed; any case; removed. |
+| New names and characters (Q8, Q28) | A name being made in another session wasn't refused (it looked for idnum -1, new characters have 0); a site banned only for new characters couldn't log in at all, and a wizlock below 101 didn't stop new characters (their checks were in the unreached handler). | Refused; the account name refuses only a full ban, and a new character is refused (back to the account menu) for a new-character ban or a wizlock. |
+| Full game (Q16) | "Sorry, CircleMUD is full right now". | "Sorry, Dragonball Advent Truth is full right now". |
+| Chargen (Q18–Q20) | Android model 2 said "contrary to your linking", the three messages differed, and only model 1 showed "Question (1 out of 10)", with no line ending; "That is not a sex.."; stat points' leave log (an OLC zone line) could never run. | One message and the heading for all three; one dot; logs nothing. |
+| The prompt (Q21, Q22) | The automatic prompt's KI compared `ki()` (always 0) with a bonus, so it never showed; "FISHING -" lacked its space. | Current against maximum ki, as PL and stamina; "FISHING - ". |
+| Stat lists (Q26) | Stat room, object and char added `send()`'s return (the room left in the output) to their column, wrapping after every name. | The length sent, wrapping near column 62; a short last line ended. |
+| Output (Q27) | A lone `\r` of an interrupted prompt counted as a character of output sent, which was dropped. | Counts as nothing sent. |
 
 ## Decision log
 
@@ -4219,3 +4354,7 @@ Traps met while porting the commands (P5):
 | 2026-12-05 | The OLC made Pythonic (§8.16), stages O0–O11, same commands, menus and output: `Editor` with `ask()` instead of numbered states, `FlagMenu`/`ChoiceMenu`, a `TextEditor` with a `done` callback, world edits as `GameWorld`/`Zone`/entity methods, openers and lists in `commands/olc.py`; `session`, `oasis`, `modify` and `gen*` gone; `check-olc` at 0. Byte-identical through O9. |
 | 2026-12-05 | Admin mode's groundwork: each editable field described once (`olc/fields.py`, `fields_of(kind)`), for its schema and generic commands (§7.2a). |
 | 2026-12-05 | 57 of 61 OLC and chargen quirks fixed (§10 "Quirks fixed"), among them iedit's X deleting a whole prototype, medit's trapped delete and script submenu, hsedit's delete leaving a house, and trigedit copies moving live triggers. Kept: R2, B5, D4, D17. hedit's ban on two named players deleted, as those players are gone. |
+| 2026-12-05 | The player's networking made Pythonic (§8.17), stages N0–N9, same menus, output, files and timing; scope the player's path (session, input, output, prompt, colour, login and account menus, chargen, accepting and closing, idle time-outs, copyover, the loop's pass), not the poll loop, the platform calls, the heartbeat or `act()`. |
+| 2026-12-05 | `descriptor_data` becomes `GameSession`, used everywhere (`d.send`, `d.enter`, `d.read`, `d.flush`, `d.parse`, `d.close`); not named `Connection`, which will be split off from it later. A transport seam (`Transport`, `SocketTransport`, `NoTransport`) as groundwork for Step 2 (§6.2a). Quirks kept byte-identical, then reviewed. |
+| 2026-12-06 | The menus a registry by state (`@menu`), `nanny.py` renamed `login.py`, `Account` with methods; `check-net` at 0. Byte-identical through N7. |
+| 2026-12-06 | 25 of 27 networking quirks fixed (§10 "Quirks fixed"), among them login interest at the bank's rate, two accounts no longer making one name at once, the automatic prompt's KI, and stat lists wrapping by what they send. Kept: Q24 (outside the plan), Q25 (intended). Q28, found in the review, fixed after it: new characters are refused for a new-character ban or a wizlock, and the account name refuses only a full ban. |
