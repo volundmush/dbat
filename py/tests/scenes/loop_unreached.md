@@ -41,9 +41,9 @@ the points listed.
 - systems/local_limits.py `_corpse`: a carried corpse's decay told to its room (a carried object has no room), and its
   contents falling to the carrier's room after (the carried pass counts its timer down first).
 - systems/local_limits.py `_wearing_stardust`: 26 pieces with 22 places to wear them (marked quirk).
-- entities/zone.py `Zone.reset`'s 'T' room trigger for a room that doesn't exist and `attach`'s missing trigger: both
+- systems/zone_reset.py `_attach_trigger`'s room trigger for a room that doesn't exist and `attach`'s missing trigger: both
   raise, as the C++ crashed.
-- entities/zone.py `Zone.reset`'s blocked reset: only the Gauntlet blocks one.
+- systems/zone_reset.py `reset_zone`'s blocked reset: only the Gauntlet blocks one.
 
 ## Left to chance, or needing several things at once
 
@@ -55,8 +55,8 @@ the points listed.
   burning out in an empty room (`_point_update_objects`, `_burns_out`).
 - systems/mobact.py: a mob staying in its zone choosing an exit out of it, a shopkeeper's helper stealing, a junk
   collector selling.
-- entities/zone.py `Zone.reset`: 'P' into a container that has gone, 'E' refused by its wear trigger, 'V' for a scripted
-  mob, the rooms' lava cooling (both chances).
+- systems/zone_reset.py's commands (Zone.reset's since M8): 'P' into a container that has gone, 'E' refused by its
+  wear trigger, 'V' for a scripted mob, the rooms' lava cooling (both chances).
 - systems/weather.py: the remaining sky changes' chances; `_feel_star_phase`'s unknown phase (the wizard's set
   clamps it to 0-2; M7 dropped `_phase_powerup`'s, which nothing could reach).
 
@@ -91,4 +91,8 @@ Found in M5:
                     regeneration room for ki, health and stamina, and elsewhere for health (only ki elsewhere keeps it)
  L15 local_limits   a mind break wearing off costs wits by "no telepathy and 1 in 2, or no telepathy and 1 in 20": the
                     second chance (meant for telepaths, surely) can never apply to them
+
+Found in M8:
+ L16 zone_reset     a room's rebuilding tests for damage of 50 up, then 10 up, with the same mending for both (a tier
+                    between 10 and 100 was surely meant)
 ```
