@@ -74,7 +74,7 @@ class PollDriver:
 
         # The Main Loop. The Big Cheese. The Top Dog. The Head Honcho. The..
         while not g.circle_shutdown:
-            # SIGHUP/SIGINT/SIGTERM: leave the loop so init_game() saves everyone and closes down properly
+            # SIGHUP/SIGINT/SIGTERM: leave the loop so the server's shut_down() saves everyone and closes down properly
             if heard.shutdown:
                 mud_log("Received signal {:d} (SIGHUP, SIGINT or SIGTERM).  Shutting down...", heard.shutdown)
                 g.circle_shutdown = 1

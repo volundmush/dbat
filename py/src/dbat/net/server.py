@@ -11,7 +11,8 @@ from __future__ import annotations
 import os
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from enum import Enum, auto
 
 from dbat.boot import boot_db, boot_world
 from dbat.consts import (
@@ -36,9 +37,7 @@ from dbat.util.cscan import c_atol
 from dbat.util.log import mud_log, setup_log
 from dbat.util.rng import circle_srandom
 
-__all__ = ["init_game", "main"]
-
-signals_received = platform.signal_flags()
+__all__ = ["GameServer", "LaunchOptions", "main", "read_config_option", "read_options"]
 
 
 @dataclass(slots=True, eq=False)
@@ -54,12 +53,6 @@ class _Checkpoint:
             mud_log("SYSERR: CHECKPOINT shutdown: tics not updated. (Infinite loop suspected)")
             os.abort()
         self.passes = self.loop.passes
-
-
-def signal_setup(loop: GameLoop) -> None:
-    platform.install_signals(signals_received)
-    # the MUD aborts itself if it gets caught in an infinite loop for more than 3 minutes
-    platform.start_deadlock_timer(180, _Checkpoint(loop).check)
 
 
 def _load_surface_map(g: GameWorld) -> None:
@@ -84,50 +77,76 @@ def _load_surface_map(g: GameWorld) -> None:
             g.mapnums[row][col] = v
 
 
-def init_game(g: GameWorld, cmport: int) -> None:
-    # We don't want to restart if we crash before we get up.
-    touch(KILLSCRIPT_FILE)
-    circle_srandom(g, g.now())
-    mud_log("Finding player limit.")
-    g.max_players = get_max_players(g)
-    if not g.fCopyOver:  # After a copyover, the listener came across with the -C option
-        mud_log("Opening mother connection.")
-        g.listener = platform.listen_on(g.config_info.operation.DFLT_IP, cmport)
-    g.scheduler.clear()
-    boot_db(g)
-    loop = GameLoop(g)
-    mud_log("Signal trapping.")
-    signal_setup(loop)
-    mud_log("Loading Space Map. ")
-    _load_surface_map(g)
-    load_toplist(g)  # Load the toplist
-    # If we made it this far, we will be able to restart without problem.
-    remove_file(KILLSCRIPT_FILE)
-    if g.fCopyOver:  # reload players
-        copyover_recover(g)
-    mud_log("Entering game loop.")
-    PollDriver(loop, signals_received).run()
+@dataclass(slots=True, eq=False)
+class GameServer:
+    """The game served on a port (game_loop.cpp's init_game()): booted, run by its driver until it shuts down, then
+    everyone and everything saved. heard is what the signal handlers were told, for the loop to act on."""
 
-    Crash_save_all(g)
-    mud_log("Closing all sockets.")
-    close_all(g)
-    if isinstance(g.listener, int):
-        platform.close(g.listener)
-    if g.circle_reboot != 2:
-        g.save_all()
-    mud_log("Saving current MUD time.")
-    save_time(g, g.time_info)
-    if g.circle_reboot:
-        mud_log("Rebooting.")
-        sys.exit(52)  # what's so great about HHGTTG, anyhow?
-    mud_log("Normal termination of game.")
+    g: GameWorld
+    heard: platform.signal_flags = field(default_factory=lambda: platform.signal_flags())
+    loop: GameLoop | None = None
+
+    def serve(self, port: int) -> None:
+        self.boot(port)
+        self.run()
+        self.shut_down()
+
+    def boot(self, port: int) -> None:
+        """The world, the listener (unless a copyover brought it), the signals and the deadlock timer, the space map
+        and the top lists; and, after a copyover, the players brought back."""
+        g = self.g
+        # We don't want to restart if we crash before we get up.
+        touch(KILLSCRIPT_FILE)
+        circle_srandom(g, g.now())
+        mud_log("Finding player limit.")
+        g.max_players = get_max_players(g)
+        if not g.fCopyOver:  # After a copyover, the listener came across with the -C option
+            mud_log("Opening mother connection.")
+            g.listener = platform.listen_on(g.config_info.operation.DFLT_IP, port)
+        g.scheduler.clear()
+        boot_db(g)
+        self.loop = loop = GameLoop(g)
+        mud_log("Signal trapping.")
+        platform.install_signals(self.heard)
+        # the MUD aborts itself if it gets caught in an infinite loop for more than 3 minutes
+        platform.start_deadlock_timer(180, _Checkpoint(loop).check)
+        mud_log("Loading Space Map. ")
+        _load_surface_map(g)
+        load_toplist(g)  # Load the toplist
+        # If we made it this far, we will be able to restart without problem.
+        remove_file(KILLSCRIPT_FILE)
+        if g.fCopyOver:  # reload players
+            copyover_recover(g)
+
+    def run(self) -> None:
+        mud_log("Entering game loop.")
+        assert self.loop is not None
+        PollDriver(self.loop, self.heard).run()
+
+    def shut_down(self) -> None:
+        """Everyone saved and every connection closed; the world saved (unless it's a reboot without saving) and the
+        time; then out, with 52 for a reboot (what autorun.sh restarts on)."""
+        g = self.g
+        Crash_save_all(g)
+        mud_log("Closing all sockets.")
+        close_all(g)
+        if isinstance(g.listener, int):
+            platform.close(g.listener)
+        if g.circle_reboot != 2:
+            g.save_all()
+        mud_log("Saving current MUD time.")
+        save_time(g, g.time_info)
+        if g.circle_reboot:
+            mud_log("Rebooting.")
+            sys.exit(52)  # what's so great about HHGTTG, anyhow?
+        mud_log("Normal termination of game.")
 
 
 # ---- the command line ----
 
 
 @dataclass(slots=True)
-class _launch:
+class LaunchOptions:
     """What the options decide that isn't kept on the game"""
 
     g: GameWorld
@@ -137,92 +156,111 @@ class _launch:
 
 def _print_usage(program: str) -> None:
     # From: Anil Mahajan <amahajan@proxicom.com>
-    print(f"Usage: {program} [-c] [-m] [-x] [-q] [-r] [-s] [-d pathname] [port #]\n"
-          "  -c             Enable syntax check mode.\n"
-          "  -d <directory> Specify library directory (defaults to 'lib').\n"
-          "  -f<file>       Use <file> for configuration.\n"
-          "  -h             Print this command line argument help.\n"
-          "  -m             Start in mini-MUD mode.\n"
-          "  -o <file>      Write log to <file> instead of stderr.\n"
-          "  -q             Quick boot (doesn't scan rent for object limits)\n"
-          "  -r             Restrict MUD -- no new players allowed.\n"
-          "  -s             Suppress special procedure assignments.\n"
-          " Note:         These arguments are 'CaSe SeNsItIvE!!!'\n"
-          "  -x             Load using secondary (ascii) files.")  # fmt: skip
+    print(
+        f"Usage: {program} [-c] [-m] [-x] [-q] [-r] [-s] [-d pathname] [port #]\n"
+        "  -c             Enable syntax check mode.\n"
+        "  -d <directory> Specify library directory (defaults to 'lib').\n"
+        "  -f<file>       Use <file> for configuration.\n"
+        "  -h             Print this command line argument help.\n"
+        "  -m             Start in mini-MUD mode.\n"
+        "  -o <file>      Write log to <file> instead of stderr.\n"
+        "  -q             Quick boot (doesn't scan rent for object limits)\n"
+        "  -r             Restrict MUD -- no new players allowed.\n"
+        "  -s             Suppress special procedure assignments.\n"
+        " Note:         These arguments are 'CaSe SeNsItIvE!!!'\n"
+        "  -x             Load using secondary (ascii) files."
+    )
 
 
-def _set_logname(launch: _launch, value: str) -> None:
+def _set_logname(launch: LaunchOptions, value: str) -> None:
     launch.g.config_info.operation.LOGNAME = value
 
 
-def _copyover(launch: _launch, value: str) -> None:
+def _copyover(launch: LaunchOptions, value: str) -> None:
     """recover from copyover: this is the control socket"""
     launch.g.fCopyOver = True
     launch.g.listener = int(c_atol(value))
 
 
-def _mini(launch: _launch, value: str) -> None:
+def _mini(launch: LaunchOptions, value: str) -> None:
     launch.g.mini_mud = 1
     launch.g.no_rent_check = 1
     print("Running in minimized mode & with no rent check.")
 
 
-def _scheck(launch: _launch, value: str) -> None:
+def _scheck(launch: LaunchOptions, value: str) -> None:
     launch.g.scheck = 1
     print("Syntax check mode enabled.")
 
 
-def _quick(launch: _launch, value: str) -> None:
+def _quick(launch: LaunchOptions, value: str) -> None:
     launch.g.no_rent_check = 1
     print("Quick boot mode -- rent check supressed.")
 
 
-def _restrict(launch: _launch, value: str) -> None:
+def _restrict(launch: LaunchOptions, value: str) -> None:
     launch.g.circle_restrict = 1
     print("Restricting game -- no new players allowed.")
 
 
-def _no_specials(launch: _launch, value: str) -> None:
+def _no_specials(launch: LaunchOptions, value: str) -> None:
     launch.g.no_specials = 1
     print("Suppressing assignment of special routines.")
 
 
-def _xap(launch: _launch, value: str) -> None:
-    """before there's a log, so this says only that it can't be logged (quirk)"""
+def _xap(launch: LaunchOptions, value: str) -> None:
+    """before there's a log, so this says only that it can't be logged (quirk, L2)"""
     launch.g.xap_objs = True
     mud_log("Loading player objects from secondary (ascii) files.")
 
 
-def _help(launch: _launch, value: str) -> None:
+def _help(launch: LaunchOptions, value: str) -> None:
     _print_usage(launch.program)
     sys.exit(0)
 
 
-def _set_dir(launch: _launch, value: str) -> None:
+def _set_dir(launch: LaunchOptions, value: str) -> None:
     launch.dir = value
 
 
-_NOTHING, _VALUE, _ATTACHED = range(3)  # what an option takes: "-dlib" or "-d lib" for a value, only "-C5" attached
+def _read_later(launch: LaunchOptions, value: str) -> None:
+    """-f: read before the configuration is loaded (read_config_option)"""
 
-# An option: its letter, what it takes, what to say (and exit) if its value is missing, and what it does
-_OPTIONS: dict[str, tuple[int, str, Callable[[_launch, str], None]]] = {
-    "f": (_VALUE, "", lambda launch, value: None),  # read before the configuration is loaded
-    "o": (_VALUE, "SYSERR: File name to log to expected after option -o.", _set_logname),
-    "C": (_ATTACHED, "", _copyover),
-    "d": (_VALUE, "SYSERR: Directory arg expected after option -d.", _set_dir),
-    "m": (_NOTHING, "", _mini),
-    "c": (_NOTHING, "", _scheck),
-    "q": (_NOTHING, "", _quick),
-    "r": (_NOTHING, "", _restrict),
-    "s": (_NOTHING, "", _no_specials),
-    "x": (_NOTHING, "", _xap),
-    "h": (_NOTHING, "", _help),
+
+class Takes(Enum):
+    """What an option takes."""
+
+    NOTHING = auto()
+    VALUE = auto()  # "-dlib" or "-d lib"
+    ATTACHED = auto()  # only "-C5"
+
+
+@dataclass(frozen=True, slots=True)
+class Option:
+    takes: Takes
+    missing: str  # what to say (and exit) if its value is missing; nothing, to apply it with none
+    apply: Callable[[LaunchOptions, str], None]
+
+
+_OPTIONS: dict[str, Option] = {
+    "f": Option(Takes.VALUE, "", _read_later),
+    "o": Option(Takes.VALUE, "SYSERR: File name to log to expected after option -o.", _set_logname),
+    "C": Option(Takes.ATTACHED, "", _copyover),
+    "d": Option(Takes.VALUE, "SYSERR: Directory arg expected after option -d.", _set_dir),
+    "m": Option(Takes.NOTHING, "", _mini),
+    "c": Option(Takes.NOTHING, "", _scheck),
+    "q": Option(Takes.NOTHING, "", _quick),
+    "r": Option(Takes.NOTHING, "", _restrict),
+    "s": Option(Takes.NOTHING, "", _no_specials),
+    "x": Option(Takes.NOTHING, "", _xap),
+    "h": Option(Takes.NOTHING, "", _help),
 }
 
 
-def _read_config_option(g: GameWorld, args: list[str]) -> None:
+def read_config_option(g: GameWorld, args: list[str]) -> None:
     """-f is read first, from the options before the port. This pass knows no other option, so it takes the value of
-    one such as "-d lib" for the port and stops there (quirk): "-d lib -f my.cfg" uses the default configuration."""
+    one such as "-d lib" for the port and stops there (quirk, L1): "-d lib -f my.cfg" uses the default
+    configuration."""
     pos = 1
     while pos < len(args) and args[pos].startswith("-"):
         arg = args[pos]
@@ -238,7 +276,7 @@ def _read_config_option(g: GameWorld, args: list[str]) -> None:
         pos += 1
 
 
-def _read_options(args: list[str], launch: _launch) -> None:
+def read_options(args: list[str], launch: LaunchOptions) -> None:
     """The options, then the port if there is one"""
     pos = 1
     while pos < len(args) and args[pos].startswith("-"):
@@ -249,18 +287,17 @@ def _read_options(args: list[str], launch: _launch) -> None:
             print(f"SYSERR: Unknown option -{letter} in argument string.")
             pos += 1
             continue
-        takes, missing, apply = option
         value = ""
-        if takes != _NOTHING:
-            if len(arg) > 2 or takes == _ATTACHED:
+        if option.takes is not Takes.NOTHING:
+            if len(arg) > 2 or option.takes is Takes.ATTACHED:
                 value = arg[2:]
             elif pos + 1 < len(args):
                 pos += 1
                 value = args[pos]
-            elif missing:
-                print(missing)
+            elif option.missing:
+                print(option.missing)
                 sys.exit(1)
-        apply(launch, value)
+        option.apply(launch, value)
         pos += 1
     if pos < len(args):
         port = args[pos]
@@ -276,25 +313,25 @@ def _read_options(args: list[str], launch: _launch) -> None:
 def main(argv: list[str] | None = None) -> int:
     args = list(sys.argv if argv is None else argv)
     g = game_world_create()
-    # Until signal_setup() runs. The deadlock timer outlives a copyover's exec, and an older server won't have stopped
-    # it, so this process could otherwise die part way through booting.
+    # Until the server's boot starts it again. The deadlock timer outlives a copyover's exec, and an older server won't
+    # have stopped it, so this process could otherwise die part way through booting.
     platform.stop_deadlock_timer()
     g.launch_args = args
     g.launch_dir = os.getcwd()
 
-    _read_config_option(g, args)
+    read_config_option(g, args)
     if not g.config_info.CONFFILE:
         g.config_info.CONFFILE = CONFIG_FILE
     load_config(g)
 
     g.port = g.config_info.operation.DFLT_PORT
-    launch = _launch(g, args[0], g.config_info.operation.DFLT_DIR)
-    _read_options(args, launch)
+    launch = LaunchOptions(g, args[0], g.config_info.operation.DFLT_DIR)
+    read_options(args, launch)
 
     # All arguments have been parsed, try to open log file.
     setup_log(g.config_info.operation.LOGNAME, g.fCopyOver)
     mud_log("Using {} for configuration.", g.config_info.CONFFILE)
-    g.xap_objs = True
+    g.xap_objs = True  # quirk: whatever -x said (L8)
     try:
         os.chdir(launch.dir)
     except OSError as e:
@@ -307,7 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         world_audit(g, lambda problem: mud_log("SYSERR: World audit: {}", problem))
     else:
         mud_log("Running game on port {:d}.", g.port)
-        init_game(g, g.port)
+        GameServer(g).serve(g.port)
     # game_world_free_contents() frees the world here, which the collector does for Python; only its log lines are
     # left (destroy_db() sends and writes nothing: every connection is closed by now)
     mud_log("Clearing game world.")

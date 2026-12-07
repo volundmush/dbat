@@ -10,7 +10,7 @@
 2 py/src/dbat/harness/th.py
 9 py/src/dbat/loop/heartbeat.py
 4 py/src/dbat/net/copyover.py
-4 py/src/dbat/net/server.py
+2 py/src/dbat/net/server.py
 3 py/src/dbat/systems/local_limits.py
 4 py/src/dbat/systems/mobact.py
 7 py/src/dbat/systems/rent.py

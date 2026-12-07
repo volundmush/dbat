@@ -20,7 +20,7 @@ the points listed.
 
 ## Ends of the process
 
-- net/server.py `_Checkpoint.check` (the deadlock timer's abort), `_load_surface_map`'s missing file (exits), `init_game`'s
+- net/server.py `_Checkpoint.check` (the deadlock timer's abort), `_load_surface_map`'s missing file (exits), `GameServer.shut_down`'s
   reboot (exits 52), `main`'s data directory that can't be entered (exits) and syntax check mode (-c, boots the world
   and exits); `_set_logname`'s value (-o is checked, but the log isn't opened by the tests).
 - net/server.py `_load_surface_map`'s word that isn't a number: the fixture's map has none.

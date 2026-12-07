@@ -98,7 +98,7 @@ def _write_surface_map() -> None:
 
 
 def _read_surface_map(g: GameWorld) -> None:
-    """As init_game() does."""
+    """As GameServer.boot() does."""
     try:
         words = read_text("surface.map").split()
     except OSError:

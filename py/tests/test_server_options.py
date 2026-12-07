@@ -12,8 +12,8 @@ from dbat.net import server
 
 def _read(args: list[str]):
     g = game_world_create()
-    launch = server._launch(g, args[0], "lib")  # pyright: ignore[reportPrivateUsage]
-    server._read_options(args, launch)  # pyright: ignore[reportPrivateUsage]
+    launch = server.LaunchOptions(g, args[0], "lib")
+    server.read_options(args, launch)
     return g, launch
 
 
@@ -89,12 +89,12 @@ def test_help(capsys: pytest.CaptureFixture[str]) -> None:
 )
 def test_config_pass(args: list[str], conffile: str) -> None:
     g = game_world_create()
-    server._read_config_option(g, args)  # pyright: ignore[reportPrivateUsage]
+    server.read_config_option(g, args)
     assert conffile == g.config_info.CONFFILE
 
 
 def test_config_pass_missing(capsys: pytest.CaptureFixture[str]) -> None:
     g = game_world_create()
     with pytest.raises(SystemExit):
-        server._read_config_option(g, ["dbat", "-f"])  # pyright: ignore[reportPrivateUsage]
+        server.read_config_option(g, ["dbat", "-f"])
     assert capsys.readouterr().out == "SYSERR: File name to read from expected after option -f.\n"
