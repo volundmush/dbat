@@ -529,9 +529,30 @@ def _new_character(d: GameSession) -> Character:
     return ch
 
 
+def _new_character_refused(d: GameSession, name: str) -> bool:
+    """Whether a new character may not be made: from a site banned for new characters (or more), or while the game is
+    wizlocked. If so, it says so and goes back to the account menu."""
+    g = d.world
+    if isbanned(g, d.host) >= Ban.NEW:
+        d.send("Sorry, new characters are not allowed from your site!\r\n")
+        why = "siteban"
+    elif g.circle_restrict:
+        d.send("Sorry, new players can't be created at the moment.\r\n")
+        why = "wizlock"
+    else:
+        return False
+    text = "Request for new char {} denied from [{}] ({})"
+    mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, text, CAP(name), d.host, why)
+    d.new_slot = 0
+    d.enter(ConnectionState.UMENU)
+    return True
+
+
 def _start_new_character(d: GameSession, name: str) -> None:
     """A new character in the empty slot chosen: on to creation."""
     g = d.world
+    if _new_character_refused(d, name):
+        return
     # Check for multiple creations of a character.
     if not Valid_Name(g, name, d):
         d.send("Invalid name, please try another.\r\nName: ")
@@ -549,6 +570,8 @@ def _remake_deleted_character(d: GameSession, name: str) -> None:
     """A deleted character's name: its old files go, so the new character doesn't get its equipment, and creation
     starts over."""
     g = d.world
+    if _new_character_refused(d, name):
+        return
     player_i = g.player_index(name)
     if player_i >= 0:
         remove_player(g, player_i)
@@ -654,7 +677,7 @@ def _character_name(d: GameSession, arg: str) -> None:
 def _account_name(d: GameSession, typed: str) -> None:
     """The account's name: an existing account's, or a new one's."""
     g = d.world
-    if isbanned(g, d.host) is not Ban.NONE:
+    if isbanned(g, d.host) is Ban.ALL:  # (lesser bans are a new character's, or a login's: see _log_in_character)
         d.send("You have been banned. Have a nice day.\r\n")
         d.state = ConnectionState.CLOSE
         return

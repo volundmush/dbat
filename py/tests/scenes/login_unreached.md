@@ -109,8 +109,9 @@ Kept:
  Q24 vitals.py   set_current_stamina_percent sets nothing (entities, outside this plan)
  Q25 login.py    _motd_read takes any line on to the menu (intended)
 
-Found in N8, awaiting a decision:
- Q28 login.py    _confirm_name (Q7) held the only checks that a new character may be made: a site banned for new
-                 characters only (Ban.NEW) is instead refused at the account name, like any ban, so its players can't
-                 log in at all; and a wizlock below 101 doesn't stop new characters
+Found in N8, fixed after it (the user's call):
+ Q28 login.py    _confirm_name (Q7) held the only checks that a new character may be made. Now the account name refuses
+                 only a full ban; a new character (or a deleted one remade) is refused, back to the account menu, from a
+                 site banned for new characters or more, or while the game is wizlocked; a select ban still stops an
+                 uncleared character's login
 ```

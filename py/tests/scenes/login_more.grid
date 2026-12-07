@@ -30,6 +30,28 @@ line "Pa55word1"
 journey "more: account, an address banned for new characters"
     new_banned_address()
 line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+
+journey "more: account, an address banned but for cleared characters, a new one"
+    select_banned_address()
+line "Tester"
+line "y"
+line "tester@example.com"
+line "Pa55word1"
+line "1"
+line "Testchar"
+
+journey "more: account, wizlocked by level, a new character"
+    rich_account()
+    world.circle_restrict = 50
+line "Tester"
+line "Pa55word1"
+line "1"
+line "Newchar"
 
 journey "more: account, the password, nothing then return"
     rich_account()
