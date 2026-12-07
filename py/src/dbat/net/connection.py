@@ -40,6 +40,7 @@ __all__ = [
     "close_all",
     "close_session",
     "get_max_players",
+    "log_usage",
     "time_out_menus",
     "time_out_passwords",
 ]
@@ -207,3 +208,13 @@ def time_out_passwords(g: GameWorld) -> None:
 def time_out_menus(g: GameWorld) -> None:
     """The heartbeat's, every minute: sessions left in the account or character menus, or at the user name."""
     _time_out_idle(g, _MENUS, _MENU_WARNING)
+
+
+def log_usage(g: GameWorld) -> None:
+    """The heartbeat's usage line: how many sessions there are, and how many are playing."""
+    connected = playing = 0
+    for d in g.each_connection():
+        connected += 1
+        if desc_is_playing(d):
+            playing += 1
+    mud_log("nusage: {:<3d} sockets connected, {:<3d} sockets playing", connected, playing)

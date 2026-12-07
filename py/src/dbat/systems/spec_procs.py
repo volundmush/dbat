@@ -52,7 +52,6 @@ lazy from dbat.systems.search import get_char_room, get_obj_in_list_vis, get_pla
 
 if TYPE_CHECKING:
     from dbat.entities import Character
-    from dbat.structs import GameWorld
 
 __all__ = [
     "SPECIAL",
@@ -60,7 +59,6 @@ __all__ = [
     "augmenter",
     "bank",
     "dump",
-    "expire_auction_lots",
     "gravity",
     "guild",
     "healtank",
@@ -186,14 +184,6 @@ def _scouter_news(ch: Character, text: str) -> None:
 
 AUCTION_ROOM: Final = room_vnum(80)
 AUCTION_TIME: Final = 604800  # how long a lot stays up
-
-
-def expire_auction_lots(g: GameWorld) -> None:
-    """The lots whose time is up are gone."""
-    for obj in list(g.room_contents(AUCTION_ROOM)):
-        if obj.aucter > 0 and obj.aucTime + AUCTION_TIME <= g.now():
-            set_flag(g.room(AUCTION_ROOM), RoomFlag.HOUSE_CRASH, False)
-            obj.extract()
 
 
 def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:

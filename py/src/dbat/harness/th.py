@@ -38,7 +38,7 @@ from dbat.storage.players import save_index, save_player
 from dbat.structs import GameWorld, player_special_data
 from dbat.systems.class_ import birth_age, do_start
 from dbat.systems.player_index import create_entry
-from dbat.systems.rent import Crash_crashsave
+from dbat.systems.rent import save_belongings
 from dbat.util.formatting import str_format
 from dbat.util.log import set_logfile
 from dbat.vnum import room_vnum
@@ -346,7 +346,7 @@ def th_write_case_record(g: GameWorld, chars: list[Character], full: bool) -> st
     out = [str_format("rng {:d}\n", g.rng_seed)]
     for ch in chars:
         out.append(str_format("== {} sees:\n{}\n", ch.display_name(), th_output(ch)))
-        Crash_crashsave(ch)
+        save_belongings(ch)
         save_player(ch)
         path = player_path(PLR_FILE, ch.display_name())
         if path is not None:

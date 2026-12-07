@@ -274,7 +274,7 @@ class Lifecycle:
         """A new player's starting state, as character creation leaves it."""
         g = self.world
         from dbat.systems.local_limits import set_title
-        from dbat.systems.rent import Crash_crashsave
+        from dbat.systems.rent import save_belongings
 
         # create a player_special structure
         if self.player_specials is None:
@@ -333,7 +333,7 @@ class Lifecycle:
         self.set_speaking(SKILL_LANG_COMMON)
         self.feat_points = 1
         # initialize plrobjs so it doesn't complain on startup.
-        Crash_crashsave(self)
+        save_belongings(self)
 
     def roll_mob_stats(self: Character) -> None:
         """An E mob's abilities, rolled for its level and race."""

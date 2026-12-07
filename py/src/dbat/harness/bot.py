@@ -288,13 +288,13 @@ def _save_everything(g: GameWorld) -> None:
     from dbat.storage.etc import save_time
     from dbat.storage.houses import save_all_houses
     from dbat.storage.players import save_player
-    from dbat.systems.rent import Crash_crashsave, Crash_save_all
+    from dbat.systems.rent import save_belongings, save_changed_players
 
     for d in g.each_connection():
         if d.character is not None and desc_is_playing(d):
-            Crash_crashsave(d.character)  # first, as it clears the flag saying it needs doing
+            save_belongings(d.character)  # first, as it clears the flag saying it needs doing
             save_player(d.character)
-    Crash_save_all(g)
+    save_changed_players(g)
     save_all_houses(g)
     save_time(g, g.time_info)
     _save_zones(g)
@@ -375,12 +375,12 @@ _MAX_DIFF = 20
 
 def _return_all_players(g: GameWorld) -> None:
     """Every player brought back into the game and what they carry saved (test_bot's return_all_players())."""
-    from dbat.systems.rent import Crash_crashsave
+    from dbat.systems.rent import save_belongings
 
     for i in range(g.top_of_p_table + 1):
         ch = th.th_existing_player(g, g.player_table[i].name)
         if ch is not None:
-            Crash_crashsave(ch)
+            save_belongings(ch)
 
 
 def _object_vnums(path: str) -> list[str]:

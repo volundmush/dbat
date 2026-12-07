@@ -32,7 +32,7 @@ from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.vnum import obj_vnum, raw_or_none
 
-__all__ = ["Crash_crashsave", "Crash_rentsave", "Crash_save_all", "auto_equip", "unpack_rented"]
+__all__ = ["auto_equip", "rent_out", "save_belongings", "save_changed_players", "unpack_rented"]
 
 
 # AutoEQ by Burkhard Knopf <burkhard.knopf@informatik.tu-clausthal.de>: each worn position, and the wear flag an
@@ -102,7 +102,7 @@ def auto_equip(ch: Character, obj: Object, location: int) -> None:
         ch.inventory.add(obj)
 
 
-def Crash_crashsave(ch: Character) -> None:
+def save_belongings(ch: Character) -> None:
     if ch.is_npc():
         return
     if rent_files.write_rent(ch, Rent.CRASH, 0, "crashsave"):
@@ -123,7 +123,7 @@ def unpack_rented(ch: Character, temp: Object, locate: int) -> None:
     auto_equip(ch, temp, locate)
 
 
-def _Crash_is_unrentable(obj: Object | None) -> bool:
+def _is_unrentable(obj: Object | None) -> bool:
     if obj is None:
         return False
     return (
@@ -133,7 +133,7 @@ def _Crash_is_unrentable(obj: Object | None) -> bool:
     )
 
 
-def _Crash_extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> None:
+def _extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> None:
     """The objects of ids, each after what it contains and after the later ones, as the C++'s recursion along the list
     does: every one's contents first, in order, then the objects from the last back (all, or the unrentable)."""
 
@@ -141,64 +141,76 @@ def _Crash_extract_from(g: GameWorld, ids: list[int], unrentable_only: bool) -> 
     for id_ in ids:
         obj = g.objects.find(id_)
         if obj is not None:
-            _Crash_extract_from(g, obj.contains.ids(), unrentable_only)
+            _extract_from(g, obj.contains.ids(), unrentable_only)
         objs.append(obj)
     for obj in reversed(objs):
-        if obj is not None and (not unrentable_only or _Crash_is_unrentable(obj)):
+        if obj is not None and (not unrentable_only or _is_unrentable(obj)):
             obj.extract()
 
 
-def _Crash_extract_objs(g: GameWorld, obj: Object | None) -> None:
+def _extract_objs(g: GameWorld, obj: Object | None) -> None:
     """Extracts obj after what it contains."""
 
     if obj is not None:
-        _Crash_extract_from(g, obj.contains.ids(), False)
+        _extract_from(g, obj.contains.ids(), False)
         obj.extract()
 
 
-def _Crash_extract_norents(g: GameWorld, obj: Object | None) -> None:
+def _extract_norents(g: GameWorld, obj: Object | None) -> None:
 
     if obj is not None:
-        _Crash_extract_from(g, obj.contains.ids(), True)
-        if _Crash_is_unrentable(obj):
+        _extract_from(g, obj.contains.ids(), True)
+        if _is_unrentable(obj):
             obj.extract()
 
 
-def _Crash_extract_norent_eq(ch: Character) -> None:
+def _extract_norent_eq(ch: Character) -> None:
 
     g = ch.world
     for j in WearSlot:
         worn = ch.equipment[j]
         if worn is None:
             continue
-        if _Crash_is_unrentable(worn):
+        if _is_unrentable(worn):
             ch.inventory.add(ch.equipment.unequip(j))
         else:
-            _Crash_extract_norents(g, worn)
+            _extract_norents(g, worn)
 
 
-def Crash_rentsave(ch: Character, cost: int) -> None:
+def rent_out(ch: Character, cost: int) -> None:
     """ch's things saved as they rent (or quit), the unrentable thrown away first, and then all taken from the game."""
     g = ch.world
     if ch.is_npc():
         return
-    _Crash_extract_norent_eq(ch)
-    _Crash_extract_from(g, ch.carrying.ids(), True)
+    _extract_norent_eq(ch)
+    _extract_from(g, ch.carrying.ids(), True)
     if not rent_files.write_rent(ch, Rent.RENTED, cost, "rentsave"):
         return
     for j in WearSlot:
         if ch.equipment[j] is not None:
-            _Crash_extract_objs(g, ch.equipment[j])
-    _Crash_extract_from(g, ch.carrying.ids(), False)
+            _extract_objs(g, ch.equipment[j])
+    _extract_from(g, ch.carrying.ids(), False)
 
 
-def Crash_save_all(g: GameWorld) -> None:
+def save_changed_players(g: GameWorld) -> None:
     """(The receptionist's) Everyone playing whose things changed has them, and themselves, saved."""
 
     for d in g.each_connection():
         if d.state == ConnectionState.PLAYING and not nn(d.character).is_npc():
             ch = nn(d.character)
             if has_flag(ch, PlayerFlag.CRASH):
-                Crash_crashsave(ch)
+                save_belongings(ch)
                 save_player(ch)
                 set_flag(ch, PlayerFlag.CRASH, False)
+
+
+def autosave(g: GameWorld) -> None:
+    """The heartbeat's each minute: once the configured minutes have passed, everyone whose things changed and every
+    house saved."""
+    from dbat.storage.houses import save_all_houses
+
+    g.mins_since_crashsave += 1
+    if g.mins_since_crashsave >= g.config_info.csd.autosave_time:
+        g.mins_since_crashsave = 0
+        save_changed_players(g)
+        save_all_houses(g)

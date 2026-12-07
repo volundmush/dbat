@@ -37,7 +37,7 @@ from dbat.storage.etc import (
 from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
 from dbat.structs import GameWorld, player_special_data, room_vnum
-from dbat.systems.rent import Crash_crashsave, Crash_rentsave
+from dbat.systems.rent import rent_out, save_belongings
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import until_nul
@@ -191,7 +191,7 @@ def _save_players_without_connections(g: GameWorld) -> None:
     for ch in list(g.each_character()):
         connected = ch.desc is not None or any(d.original is ch for d in g.each_connection())
         if not ch.is_npc() and not connected:
-            Crash_crashsave(ch)
+            save_belongings(ch)
             save_player(ch)
 
 
@@ -200,7 +200,7 @@ _FOLD = "\t\x1b[1;31m \x07\x07\x07The universe stops for a moment as space and t
 
 def execute_copyover(g: GameWorld) -> None:
     """Everything that can fail comes first, while nothing has changed and the game can simply carry on:
-    Crash_rentsave() takes each player's objects out of the game, so after that there's no way back."""
+    rent_out() takes each player's objects out of the game, so after that there's no way back."""
     exe = platform.executable_path()
     if exe is None:
         mudlog(
@@ -244,7 +244,7 @@ def execute_copyover(g: GameWorld) -> None:
             send_now(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')
         if d.state != ConnectionState.PLAYING:
             send_now(transport, "\n\rWhatever you were editing has been lost.\n\r")
-        Crash_rentsave(player, 0)
+        rent_out(player, 0)
         save_player(player)
         send_now(transport, _FOLD)
         kept.append(sock)

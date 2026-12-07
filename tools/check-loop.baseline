@@ -1,18 +1,7 @@
 # check-loop.py's counts: <C-shaped things in the loop and its services, and their old names anywhere> <file>. Lower it with tools/check-loop.py --update.
-2 py/src/dbat/commands/other/dragonballs.py
-5 py/src/dbat/commands/other/player.py
-2 py/src/dbat/commands/wizard/players.py
-2 py/src/dbat/entities/character/lifecycle.py
 2 py/src/dbat/entities/zone.py
-6 py/src/dbat/harness/bot.py
-2 py/src/dbat/harness/reference.py
-4 py/src/dbat/harness/scene_loop.py
-2 py/src/dbat/harness/th.py
-9 py/src/dbat/loop/heartbeat.py
-4 py/src/dbat/net/copyover.py
-2 py/src/dbat/net/server.py
-3 py/src/dbat/systems/local_limits.py
+1 py/src/dbat/loop/heartbeat.py
+1 py/src/dbat/systems/local_limits.py
 4 py/src/dbat/systems/mobact.py
-7 py/src/dbat/systems/rent.py
 1 py/src/dbat/systems/weather.py
 1 py/src/dbat/systems/zone_reset.py

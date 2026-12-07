@@ -786,9 +786,9 @@ def wishes(att: Character) -> None:
     """The wish system's seconds: Shenron rising, speaking and leaving as his count runs down, with both wishes made
     cutting it short; and, wished on too selfishly, breaking into the seven shadow dragons."""
     g = att.world
-    from dbat.commands.other.dragonballs import wishSYS
     from dbat.consts import SHADOW_DRAGON1_VNUM
     from dbat.harness import scene_kit as k
+    from dbat.systems.shenron import shenron_tick
     from dbat.vnum import mob_vnum
 
     dragon = cast.helper
@@ -797,11 +797,11 @@ def wishes(att: Character) -> None:
     g.SELFISHMETER = 0
     g.DRAGONC = 301
     for _ in range(302):
-        wishSYS(g)
+        shenron_tick(g)
     att.send("count {:d}, shenron {}\r\n", g.DRAGONC, g.SHENRON)
     k.before_shenron(att, dragon, 2)
     g.DRAGONC = 100
-    wishSYS(g)
+    shenron_tick(g)
     att.send("both wishes made: count {:d}\r\n", g.DRAGONC)
     for v in range(7):
         k.mob_stock(g, mob_vnum(SHADOW_DRAGON1_VNUM.value + v))
@@ -809,7 +809,7 @@ def wishes(att: Character) -> None:
         kit.room_set_flag(g, room_vnum(v), RoomFlag.EARTH, True)
     k.before_shenron(att, dragon)
     g.SELFISHMETER = 10
-    wishSYS(g)
+    shenron_tick(g)
     att.send("scattered: {}\r\n", ", ".join(str(getattr(g, f"SHADOW_DRAGON{n}")) for n in range(1, 8)))
 
 
@@ -862,7 +862,8 @@ def auction_lots(att: Character) -> None:
     """The auction room's lots: one whose time is up taken away, one still running left."""
     g = att.world
     from dbat.entities.relocate import obj_to_room
-    from dbat.systems.spec_procs import AUCTION_ROOM, AUCTION_TIME, expire_auction_lots
+    from dbat.systems.auction import expire_auction_lots
+    from dbat.systems.spec_procs import AUCTION_ROOM, AUCTION_TIME
 
     kit.room_stock(g, AUCTION_ROOM)
     kit.stock(g, [obj_vnum(19104)])

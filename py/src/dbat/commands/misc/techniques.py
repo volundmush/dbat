@@ -22,7 +22,6 @@ from dbat.combat.rewards import kill_gain
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.misc.crafting import valid_silk
-from dbat.commands.misc.songs import grouped_with
 from dbat.commands.movement import do_simple_move, handle_teleport
 from dbat.consts import (
     PULSE_1SEC,
@@ -63,6 +62,7 @@ from dbat.storage.players import save_player
 from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.songs import grouped_with
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format

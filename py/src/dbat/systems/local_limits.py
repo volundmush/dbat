@@ -76,10 +76,10 @@ from dbat.vnum import opt_le, raw_or_none
 lazy from dbat.combat.death import death_cry, die
 lazy from dbat.combat.rewards import kill_gain
 lazy from dbat.commands.movement import CmdFly, has_o2
-lazy from dbat.commands.objects import auction_obj
 lazy from dbat.commands.other.dragonballs import dball_count
 lazy from dbat.dg import events
-lazy from dbat.systems.rent import Crash_rentsave
+lazy from dbat.systems.auction import auction_obj
+lazy from dbat.systems.rent import rent_out
 
 __all__ = [
     "gain_condition",
@@ -905,7 +905,7 @@ def _check_idling(ch: Character) -> None:
             # For the 'if (d->character)' test in close(). -gg 3/1/98 (Happy anniversary.)
             d.character = None
             ch.desc = None
-        Crash_rentsave(ch, 0)
+        rent_out(ch, 0)
         mudlog(g, LogLevel.COMPLETE, AdminLevel.GOD, True, "{} force-rented and extracted (idle).", ch.display_name())
         ch.extract()
 

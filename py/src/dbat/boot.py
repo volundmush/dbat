@@ -3,7 +3,6 @@ steps not ported yet are listed where they go, so the order stays the C++'s."""
 
 from __future__ import annotations
 
-from dbat.commands.other.dragonballs import load_shadow_dragons
 from dbat.commands.socials import create_command_list
 from dbat.consts import (
     LIB_PLROBJS,
@@ -30,6 +29,7 @@ from dbat.storage.world import boot_index
 from dbat.structs import GameWorld
 from dbat.systems.guild import assign_the_guilds
 from dbat.systems.player_index import clean_pfiles
+from dbat.systems.shenron import load_shadow_dragons
 from dbat.systems.shop import assign_the_shopkeepers
 from dbat.systems.spec_assign import assign_mobiles, assign_objects, assign_rooms
 from dbat.systems.time import mud_time_passed

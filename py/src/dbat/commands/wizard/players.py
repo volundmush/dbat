@@ -51,7 +51,7 @@ from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
 from dbat.systems.races import race_find, racial_body_parts
-from dbat.systems.rent import Crash_rentsave
+from dbat.systems.rent import rent_out
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, isname, search_target
 from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
@@ -358,7 +358,7 @@ class CmdLockout(Command):
             _lock_write(ch, arg)
             return
         d = vict.desc
-        Crash_rentsave(vict, 0)
+        rent_out(vict, 0)
         vict.extract()
         _lock_write(ch, vict.display_name())
         if d is not None and d.state != ConnectionState.PLAYING:

@@ -13,7 +13,6 @@ from typing import ClassVar
 from dbat.combat.death import die
 from dbat.commands.base import Command, Name
 from dbat.commands.informative.look import look_at_room
-from dbat.commands.objects import auction_seller, stop_auction
 from dbat.commands.other.dragonballs import dball_count
 from dbat.consts import (
     BUG_FILE,
@@ -43,9 +42,10 @@ from dbat.storage.players import save_player, write_aliases
 from dbat.storage.text import last_lines
 from dbat.structs import room_vnum
 from dbat.systems.aliases import do_alias
+from dbat.systems.auction import auction_seller, stop_auction
 from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
-from dbat.systems.rent import Crash_crashsave, Crash_rentsave
+from dbat.systems.rent import rent_out, save_belongings
 from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
@@ -179,7 +179,7 @@ class CmdQuit(Command):
                 stop_auction(g, AuctionState.QUIT_CANCEL, None)
             # If someone is quitting in their house, let them load back here. (The past was refused above.)
             _remember_load_room(ch)
-            Crash_rentsave(ch, 0)
+            rent_out(ch, 0)
             ch.extract()  # Char is saved before extracting.
         # Remove any snoopers
         if desc.snoop_by is not None:
@@ -205,13 +205,13 @@ class CmdSave(Command):
             if g.config_info.csd.auto_save and ch.admlevel < AdminLevel.IMMORTAL:
                 write_aliases(ch)
                 save_player(ch)
-                Crash_crashsave(ch)
+                save_belongings(ch)
                 _remember_load_room(ch)
                 return
         write_aliases(ch)
         _remember_load_room(ch)
         save_player(ch)
-        Crash_crashsave(ch)
+        save_belongings(ch)
 
 
 class CmdPractice(Command):
