@@ -11,7 +11,6 @@ from dbat.consts import PASSES_PER_SEC, PULSE_1SEC, PULSE_2SEC, PULSE_AUCTION, P
 from dbat.util.rng import rand_number
 lazy from dbat.combat.flight import charged_balls_tick, homing_balls_tick
 lazy from dbat.combat.rounds import fight_rounds
-lazy from dbat.commands.other.training import base_update
 lazy from dbat.dg.language import check_hour_triggers, check_random_triggers
 lazy from dbat.dg.registry import log_id_stats
 lazy from dbat.entities.extract import finish_extractions
@@ -25,6 +24,7 @@ lazy from dbat.systems.fishing import fish_update
 lazy from dbat.systems.local_limits import point_update, timed_dt
 lazy from dbat.systems.magic import affect_update
 lazy from dbat.systems.mobact import mobile_activity
+lazy from dbat.systems.player_tick import tick_players
 lazy from dbat.systems.rent import autosave
 lazy from dbat.systems.shenron import shenron_tick
 lazy from dbat.systems.songs import handle_songs
@@ -63,7 +63,7 @@ class Heartbeat:
 
 
 def _base_and_fish(g: GameWorld) -> None:
-    base_update(g)
+    tick_players(g)
     fish_update(g)
 
 

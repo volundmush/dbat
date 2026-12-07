@@ -878,16 +878,16 @@ def auction_lots(att: Character) -> None:
 
 
 def player_ticks(att: Character) -> None:
-    """base_update(): the day's interest and player count coming due, the top lists' countdown, and each player's tick
+    """tick_players(): the day's interest and player count coming due, the top lists' countdown, and each player's tick
     in the states it looks at (cooldowns ending, a carried, defended or blocked partner gone elsewhere, a seat left
     behind, the radar ready, a self-destruct readied, a combo dropped, an overflow logged); and an absorbing android
     switched into."""
     g = att.world
-    from dbat.commands.other.training import base_update
     from dbat.consts import PlayerFlag
+    from dbat.systems.player_tick import tick_players
 
     def tick(label: str) -> None:
-        base_update(g)
+        tick_players(g)
         att.send("{}\r\n", label)
 
     g.INTERESTTIME = g.now() - 1

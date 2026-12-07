@@ -82,5 +82,5 @@ Found in M0:
                     get 80% and 85% of it
  L11 local_limits   a carried corpse decaying is never told to the room (a carried object has no room)
  L12 weather.py     the pressure's season is months 9 to 16, but months run 0 to 11
- L13 training.py    a switched-into android absorbing caps its drain by what the victim has, but takes none of it
+ L13 player_tick    a switched-into android absorbing caps its drain by what the victim has, but takes none of it
 ```
