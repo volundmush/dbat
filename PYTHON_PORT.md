@@ -813,8 +813,17 @@ Step 1's networking was cleaned up (§8.17), and some of it carries over:
   `GameSession.send` and `OutputBuffer.write`, and the prompt is built from
   parts (vitals, charge, barrier, status flags...), which map onto the fields
   of a prompt-and-vitals message (§6.3, §6.5).
-- **Not ready:** the loop is still the C++'s poll (`server.py`), `act()` and
-  the commands write text, and copyover passes descriptors.
+- **The loop seam** (2026-12-07, §8.18). What a pass of the game does is
+  `GameLoop` (`run_commands`, `finish_sessions`, `pulses`, `handle_signals`,
+  `finish_pass`), the timing arithmetic is `PulseClock`, and the poll is one
+  driver of them, `PollDriver`. An asyncio driver would be a second: one
+  reader task per connection appending to the session's `raw_input` (taking
+  lines is apart from reading), and a game task that sleeps until
+  `PulseClock.next()` and calls `GameLoop` in the same order. The heartbeat
+  is a table of named beats with their periods, which a timer queue could
+  take over.
+- **Not ready:** `act()` and the commands write text, and copyover passes
+  descriptors.
 
 ### 6.3 Session protocol (`[PROPOSED]`)
 
@@ -2281,6 +2290,112 @@ calls, `server.py`'s loop, the heartbeat and `act()` are as they were.
 - **Size:** `net/` went from 5,858 lines to 6,039, as lines that were exempt
   from the line length were wrapped (`menus.py` 56, `session.py` 217,
   `transport.py` 75). The pulse benchmark is a little faster (about 5%).
+
+### 8.18 The main loop and its services, Pythonic (`[DECIDED]`, 2026-12-07)
+
+The main loop and the services it runs came over from the C++ one for one:
+module globals in `server.py` (`tics_passed`, `signals_received`) and one long
+`_game_loop` mixing the clock, the poll, accepting, reading, commands, output,
+pulses and signals; a `_beat` table of lambdas, each importing its service
+through a wrapper; options as `_NOTHING, _VALUE, _ATTACHED = range(3)`; and
+the services themselves still C-shaped. `point_update` was 1,453 lines under
+`noqa: E501, SIM102` with 13 `fmt: skip`, `mobile_activity` was one
+function of about 340 lines, `Zone.reset` was one `if` chain over the reset
+letters with its state in `nonlocal`s, and the per-player tick (`base_update`,
+about 370 lines) lived in `commands/other/training.py`, with `wishSYS`,
+`handle_songs`, `check_auction` and `fish_update` in other command modules.
+It was rewritten in stages M0–M10 **with the same output, timing, random
+order and files**, and a seam between what a pass of the game does and how
+time passes and sockets are polled.
+
+Scope: `server.py`, the heartbeat, and every service it runs. `platform.py`'s
+system calls, the networking (§8.17), `act()`, the boot and the commands are
+as they were.
+
+- **The loop seam** (`dbat/loop/`, §6.2a): `PulseClock` (`clock.py`) is the
+  pure timing arithmetic (when the next pulse is due, how many were missed,
+  the 30-second cap, time going backwards). `GameLoop` (`game_loop.py`) is
+  one pass of the game: `run_commands`, `finish_sessions`, `pulses(n)`,
+  `handle_signals` and `finish_pass`, counting `passes` for the deadlock
+  checkpoint. The harness's `th_pulses` drives it as the server does, so the
+  pass is written once. `PollDriver` (`net/poll_driver.py`) is the
+  synchronous driver: sleeping with no one connected, the poll, accepting,
+  reading, flushing, then `GameLoop` in the old order. Reading the transport
+  is apart from taking lines (`input.receive`, `GameSession.take_lines`), so
+  an asyncio reader can push input in and the session doesn't change.
+- **The heartbeat** (`loop/heartbeat.py`): `HEARTBEAT` is a `Heartbeat` of
+  named `Beat(name, every, run, when)` in the old order (it is part of the
+  random sequence), each `every` worked out from the configuration and each
+  service imported once (lazily) at the top.
+- **The server** (`net/server.py`): `GameServer` holds the signal flags, the
+  `_Checkpoint` and the loop; `serve()` is `boot()`, `run()` and
+  `shut_down()`. The command line is `LaunchOptions` and a table of
+  `Option(takes, missing, apply)` with a `Takes` enum; `read_options` and
+  `read_config_option` are public for the tests. No globals.
+- **The small services** moved out of the commands into `systems/`, named for
+  what they do: `shenron.py` (`wishSYS` → `shenron_tick`), `songs.py`,
+  `fishing.py`, `auction.py` (the live auction and `expire_auction_lots`);
+  `Crash_crashsave`/`Crash_rentsave`/`Crash_save_all` →
+  `save_belongings`/`rent_out`/`save_changed_players`, `autosave` and
+  `log_usage`.
+- **The per-player tick** (`systems/player_tick.py`, `tick_players`): the
+  effects before the daily interest, the interest when due, and the effects
+  after it, each a named function.
+- **`point_update`** (`systems/local_limits.py`): the regeneration gains as
+  `_Regen` tables (`_KI`, `_HEALTH`, `_STAMINA`: a regeneration room's rates,
+  the rates elsewhere, the position rules, the bedroom's), the flag updates
+  as a sequence, and object decay as named steps over a table of decay kinds.
+  `gain_exp`, `gain_condition` and `gain_level` stay its public API.
+- **`mobile_activity`** (`systems/mobact.py`): `_busy()`, then twelve named
+  behaviours in the old order (scavenging, wandering, answering a huge
+  attack, aggression, joining the original fight, escaping an absorber,
+  waking, a shop's purge, avenging, taunting, helping, stealing). They are
+  straight calls, not a table: 5,850 real mobs make a call's overhead show,
+  won back by putting the cheapest pure tests first. A mob's memory is
+  `Character.remember_attacker`, `remembers` and `forget_attackers`.
+- **Weather and time** (`systems/weather.py`, `weather_and_time`): the hour
+  as named steps over a daylight table, the moon, the calendar, plants, and
+  the sky's change as a rule per sky; the Eldritch Star's phases are a table,
+  with `star_phase_for_day` shared with chargen. `affect_update` walks the
+  affects with `zip`. The time and weather records keep their shapes.
+- **Zone resets** (`systems/zone_reset.py`): `Zone.reset()` calls
+  `reset_zone`, a handler per reset letter over a `_ResetRun` (`last_cmd`,
+  `mob`, `tmob`, `tobj`, the load flags; `error()`, `disable()`), then the
+  room steps (`events.reset`, auras, lava, floods, rebuilding).
+  `zone_update` is `_age_zones` then `_reset_queued`. The reset commands and
+  the zone files are unchanged.
+- **Kept on purpose:** the world's loop counters (`INTERESTTIME`, `PCOUNT`,
+  `zone_update_timer`, ...) keep their names, as the time file and the frozen
+  C++ scenes name them.
+- **The ratchet:** `tools/check-loop.py` counts `noqa`, `global`, `= range(`
+  constants, snake_case classes and functions over 120 lines in the scope,
+  the C-named services anywhere, and services the heartbeat finds in
+  `commands/`. It went from 63 to 0.
+- **Verification:** M0 measured coverage across the drivers' shard
+  processes and added Python's own scenes (`py/tests/scenes/loop_more.scenes`,
+  88 cases run by the techniques driver as part "loop"); 951 unreached lines
+  of 2,316 became 284, each listed with its reason in `loop_unreached.md`.
+  Every driver, the real data and scripts, the live server's copyover and the
+  round trip stayed byte-identical through M8. The pulse benchmark is
+  unchanged (it is compared with garbage collection off, since a gen-2
+  collection landing in another pulse moved its worst case).
+- **Quirks (M9):** 18 found and kept until the review; the user approved a
+  fix for 13 (L1, L2 with L8, L4–L7, L9–L11, L13–L15, L17) and kept L3 (an
+  aggressive animal never takes off after flying prey), L12 (the pressure's
+  season is months 9 to 16 of 12, left for now), L16 (two rebuilding tiers
+  that mend the same) and L18 (resting regrows a destroyed limb, which is
+  how players get limbs back). They are under "Quirks fixed" in §10, and what
+  players notice is in `CHANGELOG_GAMEPLAY.md`. The techniques, combat and bot
+  references were recorded again and each of the 188 changed cases put down
+  to exactly one fix, by rerunning them with each fix reverted in turn. Open:
+  help ARLIANS says Arlians regenerate stamina fast, but the C++ has an
+  Arlian stamina rate only in a regeneration room.
+- **Size:** the loop went from 763 lines (`server.py`, `net/game_loop.py`)
+  to 772 (`server.py` 350, `loop/` 294, `poll_driver.py` 128); the services
+  grew as lines exempt from the line length were wrapped and tables named
+  (`local_limits.py` 1,453 → 1,601, `mobact.py` 453 → 586, `weather.py`
+  259 → 328, zone resets 150 + `Zone.reset` → 562 with `zone.py` 397 → 88,
+  the tick 519 in `player_tick.py` with `training.py` 1,176 → 794).
 
 ## 9. Phases
 
@@ -4279,6 +4394,17 @@ Traps met while porting the commands (P5):
 | The prompt (Q21, Q22) | The automatic prompt's KI compared `ki()` (always 0) with a bonus, so it never showed; "FISHING -" lacked its space. | Current against maximum ki, as PL and stamina; "FISHING - ". |
 | Stat lists (Q26) | Stat room, object and char added `send()`'s return (the room left in the output) to their column, wrapping after every name. | The length sent, wrapping near column 62; a short last line ended. |
 | Output (Q27) | A lone `\r` of an interrupted prompt counted as a character of output sent, which was dropped. | Counts as nothing sent. |
+| Command line (L1, L2, L8) | The `-f` pass knew no other option, so `-d lib -f my.cfg` took "lib" for the port and stopped; `-x` logged before there was a log, and did nothing (`xap_objs` was set True after the options anyway). | Skips other options' values; `-x` and `xap_objs` removed. |
+| Usage report (L9) | Every `pulse_sanity` × 300 seconds (2.5 hours), with `pulse_usage` read but unused. | Every `pulse_usage` minutes; 0 (the real configuration) is never. |
+| Stardust armour (L4) | Its free zanzoken needed 26 pieces worn, with 22 places to wear them. | All ten pieces (1110–1119). |
+| Limbs mending (L5) | A broken limb's "feels a little better" showed the right arm's condition; the left leg "as fully recovered". | Its own condition; "has". |
+| The Eldritch Star (L6) | Its death phase took the bonus away but left the phase where it was. | The phase always set and saved. |
+| Gravity generators (L7) | Once one changed the gravity, every one after it in the pass did too. | Each decides for itself. |
+| Gains at level 100 (L10) | A human was told the full PL gained and a halfbreed the full stamina, though they get 80% and 85%. | Told what they get. |
+| Rotting corpses (L11) | A carried corpse's end was told to a room it hadn't (only "decays in your hands" was heard); one in a container told no one. | The carrier and their room; or whoever holds the outermost container (none for one on the ground). |
+| Android absorbing (L13, L17) | A switched-into android's absorb was capped by what the victim had but took none of it; stopping looked the absorber up as itself, so no fight began. | The victim loses what is drained; the two fight. |
+| Arlian regeneration (L14) | An Arlian's own rates were written over by everyone else's (regeneration rooms; health elsewhere). | Its own, as help ARLIANS says. |
+| Mind break (L15) | Its loss of wits was 1 in 2 or 1 in 20 for those without telepathy, both. | 1 in 2, or 1 in 20 for a telepath. |
 
 ## Decision log
 
@@ -4358,3 +4484,5 @@ Traps met while porting the commands (P5):
 | 2026-12-05 | `descriptor_data` becomes `GameSession`, used everywhere (`d.send`, `d.enter`, `d.read`, `d.flush`, `d.parse`, `d.close`); not named `Connection`, which will be split off from it later. A transport seam (`Transport`, `SocketTransport`, `NoTransport`) as groundwork for Step 2 (§6.2a). Quirks kept byte-identical, then reviewed. |
 | 2026-12-06 | The menus a registry by state (`@menu`), `nanny.py` renamed `login.py`, `Account` with methods; `check-net` at 0. Byte-identical through N7. |
 | 2026-12-06 | 25 of 27 networking quirks fixed (§10 "Quirks fixed"), among them login interest at the bank's rate, two accounts no longer making one name at once, the automatic prompt's KI, and stat lists wrapping by what they send. Kept: Q24 (outside the plan), Q25 (intended). Q28, found in the review, fixed after it: new characters are refused for a new-character ban or a wizlock, and the account name refuses only a full ban. |
+| 2026-12-06 | The main loop and its services made Pythonic (§8.18), stages M0–M10, same output, timing, random order and files: a `loop/` seam (`GameLoop`, `PulseClock`, `HEARTBEAT` of named beats) with `PollDriver` as its one driver; `GameServer` and an option table, no globals; the small services out of the commands into `systems/`; the tick, `point_update`, `mobile_activity`, weather and zone resets as named steps over tables; the world's loop counters keep their names. `check-loop` at 0. Byte-identical through M8. |
+| 2026-12-07 | 13 of 18 loop quirks fixed (§10 "Quirks fixed"), among them the level-100 gains told as received, the stardust set's zanzoken, a corpse rotting in a container told to its holder, Arlians' own rates, and an android that stops absorbing fighting its victim. Kept: L3, L12 (for now), L16, L18 (resting is how limbs come back). `-x` removed. Open: an Arlian stamina rate outside regeneration rooms. |

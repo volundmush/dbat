@@ -144,6 +144,15 @@
 - The prompt's "FISHING - " has its space, as the other flags do. [Volund]
 - A typed line cut short for being too long always says "Line too long", rather than only when doubled dollar signs filled the last place; a NUL byte sent by a client is dropped rather than ending the line; `!text` looks back through all five remembered lines, the oldest too. [Volund]
 - Immortals: `stat room`, `stat` on an object and `stat` on a character wrap their lists of people, contents and followers near the 62nd column, rather than after every name; finger says "That user's account file can't be read." for a damaged account, and no longer shows the unused RP bank. [Volund]
+- At level 100, a human is told the PL they actually gain, and a halfbreed the stamina, rather than the full amount before their share was taken. [Volund]
+- Wearing the whole set of stardust armour, all ten pieces, gives its free zanzoken; it asked for 26 pieces worn, so it never did. [Volund]
+- A broken limb that feels a little better shows its own condition, rather than the right arm's, and the left leg "has fully recovered". [Volund]
+- When the Eldritch Star's phase ends and takes its bonus away, the phase is recorded too, as it is when a bonus is given. [Volund]
+- Each gravity generator decides for itself whether it changes the gravity, rather than every one after the first that did in the same moment. [Volund]
+- A corpse rotting in a container you carry or wear is told to you, as one rotting in your hands is, and those in the room see the maggots (or the junk) when it is in your hands. [Volund]
+- Arlians regenerate at their own rates, as help ARLIANS says (slow PL and ki, fast stamina), rather than having them written over by everyone else's in regeneration rooms and, for PL, everywhere. [Volund]
+- A mind break wearing off costs a telepath their wits 1 time in 20, and everyone else 1 time in 2, rather than 1 in 2 for everyone. [Volund]
+- An android that stops absorbing someone fights them, and they fight back, rather than neither fighting; an android mob an immortal has switched into drains from its victim what it takes, rather than taking it from nowhere. [Volund]
 
 # 2.9.3
 - Fixing fireshield message to not get all mishmoshed. [Volund]
