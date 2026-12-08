@@ -365,6 +365,7 @@ WORLD_FIELDS: tuple[str, ...] = (
 PARTS: dict[str, tuple[str, ...]] = {
     "comm": ("accounts", "board_here", "held", "languages_off", "listeners", "party", "prefers", "speaks", "thing"),
     "dispatchers": (),
+    "sweep": ("mob_talk_sweep", "show_characters", "show_objects", "spell_affects"),
     "loop": (
         "affects_wearing_off",
         "auction_lots",

@@ -1,0 +1,44 @@
+# The Pythonic sweep: what no scene reaches, and the quirks found (PYTHON_PORT.md §8.19)
+
+The sweep (stages X0–X9) rewrites what the subsystem plans left as the C++ translated line for line. Its safety net
+is every driver, plus Python's own scenes in `sweep_more.scenes` (setups in `harness/scene_sweep.py`), run by the
+techniques driver after `loop_more.scenes`. Coverage is measured across the drivers' processes with the scratchpad's
+`covall/` hook (sys.monitoring, one hit file per process, folded by `covmerge.py`) and read with `covreport.py`.
+
+At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%) are unreached.
+
+## How each stage is guarded
+
+- **Pure functions turned into tables** (X1: `sense_location`, `transformation_requirement`): checked by comparing the
+  old function with the new over their whole input domain, in the scratchpad, not by scenes. `sense_location` depends
+  on zones the fixture world doesn't have (see S1), so no scene could reach most of it anyway.
+- **The X1 and X2 targets that aren't pure** have sweeps in `sweep_more.scenes`:
+  - `mob_talk`: every topic across races, sexes, alignments, levels and flags. `_mob_respond` is fully reached.
+  - `show_obj_to_char`, `look_at_char` and `_list_one_char`: every object of the world, objects in each state, and a
+    mob and a player in each position, health, body, look and state. Unreached lines went from 155, 134 and 178 to
+    53, 27 and 77.
+  - `mag_affects`: every spell, on oneself and another. Unreached lines went from 139 to 12.
+- **The X7 stages** add scenes for their own files before rewriting them. Many systems are never called by any
+  driver: the shops' buy, appraise and list, the guilds' practice and teach, vehicles, the heal tank, the gravity and
+  augmenter procedures, the mail's receive, and several spells (identify, charm, summon, portal, locate object).
+
+## Unreached, with the reason
+
+- `commands/informative/show.py`:
+  - `_see_plant`: only in a garden, and only some maturities.
+  - `show_obj_to_char`: the holy-light check on a "." description, vehicles seen from their own room, boards' and
+    spellbooks' texts.
+  - `_list_one_char`: a player buildwalking, absorbing, grappling, carrying and being carried.
+- `entities/character/forms.py` `transformation_requirement`: to be checked by equivalence (above).
+- `entities/character/senses.py` `sense_location`: to be checked by equivalence (above).
+
+## Quirks found (kept byte-identical until X8)
+
+```
+ S1  senses.py     sense_location names a place by the zone's position among all the zones (as when zones were an
+                   array), not by its vnum: adding or removing a zone renames every place after it
+ S2  show.py       looking at an icer in its third form crashes: its height is multiplied by 1.5 and shown with {:d}
+                   (a float), so str_format raises (the sweep leaves TRANS3 out until the fix)
+ S3  show.py       a food's condition: "Half Eaten.", "Partially Eaten." and "Whole." (and "Almost gone." for small
+                   foods) lack the line ending "Almost gone." has, so the next text runs on
+```

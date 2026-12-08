@@ -1,0 +1,21 @@
+# Python's own scenes (PYTHON_PORT.md §8.19): what the Pythonic sweep rewrites and no other case reaches, its safety
+# net. The format is libs/dbat/tests/scene_lang.hpp's, run by the techniques driver after loop_more.scenes, with the
+# setups of harness/scene_sweep.py. Each scene types "sweepscene", which is no command (the driver's COMMAND filter
+# picks these out by it): the setup has run what it sweeps already.
+
+# ---- mobs answering what's said to them (entities/mob_talk.py) ----
+
+scene "mobs answering hello, goodbye, train and spar" "sweepscene" seeds=1
+    mob_talk_sweep(att)
+
+# ---- how things look (commands/informative/show.py) ----
+
+scene "every object, and objects in every state, as shown" "sweepscene" seeds=1
+    show_objects(att)
+scene "a mob and a player in every position, health and state, as shown" "sweepscene" seeds=1
+    show_characters(att)
+
+# ---- spells (systems/magic.py) ----
+
+scene "every spell's affect, on oneself and another" "sweepscene" seeds=1
+    spell_affects(att)

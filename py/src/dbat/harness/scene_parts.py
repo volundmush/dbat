@@ -1372,3 +1372,12 @@ def _loop_parts() -> dict[str, Callable[..., Any]]:
 
 
 _PARTS["loop"] = _loop_parts()
+
+
+def _sweep_parts() -> dict[str, Callable[..., Any]]:
+    from dbat.harness.scene_sweep import PARTS
+
+    return dict(PARTS)
+
+
+_PARTS["sweep"] = _sweep_parts()
