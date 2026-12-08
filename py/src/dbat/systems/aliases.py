@@ -25,7 +25,7 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.structs import alias_data
 from dbat.util.args import take_word
-from dbat.util.stringutils import delete_doubledollar, str_eq_nocase
+from dbat.util.stringutils import delete_doubledollar
 lazy from dbat.net.session import CommandQueue, GameSession
 
 __all__ = ["do_alias", "find_alias", "perform_alias", "perform_complex_alias"]
@@ -62,7 +62,7 @@ def do_alias(ch: Character, argument: str) -> None:
         ch.send("Alias deleted.\r\n" if had else "No such alias.\r\n")
         return
     # otherwise, either add or redefine an alias
-    if str_eq_nocase(arg, "alias"):
+    if arg.lower() == "alias":
         ch.send("You can't alias 'alias'.\r\n")
         return
     repl = delete_doubledollar(repl)

@@ -40,14 +40,13 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
 
 
 def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> bool:
-    from dbat.entities.objects import obj_get_vnum
 
     there = False
     for item in g.room_contents(rnum):
         if not has_flag(g.room(rnum), RoomFlag.NEBULA):
             if item.type_flag == ItemType.VEHICLE and not there:
                 there = True
-                _ping_ship(g, obj_get_vnum(item), vnum)
+                _ping_ship(g, item.item_number, vnum)
     return there
 
 

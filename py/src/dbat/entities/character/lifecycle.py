@@ -24,7 +24,6 @@ lazy from dbat.dg.registry import unregister_character
 lazy from dbat.entities import Character
 lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.net.messages import To, act
 lazy from dbat.races import Race
@@ -260,7 +259,7 @@ class Lifecycle:
             return
         for id_ in r.contents.ids():
             obj = g.objects.find(id_)
-            if obj is None or obj_get_vnum(obj) not in (obj_vnum(80), obj_vnum(81)):
+            if obj is None or obj.item_number not in (obj_vnum(80), obj_vnum(81)):
                 continue
             if obj.target is self or obj.user is self:
                 act("$p @wloses its target and flies off into the distance.@n", None, obj)

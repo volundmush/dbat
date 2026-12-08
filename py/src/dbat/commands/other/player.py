@@ -57,10 +57,8 @@ from dbat.util.stringutils import (
     delete_doubledollar,
     is_number,
     parse_int,
-    str_eq_nocase,
-    until_nul,
 )
-from dbat.vnum import opt_ge, opt_gt, opt_le, opt_lt, raw_or_none
+from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
     "CmdBug",
@@ -105,11 +103,11 @@ def _cannot_quit(ch: Character) -> str:
     room = ch.in_room
     if has_flag(g.room(room), RoomFlag.PAST):
         return "This is the past, you can't quit here!\r\n"
-    if opt_ge(room, room_vnum(2002)) and opt_le(room, room_vnum(2011)):
+    if room in vnum_range(2002, 2011):
         return "You can't quit in the arena!\r\n"
-    if opt_ge(room, room_vnum(101)) and opt_le(room, room_vnum(139)):
+    if room in vnum_range(101, 139):
         return "You can't quit in the mud school!\r\n"
-    if opt_ge(room, room_vnum(19800)) and opt_le(room, room_vnum(19899)):
+    if room in vnum_range(19800, 19899):
         return "You can't quit in a pocket dimension!\r\n"
     if room == room_vnum(2069):
         return "You can't quit here!\r\n"
@@ -120,11 +118,7 @@ def _remember_load_room(ch: Character) -> None:
     """Where ch loads back in next time, if not where they were: anywhere but the void, the past or a pocket
     dimension."""
     room = ch.in_room
-    if (
-        room is not None
-        and room not in (room_vnum(0), room_vnum(1))
-        and (opt_lt(room, room_vnum(19800)) or opt_gt(room, room_vnum(19899)))
-    ):
+    if room is not None and room not in (room_vnum(0), room_vnum(1)) and (room not in vnum_range(19800, 19899)):
         ch.load_room = room
 
 
@@ -281,7 +275,7 @@ class CmdTitle(Command):
         elif len(text) > MAX_TITLE_LENGTH:
             ch.send("Sorry, titles can't be longer than {:d} characters.\r\n", MAX_TITLE_LENGTH)
         else:
-            set_title(ch, until_nul(text))
+            set_title(ch, text)
             ch.send("Okay, you're now {} {}.\r\n", ch.display_name(), ch.display_title())
 
 
@@ -378,7 +372,7 @@ class CmdGroup(Command):
         if ch.master is not None:
             act("You cannot enroll group members without being head of a group.", ch, to=To.ACTOR)
             return
-        if str_eq_nocase(buf, "all"):
+        if buf.lower() == "all":
             _perform_group(ch, ch)
             found = 0
             for foll in ch.followers:
@@ -527,8 +521,8 @@ class CmdDisplay(Command):
         if not argument:
             ch.send("Usage: prompt { P | K | T | S | F | H | G | L | C | M | all/on | none/off }\r\n")
             return
-        all_ = str_eq_nocase(argument, "on") or str_eq_nocase(argument, "all")
-        if all_ or str_eq_nocase(argument, "off") or str_eq_nocase(argument, "none"):
+        all_ = argument.lower() == "on" or argument.lower() == "all"
+        if all_ or argument.lower() == "off" or argument.lower() == "none":
             for _, flag in _PROMPT_PARTS:
                 set_flag(ch, flag, all_)
         else:

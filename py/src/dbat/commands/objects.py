@@ -73,7 +73,6 @@ from dbat.entities.iterate import obj_list_from
 from dbat.entities.object_utils import (
     money_desc,
 )
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_to_room,
 )
@@ -125,10 +124,8 @@ from dbat.util.stringutils import (
     parse_int,
     search_block,
     search_replace,
-    str_eq_nocase,
-    until_nul,
 )
-from dbat.vnum import dataclass, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none
+from dbat.vnum import dataclass, raw_or_none, vnum_range
 lazy from dbat.commands.communication import CmdSay
 lazy from dbat.commands.other.player import CmdSplit
 lazy from dbat.dg import events
@@ -162,7 +159,7 @@ def name_from_drinkcon(obj: Object | None) -> None:
         at += len(word) + 1
         if here == 0 and name.startswith(" "):
             continue
-        if str_eq_nocase(name[here : here + len(liquid)], liquid):
+        if name[here : here + len(liquid)].lower() == liquid.lower():
             continue
         if kept:
             kept += " "
@@ -269,7 +266,7 @@ def _in_garden(g: GameWorld, room: room_vnum | None) -> bool:
 
 
 def _is_dragon_ball(obj: Object) -> bool:
-    return opt_ge(obj_get_vnum(obj), obj_vnum(20)) and opt_le(obj_get_vnum(obj), obj_vnum(26))
+    return obj.item_number in vnum_range(20, 26)
 
 
 def _tell_both(ch: Character, obj: Object | None, to_char: str, to_room: str) -> None:
@@ -284,11 +281,11 @@ _FUEL_CANISTER = obj_vnum(17290)
 
 def _fuel_capacity(controls: obj_vnum | None) -> int:
     """How much fuel a ship holds, by its controls."""
-    if opt_ge(controls, obj_vnum(44000)) and opt_le(controls, obj_vnum(44199)):
+    if controls in vnum_range(44000, 44199):
         return 300
-    if opt_ge(controls, obj_vnum(44200)) and opt_le(controls, obj_vnum(44499)):
+    if controls in vnum_range(44200, 44499):
         return 500
-    if opt_ge(controls, obj_vnum(44200)) and opt_le(controls, obj_vnum(44999)):
+    if controls in vnum_range(44200, 44999):
         return 1000
     return 0
 
@@ -304,11 +301,11 @@ class CmdRefuel(Command):
         if controls is None:
             ch.send("@wYou need to be in the cockpit to place a new fuel canister into the ship.\r\n")
             return
-        fuel = _last_carried(ch, lambda obj: obj_get_vnum(obj) == _FUEL_CANISTER)
+        fuel = _last_carried(ch, lambda obj: obj.item_number == _FUEL_CANISTER)
         if fuel is None:
             ch.send("You do not have any fuel canisters on you.\r\n")
             return
-        max_ = _fuel_capacity(obj_get_vnum(controls))
+        max_ = _fuel_capacity(controls.item_number)
         if controls.value[(2)] == max_:
             ch.send("The ship is full on fuel!\r\n")
             return
@@ -349,7 +346,7 @@ _HARVESTS = (
 
 
 def _find_harvest(plant: Object) -> _harvest | None:
-    return next((h for h in _HARVESTS if h.plant == obj_get_vnum(plant)), None)
+    return next((h for h in _HARVESTS if h.plant == plant.item_number), None)
 
 
 def _can_harvest(plant: Object) -> bool:
@@ -394,7 +391,7 @@ def _harvest_plant(ch: Character, plant: Object) -> None:
     if h is None:
         g.send_to_imm(
             str_format(
-                "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", raw_or_none(obj_get_vnum(plant))
+                "ERROR: Harvest plant called for illegitimate plant, VNUM {:d}.", raw_or_none(plant.item_number)
             ),
         )
         return
@@ -439,7 +436,7 @@ def _carried(ch: Character, vnum: obj_vnum, working: bool) -> Object | None:
     return _last_carried(
         ch,
         lambda obj: (
-            obj_get_vnum(obj) == vnum
+            obj.item_number == vnum
             and not (working and has_flag(obj, ExtraFlag.BROKEN))
             and not has_flag(obj, ExtraFlag.FORGED)
         ),
@@ -695,7 +692,7 @@ class CmdGarden(Command):
 
         if not _knows_gardening(ch):
             return
-        if str_eq_nocase(arg, "collect"):
+        if arg.lower() == "collect":
             _collect_soil(ch)
             return
         if not arg or not arg2:
@@ -706,7 +703,7 @@ class CmdGarden(Command):
             return
 
         # A plant to plant is carried; any other is in the room.
-        if str_eq_nocase(arg2, "plant"):
+        if arg2.lower() == "plant":
             obj = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
             if obj is None:
                 ch.send("What are you trying to plant?\r\n")
@@ -725,7 +722,7 @@ class CmdGarden(Command):
             ch.send("@WYou need at least @G{}@W stamina to garden.\r\n", add_commas(t.cost))
             return
 
-        action = next((tend for word, tend in _GARDEN_ACTIONS if str_eq_nocase(arg2, word)), None)
+        action = next((tend for word, tend in _GARDEN_ACTIONS if arg2.lower() == word.lower()), None)
         if action is None:
             _garden_syntax(ch)
             return
@@ -737,7 +734,7 @@ class CmdGarden(Command):
 
 def _house_key(house: Object) -> obj_vnum:
     """The key to a house: the house before it, but for the first."""
-    vnum = obj_get_vnum(house)
+    vnum = house.item_number
     return obj_vnum(18800) if vnum == obj_vnum(18802) else obj_vnum(raw_or_none(vnum) - 1)
 
 
@@ -745,14 +742,14 @@ def _has_housekey(ch: Character, house: Object) -> bool:
     # quirk: a copied house is no one's
     if has_flag(house, ExtraFlag.DUPLICATE):
         return False
-    return any(obj_get_vnum(key) == _house_key(house) for key in ch.inventory)
+    return any(key.item_number == _house_key(house) for key in ch.inventory)
 
 
 # What houses sell for, by their vnums; each has four rooms, from its key's vnum
-_HOUSES: tuple[tuple[obj_vnum, obj_vnum, int], ...] = (
-    (obj_vnum(18800), obj_vnum(18899), 65000),
-    (obj_vnum(18900), obj_vnum(18999), 150000),
-    (obj_vnum(19100), obj_vnum(19199), 1000000),
+_HOUSES: tuple[tuple[vnum_range, int], ...] = (
+    (vnum_range(18800, 18899), 65000),
+    (vnum_range(18900, 18999), 150000),
+    (vnum_range(19100, 19199), 1000000),
 )
 
 
@@ -765,11 +762,11 @@ def _pack_furniture(ch: Character, obj: Object) -> None:
         "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
         "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
     )
-    if obj_get_vnum(obj) == obj_vnum(11):
+    if obj.item_number == obj_vnum(11):
         obj.extract()
         obj_to_room(g.read_object(obj_vnum(19085)), here)
         return
-    packed = g.read_object(obj_vnum(raw_or_none(obj_get_vnum(obj)) - 10))
+    packed = g.read_object(obj_vnum(raw_or_none(obj.item_number) - 10))
     obj.extract()
     obj_to_room(packed, here)
 
@@ -782,19 +779,19 @@ def _sell_house(ch: Character, house: Object) -> None:
         "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
         "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
     )
-    vnum = obj_get_vnum(house)
+    vnum = house.item_number
     key = _house_key(house)
-    kind = next((k for k in _HOUSES if opt_ge(vnum, k[0]) and opt_le(vnum, k[1])), None)
+    price = next((price for houses, price in _HOUSES if vnum in houses), None)
     money = 0
     # quirk: a house of 19000 to 19099 sells for nothing, and keeps what it holds
-    if kind is not None:
-        money = kind[2]
+    if price is not None:
+        money = price
         for raw in range(key.value, key.value + 4):  # quirk: its key's vnum read as its first room's
             room = room_vnum(raw)
             while contents := g.room_contents_slot(room):
                 nn(g.first_obj(contents)).extract()
     for held in ch.inventory:
-        if obj_get_vnum(held) == key:
+        if held.item_number == key:
             held.extract()
     obj_to_room(g.create_money(money), ch.in_room)
     house.extract()
@@ -816,15 +813,15 @@ class CmdPack(Command):
         obj = self.find_in_room(search_target(arg), "That house item doesn't seem to be around.\r\n")
         if self.reject(obj):
             return
-        vnum = obj_get_vnum(obj)
+        vnum = obj.item_number
 
-        if (opt_ge(vnum, obj_vnum(19090)) and opt_le(vnum, obj_vnum(19099))) or vnum == obj_vnum(11):
+        if (vnum in vnum_range(19090, 19099)) or vnum == obj_vnum(11):
             _pack_furniture(ch, obj)
             return
-        if opt_lt(vnum, obj_vnum(18800)) or opt_gt(vnum, obj_vnum(19199)) or obj.type_flag != ItemType.VEHICLE:
+        if vnum not in vnum_range(18800, 19199) or obj.type_flag != ItemType.VEHICLE:
             ch.send("That isn't something you can pack up!\r\n")
             return
-        if not str_eq_nocase(arg2, "yes"):
+        if arg2.lower() != "yes":
             ch.send(
                 "This will sell off your house and delete everything inside. Are you sure? If you are then enter the command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
             )
@@ -858,12 +855,12 @@ _HOUSE_SITES: tuple[tuple[obj_vnum, int, int], ...] = (
 
 
 def _is_house_capsule(obj: Object) -> bool:
-    return any(obj_get_vnum(obj) == capsule for capsule, _, _ in _HOUSE_SITES)
+    return any(obj.item_number == capsule for capsule, _, _ in _HOUSE_SITES)
 
 
 def _deploy_furniture(ch: Character, capsule: Object) -> None:
     g = ch.world
-    unpacked = next((furniture for cap, furniture in _FURNITURE if cap == obj_get_vnum(capsule)), None)
+    unpacked = next((furniture for cap, furniture in _FURNITURE if cap == capsule.item_number), None)
     if unpacked is None:
         g.send_to_imm(str_format("ERROR: Furniture failed to deploy at {:d}.", raw_or_none(ch.in_room)))
         return
@@ -880,10 +877,10 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
 
 def _deploy_house(ch: Character, capsule: Object) -> None:
     g = ch.world
-    _, first, apart = next(site for site in _HOUSE_SITES if obj_get_vnum(capsule) == site[0])
+    _, first, apart = next(site for site in _HOUSE_SITES if capsule.item_number == site[0])
     for raw in range(first, first + 99, apart):
         room = room_vnum(raw)
-        if any(obj_get_vnum(obj) == _HOUSE_DOOR for obj in g.room_contents(room)):
+        if any(obj.item_number == _HOUSE_DOOR for obj in g.room_contents(room)):
             continue
         door = nn(g.read_object(_HOUSE_DOOR))
         door.value[(6)] = raw_or_none(ch.in_room)
@@ -939,7 +936,7 @@ class CmdDeploy(Command):
         )
         if self.reject(found):
             return
-        if opt_lt(obj_get_vnum(found), obj_vnum(19080)) or opt_gt(obj_get_vnum(found), obj_vnum(19099)):
+        if found.item_number not in vnum_range(19080, 19099):
             ch.send("That is not a furniture capsule!\r\n")
             return
         if not has_flag(g.room(here), RoomFlag.HOUSE) or has_flag(g.room(here), RoomFlag.SHIP) or _in_garden(g, here):
@@ -1239,10 +1236,10 @@ class CmdBid(Command):
             return
         things = sum(1 for _ in g.room_contents(_AUCTION_HOUSE))
 
-        if str_eq_nocase(arg, "list"):
+        if arg.lower() == "list":
             _list_lots(ch)
             return
-        if str_eq_nocase(arg, "appraise"):
+        if arg.lower() == "appraise":
             if not arg2:
                 _bid_syntax(ch, "What item number did you want to appraise?\r\n")
                 return
@@ -1356,7 +1353,7 @@ class CmdBuild(Command):
         tool: Object | None = None
 
         for kit in ch.inventory:
-            if obj_get_vnum(kit) != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
+            if kit.item_number != _TOOLKIT or kit.value[VAL_ALL_HEALTH] <= 0:
                 continue
             tool = kit
             _tell_both(
@@ -1371,7 +1368,7 @@ class CmdBuild(Command):
             ch.send("What would you like to {}?\r\n", verb)
             return
         m = _making(g, ch, verb, text)
-        assembly = g.find_assembly(until_nul(text))
+        assembly = g.find_assembly(text)
         if assembly is None or assemblyGetType(g, assembly) != AssemblyType.BREW:
             m.cant()
             return
@@ -1382,7 +1379,7 @@ class CmdBuild(Command):
         if has_flag(g.room(ch.in_room), RoomFlag.SPACE):
             ch.send("You can't do that in space.")
             return
-        campfire = str_eq_nocase(text, "campfire")
+        campfire = text.lower() == "campfire"
         if not ch.skill(Skill.SURVIVAL) and campfire:
             ch.send("You know nothing about building campfires.\r\n")
             return
@@ -1437,7 +1434,7 @@ class CmdBuild(Command):
             m.cant()
             return
         made.add_unique_id()
-        if obj_get_vnum(made) != _CAMPFIRE:
+        if made.item_number != _CAMPFIRE:
             ch.inventory.add(made)
             if ch.race is Race.TRUFFLE:
                 _truffle_touch(ch, made)
@@ -1456,11 +1453,11 @@ class CmdBuild(Command):
 
 
 def _is_duel_table(obj: Object) -> bool:
-    return opt_ge(obj_get_vnum(obj), obj_vnum(600)) and opt_le(obj_get_vnum(obj), obj_vnum(603))
+    return obj.item_number in vnum_range(600, 603)
 
 
 def _is_card_case(obj: Object) -> bool:
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     return vnum in (obj_vnum(697), obj_vnum(698), obj_vnum(682), obj_vnum(683), obj_vnum(684)) or has_flag(
         obj, ExtraFlag.CARDCASE
     )
@@ -1722,14 +1719,8 @@ def _at_another_table(ch: Character, cont: Object) -> bool:
     seat = ch.sits
     if seat is None:
         return False
-    sv, cv = obj_get_vnum(seat), obj_get_vnum(cont)
-    return (
-        opt_gt(sv, obj_vnum(603))
-        and opt_lt(sv, obj_vnum(608))
-        and obj_vnum(raw_or_none(sv) - 4) != cv
-        and opt_gt(cv, obj_vnum(599))
-        and opt_lt(cv, obj_vnum(604))
-    )
+    sv, cv = seat.item_number, cont.item_number
+    return sv in vnum_range(604, 607) and cv in vnum_range(600, 603) and obj_vnum(nn(sv).value - 4) != cv
 
 
 def _perform_get_from_container(ch: Character, obj: Object, cont: Object, mode: FindFlag | None) -> None:
@@ -1792,8 +1783,8 @@ def _get_from_container(ch: Character, cont: Object, arg: str, mode: FindFlag | 
 
 def _find_exdesc_keywords(word: str, descs: list[extra_descr_data]) -> str:
     for i in descs:
-        if isname(word, until_nul(i.keyword)):
-            return until_nul(i.keyword)
+        if isname(word, i.keyword):
+            return i.keyword
     return ""
 
 
@@ -2038,7 +2029,7 @@ def _perform_drop(ch: Character, obj: Object, mode: drop_mode, sname: str, rdr: 
     def refuse(why: str) -> None:
         act(why, ch, obj, to=To.ACTOR)
 
-    if obj_get_vnum(obj) in (obj_vnum(17), obj_vnum(17998)):
+    if obj.item_number in (obj_vnum(17), obj_vnum(17998)):
         refuse(str_format("You can't {} $p, it is grafted into your soul :P", sname))
         return
     if _is_dragon_ball(obj) and not _can_drop_dragon_ball(ch, obj, mode, sname):
@@ -2138,7 +2129,7 @@ class DropBase(Command):
         if is_number(arg):
             multi = parse_int(arg)
             arg, rest = take_arg(rest)
-            if str_eq_nocase("zenni", arg) or str_eq_nocase("gold", arg):
+            if arg.lower() == "zenni" or arg.lower() == "gold":
                 _perform_drop_gold(ch, multi, mode, rdr)
                 return
             if multi <= 0:
@@ -2366,7 +2357,7 @@ def _give_counted(ch: Character, amount: int, rest: str) -> None:
     """give <count> <things> <who>, or give <count> zenni <who>"""
     arg, rest = take_arg(rest)
 
-    if str_eq_nocase("zenni", arg) or str_eq_nocase("gold", arg):
+    if arg.lower() == "zenni" or arg.lower() == "gold":
         arg, rest = take_arg(rest)
         vict = _give_find_vict(ch, arg)
         if vict is None:
@@ -2505,7 +2496,7 @@ def _drink_around(ch: Character, wasthirsty: int, sipping: bool) -> None:
 def _drinkable(ch: Character, temp: Object, on_ground: bool) -> bool:
     """Whether ch can drink from temp, saying why not."""
     if temp.type_flag not in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
-        if obj_get_vnum(temp) == obj_vnum(86) and not on_ground:  # a ki potion
+        if temp.item_number == obj_vnum(86) and not on_ground:  # a ki potion
             act_triple(
                 ActMessages(
                     "@wYou uncork the $p and tip it to your lips. Drinking it down you feel a warmth flow through your body and your ki returns to full strength .@n",
@@ -2521,7 +2512,7 @@ def _drinkable(ch: Character, temp: Object, on_ground: bool) -> bool:
             temp.extract()
             ch.restore_ki(True)
             gain_condition(ch, Condition.THIRST, 8)
-        elif obj_get_vnum(temp) == obj_vnum(86):
+        elif temp.item_number == obj_vnum(86):
             ch.send("You need to pick that up first.\r\n")
         else:
             ch.send("You can't drink from that!\r\n")
@@ -2765,7 +2756,7 @@ class EatBase(Command):
         if not events.consume(food, ch, consume_cmd.eat):  # check trigger
             return
 
-        sweet = next((c for c in _CANDIES if c.vnum == obj_get_vnum(food)), None)
+        sweet = next((c for c in _CANDIES if c.vnum == food.item_number), None)
         if sweet is not None:
             ch.gain_life_force_percent(0.01, True)
             ch.gain_stamina_percent(sweet.stamina, True)
@@ -2927,7 +2918,7 @@ class PourBase(Command):
             if not arg2:
                 ch.send("Where do you want it?  Out or in what?\r\n")
                 return
-            if str_eq_nocase(arg2, "out"):
+            if arg2.lower() == "out":
                 _pour_out(ch, from_obj)
                 return
             t = search_target(arg2)

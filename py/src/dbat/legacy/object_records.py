@@ -30,7 +30,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.affect import affect_checked_specific
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_to_room,
 )
@@ -149,7 +148,7 @@ def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None
             # -1 is an object not yet given one; no real one is negative.
             if uid < -1:
                 mud_log("SYSERR: Object #{:d} has unique id {:d}, which can't be; giving it a new one.",
-                        raw_or_none(obj_get_vnum(temp)), uid)  # fmt: skip
+                        raw_or_none(temp.item_number), uid)  # fmt: skip
                 uid = -1
             temp.unique_id = uid
             in_.next()
@@ -180,7 +179,7 @@ def dumps(obj: Object, locate: int) -> str:
     action = obj.action_description.replace("\r", "")
     # every object saves its XAP data (an early return for most once sat here, but its condition was never true)
     out = [
-        f"#{raw_or_none(obj_get_vnum(obj)):d}\n{locate:d} {first} {flags} {rest}\n",
+        f"#{raw_or_none(obj.item_number):d}\n{locate:d} {first} {flags} {rest}\n",
         f"XAP\n{obj.name or 'undefined'}~\n{obj.short_description or 'undefined'}~\n"
         f"{obj.description or 'undefined'}~\n{action}~\n",
         f"{obj.type_flag.id:d} {wear} {obj.weight:d} {obj.cost:d} {obj.cost_per_day:d}\n",

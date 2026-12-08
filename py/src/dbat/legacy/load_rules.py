@@ -19,7 +19,7 @@ from dbat.senseis import Sensei
 from dbat.structs import extra_descr_data
 from dbat.util.ctype import to_lower
 from dbat.util.log import mud_log
-from dbat.util.stringutils import fname, str_eq_nocase
+from dbat.util.stringutils import fname
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 
 __all__ = [
@@ -75,7 +75,7 @@ def article_in_lowercase(text: str) -> str:
     """A short description that starts with "a", "an" or "the" starts in lowercase, so that it reads well
     mid-sentence."""
     word = fname(text)
-    if str_eq_nocase(word, "a") or str_eq_nocase(word, "an") or str_eq_nocase(word, "the"):
+    if word.lower() == "a" or word.lower() == "an" or word.lower() == "the":
         return to_lower(text[0]) + text[1:]
     return text
 

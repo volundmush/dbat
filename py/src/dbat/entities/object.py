@@ -55,7 +55,6 @@ lazy from dbat.entities.object_utils import WEARABLE
 lazy from dbat.entities.objects import (
     NUM_OBJ_UNIQUE_POOLS,
     init_obj_unique_hash,
-    obj_get_vnum,
     obj_unique_hash_elem,
     remove_unique_id,
     unique_hash_pools,
@@ -391,7 +390,7 @@ class Object(ObjectTemplate):
 
         # Get rid of the contents of the object, as well.
         wall = self.fellow_wall
-        if wall is not None and obj_get_vnum(self) == obj_vnum(79):
+        if wall is not None and self.item_number == obj_vnum(79):
             self.fellow_wall = None
             wall.fellow_wall = None
             wall.extract()

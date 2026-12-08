@@ -145,7 +145,7 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
     from dbat.dg.diagnostics import script_log
     from dbat.structs import affected_type
     from dbat.util.args import skip_spaces, take_word
-    from dbat.util.stringutils import parse_int, str_eq_nocase
+    from dbat.util.stringutils import parse_int
 
     _, rest = take_word(cmd)  # "dg_affect"
     charname, rest = take_word(rest)
@@ -167,10 +167,10 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
         return
 
     # find the property -- first search apply_types
-    apply = next((a for a in Apply if str_eq_nocase(a.label, property_)), None)
+    apply = next((a for a in Apply if a.label.lower() == property_.lower()), None)
     flag = None
     if apply is None:  # search affect_types now
-        flag = next((f for f in AffFlag if str_eq_nocase(AffFlag.labels()[f.bit], property_)), None)
+        flag = next((f for f in AffFlag if AffFlag.labels()[f.bit].lower() == property_.lower()), None)
     if apply is None and flag is None:  # property not found
         script_log(g, "Trigger: {}, VNum {:d}. dg_affect: unknown property '{}'!", trig.name, trig.vnum(),
                    property_)  # fmt: skip
@@ -182,7 +182,7 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
         script_log(g, "Trigger: {}, VNum {:d}. dg_affect: cannot locate target!", trig.name, trig.vnum())
         return
 
-    if str_eq_nocase(value_p, "off"):
+    if value_p.lower() == "off":
         ch.remove_affects_of(Spell.SCRIPT_INFLICTED)
         return
 

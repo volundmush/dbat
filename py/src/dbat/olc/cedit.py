@@ -31,11 +31,11 @@ from dbat.structs import GameWorld, config_data
 from dbat.systems.spec_assign import assign_rooms
 from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
-from dbat.util.cscan import c_atol, c_atoll, c_strtod, strtof_prefix
+from dbat.util.cscan import c_strtod, strtof_prefix
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import str_eq_nocase, until_nul
+from dbat.util.stringutils import parse_int
 from dbat.value_semantics import assign
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 lazy from dbat.net.session import GameSession
@@ -884,7 +884,7 @@ fields(config_data, *(o.described() for o in CEDIT_OPTIONS if o.menu))
 
 def _option_keyed(tag: str) -> ConfigOption | None:
     """The option the config file calls tag, or None."""
-    return next((o for o in CEDIT_OPTIONS if str_eq_nocase(tag, o.key)), None)
+    return next((o for o in CEDIT_OPTIONS if tag.lower() == o.key.lower()), None)
 
 
 def config_load_option(g: GameWorld, tag: str, value: str, read_text: Callable[[str], str]) -> None:
@@ -893,23 +893,23 @@ def config_load_option(g: GameWorld, tag: str, value: str, read_text: Callable[[
     o = _option_keyed(tag)
     if o is None:
         for old in ("auto_level", "immort_level_ok"):
-            if str_eq_nocase(tag, old):
+            if tag.lower() == old.lower():
                 mud_log("Ignoring obsolete config option {}", old)
         return
 
     c = g.config_info
     match o.type:
         case OptionType.BOOL:
-            o.set(c, c_atol(value) != 0)  # as atoi(), and the game only asked whether it was 0
+            o.set(c, parse_int(value) != 0)  # as atoi(), and the game only asked whether it was 0
         case OptionType.ROOM:
-            o.set_room(c, c_atol(value))  # as atoi()
+            o.set_room(c, parse_int(value))  # as atoi()
         case OptionType.INT | OptionType.METHOD:
-            num = c_atol(value)  # as atoi()
+            num = parse_int(value)  # as atoi()
             if o.old_admlevel and num >= c.play.level_cap:
                 num += 1 - c.play.level_cap
             o.set(c, num)
         case OptionType.PORT:
-            o.set(c, c_atol(value) & 0xFFFF)
+            o.set(c, parse_int(value) & 0xFFFF)
         case OptionType.FLOAT:
             o.set(c, c_strtod(value))
         case OptionType.MSG:
@@ -986,7 +986,7 @@ def _reassign_rooms(g: GameWorld) -> None:
 
 def _whole_number(typed: str) -> int | None:
     """An integer, with trailing spaces only"""
-    text = until_nul(typed)  # as strtol() read it
+    text = typed  # as strtol() read it
     at = 0
     while at < len(text) and is_space(text[at]):
         at += 1
@@ -998,7 +998,7 @@ def _whole_number(typed: str) -> int | None:
         at += 1
     if at == digits or not all(is_space(c) for c in text[at:]):
         return None
-    read = c_atoll(text[start:at])  # held to a long long's range, so past an int
+    read = parse_int(text[start:at])  # held to a long long's range, so past an int
     if read < -(2**31) or read > INT_MAX:
         return None
     return read
@@ -1006,7 +1006,7 @@ def _whole_number(typed: str) -> int | None:
 
 def _real_number(text: str) -> float | None:
     """A float, with trailing spaces only"""
-    text = until_nul(text)
+    text = text
     at = 0
     while at < len(text) and is_space(text[at]):
         at += 1

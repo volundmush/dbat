@@ -40,7 +40,7 @@ from dbat.util.asserts import nn
 from dbat.util.cscan import scan_range
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import asctime_text, str_eq_nocase
+from dbat.util.stringutils import asctime_text
 from dbat.vnum import raw_or_none
 
 if TYPE_CHECKING:
@@ -298,7 +298,7 @@ class CmdUsers(Command):
                     continue
                 if host_search and host_search not in d.host:
                     continue
-                if name_search and not str_eq_nocase(tch.display_name(), name_search):
+                if name_search and tch.display_name().lower() != name_search.lower():
                     continue
                 if not ch.can_see(tch) or tch.total_level() < low or tch.total_level() > high:
                     continue

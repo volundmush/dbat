@@ -29,7 +29,6 @@ from dbat.dg.wizard import type_names
 from dbat.entities import Character, Room, Zone, room_utils
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_name,
@@ -64,13 +63,10 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import printf_width, str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import (
-    compare_nocase_n,
     count_color_chars,
     is_abbrev,
     is_number,
     parse_int,
-    str_eq_nocase,
-    until_nul,
 )
 from dbat.vnum import raw_or_none, vnum, vnum_or_none, vnum_range
 lazy from dbat.dg.olc import TriggerEditor, start_trigger_editor
@@ -152,7 +148,7 @@ def save_zone_files(ch: Character, zone: Zone, things: str, info: str,
 def _number_or_save(ch: Character, buf1: str, buf2: str) -> tuple[bool, int | None, bool]:
     """A number typed, or "save" and a zone: (going on, the number from "save" if any, whether it was "save")."""
     if not buf1[0].isdigit():
-        if not str_eq_nocase("save", buf1):
+        if buf1.lower() != "save":
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return False, None, False
         chosen = zone_to_save(ch, buf2)
@@ -173,7 +169,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         return
 
     # A mortal remodels with a droid, which is used up
-    droid = next((o for o in ch.inventory if obj_get_vnum(o) == REMODEL_DROID), None)
+    droid = next((o for o in ch.inventory if o.item_number == REMODEL_DROID), None)
     if not builder:
         if droid is None:
             ch.send("You do not have a R.A.D. Remodeling Assistance Droid.\r\n")
@@ -192,7 +188,7 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         here = ch.in_room
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
-        if not str_eq_nocase("save", buf1):
+        if buf1.lower() != "save":
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
         save = True
@@ -332,13 +328,13 @@ def do_oasis_zedit(ch: Character, argument: str) -> None:
         here = ch.in_room
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
-        if str_eq_nocase("save", buf1):
+        if buf1.lower() == "save":
             save = True
             chosen = zone_to_save(ch, buf2)
             if chosen is None:
                 return
         elif ch.admlevel >= AdminLevel.IMPLEMENTOR:
-            if not str_eq_nocase("new", buf1) or not skip_spaces(rest):
+            if buf1.lower() != "new" or not skip_spaces(rest):
                 ch.send("Format: zedit new <zone number> <bottom-room> <upper-room>\r\n")
             else:
                 bottom, rest = take_arg(rest)
@@ -474,7 +470,7 @@ def do_oasis_hedit(ch: Character, argument: str) -> None:
     if not arg:
         ch.send("Please specify a help entry to edit.\r\n")
         return
-    if str_eq_nocase("save", arg):
+    if arg.lower() == "save":
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves help files.",
                ch.display_name())  # fmt: skip
         if save_help(g):  # otherwise still listed as unsaved
@@ -500,7 +496,7 @@ def do_oasis_hsedit(ch: Character, argument: str) -> None:
         here = ch.in_room
         chosen = here.value if here is not None else None
     elif not buf1[0].isdigit():
-        if not str_eq_nocase("save", buf1):
+        if buf1.lower() != "save":
             ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
             return
         save = True
@@ -578,7 +574,7 @@ def do_oasis_aedit(ch: Character, argument: str) -> None:
         return
 
     d = nn(ch.desc)
-    if str_eq_nocase("save", arg):
+    if arg.lower() == "save":
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} saves socials.",
                ch.display_name())  # fmt: skip
         ch.send("Writing social file..\r\n")
@@ -678,7 +674,7 @@ def do_oasis_cedit(ch: Character, argument: str) -> None:
     if not buf1:
         start_config_editor(nn(ch.desc))
         return
-    if not str_eq_nocase("save", buf1):
+    if buf1.lower() != "save":
         ch.send("Yikes!  Stop that, someone will get hurt!\r\n")
         return
 
@@ -709,7 +705,7 @@ def do_assedit(ch: Character, argument: str) -> None:
     actor = nn(d.character)
 
     if not buf or not buf[0].isdigit():
-        if compare_nocase_n("new", buf, 3) == 0 and buf:
+        if buf.lower().startswith("new"):
             if not buf2[:1].isdigit():
                 _assedit_usage(d)
             elif g.obj_proto(obj_vnum(parse_int(buf2))) is None:
@@ -718,7 +714,7 @@ def do_assedit(ch: Character, argument: str) -> None:
                 assemblyCreate(g, obj_vnum(parse_int(buf2)), AssemblyType.MAKE)
                 actor.send("Assembly Created.\r\n")
                 save_assemblies(g)
-        elif compare_nocase_n("delete", buf, 6) == 0 and buf and buf2[:1].isdigit():
+        elif buf.lower().startswith("delete") and buf2[:1].isdigit():
             assemblyDestroy(g, obj_vnum(parse_int(buf2)))
             actor.send("Assembly Deleted.\r\n")
             save_assemblies(g)
@@ -802,7 +798,7 @@ def do_hindex(ch: Character, argument: str) -> None:
     count = 0
     buf = str_format("Help index entries based on '{}':\r\n", text)
     for entry in g.help_table:
-        if is_abbrev(text, until_nul(entry.keywords)) and ch.admlevel >= entry.min_level:
+        if is_abbrev(text, entry.keywords) and ch.admlevel >= entry.min_level:
             count += 1
             buf += str_format("{:<20.20}{}", entry.keywords, "" if count % 3 else "\r\n")
     if count % 3:
@@ -1074,7 +1070,7 @@ def list_zones(ch: Character) -> None:
         ch.send(
             "[@g{:>3d}@n] @c{} @y{:<1}@n\r\n",
             zone.number,
-            printf_width(until_nul(zone.name), count_color_chars(until_nul(zone.name)) + 30, True),
+            printf_width(zone.name, count_color_chars(zone.name) + 30, True),
             zone.builders,
         )
 

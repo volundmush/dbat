@@ -52,7 +52,6 @@ from dbat.structs import GameWorld, affected_type
 from dbat.systems.races import get_size, set_height_and_weight_by_race
 from dbat.util.ctype import is_space, to_upper
 from dbat.util.log import mud_log
-from dbat.util.stringutils import str_eq_nocase
 from dbat.vnum import mob_vnum, raw_or_none
 
 __all__ = ["dumps", "loads"]
@@ -162,7 +161,7 @@ def _read_espec(mob: Character, vnum: mob_vnum, line: str) -> None:
             i += 1
         value = value[i:]
         for e in _ESPECS:
-            if str_eq_nocase(keyword, e.keyword):
+            if keyword.lower() == e.keyword.lower():
                 if e.read is not None:
                     e.read(mob, value, c_atol(value))
                 return

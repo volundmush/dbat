@@ -4,6 +4,7 @@ someone did, each seeing the names in it as they see them, and act_triple() for 
 from __future__ import annotations
 
 import re
+from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
@@ -26,7 +27,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import compare_nocase_n
 from dbat.vnum import room_vnum
 lazy from dbat.dg import events
 lazy from dbat.net.session import GameSession
@@ -99,7 +99,7 @@ def _text_in(slot: object | None) -> str:
     if slot is None:
         return ACTNULL
     assert isinstance(slot, str), "act() was handed a character or object where it reads text"
-    return slot.split("\0", 1)[0]
+    return slot
 
 
 @dataclass(slots=True)
@@ -238,7 +238,6 @@ def act(
         return None
     g = holder.world
 
-    text = text.split("\0", 1)[0]  # the message ends at a '\0', as a C string did
     if not text:
         return None
     difficulty = _sneak_difficulty(ch) if sneaking and ch is not None and has_flag(ch, AffFlag.SNEAK) else None
@@ -356,16 +355,9 @@ def act_triple(m: ActMessages, ch: Character | None, obj: Object | None, vict: C
 
 def show_help(t: GameSession, entry: str) -> None:
     """Shows the first help entry with a keyword that starts with entry."""
-    g = t.world
-    table = g.help_table
-    n = len(entry)
-    lo, hi = 0, len(table)
-    while lo < hi:  # partition_point
-        mid = (lo + hi) // 2
-        if compare_nocase_n(table[mid].keywords, entry, n) < 0:
-            lo = mid + 1
-        else:
-            hi = mid
-    if lo == len(table) or compare_nocase_n(table[lo].keywords, entry, n):
+    table = t.world.help_table
+    want = entry.lower()
+    lo = bisect_left(table, want, key=lambda h: h.keywords[: len(want)].lower())
+    if lo == len(table) or table[lo].keywords[: len(want)].lower() != want:
         return
     t.send("\r\n{}\r\n", table[lo].entry)

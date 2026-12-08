@@ -43,7 +43,6 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
     search_replace,
-    str_eq_nocase,
 )
 lazy from dbat.olc.tedit import news_string_cleanup
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
@@ -145,7 +144,7 @@ class CmdNews(Command):
             ch.lastpl = g.now()
             ch.wait = PULSE_1SEC
             return
-        if not str_eq_nocase(arg, "list"):
+        if arg.lower() != "list":
             ch.send(_NEWS_SYNTAX)
             return
         if entries <= 0:

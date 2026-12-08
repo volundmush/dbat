@@ -8,7 +8,6 @@ from collections.abc import Callable
 
 from dbat.consts import ConnectionState, Direction, WearSlot
 from dbat.entities import Character, Object
-from dbat.entities.objects import obj_get_vnum
 from dbat.registry import id_list
 from dbat.structs import GameWorld
 from dbat.util.formatting import Formattable, str_format
@@ -37,7 +36,7 @@ class _audit:
             return
         self.problems += 1
         text = str_format(fmt, *args) if args else fmt
-        self.report(text.split("\0", 1)[0])  # as the C string it was reported as
+        self.report(text)
 
     def has_char(self, ch: Character | None) -> bool:
         return ch is not None and id(ch) in self.characters
@@ -80,7 +79,7 @@ def _audit_rooms(g: GameWorld, a: _audit) -> None:
                 missing = True
             elif obj.in_room != vnum:
                 a.problem("room {:d}: object {:d} is listed here, but says room {:d}", vnum.value,
-                          raw_or_none(obj_get_vnum(obj)), raw_or_none(obj.in_room))  # fmt: skip
+                          raw_or_none(obj.item_number), raw_or_none(obj.in_room))  # fmt: skip
         if missing:
             a.problem("room {:d}: an object here isn't in the game", vnum.value)
 
@@ -190,7 +189,7 @@ def _audit_character(a: _audit, ch: Character) -> None:
         if obj is None:
             missing = True
         elif obj.carried_by is not ch:
-            a.problem("{}: carries object {:d}, which doesn't say so", name, raw_or_none(obj_get_vnum(obj)))
+            a.problem("{}: carries object {:d}, which doesn't say so", name, raw_or_none(obj.item_number))
     if missing:
         a.problem("{}: carries an object that isn't in the game", name)
 
@@ -202,7 +201,7 @@ def _audit_character(a: _audit, ch: Character) -> None:
             a.problem("{}: wears an object that isn't in the game", name)
         elif obj.worn_by is not ch or obj.worn_on != slot:
             a.problem("{}: wears object {:d} in slot {:d}, which doesn't say so", name,
-                      raw_or_none(obj_get_vnum(obj)), slot.id)  # fmt: skip
+                      raw_or_none(obj.item_number), slot.id)  # fmt: skip
 
     other = ch.fighting
     if other is not None and not a.has_char(other):
@@ -230,7 +229,7 @@ def _audit_object_is_listed(a: _audit, obj: Object) -> None:
     """The other direction from the room and character checks: an object must be listed where it says it is."""
     g = obj.world
 
-    vnum = raw_or_none(obj_get_vnum(obj))  # for the messages
+    vnum = raw_or_none(obj.item_number)  # for the messages
     room = obj.in_room
     owner, wearer, outer = obj.carried_by, obj.worn_by, obj.in_obj
     if room is not None and _valid_room(g, room):
@@ -244,12 +243,12 @@ def _audit_object_is_listed(a: _audit, obj: Object) -> None:
         a.problem("object {:d}: says {} wears it, but isn't in that slot", vnum, wearer.display_name())
     if outer is not None and a.has_obj(outer) and not _list_has_object(outer.contains, obj):
         a.problem("object {:d}: says it's inside object {:d}, but isn't listed there", vnum,
-                  raw_or_none(obj_get_vnum(outer)))  # fmt: skip
+                  raw_or_none(outer.item_number))  # fmt: skip
 
 
 def _audit_object(a: _audit, obj: Object) -> None:
     g = obj.world
-    vnum = raw_or_none(obj_get_vnum(obj))  # for the messages: -1 for one with no prototype
+    vnum = raw_or_none(obj.item_number)  # for the messages: -1 for one with no prototype
     places = ((obj.in_room is not None) + (obj.carried_by is not None) + (obj.worn_by is not None)
               + (obj.in_obj is not None))  # fmt: skip
     if places > 1:
@@ -289,7 +288,7 @@ def _audit_object(a: _audit, obj: Object) -> None:
             missing = True
         elif inner.in_obj is not obj:
             a.problem("object {:d}: contains object {:d}, which doesn't say so", vnum,
-                      raw_or_none(obj_get_vnum(inner)))  # fmt: skip
+                      raw_or_none(inner.item_number))  # fmt: skip
     if missing:
         a.problem("object {:d}: contains an object that isn't in the game", vnum)
 

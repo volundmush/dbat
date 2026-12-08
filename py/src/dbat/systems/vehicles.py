@@ -23,7 +23,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import (
     room_get_dir_option,
@@ -42,7 +41,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import add_commas, fname, is_abbrev, str_eq_nocase
+from dbat.util.stringutils import add_commas, fname, is_abbrev
 from dbat.vnum import raw_or_none
 
 __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control"]
@@ -346,7 +345,7 @@ def _ship_land_location(ch: Character, vehicle: Object, arg: str) -> room_vnum |
         return None
     places, unknown, fallback = orbit
     for name, room, spread in places:
-        if str_eq_nocase(arg, name):
+        if arg.lower() == name.lower():
             return room_vnum(room + rand_number(g, spread[0], spread[1])) if spread is not None else room_vnum(room)
     ch.send(unknown)
     return room_vnum(fallback)
@@ -551,26 +550,26 @@ def do_warp(ch: Character, argument: str) -> None:
         ch.send(_WARP_SYNTAX)
         return
     places = ("earth", "vegeta", "namek", "konack", "frigid", "aether", "buoy1", "buoy2", "buoy3")
-    if not any(str_eq_nocase(arg, p) for p in places):
+    if not any(arg.lower() == p.lower() for p in places):
         ch.send(_WARP_SYNTAX)
         return
     # quirk: asks of room 1 or room 0, the negation of where the ship is
     if has_flag(g.room(room_vnum(1 if vehicle.in_room == room_vnum(0) else 0)), RoomFlag.SPACE):
         ch.send("Your ship needs to be in space to utilize its Instant Travel Warp Accelerator.\r\n")
         return
-    if obj_get_vnum(vehicle) != obj_vnum(18400):
+    if vehicle.item_number != obj_vnum(18400):
         ch.send("Your ship is not outfitted with an Instant Travel Warp Accelerator.\r\n")
         return
 
     for typed, to, orbit in _WARPS:
-        if str_eq_nocase(arg, typed):
+        if arg.lower() == typed.lower():
             if vehicle.in_room in (room_vnum(to), room_vnum(orbit)):
                 ch.send("Your ship is already there!\r\n")
                 return
             _warp_to(ch, vehicle, room_vnum(to))
             return
     for n, typed in enumerate(("buoy1", "buoy2", "buoy3"), 1):
-        if str_eq_nocase(arg, typed):
+        if arg.lower() == typed.lower():
             buoy = ch.buoy(n)
             if buoy is None or buoy <= room_vnum(0):
                 ch.send("You have not launched that buoy!\r\n")
@@ -655,41 +654,41 @@ def _drive_pilot(ch: Character, argument: str, controls: Object, vehicle: Object
         return
 
     for words, dir_ in _DRIVE_DIRS:
-        if any(str_eq_nocase(arg, w) for w in words):
+        if any(arg.lower() == w.lower() for w in words):
             drive_in_direction(ch, vehicle, dir_)
             wait = _DRIVE_WAITS.get(controls.value[(1)])
             if wait is not None:
                 ch.wait = wait
             return
 
-    if str_eq_nocase(arg, "land"):
+    if arg.lower() == "land":
         _land(ch, vehicle, arg2)
-    elif str_eq_nocase(arg, "launch"):
+    elif arg.lower() == "launch":
         _launch(ch, controls, vehicle)
-    elif str_eq_nocase(arg, "mark"):
-        if not arg2 or not any(str_eq_nocase(arg2, n) for n in ("1", "2", "3")):
+    elif arg.lower() == "mark":
+        if not arg2 or not any(arg2.lower() == n.lower() for n in ("1", "2", "3")):
             ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
             return
         if not has_flag(g.room(vehicle.in_room), RoomFlag.SPACE):
             ch.send("@wYou need to be in space to launch a marker buoy.\r\n")
             return
         for n in (1, 2, 3):
-            if str_eq_nocase(arg2, str(n)):
+            if arg2.lower() == str(n).lower():
                 if _launched(ch.buoy(n)):
                     ch.send("@wYou need to 'deactivate' that marker.\r\n")
                     return
                 act("@wYou enter a unique code and launch a marker buoy.@n\r\n", ch, to=To.ACTOR)
                 act("@C$n@w manipulates the ship controls.@n\r\n", ch, hide_invisible=False)
                 ch.set_buoy(n, vehicle.in_room)
-    elif str_eq_nocase(arg, "deactivate"):
+    elif arg.lower() == "deactivate":
         if not arg2:
             ch.send("@wWhich marker are you wanting to launch? 1, 2, or 3?\r\n")
             return
-        if not any(str_eq_nocase(arg2, n) for n in ("1", "2", "3")):
+        if not any(arg2.lower() == n.lower() for n in ("1", "2", "3")):
             ch.send("@wWhich marker are you wanting to deactivate? 1, 2, or 3?\r\n")
             return
         for n in (1, 2, 3):
-            if str_eq_nocase(arg2, str(n)):
+            if arg2.lower() == str(n).lower():
                 if not _launched(ch.buoy(n)):
                     ch.send("@wYou haven't launched that buoy yet.\r\n")
                     return
@@ -714,7 +713,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
     g = ch.world
     pads_typed = ("1", "2", "3", "4")
     if not arg2:
-        if obj_vnum(46000) <= nn(obj_get_vnum(vehicle)) <= obj_vnum(46099):
+        if obj_vnum(46000) <= nn(vehicle.item_number) <= obj_vnum(46099):
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
             ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")  # fmt: skip
             _disp_ship_locations(ch, vehicle)
@@ -722,8 +721,8 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
         return
     land_location: room_vnum | None = room_vnum(50)
-    on_pad = any(str_eq_nocase(arg2, p) for p in pads_typed)
-    if nn(obj_get_vnum(vehicle)) > obj_vnum(46099):
+    on_pad = any(arg2.lower() == p.lower() for p in pads_typed)
+    if nn(vehicle.item_number) > obj_vnum(46099):
         if not on_pad:
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
             return
@@ -753,7 +752,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
             ch.send("@wYou are not where you can land, you need to be in a planet's low orbit.@n\r\n")
         else:
             pads, aborts = orbit
-            pad = next((room for typed, room in pads if str_eq_nocase(arg2, typed)), None)
+            pad = next((room for typed, room in pads if arg2.lower() == typed.lower()), None)
             if pad is not None:
                 vehicle.leave()
                 obj_to_room(vehicle, room_vnum(pad))
@@ -814,7 +813,7 @@ def do_drive(ch: Character, argument: str) -> None:
         ch.send("You have no arms!\r\n")
         return
 
-    if str_eq_nocase(arg3, "unready") and not ch.is_npc():
+    if arg3.lower() == "unready" and not ch.is_npc():
         if not has_flag(ch, PlayerFlag.PILOTING):
             ch.send("You are already not flying the ship!\r\n")
             return
@@ -823,7 +822,7 @@ def do_drive(ch: Character, argument: str) -> None:
         ch.position = Position.STANDING
         set_flag(ch, PlayerFlag.PILOTING, False)
         return
-    if str_eq_nocase(arg3, "ready") and not ch.is_npc():
+    if arg3.lower() == "ready" and not ch.is_npc():
         if find_control(ch) is None:
             ch.send("@wYou have nothing to control here!\r\n")
             return

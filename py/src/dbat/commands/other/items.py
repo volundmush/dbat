@@ -39,7 +39,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
@@ -58,8 +57,8 @@ from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, large_rand, rand_number
-from dbat.util.stringutils import AN, add_commas, parse_int, str_eq_nocase
-from dbat.vnum import opt_ge, opt_le, raw_or_none
+from dbat.util.stringutils import AN, add_commas, parse_int
+from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
     "CmdAppraise",
@@ -91,7 +90,7 @@ def _boost_obj(obj: Object, ch: Character) -> None:
     boost = min(level, 100) // 10 * 10
     obj.level = boost
     obj.set_affect(0, Apply.ARMOR, obj.affect_at(0).modifier + boost * level)
-    pants = obj_get_vnum(obj) == obj_vnum(91)
+    pants = obj.item_number == obj_vnum(91)
     obj.set_affect(1, Apply.STRENGTH if pants else Apply.INTELLIGENCE, boost // 20)
 
 
@@ -149,7 +148,7 @@ def _pick_grade(ch: Character, word: str, skill: int, grades: tuple[tuple[str, i
         )
         ch.send("If you are capable you will make it. If not you will make a low quality version.\r\n")
         return 0
-    return next((i + 1 for i, (name, least) in enumerate(grades) if str_eq_nocase(word, name) and skill >= least), 0)
+    return next((i + 1 for i, (name, least) in enumerate(grades) if word.lower() == name.lower() and skill >= least), 0)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -240,7 +239,7 @@ def _weapon(ch: Character, req: _form_request) -> None:
         return
 
     grade = _pick_grade(ch, req.arg3, req.skill, _WEAPON_GRADES, "mid | high | higher | highest")
-    kind = next((vnums for name, vnums in _WEAPONS if str_eq_nocase(req.arg2, name)), None)
+    kind = next((vnums for name, vnums in _WEAPONS if req.arg2.lower() == name.lower()), None)
     if kind is None:
         ch.send("What type of weapon?\r\nSyntax: create weapon (sword | club | spear | dagger | gun)\r\n")
         return
@@ -504,7 +503,7 @@ _UPGRADABLE = (
 
 
 def _upgradable_named(name: str) -> _upgradable | None:
-    return next((u for u in _UPGRADABLE if str_eq_nocase(u.name, name)), None)
+    return next((u for u in _UPGRADABLE if u.name.lower() == name.lower()), None)
 
 
 def _augment(ch: Character, what: str) -> None:
@@ -555,7 +554,7 @@ class CmdUpgrade(Command):
                 add_commas(ch.upgrade),
             )
             return
-        if str_eq_nocase("augment", arg):
+        if arg.lower() == "augment":
             _augment(ch, arg2)
             return
         if has_flag(ch, PlayerFlag.ABSORB):
@@ -808,18 +807,14 @@ class CmdPlant(Command):
         ch.wait = PULSE_2SEC
 
 
-def _between(v: obj_vnum | None, low: int, high: int) -> bool:
-    return opt_ge(v, obj_vnum(low)) and opt_le(v, obj_vnum(high))
-
-
 def _unforgeable(obj: Object) -> str:
     """Why obj can't be forged, if it can't"""
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     if vnum is None:  # a corpse, money or the like: there's no prototype to make the copy from
         return "You can not make a forgery of that!\r\n"
-    if opt_ge(vnum, obj_vnum(60000)) or vnum == obj_vnum(0):
+    if vnum >= obj_vnum(60000) or vnum == obj_vnum(0):
         return "You can not make a forgery of that! It's far too squishy...."
-    if _between(vnum, 18800, 18999) or _between(vnum, 19080, 19199) or _between(vnum, 4, 6):
+    if any(vnum in kept for kept in (vnum_range(18800, 18999), vnum_range(19080, 19199), vnum_range(4, 6))):
         return "You can not make a forgery of that!\r\n"
     if has_flag(obj, ExtraFlag.PROTECTED):
         return "You don't know where to begin with this work of ART.\r\n"
@@ -832,7 +827,7 @@ def _usable_kit(ch: Character, vnum: obj_vnum) -> Object | None:
         (
             obj
             for obj in ch.inventory
-            if obj_get_vnum(obj) == vnum and not has_flag(obj, ExtraFlag.BROKEN) and not has_flag(obj, ExtraFlag.FORGED)
+            if obj.item_number == vnum and not has_flag(obj, ExtraFlag.BROKEN) and not has_flag(obj, ExtraFlag.FORGED)
         ),
         None,
     )
@@ -858,7 +853,7 @@ class CmdForgery(Command):
         if kit is None:
             ch.send("You need a forgery kit.\r\n")
             return
-        if obj_get_vnum(original) == obj_vnum(19):
+        if original.item_number == obj_vnum(19):
             ch.send("You can't duplicate a forgery kit.\r\n")
             return
         if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
@@ -898,7 +893,7 @@ class CmdForgery(Command):
             ch.wait = PULSE_2SEC
             return
 
-        fake = nn(g.read_object(nn(obj_get_vnum(original))))  # _unforgeable() refused one with no prototype
+        fake = nn(g.read_object(nn(original.item_number)))  # _unforgeable() refused one with no prototype
         fake.add_unique_id()
         set_flag(fake, ExtraFlag.FORGED, True)
         # lighter than the real thing; weighed before it's carried, so the carrier counts what it really weighs
@@ -1044,7 +1039,7 @@ class CmdDisguise(Command):
 def _use_supply(ch: Character, item: Object) -> None:
     """use (medical supplies): each of these does its own thing; anything else isn't to be used"""
     g = ch.world
-    match raw_or_none(obj_get_vnum(item)):
+    match raw_or_none(item.item_number):
         case 381:  # stamina injector
             if ch.current_stamina() >= ch.maximum_stamina():
                 ch.send("Your stamina is full.\r\n")
@@ -1359,7 +1354,7 @@ class CmdFix(Command):
         if not arg:
             ch.send("Usually you fix SOMETHING.\r\n")
             return
-        self = str_eq_nocase("self", arg)
+        self = arg.lower() == "self"
         if self and ch.race is not Race.ANDROID:
             ch.send("Only androids can fix their bodies with repair kits.\r\n")
             return
@@ -1374,7 +1369,7 @@ class CmdFix(Command):
                 ch.send(why)
                 return
         # custom gear takes an orb
-        custom = obj is not None and obj_get_vnum(obj) in (obj_vnum(20099), obj_vnum(20098))
+        custom = obj is not None and obj.item_number in (obj_vnum(20099), obj_vnum(20098))
         kit = _usable_kit(ch, obj_vnum(13593 if custom else 48))
         if kit is None:
             ch.send(

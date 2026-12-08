@@ -42,11 +42,10 @@ from dbat.storage.players import save_index, save_player
 from dbat.systems.player_index import create_entry
 from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
-from dbat.util.cscan import c_atol
 from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
 
 __all__ = ["StatPoints"]
@@ -275,7 +274,7 @@ def _display_bonus_menu(ch: Character, negatives: bool) -> None:
 
 def _trait_choice(arg: str, negatives: bool) -> BonusTrait | None:
     """The trait a menu number names, or None. A number in the negatives menu below 12 names a bonus."""
-    n = c_atol(arg)
+    n = parse_int(arg)
     if n < 1 or n > 51:
         return None
     return BonusTrait.by_id(n + 14 if negatives else n - 1)
@@ -1230,8 +1229,8 @@ def _alignment(d: GameSession, arg: str) -> None:
 @menu(ConnectionState.SKILLS, prompt=_show_skills_prompt)
 def _skills(d: GameSession, arg: str) -> None:
     """CON_SKILLS: keep the sensei/race skills, or forget them for 200 practice sessions"""
-    forget = str_eq_nocase(arg, "forget")
-    if not forget and not str_eq_nocase(arg, "keep"):
+    forget = arg.lower() == "forget"
+    if not forget and arg.lower() != "keep":
         _show_skills_prompt(d)
         return
     d.chargen.forget = forget
@@ -1271,7 +1270,7 @@ def _mutant_genome(d: GameSession, arg: str) -> None:
         d.send("That is not an acceptable choice!\r\n")
         d.send("\n@wChoose: ")
     else:
-        choice = Mutation.by_id(c_atol(arg))
+        choice = Mutation.by_id(parse_int(arg))
         if choice is None:
             d.send("That is not an acceptable choice!\r\n")
             return
@@ -1290,7 +1289,7 @@ def _bio_genome(d: GameSession, arg: str) -> None:
         _show_chosen_genomes(d)
         d.send("\n@wChoose: ")
         return
-    select = genome_by_id(c_atol(arg))
+    select = genome_by_id(parse_int(arg))
     if select is None:
         _show_genome_menu(d, "@RSelect two genomes to be your primary DNA strains.\n")
         d.send("@RThat is not an acceptable selection. @WTry again:@n\n")
@@ -1456,15 +1455,15 @@ def _traits(d: GameSession, arg: str, negatives: bool) -> None:
     if not arg:
         _display_bonus_menu(ch, negatives)
         ch.send("@wChoose: ")
-    elif str_eq_nocase(arg, "n" if negatives else "b"):
+    elif arg.lower() == ("n" if negatives else "b").lower():
         _display_bonus_menu(ch, negatives)
         ch.send("@RYou are already in that menu.\r\n")
         ch.send("@wChoose: ")
-    elif str_eq_nocase(arg, "b" if negatives else "n"):
+    elif arg.lower() == ("b" if negatives else "n").lower():
         _display_bonus_menu(ch, not negatives)
         ch.send("@wChoose: ")
         d.state = ConnectionState.BONUS if negatives else ConnectionState.NEGATIVE
-    elif str_eq_nocase(arg, "x"):
+    elif arg.lower() == "x":
         _apply_draft(d)
         if negatives:  # negatives can take base stats to zero or below
             if ch.basepl <= 0:

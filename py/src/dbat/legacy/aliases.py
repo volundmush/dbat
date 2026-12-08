@@ -4,10 +4,9 @@ lines, "<length>", the alias, "<length>", its replacement and its type."""
 from __future__ import annotations
 
 from dbat.consts import MAX_STRING_LENGTH
-from dbat.legacy.text import scanf
+from dbat.legacy.text import scanf, until_nul
 from dbat.structs import alias_data
 from dbat.util.ctype import is_space
-from dbat.util.stringutils import until_nul
 
 __all__ = ["dumps", "loads"]
 

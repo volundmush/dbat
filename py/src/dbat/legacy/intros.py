@@ -3,8 +3,8 @@ they've been introduced to (libs/dbat/src/commands/informative/rp.cpp)."""
 
 from __future__ import annotations
 
-from dbat.legacy.text import TextReader, scanf
-from dbat.util.stringutils import CAP, str_eq_nocase, until_nul
+from dbat.legacy.text import TextReader, scanf, until_nul
+from dbat.util.stringutils import CAP
 
 __all__ = ["NEW_FILE", "called", "dumps", "entries", "knows"]
 
@@ -15,7 +15,7 @@ def knows(reader: TextReader, name: str) -> bool:
     """Whether the file has a line for name."""
     for line in reader.lines():
         (first,) = scanf(until_nul(line), "%49s")
-        if first is not None and str_eq_nocase(name, first):
+        if first is not None and name.lower() == first.lower():
             return True
     return False
 
@@ -41,7 +41,7 @@ def dumps(known: list[tuple[str, str]], name: str, called: str) -> str:
     out = [
         f"{first} {second}\n"
         for x, (first, second) in enumerate(known)
-        if (x == 0 or not str_eq_nocase(known[x - 1][0], first)) and not str_eq_nocase(first, name)
+        if (x == 0 or known[x - 1][0].lower() != first.lower()) and first.lower() != name.lower()
     ]
     return "".join(out) + f"{name} {CAP(called)}\n"
 
@@ -51,6 +51,6 @@ def called(reader: TextReader, name: str) -> str | None:
     known: str | None = None
     for line in reader.lines():
         s = scanf(line, "%49s %99s")
-        if s.read == 2 and str_eq_nocase(name, s[0]):
+        if s.read == 2 and name.lower() == s[0].lower():
             known = s[1][:49]  # as it fit in the name returned
     return known

@@ -16,7 +16,6 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.dg.program import Program
-from dbat.entities.objects import obj_get_vnum
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.legacy.hcontrol import house_flags_number
 from dbat.structs import GameWorld, extra_descr_data, script_data
@@ -137,7 +136,7 @@ def rooms(g: GameWorld, out: TextIO) -> None:
         for id_ in r.contents.ids():
             o = g.objects.find(id_)
             if o is not None:
-                here += str_format(" o{:d}", raw_or_none(obj_get_vnum(o)))
+                here += str_format(" o{:d}", raw_or_none(o.item_number))
         for id_ in r.people.ids():
             c = g.characters.find(id_)
             if c is not None:

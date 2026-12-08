@@ -54,6 +54,7 @@ __all__ = [
     "scanf",
     "split_lines",
     "strtof_prefix",
+    "until_nul",
 ]
 
 
@@ -63,6 +64,11 @@ def _encode(text: str) -> bytes:
 
 def _decode(data: bytes) -> str:
     return data.decode("utf-8", "surrogateescape")
+
+
+def until_nul(s: str) -> str:
+    """s up to its first "\\0", where the C++ that read the file found its string's end."""
+    return s.partition("\0")[0]
 
 
 def is_skipped_line(raw: str) -> bool:

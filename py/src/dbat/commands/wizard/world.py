@@ -23,7 +23,6 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_zone
 from dbat.net.messages import To, act
@@ -35,7 +34,7 @@ from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import is_abbrev, is_number, parse_int, str_eq_nocase
+from dbat.util.stringutils import is_abbrev, is_number, parse_int
 from dbat.vnum import raw_or_none, room_vnum
 lazy from dbat.dg import events
 
@@ -162,7 +161,7 @@ class CmdTranso(Command):
         if self.reject(obj):
             return
 
-        if not str_eq_nocase("all", arg2):
+        if arg2.lower() != "all":
             to = self.find_char(search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
             if self.reject(to):
                 return
@@ -173,9 +172,7 @@ class CmdTranso(Command):
             return
 
         # Everyone gets a copy, made from its prototype
-        num = obj_get_vnum(obj) or obj_vnum(
-            -1
-        )  # quirk: for something with none, everyone is told of it but gets nothing
+        num = obj.item_number or obj_vnum(-1)  # quirk: for something with none, everyone is told of it but gets nothing
         act("You send $p to everyone in the game.", ch, obj, to=To.ACTOR)
         for d in g.each_connection():
             who = d.character
@@ -270,7 +267,7 @@ class CmdTransfer(Command):
         if not buf:
             ch.send("Whom do you wish to transfer?\r\n")
             return
-        if str_eq_nocase("all", buf):
+        if buf.lower() == "all":
             if not has_flag(ch, AdminFlag.TRANSALL):
                 ch.send("I think not.\r\n")
                 return
@@ -594,7 +591,7 @@ class CmdForce(Command):
         if not arg or not to_force:
             ch.send("Whom do you wish to force do what?\r\n")
             return
-        mass = has_flag(ch, AdminFlag.FORCEMASS) and (str_eq_nocase("all", arg) or str_eq_nocase("room", arg))
+        mass = has_flag(ch, AdminFlag.FORCEMASS) and (arg.lower() == "all" or arg.lower() == "room")
         if not mass:
             vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
             if self.reject(vict):
@@ -618,7 +615,7 @@ class CmdForce(Command):
             return
 
         ch.send(g.config_info.play.OK)
-        if str_eq_nocase("room", arg):
+        if arg.lower() == "room":
             mudlog(
                 g,
                 LogLevel.NORMAL,

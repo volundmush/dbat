@@ -23,7 +23,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
@@ -33,7 +32,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
+from dbat.util.stringutils import add_commas, parse_int
 
 __all__ = ["CmdAssist", "CmdCharge", "CmdFlee", "CmdKill", "CmdPowerup", "CmdRescue"]
 
@@ -77,10 +76,10 @@ class CmdCharge(Command):
             ch.send("Charge, yes. How much percent though?\r\n")
             ch.send("[ 1 - 100 | cancel | release]\r\n")
             return
-        if str_eq_nocase("release", arg) and has_flag(ch, PlayerFlag.CHARGE) and ch.charge <= 0:
+        if arg.lower() == "release" and has_flag(ch, PlayerFlag.CHARGE) and ch.charge <= 0:
             ch.send("Try cancel instead, you have nothing charged up yet!\r\n")
             return
-        if str_eq_nocase("release", arg) and has_flag(ch, PlayerFlag.CHARGE) and ch.charge > 0:
+        if arg.lower() == "release" and has_flag(ch, PlayerFlag.CHARGE) and ch.charge > 0:
             ch.send("You stop charging and release your pent up energy.\r\n")
             _aura_gone(ch)
             ch.gain_ki(ch.charge, True)
@@ -88,20 +87,20 @@ class CmdCharge(Command):
             ch.chargeto = 0
             set_flag(ch, PlayerFlag.CHARGE, False)
             return
-        if str_eq_nocase("release", arg) and ch.charge > 0:
+        if arg.lower() == "release" and ch.charge > 0:
             ch.send("You release your pent up energy.\r\n")
             _aura_gone(ch)
             ch.gain_ki(ch.charge, True)
             ch.charge = 0
             ch.chargeto = 0
             return
-        if str_eq_nocase("cancel", arg) and has_flag(ch, PlayerFlag.CHARGE):
+        if arg.lower() == "cancel" and has_flag(ch, PlayerFlag.CHARGE):
             ch.send("You stop charging.\r\n")
             _aura_gone(ch)
             set_flag(ch, PlayerFlag.CHARGE, False)
             ch.chargeto = 0
             return
-        if str_eq_nocase("cancel", arg) and not has_flag(ch, PlayerFlag.CHARGE):
+        if arg.lower() == "cancel" and not has_flag(ch, PlayerFlag.CHARGE):
             ch.send("You are not even charging!\r\n")
             return
         if ch.current_ki() < ch.maximum_ki() // 100:
@@ -395,7 +394,7 @@ class CmdFlee(Command):
                     return
 
                 for wall in g.room_contents(ch.in_room):
-                    if obj_get_vnum(wall) == obj_vnum(79) and wall.cost == attempt.id:
+                    if wall.item_number == obj_vnum(79) and wall.cost == attempt.id:
                         ch.send("That direction has a glacial wall blocking it.\r\n")
                         return
 

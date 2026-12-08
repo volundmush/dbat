@@ -33,9 +33,9 @@ from dbat.storage.files import read as read_text
 from dbat.storage.paths import remove_file, touch
 from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import save_changed_players
-from dbat.util.cscan import c_atol
 from dbat.util.log import mud_log, setup_log
 from dbat.util.rng import circle_srandom
+from dbat.util.stringutils import parse_int
 
 __all__ = ["GameServer", "LaunchOptions", "main", "read_config_option", "read_options"]
 
@@ -178,7 +178,7 @@ def _set_logname(launch: LaunchOptions, value: str) -> None:
 def _copyover(launch: LaunchOptions, value: str) -> None:
     """recover from copyover: this is the control socket"""
     launch.g.fCopyOver = True
-    launch.g.listener = int(c_atol(value))
+    launch.g.listener = int(parse_int(value))
 
 
 def _mini(launch: LaunchOptions, value: str) -> None:
@@ -300,7 +300,7 @@ def read_options(args: list[str], launch: LaunchOptions) -> None:
         if not port or not port[0].isdigit():
             print(f"Usage: {args[0]} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]")
             sys.exit(1)
-        launch.g.port = c_atol(port)
+        launch.g.port = parse_int(port)
         if launch.g.port <= 1024:
             print(f"SYSERR: Illegal port number {launch.g.port:d}.")
             sys.exit(1)

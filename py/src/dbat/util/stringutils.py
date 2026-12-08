@@ -3,18 +3,16 @@ one here. Case and character classes are the C locale's (dbat.util.ctype)."""
 
 from __future__ import annotations
 
+import re
 import time
 from collections.abc import Sequence
 
-from dbat.util.cscan import c_atol
 from dbat.util.ctype import is_alpha, is_digit, lower, to_lower, to_upper
 
 __all__ = [
     "CAP",
     "add_commas",
     "asctime_text",
-    "compare_nocase",
-    "compare_nocase_n",
     "count_color_chars",
     "delete_doubledollar",
     "fname",
@@ -25,11 +23,9 @@ __all__ = [
     "prune_crlf",
     "search_block",
     "search_replace",
-    "str_eq_nocase",
-    "str_less_nocase",
+    "take_int",
     "to_lower",
     "trim",
-    "until_nul",
     "upper_first",
 ]
 
@@ -125,50 +121,26 @@ def CAP(txt: str) -> str:
     return txt
 
 
-def str_eq_nocase(a: str, b: str) -> bool:
-    """Whether a and b are the same ignoring case, as strcasecmp() finds them."""
-    return len(a) == len(b) and lower(a) == lower(b)
-
-
-def compare_nocase_n(a: str, b: str, n: int | None) -> int:
-    """How the first n characters of a and b compare ignoring case, as strncasecmp() finds them: the difference of the
-    first lowered characters that differ, the end of either (or a "\\0" in it) reading as a "\\0". None for n is the
-    whole of both."""
-    limit = max(len(a), len(b)) + 1 if n is None else n
-    for i in range(limit):
-        ca = ord(to_lower(a[i])) if i < len(a) else 0
-        cb = ord(to_lower(b[i])) if i < len(b) else 0
-        if ca != cb:
-            return ca - cb
-        if ca == 0:
-            return 0
-    return 0
-
-
-def compare_nocase(a: str, b: str) -> int:
-    """How a and b compare ignoring case, as strcasecmp() finds them."""
-    return compare_nocase_n(a, b, None)
-
-
-def str_less_nocase(a: str, b: str) -> bool:
-    """Whether a sorts before b ignoring case."""
-    return lower(a) < lower(b)
-
-
 def is_abbrev(arg1: str, arg2: str) -> bool:
     """Whether arg1 is a non-empty start of arg2, ignoring case."""
-    return bool(arg1) and len(arg1) <= len(arg2) and str_eq_nocase(arg1, arg2[: len(arg1)])
+    return bool(arg1) and arg2.lower().startswith(arg1.lower())
+
+
+_LEADING_INT = re.compile(r"[ \t\n\v\f\r]*([+-]?[0-9]+)")
 
 
 def parse_int(s: str) -> int:
-    """The number s starts with, as atoi() reads it (c_atol())."""
-    return c_atol(s)
+    """The number s starts with, after any spaces, or 0 if it doesn't start with one: as atoi() read what was typed
+    ("12abc" is 12, "abc" is 0), however large the number."""
+    taken = take_int(s)
+    return 0 if taken is None else taken[0]
 
 
-def until_nul(s: str) -> str:
-    """s up to its first "\\0", where a C string of it ended."""
-    end = s.find("\0")
-    return s if end == -1 else s[:end]
+def take_int(s: str) -> tuple[int, str] | None:
+    """The number s starts with, after any spaces (a sign and at least one digit, however large), and what follows
+    it; None if it doesn't start with one."""
+    m = _LEADING_INT.match(s)
+    return None if m is None else (int(m.group(1)), s[m.end() :])
 
 
 def search_block(arg: str, items: Sequence[str], exact: bool) -> int:
@@ -176,7 +148,7 @@ def search_block(arg: str, items: Sequence[str], exact: bool) -> int:
     that starts with arg (an empty arg matches only an empty entry). -1 if there is none, or if arg starts with "!"."""
     if arg.startswith("!"):
         return -1
-    low = lower(until_nul(arg))
+    low = lower(arg)
     for i, entry in enumerate(items):
         if (low == entry) if exact else (entry == "" if not low else entry.startswith(low)):
             return i

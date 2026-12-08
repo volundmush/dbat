@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import MAX_DG_VAR_LENGTH, Direction, ScriptType
 from dbat.util.log import mud_log
-from dbat.util.stringutils import compare_nocase_n
 
 __all__ = ["Variable", "Variables", "plain_value", "render", "replacement", "substitute"]
 
@@ -24,7 +23,7 @@ class Variable:
 
 
 def _same_name(a: str, b: str) -> bool:
-    return len(a) == len(b) and compare_nocase_n(a, b, len(a)) == 0
+    return a.lower() == b.lower()
 
 
 class Variables:
@@ -103,10 +102,6 @@ if TYPE_CHECKING:
 # ---- the fields of any variable's text, as in %arg.car%, which work on the text and not on what it names ----------
 
 
-def _until_nul(s: str) -> str:
-    return s.split("\0", 1)[0]
-
-
 def _trim(text: str, arg: str) -> str:
     """Without whitespace at either end."""
     return text.strip(" \t\n\v\f\r")
@@ -116,7 +111,7 @@ def _car(text: str, arg: str) -> str:
     """The first word."""
     from dbat.util.ctype import is_space
 
-    car = _until_nul(text)
+    car = text
     end = next((i for i, c in enumerate(car) if is_space(c)), len(car))
     return car[:end]
 
@@ -125,7 +120,7 @@ def _cdr(text: str, arg: str) -> str:
     """All but the first word."""
     from dbat.util.ctype import is_space
 
-    cdr = _until_nul(text)
+    cdr = text
     i = next((k for k, c in enumerate(cdr) if is_space(c)), len(cdr))
     cdr = cdr[i:]
     j = next((k for k, c in enumerate(cdr) if not is_space(c)), len(cdr))
@@ -136,7 +131,7 @@ def _charat(text: str, arg: str) -> str:
     """The character at a place, from 1."""
     from dbat.util.stringutils import parse_int
 
-    n, at = len(_until_nul(text)), parse_int(arg)
+    n, at = len(text), parse_int(arg)
     return "" if at > n or at < 1 else text[at - 1]
 
 
@@ -144,7 +139,7 @@ def _mudcommand(text: str, arg: str) -> str:
     """The command the text is the start of."""
     from dbat.commands.table import commands_table
 
-    start = _until_nul(text)  # as strncmp() read it
+    start = text  # as strncmp() read it
     if "RESERVED".startswith(start):  # quirk: the old table's first row, which wasn't a command
         return "RESERVED"
     return next((e.name for e in commands_table().entries if e.name.startswith(start)), "")
@@ -157,7 +152,7 @@ def _contains(text: str, arg: str) -> str:
 
 
 def _strlen(text: str, arg: str) -> str:
-    return str(len(_until_nul(text)))
+    return str(len(text))
 
 
 _TEXT_FIELDS: tuple[tuple[str, Callable[[str, str], str]], ...] = (
@@ -244,10 +239,10 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
     from dbat.dg.diagnostics import script_log
     from dbat.dg.uids import count_items, players_in_room
     from dbat.util.rng import rand_number
-    from dbat.util.stringutils import parse_int, str_eq_nocase
+    from dbat.util.stringutils import parse_int
     from dbat.vnum import raw_or_none, room_vnum
 
-    if str_eq_nocase(name, "global"):
+    if name.lower() == "global":
         void = g.rooms.find(room_vnum(0))
         thescript = void.script if void is not None else None
         if thescript is None:
@@ -255,17 +250,17 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
             return ""
         vd = thescript.global_vars.find(field)
         return vd.value if vd is not None else ""
-    if str_eq_nocase(name, "people"):
+    if name.lower() == "people":
         num = parse_int(field)
         return str(players_in_room(g, room_vnum(num)) if num > 0 else 0)
-    if str_eq_nocase(name, "time"):
+    if name.lower() == "time":
         t = g.time_info
         for what, value in (("hour", t.hours), ("day", t.day + 1), ("month", t.month + 1), ("year", t.year)):
-            if str_eq_nocase(field, what):
+            if field.lower() == what.lower():
                 return str(value)
         return ""
-    if str_eq_nocase(name, "findmob") or str_eq_nocase(name, "findobj"):
-        mob = str_eq_nocase(name, "findmob")
+    if name.lower() == "findmob" or name.lower() == "findobj":
+        mob = name.lower() == "findmob"
         if not subfield:
             script_log(g, "findmob.vnum(mvnum) - illegal syntax" if mob else "findobj.vnum(ovnum) - illegal syntax")
             return "0"
@@ -284,10 +279,10 @@ def _special(name: str, g: GameWorld, go: owner_ptr, field: str, subfield: str) 
             if vict is not None and raw_or_none(vict.mob_vnum()) == mvnum:  # quirk: -1 counts players
                 count += 1
         return str(count)
-    if str_eq_nocase(name, "random"):
-        if str_eq_nocase(field, "char"):
+    if name.lower() == "random":
+        if field.lower() == "char":
             return _random_char(g, go)
-        if str_eq_nocase(field, "dir"):
+        if field.lower() == "dir":
             return _random_dir(g, go)
         num = parse_int(field)
         return str(rand_number(g, 1, num) if num > 0 else 0)
@@ -303,7 +298,6 @@ def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
                      var: str, field: str, subfield: str) -> str:  # fmt: skip
     """The value of var.field(subfield); type_ is go's trigger type."""
     from dbat.dg.fields import FieldReader
-    from dbat.util.stringutils import str_eq_nocase
 
     if not field:
         return plain_value(g, go, sc, trig, type_, var)
@@ -311,12 +305,12 @@ def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     vd = _find_variable(sc, trig, var)
     what: Character | Object | Room | None = None
     if vd is not None:
-        what = _find_by_name(g, go, _until_nul(vd.value))
-    elif str_eq_nocase(var, "self"):
+        what = _find_by_name(g, go, vd.value)
+    elif var.lower() == "self":
         what = go
     else:
         special = next((n for n in ("global", "people", "time", "findmob", "findobj", "random")
-                        if str_eq_nocase(var, n)), None)  # fmt: skip
+                        if var.lower() == n.lower()), None)  # fmt: skip
         if special is not None:
             value = _special(special, g, go, field, subfield)
             assert value is not None
@@ -327,7 +321,7 @@ def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
 
     if vd is not None:
         for name, get in _TEXT_FIELDS:
-            if str_eq_nocase(field, name):
+            if field.lower() == name.lower():
                 return get(vd.value, subfield)
 
     return what.script_field(field, subfield, FieldReader(go, trig, type_))
@@ -338,19 +332,18 @@ def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     """The value of a variable named var that has no field, as the script sc, of trigger type type_, sees it."""
     from dbat.consts import ROOM_ID_BASE
     from dbat.dg.uids import uid_text
-    from dbat.util.stringutils import str_eq_nocase
 
     vd = _find_variable(sc, trig, var)
     if vd is not None:
         return vd.value
-    if str_eq_nocase(var, "self"):  # the owner's own, even for X.global(self)
+    if var.lower() == "self":  # the owner's own, even for X.global(self)
         return uid_text(go)
-    if str_eq_nocase(var, "global"):  # so "remote varname %global%" will work
+    if var.lower() == "global":  # so "remote varname %global%" will work
         return str(ROOM_ID_BASE)
-    if str_eq_nocase(var, "ctime"):
+    if var.lower() == "ctime":
         return str(g.now())
     for name, per_kind in _COMMAND_NAMES:
-        if str_eq_nocase(var, name):
+        if var.lower() == name.lower():
             return per_kind[type_.id]
     return ""
 

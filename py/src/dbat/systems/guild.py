@@ -44,7 +44,7 @@ from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import add_commas, is_number, parse_int, until_nul
+from dbat.util.stringutils import add_commas, is_number, parse_int
 from dbat.vnum import raw_or_none, vnum_range
 lazy from dbat.commands.communication import CmdSay, CmdTell
 
@@ -273,7 +273,7 @@ def print_skills_by_type(ch: Character, sktype: SkillKind, argument: str) -> str
     for i in Skill if sktype == SkillKind.SKILL else ():
         known = ch.skill(i)
         if arg:
-            if (parse_int(arg) <= 0 and until_nul(arg) not in i.label) or parse_int(arg) > ch.skill(i):
+            if (parse_int(arg) <= 0 and arg not in i.label) or parse_int(arg) > ch.skill(i):
                 known = 0
         if known == 0:
             continue
@@ -617,7 +617,7 @@ def _handle_practice(keeper: Character, guild: Guild, ch: Character, argument: s
     if skill_num is None:
         ch.send("@MThat is not a valid skill!@n\r\n")
         return
-    if until_nul(text) in ch.sensei.style:
+    if text in ch.sensei.style:
         skill_num = Skill.FIGHTING_ARTS
     if skill_num == ch.forgeting:
         ch.send("You can't practice that! You are trying to forget it!@n\r\n")

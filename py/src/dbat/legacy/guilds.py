@@ -26,14 +26,13 @@ from dbat.consts import (
     guild_default_no_skill,
 )
 from dbat.entities import Guild, Zone
-from dbat.legacy.text import TextReader, scan_float, scanf
+from dbat.legacy.text import TextReader, scan_float, scanf, until_nul
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit
 from dbat.util.log import mud_log
-from dbat.util.stringutils import until_nul
 from dbat.vnum import guild_vnum, mob_vnum
 
 __all__ = ["dumps", "loads"]

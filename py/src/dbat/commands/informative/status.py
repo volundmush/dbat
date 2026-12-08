@@ -44,7 +44,7 @@ from dbat.systems.spell_parser import skill_name
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import AN, add_commas, parse_int, str_eq_nocase, until_nul
+from dbat.util.stringutils import AN, add_commas, parse_int
 
 if TYPE_CHECKING:
     pass
@@ -137,7 +137,8 @@ class CmdEvolve(Command):
             return
 
         it = next(
-            (e for e in _EVOLUTIONS if str_eq_nocase(arg, e.word) or (e.abbr and str_eq_nocase(arg, e.abbr))), None
+            (e for e in _EVOLUTIONS if arg.lower() == e.word.lower() or (e.abbr and arg.lower() == e.abbr.lower())),
+            None,
         )
         if it is None:
             return  # quirk: says nothing
@@ -218,7 +219,7 @@ class CmdPerfect(Command):
             ch.send("The skill name should be longer than 3 characters...\r\n")
             return
         # the first skill whose name has arg in it
-        part = until_nul(arg)
+        part = arg
         skill = next(
             (s for s in Skill if part in s.label),
             None,
@@ -886,7 +887,7 @@ def _affects_status(ch: Character) -> None:
     lasttype: Ability | None = None
     for aff in ch.affected:
         name = aff.type.label if aff.type is not None else skill_name(0)
-        says = next((s for skill, s in _AFFECT_LINES if str_eq_nocase(name, skill)), None)
+        says = next((s for skill, s in _AFFECT_LINES if name.lower() == skill.lower()), None)
         if says is not None and aff.type != lasttype:
             lasttype = aff.type
             ch.send("{} ({:>2d} Mud Hours)\r\n", says, aff.duration + 1)
@@ -1063,7 +1064,7 @@ class CmdStatus(Command):
         arg, _ = take_arg(argument)
 
         if arg:
-            if str_eq_nocase(arg, "traits"):
+            if arg.lower() == "traits":
                 _bonus_status(ch)
             else:
                 ch.send(

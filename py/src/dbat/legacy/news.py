@@ -7,7 +7,6 @@ from dbat.legacy.text import TextReader, scanf
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["entry", "headings", "next_number"]
 
@@ -48,7 +47,7 @@ def entry(reader: TextReader, lookup: int) -> str | None:
                 first = False
                 buf += str_format("{}\n@w--------------------------------------------------------------\n", line)
                 lastline = line
-            elif not str_eq_nocase(line, lastline):
+            elif line.lower() != lastline.lower():
                 buf += str_format("{}\n", line)
                 lastline = line
     return buf

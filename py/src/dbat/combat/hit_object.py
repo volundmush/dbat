@@ -9,7 +9,6 @@ from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act
 from dbat.vnum import obj_vnum
-lazy from dbat.entities.objects import obj_get_vnum
 
 if TYPE_CHECKING:
     from dbat.combat.hit import Hit, Step
@@ -45,7 +44,7 @@ def unbreakable(hit: Hit) -> None:
 def glacier_wall(hit: Hit) -> None:
     """A wall of ice, whose other side is in the next room: its weight is what is left of it."""
     ch, wall = hit.attacker, hit.thing
-    if obj_get_vnum(wall) != GLACIER_WALL:
+    if wall.item_number != GLACIER_WALL:
         return
     hit.end()
     if wall.weight - hit.damage <= 0:

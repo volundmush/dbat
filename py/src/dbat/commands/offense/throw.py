@@ -29,7 +29,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import ActMessages, To, act, act_triple
@@ -40,7 +39,6 @@ from dbat.systems.techniques import tech_handle_zanzoken
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import str_eq_nocase
 from dbat.vnum import obj_vnum
 
 __all__ = ["CmdEnergize", "CmdThrow"]
@@ -161,7 +159,7 @@ class CmdThrow(Command):
         self.dodge = vict.skill_for_attempt(Skill.DODGE)
         needed = axion_dice(g, self.penalty)
         if how:
-            if not str_eq_nocase(how, "1") and not str_eq_nocase(how, "single"):
+            if how.lower() != "1" and how.lower() != "single":
                 self.send(
                     "Syntax: throw (obj | character) (target) <-- This will multithrow if able\nSyntax: throw (obj) (target) (1 | single) <-- This will not multi throw)\r\n"  # noqa: E501
                 )
@@ -287,7 +285,7 @@ class CmdThrow(Command):
             self.damage = add_share(self.damage, 0.4)
         if ch.preference == FightPreference.KI:
             self.damage = add_share(self.damage, -0.20)
-        if obj_get_vnum(obj) in LIGHTLY_THROWN:
+        if obj.item_number in LIGHTLY_THROWN:
             self.damage = int(self.damage * 0.35)
         Hit(ch, vict, self.damage).deal()
         self.falls()

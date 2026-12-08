@@ -31,7 +31,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 
 __all__ = ["CmdArena", "CmdInstill", "CmdPreference", "disp_rpp_store", "handle_rpp_store", "rpp_feature"]
 
@@ -133,7 +133,7 @@ class CmdPreference(Command):
             ch.send("You've already chosen a specialization. No going back.\r\n")
             return
 
-        found = next((s for s in _SPECIALIZATIONS if str_eq_nocase(arg, s.name)), None)
+        found = next((s for s in _SPECIALIZATIONS if arg.lower() == s.name.lower()), None)
         if found is None:
             ch.send("Syntax: preference (throw | weapon | hand | ki)\r\n")
             return
@@ -272,7 +272,7 @@ class CmdArena(Command):
                 "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        arena stop\r\n"
             )
             return
-        if str_eq_nocase(arg, "stop"):
+        if arg.lower() == "stop":
             ch.send("You stop viewing what's going on in the arena.\r\n")
             set_flag(ch, PrefFlag.ARENAWATCH, False)
             ch.arenawatch = -1
@@ -281,7 +281,7 @@ class CmdArena(Command):
             ch.send("You are not close enough to the arena floor to see it.\r\n")
             return
 
-        if str_eq_nocase(arg, "look"):
+        if arg.lower() == "look":
             if not has_flag(ch, PrefFlag.ARENAWATCH):
                 ch.send("You are not even watching anyone in the arena.\r\n")
                 return
@@ -289,7 +289,7 @@ class CmdArena(Command):
                 look_at_room(arena_watch(ch), ch, 0)
             return
 
-        if str_eq_nocase(arg, "scan"):
+        if arg.lower() == "scan":
             found = False
             ch.send("@D---@CFighters in the arena@D---@n\r\n")
             for d in g.each_connection():

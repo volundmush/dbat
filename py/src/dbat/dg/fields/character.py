@@ -34,8 +34,7 @@ from dbat.skills import Skill
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import get_size
 from dbat.util.args import skip_spaces, take_quoted
-from dbat.util.cscan import c_atoll
-from dbat.util.stringutils import compare_nocase_n, is_number, parse_int, str_eq_nocase
+from dbat.util.stringutils import is_number, parse_int
 from dbat.vnum import raw_or_none
 
 __all__ = ["fields"]
@@ -70,9 +69,9 @@ def _named_flag[E: GameFlag](q: FieldQuery, family: type[E], flagged: Callable[[
 
 def _player_flag_field(q: FieldQuery, c: Character, flag: PlayerFlag) -> str:
     """A player flag, which an argument of "on" or "off" sets."""
-    if str_eq_nocase(q.subfield, "on"):
+    if q.subfield.lower() == "on":
         set_flag(c, flag, True)
-    elif str_eq_nocase(q.subfield, "off"):
+    elif q.subfield.lower() == "off":
         set_flag(c, flag, False)
     return _yes_no(has_flag(c, flag))
 
@@ -85,7 +84,7 @@ def _points(q: FieldQuery, c: Character, inc: Callable[[Character, int, bool], i
             dec: Callable[[Character, int, int], int]) -> None:  # fmt: skip
     """Raising (or, for nothing or less, lowering) health, ki or stamina by the argument."""
     if q.has_arg():
-        addition = c_atoll(q.subfield)
+        addition = parse_int(q.subfield)
         if addition > 0:
             inc(c, addition, True)
         else:
@@ -126,7 +125,7 @@ def _inventory(q: FieldQuery, c: Character) -> str:
 def _pos(q: FieldQuery, c: Character) -> str:
     if q.has_arg():  # sleeping, resting, sitting, fighting or standing, or the start of one
         for i in Position:
-            if i >= Position.SLEEPING and not compare_nocase_n(q.subfield, i.label, len(q.subfield)):
+            if i >= Position.SLEEPING and i.label.lower().startswith(q.subfield.lower()):
                 c.position = i
                 break
     return c.position.label
@@ -249,9 +248,9 @@ def _move(q: FieldQuery, c: Character) -> str:
 def _exp(q: FieldQuery, c: Character) -> str:
     if q.has_arg():
         from dbat.systems.local_limits import gain_exp
-        from dbat.util.cscan import c_atoll
+        from dbat.util.stringutils import parse_int
 
-        gain_exp(c, min(c_atoll(q.subfield), 2100000000))
+        gain_exp(c, min(parse_int(q.subfield), 2100000000))
     return _number(c.exp)
 
 

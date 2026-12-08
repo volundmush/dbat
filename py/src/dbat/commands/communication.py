@@ -47,7 +47,7 @@ from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace, str_eq_nocase
+from dbat.util.stringutils import AN, CAP, delete_doubledollar, parse_int, search_block, search_replace
 from dbat.vnum import room_vnum
 lazy from dbat.dg import events
 lazy from dbat.net.session import GameSession
@@ -398,10 +398,6 @@ def _is_tell_ok(ch: Character, vict: Character) -> bool:
     return False
 
 
-def _until_nul(s: str) -> str:
-    return s.split("\0", 1)[0]
-
-
 def _player_by_account(g: GameWorld, name: str) -> Character | None:
     """The player playing whose account is `name`, or has it in it, or an immortal whose name does; the first
     found."""
@@ -411,10 +407,10 @@ def _player_by_account(g: GameWorld, name: str) -> Character | None:
         if k.state != ConnectionState.PLAYING or c is None or c.is_npc() or not k.account.user:
             return False
         return (
-            str_eq_nocase(k.account.user, name)
-            or _until_nul(name) in _until_nul(k.account.user)
+            k.account.user.lower() == name.lower()
+            or name in k.account.user
             or (
-                (str_eq_nocase(c.display_name(), name) or name in c.display_name())
+                (c.display_name().lower() == name.lower() or name in c.display_name())
                 and c.admlevel >= AdminLevel.IMMORTAL
             )
         )
@@ -496,13 +492,13 @@ def _overhear(g: GameWorld, buf: list[str], level: int) -> str:
     from dbat.util.ctype import to_upper
 
     if level == 3:
-        return _until_nul(buf[0])  # as its c_str() was read
+        return buf[0]
     ways = _MUFFLED[level]
     lost = ways[0] if rand_number(g, 1, 10) >= 5 else ways[1] if rand_number(g, 1, 10) >= 5 else ways[2]
     for c in lost:
         buf[0] = search_replace(buf[0], c, "..")
         buf[0] = search_replace(buf[0], to_upper(c), "..")
-    return _until_nul(buf[0])
+    return buf[0]
 
 
 # By how far a listener's skill falls short of the roll, how much they hear
@@ -686,7 +682,7 @@ class CmdPage(Command):
             ch.send("Whom do you wish to page?\r\n")
             return
         buf = str_format("\007\007*$n* {}", buf2)
-        if str_eq_nocase(arg, "all"):
+        if arg.lower() == "all":
             if not has_flag(ch, AdminFlag.TELLALL):
                 ch.send("You will never be godly enough to do that!\r\n")
                 return

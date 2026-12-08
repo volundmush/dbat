@@ -10,10 +10,9 @@ from dataclasses import field as dc_field  # var_ref has a field called field
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from dbat.util.cscan import c_atoll
 from dbat.util.ctype import is_alpha, is_digit, is_space
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import compare_nocase
+from dbat.util.stringutils import parse_int
 
 __all__ = [
     "Expression",
@@ -294,8 +293,7 @@ def _div(a: int, b: int) -> int:
 
 
 def _operand(text: str) -> str:
-    """An operand: up to a '\\0', where the C string it was ended, without the spaces at either end."""
-    text = text.split("\0", 1)[0]
+    """An operand, without the spaces at either end."""
     i, j = 0, len(text)
     while i < j and is_space(text[i]):
         i += 1
@@ -306,6 +304,19 @@ def _operand(text: str) -> str:
 
 def _bool(b: bool) -> str:
     return "1" if b else "0"
+
+
+def _compare_texts(a: str, b: str) -> int:
+    """How two texts compare ignoring (ASCII) case, as strcasecmp() found it: the difference of the first lowered
+    characters that differ, the end of either reading as a "\\0"; 0 for the same."""
+    from itertools import zip_longest
+
+    from dbat.util.ctype import lower
+
+    for ca, cb in zip_longest(lower(a), lower(b), fillvalue="\0"):
+        if ca != cb:
+            return ord(ca) - ord(cb)
+    return 0
 
 
 def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
@@ -319,30 +330,30 @@ def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
     if op == "&&":
         return "0" if not lhs or lhs[0] == "0" or not rhs or rhs[0] == "0" else "1"
     if op == "==":
-        return _bool(c_atoll(lhs) == c_atoll(rhs)) if nums else _bool(not compare_nocase(lhs, rhs))
+        return _bool(parse_int(lhs) == parse_int(rhs)) if nums else _bool(not _compare_texts(lhs, rhs))
     if op == "!=":
         # quirk: two texts give the comparison itself, so -1 when lhs sorts first
-        return _bool(c_atoll(lhs) != c_atoll(rhs)) if nums else str_format("{:d}", compare_nocase(lhs, rhs))
+        return _bool(parse_int(lhs) != parse_int(rhs)) if nums else str_format("{:d}", _compare_texts(lhs, rhs))
     if op == "<=":
-        return _bool(c_atoll(lhs) <= c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) <= 0)
+        return _bool(parse_int(lhs) <= parse_int(rhs)) if nums else _bool(_compare_texts(lhs, rhs) <= 0)
     if op == ">=":
-        return _bool(c_atoll(lhs) >= c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) >= 0)
+        return _bool(parse_int(lhs) >= parse_int(rhs)) if nums else _bool(_compare_texts(lhs, rhs) >= 0)
     if op == "<":
-        return _bool(c_atoll(lhs) < c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) < 0)
+        return _bool(parse_int(lhs) < parse_int(rhs)) if nums else _bool(_compare_texts(lhs, rhs) < 0)
     if op == ">":
-        return _bool(c_atoll(lhs) > c_atoll(rhs)) if nums else _bool(compare_nocase(lhs, rhs) > 0)
+        return _bool(parse_int(lhs) > parse_int(rhs)) if nums else _bool(_compare_texts(lhs, rhs) > 0)
     if op == "/=":
         return _bool(contains_nocase(lhs, rhs))
     if op == "*":
-        return str(c_atoll(lhs) * c_atoll(rhs))
+        return str(parse_int(lhs) * parse_int(rhs))
     if op == "/":
-        return str(_div(c_atoll(lhs), c_atoll(rhs)))
+        return str(_div(parse_int(lhs), parse_int(rhs)))
     if op == "+":
-        return str(c_atoll(lhs) + c_atoll(rhs))
+        return str(parse_int(lhs) + parse_int(rhs))
     if op == "-":
-        return str(c_atoll(lhs) - c_atoll(rhs))
+        return str(parse_int(lhs) - parse_int(rhs))
     if op == "!":
-        return _bool(not c_atoll(rhs)) if _is_num(rhs) else _bool(not rhs)
+        return _bool(not parse_int(rhs)) if _is_num(rhs) else _bool(not rhs)
     return ""
 
 

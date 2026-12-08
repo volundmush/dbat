@@ -68,7 +68,7 @@ lazy from dbat.entities.assemblies import assembly_place
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.iterate import chars_in_room_list, each_member_of, objs_in_content_list, walk
 lazy from dbat.entities.object_utils import money_desc
-lazy from dbat.entities.objects import clear_object, obj_get_vnum
+lazy from dbat.entities.objects import clear_object
 lazy from dbat.net.messages import arena_watch
 lazy from dbat.net.session import GameSession
 lazy from dbat.net.transport import Transport
@@ -78,7 +78,7 @@ lazy from dbat.systems.search import isname
 lazy from dbat.util.formatting import str_format
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import rand_number
-lazy from dbat.util.stringutils import CAP, asctime_text, parse_int, str_eq_nocase
+lazy from dbat.util.stringutils import CAP, asctime_text, parse_int
 lazy from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
@@ -284,7 +284,7 @@ class Account:
         if account_path(self.user) is None:
             return False
         for slot in self.slots:
-            if not str_eq_nocase(slot, "Empty"):
+            if slot.lower() != "empty":
                 player_i = g.player_index(slot)
                 if player_i >= 0:
                     remove_player(g, player_i)
@@ -293,7 +293,7 @@ class Account:
 
     def empty_slots_named(self, name: str) -> None:
         """Empties every slot holding name (a character deleted or missing)."""
-        self.slots = ["Empty" if str_eq_nocase(name, slot) else slot for slot in self.slots]
+        self.slots = ["Empty" if name.lower() == slot.lower() else slot for slot in self.slots]
 
 
 @dataclass(slots=True, eq=False)
@@ -1112,7 +1112,7 @@ class GameWorld(WorldEdits):
     def vehicle(self, vnum: obj_vnum) -> Object | None:
         """(systems/vehicles.cpp) A vehicle of that vnum lying in a room, if there is one."""
         for _, i in self.objects.visit():
-            if i.type_flag == ItemType.VEHICLE and i.in_room is not None and obj_get_vnum(i) == vnum:
+            if i.type_flag == ItemType.VEHICLE and i.in_room is not None and i.item_number == vnum:
                 return i
         return None
 
@@ -1170,7 +1170,7 @@ class GameWorld(WorldEdits):
 
     def player_index(self, name: str) -> int:
         for i in range(self.top_of_p_table + 1):
-            if str_eq_nocase(self.player_table[i].name, name):
+            if self.player_table[i].name.lower() == name.lower():
                 return i
         return -1
 

@@ -29,7 +29,7 @@ from dbat.storage.players import save_player
 from dbat.structs import GameWorld, player_special_data
 from dbat.systems.bans import isbanned
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import add_commas, str_eq_nocase
+from dbat.util.stringutils import add_commas
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.editor import Editor
 
@@ -171,7 +171,7 @@ def close_session(d: GameSession) -> None:
         d.original.desc = None
 
     # the account's strings go with d; only a real one (not _greet()'s "Empty") is worth a word
-    if d.account.user and not str_eq_nocase(d.account.user, "Empty"):
+    if d.account.user and d.account.user.lower() != "empty":
         mud_log("Freeing User: {}", d.account.user)
 
     # Kill any OLC stuff (every editor, and character creation's stat points, keep theirs in d.olc)

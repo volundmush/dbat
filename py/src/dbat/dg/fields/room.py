@@ -14,7 +14,7 @@ from dbat.dg.fields import FieldQuery, FieldTable
 from dbat.dg.fields import number as _number
 from dbat.dg.uids import character_uid, object_uid, room_uid, uid_text
 from dbat.entities import Room
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = ["fields"]
@@ -27,13 +27,13 @@ def _exit_field(dir_: Direction) -> Callable[[FieldQuery, Room], str]:
         ex = r.exit(dir_)
         if ex is None:
             return ""
-        if not q.has_arg() or str_eq_nocase(q.subfield, "bits"):
+        if not q.has_arg() or q.subfield.lower() == "bits":
             return ex.exit_info.mask_label_list() or "None "
-        if str_eq_nocase(q.subfield, "vnum"):
+        if q.subfield.lower() == "vnum":
             return _number(raw_or_none(ex.to_room))
-        if str_eq_nocase(q.subfield, "key"):
+        if q.subfield.lower() == "key":
             return _number(raw_or_none(ex.key))
-        if str_eq_nocase(q.subfield, "room"):
+        if q.subfield.lower() == "room":
             return room_uid(ex.to_room) if ex.to_room is not None else ""
         return ""  # quirk: any other argument gives nothing, and no warning
 

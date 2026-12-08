@@ -13,10 +13,6 @@ __all__ = [
     "guild_vnum",
     "mob_vnum",
     "obj_vnum",
-    "opt_ge",
-    "opt_gt",
-    "opt_le",
-    "opt_lt",
     "raw_or_none",
     "room_vnum",
     "shop_vnum",
@@ -24,7 +20,6 @@ __all__ = [
     "vnum",
     "vnum_or_none",
     "vnum_range",
-    "vnum_raw",
     "zone_vnum",
 ]
 
@@ -78,10 +73,9 @@ class vnum_range:
         n = v.value if isinstance(v, vnum) else v
         return self.bot <= n <= self.top
 
-
-def vnum_raw(v: vnum | int) -> int:
-    """A vnum's number, for code that takes either an int or a vnum."""
-    return v.value if isinstance(v, vnum) else v
+    def __contains__(self, v: vnum | int | None) -> bool:
+        """`v in vnum_range(19800, 19899)`: whether v is one of its numbers (nothing is in no range)."""
+        return v is not None and self.holds(v)
 
 
 def vnum_or_none[V: vnum](family: type[V], raw: int) -> V | None:
@@ -91,25 +85,3 @@ def vnum_or_none[V: vnum](family: type[V], raw: int) -> V | None:
 
 def raw_or_none(v: vnum | None) -> int:
     return -1 if v is None else v.value
-
-
-# std::optional's comparisons, for an optional vnum against a vnum or another optional one: nothing is less than any
-# vnum, and equal only to nothing.
-def opt_lt[V: vnum](a: V | None, b: V | None) -> bool:
-    if b is None:
-        return False
-    return a is None or a < b
-
-
-def opt_le[V: vnum](a: V | None, b: V | None) -> bool:
-    if a is None:
-        return True
-    return b is not None and a <= b
-
-
-def opt_gt[V: vnum](a: V | None, b: V | None) -> bool:
-    return opt_lt(b, a)
-
-
-def opt_ge[V: vnum](a: V | None, b: V | None) -> bool:
-    return opt_le(b, a)

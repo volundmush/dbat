@@ -85,14 +85,13 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import cook_element, room_sect
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import obj_vnum, room_vnum
+from dbat.structs import obj_vnum
 from dbat.systems.fishing import fish_apply, fish_cast, fish_hook, fish_stop
 from dbat.systems.search import search_target
 from dbat.systems.songs import grouped_with
@@ -101,8 +100,8 @@ from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, parse_int, search_replace, str_eq_nocase, trim
-from dbat.vnum import opt_gt, opt_lt
+from dbat.util.stringutils import add_commas, parse_int, search_replace, trim
+from dbat.vnum import vnum_range
 lazy from dbat.olc.obj_edit import start_restring
 
 __all__ = [
@@ -136,7 +135,7 @@ def _combine_ink(ch: Character, first: str, second: str) -> None:
     )
     if reject(obj2, ch):
         return
-    if obj_get_vnum(obj) != obj_vnum(3424) or obj_get_vnum(obj2) != obj_vnum(3424):
+    if obj.item_number != obj_vnum(3424) or obj2.item_number != obj_vnum(3424):
         ch.send("That is not an ink bottle!\r\n")
         return
     if obj.value[(6)] <= 0:
@@ -161,7 +160,7 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
         return
     bottle = None  # the last empty one carried
     for item in ch.inventory:
-        if obj_get_vnum(item) == obj_vnum(3423):
+        if item.item_number == obj_vnum(3423):
             bottle = item
     cost = int((ch.maximum_ki() * 0.35) + 500)
     if bottle is None:
@@ -385,7 +384,7 @@ _BUNDLES = tuple(obj_vnum(v) for v in (16700, 16701, 16702, 16703, 16704, 16708)
 
 def valid_silk(obj: Object) -> bool:
     """This determines of an object is a suitable bundle of silk or not"""
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     return vnum is not None and vnum in _BUNDLES
 
 
@@ -398,7 +397,7 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
     if obj is None:
         ch.send("You do not have an acceptable bundle of silk in your inventory!\r\n")
         return
-    piece = next((p for p in _SILK_PIECES if str_eq_nocase(what, p[0])), None)
+    piece = next((p for p in _SILK_PIECES if what.lower() == p[0].lower()), None)
     if piece is None:
         ch.send("Syntax: silk weave (head | wrist | belt)")
         return
@@ -421,7 +420,7 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
     _, vnum, keyword = piece
     weaved = nn(g.read_object(obj_vnum(vnum)))
     obj_to_room(weaved, ch.in_room)
-    bundle = obj_get_vnum(obj)
+    bundle = obj.item_number
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
     weaved.set_affect(0, Apply.ARMOR, 500 * grade.armor_mult)
     weaved.cost = int(weaved.cost * grade.price)
@@ -576,7 +575,7 @@ def _gather_ingredients(ch: Character, d: _dish, use_up: bool) -> bool:
         needed[kind] += count
 
     for obj in ch.inventory:
-        v = obj_get_vnum(obj)
+        v = obj.item_number
         k = -1 if v is None or v == obj_vnum(0) else _ingredient_of(v)
         if k < 0 or needed[k] <= 0:
             continue
@@ -607,9 +606,7 @@ class CmdRestring(Command):
         arg, _ = take_arg(argument)
 
         d = ch.desc
-        if (
-            d is None or opt_lt(ch.in_room, room_vnum(178)) or opt_gt(ch.in_room, room_vnum(184))
-        ):  # the menu needs someone typing
+        if d is None or ch.in_room not in vnum_range(178, 184):  # the menu needs someone typing
             return
         if ch.gold < 5000:
             ch.send("You need at least 5,000 zenni to initiate an equipment restring.\r\n")
@@ -639,13 +636,13 @@ class CmdFish(Command):
         arg2, rest = take_arg(rest)
         if not arg:
             ch.send("Syntax: fish ( cast | hook | reel | apply | stop)\r\n")
-        elif str_eq_nocase(arg, "cast"):
+        elif arg.lower() == "cast":
             fish_cast(ch)
-        elif str_eq_nocase(arg, "hook"):
+        elif arg.lower() == "hook":
             fish_hook(ch)
-        elif str_eq_nocase(arg, "apply"):
+        elif arg.lower() == "apply":
             fish_apply(ch, arg2)
-        elif str_eq_nocase(arg, "stop"):
+        elif arg.lower() == "stop":
             fish_stop(ch)
         else:
             ch.send("Syntax: fish ( cast | hook | reel | apply | stop )\r\n")
@@ -669,14 +666,14 @@ class CmdExtract(Command):
             ch.send("Syntax: extract (object)\r\n")
             ch.send("Syntax: extract combine (bottle1) (bottle2)\r\n")
             return
-        if str_eq_nocase(arg, "combine"):
+        if arg.lower() == "combine":
             _combine_ink(ch, arg2, arg3)
             return
 
         obj = self.find_carried(search_target(arg), "You do not have that item.\r\n")
         if self.reject(obj):
             return
-        if obj_get_vnum(obj) != obj_vnum(3425):
+        if obj.item_number != obj_vnum(3425):
             ch.send("That is not something you can extract from.\r\n")
             return
         _extract_ink(ch, obj, skill, chance)
@@ -703,7 +700,7 @@ class CmdRunic(Command):
             return
 
         bottle, amount = _fullest_ink(ch)
-        brush = any(obj_get_vnum(obj) == obj_vnum(3427) for obj in ch.inventory)
+        brush = any(obj.item_number == obj_vnum(3427) for obj in ch.inventory)
         if bottle is None:
             ch.send("You do not have a bottle with enough ink in it.\r\n")
             return
@@ -727,7 +724,7 @@ class CmdRunic(Command):
         if _ink_mishap(ch, bottle, skill + bonus, cost):
             return
 
-        r = next((r for r in _RUNES if str_eq_nocase(arg2, r.word)), None)
+        r = next((r for r in _RUNES if arg2.lower() == r.word.lower()), None)
         if r is None:
             _runic_syntax(ch, skill, False)  # quirk: this list leaves out Laguz
             return
@@ -764,7 +761,7 @@ def _fullest_ink(ch: Character) -> tuple[Object | None, int]:
     bottle: Object | None = None
     amount = 0
     for obj in ch.inventory:
-        if obj_get_vnum(obj) == obj_vnum(3424) and obj.value[(6)] > amount:
+        if obj.item_number == obj_vnum(3424) and obj.value[(6)] > amount:
             bottle = obj
             amount = obj.value[(6)]
     return bottle, amount
@@ -835,9 +832,9 @@ class CmdResize(Command):
             ch.send("You do not have enough stamina to resize this object at this time.\r\n")
             return
 
-        if str_eq_nocase(arg2, "small"):
+        if arg2.lower() == "small":
             size = Size.SMALL
-        elif str_eq_nocase(arg2, "medium"):
+        elif arg2.lower() == "medium":
             size = Size.MEDIUM
         else:
             ch.send("Syntax: resize (obj) (small | medium)\r\n")
@@ -889,7 +886,7 @@ class CmdDig(Command):
             if has_flag(buried, ExtraFlag.BURIED):
                 fobj = buried
 
-        if str_eq_nocase(arg, "bury"):
+        if arg.lower() == "bury":
             if not arg2:
                 ch.send("Bury what?\r\n")
                 return
@@ -927,7 +924,7 @@ class CmdDig(Command):
             obj_to_room(obj, ch.in_room)
             set_flag(obj, ExtraFlag.BURIED, True)
             return
-        if not str_eq_nocase(arg, "uncover"):
+        if arg.lower() != "uncover":
             ch.send("Syntax: dig [bury (item) | uncover]\r\n")
             return
         if fobj is None:
@@ -973,9 +970,9 @@ class CmdSilk(Command):
         arg2, rest = take_arg(rest)
         prob, perc = ch.skill(Skill.SILK), rand_number(g, 1, 120)
 
-        if str_eq_nocase(arg, "weave"):
+        if arg.lower() == "weave":
             _weave_silk(ch, arg2, prob, perc)
-        elif str_eq_nocase(arg, "bundle"):
+        elif arg.lower() == "bundle":
             _spin_silk(ch, prob, perc)
         else:
             ch.send("Syntax: silk (weave | bundle)\r\n")

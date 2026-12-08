@@ -3,9 +3,8 @@ its 25 places."""
 
 from __future__ import annotations
 
-from dbat.legacy.text import TextReader, scanf
+from dbat.legacy.text import TextReader, scanf, until_nul
 from dbat.structs import GameWorld
-from dbat.util.stringutils import until_nul
 
 __all__ = ["PLACES", "dumps", "loads", "names"]
 

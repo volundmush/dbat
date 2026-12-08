@@ -23,7 +23,7 @@ if TYPE_CHECKING:
 lazy from dbat.consts import NO_ARG, AdminLevel, Direction, LogLevel, ZoneFlag
 lazy from dbat.entities import Object
 lazy from dbat.entities.extract import free_extracted_objects
-lazy from dbat.entities.objects import obj_assign, obj_get_vnum
+lazy from dbat.entities.objects import obj_assign
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.olc.cedit import save_config
 lazy from dbat.olc.editor import text_or_undefined
@@ -272,10 +272,10 @@ class WorldEdits:
         if vnum is None or obj is None:
             return None
         rnum = vnum
-        zrnum = nn(self.zone_holding(raw_or_none(obj_get_vnum(obj))))
+        zrnum = nn(self.zone_holding(raw_or_none(obj.item_number)))
         self.mark_unsaved(zrnum.number, SaveKind.OBJ)
         # This is something you might want to read about in the logs.
-        mud_log("GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj_get_vnum(obj)),
+        mud_log("GenOLC: delete_object: Deleting object #{:d} ({}).", raw_or_none(obj.item_number),
                 obj.short_description)  # fmt: skip
 
         # extract_obj() may free more than one, so start again from the top each time.

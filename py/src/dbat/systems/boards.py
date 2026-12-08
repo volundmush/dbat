@@ -39,7 +39,7 @@ from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar, until_nul
+from dbat.util.stringutils import CAP, asctime_text, delete_doubledollar
 from dbat.vnum import obj_vnum, raw_or_none
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
@@ -84,9 +84,8 @@ def _remember(board: board_info, slot: int, reader: str, timestamp: int) -> None
 
 def board_vnum_of(obj: Object) -> obj_vnum:
     """The board obj is, by its vnum (-1 for one with no prototype)."""
-    from dbat.entities.objects import obj_get_vnum
 
-    v = obj_get_vnum(obj)
+    v = obj.item_number
     return v if v is not None else obj_vnum(-1)
 
 
@@ -290,7 +289,7 @@ def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
         asctime_text(msg.timestamp),
         CAP(msg.name),
         msg.subject,
-        until_nul(msg.data) if msg.data else "Looks like this message is empty.",
+        msg.data if msg.data else "Looks like this message is empty.",
     )
 
     if g.board_proto(board_vnum) is not None:
@@ -351,7 +350,7 @@ def write_board_message(board_vnum: obj_vnum, ch: Character, arg: str) -> None:
     subject = delete_doubledollar(subject)
 
     ch.send("Write your message.  (/s saves /h for help)\r\n")
-    _start_post(board, _new_message(ch, until_nul(subject) if subject else "No Subject"), ch)
+    _start_post(board, _new_message(ch, subject if subject else "No Subject"), ch)
 
 
 def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
@@ -378,7 +377,7 @@ def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
         return
 
     # a subject longer than a board file line can hold would not load back
-    msg = _new_message(ch, until_nul(str_format("Re: {}", other.subject)))
+    msg = _new_message(ch, str_format("Re: {}", other.subject))
 
     ch.send("Write your message.  (/s saves /h for help)\r\n\r\n")
     act("@C$n@w starts writing on the board.@n", ch)

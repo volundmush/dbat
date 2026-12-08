@@ -16,7 +16,7 @@ from dbat.entities import Character
 from dbat.structs import GameWorld, ban_list_element
 from dbat.util.args import take_arg
 from dbat.util.log import mudlog
-from dbat.util.stringutils import asctime_text, str_eq_nocase, until_nul
+from dbat.util.stringutils import asctime_text
 lazy from dbat.net.session import GameSession
 lazy from dbat.storage.etc import save_bans
 
@@ -58,19 +58,19 @@ def do_ban(ch: Character, argument: str) -> None:
     if not site or not flag:
         ch.send("Usage: ban {all | select | new} site_name\r\n")
         return
-    if not (str_eq_nocase(flag, "select") or str_eq_nocase(flag, "all") or str_eq_nocase(flag, "new")):
+    if not (flag.lower() == "select" or flag.lower() == "all" or flag.lower() == "new"):
         ch.send("Flag must be ALL, SELECT, or NEW.\r\n")
         return
-    if any(str_eq_nocase(node.site, until_nul(site)) for node in g.ban_list):
+    if any(node.site.lower() == site.lower() for node in g.ban_list):
         ch.send("That site has already been banned -- unban it to change the ban type.\r\n")
         return
 
     ban_node = ban_list_element()
-    ban_node.site = until_nul(site)[:BANNED_SITE_LENGTH].lower()
-    ban_node.name = until_nul(ch.display_name())[:MAX_NAME_LENGTH]
+    ban_node.site = site[:BANNED_SITE_LENGTH].lower()
+    ban_node.name = ch.display_name()[:MAX_NAME_LENGTH]
     ban_node.date = g.now()
     for kind in Ban:
-        if str_eq_nocase(flag, kind.label):
+        if flag.lower() == kind.label.lower():
             ban_node.type = kind
     g.ban_list.insert(0, ban_node)
 
@@ -86,7 +86,7 @@ def do_unban(ch: Character, argument: str) -> None:
     if not site:
         ch.send("A site to unban might help.\r\n")
         return
-    ban_node = next((node for node in g.ban_list if str_eq_nocase(node.site, until_nul(site))), None)
+    ban_node = next((node for node in g.ban_list if node.site.lower() == site.lower()), None)
     if ban_node is None:
         ch.send("That site is not currently banned.\r\n")
         return
@@ -104,7 +104,7 @@ def Valid_Name(g: GameWorld, newname: str, asking: GameSession) -> bool:
         ch = dt.character
         if dt is asking or ch is None or ch.is_npc() or ch.idnum:
             continue
-        if ch.display_name() and str_eq_nocase(ch.display_name(), newname):
+        if ch.display_name() and ch.display_name().lower() == newname.lower():
             return False
     # invalid if it has no vowels
     if not any(c in "aeiouyAEIOUY" for c in newname):

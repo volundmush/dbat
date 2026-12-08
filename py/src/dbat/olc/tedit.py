@@ -34,7 +34,7 @@ from dbat.storage.files import append as append_file
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import asctime_text, until_nul
+from dbat.util.stringutils import asctime_text
 lazy from dbat.commands.wizard.server import CmdReload
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.text_editor import TextEditor, TextSlot
@@ -107,7 +107,7 @@ class TextFileEditor(Editor):
                 rule = "-----------------------------------------------\n"
                 fl.print("\n{}@Y{} @cUpdated By@D: @C{}@n\r\n{}{}\n", rule, stamp, ch.display_name(), rule, text)
             else:
-                fl.write(until_nul(text))
+                fl.write(text)
         if not fl.commit():
             self.send("Could not write the file; nothing was changed.\r\n")
             return False
@@ -164,7 +164,7 @@ def start_text_file_editor(ch: Character, which: str) -> None:
     editor.attach("do_tedit")
     buffer = getattr(g, attr)
     if buffer:
-        ch.send("{}", until_nul(buffer))
+        ch.send("{}", buffer)
     slot = TextSlot(g, attr)
     TextEditor.open(d, slot, size, restores=True, done=lambda action: editor.text_closed(slot, action))
     act("$n begins editing a text file.", ch)

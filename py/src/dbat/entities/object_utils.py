@@ -13,7 +13,6 @@ from dbat.structs import GameWorld, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.entities.room_utils import room_set_gravity
 
@@ -65,7 +64,7 @@ def broken_update(g: GameWorld) -> None:
         health = k.value[VAL_ALL_HEALTH]  # Indicated the health of the object in question
         here = k.in_room
 
-        if obj_get_vnum(k) == obj_vnum(11):  # Gravity Generator
+        if k.item_number == obj_vnum(11):  # Gravity Generator
             grav_roll = rand_number(g, 0, 13)
             grav_change = (
                 health <= 10
@@ -78,7 +77,7 @@ def broken_update(g: GameWorld) -> None:
                 k.weight = _RAND_GRAVITY[grav_roll]
                 g.send_to_room(here, "@RThe gravity generator malfunctions! The gravity level has changed!@n\r\n")
 
-        if obj_get_vnum(k) == obj_vnum(3034) and here is not None:  # ATM
+        if k.item_number == obj_vnum(3034) and here is not None:  # ATM
             if health <= 10:
                 g.send_to_room(
                     here,

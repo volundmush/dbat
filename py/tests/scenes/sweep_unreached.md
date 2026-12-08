@@ -26,6 +26,13 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
   its 1,170 calls by a codemod that splices each call's own argument text, so no message can change; the string
   constants of every file it touched compare equal (`strcmp.py`). The `$` codes became a table worked through by a
   regex split. Every driver holds it to the old output.
+- **The C library layer** (X4): `until_nul` and its inline copies went where no "\0" can come from (typed input
+  drops it, and no data file holds one; `legacy/text.py` keeps one for the old readers). `str_eq_nocase`,
+  `compare_nocase*` and `str_less_nocase` became `.lower()` comparisons, by a codemod; DG's string comparison keeps
+  strcasecmp()'s difference, which `!=` shows. `c_atol` became `parse_int` (now a regex, fuzzed equal), `scanf` on
+  typed text and the rent listing became `take_int`, `opt_*` became `vnum_range` membership and explicit comparisons,
+  and `obj_get_vnum(o)` became `o.item_number` (its last caller, a C++ scene, has it in `harness/legacy_api.py`).
+  `raw_or_none` stays where -1 is what's meant: the files, the object values, DG's numbers and the quirks built on it.
 - **The X7 stages** add scenes for their own files before rewriting them. Many systems are never called by any
   driver: the shops' buy, appraise and list, the guilds' practice and teach, vehicles, the heal tank, the gravity and
   augmenter procedures, the mail's receive, and several spells (identify, charm, summon, portal, locate object).
@@ -39,6 +46,14 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
   - `_list_one_char`: a player buildwalking, absorbing, grappling, carrying and being carried.
 - `entities/character/forms.py` `transformation_requirement`: to be checked by equivalence (above).
 - `entities/character/senses.py` `sense_location`: to be checked by equivalence (above).
+
+## Behaviour changed on purpose
+
+```
+ B1  X4  case-insensitive matching folds every letter, not only ASCII's: "É" now matches "é" where the game
+         compares names, keywords and commands (and a typed KELVIN SIGN reads as "k"). Help's search orders by the
+         same folding. Only text with non-ASCII letters is affected
+```
 
 ## Quirks found (kept byte-identical until X8)
 

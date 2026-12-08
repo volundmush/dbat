@@ -36,7 +36,6 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.vnum import obj_vnum, room_vnum
 lazy from dbat.combat.fighting import impact_sound
 lazy from dbat.dg.messages import send_to_zone
-lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
 lazy from dbat.systems.techniques import tech_impact_scenery
 
@@ -283,7 +282,7 @@ def homing_balls_tick(g: GameWorld) -> None:
     for ball in g.each_object():
         if ball.kicharge <= 0:
             continue
-        kind = _AFTER_SOMEONE.get(obj_get_vnum(ball))
+        kind = _AFTER_SOMEONE.get(ball.item_number)
         if kind is not None and ball.target is not None and ball.user is not None:
             kind(ball, ball.user, ball.target).tick()
 
@@ -410,7 +409,7 @@ _FALLING: Final[dict[Skill | None, type[FallingBall]]] = {
 
 def charged_balls_tick(g: GameWorld) -> None:
     for obj in g.each_object():
-        if obj.kicharge <= 0 or obj_get_vnum(obj) not in CHARGED_BALLS:
+        if obj.kicharge <= 0 or obj.item_number not in CHARGED_BALLS:
             continue
         if obj.distance > 0:
             act("$p@W descends slowly towards the ground!@n", None, obj)

@@ -19,7 +19,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
 from dbat.net.messages import To, act
 from dbat.races import Race
@@ -37,7 +36,7 @@ RUBY: Final = obj_vnum(6600)
 
 def ruby_flares(ch: Character) -> bool:
     """Whether they had a hot ruby, which aids fire; spent."""
-    ruby = next((o for o in ch.inventory if obj_get_vnum(o) == RUBY and has_flag(o, ExtraFlag.HOT)), None)
+    ruby = next((o for o in ch.inventory if o.item_number == RUBY and has_flag(o, ExtraFlag.HOT)), None)
     if ruby is None:
         return False
     act("@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", ch, ruby, to=To.ACTOR)
@@ -111,7 +110,7 @@ class CmdHonoo(KiAttack):
             room_set_geffect(g, here, 0)
 
     def object_damage(self) -> int:
-        return super().object_damage() * (3 if obj_get_vnum(self.obj) == GLACIER_WALL else 1)
+        return super().object_damage() * (3 if self.obj is not None and self.obj.item_number == GLACIER_WALL else 1)
 
 
 class CmdPsychic(KiAttack):

@@ -11,7 +11,7 @@ from dbat.entities import Character, Object
 from dbat.legacy import rent
 from dbat.legacy.object_records import bag_rows, record_kind
 from dbat.legacy.object_records import loads as load_records
-from dbat.legacy.text import LineCursor, TextReader, scanf
+from dbat.legacy.text import LineCursor, TextReader
 from dbat.load_error import load_error
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
@@ -19,6 +19,7 @@ from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
+from dbat.util.stringutils import take_int
 from dbat.vnum import obj_vnum
 lazy from dbat.storage.players import save_player
 lazy from dbat.systems.rent import unpack_rented
@@ -238,9 +239,10 @@ def list_rent(ch: Character, name: str) -> None:
     while lines.next():
         if not lines.line.startswith("#"):
             continue
-        (nr,) = scanf(lines.line[1:], "%d")
-        if nr is None:
+        taken = take_int(lines.line[1:])
+        if taken is None:
             continue
+        nr = taken[0]
         if nr != -1:
             if g.obj_proto(obj_vnum(nr)) is not None:
                 obj = nn(g.read_object(obj_vnum(nr)))
@@ -261,6 +263,11 @@ def list_rent(ch: Character, name: str) -> None:
             mud_log("SYSERR: {}", e.text())
             break
         lines.next()
-        cost_per_day = scanf(lines.line, "%d " * 8).get(7, 0)
+        numbers: list[int] = []  # the line's first eight numbers, as far as they go
+        rest = lines.line
+        while len(numbers) < 8 and (taken := take_int(rest)) is not None:
+            numbers.append(taken[0])
+            rest = taken[1]
+        cost_per_day = numbers[7] if len(numbers) == 8 else 0
         buf += str_format("[{:>5d}] ({:>5d}au) {:<20}\r\n", nr, cost_per_day, strings[1] or "(null)")
     ch.send(buf)

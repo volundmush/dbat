@@ -16,7 +16,6 @@ from dbat.storage.text import PAGES, load_levels, reload_page
 from dbat.storage.world import index_boot
 from dbat.structs import GameWorld
 from dbat.util.args import take_arg
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["do_reboot", "reboot_wizlists"]
 
@@ -54,7 +53,7 @@ def do_reboot(ch: Character, argument: str) -> None:
     g = ch.world
     arg, _ = take_arg(argument)
 
-    if str_eq_nocase(arg, "all") or arg[:1] == "*":
+    if arg.lower() == "all" or arg[:1] == "*":
         if load_levels(g) < 0:
             ch.send("Cannot read level configurations\r\n")
         for keyword in _RELOAD_ALL_ORDER:
@@ -62,12 +61,12 @@ def do_reboot(ch: Character, argument: str) -> None:
             if not reload_page(g, keyword) and all_says:
                 ch.send("{}", all_says)
         _reload_help(g)
-    elif str_eq_nocase(arg, "levels"):
+    elif arg.lower() == "levels":
         if load_levels(g) < 0:
             ch.send("Cannot read level configurations\r\n")
-    elif str_eq_nocase(arg, "xhelp"):
+    elif arg.lower() == "xhelp":
         _reload_help(g)
-    elif (page := next((p[0] for p in PAGES if str_eq_nocase(p[0], arg)), None)) is not None:
+    elif (page := next((p[0] for p in PAGES if p[0].lower() == arg.lower()), None)) is not None:
         if not reload_page(g, page):
             ch.send("{}", _CANT_READ[page][0])
     else:

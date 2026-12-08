@@ -165,13 +165,12 @@ class _CharacterList(EntityList["Character"]):
 def _check_registered(obj: Object, where: str) -> None:
     """Containers list their members by id, so only a registered entity can be found in one."""
     g = obj.world
-    from dbat.entities.objects import obj_get_vnum
 
     if g.objects.find(obj.id) is not obj:
         mud_log(
             "SYSERR: {}: object {:d} (id {:d}) isn't registered, so it can't be listed there.",
             where,
-            raw_or_none(obj_get_vnum(obj)),
+            raw_or_none(obj.item_number),
             obj.id,
         )
 
@@ -264,7 +263,6 @@ class ContainerInventory(Inventory):
 
     def add(self, obj: Object | None) -> None:
         """obj_to_obj()"""
-        from dbat.entities.objects import obj_get_vnum
 
         obj_to = self._owner
         g = self._world
@@ -274,7 +272,7 @@ class ContainerInventory(Inventory):
                 "obj",
                 "obj",
                 "obj",
-                raw_or_none(obj_get_vnum(obj_to)),
+                raw_or_none(obj_to.item_number),
             )
             return
         _check_registered(obj, "obj_to_obj")
@@ -361,7 +359,6 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     """obj_to_room(): an object put in a room, with what a room does to what arrives (a garden vaporizes it, water
     sinks it, the sky drops it, a hatch brings its vehicle)."""
     from dbat.entities.flags import has_flag, set_flag
-    from dbat.entities.objects import obj_get_vnum
     from dbat.entities.room_utils import room_sect
     from dbat.net.messages import act
     from dbat.storage.etc import load_auction
@@ -394,7 +391,7 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     obj.in_room = room
     obj.carried_by = None
     obj.lload = g.now()
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     if obj.type_flag == ItemType.VEHICLE and ExtraFlag.UNBREAKABLE not in obj.extra_flags and _vnum_above(vnum, 19199):
         set_flag(obj, ExtraFlag.UNBREAKABLE, True)
     if (
@@ -415,7 +412,7 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
                     if vehicle is None:
                         raise AssertionError("naming a vehicle with no prototype: the C++ dereferences null")
                     nick = nick2 = ""
-                    vv = obj_get_vnum(vehicle)
+                    vv = vehicle.item_number
                     if _vnum_between(vv, 46000, 46099):
                         nick = str_format("Saiyan Pod {}", obj.action_description)
                         nick2 = str_format(
@@ -433,7 +430,7 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
                     vehicle.description = nick3
                 obj.set_container_flags(obj.container_flags() | ContainerFlag.CLOSED | ContainerFlag.LOCKED)
             else:
-                mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(obj)))
+                mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj.item_number))
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) in (Sector.UNDERWATER, Sector.WATER):
         act("$p @Bsinks to deeper waters.@n", None, obj)

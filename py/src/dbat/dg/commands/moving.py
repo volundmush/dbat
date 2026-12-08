@@ -12,7 +12,7 @@ from dbat.systems.search import get_char_vis, search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 from dbat.vnum import mob_vnum, room_vnum
 lazy from dbat.dg import events
 lazy from dbat.dg.dispatch import Gods, is_valid_target
@@ -44,7 +44,7 @@ def teleport(r: ObjectRunner | RoomRunner, argument: str) -> None:
     target = r.destination(arg2)
     if target is None:
         r.log(str_format("{}teleport target is an invalid room", r.letter))
-    elif str_eq_nocase(arg1, "all"):
+    elif arg1.lower() == "all":
         rm = r.room()
         if target == rm:
             r.log(r.choose("", "oteleport target is itself", "wteleport all target is itself"))
@@ -125,7 +125,7 @@ def do_mteleport(ch: Character, argument: str) -> None:
     if target is None:
         r.log("mteleport target is an invalid room")
         return
-    if str_eq_nocase(arg1, "all"):
+    if arg1.lower() == "all":
         if target == ch.in_room:
             r.log("mteleport all target is itself")
             return

@@ -15,7 +15,7 @@ from dbat.entities.components import Equipment
 from dbat.registry import id_list
 from dbat.structs import GameWorld
 from dbat.util.ctype import is_alpha, is_digit, to_lower
-from dbat.util.stringutils import CAP, is_abbrev, is_number, parse_int, str_eq_nocase
+from dbat.util.stringutils import CAP, is_abbrev, is_number, parse_int
 from dbat.vnum import obj_vnum, room_vnum
 
 __all__ = [
@@ -45,7 +45,7 @@ def isname(str_: str, namelist: str) -> bool:
     if not str_ or not namelist:
         return False
 
-    if str_eq_nocase(str_, namelist):  # the easy way
+    if str_.lower() == namelist.lower():  # the easy way
         return True
 
     start = 0
@@ -115,7 +115,7 @@ def _goes_by(ch: Character, i: Character, name: str) -> bool:
     from dbat.storage.players import intro_known
 
     def named(known: str) -> bool:
-        return str_eq_nocase(known, name) or _contains(known, name)
+        return known.lower() == name.lower() or _contains(known, name)
 
     if ch.admlevel < AdminLevel.IMMORTAL and i.admlevel < AdminLevel.IMMORTAL and not ch.is_npc() and not i.is_npc():  # noqa: SIM102
         if not named(i.apparent_race_name(True)):
@@ -164,7 +164,7 @@ def get_char_room_vis(ch: Character, t: search_target) -> Character | None:
     _count(t)
     assert t.number is not None
     # JE 7/18/94 :-) :-)
-    if str_eq_nocase(t.name, "self") or str_eq_nocase(t.name, "me"):
+    if t.name.lower() == "self" or t.name.lower() == "me":
         return ch
     # 0.<name> means PC with name
     if t.number == 0:
@@ -186,7 +186,7 @@ def get_char_room_vis(ch: Character, t: search_target) -> Character | None:
         npc_or_imm = (
             i.is_npc() or ch.is_npc() or i.admlevel >= AdminLevel.IMMORTAL or ch.admlevel >= AdminLevel.IMMORTAL
         )
-        if str_eq_nocase(t.name, "last") and i.lasthit != 0 and i.lasthit == ch.idnum:
+        if t.name.lower() == "last" and i.lasthit != 0 and i.lasthit == ch.idnum:
             if found(i):
                 return i
             continue
@@ -201,7 +201,7 @@ def get_char_room_vis(ch: Character, t: search_target) -> Character | None:
         both_pcs = not i.is_npc() and not ch.is_npc()
         if both_pcs:
             t.name = CAP(t.name)  # quirk: the caller's name, capitalised as the scan reaches here
-            if str_eq_nocase(ch.introduced_name(i), t.name) and i is not ch:
+            if ch.introduced_name(i).lower() == t.name.lower() and i is not ch:
                 if found(i):
                     return i
                 continue

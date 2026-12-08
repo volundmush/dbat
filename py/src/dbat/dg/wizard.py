@@ -55,10 +55,9 @@ def _detach_from(ch: Character, go: Character | Object | Room, trigger: str | No
                  what: str) -> None:  # fmt: skip
     """Removes the trigger named (as Scripts.detach() takes it), or "all" of them, from go's script, telling ch; what
     is go as "All triggers removed from ..." names it. No trigger named finds none."""
-    from dbat.util.stringutils import str_eq_nocase
 
     scripts = go.scripts
-    if trigger is not None and str_eq_nocase(trigger, "all"):
+    if trigger is not None and trigger.lower() == "all":
         scripts.extract()
         ch.send("All triggers removed from {}.\r\n", what)
     elif trigger is not None and scripts.detach(trigger):
@@ -190,7 +189,7 @@ def do_detach(ch: Character, argument: str) -> None:
         search_target,
     )
     from dbat.util.args import take_arg
-    from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
+    from dbat.util.stringutils import is_abbrev, parse_int
 
     victim: Character | None = None
     obj: Object | None = None
@@ -205,7 +204,7 @@ def do_detach(ch: Character, argument: str) -> None:
 
     num_arg = parse_int(arg2)  # vnum of mob/obj, if given
 
-    if str_eq_nocase(arg1, "room") or str_eq_nocase(arg1, "wtr"):
+    if arg1.lower() == "room" or arg1.lower() == "wtr":
         room = g.rooms.find(ch.in_room) if ch.in_room is not None else None
         if not ch.can_edit_zone(room.zone if room is not None else None):
             ch.send("You can only detach triggers in your own zone\r\n")
@@ -217,7 +216,7 @@ def do_detach(ch: Character, argument: str) -> None:
             _detach_from(ch, room, arg2, "room")
         return
 
-    if is_abbrev(arg1, "mobile") or str_eq_nocase(arg1, "mtr"):
+    if is_abbrev(arg1, "mobile") or arg1.lower() == "mtr":
         victim = get_char_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(ch, num_arg)
@@ -228,7 +227,7 @@ def do_detach(ch: Character, argument: str) -> None:
             ch.send("You must specify a trigger to remove.\r\n")
         else:
             trigger = arg3
-    elif is_abbrev(arg1, "object") or str_eq_nocase(arg1, "otr"):
+    elif is_abbrev(arg1, "object") or arg1.lower() == "otr":
         obj = get_obj_vis(ch, search_target(arg2))
         if obj is None:  # search room for one with this vnum
             obj = _first_obj_numbered(g, _room_ids(ch), num_arg)

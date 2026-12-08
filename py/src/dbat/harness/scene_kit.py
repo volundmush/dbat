@@ -234,11 +234,10 @@ def lasting(att: Character, skill: str) -> None:
     """att is under a lasting effect of the skill of this name."""
     from dbat.harness.scene_bindings import game_index
     from dbat.systems.spell_parser import skill_name
-    from dbat.util.stringutils import str_eq_nocase
 
     # the first by number, as the old table's (for "!UNUSED!", the first such member: the table's was 9, no member)
     for i in sorted((*Spell, *Skill), key=lambda m: m.id):
-        if str_eq_nocase(skill_name(i), skill):
+        if skill_name(i).lower() == skill.lower():
             assign_affect = game_index().get("assign_affect")
             if assign_affect is None:
                 raise NotImplementedError("the game's assign_affect(): P5")
@@ -669,10 +668,9 @@ def first_named(list_: list[Object], name: str) -> Object | None:
 
 
 def first_vnum(g: GameWorld, list_: list[Object], vnum: obj_vnum) -> Object | None:
-    from dbat.entities.objects import obj_get_vnum
 
     for o in list_:
-        if obj_get_vnum(o) == vnum:
+        if o.item_number == vnum:
             return o
     return None
 

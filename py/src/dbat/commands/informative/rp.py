@@ -25,7 +25,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     obj_to_room,
 )
@@ -42,8 +41,8 @@ from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.match import partial_match
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import AN, CAP, parse_int, str_eq_nocase
-from dbat.vnum import obj_vnum, opt_ge, opt_gt, opt_le, opt_lt, raw_or_none, room_vnum
+from dbat.util.stringutils import AN, CAP, parse_int
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_range
 
 __all__ = [
     "CmdDraw",
@@ -91,7 +90,7 @@ class CmdMimic(Command):
                 ch.send("You currently Mimic a {}", mimicked.pc_name)
             return
 
-        if str_eq_nocase(arg, "stop"):
+        if arg.lower() == "stop":
             if ch.mimic is None:
                 ch.send("You are not imitating another race.\r\n")
                 return
@@ -202,7 +201,7 @@ def _at_duel_table(ch: Character) -> bool:
     if sits is None:
         ch.send("You are not sitting at a duel table.\r\n")
         return False
-    if opt_lt(obj_get_vnum(sits), obj_vnum(604)) or opt_gt(obj_get_vnum(sits), obj_vnum(607)):
+    if sits.item_number not in vnum_range(604, 607):
         ch.send("You need to be sitting at an official table to play.\r\n")
         return False
     return True
@@ -286,7 +285,7 @@ class CmdHand(Command):
         arg, _ = take_arg(argument)
         count = 0
 
-        if str_eq_nocase("look", arg):
+        if arg.lower() == "look":
             ch.send("@CYour hand contains:\r\n@D---------------------------@n\r\n")
             for card in ch.inventory:
                 if _is_card(card):
@@ -301,7 +300,7 @@ class CmdHand(Command):
                 act("$n has more than seven cards in $s hand.", ch)
             else:
                 act(str_format("There are {:d} cards in the hand.", count), ch)
-        elif str_eq_nocase("show", arg):
+        elif arg.lower() == "show":
             ch.send("You show off your hand to the room.\r\n")
             act("@C$n's hand contains:\r\n@D---------------------------@n", ch)
             for card in ch.inventory:
@@ -375,12 +374,7 @@ class CmdPlay(Command):
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
         sits = ch.sits
-        if (
-            ch.position != Position.SITTING
-            or sits is None
-            or opt_lt(obj_get_vnum(sits), obj_vnum(604))
-            or opt_gt(obj_get_vnum(sits), obj_vnum(607))
-        ):
+        if ch.position != Position.SITTING or sits is None or sits.item_number not in vnum_range(604, 607):
             ch.send("You need to be sitting at an official table to play.\r\n")
             return
 
@@ -393,10 +387,10 @@ class CmdPlay(Command):
             return
 
         # the seat's own table, 4 vnums below it: the last one in the room
-        table_vnum = obj_vnum(raw_or_none(obj_get_vnum(sits)) - 4)
+        table_vnum = obj_vnum(raw_or_none(sits.item_number) - 4)
         table: Object | None = None
         for obj in g.room_contents(ch.in_room):
-            if obj_get_vnum(obj) == table_vnum:
+            if obj.item_number == table_vnum:
                 table = obj
         if table is None:
             ch.send("Your table is missing. Inform an immortal of this problem.\r\n")
@@ -411,11 +405,7 @@ class CmdPlay(Command):
 def _nickname_ship(ch: Character, nick: str) -> None:
     g = ch.world
     ship = next(
-        (
-            o
-            for o in g.room_contents(ch.in_room)
-            if opt_ge(obj_get_vnum(o), obj_vnum(45000)) and opt_le(obj_get_vnum(o), obj_vnum(45999))
-        ),
+        (o for o in g.room_contents(ch.in_room) if o.item_number in vnum_range(45000, 45999)),
         None,
     )
     if ship is None:
@@ -426,9 +416,9 @@ def _nickname_ship(ch: Character, nick: str) -> None:
         return
     ship.action_description = CAP(nick)
     # its interior, 1000 vnums on: gone, and the ship put back to show its new name
-    interior = obj_vnum(raw_or_none(obj_get_vnum(ship)) + 1000)  # quirk: 999 for a ship with no prototype
+    interior = obj_vnum(raw_or_none(ship.item_number) + 1000)  # quirk: 999 for a ship with no prototype
     for k in g.each_object():
-        if obj_get_vnum(k) != interior:
+        if k.item_number != interior:
             continue
         k.extract()
         was_in = ship.in_room
@@ -451,7 +441,7 @@ class CmdNickname(Command):
             ch.send("Syntax: nickname (object) (nickname)\n")
             ch.send("Syntax: nickname ship (nickname)\n")
             return
-        ship = str_eq_nocase(arg, "ship")
+        ship = arg.lower() == "ship"
         item: Object | Rejected = Rejected("")
         if not ship:
             item = self.find_carried(search_target(arg), "You don't have that item to nickname.\r\n")
@@ -598,7 +588,7 @@ class CmdExchange(Command):
             if (
                 k.state == ConnectionState.PLAYING
                 and not nn(k.character).is_npc()
-                and str_eq_nocase(k.account.user, arg)
+                and k.account.user.lower() == arg.lower()
             ):
                 vict = k.character
         if vict is None:

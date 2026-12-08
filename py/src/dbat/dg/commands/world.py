@@ -10,7 +10,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import is_number, parse_int, search_block, str_eq_nocase
+from dbat.util.stringutils import is_number, parse_int, search_block
 from dbat.vnum import room_vnum
 
 __all__ = ["do_mdoor", "door", "osetval", "otimer", "weffect"]
@@ -62,19 +62,19 @@ def weffect(r: RoomRunner, argument: str) -> None:
     num = parse_int(arg2)
     target = room_vnum(num)
 
-    if str_eq_nocase(arg, "gravity"):  # Set gravity
+    if arg.lower() == "gravity":  # Set gravity
         if num < 0 or num > 10000:
             r.log("weffect setting out of bounds, 0 - 10000 only.")
             return
         here = g.room(room.number)
         if here is not None:
             here.gravity = num
-    elif str_eq_nocase(arg, "light"):
+    elif arg.lower() == "light":
         if g.room(target) is None:
             r.log("weffect target is NOWHERE.")
             return
         set_flag(g.room(target), RoomFlag.INDOORS, not has_flag(g.room(target), RoomFlag.INDOORS))
-    elif str_eq_nocase(arg, "lava"):
+    elif arg.lower() == "lava":
         there = g.room(target)
         if there is None:
             r.log("weffect target is NOWHERE.")

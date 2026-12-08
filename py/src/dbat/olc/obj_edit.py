@@ -23,7 +23,7 @@ from dbat.structs import obj_vnum
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
 from dbat.util.formatting import Formattable, str_format
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
 
 __all__ = ["CustomOrder", "EquipmentOrder", "Restring", "start_custom_order", "start_restring"]
@@ -191,7 +191,7 @@ class Restring(EquipmentOrder):
     def quit(self, line: str) -> None:
         g = self.d.world
         ch = nn(self.d.character)
-        if str_eq_nocase(line, "yes") or str_eq_nocase(line, "y"):
+        if line.lower() == "yes" or line.lower() == "y":
             obj = g.objects.find(self.restrung_id)
             if obj is None:  # it went while being restrung
                 self.send("That item no longer exists. Canceling purchase at no cost.\r\n")
@@ -206,7 +206,7 @@ class Restring(EquipmentOrder):
             g.send_to_imm(str_format("Restring Eq: {} has bought: {}, which was {}.", ch.display_name(),
                                      obj.short_description, self.was))  # fmt: skip
             self.finish()
-        elif str_eq_nocase(line, "no") or str_eq_nocase(line, "n"):
+        elif line.lower() == "no" or line.lower() == "n":
             self.send("Canceling purchase at no cost.\r\n")
             g.send_to_imm(str_format("Restring Eq: {} has canceled their equipment restring.", ch.display_name()))
             self.finish()
@@ -287,12 +287,12 @@ class CustomOrder(EquipmentOrder):
         d = self.d
         g = d.world
         ch = nn(d.character)
-        if str_eq_nocase(line, "n"):
+        if line.lower() == "n":
             self.send("Canceling purchase at no cost.\r\n")
             g.send_to_imm(str_format("Custom Eq: {} has canceled their custom eq construction.", ch.display_name()))
             self.finish()
             return
-        if not str_eq_nocase(line, "y"):
+        if line.lower() != "y":
             self.send(self._QUESTION)
             return
 

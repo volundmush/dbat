@@ -14,7 +14,6 @@ from enum import Enum
 from dbat.dg.expressions import Expression, Template, compile_expression, compile_template, max_expression_depth
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_digit, is_space, lower
-from dbat.util.stringutils import compare_nocase_n
 
 __all__ = [
     "BreakNode",
@@ -258,7 +257,7 @@ def readable_wait(arg: str) -> bool:
     """Whether the wait command can read arg, the text after "wait"."""
     if not arg:
         return False
-    if not compare_nocase_n(arg, "until ", 6):
+    if arg.lower().startswith("until "):
         return arg.startswith("until") and _starts_with_number(arg[5:])  # quirk: "until" only in lower case
     return _starts_with_number(arg)
 
@@ -310,7 +309,7 @@ class _parser:
     def check_wait(self, ln: Line) -> None:
         """A wait whose time is written out must be one the wait command can read."""
         s = ln.body()
-        if len(s) < 5 or compare_nocase_n(s, "wait ", 5) or "%" in s:
+        if not s.lower().startswith("wait ") or "%" in s:
             return
         if not readable_wait(skip_spaces(s[5:])):
             self.error(self.at, "'wait' needs a time it can read, such as 'wait 5 s' or 'wait until 14:30'")

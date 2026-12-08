@@ -14,7 +14,7 @@ from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.ctype import lower
 from dbat.util.log import mud_log
-from dbat.util.stringutils import search_block, str_eq_nocase
+from dbat.util.stringutils import search_block
 from dbat.vnum import obj_vnum, raw_or_none
 
 __all__ = ["dumps", "loads"]
@@ -31,7 +31,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
         if not tag:
             continue
         after_hash = rest[1:] if rest.startswith("#") else ""
-        if str_eq_nocase(tag, "Component"):
+        if tag.lower() == "component":
             s = scanf(after_hash, "%d %d %d")
             part = s.get(0, 0)
             if s.read != 3:
@@ -40,7 +40,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
             elif current is None or not assemblyAddComponent(g, current, obj_vnum(part), s[1] != 0, s[2] != 0):
                 mud_log("SYSERR: bootAssemblies(): Could not add component #{:d} to assembly #{:d}.", part,
                         raw_or_none(current))  # fmt: skip
-        elif str_eq_nocase(tag, "Vnum"):
+        elif tag.lower() == "vnum":
             s = scanf(after_hash, "%d %s")
             raw = s.get(0, -1)
             type_ = s.get(1, "")

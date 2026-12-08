@@ -32,7 +32,7 @@ from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import compare_nocase_n, parse_int
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
@@ -247,7 +247,7 @@ class TriggerEditor(Editor):
 
 def _begins(line: str, word: str) -> bool:
     """The start of a line of script, in either case"""
-    return len(line) >= len(word) and compare_nocase_n(line, word, len(word)) == 0
+    return line.lower().startswith(word.lower())
 
 
 def start_trigger_editor(d: GameSession, editor: TriggerEditor, number: trig_vnum) -> None:

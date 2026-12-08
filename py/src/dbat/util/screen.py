@@ -3,18 +3,14 @@ rest give the colour's escape when ch has colour on, and nothing otherwise."""
 
 from __future__ import annotations
 
-from dbat.consts import C_BRI, C_NRM, KBLU, KCYN, KGRN, KMAG, KNRM, KNUL, KRED, KWHT, KYEL, PrefFlag
+from dbat.consts import C_BRI, C_NRM, KCYN, KMAG, KNRM, KNUL, KYEL, PrefFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 
 __all__ = [
-    "CCBLU",
     "CCCYN",
-    "CCGRN",
     "CCMAG",
     "CCNRM",
-    "CCRED",
-    "CCWHT",
     "CCYEL",
     "COLOR_LEV",
     "C_BRI",
@@ -41,20 +37,8 @@ def CCNRM(ch: Character, lvl: int) -> str:
     return KNRM if clr(ch, lvl) else KNUL
 
 
-def CCRED(ch: Character, lvl: int) -> str:
-    return KRED if clr(ch, lvl) else KNUL
-
-
-def CCGRN(ch: Character, lvl: int) -> str:
-    return KGRN if clr(ch, lvl) else KNUL
-
-
 def CCYEL(ch: Character, lvl: int) -> str:
     return KYEL if clr(ch, lvl) else KNUL
-
-
-def CCBLU(ch: Character, lvl: int) -> str:
-    return KBLU if clr(ch, lvl) else KNUL
 
 
 def CCMAG(ch: Character, lvl: int) -> str:
@@ -63,7 +47,3 @@ def CCMAG(ch: Character, lvl: int) -> str:
 
 def CCCYN(ch: Character, lvl: int) -> str:
     return KCYN if clr(ch, lvl) else KNUL
-
-
-def CCWHT(ch: Character, lvl: int) -> str:
-    return KWHT if clr(ch, lvl) else KNUL

@@ -169,10 +169,9 @@ class ObjectRunner(Runner["Object"]):
     letter: ClassVar[str] = "o"
 
     def log(self, text: str) -> None:
-        from dbat.entities.objects import obj_get_vnum
 
         obj = self.owner
-        script_log(self.g, "Obj ({}, VNum {:d}):: {}", obj.short_description, raw_or_none(obj_get_vnum(obj)),
+        script_log(self.g, "Obj ({}, VNum {:d}):: {}", obj.short_description, raw_or_none(obj.item_number),
                    text)  # fmt: skip
 
     def room(self) -> room_vnum | None:
@@ -236,11 +235,10 @@ class ObjectRunner(Runner["Object"]):
 
     def run_at(self, loc: room_vnum, command: str) -> None:
         """oat: a copy of the object, made in loc, runs the command there, and goes if it is still there."""
-        from dbat.entities.objects import obj_get_vnum
         from dbat.entities.relocate import obj_to_room
         from dbat.vnum import obj_vnum
 
-        vnum = obj_get_vnum(self.owner)
+        vnum = self.owner.item_number
         copy = self.g.read_object(vnum if vnum is not None else obj_vnum(-1))  # none reads no object, as -1 did
         if copy is None:
             return

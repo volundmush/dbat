@@ -19,7 +19,7 @@ from dbat.entities import Object
 from dbat.entities.flags import set_flag
 from dbat.flags import GameFlag
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none
 
 __all__ = ["fields"]
@@ -147,7 +147,7 @@ def _unknown(q: FieldQuery, o: Object, in_table: bool) -> str:
         if vd is not None:
             return vd.value
     assert q.trig is not None
-    if not str_eq_nocase(q.trig.name, _RENAME_TRIGGER):
+    if q.trig.name.lower() != _RENAME_TRIGGER.lower():
         script_log(q.g, "Trigger: {}, VNum {:d}, type: {:d}. unknown object field: '{}'", q.trig.name,
                    q.trig.vnum(), q.type.id, q.field)  # fmt: skip
     return ""

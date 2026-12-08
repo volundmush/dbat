@@ -66,11 +66,10 @@ from dbat.systems.races import racial_body_parts
 from dbat.systems.weather import oozaru_revert, oozaru_transform, star_phase, star_phase_for_day
 from dbat.util.args import is_fill_word, is_reserved_word, skip_spaces
 from dbat.util.asserts import nn
-from dbat.util.cscan import c_atol
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import CAP, add_commas, search_replace, str_eq_nocase
+from dbat.util.stringutils import CAP, add_commas, parse_int, search_replace
 from dbat.vnum import room_vnum
 lazy from dbat.commands.wizard.world import CmdReturn
 lazy from dbat.dg import events
@@ -678,7 +677,7 @@ def _account_name(d: GameSession, typed: str) -> None:
     if not typed:
         d.send("Enter your desired username or the username you have already made.\nUsername?\r\n")
         return
-    if str_eq_nocase(typed, "index"):
+    if typed.lower() == "index":
         d.send("Try again, username?\r\n")
         return
     arg = CAP(typed)
@@ -726,13 +725,13 @@ def _account_name(d: GameSession, typed: str) -> None:
 def _confirm_account_name(d: GameSession, arg: str) -> None:
     """Is that the new account's name?"""
     g = d.world
-    if str_eq_nocase(arg, "yes") or str_eq_nocase(arg, "y"):
+    if arg.lower() == "yes" or arg.lower() == "y":
         d.send("User Account, {}, created.\r\nEnter Email:\n", d.account.user)
         d.send("Remember your email must be valid and matching the example given.\n")
         d.send("[Example: iovan@@advent-truth.com]\n")
         g.send_to_imm(str_format("Username, {}, creating.", CAP(d.account.user)))
         d.state = ConnectionState.GET_EMAIL
-    elif str_eq_nocase(arg, "no") or str_eq_nocase(arg, "n"):
+    elif arg.lower() == "no" or arg.lower() == "n":
         d.account.user = "Empty"
         d.send("Enter Username: \n")
         d.state = ConnectionState.GET_USER
@@ -756,7 +755,7 @@ def _email(d: GameSession, arg: str) -> None:
     existing = account_exists(d.account.user)
     if not arg:
         d.send("Email, or M for menu?\r\n" if existing else "Email?\r\n")
-    elif existing and str_eq_nocase(arg, "M"):
+    elif existing and arg.lower() == "m":
         d.enter(ConnectionState.UMENU)
     elif ".com" not in arg and ".net" not in arg and ".org" not in arg:
         d.send("Improper email format missing '.com' or '.net' or '.org'. Email?\r\n")
@@ -781,7 +780,7 @@ def _new_password(d: GameSession, arg: str) -> None:
     or_menu = ", or M for menu" if existing else ""
     if not arg:
         d.send("Password{}?\r\n", or_menu)
-    elif existing and str_eq_nocase(arg, "M"):
+    elif existing and arg.lower() == "m":
         d.enter(ConnectionState.UMENU)
     elif len(arg) > MAX_PWD_LENGTH:
         d.send("Password is too long. Password{}?\r\n", or_menu)
@@ -805,16 +804,16 @@ def _password(d: GameSession, arg: str) -> None:
         d.send("Enter Password or Return:\r\n")
         d.send("(Return will ask for a different username)\r\n")
         return
-    if str_eq_nocase("return", arg):
+    if arg.lower() == "return":
         d.account.user = "Empty"
         d.send("Username?\r\n")
         d.state = ConnectionState.GET_USER
         return
-    if str_eq_nocase(d.account.password, arg):
+    if d.account.password.lower() == arg.lower():
         for k in g.each_connection():
             if k is d or not k.account.user or not d.account.user:
                 continue
-            if str_eq_nocase(k.account.user, d.account.user):
+            if k.account.user.lower() == d.account.user.lower():
                 k.state = ConnectionState.DISCONNECT if k.state == ConnectionState.PLAYING else ConnectionState.CLOSE
                 k.send("Your account has been usurped by someone who knows its password!@n\r\n")
         d.enter(ConnectionState.UMENU)
@@ -892,7 +891,7 @@ def _choose_slot(d: GameSession, n: int) -> None:
         d.send("You only have {:d} character slots available!\r\n", d.account.total)
         return
     name = d.account.slots[n - 1]
-    if str_eq_nocase(name, "Empty"):
+    if name.lower() == "empty":
         d.send("Enter New Character Name: \n")
         d.new_slot = n
         d.state = ConnectionState.GET_NAME
@@ -950,10 +949,10 @@ def _account_menu(d: GameSession, arg: str) -> None:
         show_account_menu(d)
         return
     for key, choose in _ACCOUNT_OPTIONS:
-        if str_eq_nocase(arg, key):
+        if arg.lower() == key.lower():
             choose(d)
             return
-    _choose_slot(d, c_atol(arg))
+    _choose_slot(d, parse_int(arg))
 
 
 @menu(ConnectionState.READ_MOTD)
@@ -1070,12 +1069,12 @@ def _main_menu(d: GameSession, arg: str) -> None:
 @menu(ConnectionState.DELETE_CONFIRM_1)
 def _confirm_account_delete(d: GameSession, arg: str) -> None:
     """Delete the account and all its characters? (yes or no, in any case)"""
-    if str_eq_nocase(arg, "yes"):
+    if arg.lower() == "yes":
         d.send("Your user and character files have been deleted. Good bye.\n")
         if not d.account.delete(d.world):
             d.send("Error. Your user file doesn't even exist!\n")
         d.state = ConnectionState.CLOSE
-    elif str_eq_nocase(arg, "no"):
+    elif arg.lower() == "no":
         d.send("Nothing was deleted. Phew.\n")
         d.enter(ConnectionState.UMENU)
     else:
@@ -1101,7 +1100,7 @@ def _confirm_character_delete(d: GameSession, arg: str) -> None:
     """Delete the character? (yes or no, in any case)"""
     g = d.world
     ch = nn(d.character)
-    if str_eq_nocase(arg, "yes"):
+    if arg.lower() == "yes":
         if has_flag(ch, PlayerFlag.FROZEN):
             d.send("You try to kill yourself, but the ice stops you.\r\nCharacter not deleted.\r\n\r\n")
             d.state = ConnectionState.CLOSE
@@ -1171,9 +1170,8 @@ def _equipment_order_line(d: GameSession, arg: str) -> None:
 
 def parse_line(d: GameSession, line: str) -> None:
     """Runs a line typed by a session that isn't playing, by its state's menu."""
-    # as long as the input buffer it once went through holds, and up to a '\0', where the C string it was ended
+    # as long as the input buffer it once went through holds
     arg = skip_spaces(line)[: MAX_INPUT_LENGTH - 1]
-    arg = arg.split("\0", 1)[0]
 
     if d.character is None:
         _new_character(d)

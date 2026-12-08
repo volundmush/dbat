@@ -184,8 +184,7 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
     from dbat.dg.interpreter import RunState
     from dbat.dg.program import readable_wait
     from dbat.util.args import skip_spaces, take_word
-    from dbat.util.cscan import scanf
-    from dbat.util.stringutils import compare_nocase_n
+    from dbat.util.stringutils import take_int
 
     assert isinstance(trig.run, RunState) and trig.run.prog is not None
     written = trig.run.prog.lines[at].text
@@ -194,18 +193,17 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
     if not arg:
         script_log(g, "Trigger: {}, VNum {:d}. wait w/o an arg: '{}'", trig.name, trig.vnum(), written)
         return False
-    arg = arg.split("\0", 1)[0]  # where the C string it was ended
     if not readable_wait(arg):
         script_log(g, "Trigger: {}, VNum {:d}. wait without a time it can read: '{}'", trig.name,
                    trig.vnum(), written)  # fmt: skip
         return False
 
     hour_pulses = SECS_PER_MUD_HOUR * PASSES_PER_SEC
-    if not compare_nocase_n(arg, "until ", 6):
+    if arg.lower().startswith("until "):
         # valid forms of time are 14:30 and 1430; readable_wait() has seen "until" and a number
-        t = scanf(arg[5:], "%lld:%lld")
-        hr, minutes = t.get(0, 0), t.get(1, 0)
-        mins = _wait_mul(hr, 60) + minutes if t.read == 2 else hr % 100 + _wait_mul(hr // 100, 60)
+        hr, after = take_int(arg[5:]) or (0, "")
+        minutes = take_int(after[1:]) if after.startswith(":") else None  # the ':' right after the hour
+        mins = _wait_mul(hr, 60) + minutes[0] if minutes is not None else hr % 100 + _wait_mul(hr // 100, 60)
         # calculate the pulse of the day of "until" time
         ntime = _wait_mul(mins, hour_pulses) // 60
         # calculate pulse of day of current time
@@ -214,9 +212,8 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
         when = SECS_PER_MUD_DAY * PASSES_PER_SEC - when + ntime if when >= ntime else ntime - when
     else:
         # "<number> <unit>": readable_wait() has seen the number; with no unit, it is in pulses
-        amount = scanf(arg, "%lld")
-        when = amount.get(0, 0)
-        unit = skip_spaces(amount.rest)
+        when, unit = take_int(arg) or (0, arg)
+        unit = skip_spaces(unit)
         if unit.startswith("t"):
             when = _wait_mul(when, hour_pulses)
         elif unit.startswith("s"):
@@ -499,7 +496,7 @@ def _process_global(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
 def _process_context(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
     """Sets the current context for a script."""
     from dbat.util.args import skip_spaces, take_word
-    from dbat.util.cscan import c_atol
+    from dbat.util.stringutils import parse_int
 
     _, var = take_word(cmd)  # "context"
     var = skip_spaces(var)
@@ -507,7 +504,7 @@ def _process_context(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
         _log_arg(g, trig, "context w/o an arg: '{}'", cmd)
         return
     assert sc is not None
-    sc.context = c_atol(var)
+    sc.context = parse_int(var)
 
 
 def _extract_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
@@ -688,10 +685,9 @@ _DG_COMMANDS: tuple[tuple[str, Callable[[CommandCall], CommandResult]], ...] = (
 
 def run_command(c: CommandCall) -> CommandResult:
     """Runs a DG command, or else the owner's own."""
-    from dbat.util.stringutils import str_eq_nocase
 
     for prefix, run in _DG_COMMANDS:
-        if len(c.cmd) >= len(prefix) and str_eq_nocase(c.cmd[: len(prefix)], prefix):
+        if len(c.cmd) >= len(prefix) and c.cmd[: len(prefix)].lower() == prefix.lower():
             return run(c)
 
     c.go.execute_command(c.cmd)

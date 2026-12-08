@@ -40,7 +40,7 @@ from dbat.util.args import skip_spaces, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.obj_edit import start_custom_order, start_restring
 
@@ -167,7 +167,7 @@ def _alignment(ch: Character, arg: str) -> int:
     if not arg:
         ch.send("What do you want to change your alignment to? (evil, sorta-evil, neutral, sorta-good, good)")
         return 0
-    it = next((a for a in _ALIGNMENTS if str_eq_nocase(arg, a.word)), None)
+    it = next((a for a in _ALIGNMENTS if arg.lower() == a.word.lower()), None)
     if it is None:
         ch.send("{}", _NOT_ACCEPTABLE)
         return 0
@@ -208,7 +208,7 @@ def _raise_stat(ch: Character, arg: str) -> int:
     if not arg:
         ch.send("What stat? (str, con, int, wis, spd, agl)")
         return 0
-    it = next((s for s in _RAISED_STATS if str_eq_nocase(arg, s.word)), None)
+    it = next((s for s in _RAISED_STATS if arg.lower() == s.word.lower()), None)
     if it is None:
         ch.send("{}", _NOT_ACCEPTABLE)
         return 0
@@ -255,7 +255,7 @@ def _aura(ch: Character, arg: str) -> int:
     if not arg:
         ch.send("Change your aura to what? (white, blue, red, green, pink, purple, yellow, black, orange)")
         return 0
-    it = next((a for a in AuraColor if str_eq_nocase(arg, a.label)), None)
+    it = next((a for a in AuraColor if arg.lower() == a.label.lower()), None)
     if it is None:
         ch.send("{}", _NOT_ACCEPTABLE)
         return 0

@@ -12,7 +12,6 @@ from enum import Enum
 from dbat.util.ctype import lower
 from dbat.util.encoding import encode
 from dbat.util.log import mud_log
-from dbat.util.stringutils import until_nul
 
 __all__ = [
     "PlayerFile",
@@ -65,7 +64,7 @@ def player_file(kind: PlayerFile, name: str, *, quiet: bool = False) -> str | No
         if not quiet:
             mud_log("SYSERR: NULL pointer or empty string passed to get_filename(), {} or {}.", "(nil)", "(nil)")
         return None
-    low = lower(until_nul(name))
+    low = lower(name)
     return f"{kind.directory}{_bucket(low[:1])}/{low}.{kind.suffix}"
 
 

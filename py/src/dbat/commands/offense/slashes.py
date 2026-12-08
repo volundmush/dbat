@@ -18,7 +18,6 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import To, act
 from dbat.skills import Skill
 from dbat.systems.techniques import tech_handle_burn
@@ -110,7 +109,7 @@ class CmdPhoenix(SwordAttack):
             set_flag(self.vict, AffFlag.ASHED, False)
 
     def object_damage(self) -> int:
-        return super().object_damage() * (3 if obj_get_vnum(self.obj) == GLACIER_WALL else 1)
+        return super().object_damage() * (3 if self.obj is not None and self.obj.item_number == GLACIER_WALL else 1)
 
 
 class CmdDarkness(SwordAttack):

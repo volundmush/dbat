@@ -84,7 +84,6 @@ from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.characters import clear_char, vnum_mobile
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import (
-    obj_get_vnum,
     sprintuniques,
     vnum_armortype,
     vnum_material,
@@ -145,8 +144,6 @@ from dbat.util.stringutils import (
     is_abbrev,
     is_number,
     parse_int,
-    str_eq_nocase,
-    until_nul,
 )
 from dbat.vnum import raw_or_none, vnum_range
 lazy from dbat.commands.olc import print_zone
@@ -207,7 +204,7 @@ class CmdFinddoor(Command):
             if obj is None:
                 ch.send("What key do you want to find a door for?\r\n")
             else:
-                vnum = obj_get_vnum(obj)
+                vnum = obj.item_number
         if vnum is not None:
             assert obj is not None
             buf = str_format("Doors unlocked by key [{:d}] {} are:\r\n", vnum.value, obj.short_description)
@@ -404,10 +401,10 @@ def _do_stat_room(ch: Character) -> None:
 
 def _do_stat_object(ch: Character, j: Object) -> None:
     g = ch.world
-    vnum = raw_or_none(obj_get_vnum(j))  # printed: -1 for one with no prototype
+    vnum = raw_or_none(j.item_number)  # printed: -1 for one with no prototype
     if j.lload > 0:
         ch.send("LOADED DROPPED: [{}]\r\n", asctime_text(j.lload))
-    if obj_get_vnum(j) == obj_vnum(65):
+    if j.item_number == obj_vnum(65):
         ch.send("Healing Tank Charge Level: [{:d}]\r\n", j.healcharge)
     ch.send("Name: '{}', Keywords: {}, Size: {}\r\n", j.short_description or "<None>", j.name, j.size.label)  # fmt: skip
 
@@ -1145,7 +1142,7 @@ def _show_uniques(ch: Character, value: str) -> None:
         read, low, high = scan_range(value, low, high)
         if read != 2:
             first = [low]
-            if scan_ints(until_nul(value), first) != 1:
+            if scan_ints(value, first) != 1:
                 ch.send("Usage: show uniques, show uniques [vnum], or show uniques [low-high]\r\n")
                 return
             low = first[0]
@@ -1313,7 +1310,7 @@ class CmdPlayers(Command):
 
             time_away = real_time_passed(g.now(), p.last)
 
-            if name_search and not str_eq_nocase(name_search, p.name):
+            if name_search and name_search.lower() != p.name.lower():
                 continue
 
             if time_away.day > high_day or time_away.day < low_day:
@@ -1395,7 +1392,7 @@ _MAX_COLOUMN_WIDTH = 80  # at most 80 chars per line
 
 
 def _unformatted(descs: list[extra_descr_data]) -> bool:
-    return any(not until_nul(ext.description).startswith("   ") for ext in descs)
+    return any(not ext.description.startswith("   ") for ext in descs)
 
 
 class CmdZcheck(Command):
@@ -1488,7 +1485,7 @@ def _zcheck_objects(ch: Character, zone: Zone, last_mob: MobPrototype | None) ->
         obj = nn(g.obj_proto(ovnum))
         problems = _obj_kind_problems(obj, last_mob) + _obj_problems(obj)
         if problems:
-            ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(obj)), obj.short_description, "".join(problems))
+            ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj.item_number), obj.short_description, "".join(problems))
 
 
 def _obj_kind_problems(obj: ObjectPrototype, last_mob: MobPrototype | None) -> list[str]:

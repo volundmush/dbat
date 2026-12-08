@@ -12,7 +12,6 @@ from dbat.net.messages import To, act
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum
 lazy from dbat.commands.objects import perform_remove
-lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.storage.players import save_player
 
 __all__ = ["damage_worn"]
@@ -54,7 +53,7 @@ def damage_worn(vict: Character, spot: HitSpot) -> None:
 def _loss(vict: Character, worn: Object) -> int:
     g = vict.world
     loss = rand_number(g, 2, 5)
-    if obj_get_vnum(worn) in BARELY_WORN:
+    if worn.item_number in BARELY_WORN:
         loss = 1
     if has_flag(vict, AffFlag.CURSE):
         return loss * 3

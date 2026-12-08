@@ -34,7 +34,6 @@ from dbat.entities.character_utils import (
     planet_check,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
@@ -45,8 +44,8 @@ from dbat.systems.search import search_target
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import CAP, add_commas, fname, parse_int, str_eq_nocase
-from dbat.vnum import opt_ge, opt_gt, opt_le
+from dbat.util.stringutils import CAP, add_commas, fname, parse_int
+from dbat.vnum import vnum_range
 lazy from dbat.net.session import GameSession
 
 __all__ = ["CmdEavesdrop", "CmdScouter", "CmdSnet", "CmdTelepathy", "check_eq"]
@@ -295,7 +294,7 @@ class CmdEavesdrop(Command):
         ch, argument = self.ch, self.args
         buf, _ = take_arg(argument)
 
-        if opt_gt(ch.listenroom, room_vnum(0)):
+        if ch.listenroom is not None and ch.listenroom > room_vnum(0):
             ch.send("You stop eavesdropping.\r\n")
             ch.listenroom = room_vnum(0)
             ch.eavesdir = None
@@ -344,11 +343,11 @@ def check_eq(ch: Character) -> None:
 
 
 def _has_scanner(ch: Character) -> bool:
-    return any(obj_get_vnum(obj) == obj_vnum(13600) for obj in ch.inventory)
+    return any(obj.item_number == obj_vnum(13600) for obj in ch.inventory)
 
 
 def _in_pocket_dimension(room: room_vnum | None) -> bool:
-    return opt_ge(room, room_vnum(19800)) and opt_le(room, room_vnum(19899))
+    return room in vnum_range(19800, 19899)
 
 
 def _snet_blocked(ch: Character) -> str:
@@ -446,7 +445,7 @@ class CmdSnet(Command):
             if call <= -1:
                 ch.send("Call what personal scouter number?\r\n")
                 return
-        if str_eq_nocase(arg, "check"):
+        if arg.lower() == "check":
             ch.send("Your personal scouter number is: {:d}\r\n", ch.id)
             return
         channel = parse_int(arg) if call <= -1 else 0
@@ -460,7 +459,7 @@ class CmdSnet(Command):
             return
         if obj.scoutfreq == 0:
             obj.scoutfreq = 1
-        kind = _CALL if call > -1 else _BROADCAST if str_eq_nocase(arg, "*") else _BAND
+        kind = _CALL if call > -1 else _BROADCAST if arg.lower() == "*" else _BAND
         t = _Transmission(kind, arg, arg2, call, obj.scoutfreq, ch.voice or "A generic voice")
         reached = _transmit(ch, t)
         _snet_echo(ch, t, reached)
@@ -656,7 +655,7 @@ class CmdScouter(Command):
             ch.send("[Syntax] scouter < target | scan>\r\n")
             return
         ch.reveal_hiding(3)
-        if str_eq_nocase("scan", arg):
+        if arg.lower() == "scan":
             _scouter_scan(ch, obj)
             return
         vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")

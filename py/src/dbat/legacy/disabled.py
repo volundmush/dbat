@@ -9,7 +9,6 @@ from dbat.legacy.text import TextReader, scanf
 from dbat.structs import disabled_data
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["dumps", "loads"]
 
@@ -20,14 +19,14 @@ def loads(reader: TextReader, commands: CommandTable) -> tuple[list[disabled_dat
     disabled: list[disabled_data] = []
     unknown: list[str] = []
     for line in reader.lines():
-        if str_eq_nocase(line, END_MARKER):
+        if line.lower() == END_MARKER.lower():
             break
         s = scanf(line, "%s %d %d %s")
         if s.read != 4:
             mud_log("WARNING: load_disabled(): Skipping a malformed line - '{}'!", line)
             continue
         name, subcmd, level, by = s
-        entry = next((e for e in commands.commands() if str_eq_nocase(e.name, name)), None)
+        entry = next((e for e in commands.commands() if e.name.lower() == name.lower()), None)
         if entry is None:  # a command the game no longer has: kept as it is
             mud_log("WARNING: load_disabled(): Keeping unknown disabled command - '{}'!", name)
             unknown.append(line)

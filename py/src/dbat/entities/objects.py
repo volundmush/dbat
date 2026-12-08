@@ -20,7 +20,7 @@ from dbat.consts import (
     armor_type,
 )
 from dbat.dg.registry import new_object_id, register_object
-from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate
+from dbat.entities import Character, Object, ObjectPrototype
 from dbat.entities.flags import set_flag
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
@@ -34,7 +34,6 @@ __all__ = [
     "clear_object",
     "init_obj_unique_hash",
     "obj_assign",
-    "obj_get_vnum",
     "remove_unique_id",
     "spawn_object",
     "sprintuniques",
@@ -64,13 +63,6 @@ def unique_hash_pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
     pools = g.obj_unique_hash_pools
     assert isinstance(pools, list)
     return pools  # pyright: ignore[reportUnknownVariableType]
-
-
-def obj_get_vnum(obj: ObjectTemplate | None) -> obj_vnum | None:
-    """The prototype's vnum (a prototype goes only after every copy of it), or None."""
-    if obj is None:
-        return None
-    return obj.item_number
 
 
 # Object's fields that point at other entities: `*obj = *proto` copies the pointer, not what it points at
@@ -112,7 +104,7 @@ def _log_dupe_objects(obj1: Object, obj2: Object) -> None:
         True,
         "DUPE: Dupe object found: {} [{:d}] [{:d}:{:d}]",
         obj1.short_description or "<No name>",
-        raw_or_none(obj_get_vnum(obj1)),
+        raw_or_none(obj1.item_number),
         obj1.generation,
         obj1.unique_id,
     )
@@ -163,7 +155,7 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     obj.unique_id = -1
 
     obj.scripts.assign_from_prototype(proto)
-    if obj_get_vnum(obj) == obj_vnum(65):
+    if obj.item_number == obj_vnum(65):
         obj.healcharge = 20
     if obj.type_flag == ItemType.FOOD:
         if obj.value[(1)] == 0:
@@ -239,7 +231,7 @@ def sprintuniques(g: GameWorld, low: obj_vnum, high: obj_vnum) -> str:
         header = False
         q = pools[i]
         while q is not None:
-            v = raw_or_none(obj_get_vnum(q.obj))
+            v = raw_or_none(None if q.obj is None else q.obj.item_number)
             if low.value <= v <= high.value:
                 if not header:
                     header = True

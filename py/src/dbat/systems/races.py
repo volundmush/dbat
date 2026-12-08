@@ -22,7 +22,7 @@ from dbat.structs import transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
 from dbat.util.match import partial_match
 from dbat.util.rng import dice
-from dbat.util.stringutils import add_commas, str_eq_nocase
+from dbat.util.stringutils import add_commas
 
 __all__ = [
     "bring_to_cap",
@@ -325,7 +325,7 @@ def race_find_form(ch: Character, arg: str) -> transform_bonus | None:
     """The form of ch's race named arg (all zeroes for a race with names but no table), or None."""
     table = ch.race.trans_table(ch)
     for name, tier in ch.race.form_names(ch):
-        if str_eq_nocase(name, arg):
+        if name.lower() == arg.lower():
             return table[tier] if table else transform_bonus()
     return None
 

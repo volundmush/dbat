@@ -41,7 +41,7 @@ from dbat.consts import (
 from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
-from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
+from dbat.entities.objects import clear_object, obj_assign
 from dbat.net.messages import act
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
@@ -747,12 +747,12 @@ class ObjectEditor(Editor):
         live.id = was.id  # the same object still: whatever refers to it by id keeps it
         live.weight_changed(live.weight - was.weight)
 
-        proto_vnum = obj_get_vnum(live)
+        proto_vnum = live.item_number
         if proto_vnum is not None:
             live.scripts.assign_from_prototype(nn(g.obj_proto(proto_vnum)))
         set_flag(live, ExtraFlag.UNIQUE_SAVE, True)
         mudlog(g, LogLevel.COMPLETE, max(AdminLevel.BUILDER, ch.invis_level), True, "OLC: {} iedit a unique #{:d}",
-               ch.display_name(), raw_or_none(obj_get_vnum(live)))  # fmt: skip
+               ch.display_name(), raw_or_none(live.item_number))  # fmt: skip
         self.log_leave()
         set_flag(ch, PlayerFlag.WRITING, False)
         d.state = ConnectionState.PLAYING

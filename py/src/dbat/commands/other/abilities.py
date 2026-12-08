@@ -36,7 +36,6 @@ from dbat.consts import (
 from dbat.dg.messages import send_to_zone
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
     room_get_gravity,
     room_get_light,
@@ -66,8 +65,8 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
-from dbat.vnum import opt_ge, opt_le, raw_or_none
+from dbat.util.stringutils import add_commas, parse_int
+from dbat.vnum import raw_or_none, vnum_range
 lazy from dbat.commands.offense.general import CmdCharge
 lazy from dbat.storage.players import sensed
 
@@ -532,7 +531,7 @@ class CmdSuppress(Command):
         if refusal:
             ch.send(refusal)
             return
-        if str_eq_nocase(arg, "release"):
+        if arg.lower() == "release":
             if not ch.suppression:
                 ch.send("You are not suppressing!\r\n")
                 return
@@ -600,7 +599,7 @@ def _sound_kit(ch: Character, vnum: int) -> Object | None:
         (
             obj
             for obj in ch.inventory
-            if obj_get_vnum(obj) == obj_vnum(vnum)
+            if obj.item_number == obj_vnum(vnum)
             and not has_flag(obj, ExtraFlag.BROKEN)
             and not has_flag(obj, ExtraFlag.FORGED)
         ),
@@ -700,7 +699,7 @@ class CmdFury(Command):
             refusal = "You are already furious, your next attack will devestate, hurry use it!\r\n"
         elif ch.fury < 100:
             refusal = "You do not have enough anger to release your fury upon your foes!\r\n"
-        elif arg and not str_eq_nocase(arg, "attack"):
+        elif arg and arg.lower() != "attack":
             refusal = "Syntax: fury (attack) <--- this will not use up your LF to restore PL.\n        fury <--- fury by itself will do both LF to PL restore and attack boost.\r\n"
         if refusal:
             ch.send(refusal)
@@ -1635,7 +1634,7 @@ class CmdBarrier(Command):
             ch.send("[Syntax] barrier < 1-75 | release >\r\n")
             return
         shielded = has_flag(ch, AffFlag.SANCTUARY)
-        if str_eq_nocase("release", arg):
+        if arg.lower() == "release":
             if not shielded:
                 ch.send("You don't have a barrier.\r\n")
                 return
@@ -1744,7 +1743,7 @@ def _cannot_transmit(ch: Character) -> str:
         return "You are busy piloting a ship!\r\n"
     if has_flag(ch, PlayerFlag.HEALT):
         return "You are inside a healing tank!\r\n"
-    if opt_ge(room, room_vnum(19800)) and opt_le(room, room_vnum(19899)):
+    if room in vnum_range(19800, 19899):
         return "@rYou are in a pocket dimension!@n\r\n"
     if (
         has_flag(g.room(room), RoomFlag.RHELL)
@@ -1799,7 +1798,7 @@ class CmdInstant(Command):
 
         location = room_vnum(0)
         tar: Character | None = None
-        planet = next((room for name, room in _PLANETS_BY_KI if str_eq_nocase(arg, name)), None)
+        planet = next((room for name, room in _PLANETS_BY_KI if arg.lower() == name.lower()), None)
         if planet is not None:
             location = room_vnum(planet)
         else:
@@ -1881,7 +1880,7 @@ class CmdTransform(Command):
         if not race_check_can_transform(ch):
             return
 
-        if str_eq_nocase("revert", arg):
+        if arg.lower() == "revert":
             if not can_revert:
                 ch.send("That would be unthinkable.\r\n")
                 return
@@ -2068,7 +2067,7 @@ class CmdAid(Command):
             )
             return
         # a product made with a construction kit (380), or else bandages (47)
-        product = next((p for p in _MEDICAL_PRODUCTS if str_eq_nocase(arg, p.word)), None)
+        product = next((p for p in _MEDICAL_PRODUCTS if arg.lower() == p.word.lower()), None)
         constructing = product is not None
         supplies = _sound_kit(ch, 380 if constructing else 47)
         if supplies is None:
@@ -2099,7 +2098,7 @@ class CmdAura(Command):
             refusal = "You can't focus enough on this while charging."
         elif has_flag(ch, PlayerFlag.POWERUP):
             refusal = "You are busy powering up!\r\n"
-        elif not str_eq_nocase(arg, "light"):
+        elif arg.lower() != "light":
             return
         elif ch.skill(Skill.FOCUS) < 75 or ch.skill(Skill.CONCENTRATION) < 75:
             refusal = "You need at least a skill level of 75 in Focus and Concentration to use this.\r\n"

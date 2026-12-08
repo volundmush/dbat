@@ -28,7 +28,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
@@ -41,8 +40,8 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, str_eq_nocase
-from dbat.vnum import opt_ge, opt_le
+from dbat.util.stringutils import add_commas
+from dbat.vnum import vnum_range
 lazy from dbat.dg import events
 
 __all__ = ["CmdBlock", "CmdDrag", "CmdEscape", "CmdGrapple", "CmdRip", "CmdSteal", "CmdStop", "CmdTrip"]
@@ -256,7 +255,7 @@ class CmdGrapple(Command):
         if refusal:
             ch.send(refusal)
             return
-        hold = next((h for h in _GRAPPLE_HOLDS if str_eq_nocase(h.hold.label, arg2)), None)
+        hold = next((h for h in _GRAPPLE_HOLDS if h.hold.label.lower() == arg2.lower()), None)
         if hold is None:
             ch.send("Syntax: grapple (target) (hold | choke | grab | wrap)\r\n")
             return
@@ -742,16 +741,14 @@ class CmdBlock(Command):
         )
 
 
-def _between(v: obj_vnum | None, low: int, high: int) -> bool:
-    return opt_ge(v, obj_vnum(low)) and opt_le(v, obj_vnum(high))
-
-
 def _unstealable(obj: Object, worn: bool) -> str:
     """Why obj can't be stolen, if it can't; worn things are checked a little differently"""
     cant, keys = "You can't steal that!\r\n", "No stealing keys!\r\n"
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     # quirk: only worn things are kept safe by these two ranges
-    if opt_ge(vnum, obj_vnum(20000)) or (worn and (_between(vnum, 18800, 18999) or _between(vnum, 19100, 19199))):
+    if (vnum is not None and vnum >= obj_vnum(20000)) or (
+        worn and (vnum in vnum_range(18800, 18999) or vnum in vnum_range(19100, 19199))
+    ):
         return cant
     # quirk: a worn key is called a key, a carried one that can't be stolen isn't
     if worn and obj.type_flag == ItemType.KEY:
@@ -1017,7 +1014,7 @@ class CmdSteal(Command):
                 set_fighting(vict, ch)
             vict.improve_skill(Skill.SPOT, 1)
             return
-        if str_eq_nocase(arg, "zenni"):
+        if arg.lower() == "zenni":
             _steal_zenni(ch, vict, prob, perc)
             return
         t = search_target(arg)

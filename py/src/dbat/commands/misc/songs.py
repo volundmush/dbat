@@ -16,7 +16,6 @@ from dbat.skills import Skill
 from dbat.structs import obj_vnum
 from dbat.systems.songs import DESTINATIONS, NO_KI, TUNES, UNSKILLED, held_instrument
 from dbat.util.args import take_arg
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["CmdSong"]
 
@@ -56,7 +55,7 @@ class CmdSong(Command):
             ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
             return
 
-        t = next((t for t in TUNES if str_eq_nocase(arg, t.name)), None)
+        t = next((t for t in TUNES if arg.lower() == t.name.lower()), None)
         if t is None:
             return  # quirk: an unknown song says nothing
 
@@ -80,7 +79,7 @@ class CmdSong(Command):
             if has_flag(ch, AffFlag.SPIRIT):
                 ch.send("Not while you're dead!\r\n")
                 return
-            to = next((d for d in DESTINATIONS if str_eq_nocase(arg2, d.planet)), None)
+            to = next((d for d in DESTINATIONS if arg2.lower() == d.planet.lower()), None)
             if to is None:
                 ch.send(
                     "Syntax: song teleport (earth | vegeta | namek | aether | konack | kanassa | arlia | frigid)\r\n"

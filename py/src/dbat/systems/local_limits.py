@@ -42,7 +42,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     char_to_room,
     obj_to_room,
@@ -72,7 +71,7 @@ from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log, mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
-from dbat.vnum import opt_le, raw_or_none
+from dbat.vnum import raw_or_none
 lazy from dbat.combat.death import death_cry, die
 lazy from dbat.combat.rewards import kill_gain
 lazy from dbat.commands.movement import CmdFly, has_o2
@@ -189,7 +188,7 @@ def gain_exp(ch: Character, gain: int) -> None:
     if gain > 0:
         gain = min(g.config_info.play.max_exp_gain, gain)  # put a cap on the max gain per kill
         obj = ch.equipment[WearSlot.SHOULDERS]
-        if obj is not None and obj_get_vnum(obj) == obj_vnum(1127):
+        if obj is not None and obj.item_number == obj_vnum(1127):
             spar = gain
             gain = int(gain + gain * 2.5)
             spar = gain - spar
@@ -251,7 +250,7 @@ def gain_condition(ch: Character, condition: Condition, value: int) -> None:
         return
     if ch.condition(condition) < 0:
         return
-    if opt_le(ch.in_room, room_vnum(1)):
+    if ch.in_room is None or ch.in_room <= room_vnum(1):
         return
     if has_flag(ch, PlayerFlag.WRITING):
         return
@@ -439,15 +438,14 @@ def _healthy_check(ch: Character) -> None:
         ch.send("@CYou feel your body recover from all its ailments!@n\r\n")
 
 
-_STARDUST = frozenset(
-    range(1110, 1120)
-)  # the armour, cloak, hood, belt, pants, gauntlets, boots, bracer, talisman, signet
+# the armour, cloak, hood, belt, pants, gauntlets, boots, bracer, talisman, signet
+_STARDUST = frozenset(obj_vnum(n) for n in range(1110, 1120))
 
 
 def _wearing_stardust(ch: Character) -> bool:
     """The full set of stardust armour worn: every one of its ten pieces. (The C++ asked for 26 worn, with 22 places
     to wear anything, so it never happened: L4.)"""
-    return {raw_or_none(obj_get_vnum(obj)) for obj in ch.equipment} >= _STARDUST
+    return {obj.item_number for obj in ch.equipment} >= _STARDUST
 
 
 def _in_regen_room(ch: Character) -> bool:
@@ -461,7 +459,7 @@ def _in_regen_room(ch: Character) -> bool:
 
 def _sits_on(ch: Character, vnum: int) -> bool:
     chair = ch.sits
-    return chair is not None and obj_get_vnum(chair) == obj_vnum(vnum)
+    return chair is not None and chair.item_number == obj_vnum(vnum)
 
 
 def _standing_hoshijin_bonus(ch: Character) -> bool:
@@ -1434,7 +1432,7 @@ def _glacial_wall(j: Object) -> bool:
 def _ice(j: Object) -> bool:
     """Ice melts; True if it's gone."""
     g = j.world
-    if obj_get_vnum(j) == obj_vnum(79):
+    if j.item_number == obj_vnum(79):
         if j.in_room is not None and rand_number(g, 1, 2) == 2:
             return _glacial_wall(j)
         return False
@@ -1485,7 +1483,7 @@ def _rent_free_left_lying(j: Object) -> bool:
         and j.worn_by is None
         and j.carried_by is None
         and auction_obj(g) is not j
-        and obj_get_vnum(j) != obj_vnum(7200)
+        and j.item_number != obj_vnum(7200)
         and g.now() - j.lload > 240
         and j.lload > 0
     ):
@@ -1509,7 +1507,7 @@ def _corpse_rots(j: Object) -> bool:
 
 def _tank_recharges(j: Object) -> bool:
     """An empty healing tank gains a little charge, now and then."""
-    if obj_get_vnum(j) == obj_vnum(65) and j.healcharge < 20 and j.sitting is None:
+    if j.item_number == obj_vnum(65) and j.healcharge < 20 and j.sitting is None:
         j.healcharge = j.healcharge + rand_number(j.world, 0, 1)
     return False
 
@@ -1529,7 +1527,7 @@ _DECAY_KINDS: tuple[tuple[Callable[[Object], bool], Callable[[Object], bool]], .
         lambda j: _burns_out(j, "A glowing portal fades from existence.", "A glowing portal fades from existence."),
     ),
     (
-        lambda j: obj_get_vnum(j) == obj_vnum(1306),
+        lambda j: j.item_number == obj_vnum(1306),
         lambda j: _burns_out(
             j, "The $p@n settles to the ground and goes out.", "A $p@n settles to the ground and goes out."
         ),

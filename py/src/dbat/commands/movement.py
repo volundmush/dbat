@@ -58,7 +58,6 @@ from dbat.entities.character_utils import (
     room_planet_zenith,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import (
     char_to_room,
     obj_to_room,
@@ -101,8 +100,8 @@ from dbat.util.ctype import upper
 from dbat.util.formatting import str_format
 from dbat.util.log import log_death_trap, mud_log
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import AN, add_commas, fname, str_eq_nocase, until_nul
-from dbat.vnum import opt_gt, vnum_or_none
+from dbat.util.stringutils import AN, add_commas, fname
+from dbat.vnum import vnum_or_none
 lazy from dbat.commands.offense.general import CmdFlee
 lazy from dbat.commands.olc import buildwalk
 lazy from dbat.dg import events
@@ -444,7 +443,7 @@ def _orbit_at(room: room_vnum | None) -> _orbit | None:
 
 def _land_location(ch: Character, o: _orbit, arg: str) -> room_vnum:
     """Where ch lands from this orbit, for the place named."""
-    place = next((room for name, room in o.places if str_eq_nocase(arg, name)), None)
+    place = next((room for name, room in o.places if arg.lower() == name.lower()), None)
     if place is not None:
         return room_vnum(place)
     ch.send(o.unknown)
@@ -926,7 +925,7 @@ def perform_move(ch: Character, dir_: Direction, need_specials_check: bool) -> b
         ch.send("Report this direction, it is illegal.\r\n")
     else:
         for wall in g.room_contents(ch.in_room):
-            if obj_get_vnum(wall) == obj_vnum(79) and wall.cost == dir_.id:
+            if wall.item_number == obj_vnum(79) and wall.cost == dir_.id:
                 ch.send("That direction has a glacial wall blocking it.\r\n")
                 return False
 
@@ -1215,7 +1214,7 @@ class Move(Command):
             return
         if not ch.gets_past_blockers():
             return
-        if opt_gt(ch.listenroom, room_vnum(0)):
+        if ch.listenroom is not None and ch.listenroom > room_vnum(0):
             ch.send("You stop eavesdropping.\r\n")
             ch.listenroom = room_vnum(0)
         if not ch.is_npc() and not _set_gait(ch):
@@ -1323,9 +1322,9 @@ def _find_door(ch: Character, type_: str, dir_: str, cmdname: str) -> Direction 
 def _has_key(ch: Character, key: obj_vnum | None) -> bool:
     if key == obj_vnum(1):
         return True
-    if any(obj_get_vnum(o) == key for o in ch.inventory):
+    if any(o.item_number == key for o in ch.inventory):
         return True
-    return any((eq := ch.equipment[i]) is not None and obj_get_vnum(eq) == key for i in WearSlot)
+    return any((eq := ch.equipment[i]) is not None and eq.item_number == key for i in WearSlot)
 
 
 @dataclass(frozen=True, slots=True)
@@ -1473,7 +1472,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             to(ch.in_room, vehicle)
             if not d.you:
                 pass  # locks are silent
-            elif opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
+            elif obj.item_number is not None and obj.item_number > obj_vnum(19199):
                 g.send_to_room(ch.in_room, d.inside_ship[0])
                 g.send_to_room(vehicle.in_room, d.inside_ship[1])
                 if has_flag(g.room(vehicle.in_room), RoomFlag.SPACE):
@@ -1488,7 +1487,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             char_to_room(ch, num)
             if not d.you:
                 pass  # locks are silent
-            elif opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
+            elif obj.item_number is not None and obj.item_number > obj_vnum(19199):
                 g.send_to_room(num, d.outside_ship[0])
                 g.send_to_room(hatch.in_room, d.outside_ship[1])
                 if obj.in_room is not None and has_flag(g.room(obj.in_room), RoomFlag.SPACE):
@@ -1512,7 +1511,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
 
     # Notify the room.
     dbuf = "" if obj is not None else nn(door).label
-    keyword = "" if obj is not None else until_nul(nn(ch.exit(nn(door))).keyword)  # NUL-ended: a std::string field
+    keyword = "" if obj is not None else nn(ch.exit(nn(door))).keyword  # NUL-ended: a std::string field
     buf += str_format(
         "{}{}{}{}.",
         "" if obj is not None else "the ",
@@ -1563,9 +1562,7 @@ def _ok_pick(
         ch.send("You have no idea how!\r\n")
         return False
     if not any(
-        obj_get_vnum(obj) == obj_vnum(18)
-        and not has_flag(obj, ExtraFlag.BROKEN)
-        and not has_flag(obj, ExtraFlag.FORGED)
+        obj.item_number == obj_vnum(18) and not has_flag(obj, ExtraFlag.BROKEN) and not has_flag(obj, ExtraFlag.FORGED)
         for obj in ch.inventory
     ):
         ch.send("You need a lock picking kit.\r\n")
@@ -2219,9 +2216,9 @@ class CmdFly(Command):
             _take_off(ch, 1, "@WYou slowly take off into the sky.@n", "@W$n slowly takes off into the sky.@n")
             return
         # quirk: any other word does nothing
-        if str_eq_nocase("high", arg):
+        if arg.lower() == "high":
             _take_off(ch, 2, "@WYou rocket high into the sky.@n", "@W$n rockets high into the sky.@n")
-        elif str_eq_nocase("space", arg):
+        elif arg.lower() == "space":
             _fly_space(ch)
 
 
@@ -2252,7 +2249,7 @@ def _seat_named(ch: Character, arg: str, chairs_too: bool, not_that: str) -> Obj
     if seat is None:
         ch.send("That isn't here.\r\n")
         return None
-    if obj_get_vnum(seat) == obj_vnum(65):
+    if seat.item_number == obj_vnum(65):
         ch.send("You can't get on that!\r\n")
         return None
     if seat.sitting is not None:

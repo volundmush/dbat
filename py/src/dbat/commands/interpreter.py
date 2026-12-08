@@ -20,7 +20,6 @@ from dbat.systems.disabled import check_disabled
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import str_eq_nocase
 lazy from dbat.dg import events
 
 __all__ = ["command_interpreter", "special"]
@@ -40,8 +39,8 @@ _LIQUEFIED_TOO = ("liquefy", "ingest")
 
 
 def _allowed_while_restrained(cmd: str, liquefied: bool) -> bool:
-    return any(str_eq_nocase(cmd, c) for c in _ALWAYS) or (
-        liquefied and any(str_eq_nocase(cmd, c) for c in _LIQUEFIED_TOO)
+    return any(cmd.lower() == c.lower() for c in _ALWAYS) or (
+        liquefied and any(cmd.lower() == c.lower() for c in _LIQUEFIED_TOO)
     )
 
 
@@ -133,7 +132,7 @@ def command_interpreter(ch: Character, argument: str) -> None:
     # special case to handle one-character, non-alphanumeric commands; requested by many people so "'hi" or
     # ";godnet test" is possible. Patch sent by Eric Green and Stefan Wasilewski.
     if not is_alpha(argument[0]):
-        arg = argument[0].split("\0", 1)[0]
+        arg = argument[0]
         line = argument[1:]
     else:  # the command word, lowercased; forced and scripted lines can be longer than typed ones
         length = 0
@@ -141,7 +140,7 @@ def command_interpreter(ch: Character, argument: str) -> None:
         while length < len(argument) and not is_space(argument[length]) and length < MAX_INPUT_LENGTH - 1:
             word.append(to_lower(argument[length]))
             length += 1
-        arg = "".join(word).split("\0", 1)[0]
+        arg = "".join(word)
         line = argument[length:]
         while line and not is_space(line[0]):  # any part of an over-long word that didn't fit is dropped
             line = line[1:]

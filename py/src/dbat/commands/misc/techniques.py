@@ -44,7 +44,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import (
     room_get_dir_option,
@@ -66,8 +65,8 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
-from dbat.vnum import opt_ge, opt_le, opt_lt
+from dbat.util.stringutils import add_commas, parse_int
+from dbat.vnum import vnum_range
 
 __all__ = [
     "CmdAdrenaline",
@@ -480,14 +479,18 @@ _WARP_SEAS = (
 )
 
 
-def _in_range(r: room_vnum | None, lo: int, hi: int) -> bool:
-    """lo <= r < hi"""
-    return opt_ge(r, room_vnum(lo)) and opt_lt(r, room_vnum(hi))
+# The rooms of the seas, besides Namek's water
+_SEAS = (
+    vnum_range(4600, 4699),
+    vnum_range(795, 1098),
+    vnum_range(15100, 15298),
+    vnum_range(13155, 13198),
+    vnum_range(12103, 12288),
+)
 
 
 def _at_sea(g: GameWorld, r: room_vnum | None) -> bool:
-    return (_in_range(r, 4600, 4700) or _in_range(r, 795, 1099) or _in_range(r, 15100, 15299) or _in_range(r, 13155, 13199)
-            or (has_flag(g.room(r), RoomFlag.NAMEK) and room_sect(g, r) == Sector.WATER) or _in_range(r, 12103, 12289))  # fmt: skip
+    return any(r in sea for sea in _SEAS) or (has_flag(g.room(r), RoomFlag.NAMEK) and room_sect(g, r) == Sector.WATER)
 
 
 # The directions a glacial wall can block, and the side of the wall seen from the other room
@@ -586,7 +589,7 @@ class CmdMultiform(Command):
 
         arg, _ = take_arg(argument)
 
-        if str_eq_nocase(arg, "merge"):
+        if arg.lower() == "merge":
             if not any(_is_clone_of(tch, ch) for tch in g.room_people(ch.in_room)):
                 ch.send("You have no multiforms present to merge with!\r\n")
                 return
@@ -595,7 +598,7 @@ class CmdMultiform(Command):
                     tch.extract()
             return
 
-        if not str_eq_nocase(arg, "split"):
+        if arg.lower() != "split":
             ch.send("Huh? Try help multiform\r\n")
             return
         cost = int((ch.maximum_ki() * 0.005) + (ch.maximum_stamina() * 0.005) + 2)
@@ -783,10 +786,10 @@ class CmdLiquefy(Command):
             ch.send("You do not have enough ki to manage this level of body control!\r\n")
             return
 
-        if str_eq_nocase(arg, "explode"):
+        if arg.lower() == "explode":
             _liquefy_explode(ch, arg2)
             return
-        if not str_eq_nocase(arg, "hide"):
+        if arg.lower() != "hide":
             ch.send(_LIQUEFY_SYNTAX)
             return
         _let_go(ch)
@@ -904,7 +907,7 @@ class CmdScry(Command):
         ch, argument = self.ch, self.args
         cost = 2000
 
-        if not str_eq_nocase(ch.display_name(), "Galeos"):
+        if ch.display_name().lower() != "galeos":
             ch.send("You do not know how to perform that technique.\r\n")
             return
         arg, _ = take_arg(argument)
@@ -959,7 +962,7 @@ def ash_burn(ch: Character | None) -> None:
         return
     g = ch.world
     for obj in g.room_contents(ch.in_room):
-        if obj_get_vnum(obj) != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
+        if obj.item_number != obj_vnum(1306) or axion_dice(g, 0) <= ch.aff_abils.con:
             continue
         if ch.race is not Race.ANDROID and ch.race is not Race.DEMON and ch.race is not Race.ICER:
             ch.reveal_hiding(0)
@@ -995,9 +998,9 @@ class CmdAshcloud(Command):
 
         ash = None  # the last carried
         for obj in ch.inventory:
-            if obj_get_vnum(obj) == obj_vnum(1305):
+            if obj.item_number == obj_vnum(1305):
                 ash = obj
-        if any(obj_get_vnum(obj) == obj_vnum(1306) for obj in g.room_contents(ch.in_room)):
+        if any(obj.item_number == obj_vnum(1306) for obj in g.room_contents(ch.in_room)):
             ch.send("You can not pile more ash into the air without causing it to clump together and settle.\r\n")
             return
         if ash is None:
@@ -1187,7 +1190,7 @@ class CmdShimmer(Command):
             set_flag(ch, PrefFlag.ARENAWATCH, False)
             ch.arenawatch = -1
             ch.send("You stop watching the arena action.\r\n")
-        if not str_eq_nocase(ch.display_name(), "Anubis"):
+        if ch.display_name().lower() != "anubis":
             ch.send("You do not even know how to perform that skill!\r\n")
             return
         if has_flag(ch, PlayerFlag.PILOTING):
@@ -1196,7 +1199,7 @@ class CmdShimmer(Command):
         if has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are inside a healing tank!\r\n")
             return
-        if opt_ge(ch.in_room, room_vnum(19800)) and opt_le(ch.in_room, room_vnum(19899)):
+        if ch.in_room in vnum_range(19800, 19899):
             ch.send("@rYou are in a pocket dimension!@n\r\n")
             return
         if not arg:
@@ -1211,7 +1214,7 @@ class CmdShimmer(Command):
         perc, skill = axion_dice(g, 0), 100
         location = room_vnum(0)
         tar: Character | None = None
-        place = next((room for name, room in _SHIMMER_PLACES if str_eq_nocase(arg, name)), None)
+        place = next((room for name, room in _SHIMMER_PLACES if arg.lower() == name.lower()), None)
         if place is not None:
             location = room_vnum(place)
         else:
@@ -1302,7 +1305,7 @@ class CmdChannel(Command):
             return
 
         ruby = next(
-            (obj for obj in ch.inventory if obj_get_vnum(obj) == obj_vnum(6600) and not has_flag(obj, ExtraFlag.HOT)),
+            (obj for obj in ch.inventory if obj.item_number == obj_vnum(6600) and not has_flag(obj, ExtraFlag.HOT)),
             None,
         )
         if ruby is None:
@@ -1376,9 +1379,9 @@ class CmdHydromancy(Command):
         arg2, rest = take_arg(rest)
         if not arg:
             _hydromancy_syntax(ch, "Syntax 1: hydromancy flood (direction)\r\n")
-        elif str_eq_nocase(arg, "spike"):
+        elif arg.lower() == "spike":
             _hydromancy_spike(ch, skill, chance)
-        elif str_eq_nocase(arg, "flood"):
+        elif arg.lower() == "flood":
             _hydromancy_flood(ch, arg2, skill, chance, cost)
         else:
             _hydromancy_syntax(ch, "Syntax 1: hydromancy (flood) (direction)\r\n")
@@ -1392,7 +1395,7 @@ class CmdKanso(Command):
         g, ch, argument = self.g, self.ch, self.args
         if ch.is_npc():
             return
-        if not str_eq_nocase(ch.display_name(), "Levanthoth"):  # NOT the right player
+        if ch.display_name().lower() != "levanthoth":  # NOT the right player
             ch.send("You do not know how to perform that technique. \r\n")
             return
 
@@ -1611,7 +1614,7 @@ class CmdAdrenaline(Command):
             return
 
         trade = int(ch.basest * percent)
-        if str_eq_nocase(arg, "pl"):
+        if arg.lower() == "pl":
             act(
                 "@GYou focus your mind and begin to overwork your powerful adrenal glands and your wounds begin to heal!@n",
                 ch,
@@ -1622,7 +1625,7 @@ class CmdAdrenaline(Command):
                 ch.send("Some of your stamina was wasted because your powerlevel maxed out.\r\n")
             ch.gain_health(trade, True)
             ch.lose_stamina(trade, 0)
-        elif str_eq_nocase(arg, "ki"):
+        elif arg.lower() == "ki":
             act(
                 "@GYou focus your mind and begin to overwork your powerful adrenal glands and you feel your ki replenish!@n",
                 ch,
@@ -1725,7 +1728,7 @@ class CmdWarppool(Command):
             ch.send("You must be on or in a sea or ocean for warp pool to work.\r\n")
             return
 
-        sea = next((s for s in _WARP_SEAS if str_eq_nocase(s[0], arg)), None)
+        sea = next((s for s in _WARP_SEAS if s[0].lower() == arg.lower()), None)
         if sea is None:
             ch.send(
                 "That is not an acceptable choice. It must be a planet with a large body of water.\n[ earth | frigid | kanassa | namek | aether ]\r\n"
@@ -1802,7 +1805,7 @@ class CmdHyoga(Command):
         if ch.current_ki() < cost:
             ch.send("You do not have enough ki to perform the technique.\r\n")
             return
-        dir_ = next((d for word, d in _WALL_SIDES.items() if str_eq_nocase(word, arg)), None)
+        dir_ = next((d for word, d in _WALL_SIDES.items() if word.lower() == arg.lower()), None)
         if dir_ is None:
             ch.send("That is not an acceptable direction.\n[ N | E | S | W | NE | NW | SE | SW | U | D | I | O ]\r\n")
             return
@@ -1821,7 +1824,7 @@ class CmdHyoga(Command):
 
         # A wall already there, facing this way, is melted instead
         wall = next(
-            (obj for obj in g.room_contents(newroom) if obj_get_vnum(obj) == obj_vnum(79) and obj.cost == dir2.id),
+            (obj for obj in g.room_contents(newroom) if obj.item_number == obj_vnum(79) and obj.cost == dir2.id),
             None,
         )
         if wall is not None:
@@ -1980,7 +1983,7 @@ class CmdStake(Command):
         if has_flag(ch, AffFlag.SPIRIT):
             ch.send("You are dead. You can not stake out a room to return to upon revival.\r\n")
             return
-        if opt_ge(ch.in_room, room_vnum(0)) and opt_le(ch.in_room, room_vnum(14)):
+        if ch.in_room in vnum_range(0, 14):
             ch.send("You can not stake out an immortal room to be revived in.\r\n")
             return
         ch.send("You stake out the room you are in and will return to it if you die and are revived.\r\n")

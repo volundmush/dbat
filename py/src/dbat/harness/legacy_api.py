@@ -260,6 +260,13 @@ def obj_set_size(obj: ObjectTemplate, v: Size) -> None:
     obj.size = v
 
 
+def obj_get_vnum(obj: ObjectTemplate | None) -> obj_vnum | None:
+    """The prototype's vnum (a prototype goes only after every copy of it), or None."""
+    if obj is None:
+        return None
+    return obj.item_number
+
+
 def obj_get_name(obj: ObjectTemplate) -> str:
     return obj.name
 

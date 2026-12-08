@@ -8,7 +8,6 @@ from dbat.consts import AdminLevel
 from dbat.entities import Character
 from dbat.structs import GameWorld
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import str_eq_nocase
 lazy from dbat.storage.etc import save_toplist
 
 __all__ = ["topWrite"]
@@ -58,7 +57,7 @@ def topWrite(ch: Character) -> None:
 
         for x in range(start, finish):
             if not placed:
-                if not str_eq_nocase(g.topname[x], name):  # Name doesn't match
+                if g.topname[x].lower() != name.lower():  # Name doesn't match
                     if value(g, ch) > g.toppoint[x]:
                         _set_place(g, x, value(g, ch), name)
                         placed = True
@@ -68,7 +67,7 @@ def topWrite(ch: Character) -> None:
                     placed = True
                     location = finish
             elif location < finish:  # They have placed: the rest move down
-                if not str_eq_nocase(positions[location], name):  # This isn't their old spot
+                if positions[location].lower() != name.lower():  # This isn't their old spot
                     _set_place(g, x, points[location], positions[location])
                     location += 1
                 else:  # This IS their old spot

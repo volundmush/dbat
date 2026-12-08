@@ -29,7 +29,7 @@ from dbat.registry import id_list
 from dbat.structs import GameWorld
 from dbat.systems.search import get_number, isname, search_target
 from dbat.util.log import mud_log
-from dbat.util.stringutils import is_number, parse_int, str_eq_nocase
+from dbat.util.stringutils import is_number, parse_int
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
@@ -282,7 +282,7 @@ def wear_position(arg: str) -> WearSlot | None:
     """A wear position by its number or name ('held', 'light' and 'wield' too - Welcor), or None."""
     if is_number(arg) and (slot := WearSlot.by_id(parse_int(arg))) is not None:
         return slot
-    return next((where for pos, where in _EQ_POS if str_eq_nocase(pos, arg)), None)
+    return next((where for pos, where in _EQ_POS if pos.lower() == arg.lower()), None)
 
 
 _WEAR_ON = {
@@ -345,7 +345,7 @@ def get_char_in_room(g: GameWorld, room: Room | None, name: str) -> Character | 
 def get_obj_near_obj(obj: Object, name: str) -> Object | None:
     """An object in, around, or in the room of, obj."""
     g = obj.world
-    if str_eq_nocase(name, "self") or str_eq_nocase(name, "me"):
+    if name.lower() == "self" or name.lower() == "me":
         return obj
     if obj.contains:  # is it inside ?
         i = find_in_list(g, name, obj.contains)
@@ -399,7 +399,7 @@ def get_obj_by_obj(obj: Object, name: str) -> Object | None:
     g = obj.world
     if (uid := Uid.parse(name)) is not None:
         return g.object_by_uid(uid)
-    if str_eq_nocase(name, "self") or str_eq_nocase(name, "me"):
+    if name.lower() == "self" or name.lower() == "me":
         return obj
     if obj.contains and (i := find_in_list(g, name, obj.contains)) is not None:
         return i

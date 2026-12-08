@@ -27,7 +27,6 @@ from dbat.entities.character_utils import (
     room_planet_zenith,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_sect,
@@ -42,7 +41,6 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import str_eq_nocase
 from dbat.vnum import raw_or_none
 lazy from dbat.storage.players import intro_known, remember_sensed, sensed
 lazy from dbat.systems.vehicles import find_control
@@ -155,7 +153,7 @@ def do_sradar(ch: Character, argument: str) -> None:
         if ch.admlevel >= AdminLevel.IMMORTAL and noship:
             printmap(ch.in_room, ch, 0, None)
         else:
-            printmap(nn(vehicle).in_room, ch, 0, obj_get_vnum(nn(vehicle)))
+            printmap(nn(vehicle).in_room, ch, 0, nn(vehicle).item_number)
         return
 
     if ch.ping > 0:
@@ -166,17 +164,17 @@ def do_sradar(ch: Character, argument: str) -> None:
     planet = ""
     dir_: Direction | SearchResult = Direction.NORTH
     for typed, name, room in _PLANETS:
-        if str_eq_nocase(arg, typed):
+        if arg.lower() == typed.lower():
             dir_ = find_first_step(g, origin, room_vnum(room))
             planet = name
             break
     else:
         for typed, _, n in _BUOYS:
-            if str_eq_nocase(arg, typed) and not _launched(ch.buoy(n)):
+            if arg.lower() == typed.lower() and not _launched(ch.buoy(n)):
                 ch.send("@wYou haven't launched that buoy.\r\n")
                 return
         for typed, name, n in _BUOYS:
-            if str_eq_nocase(arg, typed) and _launched(ch.buoy(n)):
+            if arg.lower() == typed.lower() and _launched(ch.buoy(n)):
                 dir_ = find_first_step(g, origin, ch.buoy(n))
                 planet = name
                 break
@@ -212,7 +210,7 @@ def _radar_report(ch: Character, dir_: Direction | SearchResult, fcount: int) ->
 def do_radar(ch: Character, argument: str) -> None:
     g = ch.world
     found2 = any(
-        obj_get_vnum(o) == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
+        o.item_number == obj_vnum(12) and not has_flag(o, ExtraFlag.BROKEN) and not has_flag(o, ExtraFlag.FORGED)
         for o in ch.inventory
     )
     if not found2:
@@ -233,7 +231,7 @@ def do_radar(ch: Character, argument: str) -> None:
         for obj in g.room_contents(room):
             if has_flag(obj, ExtraFlag.FORGED):
                 continue
-            if obj_get_vnum(obj) in _DRAGONBALLS:
+            if obj.item_number in _DRAGONBALLS:
                 dir_ = find_first_step(g, ch.in_room, obj.in_room)
                 fcount += 1
                 _radar_report(ch, dir_, fcount)
@@ -244,7 +242,7 @@ def do_radar(ch: Character, argument: str) -> None:
             for obj in tch.inventory:
                 if has_flag(obj, ExtraFlag.FORGED):
                     continue
-                if obj_get_vnum(obj) in _DRAGONBALLS:
+                if obj.item_number in _DRAGONBALLS:
                     dir_ = find_first_step(g, ch.in_room, tch.in_room)
                     fcount += 1
                     _radar_report(ch, dir_, fcount)
@@ -364,7 +362,7 @@ def do_track(ch: Character, argument: str) -> None:
     if not arg and fighting is not None:
         _sense_foe(ch, fighting)
         return
-    if str_eq_nocase(arg, "scan"):  # the entire planet
+    if arg.lower() == "scan":  # the entire planet
         _sense_scan(ch)
         return
     # The person can't see the victim.

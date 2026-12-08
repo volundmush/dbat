@@ -10,7 +10,6 @@ from __future__ import annotations
 
 from dbat.legacy.text import TextReader, scanf
 from dbat.structs import Account
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["ACCOUNT_FIELDS", "customs", "customs_with", "dumps", "intro_name", "loads", "locked_out", "lockout_names"]
 
@@ -67,7 +66,7 @@ def customs_with(reader: TextReader | None, short_description: str) -> str:
     if reader is not None:
         prev = ""
         for line in reader.lines():
-            if not str_eq_nocase(prev, line):
+            if prev.lower() != line.lower():
                 out.append(f"{line}\n")
             prev = line
     out.append(f"{short_description}\n\n")
@@ -79,7 +78,7 @@ def customs(reader: TextReader, for_another: bool) -> str:
     out: list[str] = []
     prev = ""
     for line in reader.lines():
-        if not str_eq_nocase(prev, line):
+        if prev.lower() != line.lower():
             out.append(f"{line}\n")
         prev = line
     return "".join(out)
@@ -91,7 +90,7 @@ def intro_name(text: str, called: str) -> str:
     r = TextReader("", text)
     while (line := r.line()) is not None:
         s = scanf(line, "%49s %99s")
-        if s.read == 2 and str_eq_nocase(called, s[1]):
+        if s.read == 2 and called.lower() == s[1].lower():
             name = s[0]
     return name
 
@@ -102,7 +101,7 @@ def locked_out(text: str, name: str) -> bool:
     known = False
     while (line := r.line()) is not None:
         (word,) = scanf(line, "%49s")
-        if word is not None and str_eq_nocase(name, word):
+        if word is not None and name.lower() == word.lower():
             known = True
     return known
 

@@ -38,7 +38,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.flags import has_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_name
 from dbat.name_table import name_table
 from dbat.net.messages import To, act
@@ -62,8 +61,6 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
     search_replace,
-    str_eq_nocase,
-    until_nul,
 )
 from dbat.vnum import raw_or_none
 lazy from dbat.commands.communication import CmdSay, CmdTell
@@ -273,7 +270,7 @@ def _find_oper_num(token: str) -> ShopOperator | None:
 
 def _evaluate_expression(obj: Object, expr: str) -> bool:
     """Whether obj fits a shop's keyword expression: extra flags or names, with ( ) | & and ^ for not."""
-    expr = until_nul(expr)  # where the C string it was ended
+    expr = expr  # where the C string it was ended
     if not expr:  # Allows opening ( first.
         return True
 
@@ -289,7 +286,7 @@ def _evaluate_expression(obj: Object, expr: str) -> bool:
             while at < len(expr) and not is_space(expr[at]) and _find_oper_num(expr[at]) is None:
                 at += 1
             name = expr[start:at]
-            index = next((i for i in range(ExtraFlag.count()) if str_eq_nocase(name, ExtraFlag.labels()[i])), None)
+            index = next((i for i in range(ExtraFlag.count()) if name.lower() == ExtraFlag.labels()[i].lower()), None)
             if index is not None:
                 vals.push(int(has_flag(obj, nn(ExtraFlag.from_bit(index)))))
             else:
@@ -453,9 +450,9 @@ def _sell_price(obj: Object, shop: Shop, keeper: Character, seller: Character) -
     sell_cost_modifier = min(sell_cost_modifier, buy_cost_modifier)
 
     adjust = 1.0
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     for k in g.each_object():
-        if obj_get_vnum(k) == vnum:
+        if k.item_number == vnum:
             adjust -= 0.00025
     adjust = max(adjust, 0.15)
 
@@ -814,7 +811,7 @@ def _list_object(obj: Object, cnt: int, aindex: int, shop: Shop, keeper: Charact
         " {:>2d})  {:>9} {} {:>3d} {:>13}\r\n",
         aindex,
         quantity,
-        printf_width(itemname, count_color_chars(until_nul(itemname)) + 36, True),
+        printf_width(itemname, count_color_chars(itemname) + 36, True),
         displevel,
         add_commas(_buy_price(obj, shop, keeper, ch)),
     )

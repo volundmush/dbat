@@ -28,7 +28,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room, object_list_new_owner
 from dbat.net.messages import act
 from dbat.skills import Skill
@@ -204,7 +203,7 @@ def make_player_corpse(ch: Character) -> None:
     corpse.timer = g.config_info.play.max_pc_corpse_time
     set_flag(corpse, ExtraFlag.UNIQUE_SAVE, True)
     for obj in ch.inventory:
-        if not _stays_with_owner(obj_get_vnum(obj)):
+        if not _stays_with_owner(obj.item_number):
             obj.leave()
             corpse.inventory.add(obj)
     _take_gold(corpse, ch)

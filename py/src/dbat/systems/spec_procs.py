@@ -34,10 +34,9 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import add_commas, parse_int, str_eq_nocase
+from dbat.util.stringutils import add_commas, parse_int
 lazy from dbat.commands.objects import CmdDrop
 lazy from dbat.entities.characters import clear_char
-lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import char_to_room, obj_to_room
 lazy from dbat.entities.room_utils import (
     room_get_gravity,
@@ -349,7 +348,7 @@ def _last_in_room(ch: Character, vnum: int) -> Object | None:
     g = ch.world
     found: Object | None = None
     for i in g.room_contents(ch.in_room):
-        if obj_get_vnum(i) == obj_vnum(vnum):
+        if i.item_number == obj_vnum(vnum):
             found = i
     return found
 
@@ -369,7 +368,7 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
         ch.send(_HTANK_HELP)
         return True
 
-    if str_eq_nocase("enter", arg):
+    if arg.lower() == "enter":
         if has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are already inside a healing tank!\r\n")
             return True
@@ -409,7 +408,7 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
         ch.sits = htank
         htank.sitting = ch
         return True
-    if str_eq_nocase("exit", arg):
+    if arg.lower() == "exit":
         if not has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are not inside a healing tank.\r\n")
             return True
@@ -419,7 +418,7 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
         htank.sitting = None
         ch.sits = None
         return True
-    if str_eq_nocase("check", arg):
+    if arg.lower() == "check":
         charge = htank.healcharge
         if 0 < charge < 20:
             ch.send("The healing tank has {:d} bars of energy displayed on its meter.\r\n", charge)
@@ -462,7 +461,7 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         return True
 
     for words, field, capped in _AUGMENTS:
-        if not (str_eq_nocase(words[0], arg) or str_eq_nocase(words[1], arg)):
+        if not (words[0].lower() == arg.lower() or words[1].lower() == arg.lower()):
             continue
         stat = getattr(r, field)
         cost = stat * 1200
@@ -527,13 +526,13 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
 
     room = ch.in_room
     heavy_world = has_flag(g.room(room), RoomFlag.VEGETA) or has_flag(g.room(room), RoomFlag.GRAVITYX10)
-    if str_eq_nocase("N", arg) or str_eq_nocase("n", arg) or str_eq_nocase("0", arg):
+    if arg.lower() == "n" or arg.lower() == "n" or arg.lower() == "0":
         if obj.weight == 0:
             ch.send("The gravity generator is already set to that.\r\n")
             return True
         _gravity_set(ch, obj, "normal", 10 if heavy_world else 0, 0, False)
         return True
-    if str_eq_nocase("10", arg):
+    if arg.lower() == "10":
         if obj.weight == 10:
             ch.send("The gravity generator is already set to that.\r\n")
             return True
@@ -546,7 +545,7 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
             _gravity_set(ch, obj, "ten times", 10, 10, False)
         return True
     for setting, said in _GRAVITIES:
-        if str_eq_nocase(str(setting), arg):
+        if str(setting).lower() == arg.lower():
             if obj.weight == setting:
                 ch.send("The gravity generator is already set to that.\r\n")
                 return True
@@ -611,7 +610,7 @@ def _bank_wire(ch: Character, argument: str) -> None:
         if not d.account.user:
             ch.send("There is an error. Report to Iovan.")
             return
-        if any(str_eq_nocase(vict.display_name(), slot) for slot in d.account.slots):
+        if any(vict.display_name().lower() == slot.lower() for slot in d.account.slots):
             ch.send("You can not transfer money to your own offline characters...")
             vict.free()
             return

@@ -50,7 +50,6 @@ from dbat.consts.other.screen import (
 )
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
-from dbat.util.stringutils import until_nul
 
 __all__ = ["Colourized", "colourize"]
 
@@ -101,7 +100,7 @@ class Colourized(NamedTuple):
 def _choice(choices: Mapping[int, str], i: int) -> str:
     """A player's colour choice i, or the default."""
     chosen = choices.get(i)
-    return until_nul(chosen) if chosen else default_color_choices[i]
+    return chosen if chosen else default_color_choices[i]
 
 
 def colourize(g: HasRng, txt: str, parse: bool, choices: Mapping[int, str], maxlen: int) -> Colourized:

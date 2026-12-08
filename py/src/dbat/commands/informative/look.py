@@ -38,7 +38,7 @@ from dbat.structs import extra_descr_data, room_direction_data
 from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-from dbat.util.stringutils import fname, str_eq_nocase
+from dbat.util.stringutils import fname
 from dbat.vnum import raw_or_none, room_vnum
 
 # Portal appearance types
@@ -193,13 +193,13 @@ def _exit_seen_by_immortal(ch: Character, exit_: room_direction_data, dir_: str,
         mud_log("ERROR: {} found error direction {} at room {:d}", ch.display_name(), door.name,
                 raw_or_none(ch.in_room))  # fmt: skip
         return False
-    named = fname(kw) if not str_eq_nocase(fname(kw), "undefined") else "opening"
+    named = fname(kw) if fname(kw).lower() != "undefined" else "opening"
     argh = str_format("{} ", named)
     line[0] += str_format(
         "                    The {}{} {} {} {}{}.\r\n",
         "@rsecret@w " if ExitFlag.SECRET in exit_.exit_info else "",
-        fname(kw) if kw and not str_eq_nocase(fname(kw), "undefined") else "opening",
-        "are" if "s " in argh.split("\0", 1)[0] else "is",
+        fname(kw) if kw and fname(kw).lower() != "undefined" else "opening",
+        "are" if "s " in argh else "is",
         "closed" if ExitFlag.CLOSED in exit_.exit_info else "open",
         "and locked" if ExitFlag.LOCKED in exit_.exit_info else "and unlocked",
         " (pickproof)" if ExitFlag.PICKPROOF in exit_.exit_info else "",
@@ -247,11 +247,10 @@ def _do_auto_exits(target_room: room_vnum | None, ch: Character, exit_mode: Exit
     from dbat.entities.room_utils import room_get_dir_option, room_sect
     from dbat.systems.maputils import printmap
     from dbat.util.stringutils import CAP
-    from dbat.vnum import opt_ge
 
     if exit_mode == ExitDisplay.OFF:
         ch.send("@D------------------------------------------------------------------------@n\r\n")
-    space = room_sect(g, target_room) == Sector.SPACE and opt_ge(target_room, room_vnum(20000))
+    space = room_sect(g, target_room) == Sector.SPACE and (target_room is not None and target_room >= room_vnum(20000))
     if exit_mode == ExitDisplay.NORMAL and not space and ch.in_room == target_room:
         # Compass and Auto-map - Iovan 9-11-10
         ch.send("@D------------------------------------------------------------------------@n\r\n")
@@ -582,7 +581,6 @@ def look_at_room(target_room: room_vnum | None, ch: Character, ignore_brief: int
 
 def _look_in_direction(ch: Character, dir_: Direction) -> None:
     g = ch.world
-    from dbat.entities.objects import obj_get_vnum
     from dbat.vnum import obj_vnum
 
     exit_ = ch.exit(dir_)
@@ -591,7 +589,7 @@ def _look_in_direction(ch: Character, dir_: Direction) -> None:
         return
     if exit_.general_description:
         ch.send("{}", exit_.general_description)
-    elif next((o for o in ch.inventory if obj_get_vnum(o) == obj_vnum(17)), None) is None:
+    elif next((o for o in ch.inventory if o.item_number == obj_vnum(17)), None) is None:
         ch.send("You were unable to discern anything about that direction. Try looking again...\r\n")
         ch.inventory.add(g.read_object(obj_vnum(17)))
     kw = _exit_keyword(exit_)
@@ -648,14 +646,13 @@ _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 def _look_in_container(ch: Character, obj: Object, bits: object | None) -> None:
     from dbat.commands.informative.show import list_obj_to_char
     from dbat.consts import ContainerFlag, FindFlag
-    from dbat.entities.objects import obj_get_vnum
     from dbat.net.messages import act
 
     if has_flag(obj, ContainerFlag.CLOSED):
         ch.send("It is closed.\r\n")
         return
     ch.send("{}", obj.short_description)
-    v = obj_get_vnum(obj)
+    v = obj.item_number
     if obj.type_flag == ItemType.CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
         act("$n looks in $p.", ch, obj)
     if bits == FindFlag.OBJ_INV:

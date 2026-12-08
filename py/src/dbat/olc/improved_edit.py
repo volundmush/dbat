@@ -8,10 +8,9 @@ from typing import TYPE_CHECKING
 
 from dbat.consts import PAGE_WIDTH, ConnectionState, StringAdd
 from dbat.util.args import skip_spaces, take_word
-from dbat.util.cscan import scanf
 from dbat.util.ctype import is_alpha
 from dbat.util.formatting import str_format
-from dbat.util.stringutils import CAP, count_color_chars, parse_int, until_nul
+from dbat.util.stringutils import CAP, count_color_chars, parse_int, take_int
 lazy from dbat.dg.olc import format_script
 lazy from dbat.net.session import GameSession
 
@@ -30,13 +29,14 @@ ALL_LINES = 999999  # the last line of a range given no end
 
 def _scan_range(arg: str) -> tuple[int, int, int]:
     """Reads "<low>" or "<low> - <high>": (2, low, high), (1, low, _), or (0, _, _) when there is no number."""
-    first = scanf(arg, "%d")
-    if first.read != 1:
+    first = take_int(arg)
+    if first is None:
         return 0, 0, 0
-    rest = skip_spaces(first.rest)
-    if rest.startswith("-") and (second := scanf(rest[1:], "%d")).read == 1:
-        return 2, first[0], second[0]
-    return 1, first[0], 0
+    low, rest = first
+    rest = skip_spaces(rest)
+    if rest.startswith("-") and (second := take_int(rest[1:])) is not None:
+        return 2, low, second[0]
+    return 1, low, 0
 
 
 def _line_start(text: str, n: int) -> int:
@@ -102,7 +102,7 @@ class _NulText:
             self.chars[i] = c
 
     def from_(self, i: int) -> str:
-        return until_nul("".join(self.chars[i:]))
+        return "".join(self.chars[i:]).partition("\0")[0]
 
 
 def _one_of(chars: str, c: str) -> bool:

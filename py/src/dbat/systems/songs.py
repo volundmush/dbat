@@ -15,7 +15,6 @@ from dbat.consts import (
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.skills import Skill
@@ -83,7 +82,7 @@ def held_instrument(ch: Character) -> obj_vnum | None:
     """The vnum of the last ocarina ch carries, if any"""
     instrument = None
     for obj in ch.inventory:
-        v = obj_get_vnum(obj)
+        v = obj.item_number
         if v in (obj_vnum(8802), obj_vnum(8807)):
             instrument = v
     return instrument

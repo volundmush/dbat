@@ -23,7 +23,6 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.match import partial_match
-from dbat.util.stringutils import str_eq_nocase
 
 __all__ = ["CmdCombine"]
 
@@ -88,7 +87,7 @@ class CmdCombine(Command):
             self.send("You need to be in a group!\r\n")
         elif not word or (leads and not target):
             self.tell_syntax("Cancel")
-        elif str_eq_nocase(word, "stop"):
+        elif word.lower() == "stop":
             self.stop()
         else:
             attack = partial_match(word, GroupAttack, key=lambda a: a.word.replace(" ", ""))

@@ -25,7 +25,6 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import getter, setter
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_sect
 from dbat.net.messages import To, act
@@ -36,7 +35,7 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
-from dbat.vnum import mob_vnum, opt_le, raw_or_none
+from dbat.vnum import mob_vnum, raw_or_none
 
 __all__ = [
     "CmdSummon",
@@ -51,7 +50,7 @@ _LAST_DRAGON_BALL = obj_vnum(26)
 
 def _dragon_ball_index(obj: Object) -> int | None:
     """Which dragon ball obj is, 0 for the one-star to 6 for the seven-star, if it is one."""
-    vnum = obj_get_vnum(obj)
+    vnum = obj.item_number
     if vnum is None or vnum < _FIRST_DRAGON_BALL or vnum > _LAST_DRAGON_BALL:
         return None
     return vnum.value - _FIRST_DRAGON_BALL.value
@@ -252,7 +251,7 @@ def _return_to_life(wch: Character, zero_is_300: bool) -> None:
     if g.room(wch.droom) is None:
         return
     wch.leave()
-    char_to_room(wch, room_vnum(300) if zero_is_300 and opt_le(wch.droom, room_vnum(0)) else wch.droom)
+    char_to_room(wch, room_vnum(300) if zero_is_300 and (wch.droom is None or wch.droom <= room_vnum(0)) else wch.droom)
     look_at_room(wch.in_room, wch, 0)
     wch.send(
         "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n"

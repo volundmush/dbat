@@ -27,7 +27,7 @@ lazy from dbat.skills import Skill
 lazy from dbat.systems.races import race_current_form
 lazy from dbat.util.formatting import str_format
 lazy from dbat.util.rng import rand_number
-lazy from dbat.util.stringutils import add_commas, str_eq_nocase, until_nul
+lazy from dbat.util.stringutils import add_commas
 
 __all__ = ["Vitals", "VitalsTemplate"]
 
@@ -244,7 +244,7 @@ class Vitals:
 
     def lose_ki_percent(self: Character, amt: float, floor: int) -> int:
         """ch's ki down by a share (not held to 0 to 1, unlike decCurKI()); a debugging line for one player kept."""
-        if str_eq_nocase(until_nul(self.name), "Wayland"):
+        if self.name.lower() == "wayland":
             self.send("decCurKIPercent called with: {:f}\r\n", amt)
         fl = 0.0
         if floor > 0:

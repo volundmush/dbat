@@ -26,7 +26,7 @@ from dbat.structs import GameWorld, help_index_element
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
-from dbat.util.stringutils import is_abbrev, parse_int, until_nul
+from dbat.util.stringutils import is_abbrev, parse_int
 lazy from dbat.net.session import GameSession
 
 __all__ = ["HelpEditor", "save_help_to_disk", "start_help_editor"]
@@ -76,7 +76,7 @@ class HelpEditor(Editor):
         self.send(
             "@n-- Help file editor\r\n@g1@n) Keywords    : @y{}\n@g2@n) Entry       :\r\n@y{}"
             "@g3@n) Min Level   : @y{:d}\r\n@gQ@n) Quit\r\nEnter choice : ",
-            until_nul(h.keywords) or "<None>", until_nul(h.entry) or "<None>\r\n", h.min_level,
+            h.keywords or "<None>", h.entry or "<None>\r\n", h.min_level,
         )  # fmt: skip
         self.ask(self.main_choice)
 
@@ -100,8 +100,8 @@ class HelpEditor(Editor):
         """The next entry the keyword abbreviates, if any, to offer instead; otherwise adding one"""
         g = self.world
         following = nn(self.index) + 1  # from the entry the builder chose not to edit
-        keyword = until_nul(self.keyword)
-        while following < len(g.help_table) and not is_abbrev(keyword, until_nul(g.help_table[following].keywords)):
+        keyword = self.keyword
+        while following < len(g.help_table) and not is_abbrev(keyword, g.help_table[following].keywords):
             following += 1
         self.index = following if following < len(g.help_table) else None  # None: a new entry
         self.offer()

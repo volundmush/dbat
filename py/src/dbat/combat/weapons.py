@@ -33,7 +33,6 @@ from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
 from dbat.vnum import obj_vnum
 lazy from dbat.commands.objects import perform_remove
-lazy from dbat.entities.objects import obj_get_vnum
 
 __all__ = [
     "WEAPON_LEVELS",
@@ -143,7 +142,7 @@ def disarm(ch: Character, vict: Character) -> None:
     act_triple(texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict, vict_last=True)
     if not keeps:
         perform_remove(ch, slot)
-        if obj_get_vnum(weapon) != BOUND_SWORD:
+        if weapon.item_number != BOUND_SWORD:
             weapon.leave()
             obj_to_room(weapon, ch.in_room)
 

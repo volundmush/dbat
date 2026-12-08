@@ -27,7 +27,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, Shop
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_zone, room_sunken
 from dbat.net.messages import To, act
 from dbat.races import Race
@@ -173,7 +172,7 @@ def _answer_huge_attack(ch: Character) -> None:
     """A huge attack being charged in the room: the mob leaps at whoever is charging it (each one there)."""
     g = ch.world
     for attack in g.room_contents(ch.in_room):
-        if ch.fighting or has_flag(ch, MobFlag.NOKILL) or obj_get_vnum(attack) not in _HUGE_ATTACKS:
+        if ch.fighting or has_flag(ch, MobFlag.NOKILL) or attack.item_number not in _HUGE_ATTACKS:
             continue
         user = attack.user
         if user is not None:

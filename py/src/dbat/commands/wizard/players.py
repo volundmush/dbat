@@ -64,7 +64,6 @@ from dbat.util.stringutils import (
     is_abbrev,
     is_number,
     parse_int,
-    str_eq_nocase,
 )
 from dbat.vnum import raw_or_none, vnum_or_none
 lazy from dbat.systems.guild import print_skills_by_type
@@ -134,9 +133,9 @@ def _lock_write(ch: Character, name: str) -> None:
     kept: list[str] = []
     found = False
     for x, entry in enumerate(names):
-        if x > 0 and str_eq_nocase(names[x - 1], entry):
+        if x > 0 and names[x - 1].lower() == entry.lower():
             continue
-        if not str_eq_nocase(entry, capped):
+        if entry.lower() != capped.lower():
             names[x] = CAP(entry)  # CAP() capitalises in place
             kept.append(names[x])
         else:
@@ -230,7 +229,7 @@ class CmdReward(Command):
                 k.state == ConnectionState.PLAYING
                 and k.character is not None
                 and not k.character.is_npc()
-                and str_eq_nocase(k.account.user, arg)
+                and k.account.user.lower() == arg.lower()
             ):
                 vict = k.character
 
@@ -296,19 +295,19 @@ class CmdPermission(Command):
         arg, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
 
-        if str_eq_nocase("restrict", arg):
+        if arg.lower() == "restrict":
             ch.send("You have restricted character creation to standard race slection.\r\n")
             g.send_to_imm(str_format("PERMISSION: {} restricted races again.", ch.display_name()))
             g.MAJIN_ALLOWED = False  # quirk: saiyans stay allowed
             return
-        if not str_eq_nocase("unrestrict", arg):
+        if arg.lower() != "unrestrict":
             ch.send("You want to @Grestrict@n or @Gunrestrict@n?\r\n")
             return
-        if str_eq_nocase("saiyan", arg2):
+        if arg2.lower() == "saiyan":
             ch.send("You have unrestricted saiyans for the very next character creation.\r\n")
             g.send_to_imm(str_format("PERMISSION: {} unrestricted saiyans.", ch.display_name()))
             g.SAIYAN_ALLOWED = True
-        elif str_eq_nocase("majin", arg2):
+        elif arg2.lower() == "majin":
             ch.send("You have unrestricted majins for the very next character creation.\r\n")
             g.send_to_imm(str_format("PERMISSION: {} unrestricted majins.", ch.display_name()))
             g.MAJIN_ALLOWED = True
@@ -345,10 +344,10 @@ class CmdLockout(Command):
         if not arg:
             ch.send("Syntax: lockout (character)\n        lockout list\r\n")
             return
-        if any(str_eq_nocase(arg, name) for name in _SENIOR_IMMORTALS):
+        if any(arg.lower() == name.lower() for name in _SENIOR_IMMORTALS):
             ch.send("What are you smoking? You can't lockout senior imms.\r\n")
             return
-        if str_eq_nocase(arg, "list"):
+        if arg.lower() == "list":
             _print_lockout(ch)
             return
 
@@ -391,7 +390,7 @@ class CmdAdvance(Command):
             return
         newlevel = parse_int(level)
         if newlevel <= 0:
-            if str_eq_nocase("demote", level):
+            if level.lower() == "demote":
                 victim.level = 1
                 victim.basepl = 150
                 victim.baseki = 150
@@ -784,7 +783,7 @@ def _condition(condition: Condition) -> Callable[[_setting], bool]:
     """Drunk, hunger and thirst: off, or 0 to 48."""
 
     def apply(s: _setting) -> bool:
-        if str_eq_nocase(s.val, "off"):
+        if s.val.lower() == "off":
             s.vict.set_condition(condition, -1)
             s.ch.send("{}'s {} now off.\r\n", s.vict.display_name(), s.field)
             return True
@@ -883,7 +882,7 @@ def _set_class(s: _setting) -> bool:
 
 
 def _set_loadroom(s: _setting) -> bool:
-    if str_eq_nocase(s.val, "off"):
+    if s.val.lower() == "off":
         set_flag(s.vict, PlayerFlag.LOADROOM, False)
         s.vict.load_room = None
         return True
@@ -1236,11 +1235,11 @@ class CmdSet(Command):
             is_file = True
             name, rest = take_word(rest)
             rest = skip_spaces(rest)
-        elif str_eq_nocase(name, "player"):
+        elif name.lower() == "player":
             is_player = True
             name, rest = take_word(rest)
             rest = skip_spaces(rest)
-        elif str_eq_nocase(name, "mob"):
+        elif name.lower() == "mob":
             name, rest = take_word(rest)
             rest = skip_spaces(rest)
 

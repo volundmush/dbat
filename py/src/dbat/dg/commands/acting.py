@@ -13,7 +13,7 @@ from dbat.systems.search import search_target
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import parse_int, str_eq_nocase
+from dbat.util.stringutils import parse_int
 lazy from dbat.commands.offense.beasts import CmdBite
 lazy from dbat.commands.offense.melee import CmdElbow, CmdKick, CmdKnee, CmdPunch
 lazy from dbat.dg.dispatch import Gods, is_valid_target
@@ -49,7 +49,7 @@ def force(r: ObjectRunner | RoomRunner, argument: str) -> None:
     if not arg1 or not line:
         r.log(str_format("{}force called with too few args", r.letter))
         return
-    if str_eq_nocase(arg1, "all"):
+    if arg1.lower() == "all":
         room = r.room()
         if room is None:
             r.log("oforce called by object in NOWHERE")
@@ -84,7 +84,7 @@ def do_mforce(ch: Character, argument: str) -> None:
     if not arg or not rest:
         r.log("mforce: bad syntax")
         return
-    if str_eq_nocase(arg, "all"):
+    if arg.lower() == "all":
         for i in g.each_connection():
             vch = i.character
             if vch is None:
@@ -152,11 +152,11 @@ def do_mheal(ch: Character, argument: str) -> None:
         r.log("mheal called without an argument")
         return
     num = float(parse_int(arg2))
-    if str_eq_nocase(arg, "pl"):
+    if arg.lower() == "pl":
         ch.gain_health_percent(num, True)
-    elif str_eq_nocase(arg, "ki"):
+    elif arg.lower() == "ki":
         ch.gain_ki_percent(num, True)
-    elif str_eq_nocase(arg, "st"):
+    elif arg.lower() == "st":
         ch.gain_stamina_percent(num, True)
     else:
         r.log("mheal called with wrong argument [pl | ki | st]")

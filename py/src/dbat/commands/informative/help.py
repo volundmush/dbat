@@ -33,7 +33,7 @@ from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import printf_digits, str_format
 from dbat.util.log import mudlog
 from dbat.util.screen import COLOR_LEV
-from dbat.util.stringutils import compare_nocase_n, levenshtein_distance, search_block, until_nul
+from dbat.util.stringutils import levenshtein_distance, search_block
 
 __all__ = [
     "CmdBook",
@@ -109,22 +109,25 @@ def search_help(g: GameWorld, argument: str, level: int) -> int | None:
     """The help entry for argument (a binary search of the sorted table, then back to the first that matches, then on
     past those above level), or None."""
     table = g.help_table
-    n = len(argument)
+    want = argument.lower()
+
+    def heads(i: int) -> str:
+        """The start of entry i's keywords, as long as argument, lowered."""
+        return table[i].keywords[: len(want)].lower()
+
     bot = 0
     top = len(table) - 1
-
     while bot <= top:
         mid = (bot + top) // 2
-        chk = compare_nocase_n(argument, table[mid].keywords, n)
-        if not chk:
-            while mid > 0 and not compare_nocase_n(argument, table[mid - 1].keywords, n):
+        if heads(mid) == want:
+            while mid > 0 and heads(mid - 1) == want:
                 mid -= 1
             while level < table[mid].min_level and mid < (bot + top) // 2:
                 mid += 1
-            if compare_nocase_n(argument, table[mid].keywords, n):
+            if heads(mid) != want:
                 break
             return mid
-        if chk > 0:
+        if want > heads(mid):
             bot = mid + 1
         else:
             top = mid - 1
@@ -151,7 +154,7 @@ class CmdHelp(Command):
 
         text = text.replace(" ", "-")
 
-        topic = search_help(g, until_nul(text), ch.admlevel)
+        topic = search_help(g, text, ch.admlevel)
         if topic is None:
             ch.send("There is no help on that word.\r\n")
             if ch.admlevel < AdminLevel.GOD:

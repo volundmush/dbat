@@ -34,13 +34,12 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
-from dbat.legacy.text import TextReader, is_skipped_line, scan_float, scanf
+from dbat.legacy.text import TextReader, is_skipped_line, scan_float, scanf, until_nul
 from dbat.structs import GameWorld, shop_buy_data
 from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log
-from dbat.util.stringutils import str_eq_nocase, until_nul
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
 
 __all__ = ["dumps", "loads"]
@@ -130,7 +129,7 @@ def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[s
         if not buf.startswith("-1"):
             for i in ItemType:
                 name = i.label
-                if len(buf) >= len(name) and str_eq_nocase(buf[: len(name)], name):
+                if len(buf) >= len(name) and buf[: len(name)].lower() == name.lower():
                     num = i.id
                     buf = buf[len(name) :]
                     break

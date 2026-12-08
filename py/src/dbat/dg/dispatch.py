@@ -36,7 +36,6 @@ from dbat.util.ctype import is_punct, is_space, to_lower
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
-from dbat.util.stringutils import str_eq_nocase
 lazy from dbat.dg.uids import uid_text
 
 __all__ = [
@@ -228,7 +227,7 @@ def _has_text(g: GameWorld, t: Trigger, what: str) -> bool:
 def _command_matches(t: Trigger, cmd: str) -> bool:
     """Whether a command trigger's text starts cmd, ignoring case, or is '*' for any command."""
     word = t.arglist
-    return word[0] == "*" or (len(cmd) >= len(word) and str_eq_nocase(cmd[: len(word)], word))
+    return word[0] == "*" or (len(cmd) >= len(word) and cmd[: len(word)].lower() == word.lower())
 
 
 def _set_command_vars(t: Trigger, actor: Character, cmd: str, argument: str) -> None:

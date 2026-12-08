@@ -18,8 +18,6 @@ __all__ = [
     "int16",
     "int32",
     "int64",
-    "uint8",
-    "uint16",
     "uint32",
     "uint64",
 ]
@@ -47,16 +45,6 @@ def cmod(a: int, b: int) -> int:
 def int8(v: int) -> int:
     """v stored in a (signed) char: its low 8 bits, two's complement."""
     return (v + 0x80) % 0x100 - 0x80
-
-
-def uint8(v: int) -> int:
-    """v stored in a uint8_t (an unsigned char): its low 8 bits."""
-    return v & 0xFF
-
-
-def uint16(v: int) -> int:
-    """v stored in a uint16_t: its low 16 bits."""
-    return v & 0xFFFF
 
 
 def int16(v: int) -> int:

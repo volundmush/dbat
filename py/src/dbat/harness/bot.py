@@ -226,9 +226,8 @@ def nn_desc(ch: Character) -> GameSession:
 
 
 def _player_in_game(g: GameWorld, name: str) -> bool:
-    from dbat.util.stringutils import str_eq_nocase
 
-    return any(not ch.is_npc() and str_eq_nocase(ch.display_name(), name) for ch in g.each_character())
+    return any(not ch.is_npc() and ch.display_name().lower() == name.lower() for ch in g.each_character())
 
 
 def _equip_bot(ch: Character, kit: int) -> None:

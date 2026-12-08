@@ -50,7 +50,6 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_list_from, obj_list_from
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_is_dark, room_sect
 from dbat.net.messages import To, act
 from dbat.races import Race
@@ -66,8 +65,8 @@ from dbat.util.asserts import nn
 from dbat.util.formatting import as_pointer, str_format
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import AN, add_commas, str_eq_nocase, upper_first
-from dbat.vnum import opt_gt, opt_le, raw_or_none
+from dbat.util.stringutils import AN, add_commas, upper_first
+from dbat.vnum import raw_or_none
 
 __all__ = [
     "diag_char_to_char",
@@ -200,9 +199,9 @@ def _show_obj_long(obj: Object, ch: Character, spotted: bool) -> bool:
     if has_flag(obj, ExtraFlag.BURIED):
         _show_buried(obj, ch, spotted)
         return False
-    if obj_get_vnum(obj) == obj_vnum(11):
+    if obj.item_number == obj_vnum(11):
         ch.send("@wA gravity generator, set to {}x gravity, is built here", add_commas(obj.weight))
-    elif obj_get_vnum(obj) == obj_vnum(79):
+    elif obj.item_number == obj_vnum(79):
         ch.send(
             "@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{}@D]@w is blocking access to the @G{}@w direction",
             add_commas(obj.weight),
@@ -231,7 +230,7 @@ def _show_obj_lying(obj: Object, ch: Character) -> bool:
     locked or eaten; False for a posting on something else (nothing more shown)."""
     ch.send("@w")
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS) and (obj.posted_to is None or obj.posttype <= 0):
-        ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj_get_vnum(obj)))
+        ch.send("@D[@G{:d}@D]@w ", raw_or_none(obj.item_number))
         if obj.script and obj.proto_script:
             ch.send("@D[@wT{:d}@D]@w ", obj.proto_script[0])
     if obj.posttype > 0:
@@ -242,9 +241,9 @@ def _show_obj_lying(obj: Object, ch: Character) -> bool:
         ch.send("{}@n", obj.description)
     closed = has_flag(obj, ContainerFlag.CLOSED)
     if obj.type_flag == ItemType.VEHICLE and not closed:
-        if opt_gt(obj_get_vnum(obj), _VEHICLE_HATCHES):
+        if obj.item_number is not None and obj.item_number > _VEHICLE_HATCHES:
             ch.send("\r\n@c...its outer hatch is open@n")
-        elif opt_le(obj_get_vnum(obj), _VEHICLE_HATCHES):
+        elif obj.item_number is None or obj.item_number <= _VEHICLE_HATCHES:
             ch.send("\r\n@c...its door is open@n")
     if obj.type_flag == ItemType.CONTAINER and not obj.is_corpse() and not has_flag(obj, ExtraFlag.SHEATH):
         ch.send(". @D[@rclosed@D]@n" if closed else ". @D[@G-open-@D]@n")
@@ -259,7 +258,7 @@ def _show_obj_lying(obj: Object, ch: Character) -> bool:
 def _show_obj_short(obj: Object, ch: Character) -> None:
     """obj as a line of a list: its name, with tags for its state."""
     if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
-        ch.send("[{:d}] ", raw_or_none(obj_get_vnum(obj)))
+        ch.send("[{:d}] ", raw_or_none(obj.item_number))
         if obj.script and obj.proto_script:
             ch.send("[T{:d}] ", obj.proto_script[0])
     if has_flag(ch, PrefFlag.IHEALTH):
@@ -268,13 +267,13 @@ def _show_obj_short(obj: Object, ch: Character) -> None:
         ch.send("{}", obj.short_description)
     if obj.type_flag == ItemType.FOOD and obj.value[VAL_FOOD_FOODVAL] < obj.foob:
         ch.send(", and it has been ate on.@n")
-    if obj_get_vnum(obj) == obj_vnum(255):
+    if obj.item_number == obj_vnum(255):
         quality = obj.value[0]
         if 0 <= quality < len(_QUALITY):
             ch.send(" @D[@wQuality {}@D]@n", _QUALITY[quality])
-    if obj_get_vnum(obj) == obj_vnum(3424):
+    if obj.item_number == obj_vnum(3424):
         ch.send(" @D[@bInk Remaining@D: @w{:d}@D]@n", obj.value[(6)])
-    if obj_get_vnum(obj) == obj_vnum(3423):
+    if obj.item_number == obj_vnum(3423):
         ch.send(" @D[@B{:d}@D/@B24 Inks@D]@n", obj.value[(6)])
     if has_flag(obj, ExtraFlag.THROW):
         ch.send(" @D[@RThrow Only@D]@n")
@@ -322,12 +321,12 @@ def _show_obj_closely(obj: Object, ch: Character) -> bool:
             ch.send("It looks like an arcane scroll.\r\n")
             display_scroll(ch, obj)
         case ItemType.VEHICLE:
-            if opt_gt(obj_get_vnum(obj), _VEHICLE_HATCHES):
+            if obj.item_number is not None and obj.item_number > _VEHICLE_HATCHES:
                 _door_syntax(ch, "hatch", "Enter hatch")
             else:
                 _door_syntax(ch, "door", "Enter door")
         case ItemType.HATCH:
-            if opt_gt(obj_get_vnum(obj), _VEHICLE_HATCHES):
+            if obj.item_number is not None and obj.item_number > _VEHICLE_HATCHES:
                 _door_syntax(ch, "hatch", "Leave@n")
             else:
                 _door_syntax(ch, "door", "Enter door")
@@ -458,7 +457,7 @@ def show_obj_modifiers(obj: Object, ch: Character) -> bool:
             if not ch.is_npc() and obj.posted_to and obj.posttype <= 0:
                 obj2 = obj.posted_to
                 dvnum = ""
-                dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj_get_vnum(obj2)))
+                dvnum = str_format("@D[@G{:d}@D] @w", raw_or_none(obj2.item_number))
                 ch.send(
                     "\n...{}{} has been posted to it.",
                     dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else "",
@@ -475,7 +474,7 @@ def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: b
     for i in g.objects_in(list_):
         if not i.description:
             continue
-        if str_eq_nocase(i.description, "undefined"):
+        if i.description.lower() == "undefined":
             continue
         num = 0
         d = i
@@ -483,8 +482,8 @@ def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: b
 
             def stacks(j: Object, i: Object = i) -> bool:
                 return (
-                    (str_eq_nocase(j.short_description, i.short_description)
-                     and str_eq_nocase(j.description, i.description))
+                    (j.short_description.lower() == i.short_description.lower()
+                     and j.description.lower() == i.description.lower())
                     and j.item_number == i.item_number
                     and ((has_flag(j, ExtraFlag.BROKEN) and has_flag(i, ExtraFlag.BROKEN))
                          or (not has_flag(j, ExtraFlag.BROKEN) and not has_flag(i, ExtraFlag.BROKEN)))
@@ -498,9 +497,9 @@ def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: b
                          or (has_flag(j, ExtraFlag.DUPLICATE) and has_flag(i, ExtraFlag.DUPLICATE)))
                     and (j.posttype == 0 and i.posttype == 0)
                     and (j.fellow_wall is None and i.fellow_wall is None)
-                    and ((j.value[(0)] == i.value[(0)] and obj_get_vnum(j) == obj_vnum(255)
-                          and obj_get_vnum(i) == obj_vnum(255))
-                         or (obj_get_vnum(j) != obj_vnum(255) and obj_get_vnum(i) != obj_vnum(255)))
+                    and ((j.value[(0)] == i.value[(0)] and j.item_number == obj_vnum(255)
+                          and i.item_number == obj_vnum(255))
+                         or (j.item_number != obj_vnum(255) and i.item_number != obj_vnum(255)))
                 )  # fmt: skip
 
             # an earlier copy has already been shown, with the count
@@ -848,7 +847,7 @@ def _list_mob_at_rest(i: Character, ch: Character) -> None:
         wounds = "@R...Some slight wounds on $s body.@w"
     if wounds is not None:
         act(wounds, i, vict=ch, to=To.VICT)
-    if opt_gt(i.listenroom, room_vnum(0)):
+    if i.listenroom is not None and i.listenroom > room_vnum(0):
         eaves = str_format(
             "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
         )
@@ -1094,7 +1093,7 @@ def _list_tags(i: Character, ch: Character) -> None:
 
 def _list_surroundings(i: Character, ch: Character) -> None:
     """What surrounds i, a line each."""
-    if opt_gt(i.listenroom, room_vnum(0)):
+    if i.listenroom is not None and i.listenroom > room_vnum(0):
         eaves = str_format(
             "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
         )

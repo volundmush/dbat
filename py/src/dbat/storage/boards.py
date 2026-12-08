@@ -83,8 +83,7 @@ def init_boards(g: GameWorld) -> None:
 
     # board files are named by vnum; skip ".cvsignore" and anything else
     for name in names:
-        number = name.split("\0", 1)[0]
-        if not (number and all("0" <= c <= "9" for c in number)):
+        if not (name and all("0" <= c <= "9" for c in name)):
             continue
         try:
             board = load_board(g, obj_vnum(parse_int(name)))

@@ -27,7 +27,6 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
     room_get_gravity,
 )
@@ -36,15 +35,15 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
+from dbat.structs import GameWorld, id_list, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
 from dbat.systems.search import get_obj_in_list_vis, search_target
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
-from dbat.util.stringutils import add_commas, str_eq_nocase
-from dbat.vnum import opt_ge, opt_le
+from dbat.util.stringutils import add_commas
+from dbat.vnum import vnum_range
 
 __all__ = ["CmdMeditate", "CmdPotential", "CmdPushup", "CmdSitup", "CmdTrain"]
 
@@ -149,8 +148,7 @@ def _stat_cap(ch: Character) -> int:
 
 
 def _in_rooms(ch: Character, lo: int, hi: int) -> bool:
-    room = ch.in_room
-    return opt_ge(room, room_vnum(lo)) and opt_le(room, room_vnum(hi))
+    return ch.in_room in vnum_range(lo, hi)
 
 
 class CmdTrain(Command):
@@ -203,7 +201,7 @@ class CmdTrain(Command):
         elif ch.relax_count >= 116:
             cost *= 2
 
-        index = next((i for i, s in enumerate(_STATS) if str_eq_nocase(s.word, arg)), None)
+        index = next((i for i, s in enumerate(_STATS) if s.word.lower() == arg.lower()), None)
         if index is None:
             ch.send("Syntax: train (str | spd | agl | wis | int | con)\r\n")
             return
@@ -711,10 +709,10 @@ class CmdMeditate(Command):
         if not arg:
             ch.send(syntax)
             return
-        if str_eq_nocase(arg, "expand"):
+        if arg.lower() == "expand":
             _expand_mind(ch)
             return
-        if str_eq_nocase(arg, "break"):
+        if arg.lower() == "break":
             _break_mind_link(ch)
             return
 
@@ -722,7 +720,7 @@ class CmdMeditate(Command):
         if obj is None:
             ch.send(syntax)
             return
-        if obj_get_vnum(obj) == obj_vnum(79):
+        if obj.item_number == obj_vnum(79):
             ch.send("It's frozen to the surface.\r\n")
             return
 

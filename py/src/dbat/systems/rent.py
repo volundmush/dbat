@@ -23,7 +23,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import check_unique_id, obj_get_vnum
+from dbat.entities.objects import check_unique_id
 from dbat.storage import rent as rent_files
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld
@@ -118,7 +118,7 @@ def unpack_rented(ch: Character, temp: Object, locate: int) -> None:
         name_from_drinkcon(temp)
         if temp.value[1] != 0:
             name_to_drinkcon(temp, temp.liquid())
-    if obj_get_vnum(temp) in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
+    if temp.item_number in (obj_vnum(20099), obj_vnum(20098)) and ExtraFlag.UNBREAKABLE in temp.extra_flags:
         set_flag(temp, ExtraFlag.UNBREAKABLE, False)
     auto_equip(ch, temp, locate)
 

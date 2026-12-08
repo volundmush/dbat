@@ -33,7 +33,6 @@ from dbat.dg import events
 from dbat.entities import Character, Object, Room, Zone
 from dbat.entities.extract import finish_extractions
 from dbat.entities.flags import has_flag, set_flag
-from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_dir_option, room_sect
 from dbat.structs import GameWorld, reset_com
@@ -307,8 +306,8 @@ def _load_obj(run: _ResetRun, cmd: reset_com) -> None:
     # is counted (the same number, far faster). Only if the room has a limit.
     room_max = 0
     if cmd.arg4 > 0:
-        vnum = obj_get_vnum(obj)
-        room_max = sum(1 for k in g.room_contents(room_vnum(cmd.arg3)) if obj_get_vnum(k) == vnum)
+        vnum = obj.item_number
+        room_max = sum(1 for k in g.room_contents(room_vnum(cmd.arg3)) if k.item_number == vnum)
     obj.add_unique_id()
     obj_to_room(obj, room_vnum(cmd.arg3))
     if room_max and room_max >= cmd.arg4:  # (the C++'s break skips the tmob = nullptr below)

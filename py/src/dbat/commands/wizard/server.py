@@ -27,7 +27,7 @@ from dbat.systems.text_pages import do_reboot
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
-from dbat.util.stringutils import is_abbrev, parse_int, str_eq_nocase
+from dbat.util.stringutils import is_abbrev, parse_int
 lazy from dbat.storage.houses import save_all_houses
 
 __all__ = ["CmdCopyover", "CmdDc", "CmdLag", "CmdSaveall", "CmdShutdown", "CmdWizlock", "CmdWizupdate"]
@@ -55,7 +55,7 @@ class CmdLag(Command):
         for d in g.each_connection():
             who = d.character
             if (
-                who is None or not who.display_name() or not str_eq_nocase(who.display_name(), arg)
+                who is None or not who.display_name() or who.display_name().lower() != arg.lower()
             ):  # or still at the login menus
                 continue
             if who.admlevel > ch.admlevel:
@@ -90,7 +90,7 @@ class CmdShutdown(Command):
             return
         arg, _ = take_arg(argument)
 
-        mode = next((m for m in _SHUTDOWN_MODES if (not m[0] if not arg else str_eq_nocase(arg, m[0]))), None)
+        mode = next((m for m in _SHUTDOWN_MODES if (not m[0] if not arg else arg.lower() == m[0].lower())), None)
         if mode is None:
             ch.send("Unknown shutdown option.\r\n")
             return

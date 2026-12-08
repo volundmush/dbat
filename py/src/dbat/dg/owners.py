@@ -203,10 +203,9 @@ class ObjectOwner(_HasScripts):
 
     def script_description(self: Object) -> str:
         from dbat.dg.diagnostics import obj_room
-        from dbat.entities.objects import obj_get_vnum
         from dbat.util.formatting import str_format
 
-        vnum = raw_or_none(obj_get_vnum(self))
+        vnum = raw_or_none(self.item_number)
         return str_format("obj '{}' #{:d} uid {:d} in room {:d}", self.short_description, vnum, self.id,
                           raw_or_none(obj_room(self)))  # fmt: skip
 

@@ -40,7 +40,6 @@ from dbat.structs import GameWorld, player_special_data, room_vnum
 from dbat.systems.rent import rent_out, save_belongings
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import until_nul
 lazy from dbat.net.session import GameSession
 
 __all__ = ["copyover_check", "copyover_recover", "execute_copyover", "game_info"]
@@ -241,7 +240,7 @@ def execute_copyover(g: GameWorld) -> None:
             d.close()  # throw'em out
             continue
         if d.output.text:
-            send_now(transport, until_nul(d.output.text))  # whatever they haven't been sent yet (to a '\0')
+            send_now(transport, d.output.text)  # whatever they haven't been sent yet (to a '\0')
         if d.state != ConnectionState.PLAYING:
             send_now(transport, "\n\rWhatever you were editing has been lost.\n\r")
         rent_out(player, 0)
