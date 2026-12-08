@@ -12,6 +12,8 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
 - **Pure functions turned into tables** (X1: `sense_location`, `transformation_requirement`): checked by comparing the
   old function with the new over their whole input domain, in the scratchpad, not by scenes. `sense_location` depends
   on zones the fixture world doesn't have (see S1), so no scene could reach most of it anyway.
+- **`mag_affects`** became a table of spells (X1): the `spell_affects` sweep (every spell, on oneself and another)
+  holds it to the old output.
 - **The X1 and X2 targets that aren't pure** have sweeps in `sweep_more.scenes`:
   - `mob_talk`: every topic across races, sexes, alignments, levels and flags. `_mob_respond` is fully reached.
   - `show_obj_to_char`, `look_at_char` and `_list_one_char`: every object of the world, objects in each state, and a
@@ -41,4 +43,6 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
                    (a float), so str_format raises (the sweep leaves TRANS3 out until the fix)
  S3  show.py       a food's condition: "Half Eaten.", "Partially Eaten." and "Whole." (and "Almost gone." for small
                    foods) lack the line ending "Almost gone." has, so the next text runs on
+ S4  mob_talk.py   a hello to a mob of a race with no greetings of its own: "Hmph, yeah hi." is acted to the room as
+                   it is, not said by the mob, so it reads as if no one spoke
 ```

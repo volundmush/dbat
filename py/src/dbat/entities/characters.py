@@ -64,6 +64,22 @@ _MOB_BASE = ((1, 5, 80, 120), (6, 6, 200, 280), (7, 7, 250, 350), (8, 8, 275, 37
              (104, 104, 60000, 80000), (105, 105, 80000, 100000))  # fmt: skip
 
 
+# A mob's gold, for levels below each bound: level times a roll from lo to hi, less something
+_MOB_GOLD: tuple[tuple[int | None, int, int, int], ...] = (
+    (4, 1, 2, 0),
+    (10, 1, 2, 1),
+    (20, 1, 3, 2),
+    (30, 1, 3, 4),
+    (40, 1, 3, 6),
+    (50, 2, 3, 25),
+    (60, 2, 3, 40),
+    (70, 2, 3, 50),
+    (80, 2, 4, 60),
+    (90, 2, 4, 70),
+    (None, 3, 4, 85),
+)
+
+
 def _level_roll(table: tuple[tuple[int, int, int, int], ...], level: int) -> tuple[int, int] | None:
     for lo, hi, a, b in table:
         if lo <= level <= hi:
@@ -126,6 +142,21 @@ def _scaled(n: int, level: int) -> int:
 def _times(n: int, f: float) -> int:
     """n * f, as C++ converts it back to a 64-bit integer."""
     return int(n * f)
+
+
+# A mob's experience, times this for its race
+_MOB_EXP_BY_RACE: dict[Race, float] = {
+    Race.DRAGON: 1.4,
+    Race.ANDROID: 1.25,
+    Race.SAIYAN: 1.1,
+    Race.BIO: 1.2,
+    Race.MAJIN: 1.25,
+    Race.DEMON: 1.1,
+}
+# The races whose commoners aren't worth less (a demon's still is)
+_MOB_EXP_NOT_COMMON: frozenset[Race] = frozenset({Race.DRAGON, Race.ANDROID, Race.SAIYAN, Race.BIO, Race.MAJIN})
+# And times this for levels above each bound
+_MOB_EXP_BY_LEVEL = ((90, 0.7), (80, 0.75), (70, 0.8), (60, 0.85), (40, 0.9), (30, 0.95))
 
 
 def spawn_mobile(proto: MobPrototype) -> Character:
@@ -206,28 +237,8 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     base = rand_number(g, *roll) if roll is not None else rand_number(g, 130000, 180000)
     mob.cooldown = 0
     if mob.gold <= 0 and not has_flag(mob, MobFlag.DUMMY):
-        if level < 4:
-            mob.gold = level * rand_number(g, 1, 2)
-        elif level < 10:
-            mob.gold = level * rand_number(g, 1, 2) - 1
-        elif level < 20:
-            mob.gold = level * rand_number(g, 1, 3) - 2
-        elif level < 30:
-            mob.gold = level * rand_number(g, 1, 3) - 4
-        elif level < 40:
-            mob.gold = level * rand_number(g, 1, 3) - 6
-        elif level < 50:
-            mob.gold = level * rand_number(g, 2, 3) - 25
-        elif level < 60:
-            mob.gold = level * rand_number(g, 2, 3) - 40
-        elif level < 70:
-            mob.gold = level * rand_number(g, 2, 3) - 50
-        elif level < 80:
-            mob.gold = level * rand_number(g, 2, 4) - 60
-        elif level < 90:
-            mob.gold = level * rand_number(g, 2, 4) - 70
-        else:
-            mob.gold = level * rand_number(g, 3, 4) - 85
+        lo, hi, less = next((lo, hi, less) for below, lo, hi, less in _MOB_GOLD if below is None or level < below)
+        mob.gold = level * rand_number(g, lo, hi) - less
         if not mob.is_humanoid():
             mob.gold = int(mob.gold * 0.5)
             if mob.gold <= 0:
@@ -237,41 +248,14 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         mob.exp = _times(mob.exp, 0.9)
         mob.exp = mob.exp + level // 2
         mob.exp = mob.exp + level // 3
-        if mob.race is Race.DRAGON:
-            mob.exp = _times(mob.exp, 1.4)
-        elif mob.race is Race.ANDROID:
-            mob.exp = _times(mob.exp, 1.25)
-        elif mob.race is Race.SAIYAN:
-            mob.exp = _times(mob.exp, 1.1)
-        elif mob.race is Race.BIO:
-            mob.exp = _times(mob.exp, 1.2)
-        elif mob.race is Race.MAJIN:
-            mob.exp = _times(mob.exp, 1.25)
-        elif mob.race is Race.DEMON:
-            mob.exp = _times(mob.exp, 1.1)
-        if (
-            mob.sensei == Sensei.COMMONER
-            and mob.is_humanoid()
-            and mob.race is not Race.DRAGON
-            and mob.race is not Race.ANDROID
-            and mob.race is not Race.SAIYAN
-            and mob.race is not Race.BIO
-            and mob.race is not Race.MAJIN
-        ):
+        if (factor := _MOB_EXP_BY_RACE.get(mob.race)) is not None:
+            mob.exp = _times(mob.exp, factor)
+        if mob.sensei == Sensei.COMMONER and mob.is_humanoid() and mob.race not in _MOB_EXP_NOT_COMMON:
             mob.exp = _times(mob.exp, 0.75)
 
-        if level > 90:
-            mob.exp = _times(mob.exp, 0.7)
-        elif level > 80:
-            mob.exp = _times(mob.exp, 0.75)
-        elif level > 70:
-            mob.exp = _times(mob.exp, 0.8)
-        elif level > 60:
-            mob.exp = _times(mob.exp, 0.85)
-        elif level > 40:
-            mob.exp = _times(mob.exp, 0.9)
-        elif level > 30:
-            mob.exp = _times(mob.exp, 0.95)
+        factor = next((factor for above, factor in _MOB_EXP_BY_LEVEL if level > above), None)
+        if factor is not None:
+            mob.exp = _times(mob.exp, factor)
 
         if mob.exp > 20000000:
             mob.exp = 20000000

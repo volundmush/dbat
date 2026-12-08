@@ -563,9 +563,57 @@ def spell_affects(att: Character) -> None:
                 victim.remove_affect(victim.affected[0])
 
 
+# ---- the wizards' views (commands/wizard/info.py) ----
+
+
+def zone_commands_listed(att: Character) -> None:
+    """The zone commands of the tester's room, as `zcheck` lists them: one of each letter, with and without its if-flag,
+    and one the list doesn't know."""
+    g = att.world
+    from dbat.commands.wizard.info import _list_zone_commands_room  # pyright: ignore[reportPrivateUsage]
+    from dbat.consts import ScriptType
+    from dbat.structs import reset_com
+    from dbat.util.formatting import Char
+
+    zone = g.zone_holding(ARENA)
+    assert zone is not None
+    here = ARENA.value
+    mob, obj = ScriptType.MOB.id, ScriptType.OBJECT.id
+
+    def c(letter: str, if_flag: bool, a1: int, a2: int = 0, a3: int = 0, a4: int = 0, a5: int = 0, s1: str = "",
+          s2: str = "") -> reset_com:  # fmt: skip
+        return reset_com(Char.of(letter), if_flag, a1, a2, a3, a4, a5, 0, s1, s2)
+
+    old = zone.cmd
+    for if_flag in (False, True):
+        zone.cmd = [
+            c("M", if_flag, 300, 9, here, 2, 50),
+            c("G", if_flag, 302, 5, 0, 0, 25),
+            c("E", if_flag, 300, 9, 16, 0, 75),
+            c("O", if_flag, 3034, 9, here, 1, 10),
+            c("P", if_flag, 302, 9, 3034, 0, 20),
+            c("R", if_flag, here, 300),
+            c("D", if_flag, here, 2, 0),
+            c("D", if_flag, here, 2, 1),
+            c("D", if_flag, here, 2, 2),
+            c("T", if_flag, mob, 300, here),
+            c("T", if_flag, obj, 301, here),
+            c("V", if_flag, mob, 0, here, s1="mood", s2="grim"),
+            c("X", if_flag, here),
+            c("S", False, 0),
+        ]
+        _label(att, f"zone commands{' with if-flags' if if_flag else ''}")
+        _list_zone_commands_room(att, ARENA)
+    _label(att, "no zone commands")
+    zone.cmd = [c("S", False, 0)]
+    _list_zone_commands_room(att, ARENA)
+    zone.cmd = old
+
+
 PARTS: dict[str, Callable[..., object]] = {
     "mob_talk_sweep": mob_talk_sweep,
     "show_characters": show_characters,
     "show_objects": show_objects,
     "spell_affects": spell_affects,
+    "zone_commands_listed": zone_commands_listed,
 }

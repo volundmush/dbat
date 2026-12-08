@@ -17,7 +17,6 @@ lazy from dbat.entities.room_utils import room_is_light
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.util.formatting import str_format
-lazy from dbat.vnum import opt_gt, opt_lt, room_vnum
 
 if TYPE_CHECKING:
     pass
@@ -85,234 +84,14 @@ class Senses:
     def sense_location(self: Character) -> str:
         """The name of the place where ch is, by its zone (and room), as a sense or a scouter tells it."""
         g = self.world
-
-        message: str = ""  # a place none of the cases name
-        roomnum = self.in_room
-        zone = g.zone_holding(roomnum)
-        num = zone.place() if zone is not None else -1  # no zone: zone_place()'s -1
-        if num == 2:
-            message = "East of Nexus City"
-        elif num in (3, 4, 5, 6, 7):
-            message = "Nexus City" if opt_lt(roomnum, room_vnum(795)) else "South Ocean"
-        elif num in (8, 9, 10, 11):
-            if opt_lt(roomnum, room_vnum(1133)):
-                message = "South Ocean"
-            elif opt_lt(roomnum, room_vnum(1179)):
-                message = "Nexus Field"
-            else:
-                message = "Cherry Blossom Mountain"
-        elif num in (12, 13):
-            message = "Cherry Blossom Mountain" if opt_lt(roomnum, room_vnum(1287)) else "Sandy Desert"
-        elif num == 14:
-            if opt_lt(roomnum, room_vnum(1428)):
-                message = "Sandy Desert"
-            elif opt_lt(roomnum, room_vnum(1484)):
-                message = "Northern Plains"
-            elif opt_lt(roomnum, room_vnum(1496)):
-                message = "Korin's Tower"
-            else:
-                message = "Kami's Lookout"
-        elif num == 15:
-            if opt_lt(roomnum, room_vnum(1577)):
-                message = "Kami's Lookout"
-            elif opt_lt(roomnum, room_vnum(1580)):
-                message = "Northern Plains"
-            elif opt_lt(roomnum, room_vnum(1589)):
-                message = "Kami's Lookout"
-            else:
-                message = "Shadow Forest"
-        elif num == 16:
-            message = "Shadow Forest"
-        elif num in (17, 18):
-            message = "Decrepit Area" if opt_lt(roomnum, room_vnum(1715)) else "Inside Cherry Blossom Mountain"
-        elif num == 19:
-            message = "West City"
-        elif num == 20:
-            if opt_lt(roomnum, room_vnum(2012)) or opt_gt(roomnum, room_vnum(2070)):
-                message = "West City"
-            else:
-                message = "Silver Mine"
-        elif num == 21:
-            message = "West City" if opt_lt(roomnum, room_vnum(2141)) else "Hercule Beach"
-        elif num == 22:
-            message = "Vegetos City"
-        elif num in (23, 24):
-            if opt_lt(roomnum, room_vnum(2334)) or opt_gt(roomnum, room_vnum(2462)):
-                message = "Vegetos City"
-            else:
-                message = "Vegetos Palace"
-        elif num in (25, 26):
-            message = "Blood Dunes" if opt_lt(roomnum, room_vnum(2616)) else "Ancestral Mountains"
-        elif num == 27:
-            if opt_lt(roomnum, room_vnum(2709)):
-                message = "Ancestral Mountains"
-            elif opt_lt(roomnum, room_vnum(2736)):
-                message = "Destopa Swamp"
-            else:
-                message = "Swamp Base"
-        elif num == 28:
-            message = "Pride Forest"
-        elif num in (29, 30, 31):
-            message = "Pride Tower"
-        elif num == 32:
-            message = "Ruby Cave"
-        elif num == 34:
-            message = "Utatlan City"
-        elif num == 35:
-            message = "Zenith Jungle"
-        elif num in (40, 41, 42):
-            message = "Ice Crown City"
-        elif num == 43:
-            message = "Ice Highway" if opt_lt(roomnum, room_vnum(4351)) else "Topica Snowfield"
-        elif num in (44, 45):
-            message = "Glug's Volcano"
-        elif num in (46, 47):
-            message = "Platonic Sea"
-        elif num == 48:
-            message = "Slave City"
-        elif num == 49:
-            if opt_lt(roomnum, room_vnum(4915)):
-                message = "Descent Down Icecrown"
-            elif roomnum != room_vnum(4915) and opt_lt(roomnum, room_vnum(4994)):
-                message = "Topica Snowfield"
-            else:
-                message = "Ice Highway"
-        elif num == 50:
-            message = "Mirror Shard Maze"
-        elif num == 51:
-            if opt_lt(roomnum, room_vnum(5150)):
-                message = "Acturian Woods"
-            elif opt_lt(roomnum, room_vnum(5165)):
-                message = "Desolate Demesne"
-            else:
-                message = "Chateau Ishran"
-        elif num == 52:
-            message = "Wyrm Spine Mountain"
-        elif num in (53, 54):
-            message = "Aromina Hunting Preserve"
-        elif num == 55:
-            message = "Cloud Ruler Temple"
-        elif num == 56:
-            message = "Koltoan Mine"
-        elif num == 78:
-            message = "Orium Cave"
-        elif num == 79:
-            message = "Crystalline Forest"
-        elif num in (80, 81, 82):
-            message = "Tiranoc City"
-        elif num == 83:
-            message = "Great Oroist Temple"
-        elif num == 84:
-            message = "Elsthuan Forest" if opt_lt(roomnum, room_vnum(8447)) else "Mazori Farm"
-        elif num == 85:
-            message = "Dres"
-        elif num == 86:
-            message = "Colvian Farm"
-        elif num == 87:
-            message = "Saint Alucia"
-        elif num == 88:
-            message = "Meridius Memorial" if opt_lt(roomnum, room_vnum(8847)) else "Battlefields"
-        elif num == 89:
-            message = "Desert of Illusion" if opt_lt(roomnum, room_vnum(8954)) else "Plains of Confusion"
-        elif num == 90:
-            message = "Shadowlas Temple"
-        elif num == 92:
-            message = "Turlon Fair"
-        elif num == 97:
-            message = "Wetlands"
-        elif num == 98:
-            if opt_lt(roomnum, room_vnum(9855)):
-                message = "Wetlands"
-            elif opt_lt(roomnum, room_vnum(9866)):
-                message = "Kerberos"
-            else:
-                message = "Shaeras Mansion"
-        elif num == 99:
-            if opt_lt(roomnum, room_vnum(9907)):
-                message = "Slavinos Ravine"
-            elif opt_lt(roomnum, room_vnum(9960)):
-                message = "Kerberos"
-            else:
-                message = "Furian Citadel"
-        elif num in (100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115):
-            message = "Namekian Wilderness"
-        elif num == 116:
-            if opt_lt(roomnum, room_vnum(11672)) or (
-                opt_gt(roomnum, room_vnum(11672)) and opt_lt(roomnum, room_vnum(11698))
-            ):
-                message = "Senzu Village"
-            else:
-                message = "Guru's House"
-        elif num in (117, 118, 119):
-            message = "Crystalline Cave"
-        elif num == 120:
-            message = "Haven City"
-        elif num == 121:
-            message = "Haven City" if opt_lt(roomnum, room_vnum(12103)) else "Serenity Lake"
-        elif num == 122:
-            message = "Serenity Lake"
-        elif num == 123:
-            message = "Kaiju Forest"
-        elif num == 124:
-            message = "Ortusian Temple" if opt_lt(roomnum, room_vnum(12480)) else "Silent Glade"
-        elif num == 125:
-            message = "Near Serenity Lake"
-        elif num in (130, 131):
-            if opt_lt(roomnum, room_vnum(13153)):
-                message = "Satan City"
-            elif roomnum == room_vnum(13153):
-                message = "West City"
-            elif roomnum == room_vnum(13154):
-                message = "Nexus City"
-            else:
-                message = "South Ocean"
-        elif num == 132:
-            message = "Frieza's Ship" if opt_lt(roomnum, room_vnum(13232)) else "Namekian Wilderness"
-        elif num == 133:
-            message = "Elder Village"
-        elif num == 134:
-            message = "Satan City"
-        elif num == 140:
-            message = "Yardra City"
-        elif num == 141:
-            message = "Jade Forest"
-        elif num == 142:
-            message = "Jade Cliff"
-        elif num == 143:
-            message = "Mount Valaria"
-        elif num in (149, 150):
-            message = "Aquis City"
-        elif num in (151, 152, 153):
-            message = "Kanassan Ocean"
-        elif num == 154:
-            message = "Kakureta Village"
-        elif num == 155:
-            message = "Captured Aether City"
-        elif num == 156:
-            message = "Yunkai Pirate Base"
-        elif num in (160, 161):
-            message = "Janacre"
-        elif num == 165:
-            message = "Arlian Wasteland"
-        elif num == 166:
-            message = "Arlian Mine"
-        elif num == 167:
-            message = "Kilnak Caverns"
-        elif num == 168:
-            message = "Kemabra Wastes"
-        elif num == 169:
-            message = "Dark of Arlia"
-        elif num == 174:
-            message = "Fistarl Volcano"
-        elif num in (175, 176):
-            message = "Cerria Colony"
-        elif num == 182:
-            message = "Below Tiranoc"
-        elif num == 196:
-            message = "Ancient Castle"
-        else:
-            message = "Unknown."
-        return message
+        room = self.in_room
+        zone = g.zone_holding(room)
+        if zone is None or room is None:
+            return "Unknown."
+        ranges = _PLACE_NAMES.get(zone.place())  # by the zone's place among the zones, not its vnum (quirk S1)
+        if ranges is None:
+            return "Unknown."
+        return next(name for below, name in ranges if below is None or room.value < below)
 
     def introduced_name(self: Character, vict: Character | None) -> str:
         """What ch knows vict as, by their introductions file: the last line naming vict (quirk: a line short of a word
@@ -464,3 +243,99 @@ class Senses:
                     break
         elif type_ == 4:
             set_flag(self, AffFlag.HIDE, False)
+
+
+# What a sense or a scouter calls each place: by the zone's place among the zones, the names of its rooms as
+# (below, name) ranges, the first whose `below` is past the room's vnum (None: the rest)
+type _Ranges = tuple[tuple[int | None, str], ...]
+
+
+def _expand(places: tuple[tuple[tuple[int, ...] | int, _Ranges | str], ...]) -> dict[int, _Ranges]:
+    out: dict[int, _Ranges] = {}
+    for keys, ranges in places:
+        for key in keys if isinstance(keys, tuple) else (keys,):
+            out[key] = ((None, ranges),) if isinstance(ranges, str) else ranges
+    return out
+
+
+_PLACE_NAMES = _expand((
+    (2, "East of Nexus City"),
+    ((3, 4, 5, 6, 7), ((795, "Nexus City"), (None, "South Ocean"))),
+    ((8, 9, 10, 11), ((1133, "South Ocean"), (1179, "Nexus Field"), (None, "Cherry Blossom Mountain"))),
+    ((12, 13), ((1287, "Cherry Blossom Mountain"), (None, "Sandy Desert"))),
+    (14, ((1428, "Sandy Desert"), (1484, "Northern Plains"), (1496, "Korin's Tower"), (None, "Kami's Lookout"))),
+    (15, ((1577, "Kami's Lookout"), (1580, "Northern Plains"), (1589, "Kami's Lookout"), (None, "Shadow Forest"))),
+    (16, "Shadow Forest"),
+    ((17, 18), ((1715, "Decrepit Area"), (None, "Inside Cherry Blossom Mountain"))),
+    (19, "West City"),
+    (20, ((2012, "West City"), (2071, "Silver Mine"), (None, "West City"))),
+    (21, ((2141, "West City"), (None, "Hercule Beach"))),
+    (22, "Vegetos City"),
+    ((23, 24), ((2334, "Vegetos City"), (2463, "Vegetos Palace"), (None, "Vegetos City"))),
+    ((25, 26), ((2616, "Blood Dunes"), (None, "Ancestral Mountains"))),
+    (27, ((2709, "Ancestral Mountains"), (2736, "Destopa Swamp"), (None, "Swamp Base"))),
+    (28, "Pride Forest"),
+    ((29, 30, 31), "Pride Tower"),
+    (32, "Ruby Cave"),
+    (34, "Utatlan City"),
+    (35, "Zenith Jungle"),
+    ((40, 41, 42), "Ice Crown City"),
+    (43, ((4351, "Ice Highway"), (None, "Topica Snowfield"))),
+    ((44, 45), "Glug's Volcano"),
+    ((46, 47), "Platonic Sea"),
+    (48, "Slave City"),
+    (49, ((4915, "Descent Down Icecrown"), (4916, "Ice Highway"), (4994, "Topica Snowfield"), (None, "Ice Highway"))),
+    (50, "Mirror Shard Maze"),
+    (51, ((5150, "Acturian Woods"), (5165, "Desolate Demesne"), (None, "Chateau Ishran"))),
+    (52, "Wyrm Spine Mountain"),
+    ((53, 54), "Aromina Hunting Preserve"),
+    (55, "Cloud Ruler Temple"),
+    (56, "Koltoan Mine"),
+    (78, "Orium Cave"),
+    (79, "Crystalline Forest"),
+    ((80, 81, 82), "Tiranoc City"),
+    (83, "Great Oroist Temple"),
+    (84, ((8447, "Elsthuan Forest"), (None, "Mazori Farm"))),
+    (85, "Dres"),
+    (86, "Colvian Farm"),
+    (87, "Saint Alucia"),
+    (88, ((8847, "Meridius Memorial"), (None, "Battlefields"))),
+    (89, ((8954, "Desert of Illusion"), (None, "Plains of Confusion"))),
+    (90, "Shadowlas Temple"),
+    (92, "Turlon Fair"),
+    (97, "Wetlands"),
+    (98, ((9855, "Wetlands"), (9866, "Kerberos"), (None, "Shaeras Mansion"))),
+    (99, ((9907, "Slavinos Ravine"), (9960, "Kerberos"), (None, "Furian Citadel"))),
+    (tuple(range(100, 116)), "Namekian Wilderness"),
+    (116, ((11672, "Senzu Village"), (11673, "Guru's House"), (11698, "Senzu Village"), (None, "Guru's House"))),
+    ((117, 118, 119), "Crystalline Cave"),
+    (120, "Haven City"),
+    (121, ((12103, "Haven City"), (None, "Serenity Lake"))),
+    (122, "Serenity Lake"),
+    (123, "Kaiju Forest"),
+    (124, ((12480, "Ortusian Temple"), (None, "Silent Glade"))),
+    (125, "Near Serenity Lake"),
+    ((130, 131), ((13153, "Satan City"), (13154, "West City"), (13155, "Nexus City"), (None, "South Ocean"))),
+    (132, ((13232, "Frieza's Ship"), (None, "Namekian Wilderness"))),
+    (133, "Elder Village"),
+    (134, "Satan City"),
+    (140, "Yardra City"),
+    (141, "Jade Forest"),
+    (142, "Jade Cliff"),
+    (143, "Mount Valaria"),
+    ((149, 150), "Aquis City"),
+    ((151, 152, 153), "Kanassan Ocean"),
+    (154, "Kakureta Village"),
+    (155, "Captured Aether City"),
+    (156, "Yunkai Pirate Base"),
+    ((160, 161), "Janacre"),
+    (165, "Arlian Wasteland"),
+    (166, "Arlian Mine"),
+    (167, "Kilnak Caverns"),
+    (168, "Kemabra Wastes"),
+    (169, "Dark of Arlia"),
+    (174, "Fistarl Volcano"),
+    ((175, 176), "Cerria Colony"),
+    (182, "Below Tiranoc"),
+    (196, "Ancient Castle"),
+))  # fmt: skip

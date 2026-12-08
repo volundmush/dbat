@@ -383,14 +383,18 @@ def race_display_forms(ch: Character) -> None:
     ch.send(menu.divider)
 
 
+_TRANS_REQ_GRADES = {
+    1: "\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n",
+    2: "\r\n@CYou have @caverage@C transformation BPL Requirements.@n\r\n",
+    3: "\r\n@GYou have @gGREAT@G transformation BPL Requirements.@n\r\n",
+}
+
+
 def race_display_trans_req(ch: Character) -> None:
-    _sw1 = ch.transclass
-    if _sw1 == 1:
-        ch.send("\r\n@RYou have @rterrible@R transformation BPL Requirements.@n\r\n")
-    elif _sw1 == 2:
-        ch.send("\r\n@CYou have @caverage@C transformation BPL Requirements.@n\r\n")
-    elif _sw1 == 3:
-        ch.send("\r\n@GYou have @gGREAT@G transformation BPL Requirements.@n\r\n")
+    """How good ch's transformation requirements are (nothing for a class outside 1-3)."""
+    grade = _TRANS_REQ_GRADES.get(ch.transclass)
+    if grade is not None:
+        ch.send(grade)
 
 
 def race_echo_transform(ch: Character, tier: int) -> None:

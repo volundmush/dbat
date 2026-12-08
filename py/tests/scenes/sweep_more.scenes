@@ -19,3 +19,8 @@ scene "a mob and a player in every position, health and state, as shown" "sweeps
 
 scene "every spell's affect, on oneself and another" "sweepscene" seeds=1
     spell_affects(att)
+
+# ---- the wizards' views (commands/wizard/info.py) ----
+
+scene "a room's zone commands of every kind, listed" "sweepscene" seeds=1
+    zone_commands_listed(att)

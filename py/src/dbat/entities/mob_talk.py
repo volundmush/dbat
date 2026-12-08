@@ -1,8 +1,6 @@
 """Mobs answering what's said to them, as libs/dbat/src/entities/character_utils.cpp's mob_talk() and mob_respond():
 hello, spar, goodbye and train."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.consts import MobFlag, Sex, act_to
@@ -14,529 +12,179 @@ from dbat.util.rng import rand_number
 
 __all__ = ["mob_talk"]
 
+# What a race says back to a hello: one at random
+_HELLOS: dict[Race, tuple[str, ...]] = {
+    Race.HUMAN: (
+        "Yes, hello to you as well $N.",
+        "Hello!",
+        "Hi, $N, how are you doing?",
+        "Greetings, $N. What are you up to?",
+    ),
+    Race.SAIYAN: (
+        "Hmph, hi.",
+        "Hello weakling.",
+        "$N do all weaklings like you waste time in idle talk?",
+        "$N, you are not welcome around me.",
+    ),
+    Race.ICER: (
+        "Ha ha... Yes, hello.",
+        "Ah a polite greeting. It's good to know your kind isn't totally worthless.",
+        "$N, hello. Now leave me be.",
+        "$N, you are below me. Now begone.",
+    ),
+    Race.KONATSU: (
+        "Greetings, $N, may your travels be well.",
+        "Hello.",
+        "$N, hello.",
+        "$N, it is nice to meet you.",
+    ),
+    Race.NAMEK: (
+        "Hello.",
+        "A peaceful greeting to you, $N.",
+        "$N, hello. What is your business here?",
+        "$N, greetings.",
+    ),
+    Race.ARLIAN: ("Peace, stranger.", "Stay out of my way.", "$N, what is your business here?", "...Hello."),
+    Race.ANDROID: ("...",),
+    Race.MAJIN: ("Ha ha...", "Hello. What candy you want to be?"),
+    Race.TRUFFLE: ("Hello.", "$N, hello. You are a curious individual.", "$N, hello. What's your IQ?"),
+}
+_HELLOS[Race.HALFBREED] = _HELLOS[Race.HUMAN]
+_TRUFFLE_TO_SAIYAN = "Ewww, dirty monkey..."
+
+# What a mob says to a goodbye, by whether it's good and its sex: (to the other sex, to anyone else)
+_GOODBYES: dict[tuple[bool, Sex], tuple[str, str]] = {
+    (True, Sex.MALE): ("$N, goodbye babe.", "$N, goodbye."),
+    (True, Sex.FEMALE): ("$N, goodbye...", "$N, bye."),
+    (False, Sex.MALE): ("Goodbye. Eh heh heh.", "So long and good ridance."),
+    (False, Sex.FEMALE): ("Goodbye then...", "$N, no one wanted you around anyway."),
+}
+_OTHER_SEX = {Sex.MALE: Sex.FEMALE, Sex.FEMALE: Sex.MALE}
+_NEUTRAL_GOODBYES = {True: "$N, goodbye.", False: "Fine get lost."}
+
+# What a mob says about training, by whether it's good, for levels below each bound
+_TRAINING: dict[bool, tuple[tuple[int | None, str], ...]] = {
+    True: (
+        (5, "I really need to bust ass and train."),
+        (10, "Training is good for the body. I think I may need to go workout myself."),
+        (30, "I think I might need a little more training..."),
+        (60, "I'm pretty tough already. Though I should probably work on my skills."),
+        (None, "I'm on top of my game."),
+    ),
+    False: (
+        (5, "Yes. I need to train so I can reach the top. Then everyone will have to listen to me!"),
+        (10, "Well maybe I could use some more training."),
+        (30, "Train? Yeah it has become harder to take what I want...."),
+        (60, "Train? I don't need to train to take you!"),
+        (None, "Training won't save you when I tire of your continued life."),
+    ),
+}
+
 
 def mob_talk(ch: Character, speech: str) -> None:
+    """The humanoid mobs in ch's room answer what ch said, in turn, until one wants the last word (or by chance)."""
     g = ch.world
-    vict = None
-    stop = 1
     if ch.is_npc():
         return
-    for tch in g.room_people(ch.in_room):
-        if not tch.is_npc():
+    for mob in g.room_people(ch.in_room):
+        if not mob.is_npc() or not mob.is_humanoid():
             continue
-        if not tch.is_humanoid():
-            continue
-        if stop == 0:
-            continue
-        vict = tch
-        stop = int(_mob_respond(ch, vict, speech))
-        if rand_number(g, 1, 2) == 2:
-            stop = 0
+        last_word = not _mob_respond(ch, mob, speech)
+        if rand_number(g, 1, 2) == 2 or last_word:  # (rolled whatever the answer)
+            return
 
 
-def _mob_respond(ch: Character | None, vict: Character | None, speech: str) -> bool:
-    if ch is not None and vict is not None:
-        g = ch.world
-        if not ch.is_npc() and vict.is_npc():
-            if ("hello" in speech or "greet" in speech or "Hello" in speech or "Greet" in speech) and not vict.fighting:
-                g.send_to_room(vict.in_room, "\r\n")
-                if vict.race is Race.HUMAN or vict.race is Race.HALFBREED:
-                    _roll1 = rand_number(g, 1, 4)
-                    if _roll1 == 1:
-                        act(
-                            "@w$n@W says, '@CYes, hello to you as well $N.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll1 == 2:
-                        act("@w$n@W says, '@CHello!@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll1 == 3:
-                        act(
-                            "@w$n@W says, '@CHi, $N, how are you doing?@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll1 == 4:
-                        act(
-                            "@w$n@W says, '@CGreetings, $N. What are you up to?@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                elif vict.race is Race.SAIYAN:
-                    _roll2 = rand_number(g, 1, 4)
-                    if _roll2 == 1:
-                        act("@w$n@W says, '@CHmph, hi.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll2 == 2:
-                        act("@w$n@W says, '@CHello weakling.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll2 == 3:
-                        act(
-                            "@w$n@W says, '@C$N do all weaklings like you waste time in idle talk?@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll2 == 4:
-                        act(
-                            "@w$n@W says, '@C$N, you are not welcome around me.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                elif vict.race is Race.ICER:
-                    _roll3 = rand_number(g, 1, 4)
-                    if _roll3 == 1:
-                        act(
-                            "@w$n@W says, '@CHa ha... Yes, hello.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll3 == 2:
-                        act(
-                            "@w$n@W says, '@CAh a polite greeting. It's good to know your kind isn't totally worthless.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll3 == 3:
-                        act(
-                            "@w$n@W says, '@C$N, hello. Now leave me be.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll3 == 4:
-                        act(
-                            "@w$n@W says, '@C$N, you are below me. Now begone.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                elif vict.race is Race.KONATSU:
-                    _roll4 = rand_number(g, 1, 4)
-                    if _roll4 == 1:
-                        act(
-                            "@w$n@W says, '@CGreetings, $N, may your travels be well.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll4 == 2:
-                        act("@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll4 == 3:
-                        act("@w$n@W says, '@C$N, hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll4 == 4:
-                        act(
-                            "@w$n@W says, '@C$N, it is nice to meet you.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                elif vict.race is Race.NAMEK:
-                    _roll5 = rand_number(g, 1, 4)
-                    if _roll5 == 1:
-                        act("@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll5 == 2:
-                        act(
-                            "@w$n@W says, '@CA peaceful greeting to you, $N.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll5 == 3:
-                        act(
-                            "@w$n@W says, '@C$N, hello. What is your business here?@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll5 == 4:
-                        act("@w$n@W says, '@C$N, greetings.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                elif vict.race is Race.ARLIAN:
-                    _roll6 = rand_number(g, 1, 4)
-                    if _roll6 == 1:
-                        act("@w$n@W says, '@CPeace, stranger.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll6 == 2:
-                        act("@w$n@W says, '@CStay out of my way.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll6 == 3:
-                        act(
-                            "@w$n@W says, '@C$N, what is your business here?@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    elif _roll6 == 4:
-                        act("@w$n@W says, '@C...Hello.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                elif vict.race is Race.ANDROID:
-                    act("@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
-                elif vict.race is Race.MAJIN:
-                    _roll7 = rand_number(g, 1, 2)
-                    if _roll7 == 1:
-                        act("@w$n@W says, '@CHa ha...@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll7 == 2:
-                        act(
-                            "@w$n@W says, '@CHello. What candy you want to be?@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                elif vict.race is Race.TRUFFLE:
-                    _roll8 = rand_number(g, 1, 3)
-                    if _roll8 == 1:
-                        if ch.race is Race.SAIYAN:
-                            act(
-                                "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                        else:
-                            act("@w$n@W says, '@CHello.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif _roll8 == 2:
-                        if ch.race is Race.SAIYAN:
-                            act(
-                                "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                        else:
-                            act(
-                                "@w$n@W says, '@C$N, hello. You are a curious individual.@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                    elif _roll8 == 3:
-                        if ch.race is Race.SAIYAN:
-                            act(
-                                "@w$n@W says, '@CEwww, dirty monkey...@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                        else:
-                            act(
-                                "@w$n@W says, '@C$N, hello. What's your IQ?@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                else:
-                    act("Hmph, yeah hi.", True, vict, None, ch, act_target(act_to.room))
-            if ("spar" in speech or "Spar" in speech) and not vict.fighting:
-                g.send_to_room(vict.in_room, "\r\n")
-                if vict.original == ch:
-                    act(
-                        "@w$n@W says, '@C$N, sure. I'll spar with you.@W'@n",
-                        True,
-                        vict,
-                        None,
-                        ch,
-                        act_target(act_to.room),
-                    )
-                    set_flag(vict, MobFlag.SPAR, True)
-                    return False
-                if vict.total_level() > 4 and vict.alignment >= 0:
-                    remember = int(vict.remembers(ch))
-                    if remember == True:  # noqa: E712
-                        act(
-                            "@w$n@W says, '@C$N you will die by my hand!@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        return True
-                    if has_flag(vict, MobFlag.NOKILL):
-                        act(
-                            "@w$n@W says, '@C$N, I have no need to spar with you.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        return True
-                    if has_flag(vict, MobFlag.AGGRESSIVE):
-                        act(
-                            "@w$n@W says, '@C$N, I will kill you instead.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        return True
-                    if has_flag(vict, MobFlag.DUMMY):
-                        act("@w$n@W says, '@C...@W'@n", True, vict, None, ch, act_target(act_to.room))
-                        return True
-                    if ch.effective_maximum_power_level() > vict.effective_maximum_power_level() * 2:
-                        act(
-                            "@w$n@W says, '@C$N, no way will I spar. I already know I would lose badly.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        return True
-                    if vict.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
-                        act(
-                            "@w$n@W says, '@C$N, you wouldn't last very long.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        return True
-                    if vict.current_power_level() < vict.effective_maximum_power_level() * 0.8:
-                        act(
-                            "@w$n@W says, '@C$N, I need to recover first.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        return True
-                    if rand_number(g, 1, 50) >= 40 and not has_flag(vict, MobFlag.SPAR):
-                        act("@w$n@W says, '@C$N, maybe in a bit.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                        return True
-                    if has_flag(vict, MobFlag.SPAR):
-                        act(
-                            "@w$n@W says, '@C$N, fine our match will wait till later then.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        set_flag(vict, MobFlag.SPAR, False)
-                    else:
-                        act(
-                            "@w$n@W says, '@C$N, sure. I'll spar with you.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                        set_flag(vict, MobFlag.SPAR, True)
-                    return False
-                if vict.total_level() > 4 and vict.alignment < 0:
-                    act(
-                        "@w$n@W says, '@CSpar? I don't play games, I play for blood...@W'@n",
-                        True,
-                        vict,
-                        None,
-                        ch,
-                        act_target(act_to.room),
-                    )
-                    return True
-                act(
-                    "@w$n@W says, '@CSpar? I prefer not to thank you...@W'@n",
-                    True,
-                    vict,
-                    None,
-                    ch,
-                    act_target(act_to.room),
-                )
-                return True
-            if "goodbye" in speech or "Goodbye" in speech or "bye" in speech or "Bye" in speech:
-                g.send_to_room(vict.in_room, "\r\n")
-                if vict.alignment >= 0:
-                    if vict.sex == Sex.MALE:
-                        if ch.sex == Sex.FEMALE:
-                            act(
-                                "@w$n@W says, '@C$N, goodbye babe.@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                        else:
-                            act("@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    elif vict.sex == Sex.FEMALE:
-                        if ch.sex == Sex.MALE:
-                            act("@w$n@W says, '@C$N, goodbye...@W'@n", True, vict, None, ch, act_target(act_to.room))
-                        else:
-                            act("@w$n@W says, '@C$N, bye.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                    else:
-                        act("@w$n@W says, '@C$N, goodbye.@W'@n", True, vict, None, ch, act_target(act_to.room))
-                if vict.alignment < 0:
-                    if vict.sex == Sex.MALE:
-                        if ch.sex == Sex.FEMALE:
-                            act(
-                                "@w$n@W says, '@CGoodbye. Eh heh heh.@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                        else:
-                            act(
-                                "@w$n@W says, '@CSo long and good ridance.@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                    elif vict.sex == Sex.FEMALE:
-                        if ch.sex == Sex.MALE:
-                            act("@w$n@W says, '@CGoodbye then...@W'@n", True, vict, None, ch, act_target(act_to.room))
-                        else:
-                            act(
-                                "@w$n@W says, '@C$N, no one wanted you around anyway.@W'@n",
-                                True,
-                                vict,
-                                None,
-                                ch,
-                                act_target(act_to.room),
-                            )
-                    else:
-                        act("@w$n@W says, '@CFine get lost.@W'@n", True, vict, None, ch, act_target(act_to.room))
-            if "train" in speech or "Train" in speech or "exercise" in speech or "Exercise" in speech:
-                g.send_to_room(vict.in_room, "\r\n")
-                if vict.alignment >= 0 and not has_flag(vict, MobFlag.NOKILL):
-                    if vict.total_level() > 4 and vict.total_level() < 10:
-                        act(
-                            "@w$n@W says, '@CTraining is good for the body. I think I may need to go workout myself.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() >= 10 and vict.total_level() < 30:
-                        act(
-                            "@w$n@W says, '@CI think I might need a little more training...@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() >= 30 and vict.total_level() < 60:
-                        act(
-                            "@w$n@W says, '@CI'm pretty tough already. Though I should probably work on my skills.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() >= 60:
-                        act(
-                            "@w$n@W says, '@CI'm on top of my game.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() < 5:
-                        act(
-                            "@w$n@W says, '@CI really need to bust ass and train.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                if vict.alignment < 0 and not has_flag(vict, MobFlag.NOKILL):
-                    if vict.total_level() > 4 and vict.total_level() < 10:
-                        act(
-                            "@w$n@W says, '@CWell maybe I could use some more training.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() >= 10 and vict.total_level() < 30:
-                        act(
-                            "@w$n@W says, '@CTrain? Yeah it has become harder to take what I want....@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() >= 30 and vict.total_level() < 60:
-                        act(
-                            "@w$n@W says, '@CTrain? I don't need to train to take you!@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() >= 60:
-                        act(
-                            "@w$n@W says, '@CTraining won't save you when I tire of your continued life.@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-                    if vict.total_level() < 5:
-                        act(
-                            "@w$n@W says, '@CYes. I need to train so I can reach the top. Then everyone will have to listen to me!@W'@n",
-                            True,
-                            vict,
-                            None,
-                            ch,
-                            act_target(act_to.room),
-                        )
-            return True
+def _say(mob: Character, ch: Character, text: str) -> None:
+    act(f"@w$n@W says, '@C{text}@W'@n", True, mob, None, ch, act_target(act_to.room))
+
+
+def _mob_respond(ch: Character, mob: Character, speech: str) -> bool:
+    """mob's answer to what ch said, to each thing it answers that the speech holds; False if no other mob should
+    answer after it."""
+    if ch.is_npc() or not mob.is_npc():
+        return True
+    if any(word in speech for word in ("hello", "greet", "Hello", "Greet")) and not mob.fighting:
+        mob.world.send_to_room(mob.in_room, "\r\n")
+        _hello(ch, mob)
+    if ("spar" in speech or "Spar" in speech) and not mob.fighting:
+        mob.world.send_to_room(mob.in_room, "\r\n")
+        return _spar(ch, mob)
+    if any(word in speech for word in ("goodbye", "Goodbye", "bye", "Bye")):
+        mob.world.send_to_room(mob.in_room, "\r\n")
+        _goodbye(ch, mob)
+    if any(word in speech for word in ("train", "Train", "exercise", "Exercise")):
+        mob.world.send_to_room(mob.in_room, "\r\n")
+        _training(ch, mob)
     return True
+
+
+def _hello(ch: Character, mob: Character) -> None:
+    lines = _HELLOS.get(mob.race)
+    if lines is None:
+        act("Hmph, yeah hi.", True, mob, None, ch, act_target(act_to.room))  # (said by no one: quirk S4)
+        return
+    line = lines[0] if len(lines) == 1 else lines[rand_number(mob.world, 1, len(lines)) - 1]
+    if mob.race is Race.TRUFFLE and ch.race is Race.SAIYAN:
+        line = _TRUFFLE_TO_SAIYAN
+    _say(mob, ch, line)
+
+
+def _spar(ch: Character, mob: Character) -> bool:
+    """Whether mob spars with ch; False when it agrees or calls it off (the last word)."""
+    if mob.original == ch:
+        _say(mob, ch, "$N, sure. I'll spar with you.")
+        set_flag(mob, MobFlag.SPAR, True)
+        return False
+    if mob.total_level() <= 4:
+        _say(mob, ch, "Spar? I prefer not to thank you...")
+        return True
+    if mob.alignment < 0:
+        _say(mob, ch, "Spar? I don't play games, I play for blood...")
+        return True
+    refusal = _spar_refusal(ch, mob)
+    if refusal is not None:
+        _say(mob, ch, refusal)
+        return True
+    if rand_number(mob.world, 1, 50) >= 40 and not has_flag(mob, MobFlag.SPAR):
+        _say(mob, ch, "$N, maybe in a bit.")
+        return True
+    sparring = has_flag(mob, MobFlag.SPAR)
+    _say(mob, ch, "$N, fine our match will wait till later then." if sparring else "$N, sure. I'll spar with you.")
+    set_flag(mob, MobFlag.SPAR, not sparring)
+    return False
+
+
+def _spar_refusal(ch: Character, mob: Character) -> str | None:
+    """Why a good mob won't spar with ch, if it won't."""
+    if mob.remembers(ch):
+        return "$N you will die by my hand!"
+    if has_flag(mob, MobFlag.NOKILL):
+        return "$N, I have no need to spar with you."
+    if has_flag(mob, MobFlag.AGGRESSIVE):
+        return "$N, I will kill you instead."
+    if has_flag(mob, MobFlag.DUMMY):
+        return "..."
+    if ch.effective_maximum_power_level() > mob.effective_maximum_power_level() * 2:
+        return "$N, no way will I spar. I already know I would lose badly."
+    if mob.effective_maximum_power_level() > ch.effective_maximum_power_level() * 2:
+        return "$N, you wouldn't last very long."
+    if mob.current_power_level() < mob.effective_maximum_power_level() * 0.8:
+        return "$N, I need to recover first."
+    return None
+
+
+def _goodbye(ch: Character, mob: Character) -> None:
+    good = mob.alignment >= 0
+    pair = _GOODBYES.get((good, mob.sex))
+    if pair is None:
+        _say(mob, ch, _NEUTRAL_GOODBYES[good])
+    else:
+        to_other, to_anyone = pair
+        _say(mob, ch, to_other if ch.sex == _OTHER_SEX[mob.sex] else to_anyone)
+
+
+def _training(ch: Character, mob: Character) -> None:
+    if has_flag(mob, MobFlag.NOKILL):
+        return
+    level = mob.total_level()
+    _say(mob, ch, next(text for below, text in _TRAINING[mob.alignment >= 0] if below is None or level < below))

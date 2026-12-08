@@ -7,6 +7,7 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
+import functools
 from typing import TYPE_CHECKING
 
 lazy from dbat.consts import AffFlag, PlayerFlag, RoomFlag, act_to
@@ -64,357 +65,13 @@ class Forms:
 
     def transformation_requirement(self: Character, trans: int) -> int:
         """The base PL ch's race needs for its form of tier trans, by their transformation class (0 for none)."""
-        requirement: int = 0
-        if self.race is Race.HUMAN:
-            _sw1 = trans
-            if _sw1 == 1:
-                if self.transclass == 1:
-                    requirement = 1500000
-                elif self.transclass == 2:
-                    requirement = 1800000
-                elif self.transclass == 3:
-                    requirement = 2100000
-            elif _sw1 == 2:
-                if self.transclass == 1:
-                    requirement = 37500000
-                elif self.transclass == 2:
-                    requirement = 35000000
-                elif self.transclass == 3:
-                    requirement = 32500000
-            elif _sw1 == 3:
-                if self.transclass == 1:
-                    requirement = 200000000
-                elif self.transclass == 2:
-                    requirement = 190000000
-                elif self.transclass == 3:
-                    requirement = 185000000
-            elif _sw1 == 4:
-                if self.transclass == 1:
-                    requirement = 1400000000
-                elif self.transclass == 2:
-                    requirement = 1200000000
-                elif self.transclass == 3:
-                    requirement = 1100000000
-        if self.race is Race.HALFBREED:
-            _sw2 = trans
-            if _sw2 == 1:
-                if self.transclass == 1:
-                    requirement = 1500000
-                elif self.transclass == 2:
-                    requirement = 1400000
-                elif self.transclass == 3:
-                    requirement = 1200000
-            elif _sw2 == 2:
-                if self.transclass == 1:
-                    requirement = 60000000
-                elif self.transclass == 2:
-                    requirement = 55000000
-                elif self.transclass == 3:
-                    requirement = 50000000
-            elif _sw2 == 3:
-                if self.transclass == 1:
-                    requirement = 1200000000
-                elif self.transclass == 2:
-                    requirement = 1050000000
-                elif self.transclass == 3:
-                    requirement = 950000000
-        if self.race is Race.SAIYAN:
-            if has_flag(self, PlayerFlag.LSSJ):
-                _sw3 = trans
-                if _sw3 == 1:
-                    if self.transclass == 1:
-                        requirement = 600000
-                    elif self.transclass == 2:
-                        requirement = 500000
-                    elif self.transclass == 3:
-                        requirement = 450000
-                elif _sw3 == 2:
-                    if self.transclass == 1:
-                        requirement = 300000000
-                    elif self.transclass == 2:
-                        requirement = 250000000
-                    elif self.transclass == 3:
-                        requirement = 225000000
-            else:
-                _sw4 = trans
-                if _sw4 == 1:
-                    if self.transclass == 1:
-                        requirement = 1400000
-                    elif self.transclass == 2:
-                        requirement = 1200000
-                    elif self.transclass == 3:
-                        requirement = 1100000
-                elif _sw4 == 2:
-                    if self.transclass == 1:
-                        requirement = 60000000
-                    elif self.transclass == 2:
-                        requirement = 55000000
-                    elif self.transclass == 3:
-                        requirement = 50000000
-                elif _sw4 == 3:
-                    if self.transclass == 1:
-                        requirement = 160000000
-                    elif self.transclass == 2:
-                        requirement = 150000000
-                    elif self.transclass == 3:
-                        requirement = 140000000
-                elif _sw4 == 4:
-                    if self.transclass == 1:
-                        requirement = 1800000000
-                    elif self.transclass == 2:
-                        requirement = 1625000000
-                    elif self.transclass == 3:
-                        requirement = 1400000000
-        if self.race is Race.NAMEK:
-            _sw5 = trans
-            if _sw5 == 1:
-                if self.transclass == 1:
-                    requirement = 400000
-                elif self.transclass == 2:
-                    requirement = 360000
-                elif self.transclass == 3:
-                    requirement = 335000
-            elif _sw5 == 2:
-                if self.transclass == 1:
-                    requirement = 10000000
-                elif self.transclass == 2:
-                    requirement = 9500000
-                elif self.transclass == 3:
-                    requirement = 8000000
-            elif _sw5 == 3:
-                if self.transclass == 1:
-                    requirement = 240000000
-                elif self.transclass == 2:
-                    requirement = 220000000
-                elif self.transclass == 3:
-                    requirement = 200000000
-            elif _sw5 == 4:
-                if self.transclass == 1:
-                    requirement = 950000000
-                elif self.transclass == 2:
-                    requirement = 900000000
-                elif self.transclass == 3:
-                    requirement = 875000000
-        if self.race is Race.ICER:
-            _sw6 = trans
-            if _sw6 == 1:
-                if self.transclass == 1:
-                    requirement = 550000
-                elif self.transclass == 2:
-                    requirement = 500000
-                elif self.transclass == 3:
-                    requirement = 450000
-            elif _sw6 == 2:
-                if self.transclass == 1:
-                    requirement = 20000000
-                elif self.transclass == 2:
-                    requirement = 17500000
-                elif self.transclass == 3:
-                    requirement = 15000000
-            elif _sw6 == 3:
-                if self.transclass == 1:
-                    requirement = 180000000
-                elif self.transclass == 2:
-                    requirement = 150000000
-                elif self.transclass == 3:
-                    requirement = 125000000
-            elif _sw6 == 4:
-                if self.transclass == 1:
-                    requirement = 880000000
-                elif self.transclass == 2:
-                    requirement = 850000000
-                elif self.transclass == 3:
-                    requirement = 820000000
-        if self.race is Race.MAJIN:
-            _sw7 = trans
-            if _sw7 == 1:
-                if self.transclass == 1:
-                    requirement = 2400000
-                elif self.transclass == 2:
-                    requirement = 2200000
-                elif self.transclass == 3:
-                    requirement = 2000000
-            elif _sw7 == 2:
-                if self.transclass == 1:
-                    requirement = 50000000
-                elif self.transclass == 2:
-                    requirement = 45000000
-                elif self.transclass == 3:
-                    requirement = 40000000
-            elif _sw7 == 3:
-                if self.transclass == 1:
-                    requirement = 1800000000
-                elif self.transclass == 2:
-                    requirement = 1550000000
-                elif self.transclass == 3:
-                    requirement = 1300000000
-        if self.race is Race.TRUFFLE:
-            _sw8 = trans
-            if _sw8 == 1:
-                if self.transclass == 1:
-                    requirement = 3800000
-                elif self.transclass == 2:
-                    requirement = 3600000
-                elif self.transclass == 3:
-                    requirement = 3500000
-            elif _sw8 == 2:
-                if self.transclass == 1:
-                    requirement = 400000000
-                elif self.transclass == 2:
-                    requirement = 300000000
-                elif self.transclass == 3:
-                    requirement = 200000000
-            elif _sw8 == 3:
-                if self.transclass == 1:
-                    requirement = 1550000000
-                elif self.transclass == 2:
-                    requirement = 1450000000
-                elif self.transclass == 3:
-                    requirement = 1250000000
-        if self.race is Race.MUTANT:
-            _sw9 = trans
-            if _sw9 == 1:
-                if self.transclass == 1:
-                    requirement = 200000
-                elif self.transclass == 2:
-                    requirement = 180000
-                elif self.transclass == 3:
-                    requirement = 160000
-            elif _sw9 == 2:
-                if self.transclass == 1:
-                    requirement = 30000000
-                elif self.transclass == 2:
-                    requirement = 27500000
-                elif self.transclass == 3:
-                    requirement = 25000000
-            elif _sw9 == 3:
-                if self.transclass == 1:
-                    requirement = 750000000
-                elif self.transclass == 2:
-                    requirement = 700000000
-                elif self.transclass == 3:
-                    requirement = 675000000
-        if self.race is Race.KAI:
-            _sw10 = trans
-            if _sw10 == 1:
-                if self.transclass == 1:
-                    requirement = 3250000
-                elif self.transclass == 2:
-                    requirement = 3000000
-                elif self.transclass == 3:
-                    requirement = 2850000
-            elif _sw10 == 2:
-                if self.transclass == 1:
-                    requirement = 700000000
-                elif self.transclass == 2:
-                    requirement = 650000000
-                elif self.transclass == 3:
-                    requirement = 625000000
-            elif _sw10 == 3:
-                if self.transclass == 1:
-                    requirement = 1500000000
-                elif self.transclass == 2:
-                    requirement = 1300000000
-                elif self.transclass == 3:
-                    requirement = 1250000000
-        if self.race is Race.KONATSU:
-            _sw11 = trans
-            if _sw11 == 1:
-                if self.transclass == 1:
-                    requirement = 2000000
-                elif self.transclass == 2:
-                    requirement = 1800000
-                elif self.transclass == 3:
-                    requirement = 1600000
-            elif _sw11 == 2:
-                if self.transclass == 1:
-                    requirement = 250000000
-                elif self.transclass == 2:
-                    requirement = 225000000
-                elif self.transclass == 3:
-                    requirement = 200000000
-            elif _sw11 == 3:
-                if self.transclass == 1:
-                    requirement = 1600000000
-                elif self.transclass == 2:
-                    requirement = 1400000000
-                elif self.transclass == 3:
-                    requirement = 1300000000
-        if self.race is Race.ANDROID:
-            _sw12 = trans
-            if _sw12 == 1:
-                if self.transclass == 1:
-                    requirement = 1200000
-                elif self.transclass == 2:
-                    requirement = 1000000
-                elif self.transclass == 3:
-                    requirement = 850000
-            elif _sw12 == 2:
-                if self.transclass == 1:
-                    requirement = 8500000
-                elif self.transclass == 2:
-                    requirement = 8000000
-                elif self.transclass == 3:
-                    requirement = 7750000
-            elif _sw12 == 3:
-                if self.transclass == 1:
-                    requirement = 55000000
-                elif self.transclass == 2:
-                    requirement = 50000000
-                elif self.transclass == 3:
-                    requirement = 40000000
-            elif _sw12 == 4:
-                if self.transclass == 1:
-                    requirement = 325000000
-                elif self.transclass == 2:
-                    requirement = 300000000
-                elif self.transclass == 3:
-                    requirement = 275000000
-            elif _sw12 == 5:
-                if self.transclass == 1:
-                    requirement = 900000000
-                elif self.transclass == 2:
-                    requirement = 800000000
-                elif self.transclass == 3:
-                    requirement = 750000000
-            elif _sw12 == 6:
-                if self.transclass == 1:
-                    requirement = 1300000000
-                elif self.transclass == 2:
-                    requirement = 1200000000
-                elif self.transclass == 3:
-                    requirement = 1100000000
-        if self.race is Race.BIO:
-            _sw13 = trans
-            if _sw13 == 1:
-                if self.transclass == 1:
-                    requirement = 2000000
-                elif self.transclass == 2:
-                    requirement = 1800000
-                elif self.transclass == 3:
-                    requirement = 1700000
-            elif _sw13 == 2:
-                if self.transclass == 1:
-                    requirement = 30000000
-                elif self.transclass == 2:
-                    requirement = 25000000
-                elif self.transclass == 3:
-                    requirement = 20000000
-            elif _sw13 == 3:
-                if self.transclass == 1:
-                    requirement = 235000000
-                elif self.transclass == 2:
-                    requirement = 220000000
-                elif self.transclass == 3:
-                    requirement = 210000000
-            elif _sw13 == 4:
-                if self.transclass == 1:
-                    requirement = 1500000000
-                elif self.transclass == 2:
-                    requirement = 1300000000
-                elif self.transclass == 3:
-                    requirement = 1150000000
-        return requirement
+        if self.race is Race.SAIYAN and has_flag(self, PlayerFlag.LSSJ):
+            tiers = _LSSJ_REQUIREMENTS
+        else:
+            tiers = _form_requirements().get(self.race, ())
+        if not 1 <= trans <= len(tiers) or not 1 <= self.transclass <= 3:
+            return 0
+        return tiers[trans - 1][self.transclass - 1]
 
     def _is_full_power_super_saiyan(self: Character) -> bool:
         return (
@@ -548,3 +205,88 @@ class Forms:
             or has_flag(g.room(r), RoomFlag.NAMEK)
             or room_planet_zenith(g, r)
         )
+
+
+# The base PL a race needs for each of its forms, tier 1 on, by transformation class (1, 2, 3)
+type _Tiers = tuple[tuple[int, int, int], ...]
+
+
+@functools.cache
+def _form_requirements() -> dict[Race, _Tiers]:
+    return {
+        Race.HUMAN: (
+            (1_500_000, 1_800_000, 2_100_000),
+            (37_500_000, 35_000_000, 32_500_000),
+            (200_000_000, 190_000_000, 185_000_000),
+            (1_400_000_000, 1_200_000_000, 1_100_000_000),
+        ),
+        Race.HALFBREED: (
+            (1_500_000, 1_400_000, 1_200_000),
+            (60_000_000, 55_000_000, 50_000_000),
+            (1_200_000_000, 1_050_000_000, 950_000_000),
+        ),
+        Race.SAIYAN: (
+            (1_400_000, 1_200_000, 1_100_000),
+            (60_000_000, 55_000_000, 50_000_000),
+            (160_000_000, 150_000_000, 140_000_000),
+            (1_800_000_000, 1_625_000_000, 1_400_000_000),
+        ),
+        Race.NAMEK: (
+            (400_000, 360_000, 335_000),
+            (10_000_000, 9_500_000, 8_000_000),
+            (240_000_000, 220_000_000, 200_000_000),
+            (950_000_000, 900_000_000, 875_000_000),
+        ),
+        Race.ICER: (
+            (550_000, 500_000, 450_000),
+            (20_000_000, 17_500_000, 15_000_000),
+            (180_000_000, 150_000_000, 125_000_000),
+            (880_000_000, 850_000_000, 820_000_000),
+        ),
+        Race.MAJIN: (
+            (2_400_000, 2_200_000, 2_000_000),
+            (50_000_000, 45_000_000, 40_000_000),
+            (1_800_000_000, 1_550_000_000, 1_300_000_000),
+        ),
+        Race.TRUFFLE: (
+            (3_800_000, 3_600_000, 3_500_000),
+            (400_000_000, 300_000_000, 200_000_000),
+            (1_550_000_000, 1_450_000_000, 1_250_000_000),
+        ),
+        Race.MUTANT: (
+            (200_000, 180_000, 160_000),
+            (30_000_000, 27_500_000, 25_000_000),
+            (750_000_000, 700_000_000, 675_000_000),
+        ),
+        Race.KAI: (
+            (3_250_000, 3_000_000, 2_850_000),
+            (700_000_000, 650_000_000, 625_000_000),
+            (1_500_000_000, 1_300_000_000, 1_250_000_000),
+        ),
+        Race.KONATSU: (
+            (2_000_000, 1_800_000, 1_600_000),
+            (250_000_000, 225_000_000, 200_000_000),
+            (1_600_000_000, 1_400_000_000, 1_300_000_000),
+        ),
+        Race.ANDROID: (
+            (1_200_000, 1_000_000, 850_000),
+            (8_500_000, 8_000_000, 7_750_000),
+            (55_000_000, 50_000_000, 40_000_000),
+            (325_000_000, 300_000_000, 275_000_000),
+            (900_000_000, 800_000_000, 750_000_000),
+            (1_300_000_000, 1_200_000_000, 1_100_000_000),
+        ),
+        Race.BIO: (
+            (2_000_000, 1_800_000, 1_700_000),
+            (30_000_000, 25_000_000, 20_000_000),
+            (235_000_000, 220_000_000, 210_000_000),
+            (1_500_000_000, 1_300_000_000, 1_150_000_000),
+        ),
+    }
+
+
+# a legendary super saiyan's, in place of a saiyan's
+_LSSJ_REQUIREMENTS: _Tiers = (
+    (600_000, 500_000, 450_000),
+    (300_000_000, 250_000_000, 225_000_000),
+)

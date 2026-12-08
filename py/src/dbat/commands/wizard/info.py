@@ -109,6 +109,7 @@ from dbat.structs import (
     mob_vnum,
     obj_vnum,
     player_special_data,
+    reset_com,
     room_vnum,
     trig_vnum,
     zone_vnum,
@@ -280,31 +281,52 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
         if cmd_room == rrnum:
             count += 1
             then = " then " if z.if_flag else ""
-            # start listing
-            if c == "M":
-                ch.send("{}Load {}@y [@c{:d}@y], MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n", then, nn(g.mob_proto(mob_vnum(z.arg1))).short_descr, nn(g.mob_proto(mob_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
-            elif c == "G":
-                ch.send("{}Give it {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg5)  # fmt: skip
-            elif c == "O":
-                ch.send("{}Load {}@y [@c{:d}@y], Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, z.arg2, z.arg4, z.arg5)  # fmt: skip
-            elif c == "E":
-                ch.send("{}Equip with {}@y [@c{:d}@y], {}, Max : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
-            elif c == "P":
-                ch.send("{}Put {}@y [@c{:d}@y] in {}@y [@c{:d}@y], Max : {:d}, Chance : {:d}\r\n", then, nn(g.obj_proto(obj_vnum(z.arg1))).short_description, nn(g.obj_proto(obj_vnum(z.arg1))).vnum.value, nn(g.obj_proto(obj_vnum(z.arg3))).short_description, nn(g.obj_proto(obj_vnum(z.arg3))).vnum.value, z.arg2, z.arg5)  # fmt: skip
-            elif c == "R":
-                ch.send("{}Remove {}@y [@c{:d}@y] from room.\r\n", then, nn(g.obj_proto(obj_vnum(z.arg2))).short_description, nn(g.obj_proto(obj_vnum(z.arg2))).vnum.value)  # fmt: skip
-            elif c == "D":
-                ch.send("{}Set door {} as {}.\r\n", then, Direction.label_of(z.arg2), ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open")  # fmt: skip
-            elif c == "T":
-                ch.send("{}Attach trigger @c{}@y [@c{:d}@y] to {}\r\n", then, nn(g.trigger_prototypes.find(trig_vnum(z.arg2))).name, z.arg2, _trigger_target(z.arg1))  # fmt: skip
-            elif c == "V":
-                ch.send("{}Assign global {}:{:d} to {} = {}\r\n", then, z.sarg1, z.arg2, _trigger_target(z.arg1), z.sarg2)  # fmt: skip
-            else:
-                ch.send("<Unknown Command>\r\n")
+            line = _zone_command_line(g, z)
+            ch.send("<Unknown Command>\r\n" if line is None else then + line)
         subcmd += 1
     ch.send("@n")
     if not count:
         ch.send("None!\r\n")
+
+
+def _zone_command_line(g: GameWorld, z: reset_com) -> str | None:
+    """How a zone command reads in the room's list (after its " then ", if it has one); None for an unknown one."""
+
+    def mob(arg: int) -> str:
+        proto = nn(g.mob_proto(mob_vnum(arg)))
+        return str_format("{}@y [@c{:d}@y]", proto.short_descr, proto.vnum.value)
+
+    def obj(arg: int) -> str:
+        proto = nn(g.obj_proto(obj_vnum(arg)))
+        return str_format("{}@y [@c{:d}@y]", proto.short_description, proto.vnum.value)
+
+    match chr(z.command.code):
+        case "M":
+            return str_format("Load {}, MaxMud : {:d}, MaxR : {:d}, Chance : {:d}\r\n", mob(z.arg1), z.arg2, z.arg4,
+                              z.arg5)  # fmt: skip
+        case "G":
+            return str_format("Give it {}, Max : {:d}, Chance : {:d}\r\n", obj(z.arg1), z.arg2, z.arg5)
+        case "O":
+            return str_format("Load {}, Max : {:d}, MaxR : {:d}, Chance : {:d}\r\n", obj(z.arg1), z.arg2, z.arg4,
+                              z.arg5)  # fmt: skip
+        case "E":
+            return str_format("Equip with {}, {}, Max : {:d}, Chance : {:d}\r\n", obj(z.arg1),
+                              BodyPart.labels()[z.arg3], z.arg2, z.arg5)  # fmt: skip
+        case "P":
+            return str_format("Put {} in {}, Max : {:d}, Chance : {:d}\r\n", obj(z.arg1), obj(z.arg3), z.arg2, z.arg5)
+        case "R":
+            return str_format("Remove {} from room.\r\n", obj(z.arg2))
+        case "D":
+            state = ("closed" if z.arg3 == 1 else "locked") if z.arg3 else "open"
+            return str_format("Set door {} as {}.\r\n", Direction.label_of(z.arg2), state)
+        case "T":
+            name = nn(g.trigger_prototypes.find(trig_vnum(z.arg2))).name
+            return str_format("Attach trigger @c{}@y [@c{:d}@y] to {}\r\n", name, z.arg2, _trigger_target(z.arg1))
+        case "V":
+            return str_format("Assign global {}:{:d} to {} = {}\r\n", z.sarg1, z.arg2, _trigger_target(z.arg1),
+                              z.sarg2)  # fmt: skip
+        case _:
+            return None
 
 
 def _do_stat_room(ch: Character) -> None:
@@ -430,51 +452,51 @@ def _do_stat_object(ch: Character, j: Object) -> None:
     ch.send("Carried by: {}, ", j.carried_by.display_name() if j.carried_by is not None else "Nobody")
     ch.send("Worn by: {}\r\n", j.worn_by.display_name() if j.worn_by is not None else "Nobody")
 
-    t = j.type_flag
-    if t == ItemType.LIGHT:
-        if j.value[VAL_LIGHT_HOURS] == -1:
-            ch.send("Hours left: Infinite\r\n")
-        else:
-            ch.send("Hours left: [{:d}]\r\n", j.value[VAL_LIGHT_HOURS])
-    elif t == ItemType.SCROLL:
-        ch.send("Spell: (Level {:d}) {}\r\n", j.value[VAL_SCROLL_LEVEL], skill_name(j.value[VAL_SCROLL_SPELL1]))  # fmt: skip
-    elif t == ItemType.SENSU:
-        ch.send("Spells: (Level {:d}) {}, {}, {}\r\n", j.value[VAL_POTION_LEVEL], skill_name(j.value[VAL_POTION_SPELL1]), skill_name(j.value[VAL_POTION_SPELL2]), skill_name(j.value[VAL_POTION_SPELL3]))  # fmt: skip
-    elif t in (ItemType.WAND, ItemType.STAFF):
-        ch.send("Spell: {} at level {:d}, {:d} (of {:d}) charges remaining\r\n", skill_name(j.value[VAL_STAFF_SPELL]), j.value[VAL_STAFF_LEVEL], j.value[VAL_STAFF_CHARGES], j.value[VAL_STAFF_MAXCHARGES])  # fmt: skip
-    elif t == ItemType.WEAPON:
-        ch.send("Weapon Type: {}, Todam: {:d}d{:d}, Message type: {:d}\r\n", WeaponType.label_of(j.value[VAL_WEAPON_SKILL]), j.value[VAL_WEAPON_DAMDICE], j.value[VAL_WEAPON_DAMSIZE], j.value[VAL_WEAPON_DAMTYPE])  # fmt: skip
-        ch.send(
-            "Average damage per round {:.1f}\r\n",
-            ((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE],
-        )
-        ch.send("Crit type: {}, Crit range: {:d}-20\r\n", crit_type[j.value[(6)]], 20 - j.value[(8)])
-    elif t == ItemType.ARMOR:
-        ch.send(
-            "Armor Type: {}, AC-apply: [{:d}]\r\n", armor_type[j.value[VAL_ARMOR_SKILL]], j.value[VAL_ARMOR_APPLYAC]
-        )
-        ch.send("Max dex bonus: {:d}, Armor penalty: {:d}, Spell failure: {:d}\r\n", j.value[VAL_ARMOR_MAXDEXMOD], j.value[VAL_ARMOR_CHECK], j.value[VAL_ARMOR_SPELLFAIL])  # fmt: skip
-    elif t == ItemType.TRAP:
-        ch.send("Spell: {:d}, - Hitpoints: {:d}\r\n", j.value[VAL_TRAP_SPELL], j.value[VAL_TRAP_HITPOINTS])
-    elif t == ItemType.CONTAINER:
-        buf = j.container_flags().mask_label_list() or "None "
-        ch.send("Weight capacity: {:d}, Lock Type: {}, Key Num: {:d}, Corpse: {}\r\n", j.value[VAL_CONTAINER_CAPACITY], buf, j.value[VAL_CONTAINER_KEY], _yesno(j.value[VAL_CONTAINER_CORPSE]))  # fmt: skip
-    elif t in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
-        buf = type_name(Liquid.labels(), j.value[VAL_DRINKCON_LIQUID])
-        ch.send("Capacity: {:d}, Contains: {:d}, Poisoned: {}, Liquid: {}\r\n", j.value[VAL_DRINKCON_CAPACITY], j.value[VAL_DRINKCON_HOWFULL], _yesno(j.value[VAL_DRINKCON_POISON]), buf)  # fmt: skip
-    elif t == ItemType.NOTE:
-        ch.send("Tongue: {:d}\r\n", j.value[VAL_NOTE_LANGUAGE])
-    elif t == ItemType.KEY:
-        pass  # Nothing
-    elif t == ItemType.FOOD:
-        ch.send("Makes full: {:d}, Poisoned: {}\r\n", j.value[VAL_FOOD_FOODVAL], _yesno(j.value[VAL_FOOD_POISON]))
-    elif t == ItemType.MONEY:
-        ch.send("Coins: {:d}\r\n", j.value[VAL_MONEY_SIZE])
-    else:
-        ch.send("Values 0-12: [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}]\r\n", *(j.value[n] for n in range(12)))  # fmt: skip
+    match j.type_flag:
+        case ItemType.LIGHT:
+            if j.value[VAL_LIGHT_HOURS] == -1:
+                ch.send("Hours left: Infinite\r\n")
+            else:
+                ch.send("Hours left: [{:d}]\r\n", j.value[VAL_LIGHT_HOURS])
+        case ItemType.SCROLL:
+            ch.send("Spell: (Level {:d}) {}\r\n", j.value[VAL_SCROLL_LEVEL], skill_name(j.value[VAL_SCROLL_SPELL1]))  # fmt: skip
+        case ItemType.SENSU:
+            ch.send("Spells: (Level {:d}) {}, {}, {}\r\n", j.value[VAL_POTION_LEVEL], skill_name(j.value[VAL_POTION_SPELL1]), skill_name(j.value[VAL_POTION_SPELL2]), skill_name(j.value[VAL_POTION_SPELL3]))  # fmt: skip
+        case ItemType.WAND | ItemType.STAFF:
+            ch.send("Spell: {} at level {:d}, {:d} (of {:d}) charges remaining\r\n", skill_name(j.value[VAL_STAFF_SPELL]), j.value[VAL_STAFF_LEVEL], j.value[VAL_STAFF_CHARGES], j.value[VAL_STAFF_MAXCHARGES])  # fmt: skip
+        case ItemType.WEAPON:
+            ch.send("Weapon Type: {}, Todam: {:d}d{:d}, Message type: {:d}\r\n", WeaponType.label_of(j.value[VAL_WEAPON_SKILL]), j.value[VAL_WEAPON_DAMDICE], j.value[VAL_WEAPON_DAMSIZE], j.value[VAL_WEAPON_DAMTYPE])  # fmt: skip
+            ch.send(
+                "Average damage per round {:.1f}\r\n",
+                ((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE],
+            )
+            ch.send("Crit type: {}, Crit range: {:d}-20\r\n", crit_type[j.value[(6)]], 20 - j.value[(8)])
+        case ItemType.ARMOR:
+            ch.send(
+                "Armor Type: {}, AC-apply: [{:d}]\r\n", armor_type[j.value[VAL_ARMOR_SKILL]], j.value[VAL_ARMOR_APPLYAC]
+            )
+            ch.send("Max dex bonus: {:d}, Armor penalty: {:d}, Spell failure: {:d}\r\n", j.value[VAL_ARMOR_MAXDEXMOD], j.value[VAL_ARMOR_CHECK], j.value[VAL_ARMOR_SPELLFAIL])  # fmt: skip
+        case ItemType.TRAP:
+            ch.send("Spell: {:d}, - Hitpoints: {:d}\r\n", j.value[VAL_TRAP_SPELL], j.value[VAL_TRAP_HITPOINTS])
+        case ItemType.CONTAINER:
+            buf = j.container_flags().mask_label_list() or "None "
+            ch.send("Weight capacity: {:d}, Lock Type: {}, Key Num: {:d}, Corpse: {}\r\n", j.value[VAL_CONTAINER_CAPACITY], buf, j.value[VAL_CONTAINER_KEY], _yesno(j.value[VAL_CONTAINER_CORPSE]))  # fmt: skip
+        case ItemType.DRINK_CONTAINER | ItemType.FOUNTAIN:
+            buf = type_name(Liquid.labels(), j.value[VAL_DRINKCON_LIQUID])
+            ch.send("Capacity: {:d}, Contains: {:d}, Poisoned: {}, Liquid: {}\r\n", j.value[VAL_DRINKCON_CAPACITY], j.value[VAL_DRINKCON_HOWFULL], _yesno(j.value[VAL_DRINKCON_POISON]), buf)  # fmt: skip
+        case ItemType.NOTE:
+            ch.send("Tongue: {:d}\r\n", j.value[VAL_NOTE_LANGUAGE])
+        case ItemType.KEY:
+            pass  # Nothing
+        case ItemType.FOOD:
+            ch.send("Makes full: {:d}, Poisoned: {}\r\n", j.value[VAL_FOOD_FOODVAL], _yesno(j.value[VAL_FOOD_POISON]))
+        case ItemType.MONEY:
+            ch.send("Coins: {:d}\r\n", j.value[VAL_MONEY_SIZE])
+        case _:
+            ch.send("Values 0-12: [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}] [{:d}]\r\n", *(j.value[n] for n in range(12)))  # fmt: skip
 
-    # I deleted the "equipment status" code from here because it seemed more or less useless and just takes up
-    # valuable screen space.
+        # I deleted the "equipment status" code from here because it seemed more or less useless and just takes up
+        # valuable screen space.
 
     if j.contains:
         ch.send("\r\nContents:@g")

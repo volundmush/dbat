@@ -81,59 +81,44 @@ __all__ = [
 ]
 
 
+# A plant in a planter, by its maturity (then its water hours)
+_GROWING = (
+    "@wA @G{}@y seed@w has been planted here.",
+    "@wA very young @G{}@w has sprouted from a planter here.",
+    "@wA half grown @G{}@w is in a planter here.",
+    "@wA mature @G{}@w is growing in a planter here.",
+    "@wA mature @G{}@w is flowering in a planter here.",
+    "@wA mature @G{}@w that is close to harvestable is here.",
+    "@wA @Rharvestable @G{}@w is in the planter here.",
+)
+
+
 def _see_plant(obj: Object, ch: Character) -> None:
     water = obj.value[VAL_WATERLEVEL]
     if water >= 0:
-        _sw1 = obj.value[VAL_MATURITY]
-        if _sw1 == 0:
-            ch.send(
-                "@wA @G{}@y seed@w has been planted here. @D(@C{:d} Water Hours@D)@n\r\n", obj.short_description, water
-            )
-        elif _sw1 == 1:
-            ch.send(
-                "@wA very young @G{}@w has sprouted from a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
-            )
-        elif _sw1 == 2:
-            ch.send(
-                "@wA half grown @G{}@w is in a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
-            )
-        elif _sw1 == 3:
-            ch.send(
-                "@wA mature @G{}@w is growing in a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
-            )
-        elif _sw1 == 4:
-            ch.send(
-                "@wA mature @G{}@w is flowering in a planter here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
-            )
-        elif _sw1 == 5:
-            ch.send(
-                "@wA mature @G{}@w that is close to harvestable is here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
-            )
-        elif _sw1 == 6:
-            ch.send(
-                "@wA @Rharvestable @G{}@w is in the planter here. @D(@C{:d} Water Hours@D)@n\r\n",
-                obj.short_description,
-                water,
-            )
-        else:
-            pass
+        maturity = obj.value[VAL_MATURITY]
+        if 0 <= maturity < len(_GROWING):
+            ch.send(_GROWING[maturity] + " @D(@C{:d} Water Hours@D)@n\r\n", obj.short_description, water)
+    elif water > -4:
+        ch.send("@yA @G{}@y that is looking a bit @rdry@y, is here.@n\r\n", obj.short_description)
+    elif water > -10:
+        ch.send("@yA @G{}@y that is looking extremely @rdry@y, is here.@n\r\n", obj.short_description)
     else:
-        if water > -4:
-            ch.send("@yA @G{}@y that is looking a bit @rdry@y, is here.@n\r\n", obj.short_description)
-        elif water > -10:
-            ch.send("@yA @G{}@y that is looking extremely @rdry@y, is here.@n\r\n", obj.short_description)
-        elif water <= -10:
-            ch.send("@yA @G{}@y that is completely @rdead@y and @rwithered@y, is here.@n\r\n", obj.short_description)
+        ch.send("@yA @G{}@y that is completely @rdead@y and @rwithered@y, is here.@n\r\n", obj.short_description)
+
+
+# A crafted thing's quality, by its value 0
+_QUALITY = ("@RC", "@RC", "@RC+", "@yC++", "@yB", "@CB+", "@CB++", "@CA", "@GA+")
+# A growing plant's tag, by its maturity
+_MATURITY_TAGS = (
+    " @D[@ySeed@D]@n",
+    " @D[@GSprout@D]@n",
+    " @D[@GYoung@D]@n",
+    " @D[@GMature@D]@n",
+    " @D[@GBudding@D]@n",
+    "@D[@GClose Harvest@D]@n",
+    "@D[@gHarvest@D]@n",
+)
 
 
 _weapon_disp = ("Sword", "Dagger", "Spear", "Club", "Gun", "Brawling")
@@ -164,8 +149,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
     spotted = False
     if ch.skill(Skill.SPOT) > rand_number(g, 20, 110):
         spotted = True
-    _sw2 = mode
-    if _sw2 == ObjectDisplay.LONG:
+    if mode == ObjectDisplay.LONG:
         if obj.description.startswith(".") and (ch.is_npc() or not has_flag(ch, PrefFlag.HOLYLIGHT)):
             return
         if obj.type_flag == ItemType.VEHICLE and ch.in_room == room_vnum(obj.value[(0)]):
@@ -248,7 +232,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
             if obj.type_flag == ItemType.FOOD:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
                     ch.send(", and it has been ate on@n")
-    elif _sw2 == ObjectDisplay.SHORT:
+    elif mode == ObjectDisplay.SHORT:
         if not ch.is_npc() and has_flag(ch, PrefFlag.ROOMFLAGS):
             ch.send("[{:d}] ", raw_or_none(obj_get_vnum(obj)))
             if obj.script and obj.proto_script:
@@ -261,23 +245,9 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
             if obj.value[VAL_FOOD_FOODVAL] < obj.foob:
                 ch.send(", and it has been ate on.@n")
         if obj_get_vnum(obj) == obj_vnum(255):
-            _sw3 = obj.value[(0)]
-            if _sw3 in (0, 1):
-                ch.send(" @D[@wQuality @RC@D]@n")
-            elif _sw3 == 2:
-                ch.send(" @D[@wQuality @RC+@D]@n")
-            elif _sw3 == 3:
-                ch.send(" @D[@wQuality @yC++@D]@n")
-            elif _sw3 == 4:
-                ch.send(" @D[@wQuality @yB@D]@n")
-            elif _sw3 == 5:
-                ch.send(" @D[@wQuality @CB+@D]@n")
-            elif _sw3 == 6:
-                ch.send(" @D[@wQuality @CB++@D]@n")
-            elif _sw3 == 7:
-                ch.send(" @D[@wQuality @CA@D]@n")
-            elif _sw3 == 8:
-                ch.send(" @D[@wQuality @GA+@D]@n")
+            quality = obj.value[0]
+            if 0 <= quality < len(_QUALITY):
+                ch.send(" @D[@wQuality {}@D]@n", _QUALITY[quality])
         if obj_get_vnum(obj) == obj_vnum(3424):
             ch.send(" @D[@bInk Remaining@D: @w{:d}@D]@n", obj.value[(6)])
         if obj_get_vnum(obj) == obj_vnum(3423):
@@ -288,21 +258,9 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
             if obj.value[VAL_WATERLEVEL] < -9:
                 ch.send("@D[@RDead@D]@n")
             else:
-                _sw4 = obj.value[VAL_MATURITY]
-                if _sw4 == 0:
-                    ch.send(" @D[@ySeed@D]@n")
-                elif _sw4 == 1:
-                    ch.send(" @D[@GSprout@D]@n")
-                elif _sw4 == 2:
-                    ch.send(" @D[@GYoung@D]@n")
-                elif _sw4 == 3:
-                    ch.send(" @D[@GMature@D]@n")
-                elif _sw4 == 4:
-                    ch.send(" @D[@GBudding@D]@n")
-                elif _sw4 == 5:
-                    ch.send("@D[@GClose Harvest@D]@n")
-                elif _sw4 == 6:
-                    ch.send("@D[@gHarvest@D]@n")
+                maturity = obj.value[VAL_MATURITY]
+                if 0 <= maturity < len(_MATURITY_TAGS):
+                    ch.send(_MATURITY_TAGS[maturity])
         if obj.type_flag == ItemType.CONTAINER and not obj.is_corpse():
             if not has_flag(obj, ContainerFlag.CLOSED) and not has_flag(obj, ExtraFlag.SHEATH):
                 ch.send(" @D[@G-open-@D]@n")
@@ -310,31 +268,31 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send(" @D[@rclosed@D]@n")
         if has_flag(obj, ExtraFlag.DUPLICATE):
             ch.send(" @D[@YDuplicate@D]@n")
-    elif _sw2 == ObjectDisplay.ACTION:
-        _sw5 = obj.type_flag
-        if _sw5 == ItemType.NOTE:
+    elif mode == ObjectDisplay.ACTION:
+        kind = obj.type_flag
+        if kind == ItemType.NOTE:
             if obj.action_description:
                 notebuf = str_format("There is something written on it:\r\n\r\n{}", obj.action_description)
                 ch.send(notebuf)
             else:
                 ch.send("There appears to be nothing written on it.\r\n")
             return
-        elif _sw5 == ItemType.BOARD:
+        elif kind == ItemType.BOARD:
             show_board(board_vnum_of(obj), ch)
-        elif _sw5 == ItemType.CONTROL:
+        elif kind == ItemType.CONTROL:
             ch.send(
                 "@RFUEL@D: {}{}@n\r\n",
                 "@G" if obj.value[(2)] >= 200 else ("@Y" if obj.value[(2)] >= 100 else "@r"),
                 add_commas(obj.value[(2)]),
             )
-        elif _sw5 == ItemType.DRINK_CONTAINER:
+        elif kind == ItemType.DRINK_CONTAINER:
             ch.send("It looks like a drink container.\r\n")
-        elif _sw5 == ItemType.LIGHT:
+        elif kind == ItemType.LIGHT:
             if obj.value[VAL_LIGHT_HOURS] == -1:
                 ch.send("Light Cycles left: Infinite\r\n")
             else:
                 ch.send("Light Cycles left: [{:d}]\r\n", obj.value[VAL_LIGHT_HOURS])
-        elif _sw5 == ItemType.FOOD:
+        elif kind == ItemType.FOOD:
             if obj.foob >= 4:
                 if obj.value[VAL_FOOD_FOODVAL] < obj.foob / 4:
                     ch.send("Condition of the food: Almost gone.\r\n")
@@ -351,13 +309,13 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                     ch.send("Condition of the food: Whole.")
             else:
                 ch.send("Condition of the food: Insignificant.")
-        elif _sw5 == ItemType.SPELLBOOK:
+        elif kind == ItemType.SPELLBOOK:
             ch.send("It looks like an arcane tome.\r\n")
             display_spells(ch, obj)
-        elif _sw5 == ItemType.SCROLL:
+        elif kind == ItemType.SCROLL:
             ch.send("It looks like an arcane scroll.\r\n")
             display_scroll(ch, obj)
-        elif _sw5 == ItemType.VEHICLE:
+        elif kind == ItemType.VEHICLE:
             if opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
                 ch.send("@YSyntax@D: @COpen hatch\r\n")
@@ -368,7 +326,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send("@YSyntax@D: @COpen door\r\n")
                 ch.send("@YSyntax@D: @CClose door\r\n")
                 ch.send("@YSyntax@D: @CEnter door\r\n")
-        elif _sw5 == ItemType.HATCH:
+        elif kind == ItemType.HATCH:
             if opt_gt(obj_get_vnum(obj), obj_vnum(19199)):
                 ch.send("@YSyntax@D: @CUnlock hatch\r\n")
                 ch.send("@YSyntax@D: @COpen hatch\r\n")
@@ -379,7 +337,7 @@ def show_obj_to_char(obj: Object, ch: Character, mode: ObjectDisplay) -> None:
                 ch.send("@YSyntax@D: @COpen door\r\n")
                 ch.send("@YSyntax@D: @CClose door\r\n")
                 ch.send("@YSyntax@D: @CEnter door\r\n")
-        elif _sw5 == ItemType.WINDOW:
+        elif kind == ItemType.WINDOW:
             from dbat.commands.informative.look import look_out_window
 
             look_out_window(ch, obj.name)
@@ -912,6 +870,20 @@ def look_at_char(i: Character, ch: Character) -> None:
             ch.improve_skill(Skill.KEEN_SIGHT, 1)
 
 
+# A mob's wounds, as the room sees them, by its health: the first whose most it is at or under
+_WOUNDS = (
+    (0.1, "@R...Should be DEAD soon.@w"),
+    (0.2, "@R...Is on $s last leg.@w"),
+    (0.3, "@R...Is absolutely covered in wounds.@w"),
+    (0.4, "@R...$s body is in terrible shape.@w"),
+    (0.5, "@R...Blood is seeping from the wounds on $s body.@w"),
+    (0.6, "@R...Horrible wounds on $s body.@w"),
+    (0.7, "@R...Quite a few wounds on $s body.@w"),
+    (0.8, "@R...Many wounds on $s body.@w"),
+    (0.9, "@R...A few wounds on $s body.@w"),
+)
+
+
 def _list_one_char(i: Character, ch: Character) -> None:
     chair = None
     count = False
@@ -931,27 +903,11 @@ def _list_one_char(i: Character, ch: Character) -> None:
     if i.is_npc() and i.long_descr and i.position == i.mob_specials.default_pos and not i.fighting:
         ch.send("{}", i.long_descr)
         if i.is_npc():
-            health = i.health
-            if health <= 0.1:
-                act("@R...Should be DEAD soon.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.2:
-                act("@R...Is on $s last leg.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.3:
-                act("@R...Is absolutely covered in wounds.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.4:
-                act("@R...$s body is in terrible shape.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.5:
-                act("@R...Blood is seeping from the wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.6:
-                act("@R...Horrible wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.7:
-                act("@R...Quite a few wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.8:
-                act("@R...Many wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health <= 0.9:
-                act("@R...A few wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
-            elif health < 1.0:
-                act("@R...Some slight wounds on $s body.@w", True, i, None, ch, act_target(act_to.vict))
+            wounds = next((text for most, text in _WOUNDS if i.health <= most), None)
+            if wounds is None and i.health < 1.0:
+                wounds = "@R...Some slight wounds on $s body.@w"
+            if wounds is not None:
+                act(wounds, True, i, None, ch, act_target(act_to.vict))
         if opt_gt(i.listenroom, room_vnum(0)):
             eaves = str_format(
                 "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"

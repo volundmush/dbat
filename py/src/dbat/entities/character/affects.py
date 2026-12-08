@@ -122,43 +122,12 @@ class Affects:
             self._apply_modifier(af.location, af.modifier if add else -af.modifier, af.specific)
 
     def _apply_modifier(self: Character, loc: Apply, mod: int, spec: int) -> None:
-        a = self.aff_abils
-        if loc == Apply.STRENGTH:
-            self.aff_abils.str = a.str + mod
-        elif loc == Apply.AGILITY:
-            self.aff_abils.dex = a.dex + mod
-        elif loc == Apply.INTELLIGENCE:
-            self.aff_abils.intel = a.intel + mod
-        elif loc == Apply.WISDOM:
-            self.aff_abils.wis = a.wis + mod
-        elif loc == Apply.CONSTITUTION:
-            self.aff_abils.con = a.con + mod
-        elif loc == Apply.SPEED:
-            self.aff_abils.cha = a.cha + mod
+        if (field := _ABILITY_FIELDS.get(loc)) is not None:
+            setattr(self.aff_abils, field, getattr(self.aff_abils, field) + mod)
+        elif (field := _CHARACTER_FIELDS.get(loc)) is not None:
+            setattr(self, field, getattr(self, field) + mod)
         elif loc == Apply.AGE:
             self.time.birth = self.time.birth - mod * SECS_PER_MUD_YEAR
-        elif loc == Apply.CHAR_WEIGHT:
-            self.weight = self.weight + mod
-        elif loc == Apply.CHAR_HEIGHT:
-            self.height = self.height + mod
-        elif loc in (Apply.MAX_KI, Apply.KI):
-            self.max_ki = self.max_ki + mod
-        elif loc == Apply.MAX_POWERLEVEL:
-            self.max_hit = self.max_hit + mod
-        elif loc == Apply.MAX_STAMINA:
-            self.max_move = self.max_move + mod
-        elif loc == Apply.ARMOR:
-            self.armor = self.armor + mod
-        elif loc == Apply.FISHING:
-            self.accuracy = self.accuracy + mod
-        elif loc == Apply.REGENERATION:
-            self.regen = self.regen + mod
-        elif loc == Apply.AUTO_TRAIN:
-            self.asb = self.asb + mod
-        elif loc == Apply.LIFEFORCE:
-            self.lifebonus = self.lifebonus + mod
-        elif loc == Apply.TURN_LEVEL:
-            self.tlevel = self.tlevel + mod
         elif loc == Apply.SKILL:
             skill = Skill.by_id(spec)  # (a number that's no skill changes nothing a character keeps)
             if skill is not None:
@@ -234,3 +203,28 @@ class AffectsTemplate:
     def has_affect_setting(self: MobTemplate, flag: AffFlag) -> bool:
 
         return any(af.location == Apply.NONE and af.bitvector == flag for af in self.affected)
+
+
+# What an affect at each place adds its modifier to: one of the abilities, or a field of the character
+_ABILITY_FIELDS = {
+    Apply.STRENGTH: "str",
+    Apply.AGILITY: "dex",
+    Apply.INTELLIGENCE: "intel",
+    Apply.WISDOM: "wis",
+    Apply.CONSTITUTION: "con",
+    Apply.SPEED: "cha",
+}
+_CHARACTER_FIELDS = {
+    Apply.CHAR_WEIGHT: "weight",
+    Apply.CHAR_HEIGHT: "height",
+    Apply.MAX_KI: "max_ki",
+    Apply.KI: "max_ki",
+    Apply.MAX_POWERLEVEL: "max_hit",
+    Apply.MAX_STAMINA: "max_move",
+    Apply.ARMOR: "armor",
+    Apply.FISHING: "accuracy",
+    Apply.REGENERATION: "regen",
+    Apply.AUTO_TRAIN: "asb",
+    Apply.LIFEFORCE: "lifebonus",
+    Apply.TURN_LEVEL: "tlevel",
+}

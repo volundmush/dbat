@@ -5,6 +5,9 @@ call_magic() runs (mag_affects(), mag_points() and the rest)."""
 
 from __future__ import annotations
 
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from dbat.combat.fighting import update_position
 from dbat.consts import (
     VAL_FOOD_POISON,
@@ -106,180 +109,183 @@ def _refused(ch: Character, victim: Character, spellnum: Spell, af: list[affecte
     return False
 
 
+# How long an affect lasts, from the spell's level and its caster
+type _Lasting = int | Callable[[int, Character], int]
+
+
+@dataclass(frozen=True, slots=True)
+class _Effect:
+    """One affect a spell gives: for how long, what it changes and by how much (a number, or rolled for the caster),
+    and the flag it sets."""
+
+    duration: _Lasting
+    location: Apply = Apply.NONE
+    modifier: int | Callable[[Character], int] = 0
+    bitvector: AffFlag = AffFlag.DONTUSE
+
+
+@dataclass(frozen=True, slots=True)
+class _SpellAffect:
+    """What a spell's affects are, whether casting it again adds to how long they last and to what they change, and
+    what the victim and the room are told."""
+
+    effects: tuple[_Effect, ...]
+    accum_duration: bool = False
+    accum_affect: bool = False
+    to_vict: str = ""
+    to_room: str = ""
+
+
+def _by_level(lasts: int, per: int = 1) -> _Lasting:
+    """lasts plus the level (or a per-th of it)"""
+    return lambda level, ch: lasts + level // per
+
+
+def _caster_level(level: int, ch: Character) -> int:
+    return ch.total_level()
+
+
+def _just_level(level: int, ch: Character) -> int:
+    return level
+
+
+_EYES_TINGLE = "Your eyes tingle."
+_GLOWS_RED = "$n briefly glows red!"
+_UNCOMFORTABLE = "You feel very uncomfortable."
+
+_SPELL_AFFECTS: dict[Spell, _SpellAffect] = {
+    Spell.CHILL_TOUCH: _SpellAffect(
+        (_Effect(24, Apply.STRENGTH, -1),), accum_duration=True, to_vict="You feel your strength wither!"
+    ),
+    Spell.MAGE_ARMOR: _SpellAffect(
+        (_Effect(_caster_level, Apply.ARMOR, 40),), to_vict="You feel someone protecting you."
+    ),
+    Spell.BLESSED: _SpellAffect(
+        (_Effect(6, Apply.FISHING, 2), _Effect(6, Apply.WILL, 1)), accum_duration=True, to_vict="You feel righteous."
+    ),
+    Spell.BLINDNESS: _SpellAffect(
+        (_Effect(2, Apply.FISHING, -4, AffFlag.BLIND), _Effect(2, Apply.ARMOR, -4, AffFlag.BLIND)),
+        to_vict="You have been blinded!",
+        to_room="$n seems to be blinded!",
+    ),
+    Spell.BANE: _SpellAffect(
+        (
+            _Effect(_by_level(1, 2), Apply.FISHING, -1, AffFlag.CURSE),
+            _Effect(_by_level(1, 2), Apply.WILL, -1, AffFlag.CURSE),
+        ),
+        accum_duration=True,
+        accum_affect=True,
+        to_vict=_UNCOMFORTABLE,
+        to_room=_GLOWS_RED,
+    ),
+    Spell.BESTOW_CURSE: _SpellAffect(
+        (_Effect(-1, Apply.STRENGTH, -6, AffFlag.CURSE), _Effect(-1, Apply.FISHING, -4, AffFlag.CURSE)),
+        to_vict=_UNCOMFORTABLE,
+        to_room=_GLOWS_RED,
+    ),
+    Spell.DETECT_ALIGNMENT: _SpellAffect(
+        (_Effect(_by_level(12), bitvector=AffFlag.DETECT_ALIGN),), accum_duration=True, to_vict=_EYES_TINGLE
+    ),
+    Spell.SEE_INVISIBILITY: _SpellAffect(
+        (_Effect(_by_level(12), bitvector=AffFlag.DETECT_INVIS),), accum_duration=True, to_vict=_EYES_TINGLE
+    ),
+    Spell.DETECT_MAGIC: _SpellAffect(
+        (_Effect(_by_level(12), bitvector=AffFlag.DETECT_MAGIC),), accum_duration=True, to_vict=_EYES_TINGLE
+    ),
+    Spell.FAERIE_FIRE: _SpellAffect(
+        (_Effect(3, Apply.ARMOR, -1),),  # should make target easier to hit
+        to_vict="Your body flickers with a purplish light.",
+        to_room="$n's body flickers with with a purplish light.",
+    ),
+    Spell.DARKVISION: _SpellAffect(
+        (_Effect(_by_level(12), bitvector=AffFlag.INFRAVISION),),
+        accum_duration=True,
+        to_vict="Your eyes glow red.",
+        to_room="$n's eyes glow red.",
+    ),
+    Spell.INVISIBILITY: _SpellAffect(
+        (_Effect(_by_level(12, 4), Apply.ARMOR, 4, AffFlag.INVISIBLE),),
+        accum_duration=True,
+        to_vict="You vanish.",
+        to_room="$n slowly fades out of existence.",
+    ),
+    Spell.POISON: _SpellAffect(
+        (_Effect(_just_level, Apply.STRENGTH, -2, AffFlag.POISON),),
+        to_vict="You feel very sick.",
+        to_room="$n gets violently ill!",
+    ),
+    Spell.PROTECTION_FROM_EVIL: _SpellAffect(
+        (_Effect(24, bitvector=AffFlag.PROTECT_GOOD),), accum_duration=True, to_vict="You feel invulnerable!"
+    ),
+    Spell.SANCTUARY: _SpellAffect(
+        (_Effect(4, bitvector=AffFlag.SANCTUARY),),
+        accum_duration=True,
+        to_vict="A white aura momentarily surrounds you.",
+        to_room="$n is surrounded by a white aura.",
+    ),
+    Spell.SLEEP: _SpellAffect((_Effect(_by_level(4, 4), bitvector=AffFlag.SLEEP),)),
+    Spell.BULL_STRENGTH: _SpellAffect(
+        (_Effect(_just_level, Apply.STRENGTH, lambda ch: 1 + rand_number(ch.world, 1, 4)),),
+        to_vict="You feel stronger!",
+    ),
+    Spell.SENSE_LIFE: _SpellAffect(
+        (_Effect(_just_level, bitvector=AffFlag.SENSE_LIFE),),
+        accum_duration=True,
+        to_vict="Your feel your awareness improve.",
+    ),
+    Spell.WATERWALK: _SpellAffect(
+        (_Effect(24, bitvector=AffFlag.WATERWALK),), accum_duration=True, to_vict="You feel webbing between your toes."
+    ),
+    Spell.STONESKIN: _SpellAffect((_Effect(_caster_level),), to_vict="Your skin hardens into stone!"),
+}
+_SPELL_AFFECTS[Spell.HAYASA] = _SPELL_AFFECTS[Spell.SLEEP]
+
+
 def mag_affects(level: int, ch: Character | None, victim: Character | None, spellnum: Spell) -> None:
     """Every spell that does an affect comes through here. This determines the effect, whether it is added or
     replacement, whether it is legal or not, etc."""
-    accum_affect = False
-    accum_duration = False
-    to_vict = ""
-    to_room = ""
-
     if victim is None or ch is None:
         return
-    g = ch.world
     af = _new_affects(spellnum)
     if _saved(level, ch, victim, spellnum):
         return
+    if spellnum == Spell.BLINDNESS and has_flag(victim, MobFlag.NOBLIND):
+        ch.send("You fail.\r\n")
+        return
+    if spellnum in (Spell.SLEEP, Spell.HAYASA) and not _falls_asleep(ch, victim):
+        return
+    spell = _SPELL_AFFECTS.get(spellnum, _SpellAffect(()))
+    for a, effect in zip(af, spell.effects, strict=False):
+        a.location = effect.location
+        a.duration = effect.duration if isinstance(effect.duration, int) else effect.duration(level, ch)
+        a.modifier = effect.modifier if isinstance(effect.modifier, int) else effect.modifier(ch)
+        if effect.bitvector != AffFlag.DONTUSE:
+            a.bitvector = effect.bitvector
+    if spellnum in (Spell.SLEEP, Spell.HAYASA) and victim.position > Position.SLEEPING:
+        victim.send("You feel very sleepy...  Zzzz......\r\n")
+        act("$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
+        victim.position = Position.SLEEPING
 
-    if spellnum == Spell.CHILL_TOUCH:
-        af[0].location = Apply.STRENGTH
-        af[0].duration = 24
-        af[0].modifier = -1
-        accum_duration = True
-        to_vict = "You feel your strength wither!"
-    elif spellnum == Spell.MAGE_ARMOR:
-        af[0].location = Apply.ARMOR
-        af[0].modifier = 40
-        af[0].duration = 1 * ch.total_level()
-        accum_duration = False
-        to_vict = "You feel someone protecting you."
-    elif spellnum == Spell.BLESSED:
-        af[0].location = Apply.FISHING
-        af[0].modifier = 2
-        af[0].duration = 6
-        af[1].location = Apply.WILL
-        af[1].modifier = 1
-        af[1].duration = 6
-        accum_duration = True
-        to_vict = "You feel righteous."
-    elif spellnum == Spell.BLINDNESS:
-        if has_flag(victim, MobFlag.NOBLIND):
-            ch.send("You fail.\r\n")
-            return
-        af[0].location = Apply.FISHING
-        af[0].modifier = -4
-        af[0].duration = 2
-        af[0].bitvector = AffFlag.BLIND
-        af[1].location = Apply.ARMOR
-        af[1].modifier = -4
-        af[1].duration = 2
-        af[1].bitvector = AffFlag.BLIND
-        to_room = "$n seems to be blinded!"
-        to_vict = "You have been blinded!"
-    elif spellnum == Spell.BANE:
-        af[0].location = Apply.FISHING
-        af[0].duration = 1 + level // 2
-        af[0].modifier = -1
-        af[0].bitvector = AffFlag.CURSE
-        af[1].location = Apply.WILL
-        af[1].duration = 1 + level // 2
-        af[1].modifier = -1
-        af[1].bitvector = AffFlag.CURSE
-        accum_duration = True
-        accum_affect = True
-        to_room = "$n briefly glows red!"
-        to_vict = "You feel very uncomfortable."
-    elif spellnum == Spell.BESTOW_CURSE:
-        af[0].location = Apply.STRENGTH
-        af[0].duration = -1
-        af[0].modifier = -6
-        af[0].bitvector = AffFlag.CURSE
-        af[1].location = Apply.FISHING
-        af[1].duration = -1
-        af[1].modifier = -4
-        af[1].bitvector = AffFlag.CURSE
-        accum_duration = False
-        accum_affect = False
-        to_room = "$n briefly glows red!"
-        to_vict = "You feel very uncomfortable."
-    elif spellnum == Spell.DETECT_ALIGNMENT:
-        af[0].duration = 12 + level
-        af[0].bitvector = AffFlag.DETECT_ALIGN
-        accum_duration = True
-        to_vict = "Your eyes tingle."
-    elif spellnum == Spell.SEE_INVISIBILITY:
-        af[0].duration = 12 + level
-        af[0].bitvector = AffFlag.DETECT_INVIS
-        accum_duration = True
-        to_vict = "Your eyes tingle."
-    elif spellnum == Spell.DETECT_MAGIC:
-        af[0].duration = 12 + level
-        af[0].bitvector = AffFlag.DETECT_MAGIC
-        accum_duration = True
-        to_vict = "Your eyes tingle."
-    elif spellnum == Spell.FAERIE_FIRE:
-        af[0].location = Apply.ARMOR
-        af[0].modifier = -1  # should make target easier to hit
-        af[0].duration = 3
-        accum_duration = False
-        to_vict = "Your body flickers with a purplish light."
-        to_room = "$n's body flickers with with a purplish light."
-    elif spellnum == Spell.DARKVISION:
-        af[0].duration = 12 + level
-        af[0].bitvector = AffFlag.INFRAVISION
-        accum_duration = True
-        to_vict = "Your eyes glow red."
-        to_room = "$n's eyes glow red."
-    elif spellnum == Spell.INVISIBILITY:
-        af[0].duration = 12 + level // 4
-        af[0].modifier = 4
-        af[0].location = Apply.ARMOR
-        af[0].bitvector = AffFlag.INVISIBLE
-        accum_duration = True
-        to_vict = "You vanish."
-        to_room = "$n slowly fades out of existence."
-    elif spellnum == Spell.POISON:
-        af[0].location = Apply.STRENGTH
-        af[0].duration = level
-        af[0].modifier = -2
-        af[0].bitvector = AffFlag.POISON
-        to_vict = "You feel very sick."
-        to_room = "$n gets violently ill!"
-    elif spellnum == Spell.PROTECTION_FROM_EVIL:
-        af[0].duration = 24
-        af[0].bitvector = AffFlag.PROTECT_GOOD
-        accum_duration = True
-        to_vict = "You feel invulnerable!"
-    elif spellnum == Spell.SANCTUARY:
-        af[0].duration = 4
-        af[0].bitvector = AffFlag.SANCTUARY
-        accum_duration = True
-        to_vict = "A white aura momentarily surrounds you."
-        to_room = "$n is surrounded by a white aura."
-    elif spellnum in (Spell.SLEEP, Spell.HAYASA):
-        if not g.config_info.play.pk_allowed and not ch.is_npc() and not victim.is_npc():
-            return
-        if has_flag(victim, MobFlag.NOSLEEP):
-            return
-        af[0].duration = 4 + level // 4
-        af[0].bitvector = AffFlag.SLEEP
-        if victim.position > Position.SLEEPING:
-            victim.send("You feel very sleepy...  Zzzz......\r\n")
-            act("$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
-            victim.position = Position.SLEEPING
-    elif spellnum == Spell.BULL_STRENGTH:
-        af[0].location = Apply.STRENGTH
-        af[0].duration = level
-        af[0].modifier = 1 + rand_number(g, 1, 4)
-        accum_duration = False
-        accum_affect = False
-        to_vict = "You feel stronger!"
-    elif spellnum == Spell.SENSE_LIFE:
-        to_vict = "Your feel your awareness improve."
-        af[0].duration = level
-        af[0].bitvector = AffFlag.SENSE_LIFE
-        accum_duration = True
-    elif spellnum == Spell.WATERWALK:
-        af[0].duration = 24
-        af[0].bitvector = AffFlag.WATERWALK
-        accum_duration = True
-        to_vict = "You feel webbing between your toes."
-    elif spellnum == Spell.STONESKIN:
-        af[0].duration = 1 * ch.total_level()
-        accum_duration = False
-        to_vict = "Your skin hardens into stone!"
-
-    if _refused(ch, victim, spellnum, af, accum_duration or accum_affect):
+    if _refused(ch, victim, spellnum, af, spell.accum_duration or spell.accum_affect):
         return
 
     for a in af:
         if a.bitvector != AffFlag.DONTUSE or a.location != Apply.NONE:
-            victim.join_affect(a, accum_duration, False, accum_affect, False)
+            victim.join_affect(a, spell.accum_duration, False, spell.accum_affect, False)
 
-    if to_vict:
-        act(to_vict, False, victim, None, ch, act_target(act_to.actor))
-    if to_room:
-        act(to_room, True, victim, None, ch, act_target(act_to.room))
+    if spell.to_vict:
+        act(spell.to_vict, False, victim, None, ch, act_target(act_to.actor))
+    if spell.to_room:
+        act(spell.to_room, True, victim, None, ch, act_target(act_to.room))
+
+
+def _falls_asleep(ch: Character, victim: Character) -> bool:
+    """Whether sleep can take victim: not a player put to sleep by a player where killing players isn't allowed, nor
+    a mob that never sleeps."""
+    g = ch.world
+    if not g.config_info.play.pk_allowed and not ch.is_npc() and not victim.is_npc():
+        return False
+    return not has_flag(victim, MobFlag.NOSLEEP)
 
 
 def _perform_mag_groups(level: int, ch: Character, tch: Character, spellnum: Spell) -> None:

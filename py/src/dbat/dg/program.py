@@ -324,45 +324,46 @@ class _parser:
             ln = self.here()
             self.check_argument(ln)
             kw = ln.kw
-            if kw is Keyword.comment:
-                self.at += 1
-            elif kw in (Keyword.blank, Keyword.command):  # quirk: a blank one runs as an empty command
-                self.check_wait(ln)
-                body.append(CommandNode(self.at, compile_template(ln.body())))
-                self.at += 1
-            elif kw is Keyword.if_:
-                body.append(self.parse_if())
-            elif kw is Keyword.while_:
-                body.append(self.parse_while())
-            elif kw is Keyword.switch_:
-                body.append(self.parse_switch())
-            elif kw in (Keyword.elseif_, Keyword.else_):
-                if self.innermost_is(Keyword.if_):
-                    return body
-                self.error(self.at, f"'{keyword_name(kw)}' with no 'if' open{self.open_note()}")
-                self.at += 1
-            elif kw is Keyword.end_:
-                if self.innermost_is(Keyword.if_):
-                    return body
-                self.error(self.at, "'end' closes nothing" + self.open_note())
-                self.at += 1
-            elif kw is Keyword.done_:
-                if self.innermost_is(Keyword.while_) or self.innermost_is(Keyword.switch_):
-                    return body
-                self.error(self.at, "'done' closes nothing" + self.open_note())
-                self.at += 1
-            elif kw in (Keyword.case_, Keyword.default_):
-                if switch_of is not None and self.innermost_is(Keyword.switch_):
-                    switch_of.labels.append(Label(self.at, kw is Keyword.default_, ln.tail(), len(body)))
-                else:
-                    self.error(self.at, f"'{keyword_name(kw)}' outside a switch's own lines")
-                self.at += 1
-            else:  # break
-                if self.in_loop_or_switch():
-                    body.append(BreakNode(self.at))
-                else:
-                    self.error(self.at, "'break' outside a while or switch")
-                self.at += 1
+            match kw:
+                case Keyword.comment:
+                    self.at += 1
+                case Keyword.blank | Keyword.command:  # quirk: a blank one runs as an empty command
+                    self.check_wait(ln)
+                    body.append(CommandNode(self.at, compile_template(ln.body())))
+                    self.at += 1
+                case Keyword.if_:
+                    body.append(self.parse_if())
+                case Keyword.while_:
+                    body.append(self.parse_while())
+                case Keyword.switch_:
+                    body.append(self.parse_switch())
+                case Keyword.elseif_ | Keyword.else_:
+                    if self.innermost_is(Keyword.if_):
+                        return body
+                    self.error(self.at, f"'{keyword_name(kw)}' with no 'if' open{self.open_note()}")
+                    self.at += 1
+                case Keyword.end_:
+                    if self.innermost_is(Keyword.if_):
+                        return body
+                    self.error(self.at, "'end' closes nothing" + self.open_note())
+                    self.at += 1
+                case Keyword.done_:
+                    if self.innermost_is(Keyword.while_) or self.innermost_is(Keyword.switch_):
+                        return body
+                    self.error(self.at, "'done' closes nothing" + self.open_note())
+                    self.at += 1
+                case Keyword.case_ | Keyword.default_:
+                    if switch_of is not None and self.innermost_is(Keyword.switch_):
+                        switch_of.labels.append(Label(self.at, kw is Keyword.default_, ln.tail(), len(body)))
+                    else:
+                        self.error(self.at, f"'{keyword_name(kw)}' outside a switch's own lines")
+                    self.at += 1
+                case _:  # break
+                    if self.in_loop_or_switch():
+                        body.append(BreakNode(self.at))
+                    else:
+                        self.error(self.at, "'break' outside a while or switch")
+                    self.at += 1
         return body
 
     def closed(self, opened: int) -> bool:
