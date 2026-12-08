@@ -110,7 +110,8 @@ HEARTBEAT = Heartbeat((
     Beat("regeneration", lambda g: (SECS_PER_MUD_HOUR // 3) * PASSES_PER_SEC, point_update),
     Beat("autosave", lambda g: _ticks(g).pulse_autosave * PASSES_PER_SEC, autosave,
          lambda g: g.config_info.csd.auto_save),
-    Beat("usage", lambda g: _ticks(g).pulse_sanity * 300 * PASSES_PER_SEC, log_usage),  # quirk: pulse_sanity (L9)
+    Beat("usage", lambda g: _ticks(g).pulse_usage * 60 * PASSES_PER_SEC, log_usage,  # pulse_usage minutes; 0: never
+         lambda g: _ticks(g).pulse_usage > 0),
     Beat("the time saved", lambda g: _ticks(g).pulse_timesave * 900 * PASSES_PER_SEC,
          lambda g: save_time(g, g.time_info)),
     Beat("timed death traps", _seconds(30), lambda g: timed_dt(g, None)),

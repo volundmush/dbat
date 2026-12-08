@@ -60,9 +60,16 @@ the points listed.
 - systems/weather.py: the remaining sky changes' chances; `_feel_star_phase`'s unknown phase (the wizard's set
   clamps it to 0-2; M7 dropped `_phase_powerup`'s, which nothing could reach).
 
-## Quirks found so far (for the M9 review)
+## Quirks, and what M9 did with them
 
-Kept byte-identical until M9, which proposes a fix for each. The list grows as the stages read the code.
+Kept byte-identical until M9 (2026-12-07), which proposed a fix for each and the user decided:
+
+- Fixed: L1, L2 with L8 (-x and xap_objs removed), L4 (the full set is the ten pieces), L5, L6 (the death phase sets
+  the phase to 0), L7, L9 (pulse_usage minutes, 0 for never), L10, L11 (told to the carrier and their room, or to
+  whoever holds the container), L13, L14 (an Arlian's own rates, as help ARLIANS says: slow PL and ki, fast stamina),
+  L15, L17.
+- Kept: L3 (animals don't fly), L12 (left for now: the weather came from a 17-month calendar), L16 (nothing says
+  what a 50 tier was for), L18 (resting is how players get limbs back).
 
 ```
 Marked in the code (# quirk):
@@ -95,4 +102,9 @@ Found in M5:
 Found in M8:
  L16 zone_reset     a room's rebuilding tests for damage of 50 up, then 10 up, with the same mending for both (a tier
                     between 10 and 100 was surely meant)
+
+Found in M9:
+ L17 player_tick    an android that stops absorbing was meant to fight its victim, but the absorber it looks up is
+                    itself, so neither fights
+ L18 local_limits   resting grows a destroyed limb back, for anyone (a limb at 0 mends like the rest)
 ```

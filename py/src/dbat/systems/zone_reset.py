@@ -521,8 +521,8 @@ def _flood_recedes(r: Room) -> None:
 
 
 def _rebuilt(r: Room) -> None:
-    """Damage is mended a little: 5 to 10 from 100 up, 1 to 10 from 10 up, less below. quirk: the C++ tests for 50 up,
-    then 10 up, both with the same mending (L16)."""
+    """Damage is mended a little: 5 to 10 from 100 up, 1 to 10 from 10 up, less below. (The C++ tests for 50 up, then
+    10 up, both with the same mending: L16, kept, as nothing says what a 50 tier was meant to do.)"""
     g = r.world
     if r.dmg <= 0:
         return

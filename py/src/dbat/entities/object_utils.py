@@ -54,10 +54,9 @@ _RAND_GRAVITY = (0, 10, 20, 30, 40, 50, 100, 200, 300, 400, 500, 1000, 5000, 100
 
 
 def broken_update(g: GameWorld) -> None:
-    """(object_systems.cpp) Broken gravity generators and ATMs on the ground misbehave.
-    quirk: once a generator's gravity changes, every generator after it in the pass changes too"""
+    """(object_systems.cpp) Broken gravity generators and ATMs on the ground misbehave. (In the C++, once one
+    generator's gravity changed, every generator after it in the pass changed too: L7.)"""
     dice = rand_number(g, 2, 12)
-    grav_change = False
     for k in g.each_object():
         if k.carried_by is not None:
             continue
@@ -68,13 +67,12 @@ def broken_update(g: GameWorld) -> None:
 
         if obj_get_vnum(k) == obj_vnum(11):  # Gravity Generator
             grav_roll = rand_number(g, 0, 13)
-            if (
+            grav_change = (
                 health <= 10
                 or (health <= 40 and dice <= 8)
                 or (health <= 80 and dice <= 5)
                 or (health <= 99 and dice <= 3)
-            ):
-                grav_change = True
+            )
             if grav_change and here is not None:
                 room_set_gravity(g, here, _RAND_GRAVITY[grav_roll])
                 k.weight = _RAND_GRAVITY[grav_roll]

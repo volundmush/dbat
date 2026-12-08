@@ -3,7 +3,7 @@ libs/dbat/src/net/game_loop.cpp), with the signals (net/signals.cpp). The loop i
 by net/poll_driver.py's PollDriver: one synchronous poll a pass, PASSES_PER_SEC passes a second ([DECIDED] for Step 1,
 PYTHON_PORT.md).
 
-    python -m dbat [-c] [-m] [-q] [-r] [-s] [-x] [-d dir] [-f config] [-o logfile] [port]
+    python -m dbat [-c] [-m] [-q] [-r] [-s] [-d dir] [-f config] [-o logfile] [port]
 """
 
 from __future__ import annotations
@@ -157,7 +157,7 @@ class LaunchOptions:
 def _print_usage(program: str) -> None:
     # From: Anil Mahajan <amahajan@proxicom.com>
     print(
-        f"Usage: {program} [-c] [-m] [-x] [-q] [-r] [-s] [-d pathname] [port #]\n"
+        f"Usage: {program} [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n"
         "  -c             Enable syntax check mode.\n"
         "  -d <directory> Specify library directory (defaults to 'lib').\n"
         "  -f<file>       Use <file> for configuration.\n"
@@ -167,8 +167,7 @@ def _print_usage(program: str) -> None:
         "  -q             Quick boot (doesn't scan rent for object limits)\n"
         "  -r             Restrict MUD -- no new players allowed.\n"
         "  -s             Suppress special procedure assignments.\n"
-        " Note:         These arguments are 'CaSe SeNsItIvE!!!'\n"
-        "  -x             Load using secondary (ascii) files."
+        " Note:         These arguments are 'CaSe SeNsItIvE!!!'"
     )
 
 
@@ -206,12 +205,6 @@ def _restrict(launch: LaunchOptions, value: str) -> None:
 def _no_specials(launch: LaunchOptions, value: str) -> None:
     launch.g.no_specials = 1
     print("Suppressing assignment of special routines.")
-
-
-def _xap(launch: LaunchOptions, value: str) -> None:
-    """before there's a log, so this says only that it can't be logged (quirk, L2)"""
-    launch.g.xap_objs = True
-    mud_log("Loading player objects from secondary (ascii) files.")
 
 
 def _help(launch: LaunchOptions, value: str) -> None:
@@ -252,19 +245,22 @@ _OPTIONS: dict[str, Option] = {
     "q": Option(Takes.NOTHING, "", _quick),
     "r": Option(Takes.NOTHING, "", _restrict),
     "s": Option(Takes.NOTHING, "", _no_specials),
-    "x": Option(Takes.NOTHING, "", _xap),
     "h": Option(Takes.NOTHING, "", _help),
 }
 
 
 def read_config_option(g: GameWorld, args: list[str]) -> None:
-    """-f is read first, from the options before the port. This pass knows no other option, so it takes the value of
-    one such as "-d lib" for the port and stops there (quirk, L1): "-d lib -f my.cfg" uses the default
-    configuration."""
+    """-f is read first, from the options before the port (the others' values passed over, as read_options() takes
+    them)."""
     pos = 1
     while pos < len(args) and args[pos].startswith("-"):
         arg = args[pos]
-        if len(arg) > 1 and arg[1] == "f":
+        letter = arg[1] if len(arg) > 1 else "\0"
+        if letter != "f":
+            option = _OPTIONS.get(letter)
+            if option is not None and option.takes is Takes.VALUE and len(arg) == 2:
+                pos += 1  # its value
+        else:
             if len(arg) > 2:
                 g.config_info.CONFFILE = arg[2:]
             elif pos + 1 < len(args):
@@ -331,7 +327,6 @@ def main(argv: list[str] | None = None) -> int:
     # All arguments have been parsed, try to open log file.
     setup_log(g.config_info.operation.LOGNAME, g.fCopyOver)
     mud_log("Using {} for configuration.", g.config_info.CONFFILE)
-    g.xap_objs = True  # quirk: whatever -x said (L8)
     try:
         os.chdir(launch.dir)
     except OSError as e:

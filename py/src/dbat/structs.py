@@ -888,7 +888,6 @@ class GameWorld(WorldEdits):
     obj_unique_hash_pools: object | None = None
     mob_specials_used: int = 0
     number_of_assassins: int = 0
-    xap_objs: bool = False
     zones: vnum_table[zone_vnum, Zone] = field(init=False)
     reset_q: list[zone_vnum] = field(default_factory=lambda: [])
     shops: vnum_table[shop_vnum, Shop] = field(init=False)

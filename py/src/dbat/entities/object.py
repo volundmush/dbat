@@ -242,6 +242,14 @@ class Object(ObjectTemplate):
             return holder.room
         return self.in_obj.room if self.in_obj is not None else None
 
+    @property
+    def holder(self) -> Character | None:
+        """Who has it: its carrier or wearer, or its outermost container's."""
+        outer = self
+        while outer.in_obj is not None:
+            outer = outer.in_obj
+        return outer.carried_by or outer.worn_by
+
     def leave(self) -> None:
         """Out of its carrier, container or room, and then nowhere (obj_from_char(), obj_from_obj(),
         obj_from_room()); worn, it comes off with its wearer's equipment.unequip()."""

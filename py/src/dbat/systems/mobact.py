@@ -235,7 +235,7 @@ def _flies_to_match(ch: Character, vict: Character) -> bool:
     if (
         has_flag(vict, AffFlag.FLYING)
         and not has_flag(ch, AffFlag.FLYING)
-        and ch.is_humanoid()  # quirk: asked of animals too, so they never take off (L3)
+        and ch.is_humanoid()  # asked of animals too, so they never take off (L3, kept: animals don't fly)
         and ch.total_level() > 10
     ) or (not has_flag(vict, AffFlag.FLYING) and has_flag(ch, AffFlag.FLYING)):
         CmdFly.run(ch)

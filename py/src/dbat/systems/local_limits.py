@@ -227,12 +227,14 @@ def gain_exp(ch: Character, gain: int) -> None:
             if ch.mindlink is not None and gain > 0 and not ch.linker:
                 gain, read = _mind_read(ch, gain)
                 diff = int(diff - read * 0.15)
-            if rand_number(g, 1, 5) >= 2:
-                ch.gain_base_power_level(int(diff * 0.8) if ch.race is Race.HUMAN else diff, False)
-                ch.send("@D[@G+@Y{} @RPL@D]@n ", add_commas(diff))
-            if rand_number(g, 1, 5) >= 2:
-                ch.gain_base_stamina(int(diff * 0.85) if ch.race is Race.HALFBREED else diff, False)
-                ch.send("@D[@G+@Y{} @gSTA@D]@n ", add_commas(diff))
+            if rand_number(g, 1, 5) >= 2:  # (the C++ told a human the full diff: L10)
+                pl = int(diff * 0.8) if ch.race is Race.HUMAN else diff
+                ch.gain_base_power_level(pl, False)
+                ch.send("@D[@G+@Y{} @RPL@D]@n ", add_commas(pl))
+            if rand_number(g, 1, 5) >= 2:  # (and a halfbreed: L10)
+                sta = int(diff * 0.85) if ch.race is Race.HALFBREED else diff
+                ch.gain_base_stamina(sta, False)
+                ch.send("@D[@G+@Y{} @gSTA@D]@n ", add_commas(sta))
             if rand_number(g, 1, 5) >= 2:
                 ch.gain_base_ki(diff, False)
                 ch.send("@D[@G+@Y{} @CKi@D]@n", add_commas(diff))
@@ -452,9 +454,15 @@ def _healthy_check(ch: Character) -> None:
         ch.send("@CYou feel your body recover from all its ailments!@n\r\n")
 
 
+_STARDUST = frozenset(
+    range(1110, 1120)
+)  # the armour, cloak, hood, belt, pants, gauntlets, boots, bracer, talisman, signet
+
+
 def _wearing_stardust(ch: Character) -> bool:
-    """quirk: 26 pieces of stardust armour, with only 22 places to wear them: never"""
-    return sum(raw_or_none(obj_get_vnum(obj)) in range(1110, 1120) for obj in ch.equipment) == 26
+    """The full set of stardust armour worn: every one of its ten pieces. (The C++ asked for 26 worn, with 22 places
+    to wear anything, so it never happened: L4.)"""
+    return {raw_or_none(obj_get_vnum(obj)) for obj in ch.equipment} >= _STARDUST
 
 
 def _in_regen_room(ch: Character) -> bool:
@@ -583,10 +591,10 @@ def _and_a_quarter(gain: int) -> int:
 
 _FIGHTING: tuple[tuple[_Test, _Op], ...] = ((_always, _quarter),)
 
-# In the C++, an Arlian's own rate was set and then written over by everyone else's in these rooms (quirk, L14): the
-# rates here are what each race gets
+# An Arlian's rates are its own (help ARLIANS: slow PL and ki, fast stamina): the C++ wrote over most of them with
+# everyone else's (L14).
 _KI = _Regen(
-    regen_room=_Rates({Race.KONATSU: 12, Race.MUTANT: 11}, 10),
+    regen_room=_Rates({Race.KONATSU: 12, Race.MUTANT: 11, Race.ARLIAN: 30}, 10),
     elsewhere=_Rates({Race.KONATSU: 15, Race.MUTANT: 13}, 12),
     after_bedroom={Race.ARLIAN: 40},
     positions={
@@ -613,8 +621,8 @@ _KI = _Regen(
     },
 )
 _HEALTH = _Regen(
-    regen_room=_Rates({Race.HUMAN: 20, Race.NAMEK: 2, Race.MUTANT: 11}, 10),
-    elsewhere=_Rates({Race.HUMAN: 30, Race.NAMEK: 4, Race.MUTANT: 16}, 15),
+    regen_room=_Rates({Race.HUMAN: 20, Race.NAMEK: 2, Race.MUTANT: 11, Race.ARLIAN: 30}, 10),
+    elsewhere=_Rates({Race.HUMAN: 30, Race.NAMEK: 4, Race.MUTANT: 16, Race.ARLIAN: 40}, 15),
     positions={
         Position.STANDING: (
             (lambda ch: not _standing_hoshijin_bonus(ch), _quarter),
@@ -643,7 +651,7 @@ _HEALTH = _Regen(
     },
 )
 _STAMINA = _Regen(
-    regen_room=_Rates({Race.MUTANT: 7}, 6),
+    regen_room=_Rates({Race.MUTANT: 7, Race.ARLIAN: 4}, 6),
     elsewhere=_Rates({Race.MUTANT: 9}, 8),
     positions={
         Position.STANDING: ((_standing_hoshijin_bonus, _and_a_half), (_always, _quarter)),
@@ -860,14 +868,14 @@ def _tails_regrow(ch: Character) -> None:
 
 
 def _mind_recovers(ch: Character) -> None:
-    """A mind break and a shock wear off by chance; the break may cost wits (quirk, L15: both chances are for those
-    without telepathy), and the shock teaches a telepath."""
+    """A mind break and a shock wear off by chance; the break may cost wits (1 in 2, or 1 in 20 for a telepath; the
+    C++ asked for no telepathy in both: L15), and the shock teaches a telepath."""
     g = ch.world
     if has_flag(ch, AffFlag.MBREAK) and rand_number(g, 1, 3 + _SICK_FAIL) == 2:
         ch.send("@wYour mind is no longer in turmoil, you can charge ki again.@n\r\n")
         set_flag(ch, AffFlag.MBREAK, False)
         if (ch.skill(Skill.TELEPATHY) <= 0 and rand_number(g, 1, 2) == 2) or (
-            ch.skill(Skill.TELEPATHY) <= 0 and rand_number(g, 1, 20) == 1
+            ch.skill(Skill.TELEPATHY) > 0 and rand_number(g, 1, 20) == 1
         ):
             _lose_int_wis(ch)
     if has_flag(ch, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4:
@@ -1000,17 +1008,10 @@ def _check_idling(ch: Character) -> None:
         ch.extract()
 
 
-# The limbs, in order: (name, whose condition the broken limb's "feels better" shows (quirk: the
-# right arm's, for all but the right arm), what fully recovering says (quirk: "as" for the left leg))
-_LIMBS = (
-    ("right arm", Limb.RIGHT_ARM, "Your right arm has fully recovered.\r\n"),
-    ("left arm", Limb.RIGHT_ARM, "Your left arm has fully recovered.\r\n"),
-    ("right leg", Limb.RIGHT_ARM, "Your right leg has fully recovered.\r\n"),
-    ("left leg", Limb.RIGHT_ARM, "Your left leg as fully recovered.\r\n"),
-)
-
-
 def _heal_limb(ch: Character) -> None:
+    """A player's limbs mend as they rest (a bandage helps): a broken one (under 50) mends past it, the rest towards
+    100. A destroyed one (0) mends too, so resting grows a lost limb back (L18, kept: it's how players get limbs back).
+    (The C++ showed the right arm's condition for each broken limb, and said the left leg "as fully recovered": L5.)"""
     g = ch.world
     healrate = 0
     recovered = False
@@ -1025,7 +1026,8 @@ def _heal_limb(ch: Character) -> None:
         healrate += 5
 
     if healrate > 0:
-        for i, (name, shown, full) in zip(Limb, _LIMBS, strict=True):
+        for i in Limb:
+            name = i.label
             cond = ch.limb(i)
             if 0 < cond < 50:
                 if cond + healrate >= 50:
@@ -1049,15 +1051,13 @@ def _heal_limb(ch: Character) -> None:
                     recovered = True
                 else:
                     ch.set_limb(i, cond + healrate)
-                    ch.send(
-                        "Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(shown), "%", "%"
-                    )
+                    ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(i), "%", "%")
             elif cond + healrate < 100:
                 ch.set_limb(i, cond + healrate)
                 ch.send("Your {} feels a little better @D[@G{:d}{}@D/@g100{}@D]@n.\r\n", name, ch.limb(i), "%", "%")
             elif cond < 100 and cond + healrate >= 100:
                 ch.set_limb(i, 100)
-                ch.send(full)
+                ch.send("Your {} has fully recovered.\r\n", name)
 
         if not has_flag(ch, PlayerFlag.BANDAGED) and recovered and axion_dice(g, -10) > ch.aff_abils.con:
             ch.real_abils.str = ch.real_abils.str - 1
@@ -1394,7 +1394,6 @@ _DECAY = {
 
 def _corpse(j: Object) -> bool:
     """A corpse rots; True if it's gone, its contents left where it was."""
-    g = j.world
     if j.timer > 0:
         j.timer = j.timer - 1
     name = j.name
@@ -1404,19 +1403,19 @@ def _corpse(j: Object) -> bool:
             _flies(j, text)
     if j.timer:
         return False
+    # Its end is told to its carrier and their room, or to whoever holds the container it's in (the C++ told the room
+    # of a carried corpse, which has none, so only its carrier heard: L11)
+    gone = (
+        "A quivering horde of maggots consumes $p."
+        if "android" not in name
+        else "$p breaks down completely into a pile of junk."
+    )
     carrier = j.carried_by
     if carrier is not None:
         act("$p decays in your hands.", False, carrier, j, None, act_target(act_to.actor))
-        where = j.in_room
-        if where is not None and _people(g, where):
-            first = g.first_char(_people(g, where))
-            text = (
-                "A quivering horde of maggots consumes $p."
-                if "android" not in name
-                else "$p breaks down completely into a pile of junk."
-            )
-            act(text, True, first, j, None, act_target(act_to.room))
-            act(text, True, first, j, None, act_target(act_to.actor))
+        act(gone, True, carrier, j, None, act_target(act_to.room))
+    elif (holder := j.holder) is not None:
+        act(gone, True, holder, j, None, act_target(act_to.actor))
     for jj in j.inventory:
         jj.leave()
         if j.in_obj is not None:

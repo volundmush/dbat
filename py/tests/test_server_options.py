@@ -33,12 +33,9 @@ def test_each_flag(capsys: pytest.CaptureFixture[str]) -> None:
     )
 
 
-def test_xap(monkeypatch: pytest.MonkeyPatch) -> None:
-    logged: list[str] = []
-    monkeypatch.setattr(server, "mud_log", lambda text, *args: logged.append(text))
-    g, _ = _read(["dbat", "-x"])
-    assert g.xap_objs
-    assert logged == ["Loading player objects from secondary (ascii) files."]
+def test_x_is_gone(capsys: pytest.CaptureFixture[str]) -> None:
+    _read(["dbat", "-x"])  # it did nothing (L2, L8): now it's an unknown option, passed over
+    assert capsys.readouterr().out == "SYSERR: Unknown option -x in argument string.\n"
 
 
 def test_a_value_after_its_option() -> None:
@@ -75,8 +72,8 @@ def test_help(capsys: pytest.CaptureFixture[str]) -> None:
         _read(["dbat", "-h"])
     assert e.value.code == 0
     out = capsys.readouterr().out
-    assert out.startswith("Usage: dbat [-c] [-m] [-x] [-q] [-r] [-s] [-d pathname] [port #]\n")
-    assert out.endswith("  -x             Load using secondary (ascii) files.\n")
+    assert out.startswith("Usage: dbat [-c] [-m] [-q] [-r] [-s] [-d pathname] [port #]\n")
+    assert out.endswith(" Note:         These arguments are 'CaSe SeNsItIvE!!!'\n")
 
 
 @pytest.mark.parametrize(
@@ -84,7 +81,9 @@ def test_help(capsys: pytest.CaptureFixture[str]) -> None:
     [
         (["dbat", "-fmy.cfg"], "my.cfg"),
         (["dbat", "-q", "-f", "my.cfg", "4000"], "my.cfg"),
-        (["dbat", "-d", "lib", "-f", "my.cfg"], ""),  # quirk: "lib" is taken for the port, and the pass stops
+        (["dbat", "-d", "lib", "-f", "my.cfg"], "my.cfg"),  # -d's value passed over (L1)
+        (["dbat", "-dlib", "-o", "my.log", "-Cx", "-f", "my.cfg"], "my.cfg"),
+        (["dbat", "-d", "lib", "4000", "-f", "my.cfg"], ""),  # after the port: not an option
     ],
 )
 def test_config_pass(args: list[str], conffile: str) -> None:

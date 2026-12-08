@@ -62,11 +62,11 @@ def _stop_absorbing(ch: Character, target: Character, why: str) -> None:
     )
     act("@C$n@W stops absorbing stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
     act("@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
-    absorber = nn(target.absorbby)  # quirk: ch, so neither fights the other (set_fighting ignores it)
-    if ch.fighting is None or ch.fighting is not target:
-        set_fighting(ch, absorber)
-    if absorber.fighting is None or absorber.fighting is not ch:
-        set_fighting(absorber, ch)
+    # (The C++ took the absorber, ch itself, for the one ch fights, so neither fought: L17)
+    if ch.fighting is not target:
+        set_fighting(ch, target)
+    if target.fighting is not ch:
+        set_fighting(target, ch)
     target.absorbby = None
     ch.absorbing = None
 
@@ -158,6 +158,8 @@ def _npc_absorb(ch: Character) -> None:
             drain2 = drained.current_stamina()
         if drained.current_ki() - drain1 < 0:
             drain1 = drained.current_ki()
+        drained.lose_stamina(drain2, 1)  # (the C++ took none of it from them: L13)
+        drained.lose_ki(drain1, 1)
         ch.gain_stamina(drain2, True)
         ch.gain_ki(drain1, True)
         ch.gain_health(int(drain1 * 0.5), True)

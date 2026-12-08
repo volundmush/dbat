@@ -220,14 +220,14 @@ def _feel_star_phase(ch: Character, phase: int) -> None:
 
 
 def _phase_powerup(ch: Character, phase: int, bonus: int) -> None:
-    """The phase's bonus in place of the last one's, and the phase saved. quirk: the death phase takes the bonus away
-    and returns before the phase is set, so it stays where it was (L6)."""
+    """The phase's bonus in place of the last one's (the death phase brings none), and the phase saved. (The C++'s
+    death phase returned before setting the phase, so a hoshijin stayed in the last one, and was told of the death
+    phase every sunrise of it: L6.)"""
     if ch.is_npc():
         return
     ch.remove_affects_setting(AffFlag.STARPHASE)
-    if not bonus:
-        return
-    ch.assign_affect(AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
+    if bonus:
+        ch.assign_affect(AffFlag.STARPHASE, None, -1, bonus, 0, 0, 0, 0, bonus)
     ch.starphase = phase
     save_player(ch)
 
