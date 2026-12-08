@@ -1,10 +1,13 @@
-"""Messages to players, as libs/dbat/src/net/messages.cpp: send_to_room(), send_to_range() and act(). They write to
-descriptors' output buffers (sending them is networking, P6). What needs the game's rules raises until P5: an act()
-resisted by spotting (roll_skill()) and send_to_room()'s arena watchers."""
+"""Messages to players, as libs/dbat/src/net/messages.cpp: act(), which tells a room, a character or the game what
+someone did, each seeing the names in it as they see them, and act_triple() for its usual three messages."""
 
 from __future__ import annotations
 
+import re
+from collections.abc import Callable
 from dataclasses import dataclass
+from enum import Enum, auto
+from typing import Final, cast
 
 from dbat.consts import (
     MAX_STRING_LENGTH,
@@ -17,28 +20,18 @@ from dbat.consts import (
     Position,
     PrefFlag,
     RoomFlag,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.skills import Skill
 from dbat.structs import GameWorld
-from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import compare_nocase_n
 from dbat.vnum import room_vnum
 lazy from dbat.dg import events
 lazy from dbat.net.session import GameSession
 
-__all__ = [
-    "act",
-    "act_msgs",
-    "act_target",
-    "act_triple",
-    "act_triple_vict_last",
-    "arena_watch",
-    "sendok",
-]
+__all__ = ["ActMessages", "To", "act", "act_triple", "arena_watch", "receives"]
 
 
 def arena_watch(ch: Character) -> room_vnum | None:
@@ -61,26 +54,44 @@ def arena_watch(ch: Character) -> room_vnum | None:
     return room
 
 
-@dataclass(frozen=True, slots=True)
-class act_target:
-    """Whom act() tells, and how (comm.hpp): act_target(act_to.room, even_asleep=True)."""
+class To(Enum):
+    """Whom act() tells."""
 
-    to: act_to
-    even_asleep: bool = False  # even if they sleep
-    no_trig: bool = False  # don't check act triggers
-    sneak_resist: bool = False  # each roll their spot against the actor's move silently, if it sneaks
-    hide_resist: bool = False  # ... or against its hide, if it hides
+    ROOM = auto()  # the others in the actor's room (or the object's, with no actor)
+    NOT_VICT = auto()  # ... but the victim
+    VICT = auto()  # the victim
+    ACTOR = auto()  # the actor
+    GMOTE = auto()  # everyone playing who hears gossip, wherever they are
 
 
 _ACT_BIT = MobTrig.ACT.word(0)
-ACTNULL = "<NULL>"
+ACTNULL = "<NULL>"  # what a code naming nothing gives
+_ROOM: Final = MAX_STRING_LENGTH - 3  # the most of a message kept, before its "\r\n"
+_CODE = re.compile(r"\$(.?)", re.DOTALL)  # a '$' at the end is a code act() doesn't know, as its '\0' was
+_NOT_SPACE = re.compile(r"\S")
 
 
-def sendok(ch: Character, to_sleeping: bool) -> bool:
-    """act()/sub_write(): should ch receive this message? (to_sleeping: deliver even to sleeping characters)"""
+def receives(ch: Character, even_asleep: bool) -> bool:
+    """Whether ch takes in act()'s and write_with_names()'s messages: it has a connection or an act trigger, is awake
+    (unless even_asleep) and isn't writing."""
     listens = ch.desc is not None or (ch.script is not None and bool(ch.script.types & _ACT_BIT))
     writing = ch.player_specials is not None and PlayerFlag.WRITING in ch.player_specials.player_flags
-    return listens and (to_sleeping or ch.position > Position.SLEEPING) and not writing
+    return listens and (even_asleep or ch.position > Position.SLEEPING) and not writing
+
+
+# $n, $m, $s and $e: the actor as `to` sees it ($N, $M, $S and $E: the victim)
+_PERSON_CODES: Final[dict[str, Callable[[Character, Character], str]]] = {
+    "n": lambda who, to: who.name_seen_by(to),
+    "m": lambda who, _to: who.him_her(),
+    "s": lambda who, _to: who.his_her(),
+    "e": lambda who, _to: who.he_she(),
+}
+# $o, $p and $a: the object as `to` sees it ($O, $P and $A: the victim, an object)
+_THING_CODES: Final[dict[str, Callable[[Object, Character], str]]] = {
+    "o": lambda it, to: it.name_for(to),
+    "p": lambda it, to: it.short_description_for(to),
+    "a": lambda it, _to: it.article(),
+}
 
 
 def _text_in(slot: object | None) -> str:
@@ -91,115 +102,95 @@ def _text_in(slot: object | None) -> str:
     return slot.split("\0", 1)[0]
 
 
-def _perform_act(orig: str, ch: Character | None, obj: Object | None, vict_obj: object | None,
+@dataclass(slots=True)
+class _Seen:
+    """An act() message's $ codes as `to` sees them, and the victim and the object they named (for act triggers)."""
+
+    ch: Character | None
+    obj: Object | str | None
+    vict: Character | Object | str | None
+    to: Character
+    victim: Character | None = None
+    target: Object | None = None
+
+    def code(self, code: str) -> str | None:
+        """What a $ code gives ($u and $U aside), or None for a code act() doesn't know."""
+        if (person := _PERSON_CODES.get(code)) is not None:
+            assert self.ch is not None
+            return person(self.ch, self.to)
+        if (thing := _THING_CODES.get(code)) is not None:
+            if self.obj is None:
+                return ACTNULL
+            assert isinstance(self.obj, Object)
+            return thing(self.obj, self.to)
+        if code.isupper() and (person := _PERSON_CODES.get(code.lower())) is not None:
+            if self.vict is None:
+                return ACTNULL
+            assert isinstance(self.vict, Character)
+            self.victim = self.vict
+            return person(self.vict, self.to)
+        if code.isupper() and (thing := _THING_CODES.get(code.lower())) is not None:
+            if self.vict is None:
+                return ACTNULL
+            assert isinstance(self.vict, Object)
+            self.target = self.vict
+            return thing(self.vict, self.to)
+        match code:
+            case "t":
+                return _text_in(self.obj)
+            case "T":
+                return _text_in(self.vict)
+            case "F":
+                from dbat.util.stringutils import fname
+
+                return ACTNULL if self.vict is None else fname(_text_in(self.vict))
+            case "$":
+                return "$"
+            case _:
+                return None
+
+
+def _capitalise_last_word(text: str) -> str:
+    """$u: the last word of text so far capitalised (its first letter, after the last of isspace()'s spaces)."""
+    word = max(text.rfind(c) for c in " \t\n\v\f\r") + 1
+    return text[:word] + text[word : word + 1].upper() + text[word + 1 :]
+
+
+def _perform_act(text: str, ch: Character | None, obj: Object | str | None, vict: Character | Object | str | None,
                  to: Character) -> None:  # fmt: skip
-    """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers."""
-    g = to.world
-    from dbat.util.stringutils import CAP, fname
+    """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers. A code
+    act() doesn't know sends nothing."""
+    from dbat.util.stringutils import CAP
 
-    room = MAX_STRING_LENGTH - 3  # the most of the message kept, before its "\r\n"
-    text: list[str] = []
-    uppercasenext = False
-    dg_victim: Character | None = None
-    dg_target: Object | None = None
-
-    def add(c: str) -> None:
-        """Adds c, if there's room (what doesn't fit is left off), capitalised if it's the first that isn't a space
-        since a $U."""
-        nonlocal uppercasenext
-        if len(text) >= room:
-            return
-        if uppercasenext and not c.isspace():
-            c = c.upper()
-            uppercasenext = False
-        text.append(c)
-
-    def vict_char() -> Character:
-        assert isinstance(vict_obj, Character)
-        return vict_obj
-
-    def vict_object() -> Object:
-        assert isinstance(vict_obj, Object)
-        return vict_obj
-
-    at = 0
-    while at < len(orig):
-        if orig[at] != "$":
-            add(orig[at])
-            at += 1
-            continue
-        at += 1
-        code = orig[at] if at < len(orig) else "\0"  # a '$' at the end is an unknown code, as its '\0' was
-        at += 1
-        if code == "n":
-            assert ch is not None
-            i = ch.name_seen_by(to)
-        elif code == "N":
-            i = vict_char().name_seen_by(to) if vict_obj is not None else ACTNULL
-            dg_victim = vict_char() if vict_obj is not None else None
-        elif code == "m":
-            assert ch is not None
-            i = ch.him_her()
-        elif code == "M":
-            i = vict_char().him_her() if vict_obj is not None else ACTNULL
-            dg_victim = vict_char() if vict_obj is not None else None
-        elif code == "s":
-            assert ch is not None
-            i = ch.his_her()
-        elif code == "S":
-            i = vict_char().his_her() if vict_obj is not None else ACTNULL
-            dg_victim = vict_char() if vict_obj is not None else None
-        elif code == "e":
-            assert ch is not None
-            i = ch.he_she()
-        elif code == "E":
-            i = vict_char().he_she() if vict_obj is not None else ACTNULL
-            dg_victim = vict_char() if vict_obj is not None else None
-        elif code == "o":
-            i = obj.name_for(to) if obj is not None else ACTNULL
-        elif code == "O":
-            i = vict_object().name_for(to) if vict_obj is not None else ACTNULL
-            dg_target = vict_object() if vict_obj is not None else None
-        elif code == "p":
-            i = obj.short_description_for(to) if obj is not None else ACTNULL
-        elif code == "P":
-            i = vict_object().short_description_for(to) if vict_obj is not None else ACTNULL
-            dg_target = vict_object() if vict_obj is not None else None
-        elif code == "a":
-            i = obj.article() if obj is not None else ACTNULL
-        elif code == "A":
-            i = vict_object().article() if vict_obj is not None else ACTNULL
-            dg_target = vict_object() if vict_obj is not None else None
-        elif code == "T":
-            i = _text_in(vict_obj)
-        elif code == "t":
-            i = _text_in(obj)
-        elif code == "F":
-            i = fname(_text_in(vict_obj)) if vict_obj is not None else ACTNULL
-        elif code == "u":  # uppercase previous word
-            word = max((k for k, c in enumerate(text) if c in " \t\n\v\f\r"), default=-1) + 1  # isspace()'s
-            if word != len(text):
-                text[word] = text[word].upper()
-            i = ""
-        elif code == "U":  # uppercase next word
-            uppercasenext = True
-            i = ""
-        elif code == "$":
-            i = "$"
-        else:
-            return
-        for c in i:
-            add(c)
-    message = "".join(text) + "\r\n"
+    seen = _Seen(ch, obj, vict, to)
+    out: list[str] = []
+    capitalise_next = False  # $U: the next character that isn't a space
+    for k, piece in enumerate(_CODE.split(text)):
+        if k % 2:  # a code
+            if piece == "u":
+                out = [_capitalise_last_word("".join(out)[:_ROOM])]
+                continue
+            if piece == "U":
+                capitalise_next = True
+                continue
+            said = seen.code(piece)
+            if said is None:
+                return
+            piece = said
+        if capitalise_next and (first := _NOT_SPACE.search(piece)) is not None:
+            at = first.start()
+            piece = piece[:at] + piece[at].upper() + piece[at + 1 :]
+            capitalise_next = False
+        out.append(piece)
+    message = "".join(out)[:_ROOM] + "\r\n"
 
     # capitalised only if it goes to a connection, though the trigger and last_act_message see it too (quirk)
     if to.desc is not None:
         to.desc.send(CAP(message))
-
-    if to.is_npc() and g.dg_act_check and to is not ch:
-        events.act(to, message, ch, dg_victim, obj, dg_target)
-
-    g.last_act_message = message
+    if to.is_npc() and to is not ch:
+        # quirk S6: a social's body part, text in obj's slot, reaches the trigger as if it were an object
+        events.act(to, message, ch, seen.victim, cast(Object | None, obj), seen.target)
+    to.world.last_act_message = message
 
 
 def _roll_skill(ch: Character, snum: Skill) -> int:
@@ -208,128 +199,143 @@ def _roll_skill(ch: Character, snum: Skill) -> int:
     return roll_skill(ch, snum)
 
 
-def _last_act_message(g: GameWorld) -> str | None:
-    """The message the last act() made, which act() returns even when it sent nothing this time (quirk), or None if
-    there has been none."""
-    return g.last_act_message or None
+def _sneak_difficulty(ch: Character) -> int:
+    """What those who'd see ch, sneaking, must roll on spot to see it: its move silently, helped by balance and camo."""
+    difficulty = _roll_skill(ch, Skill.MOVE_SILENTLY)
+    if ch.skill(Skill.BALANCE):
+        difficulty += ch.skill(Skill.BALANCE) // 10
+    if ch.has_mutation(Mutation.NATURAL_CAMO):
+        difficulty += 10
+    return difficulty
+
+
+def _spots(ch: Character, difficulty: int | None) -> bool:
+    """Whether ch sees a sneak whose difficulty that is (anyone sees what no one sneaks)."""
+    return difficulty is None or _roll_skill(ch, Skill.SPOT) >= difficulty
 
 
 def act(
-    str_: str,
-    hide_invisible: bool,
+    text: str,
     ch: Character | None,
-    obj: Object | None,
-    vict_obj: object | None,
-    target: act_target,
+    obj: Object | str | None = None,
+    vict: Character | Object | str | None = None,
+    *,
+    to: To = To.ROOM,
+    hide_invisible: bool = True,
+    even_asleep: bool = False,
+    sneaking: bool = False,
 ) -> str | None:
-    """Tells whom target says about something ch did, with obj and vict_obj (a character, an object or text); the
-    message the last act() made (quirk: even when it sent nothing this time), or None if there has been none. The world
-    is ch's, obj's or vict_obj's: with none of them there is nobody to tell."""
+    """Tells whom `to` says about something ch did, with obj and vict (a character, an object or text) for its $ codes.
+
+    A room's message is hidden from those who can't see ch, unless hide_invisible is off; even_asleep reaches those
+    asleep; sneaking hides it from those who fail to spot ch, if ch sneaks. The world is ch's, obj's or vict's: with
+    none of them there is nobody to tell. Returns the message the last act() made, or None if there has been none
+    (quirk S5: even one an earlier act() made, when this one sent nothing)."""
     from dbat.entities.entity import Entity
 
-    holder = ch if ch is not None else obj if obj is not None else vict_obj if isinstance(vict_obj, Entity) else None
+    holder = ch if ch is not None else obj if isinstance(obj, Entity) else vict if isinstance(vict, Entity) else None
     if holder is None:
         return None
     g = holder.world
 
-    dcval = resskill = 0
-    to_sleeping = target.even_asleep
-    type_ = target.to
-
-    str_ = str_.split("\0", 1)[0]  # the message ends at a '\0', as a C string did
-    if not str_:
+    text = text.split("\0", 1)[0]  # the message ends at a '\0', as a C string did
+    if not text:
         return None
+    difficulty = _sneak_difficulty(ch) if sneaking and ch is not None and has_flag(ch, AffFlag.SNEAK) else None
 
-    if target.sneak_resist and ch is not None and has_flag(ch, AffFlag.SNEAK):
-        dcval = _roll_skill(ch, Skill.MOVE_SILENTLY)  # How difficult to counter?
-        if ch.skill(Skill.BALANCE):
-            dcval += ch.skill(Skill.BALANCE) // 10
-        if ch.has_mutation(Mutation.NATURAL_CAMO):
-            dcval += 10
-        resskill = Skill.SPOT  # Skill used to resist
-    elif target.hide_resist and ch is not None and has_flag(ch, AffFlag.HIDE):
-        dcval = _roll_skill(ch, Skill.HIDE)
-        if ch.skill(Skill.BALANCE):
-            dcval += ch.skill(Skill.BALANCE) // 10
-        resskill = Skill.SPOT
-
-    g.dg_act_check = int(not target.no_trig)
-
-    if type_ == act_to.actor:
-        if ch is not None and sendok(ch, to_sleeping) and (not resskill or _roll_skill(ch, resskill) >= dcval):
-            _perform_act(str_, ch, obj, vict_obj, ch)
-            return _last_act_message(g)
-        return None
-
-    if type_ == act_to.vict:
-        to = vict_obj
-        if to is not None:
-            assert isinstance(to, Character)
-            if sendok(to, to_sleeping) and (not resskill or _roll_skill(to, resskill) >= dcval):
-                _perform_act(str_, ch, obj, vict_obj, to)
-                return _last_act_message(g)
-        return None
-
-    if type_ == act_to.gmote:
-        for i in g.each_connection():
-            c = i.character
-            if (
-                i.state is ConnectionState.PLAYING
-                and c is not None
-                and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
-                and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
-                and not has_flag(g.room(c.in_room), RoomFlag.SOUNDPROOF)
-            ):
-                from dbat.commands.informative.help import add_history
-
-                buf = str_format("@y{}@n", str_)
-                _perform_act(buf, ch, obj, vict_obj, c)
-                buf2 = str_format("{}\r\n", buf)
-                add_history(c, buf2, History.GOSSIP)
-        return _last_act_message(g)
-
-    # ASSUMPTION: at this point we know type must be act_to.notvict or act_to.room
-    if ch is not None and ch.in_room is not None:
-        room = ch.in_room
-    elif obj is not None and obj.in_room is not None:
-        room = obj.in_room
-    else:
-        return None
-
-    if type_.value & act_to.room.value:  # quirk: act_to.notvict too, which has the bit
-        for d in g.each_connection():
-            if d.state != ConnectionState.PLAYING:
-                continue
-            dc = d.character
-            assert dc is not None
-            if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.in_room:
-                buf3 = str_format("@c-----@CArena@c-----@n\r\n{}\r\n@c-----@CArena@c-----@n\r\n", str_)
-                _perform_act(buf3, ch, obj, vict_obj, dc)
-            if dc.listenroom is not None and dc.listenroom > room_vnum(0):
-                roll = rand_number(g, 1, 101)
-                if not resskill or _roll_skill(dc, resskill) >= dcval:
-                    eavesdrop = str_format("-----Eavesdrop-----\r\n{}\r\n-----Eavesdrop-----\r\n", str_)
-                    if (ch is not None and dc.listenroom == ch.in_room and dc.skill(Skill.EAVESDROP) > roll) or (
-                        obj is not None and dc.listenroom == obj.in_room and dc.skill(Skill.EAVESDROP) > roll
-                    ):
-                        _perform_act(eavesdrop, ch, obj, vict_obj, dc)
-
-    for to in g.room_people(room):
-        if not sendok(to, to_sleeping) or to is ch:
-            continue
-        if hide_invisible and ch is not None and not to.can_see(ch):
-            continue
-        if type_ != act_to.room and to is vict_obj:
-            continue
-        if resskill and _roll_skill(to, resskill) < dcval:
-            continue
-        _perform_act(str_, ch, obj, vict_obj, to)
+    match to:
+        case To.ACTOR:
+            if ch is None or not receives(ch, even_asleep) or not _spots(ch, difficulty):
+                return None
+            _perform_act(text, ch, obj, vict, ch)
+        case To.VICT:
+            if vict is None:
+                return None
+            assert isinstance(vict, Character)
+            if not receives(vict, even_asleep) or not _spots(vict, difficulty):
+                return None
+            _perform_act(text, ch, obj, vict, vict)
+        case To.GMOTE:
+            _act_to_game(g, text, ch, obj, vict)
+        case To.ROOM | To.NOT_VICT:
+            if not _act_to_room(g, text, ch, obj, vict, to, hide_invisible, even_asleep, difficulty):
+                return None
     return _last_act_message(g)
 
 
+def _last_act_message(g: GameWorld) -> str | None:
+    return g.last_act_message or None
+
+
+def _act_to_game(g: GameWorld, text: str, ch: Character | None, obj: Object | str | None,
+                 vict: Character | Object | str | None) -> None:  # fmt: skip
+    """To.GMOTE: the message, in yellow, to everyone playing who hears gossip and isn't writing or soundproofed, and
+    into their gossip history (as it was written, its codes and all)."""
+    from dbat.commands.informative.help import add_history
+
+    coloured = f"@y{text}@n"
+    for i in g.each_connection():
+        c = i.character
+        if (
+            i.state is ConnectionState.PLAYING
+            and c is not None
+            and (c.is_npc() or not has_flag(c, PrefFlag.NOGOSS))  # someone switched
+            and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
+            and not has_flag(g.room(c.in_room), RoomFlag.SOUNDPROOF)
+        ):
+            _perform_act(coloured, ch, obj, vict, c)
+            add_history(c, f"{coloured}\r\n", History.GOSSIP)
+
+
+def _act_to_room(g: GameWorld, text: str, ch: Character | None, obj: Object | str | None,
+                 vict: Character | Object | str | None, to: To, hide_invisible: bool, even_asleep: bool,
+                 difficulty: int | None) -> bool:  # fmt: skip
+    """To.ROOM and To.NOT_VICT: the message to those watching or overhearing the room, then to the others in it; False
+    if neither ch nor obj is in a room."""
+    if ch is not None and ch.in_room is not None:
+        room = ch.in_room
+    elif isinstance(obj, Object) and obj.in_room is not None:
+        room = obj.in_room
+    else:
+        return False
+    _act_from_afar(g, text, ch, obj, vict, difficulty)
+    for other in g.room_people(room):
+        if not receives(other, even_asleep) or other is ch:
+            continue
+        if hide_invisible and ch is not None and not other.can_see(ch):
+            continue
+        if to is To.NOT_VICT and other is vict:
+            continue
+        if not _spots(other, difficulty):
+            continue
+        _perform_act(text, ch, obj, vict, other)
+    return True
+
+
+def _act_from_afar(g: GameWorld, text: str, ch: Character | None, obj: Object | str | None,
+                   vict: Character | Object | str | None, difficulty: int | None) -> None:  # fmt: skip
+    """A room's message to those watching ch fight in the arena, and to those eavesdropping on the room who hear it."""
+    for d in g.each_connection():
+        if d.state != ConnectionState.PLAYING:
+            continue
+        dc = d.character
+        assert dc is not None
+        if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.in_room:
+            _perform_act(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n", ch, obj, vict, dc)
+        if dc.listenroom is not None and dc.listenroom > room_vnum(0):
+            roll = rand_number(g, 1, 101)
+            if not _spots(dc, difficulty):
+                continue
+            near = (ch is not None and dc.listenroom == ch.in_room) or (
+                isinstance(obj, Object) and dc.listenroom == obj.in_room
+            )
+            if near and dc.skill(Skill.EAVESDROP) > roll:
+                _perform_act(f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n", ch, obj, vict, dc)
+
+
 @dataclass(frozen=True, slots=True)
-class act_msgs:
-    """act_triple()'s messages: to ch, to vict, to the rest of the room."""
+class ActMessages:
+    """act_triple()'s messages: to ch, to vict, to the others (hidden from those who can't see ch, if hide)."""
 
     to_char: str = ""
     to_vict: str = ""
@@ -337,18 +343,15 @@ class act_msgs:
     hide: bool = False
 
 
-def act_triple(m: act_msgs, ch: Character | None, obj: Object | None, vict: Character | None) -> None:
-    """act() of each of m in turn: to ch, to vict, then to the rest of the room."""
-    act(m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
-    act(m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
-    act(m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
-
-
-def act_triple_vict_last(m: act_msgs, ch: Character | None, obj: Object | None, vict: Character | None) -> None:
-    """... or to ch, to the rest of the room, then to vict."""
-    act(m.to_char, m.hide, ch, obj, vict, act_target(act_to.actor))
-    act(m.to_room, m.hide, ch, obj, vict, act_target(act_to.notvict))
-    act(m.to_vict, m.hide, ch, obj, vict, act_target(act_to.vict))
+def act_triple(m: ActMessages, ch: Character | None, obj: Object | None, vict: Character | None, *,
+               vict_last: bool = False) -> None:  # fmt: skip
+    """act() of each of m in turn: to ch, to vict, then to the rest of the room (or with vict_last, to vict last)."""
+    act(m.to_char, ch, obj, vict, to=To.ACTOR)
+    if not vict_last:
+        act(m.to_vict, ch, obj, vict, to=To.VICT)
+    act(m.to_room, ch, obj, vict, to=To.NOT_VICT, hide_invisible=m.hide)
+    if vict_last:
+        act(m.to_vict, ch, obj, vict, to=To.VICT)
 
 
 def show_help(t: GameSession, entry: str) -> None:

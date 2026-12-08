@@ -12,10 +12,9 @@ from dbat.commands.offense.texts import barrages as texts
 from dbat.consts import (
     AffFlag,
     Position,
-    act_to,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
@@ -37,9 +36,8 @@ class CmdBarrage(KiAttack):
     def after_hit(self) -> None:
         g, vict = self.g, self.vict
         if not has_flag(vict, AffFlag.MBREAK) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
-            act("@mYour mind's eye has been shattered, you can't charge ki until you recover!@n", True, vict, None,
-                None, act_target(act_to.actor))  # fmt: skip
-            act("@M$n@m's mind has been damaged by the attack!@n", True, vict, None, None, act_target(act_to.room))
+            act("@mYour mind's eye has been shattered, you can't charge ki until you recover!@n", vict, to=To.ACTOR)
+            act("@M$n@m's mind has been damaged by the attack!@n", vict)
             set_flag(vict, AffFlag.MBREAK, True)
         else:
             shock_mind(self.vict)

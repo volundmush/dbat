@@ -61,8 +61,8 @@ class Social(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        from dbat.consts import FindFlag, act_to
-        from dbat.net.messages import act, act_target
+        from dbat.consts import FindFlag
+        from dbat.net.messages import To, act
         from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 
         act_nr = _find_action(g, self.match)
@@ -73,7 +73,7 @@ class Social(Command):
         hide = bool(action.hide)
         if not argument:
             ch.send("{}\r\n", _message_text(action.char_no_arg))
-            act(_message_text(action.others_no_arg), hide, ch, None, None, act_target(act_to.room))
+            act(_message_text(action.others_no_arg), ch, hide_invisible=hide)
             return
 
         arg, rest = take_arg(argument)
@@ -96,8 +96,8 @@ class Social(Command):
                         t.number = None
                         targ = get_obj_in_list_vis(ch, t, room.contents)
                 if targ is not None:
-                    act(_message_text(action.char_obj_found), hide, ch, targ, None, act_target(act_to.actor))
-                    act(_message_text(action.others_obj_found), hide, ch, targ, None, act_target(act_to.room))
+                    act(_message_text(action.char_obj_found), ch, targ, to=To.ACTOR)
+                    act(_message_text(action.others_obj_found), ch, targ, hide_invisible=hide)
                     return
             if action.not_found:
                 ch.send("{}\r\n", _message_text(action.not_found))
@@ -110,22 +110,32 @@ class Social(Command):
                 ch.send("{}\r\n", _message_text(action.char_auto))
             else:
                 ch.send("Erm, no.\r\n")
-            act(_message_text(action.others_auto), hide, ch, None, None, act_target(act_to.room))
+            act(_message_text(action.others_auto), ch, hide_invisible=hide)
             return
 
         if vict.position < action.min_victim_position:
-            act("$N is not in a proper position for that.", False, ch, None, vict,
-                act_target(act_to.actor, even_asleep=True))  # fmt: skip
+            act("$N is not in a proper position for that.", ch, vict=vict, to=To.ACTOR, even_asleep=True)
             return
         # The body part, if one is named, which act() reads as $t text
         to_part = bool(part)
         as_t: Any = part if to_part else None
-        act(_message_text(action.char_body_found if to_part else action.char_found), False, ch, as_t, vict,
-            act_target(act_to.actor, even_asleep=True))  # fmt: skip
-        act(_message_text(action.others_body_found if to_part else action.others_found), hide, ch, as_t, vict,
-            act_target(act_to.notvict))  # fmt: skip
-        act(_message_text(action.vict_body_found if to_part else action.vict_found), hide, ch, as_t, vict,
-            act_target(act_to.vict))  # fmt: skip
+        act(
+            _message_text(action.char_body_found if to_part else action.char_found),
+            ch,
+            as_t,
+            vict,
+            to=To.ACTOR,
+            even_asleep=True,
+        )
+        act(
+            _message_text(action.others_body_found if to_part else action.others_found),
+            ch,
+            as_t,
+            vict,
+            to=To.NOT_VICT,
+            hide_invisible=hide,
+        )
+        act(_message_text(action.vict_body_found if to_part else action.vict_found), ch, as_t, vict, to=To.VICT)
 
 
 # The first of the insults, by whether the insulter is male, then the insulted
@@ -141,8 +151,8 @@ _SEXED_INSULTS = (
 def do_insult(ch: Character, argument: str) -> None:
     """No command calls this any more: insult is out of the command table."""
     g = ch.world
-    from dbat.consts import FindFlag, act_to
-    from dbat.net.messages import act, act_target
+    from dbat.consts import FindFlag
+    from dbat.net.messages import To, act
     from dbat.systems.search import get_char_vis, search_target
     from dbat.util.rng import rand_number
 
@@ -161,14 +171,14 @@ def do_insult(ch: Character, argument: str) -> None:
     roll = rand_number(g, 0, 2)
     insult = (_SEXED_INSULTS[int(ch.sex == Sex.MALE)][int(victim.sex == Sex.MALE)] if roll == 0
               else "$n calls your mother a bitch!" if roll == 1 else "$n tells you to get lost!")  # fmt: skip
-    act(insult, False, ch, None, victim, act_target(act_to.vict))
-    act("$n insults $N.", True, ch, None, victim, act_target(act_to.notvict))
+    act(insult, ch, vict=victim, to=To.VICT)
+    act("$n insults $N.", ch, vict=victim, to=To.NOT_VICT)
 
 
 def do_gmote(ch: Character, argument: str) -> None:
     g = ch.world
-    from dbat.consts import FindFlag, RoomFlag, act_to
-    from dbat.net.messages import act, act_target
+    from dbat.consts import FindFlag, RoomFlag
+    from dbat.net.messages import To, act
     from dbat.systems.search import get_char_vis, search_target
     from dbat.util.args import skip_spaces, take_word
 
@@ -182,7 +192,7 @@ def do_gmote(ch: Character, argument: str) -> None:
         out = str_format("@D[@BOOC@D: @g{} {}@n@D]",
                          ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name(),
                          argument)  # fmt: skip
-        act(out, False, ch, None, vict, act_target(act_to.gmote))
+        act(out, ch, vict=vict, to=To.GMOTE)
         return
     if has_flag(g.room(ch.in_room), RoomFlag.SOUNDPROOF):
         ch.send("The walls seem to absorb your actions.\r\n")
@@ -206,9 +216,8 @@ def do_gmote(ch: Character, argument: str) -> None:
                 return
             seen = _message_text(action.others_auto)
         elif vict.position < action.min_victim_position:
-            act("$N is not in a proper position for that.", False, ch, None, vict,
-                act_target(act_to.actor, even_asleep=True))  # fmt: skip
+            act("$N is not in a proper position for that.", ch, vict=vict, to=To.ACTOR, even_asleep=True)
             return
         else:
             seen = _message_text(action.others_found)
-    act(str_format("@D[@BOOC@D: @g{}@D]@n", seen), False, ch, None, vict, act_target(act_to.gmote))
+    act(str_format("@D[@BOOC@D: @g{}@D]@n", seen), ch, vict=vict, to=To.GMOTE)

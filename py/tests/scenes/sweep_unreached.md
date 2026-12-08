@@ -22,6 +22,10 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
   - `mag_affects`: every spell, on oneself and another. Unreached lines went from 139 to 12.
 - **`do_track`** (the sense command, split at X2) was reached by no driver: no tester has the Sense skill. The
   `sense_track` sweep covers it except the error, no-path and too-far results.
+- **act()** (X3): a new signature, `act(text, ch, obj, vict, *, to=To.ROOM, hide_invisible=True, ...)`, applied to
+  its 1,170 calls by a codemod that splices each call's own argument text, so no message can change; the string
+  constants of every file it touched compare equal (`strcmp.py`). The `$` codes became a table worked through by a
+  regex split. Every driver holds it to the old output.
 - **The X7 stages** add scenes for their own files before rewriting them. Many systems are never called by any
   driver: the shops' buy, appraise and list, the guilds' practice and teach, vehicles, the heal tank, the gravity and
   augmenter procedures, the mail's receive, and several spells (identify, charm, summon, portal, locate object).
@@ -47,4 +51,9 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
                    foods) lack the line ending "Almost gone." has, so the next text runs on
  S4  mob_talk.py   a hello to a mob of a race with no greetings of its own: "Hmph, yeah hi." is acted to the room as
                    it is, not said by the mob, so it reads as if no one spoke
+ S5  messages.py   act() hands back the message the last act() made, even when it sent nothing: a channel message
+                   with a $ code act() doesn't know ("costs $5") isn't sent to a listener, but the message before it
+                   goes into their channel history
+ S6  messages.py   a social with a body part puts the part's text in act()'s object slot, and it reaches the mobs' act
+                   triggers as if it were an object (setting %object% from a string would crash)
 ```

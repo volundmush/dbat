@@ -24,13 +24,12 @@ from dbat.consts import (
     PrefFlag,
     RoomFlag,
     ShopFlag,
-    act_to,
 )
 from dbat.entities import Character, Object, Shop
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_zone, room_sunken
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -130,7 +129,7 @@ def _scavenge(ch: Character) -> None:
         and not best.posted_to
         and not has_flag(best, ExtraFlag.NOPICKUP)
     ):
-        act(_SCAVENGE_LINES[rand_number(g, 1, 5) - 1], True, ch, None, None, act_target(act_to.room))
+        act(_SCAVENGE_LINES[rand_number(g, 1, 5) - 1], ch)
         perform_get_from_room(ch, best)
 
 
@@ -178,8 +177,8 @@ def _answer_huge_attack(ch: Character) -> None:
             continue
         user = attack.user
         if user is not None:
-            act("@W$n@R leaps at @C$N@R desperately!@n", True, ch, None, user, act_target(act_to.room))
-            act("@W$n@R leaps at YOU desperately!@n", True, ch, None, user, act_target(act_to.vict))
+            act("@W$n@R leaps at @C$N@R desperately!@n", ch, vict=user)
+            act("@W$n@R leaps at YOU desperately!@n", ch, vict=user, to=To.VICT)
             (CmdPunch if ch.is_humanoid() else CmdBite).run(ch, user.display_name())
 
 
@@ -195,8 +194,8 @@ class _Threat:
 
     def say(self, ch: Character, vict: Character, unseen: bool) -> None:
         to_vict, to_room = (self.unseen_to_vict, self.unseen_to_room) if unseen else (self.to_vict, self.to_room)
-        act(to_vict, True, ch, None, vict, act_target(act_to.vict))
-        act(to_room, True, ch, None, vict, act_target(act_to.notvict))
+        act(to_vict, ch, vict=vict, to=To.VICT)
+        act(to_room, ch, vict=vict, to=To.NOT_VICT)
 
 
 _SHOUT = _Threat(
@@ -349,7 +348,7 @@ def _avenge(ch: Character) -> None:
             continue
         if ch.remembers(vict):
             fiend = "'Hey!  You're the fiend that attacked me!!!', exclaims $n."
-            act(fiend, False, ch, None, None, act_target(act_to.room))
+            act(fiend, ch, hide_invisible=False)
             CmdPunch.run(ch, vict.display_name())
             break
 
@@ -369,7 +368,7 @@ def _help(ch: Character) -> None:
         if ch is vict or not vict.is_npc() or foe is None or foe.is_npc() or ch is foe:
             continue
         if vict.is_humanoid():
-            act("$n jumps to the aid of $N!", False, ch, None, vict, act_target(act_to.room))
+            act("$n jumps to the aid of $N!", ch, vict=vict, hide_invisible=False)
             CmdPunch.run(ch, foe.display_name())
             break
 
@@ -555,8 +554,8 @@ _STANDING_TAUNTS = (
 
 
 def _taunt(ch: Character, vict: Character, lines: tuple[str, str]) -> None:
-    act(lines[0], True, ch, None, vict, act_target(act_to.notvict))
-    act(lines[1], True, ch, None, vict, act_target(act_to.vict))
+    act(lines[0], ch, vict=vict, to=To.NOT_VICT)
+    act(lines[1], ch, vict=vict, to=To.VICT)
 
 
 def _mob_taunt(ch: Character) -> None:

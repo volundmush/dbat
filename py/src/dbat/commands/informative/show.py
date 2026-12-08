@@ -43,7 +43,6 @@ from dbat.consts import (
     Sector,
     Sex,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -53,7 +52,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.iterate import char_list_from, obj_list_from
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_is_dark, room_sect
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.registry import id_list
 from dbat.skills import Skill, Spell, label_of
@@ -716,9 +715,9 @@ def _look_equipment(i: Character, ch: Character) -> None:
     """What i is using that ch can see, slot by slot, with what's sheathed."""
     ch.send("\r\n")
     if not has_flag(i, PlayerFlag.DISGUISED):
-        act("$n is using:", False, i, None, ch, act_target(act_to.vict))
+        act("$n is using:", i, vict=ch, to=To.VICT)
     else:
-        act("The disguised person is using:", False, i, None, ch, act_target(act_to.vict))
+        act("The disguised person is using:", i, vict=ch, to=To.VICT)
     for slot in WearSlot:
         eq = i.equipment[slot]
         if eq is None or not ch.can_see_object(eq):
@@ -739,9 +738,9 @@ def _look_equipment(i: Character, ch: Character) -> None:
 def _peek_inventory(i: Character, ch: Character) -> None:
     """ch, keen-sighted and sneaking (or an admin), trying to see what i carries."""
     g = i.world
-    act("\r\nYou attempt to peek at $s inventory:", False, i, None, ch, act_target(act_to.vict))
+    act("\r\nYou attempt to peek at $s inventory:", i, vict=ch, to=To.VICT)
     if i.can_see(ch):
-        act("$n tries to evaluate what you have in your inventory.", True, ch, None, i, act_target(act_to.vict))
+        act("$n tries to evaluate what you have in your inventory.", ch, vict=i, to=To.VICT)
     if ch.skill(Skill.KEEN_SIGHT) > axion_dice(g, 0) and (not i.is_npc() or ch.admlevel >= AdminLevel.BUILDER):
         found = False
         for tmp_obj in i.inventory:
@@ -755,9 +754,9 @@ def _peek_inventory(i: Character, ch: Character) -> None:
             ch.send("You can't see anything.\r\n")
             ch.improve_skill(Skill.KEEN_SIGHT, 1)
     elif not i.is_npc() or ch.admlevel >= AdminLevel.BUILDER:
-        act("You are unsure about $s inventory.", False, i, None, ch, act_target(act_to.vict))
+        act("You are unsure about $s inventory.", i, vict=ch, to=To.VICT)
         if i.can_see(ch):
-            act("$n didn't seem to get a good enough look.", True, ch, None, i, act_target(act_to.vict))
+            act("$n didn't seem to get a good enough look.", ch, vict=i, to=To.VICT)
         ch.improve_skill(Skill.KEEN_SIGHT, 1)
 
 
@@ -848,51 +847,37 @@ def _list_mob_at_rest(i: Character, ch: Character) -> None:
     if wounds is None and i.health < 1.0:
         wounds = "@R...Some slight wounds on $s body.@w"
     if wounds is not None:
-        act(wounds, True, i, None, ch, act_target(act_to.vict))
+        act(wounds, i, vict=ch, to=To.VICT)
     if opt_gt(i.listenroom, room_vnum(0)):
         eaves = str_format(
             "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
         )
-        act(eaves, True, i, None, ch, act_target(act_to.vict))
+        act(eaves, i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FLYING) and i.altitude == 1:
-        act("...$e is in the air!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e is in the air!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FLYING) and i.altitude == 2:
-        act("...$e is high in the air!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e is high in the air!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.SANCTUARY) and not i.skill(Skill.AQUA_BARRIER):
-        act("...$e has a barrier around $s body!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e has a barrier around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FIRESHIELD):
-        act("...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.SANCTUARY) and i.skill(Skill.AQUA_BARRIER):
-        act(
-            "...$e has a @Gbarrier@w of @cwater@w and @Cki@w around $s body!",
-            False,
-            i,
-            None,
-            ch,
-            act_target(act_to.vict),
-        )
+        act("...$e has a @Gbarrier@w of @cwater@w and @Cki@w around $s body!", i, vict=ch, to=To.VICT)
     if not i.is_npc() and has_flag(i, PlayerFlag.SPIRAL):
-        act("...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e is spinning in a vortex!", i, vict=ch, to=To.VICT)
     if i.charge:
-        act("...$e has a bright %s aura around $s body!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e has a bright %s aura around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.METAMORPH):
-        act(
-            "@w...$e has a dark, @rred@w aura and menacing presence.",
-            False,
-            i,
-            None,
-            ch,
-            act_target(act_to.vict),
-        )
+        act("@w...$e has a dark, @rred@w aura and menacing presence.", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.HAYASA):
-        act("@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has a soft @cblue@w glow around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.BLIND):
-        act("...$e is groping around blindly!", False, i, None, ch, act_target(act_to.vict))
+        act("...$e is groping around blindly!", i, vict=ch, to=To.VICT)
     if i.is_affected_by(Spell.FAERIE_FIRE):
-        act("@m...$e @mis outlined with purple fire!@m", False, i, None, ch, act_target(act_to.vict))
+        act("@m...$e @mis outlined with purple fire!@m", i, vict=ch, to=To.VICT)
     if i.feature:
         woo = str_format("@C{}@n", i.feature)
-        act(woo, False, i, None, ch, act_target(act_to.vict))
+        act(woo, i, vict=ch, to=To.VICT)
 
 
 def _list_mob_doing(i: Character, ch: Character) -> None:
@@ -1113,51 +1098,37 @@ def _list_surroundings(i: Character, ch: Character) -> None:
         eaves = str_format(
             "@w...$e is spying on everything to the @c{}@w.", i.eavesdir.label if i.eavesdir is not None else "\n"
         )
-        act(eaves, True, i, None, ch, act_target(act_to.vict))
+        act(eaves, i, vict=ch, to=To.VICT)
     if not i.is_npc() and has_flag(i, PlayerFlag.FISHING):
-        act("@w...$e is @Cfishing@w.@n", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e is @Cfishing@w.@n", i, vict=ch, to=To.VICT)
     if has_flag(i, PlayerFlag.AURALIGHT):
         bloom = str_format("...is surrounded by a bright {} aura.@n", i.aura.label)
-        act(bloom, True, i, None, ch, act_target(act_to.vict))
+        act(bloom, i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.SANCTUARY) and not i.skill(Skill.AQUA_BARRIER):
-        act("@w...$e has a @bbarrier@w around $s body!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has a @bbarrier@w around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FIRESHIELD):
-        act("@w...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", False, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has @rf@Rl@Ya@rm@Re@Ys@w around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.HEALGLOW):
-        act("@w...$e has a serene @Cblue@Y glow@w around $s body.", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has a serene @Cblue@Y glow@w around $s body.", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.EARMOR):
-        act(
-            "@w...$e has ghostly @Ggreen@w ethereal armor around $s body.",
-            True,
-            i,
-            None,
-            ch,
-            act_target(act_to.vict),
-        )
+        act("@w...$e has ghostly @Ggreen@w ethereal armor around $s body.", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.SANCTUARY) and i.skill(Skill.AQUA_BARRIER):
-        act(
-            "@w...$e has a @bbarrier@w of @cwater@w and @CKi@w around $s body!",
-            True,
-            i,
-            None,
-            ch,
-            act_target(act_to.vict),
-        )
+        act("@w...$e has a @bbarrier@w of @cwater@w and @CKi@w around $s body!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FLYING) and i.altitude == 1:
-        act("@w...$e is in the air!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e is in the air!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.FLYING) and i.altitude == 2:
-        act("@w...$e is high in the air!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e is high in the air!", i, vict=ch, to=To.VICT)
     if i.kaioken > 0:
-        act("@w...@r$e has a red aura around $s body!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...@r$e has a red aura around $s body!", i, vict=ch, to=To.VICT)
     if not i.is_npc() and has_flag(i, PlayerFlag.SPIRAL):
-        act("@w...$e is spinning in a vortex!", False, i, None, ch, act_target(act_to.vict))
+        act("@w...$e is spinning in a vortex!", i, vict=ch, to=To.VICT)
     _list_power_surroundings(i, ch)
     if i.feature:
         woo = str_format("@C{}@n", i.feature)
-        act(woo, False, i, None, ch, act_target(act_to.vict))
+        act(woo, i, vict=ch, to=To.VICT)
     if i.rdisplay and i.rdisplay != "Empty":
         rdis = str_format("...{}", i.rdisplay)
-        act(rdis, False, i, None, ch, act_target(act_to.vict))
+        act(rdis, i, vict=ch, to=To.VICT)
 
 
 def _list_power_surroundings(i: Character, ch: Character) -> None:
@@ -1165,32 +1136,25 @@ def _list_power_surroundings(i: Character, ch: Character) -> None:
     saiyan = i.race is Race.SAIYAN or i.race is Race.HALFBREED
     oozaru = has_flag(i, PlayerFlag.OOZARU)
     if i.is_transformed() and i.race is not Race.ANDROID and not saiyan:
-        act("@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has energy crackling around $s body!", i, vict=ch, to=To.VICT)
     if i.charge and not saiyan:
         aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", i.aura.label)
-        act(aura, True, i, None, ch, act_target(act_to.vict))
+        act(aura, i, vict=ch, to=To.VICT)
     if not oozaru and i.charge and i.is_transformed() and saiyan:
-        act(
-            "@w...$e has a @Ybright @Yg@yo@Yl@yd@Ye@yn@w aura around $s body!",
-            True,
-            i,
-            None,
-            ch,
-            act_target(act_to.vict),
-        )
+        act("@w...$e has a @Ybright @Yg@yo@Yl@yd@Ye@yn@w aura around $s body!", i, vict=ch, to=To.VICT)
     if not oozaru and i.charge and not i.is_transformed() and saiyan:
         aura = str_format("@w...$e has a @Ybright@w {} aura around $s body!", i.aura.label)
-        act(aura, True, i, None, ch, act_target(act_to.vict))
+        act(aura, i, vict=ch, to=To.VICT)
     if not oozaru and not i.charge and i.is_transformed() and saiyan:
-        act("@w...$e has energy crackling around $s body!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has energy crackling around $s body!", i, vict=ch, to=To.VICT)
     if oozaru and i.charge and saiyan:
-        act("@w...$e is in the form of a @rgreat ape@w!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e is in the form of a @rgreat ape@w!", i, vict=ch, to=To.VICT)
     if i.is_giant():
-        act("@w...$e has expanded $s body size@w!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has expanded $s body size@w!", i, vict=ch, to=To.VICT)
     if has_flag(i, AffFlag.HAYASA):
-        act("@w...$e has a soft @cblue@w glow around $s body!", False, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has a soft @cblue@w glow around $s body!", i, vict=ch, to=To.VICT)
     if oozaru and not i.charge and saiyan:
-        act("@w...$e has energy crackling around $s @rgreat ape@w body!", True, i, None, ch, act_target(act_to.vict))
+        act("@w...$e has energy crackling around $s @rgreat ape@w body!", i, vict=ch, to=To.VICT)
 
 
 def list_char_to_char(list_: id_list, ch: Character) -> None:

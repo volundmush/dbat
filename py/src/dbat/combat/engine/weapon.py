@@ -32,11 +32,10 @@ from dbat.consts import (
     Limb,
     PlayerFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_msgs, act_target
+from dbat.net.messages import ActMessages, To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.args import take_arg
@@ -60,7 +59,7 @@ class Style:
     skill: Skill
     gun: bool = False  # it costs zenni, not stamina, and can't be disarmed by a parry
 
-    def __init__(self, skill: Skill, main: tuple[act_msgs, ...], off: tuple[act_msgs, ...]) -> None:
+    def __init__(self, skill: Skill, main: tuple[ActMessages, ...], off: tuple[ActMessages, ...]) -> None:
         self.skill = skill
         self.main = main
         self.off = off  # quirk: the follow-up's own wording
@@ -541,6 +540,6 @@ def _strain_broken_arm(ch: Character) -> None:
             ch.send(strained)
             ch.set_limb(arm, ch.limb(arm) - rand_number(g, 3, 5))
             if ch.limb(arm) < 0:
-                act(to_char, True, ch, None, None, act_target(act_to.actor))
-                act(to_room, True, ch, None, None, act_target(act_to.room))
+                act(to_char, ch, to=To.ACTOR)
+                act(to_room, ch)
             return

@@ -8,8 +8,8 @@ from dbat.combat.engine.beast import BeastAttack
 from dbat.combat.kinds import AttackKind
 from dbat.commands.base import Name
 from dbat.commands.offense.texts import beasts as texts
-from dbat.consts import AffFlag, Mutation, Position, act_to
-from dbat.net.messages import act, act_target
+from dbat.consts import AffFlag, Mutation, Position
+from dbat.net.messages import To, act
 from dbat.skills import Skill
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.rng import axion_dice, rand_number
@@ -109,7 +109,7 @@ class CmdBite(BeastAttack):
         g, ch, vict = self.g, self.ch, self.vict
         if ch.is_npc() or axion_dice(g, 0) <= vict.aff_abils.con or rand_number(g, 1, 5) != 5:
             return
-        act("@R$N@r was poisoned by your bite!@n", True, ch, None, vict, act_target(act_to.actor))
-        act("@rYou were poisoned by the bite!@n", True, ch, None, vict, act_target(act_to.vict))
+        act("@R$N@r was poisoned by your bite!@n", ch, vict=vict, to=To.ACTOR)
+        act("@rYou were poisoned by the bite!@n", ch, vict=vict, to=To.VICT)
         vict.poisonby = ch
         vict.assign_affect(AffFlag.POISON, Skill.POISON, ch.aff_abils.intel // 50 + 1, 0, 0, 0, 0, 0, 0)

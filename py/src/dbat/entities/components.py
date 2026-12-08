@@ -34,7 +34,6 @@ from dbat.consts import (
     RoomFlag,
     Sector,
     WearSlot,
-    act_to,
 )
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -364,7 +363,7 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
     from dbat.entities.flags import has_flag, set_flag
     from dbat.entities.objects import obj_get_vnum
     from dbat.entities.room_utils import room_sect
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import act
     from dbat.storage.etc import load_auction
 
     r = obj.world.room(room) if obj is not None else None
@@ -437,20 +436,20 @@ def object_to_room(obj: Object | None, room: room_vnum | None) -> None:
                 mud_log("Hatch load: Hatch with no vehicle load room: #{:d}!", raw_or_none(obj_get_vnum(obj)))
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) in (Sector.UNDERWATER, Sector.WATER):
-        act("$p @Bsinks to deeper waters.@n", True, None, obj, None, act_target(act_to.room))
+        act("$p @Bsinks to deeper waters.@n", None, obj)
         numb = down.to_room
         r.inventory.remove(obj)
         object_to_room(obj, numb)
     down = obj.exit(Direction.DOWN)
     if down is not None and room_sect(g, obj.in_room) == Sector.FLYING and (vnum is None or not 80 <= vnum.value <= 83):
-        act("$p @Cfalls down.@n", True, None, obj, None, act_target(act_to.room))
+        act("$p @Cfalls down.@n", None, obj)
         numb = down.to_room
         here = g.room(obj.in_room)
         assert here is not None
         here.inventory.remove(obj)
         object_to_room(obj, numb)
         if room_sect(g, obj.in_room) != Sector.FLYING:
-            act("$p @Cfalls down and smacks the ground.@n", True, None, obj, None, act_target(act_to.room))
+            act("$p @Cfalls down and smacks the ground.@n", None, obj)
     _special_level(obj)
     _house_crash(g, room)
 
@@ -553,7 +552,7 @@ class Equipment:
         """equip_char(): obj, which must be nowhere, worn at pos; one the character can't wear goes to its
         inventory instead."""
         from dbat.entities.room_utils import room_get_light, room_set_light
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
         from dbat.systems.class_ import invalid_class
         from dbat.systems.races import invalid_race
 
@@ -569,8 +568,8 @@ class Equipment:
             mud_log("SYSERR: EQUIP: Obj is in_room when equip.")
             return
         if obj.forbids_alignment_of(ch) or invalid_class(ch, obj) or invalid_race(ch, obj):
-            act("You stop wearing $p as something prevents you.", False, ch, obj, None, act_target(act_to.actor))
-            act("$n stops wearing $p as something prevents $m.", False, ch, obj, None, act_target(act_to.room))
+            act("You stop wearing $p as something prevents you.", ch, obj, to=To.ACTOR)
+            act("$n stops wearing $p as something prevents $m.", ch, obj, hide_invisible=False)
             # Changed to drop in inventory instead of the ground.
             ch.inventory.add(obj)
             return

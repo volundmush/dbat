@@ -6,25 +6,25 @@ from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, Landing
 from dbat.combat.kinds import HitSpot
-from dbat.net.messages import act_msgs
+from dbat.net.messages import ActMessages
 
 BLAST = AttackText(
-    block=act_msgs(
+    block=ActMessages(
         "@C$N@W moves quickly and blocks your Spiral Comet blast!@n",
         "@WYou move quickly and block @C$n's@W Spiral Comet blast!@n",
         "@C$N@W moves quickly and blocks @c$n's@W Spiral Comet blast!@n",
     ),
-    dodge=act_msgs(
+    dodge=ActMessages(
         "@C$N@W manages to dodge your Spiral Comet blast, letting it slam into the surroundings!@n",
         "@WYou dodge @C$n's@W Spiral Comet blast, letting it slam into the surroundings!@n",
         "@C$N@W manages to dodge @c$n's@W Spiral Comet blast, letting it slam into the surroundings!@n",
     ),
-    miss=act_msgs(
+    miss=ActMessages(
         "@WYou can't believe it but your Spiral Comet blast misses, flying through the air harmlessly!@n",
         "@C$n@W fires a Spiral Comet blast at you, but misses!@n ",
         "@c$n@W fires a Spiral Comet blast at @C$N@W, but somehow misses!@n ",
     ),
-    miss_spent=act_msgs(
+    miss_spent=ActMessages(
         "@WYou can't believe it but your Spiral Comet blast misses, flying through the air harmlessly!@n",
         "@C$n@W fires a Spiral Comet blast at you, but misses!@n",
         "@c$n@W fires a Spiral Comet blast at @C$N@W, but somehow misses!@n",
@@ -32,7 +32,7 @@ BLAST = AttackText(
     landings=(
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "@WYou launch a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S chest and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at YOU! It slams into YOUR chest and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S chest and explodes!@n",
@@ -41,7 +41,7 @@ BLAST = AttackText(
         ),
         Landing(
             HitSpot.HEAD,
-            act_msgs(
+            ActMessages(
                 "@WYou launch a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S head and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at YOU! It slams into YOUR head and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S head and explodes!@n",
@@ -50,7 +50,7 @@ BLAST = AttackText(
         ),
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "@WYou launch a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S body and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at YOU! It slams into YOUR body and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S body and explodes!@n",
@@ -59,7 +59,7 @@ BLAST = AttackText(
         ),
         Landing(
             HitSpot.ARM,
-            act_msgs(
+            ActMessages(
                 "@WYou launch a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S arm and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at YOU! It slams into YOUR arm and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S arm and explodes!@n",
@@ -68,7 +68,7 @@ BLAST = AttackText(
         ),
         Landing(
             HitSpot.LEG,
-            act_msgs(
+            ActMessages(
                 "@WYou launch a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S leg and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at YOU! It slams into YOUR leg and explodes!@n",
                 "@C$n@W launches a bright @mp@Mu@mr@Mp@ml@Me@W ball of energy down at @c$N@W! It slams into $S leg and explodes!@n",

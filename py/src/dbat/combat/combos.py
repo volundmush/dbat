@@ -11,7 +11,7 @@ from dbat.combat.kinds import AttackKind
 from dbat.consts import PlayerFlag
 from dbat.entities import Character
 from dbat.entities.flags import set_flag
-from dbat.net.messages import act_msgs, act_triple
+from dbat.net.messages import ActMessages, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.rng import axion_dice, rand_number
@@ -191,7 +191,7 @@ def _strikes() -> dict[AttackKind | None, tuple[type[Command], bool]]:
     }  # fmt: skip
 
 
-_AGAIN: Final = act_msgs(
+_AGAIN: Final = ActMessages(
     "@Y...in a lightning flash of speed you attack @y$N@Y again!@n",
     "@Y...in a lightning flash of speed @y$n@Y attacks YOU again!@n",
     "@Y...in a lightning flash of speed @y$n@Y attacks @y$N@Y again!@n",

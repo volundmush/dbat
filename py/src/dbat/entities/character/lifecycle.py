@@ -19,7 +19,6 @@ lazy from dbat.consts import (
     AffFlag,
     MobFlag,
     PlayerFlag,
-    act_to,
 )
 lazy from dbat.dg.registry import unregister_character
 lazy from dbat.entities import Character
@@ -27,7 +26,7 @@ lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.objects import obj_get_vnum
 lazy from dbat.entities.relocate import obj_to_room
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.storage.players import save_player
@@ -175,15 +174,15 @@ class Lifecycle:
             self.mindlink = None
 
         from dbat.commands.movement import carry_drop
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import act
 
         if (grappling := self.grappling) is not None:
-            act("@WYou stop grappling with @C$N@W!@n", True, self, None, grappling, act_target(act_to.actor))
-            act("@C$n@W stops grappling with @c$N@W!@n", True, self, None, grappling, act_target(act_to.room))
+            act("@WYou stop grappling with @C$N@W!@n", self, vict=grappling, to=To.ACTOR)
+            act("@C$n@W stops grappling with @c$N@W!@n", self, vict=grappling)
             self.release_held()
         if (grappled := self.grappled) is not None:
-            act("@WYou stop being grappled with by @C$N@W!@n", True, self, None, grappled, act_target(act_to.actor))
-            act("@C$n@W stops being grappled with by @c$N@W!@n", True, self, None, grappled, act_target(act_to.room))
+            act("@WYou stop being grappled with by @C$N@W!@n", self, vict=grappled, to=To.ACTOR)
+            act("@C$n@W stops being grappled with by @c$N@W!@n", self, vict=grappled)
             self.break_hold()
 
         if self.carried_character() is not None:
@@ -195,13 +194,13 @@ class Lifecycle:
             self.poisonby = None
 
         if (drag := self.drag) is not None:
-            act("@WYou stop dragging @C$N@W!@n", True, self, None, drag, act_target(act_to.actor))
-            act("@C$n@W stops dragging @c$N@W!@n", True, self, None, drag, act_target(act_to.room))
+            act("@WYou stop dragging @C$N@W!@n", self, vict=drag, to=To.ACTOR)
+            act("@C$n@W stops dragging @c$N@W!@n", self, vict=drag)
             drag.dragged = None
             self.drag = None
         if (dragger := self.dragged) is not None:
-            act("@WYou stop being dragged by @C$N@W!@n", True, self, None, dragger, act_target(act_to.actor))
-            act("@C$n@W stops being dragged by @c$N@W!@n", True, self, None, dragger, act_target(act_to.room))
+            act("@WYou stop being dragged by @C$N@W!@n", self, vict=dragger, to=To.ACTOR)
+            act("@C$n@W stops being dragged by @c$N@W!@n", self, vict=dragger)
             dragger.drag = None
             self.dragged = None
 
@@ -264,8 +263,7 @@ class Lifecycle:
             if obj is None or obj_get_vnum(obj) not in (obj_vnum(80), obj_vnum(81)):
                 continue
             if obj.target is self or obj.user is self:
-                act("$p @wloses its target and flies off into the distance.@n", True, None, obj, None,
-                    act_target(act_to.room))  # fmt: skip
+                act("$p @wloses its target and flies off into the distance.@n", None, obj)
                 obj.extract()
 
     def reset(self: Character) -> None:

@@ -14,10 +14,10 @@ from dbat.combat.hit import Hit
 from dbat.combat.kinds import Hold
 from dbat.combat.mob_ai import mob_acts
 from dbat.combat.powering import charge, charge_broken, charge_fades, form_upkeep, power_up
-from dbat.consts import AffFlag, BonusTrait, MobFlag, Mutation, PlayerFlag, Position, act_to
+from dbat.consts import AffFlag, BonusTrait, MobFlag, Mutation, PlayerFlag, Position
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
@@ -80,7 +80,7 @@ def mob_powers_up(ch: Character) -> None:
         more = 0.2
     else:
         return
-    act(told, True, ch, None, None, act_target(act_to.room))
+    act(told, ch)
     if more is not None:
         ch.gain_health_percent(more, True)
     else:
@@ -118,8 +118,8 @@ def lets_go_of_dragged(ch: Character) -> None:
     dragged = ch.drag
     if ch.fighting is None or dragged is None:
         return
-    act("@WYou are forced to stop dragging @C$N@W!@n", True, ch, None, dragged, act_target(act_to.actor))
-    act("@C$n@W is forced to stop dragging @c$N@W!@n", True, ch, None, dragged, act_target(act_to.room))
+    act("@WYou are forced to stop dragging @C$N@W!@n", ch, vict=dragged, to=To.ACTOR)
+    act("@C$n@W is forced to stop dragging @c$N@W!@n", ch, vict=dragged)
     dragged.dragged = None
     ch.drag = None
 
@@ -157,7 +157,7 @@ def life_force(ch: Character) -> None:
     ch.send("@YYour life force has kept you strong@n!\r\n")
 
 
-_BETTER_POSITION: Final = act_msgs(
+_BETTER_POSITION: Final = ActMessages(
     "@YYou struggle to gain a better position than @y$N@Y and succeed!@n",
     "@y$n@Y struggles to gain a better position than you and succeeds!@n",
     "@y$n@Y struggles to gain a better position than @y$N@Y and succeeds!@n",
@@ -170,8 +170,8 @@ def advantage(ch: Character) -> None:
     g = ch.world
     if has_flag(ch, AffFlag.POSITION):
         if balance_roll(ch) < axion_dice(g, -30) or ch.position < Position.STANDING:
-            act("@YYou are moved out of your position!@n", True, ch, None, None, act_target(act_to.actor))
-            act("@y$n@Y is moved out of $s position!@n", True, ch, None, None, act_target(act_to.room))
+            act("@YYou are moved out of your position!@n", ch, to=To.ACTOR)
+            act("@y$n@Y is moved out of $s position!@n", ch)
             set_flag(ch, AffFlag.POSITION, False)
         return
     if balance_roll(ch) <= axion_dice(g, 0) or rand_number(g, 1, 10) < 7:
@@ -180,8 +180,8 @@ def advantage(ch: Character) -> None:
     if foe is None:
         return
     if not has_flag(foe, AffFlag.POSITION):
-        act("@YYou manage to move into an advantageous position!@n", True, ch, None, None, act_target(act_to.actor))
-        act("@y$n@Y manages to move into an advantageous position!@n", True, ch, None, None, act_target(act_to.room))
+        act("@YYou manage to move into an advantageous position!@n", ch, to=To.ACTOR)
+        act("@y$n@Y manages to move into an advantageous position!@n", ch)
         set_flag(ch, AffFlag.POSITION, True)
     elif balance_roll(ch) > balance_roll(foe):
         act_triple(_BETTER_POSITION, ch, None, foe)
@@ -189,14 +189,14 @@ def advantage(ch: Character) -> None:
         set_flag(ch, AffFlag.POSITION, True)
 
 
-_CHOKES: Final = act_msgs("@WYou choke @C$N@W!@n", "@C$n@W chokes YOU@W!@n", "@C$n@W chokes @c$N@W!@n", True)
-_CHOKES_OUT: Final = act_msgs(
+_CHOKES: Final = ActMessages("@WYou choke @C$N@W!@n", "@C$n@W chokes YOU@W!@n", "@C$n@W chokes @c$N@W!@n", True)
+_CHOKES_OUT: Final = ActMessages(
     "@WYou choke @C$N@W, and $E passes out!@n",
     "@C$n@W chokes YOU@W, and you pass out!@n",
     "@C$n@W chokes @c$N@W, and $E passes out!@n",
     True,
 )
-_CRUSHES: Final = act_msgs(
+_CRUSHES: Final = ActMessages(
     "@WYou crush @C$N@W some more!@n", "@C$n@W crushes YOU@W some more!@n", "@C$n@W crushes @c$N@W some more!@n", True
 )
 
@@ -277,13 +277,12 @@ def disguise_slips(ch: Character) -> None:
     ):
         ch.send("Your disguise comes off because of your swift movements!\r\n")
         set_flag(ch, PlayerFlag.DISGUISED, False)
-        act("@W$n's@W disguise comes off because of $s swift movements!@n", False, ch, None, None,
-            act_target(act_to.room))  # fmt: skip
+        act("@W$n's@W disguise comes off because of $s swift movements!@n", ch, hide_invisible=False)
 
 
 def mob_sees_again(ch: Character) -> None:
     if ch.is_npc() and has_flag(ch, AffFlag.BLIND) and rand_number(ch.world, 1, 200) >= 190:
-        act("@W$n@W is no longer blind.@n", False, ch, None, None, act_target(act_to.room))
+        act("@W$n@W is no longer blind.@n", ch, hide_invisible=False)
         set_flag(ch, AffFlag.BLIND, False)
 
 
@@ -292,7 +291,7 @@ def comes_round(ch: Character) -> None:
         return
     ch.cure_knockout(True)
     if ch.is_npc() and rand_number(ch.world, 1, 20) >= 12:
-        act("@W$n@W stands up.@n", False, ch, None, None, act_target(act_to.room))
+        act("@W$n@W stands up.@n", ch, hide_invisible=False)
         ch.position = Position.STANDING
 
 

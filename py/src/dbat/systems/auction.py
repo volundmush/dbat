@@ -9,11 +9,10 @@ from dbat.consts import (
     AuctionState,
     ConnectionState,
     RoomFlag,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -91,14 +90,7 @@ def _auc_send_to_all(g: GameWorld, messg: str, buyer: bool) -> None:
         tch = nn(i.character)
         if has_flag(g.room(tch.in_room), RoomFlag.HBTC) or has_flag(g.room(tch.in_room), RoomFlag.PAST):
             continue
-        act(
-            messg,
-            True,
-            auction_buyer(g) if buyer else auction_seller(g),
-            auction_obj(g),
-            tch,
-            act_target(act_to.vict, even_asleep=True),
-        )
+        act(messg, auction_buyer(g) if buyer else auction_seller(g), auction_obj(g), tch, to=To.VICT, even_asleep=True)
 
 
 def _auction_over(g: GameWorld) -> None:
@@ -170,14 +162,7 @@ def auc_stat(ch: Character, obj: Object | None) -> None:
     if ch.gold < 500:
         ch.send("You can't afford to find the stats on that, it costs 500 zenni!\r\n")
         return
-    act(
-        _auction_message(AuctionState.STAT, g.curbid),
-        True,
-        auction_seller(g),
-        obj,
-        ch,
-        act_target(act_to.vict, even_asleep=True),
-    )
+    act(_auction_message(AuctionState.STAT, g.curbid), auction_seller(g), obj, ch, to=To.VICT, even_asleep=True)
     ch.gold = ch.gold - 500
 
 

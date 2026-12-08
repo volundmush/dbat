@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from dbat.consts import VAL_ALL_HEALTH, AffFlag, ExtraFlag, Material, act_to
+from dbat.consts import VAL_ALL_HEALTH, AffFlag, ExtraFlag, Material
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.vnum import obj_vnum
 lazy from dbat.entities.objects import obj_get_vnum
 
@@ -25,8 +25,8 @@ _HARDNESS: Final = {
 
 
 def _tell(ch: Character, obj: Object, text: str) -> None:
-    act(text, True, ch, obj, None, act_target(act_to.actor))
-    act(text, True, ch, obj, None, act_target(act_to.room))
+    act(text, ch, obj, to=To.ACTOR)
+    act(text, ch, obj)
 
 
 def hardness(hit: Hit) -> None:
@@ -72,7 +72,7 @@ def glacier_wall(hit: Hit) -> None:
             if hit.sort.bodily
             else "$p@w melts some.@n"
         )
-        act(told, True, None, other, None, act_target(act_to.room))
+        act(told, None, other)
 
 
 def cracks(hit: Hit) -> None:

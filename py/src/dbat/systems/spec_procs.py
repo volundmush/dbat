@@ -24,7 +24,6 @@ from dbat.consts import (
     PlayerFlag,
     RoomFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Object
 from dbat.entities.flags import has_flag, set_flag
@@ -44,7 +43,7 @@ lazy from dbat.entities.room_utils import (
     room_get_gravity,
     room_set_gravity,
 )
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 lazy from dbat.storage.etc import save_auction
 lazy from dbat.storage.players import intro_name, load_player, save_player
 lazy from dbat.systems.local_limits import gain_exp
@@ -80,7 +79,7 @@ type SPECIAL = Callable[[Character, object, Match | None, str], bool]
 def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     g = ch.world
     while (k := g.first_obj(g.room_contents_slot(ch.in_room) or id_list())) is not None:
-        act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
+        act("$p vanishes in a puff of smoke!", None, k, hide_invisible=False)
         k.extract()
 
     if not cmd_is(cmd, "drop"):
@@ -90,13 +89,13 @@ def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
 
     value = 0
     while (k := g.first_obj(g.room_contents_slot(ch.in_room) or id_list())) is not None:
-        act("$p vanishes in a puff of smoke!", False, None, k, None, act_target(act_to.room))
+        act("$p vanishes in a puff of smoke!", None, k, hide_invisible=False)
         value += max(1, min(50, k.cost // 10))
         k.extract()
 
     if value:
         ch.send("You are awarded for outstanding performance.\r\n")
-        act("$n has been awarded for being a good citizen.", True, ch, None, None, act_target(act_to.room))
+        act("$n has been awarded for being a good citizen.", ch)
         if ch.total_level() < 3:
             gain_exp(ch, value)
         else:
@@ -159,7 +158,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         pet.carry_items = 100
 
         ch.send("May you enjoy your pet.\r\n")
-        act("$n buys $N as a pet.", False, ch, None, pet, act_target(act_to.room))
+        act("$n buys $N as a pet.", ch, vict=pet, hide_invisible=False)
         return True
 
     # All commands except list and buy
@@ -312,10 +311,10 @@ def _auction_place(ch: Character, argument: str) -> None:
         ch.send("Do not auction anything for less than 1,000 zenni.\r\n")
         return
     if has_flag(obj2, ExtraFlag.BROKEN):
-        act("$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
+        act("$P is broken and we will not accept it.", ch, vict=obj2, to=To.ACTOR)
         return
     if has_flag(obj2, ExtraFlag.NODONATE):
-        act("$P is junk and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
+        act("$P is junk and we will not accept it.", ch, vict=obj2, to=To.ACTOR)
         return
 
     obj2.bid = value
@@ -397,10 +396,15 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
         set_flag(ch, PlayerFlag.CHARGE, False)
         ch.chargeto = 0
         ch.barrier = 0
-        act("@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your body until the tank is full.@n",
-            True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-        act("@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s body until the tank is full.@n",
-            True, ch, None, None, act_target(act_to.room))  # fmt: skip
+        act(
+            "@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your body until the tank is full.@n",
+            ch,
+            to=To.ACTOR,
+        )
+        act(
+            "@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s body until the tank is full.@n",
+            ch,
+        )
         set_flag(ch, PlayerFlag.HEALT, True)
         ch.sits = htank
         htank.sitting = ch
@@ -409,16 +413,8 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
         if not has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are not inside a healing tank.\r\n")
             return True
-        act(
-            "@wThe healing tank drains and you exit it shortly after.",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act("@C$n@w exits the healing tank after letting it drain.@n", True, ch, None, None,
-            act_target(act_to.room))  # fmt: skip
+        act("@wThe healing tank drains and you exit it shortly after.", ch, to=To.ACTOR)
+        act("@C$n@w exits the healing tank after letting it drain.@n", ch)
         set_flag(ch, PlayerFlag.HEALT, False)
         htank.sitting = None
         ch.sits = None
@@ -475,10 +471,12 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         elif ch.gold < cost:
             ch.send("You can not afford the price!\r\n")
         else:  # They can augment it!
-            act("@WThe machine's arm moves out and quickly augments your body with microscopic attachments.@n",
-                True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-            act("@WThe Augmenter 9001 moves its arm over to @C$n@W and quickly operates on $s body.@n", True, ch,
-                None, None, act_target(act_to.room))  # fmt: skip
+            act(
+                "@WThe machine's arm moves out and quickly augments your body with microscopic attachments.@n",
+                ch,
+                to=To.ACTOR,
+            )
+            act("@WThe Augmenter 9001 moves its arm over to @C$n@W and quickly operates on $s body.@n", ch)
             setattr(r, field, getattr(r, field) + 1)
             ch.gold = ch.gold - cost
             save_player(ch)
@@ -502,7 +500,7 @@ _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you fe
 def _gravity_set(ch: Character, obj: Object, how: str, gravity: int, weight: int, aura: bool) -> None:
     g = ch.world
     ch.send("You punch in " + how + " gravity on the generator. " + _GRAVITY_HUM)
-    act(_GRAVITY_ROOM, True, ch, None, None, act_target(act_to.room))
+    act(_GRAVITY_ROOM, ch)
     room = ch.in_room
     if aura and has_flag(g.room(room), RoomFlag.AURA):
         set_flag(g.room(room), RoomFlag.AURA, False)
@@ -630,7 +628,7 @@ def _bank_wire(ch: Character, argument: str) -> None:
         ch.bank_gold = ch.bank_gold - fee
         vict.send("@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n", add_commas(amount))  # fmt: skip
     ch.send("You transfer {} zenni to them.\r\n", add_commas(amount))
-    act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+    act("$n makes a bank transaction.", ch)
 
 
 def _bank_deposit(ch: Character, argument: str) -> None:
@@ -645,7 +643,7 @@ def _bank_deposit(ch: Character, argument: str) -> None:
     ch.gold = ch.gold - amount
     ch.bank_gold = ch.bank_gold + amount
     ch.send("You deposit {:d} zenni.\r\n", amount)
-    act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+    act("$n makes a bank transaction.", ch)
 
 
 def _bank_withdraw(ch: Character, argument: str) -> None:
@@ -673,7 +671,7 @@ def _bank_withdraw(ch: Character, argument: str) -> None:
         else:
             ch.bank_gold = ch.bank_gold - (amount + 1)
         ch.send("You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
-        act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+        act("$n makes a bank transaction.", ch)
         return
     ch.gold = ch.gold + amount
     if amount >= 100:
@@ -682,7 +680,7 @@ def _bank_withdraw(ch: Character, argument: str) -> None:
     else:
         ch.bank_gold = ch.bank_gold - (amount + 1)
     ch.send("You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
-    act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+    act("$n makes a bank transaction.", ch)
 
 
 _BANK_COMMANDS: tuple[tuple[str, Callable[[Character, str], None]], ...] = (
@@ -758,8 +756,8 @@ def npc_steal(ch: Character, victim: Character) -> None:
         return
 
     if victim.is_awake() and rand_number(g, 0, ch.total_level()) == 0:
-        act("You discover that $n has $s hands in your wallet.", False, ch, None, victim, act_target(act_to.vict))
-        act("$n tries to steal zenni from $N.", True, ch, None, victim, act_target(act_to.notvict))
+        act("You discover that $n has $s hands in your wallet.", ch, vict=victim, to=To.VICT)
+        act("$n tries to steal zenni from $N.", ch, vict=victim, to=To.NOT_VICT)
     else:
         # Steal some gold coins
         gold = victim.gold * rand_number(g, 1, 10) // 100

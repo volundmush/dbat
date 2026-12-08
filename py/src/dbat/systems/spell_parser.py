@@ -22,7 +22,6 @@ from dbat.consts import (
     ItemType,
     MagRoutine,
     RoomFlag,
-    act_to,
     consume_cmd,
 )
 from dbat.entities import Character, Object
@@ -32,7 +31,7 @@ from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 lazy from dbat.dg import events
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 lazy from dbat.systems.search import generic_find
 
 __all__ = [
@@ -68,7 +67,7 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
     item's number (an int, from its values) may be no spell: past the old table, nothing happens (0); within it, the
     cast triggers still fire, and then nothing (as for 0, legal but silently ignored, to make callers simpler)."""
     g = caster.world
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import act
     from dbat.systems import magic as m
 
     spellnum = spell.id if isinstance(spell, Spell) else spell  # what the triggers' %spell% shows
@@ -88,8 +87,11 @@ def call_magic(caster: Character, cvict: Character | None, ovict: Object | None,
         and (sinfo.violent or MagRoutine.DAMAGE in sinfo.routines)
     ):
         caster.send("A flash of white light fills the room, dispelling your violent magic!\r\n")
-        act("White light from no particular source suddenly fills the room, then vanishes.", False, caster, None,
-            None, act_target(act_to.room))  # fmt: skip
+        act(
+            "White light from no particular source suddenly fills the room, then vanishes.",
+            caster,
+            hide_invisible=False,
+        )
         return 0
 
     if MagRoutine.NEXTSTRIKE in sinfo.routines and casttype != CastType.STRIKE:
@@ -161,15 +163,15 @@ def mag_objectmagic(ch: Character, obj: Object, argument: str) -> None:
 def _use_staff(ch: Character, obj: Object) -> None:
     """A staff tapped: its spell on everyone else here (an area spell once for each)."""
     g = ch.world
-    act("You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
+    act("You tap $p three times on the ground.", ch, obj, to=To.ACTOR)
     if obj.action_description:
-        act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
+        act(obj.action_description, ch, obj, hide_invisible=False)
     else:
-        act("$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
+        act("$n taps $p three times on the ground.", ch, obj, hide_invisible=False)
 
     if obj.value[VAL_STAFF_CHARGES] <= 0:
         ch.send("It seems powerless.\r\n")
-        act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+        act("Nothing seems to happen.", ch, obj, hide_invisible=False)
     else:
         obj.value[VAL_STAFF_CHARGES] = obj.value[VAL_STAFF_CHARGES] - 1
         set_flag(ch, AffFlag.NEXTNOACTION, True)
@@ -195,33 +197,33 @@ def _use_wand(ch: Character, obj: Object, k: FindFlag | None, tch: Character | N
     """A wand pointed at someone or something (or outward, for an area spell) and its spell cast."""
     if k == FindFlag.CHAR_ROOM:
         if tch is ch:
-            act("You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
-            act("$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
+            act("You point $p at yourself.", ch, obj, to=To.ACTOR)
+            act("$n points $p at $mself.", ch, obj, hide_invisible=False)
         else:
-            act("You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
+            act("You point $p at $N.", ch, obj, tch, to=To.ACTOR)
             if obj.action_description:
-                act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
+                act(obj.action_description, ch, obj, tch, hide_invisible=False)
             else:
-                act("$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
+                act("$n points $p at $N.", ch, obj, tch)
     elif tobj is not None:
-        act("You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
+        act("You point $p at $P.", ch, obj, tobj, to=To.ACTOR)
         if obj.action_description:
-            act(obj.action_description, False, ch, obj, tobj, act_target(act_to.room))
+            act(obj.action_description, ch, obj, tobj, hide_invisible=False)
         else:
-            act("$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
+            act("$n points $p at $P.", ch, obj, tobj)
     elif (wand_spell := Spell.by_id(obj.value[VAL_WAND_SPELL])) is not None and bool(
         wand_spell.routines & MagRoutine.AREAS | MagRoutine.MASSES
     ):
         # Wands with area spells don't need to be pointed.
-        act("You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
-        act("$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
+        act("You point $p outward.", ch, obj, to=To.ACTOR)
+        act("$n points $p outward.", ch, obj)
     else:
-        act("At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
+        act("At what should $p be pointed?", ch, obj, to=To.ACTOR)
         return
 
     if obj.value[VAL_WAND_CHARGES] <= 0:
         ch.send("It seems powerless.\r\n")
-        act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+        act("Nothing seems to happen.", ch, obj, hide_invisible=False)
         return
     obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
     set_flag(ch, AffFlag.NEXTNOACTION, True)
@@ -238,16 +240,16 @@ def _use_scroll(
     """A scroll recited: its spells, until one fails, then it dissolves."""
     if arg:
         if k is None:
-            act("There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
+            act("There is nothing to here to affect with $p.", ch, obj, to=To.ACTOR)
             return
     else:
         tch = ch
 
-    act("You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
+    act("You recite $p which dissolves.", ch, obj, to=To.ACTOR)
     if obj.action_description:
-        act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
+        act(obj.action_description, ch, obj, tch, hide_invisible=False)
     else:
-        act("$n recites $p.", False, ch, obj, None, act_target(act_to.room))
+        act("$n recites $p.", ch, obj, hide_invisible=False)
 
     set_flag(ch, AffFlag.NEXTNOACTION, True)
     for i in range(1, 4):
@@ -262,11 +264,11 @@ def _use_sensu(ch: Character, obj: Object) -> None:
     if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
         return
 
-    act("You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
+    act("You swallow $p.", ch, obj, to=To.ACTOR)
     if obj.action_description:
-        act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
+        act(obj.action_description, ch, obj, hide_invisible=False)
     else:
-        act("$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
+        act("$n swallows $p.", ch, obj)
 
     set_flag(ch, AffFlag.NEXTNOACTION, True)
     for i in range(1, 4):

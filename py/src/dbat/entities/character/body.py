@@ -12,7 +12,7 @@ from dbat.combat.kinds import Hold
 from dbat.consts import Limb, Mutation, WearSlot
 from dbat.races import GENOMES
 from dbat.sparse import set_or_drop
-lazy from dbat.consts import PULSE_1SEC, AffFlag, MobFlag, PlayerFlag, act_to
+lazy from dbat.consts import PULSE_1SEC, AffFlag, MobFlag, PlayerFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.races import Race
@@ -141,7 +141,7 @@ class Body:
     def limbs_usable(self: Character, type_: int) -> bool:
         """Whether ch can use their arms (type_ 0) or legs (more than 0) just now, telling them why not."""
         g = self.world
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
         if self.is_npc():
             return not (has_flag(self, AffFlag.ENSNARED) and rand_number(g, 1, 100) <= 90)
@@ -162,22 +162,8 @@ class Body:
                 self.wait = PULSE_1SEC
                 return False
             if has_flag(self, AffFlag.ENSNARED):
-                act(
-                    "You manage to break the silk ensnaring your arms!",
-                    True,
-                    self,
-                    None,
-                    None,
-                    act_target(act_to.actor),
-                )
-                act(
-                    "$n manages to break the silk ensnaring $s arms!",
-                    True,
-                    self,
-                    None,
-                    None,
-                    act_target(act_to.room),
-                )
+                act("You manage to break the silk ensnaring your arms!", self, to=To.ACTOR)
+                act("$n manages to break the silk ensnaring $s arms!", self)
                 set_flag(self, AffFlag.ENSNARED, False)
             if self.equipment[WearSlot.WIELD] and self.equipment[WearSlot.OFFHAND]:
                 self.send("Your hands are full!\r\n")

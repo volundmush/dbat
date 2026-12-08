@@ -35,7 +35,6 @@ from dbat.consts import (
     Size,
     WeaponType,
     WearFlag,
-    act_to,
     armor_type,
     crit_type,
 )
@@ -43,7 +42,7 @@ from dbat.entities import Object, ObjectPrototype, Zone
 from dbat.entities.affect import affect_checked_specific
 from dbat.entities.flags import set_flag, toggle_flag
 from dbat.entities.objects import clear_object, obj_assign, obj_get_vnum
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
@@ -757,7 +756,7 @@ class ObjectEditor(Editor):
         self.log_leave()
         set_flag(ch, PlayerFlag.WRITING, False)
         d.state = ConnectionState.PLAYING
-        act("$n stops using OLC.", True, ch, None, None, act_target(act_to.room))
+        act("$n stops using OLC.", ch)
         d.olc = None
 
     # ---- the values ----
@@ -994,5 +993,5 @@ def start_iedit(d: GameSession, k: Object) -> None:
     editor.individual_id = k.id
     editor.vnum = k.item_number if k.item_number is not None else obj_vnum(0)
     editor.menu()
-    act("$n starts using OLC.", True, ch, None, None, act_target(act_to.room))
+    act("$n starts using OLC.", ch)
     d.state = ConnectionState.IEDIT

@@ -11,14 +11,13 @@ from dbat.consts import (
     AffFlag,
     Limb,
     Song,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.util.formatting import str_format
@@ -95,7 +94,7 @@ def _out_of_ki(ch: Character) -> bool:
     if ch.current_ki() > 0:
         return False
     ch.send(_OUT_OF_KI)
-    act(_STOPS, True, ch, None, None, act_target(act_to.room))
+    act(_STOPS, ch)
     ch.song = None
     return True
 
@@ -115,22 +114,13 @@ _LIMBS = (
 
 def _play_safety(ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
-        act(
-            "@CYour skillfully playing of the Song of Safety has an effect on @c$N@C.@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
+        act("@CYour skillfully playing of the Song of Safety has an effect on @c$N@C.@n", ch, vict=vict, to=To.ACTOR)
     else:
         act(
             "@CYour skillfully playing of the Song of Safety has an effect on your own body@C.@n",
-            True,
             ch,
-            None,
-            vict,
-            act_target(act_to.actor),
+            vict=vict,
+            to=To.ACTOR,
         )
     restore = int((10 * skill) + ((ch.maximum_ki() * 0.0004) * skill))
     vict.gain_health(restore, True)
@@ -145,20 +135,18 @@ def _play_safety(ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
         act(
             "@c$n's@C soothing Song of Safety has recovered some of your powerlevel, stamina, and limb condition.",
-            True,
             ch,
-            None,
-            vict,
-            act_target(act_to.vict),
+            vict=vict,
+            to=To.VICT,
         )
-    act("@c$n@C continues playing $s ocarina!@n", True, ch, None, vict, act_target(act_to.notvict))
+    act("@c$n@C continues playing $s ocarina!@n", ch, vict=vict, to=To.NOT_VICT)
     ch.improve_skill(Skill.MYSTIC_MUSIC, 2)
     ch.lose_ki(int((ch.maximum_ki() * 0.0003) + skill), 0)
 
 
 def _play_shadow_stitch(ch: Character, vict: Character, skill: int) -> None:
     act_triple(
-        act_msgs(
+        ActMessages(
             "@CYour forboding music has caused @c$N's@C shadows to stitch into $S body, slowing $S actions!@n",
             "@c$n's@C forboding music has caused YOUR shadows to stitch into YOUR body, slow YOUR actions down!@n",
             "@c$n's@C forboding music has caused @c$N's@C shadows to stitch into $S body, slowing $S actions!@n",
@@ -177,39 +165,13 @@ def _play_shadow_stitch(ch: Character, vict: Character, skill: int) -> None:
 
 def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
     if vict is not ch:
-        act(
-            "@CYour triumphant and soaring music has powered a barrier around @c$N@C!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
-        act(
-            "@c$n's@C triumphant and soaring music has powered a barrier around you!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.vict),
-        )
+        act("@CYour triumphant and soaring music has powered a barrier around @c$N@C!@n", ch, vict=vict, to=To.ACTOR)
+        act("@c$n's@C triumphant and soaring music has powered a barrier around you!@n", ch, vict=vict, to=To.VICT)
     else:
         act(
-            "@CYour triumphant and soaring music has powered a barrier around yourself@C!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
+            "@CYour triumphant and soaring music has powered a barrier around yourself@C!@n", ch, vict=vict, to=To.ACTOR
         )
-    act(
-        "@c$n's@C triumphant and soaring music has powered a barrier around @c$N@C!@n",
-        True,
-        ch,
-        None,
-        vict,
-        act_target(act_to.notvict),
-    )
+    act("@c$n's@C triumphant and soaring music has powered a barrier around @c$N@C!@n", ch, vict=vict, to=To.NOT_VICT)
     vict.barrier = int(vict.barrier + (((ch.maximum_ki() * 0.005) * (skill * 0.25)) + skill))
     if vict.barrier >= vict.maximum_ki() * 0.75:
         vict.barrier = int(vict.maximum_ki() * 0.75)
@@ -220,7 +182,7 @@ def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
 
 def _teleport_listener(ch: Character, vict: Character, to: _destination) -> None:
     act_triple(
-        act_msgs(
+        ActMessages(
             str_format("@CYour Teleportation Melody has transported @c$N@C to {} in a flash!@n", to.planet),
             str_format("@c$n's@C Teleportation Melody has transported you to {} in a flash!@n", to.planet),
             "@c$n's@C Teleportation Melody has transported @c$N@C away in a flash!@n",
@@ -243,37 +205,16 @@ def _resolve_song(ch: Character) -> None:
 
     if held_instrument(ch) is None:
         ch.send("You do not have an instrument.\r\n")
-        act(_STOPS, True, ch, None, None, act_target(act_to.room))
+        act(_STOPS, ch)
         ch.song = None
         return
 
     if skill <= diceroll:
-        act(
-            "@CYou mess up a portion of the song, but continue playing.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            "@c$n@C messes up a portion of $s song, but continues to play.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
+        act("@CYou mess up a portion of the song, but continue playing.@n", ch, to=To.ACTOR)
+        act("@c$n@C messes up a portion of $s song, but continues to play.@n", ch)
         return
-    act("@CYou continue playing your song.@n", True, ch, None, None, act_target(act_to.actor))
-    act(
-        str_format("@c$n@C continues playing @y'@Y{}@y'@C.@n", _song_name(song)),
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
+    act("@CYou continue playing your song.@n", ch, to=To.ACTOR)
+    act(str_format("@c$n@C continues playing @y'@Y{}@y'@C.@n", _song_name(song)), ch)
 
     teleport = _destination_of(song)
     for vict in g.room_people(ch.in_room):
@@ -310,11 +251,8 @@ def _resolve_song(ch: Character) -> None:
             "and stop your song.@n",
             teleport.planet,
         ),
-        True,
         ch,
-        None,
-        None,
-        act_target(act_to.actor),
+        to=To.ACTOR,
     )
 
 

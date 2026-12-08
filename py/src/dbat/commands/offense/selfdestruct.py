@@ -7,10 +7,10 @@ from dbat.combat.hit import Hit
 from dbat.combat.kinds import DamageSort
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.texts import selfdestruct as texts
-from dbat.consts import AffFlag, MobFlag, PlayerFlag, Position, act_to
+from dbat.consts import AffFlag, MobFlag, PlayerFlag, Position
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target, act_triple
+from dbat.net.messages import To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
@@ -62,8 +62,8 @@ class CmdSelfdestruct(Command):
         return not why
 
     def tell(self, texts: tuple[str, str]) -> None:
-        act(texts[0], True, self.ch, None, None, act_target(act_to.actor))
-        act(texts[1], True, self.ch, None, None, act_target(act_to.room))
+        act(texts[0], self.ch, to=To.ACTOR)
+        act(texts[1], self.ch)
 
     def calm_down(self, why: str = "") -> None:
         self.tell(texts.CALMS)

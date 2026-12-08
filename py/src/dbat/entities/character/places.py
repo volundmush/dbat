@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import Direction, ExitDisplay, Sector
-lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag, act_to
+lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.skills import Skill
@@ -123,7 +123,7 @@ class Places:
         g = self.world
         from dbat.commands.informative.look import look_at_room
         from dbat.entities.relocate import char_to_room
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import act
 
         self.restore(True)
         set_flag(self, AffFlag.ETHEREAL, False)
@@ -164,7 +164,7 @@ class Places:
                 if self.practice_points < 0:
                     self.practice_points = 0
         self.deathtime = 0
-        act("$n's body forms in a pool of @Bblue light@n.", True, self, None, None, act_target(act_to.room))
+        act("$n's body forms in a pool of @Bblue light@n.", self)
 
     def restore(self: Character, announce: bool) -> None:
         """ch whole again: vitals, limbs (and tail), status, life force."""
@@ -174,14 +174,7 @@ class Places:
         self.restore_life_force(announce)
 
     def restore_by(self: Character, healer: Character) -> None:
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
         self.restore(True)
-        act(
-            "You have been fully healed by $N!",
-            False,
-            self,
-            None,
-            healer,
-            act_target(act_to.actor, even_asleep=True),
-        )
+        act("You have been fully healed by $N!", self, vict=healer, to=To.ACTOR, even_asleep=True)

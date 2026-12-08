@@ -4,7 +4,7 @@
 
 from __future__ import annotations
 
-from dbat.net.messages import act_msgs
+from dbat.net.messages import ActMessages
 
 CALMS = (
     "@wYour body slowly stops flashing. Steam rises from your skin as you slowly let off the energy you built up in a safe manner.@n",
@@ -18,13 +18,13 @@ EXPLODES = (
     "@RYou EXPLODE! The explosion expands outward burning up all surroundings for a large distance. The explosion takes on the shape of a large energy dome with you at its center!@n",
     "@R$n EXPLODES! The explosion expands outward burning up all surroundings for a large distance. The explosion takes on the shape of a large energy dome with $n at its center!@n",
 )
-ON_ONE = act_msgs(
+ON_ONE = ActMessages(
     "@RYou EXPLODE! The explosion concentrates on @r$N@R, engulfing $M in a sphere of deadly energy!@n",
     "@R$n EXPLODES! The explosion concentrates on YOU, engulfing your body in a sphere of deadly energy!@n",
     "@R$n EXPLODES! The explosion concentrates on @r$N@R, engulfing $M in a sphere of deadly energy!@n",
     True,
 )
-CAUGHT = act_msgs(
+CAUGHT = ActMessages(
     "@r$N@R is caught in the explosion!@n",
     "@RYou are caught in the explosion!@n",
     "@r$N@R is caught in the explosion!@n",

@@ -13,10 +13,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from dbat.consts import AdminLevel, ConnectionState, ContextHelp, LogLevel, PlayerFlag, PrefFlag, StringAdd, act_to
+from dbat.consts import AdminLevel, ConnectionState, ContextHelp, LogLevel, PlayerFlag, PrefFlag, StringAdd
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.olc.text_editor import TextEditor, TextSlot
 from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
@@ -145,7 +145,7 @@ class Editor:
         """The editor is open: the connection goes into its state, the room sees the builder start, and the builder is
         writing."""
         self.d.state = state
-        act("$n starts using OLC.", True, self.d.character, None, None, act_target(act_to.room))
+        act("$n starts using OLC.", self.d.character)
         set_flag(self.ch, PlayerFlag.WRITING, True)
 
     def leave(self) -> None:
@@ -153,7 +153,7 @@ class Editor:
         d = self.d
         if d.character is not None:
             set_flag(d.character, PlayerFlag.WRITING, False)
-            act("$n stops using OLC.", True, d.character, None, None, act_target(act_to.room))
+            act("$n stops using OLC.", d.character)
             self.log_leave()
             d.state = ConnectionState.PLAYING
         d.olc = None

@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Final
 
 from dbat.consts import PlayerFlag
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act_msgs
+from dbat.net.messages import ActMessages
 from dbat.util.rng import axion_dice, rand_number
 
 if TYPE_CHECKING:
@@ -50,7 +50,7 @@ def hurt_limb(hit: Hit) -> None:
         if vict.limb(limb) - hurt <= 0:
             does = "@YDESTROYS"
             hit.tell(
-                act_msgs(
+                ActMessages(
                     f"@RYour attack {does} @r$N's@R {name}!@n",
                     f"@r$n's@R attack {does}@R YOUR {name}!@n",
                     f"@r$n's@R attack {does} @r$N's@R {name}!@n",
@@ -64,7 +64,7 @@ def hurt_limb(hit: Hit) -> None:
             return
         vict.set_limb(limb, vict.limb(limb) - hurt)
         hit.tell(
-            act_msgs(
+            ActMessages(
                 f"@RYour attack hurts @r$N's@R {name}!@n",
                 f"@r$n's@R attack hurts YOUR {name}!@n",
                 f"@r$n's@R attack hurts @r$N's@R {name}!@n",

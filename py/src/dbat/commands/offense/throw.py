@@ -26,14 +26,13 @@ from dbat.consts import (
     Position,
     PrefFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import room_get_gravity
-from dbat.net.messages import act, act_msgs, act_target, act_triple, act_triple_vict_last
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
@@ -81,7 +80,7 @@ LEVEL_SHARE: Final = (0.1, 0.2, 0.3, 0.4, 0.5)
 LEVEL_BONUS: Final = (1000, 5000, 10000, 16000, 25000)
 
 # How a thrown weapon is told, by its damage type
-WEAPONS: Final[dict[AttackType, act_msgs]] = {
+WEAPONS: Final[dict[AttackType, ActMessages]] = {
     AttackType.PIERCE: texts.PIERCES,
     AttackType.SLASH: texts.SLASHES,
     AttackType.CRUSH: texts.CRUSHES,
@@ -235,15 +234,15 @@ class CmdThrow(Command):
         low, high = WEAR.get(material, (90, 100)) if material is not None else (90, 100)
         return rand_number(self.g, low, high)
 
-    def told(self) -> act_msgs:
+    def told(self) -> ActMessages:
         if self.obj.type_flag != ItemType.WEAPON:
             return texts.THING
         damage_type = self.obj.attack_type()
         return WEAPONS.get(damage_type, texts.NOTHING) if damage_type is not None else texts.NOTHING
 
-    def tell(self, msgs: act_msgs) -> None:
+    def tell(self, msgs: ActMessages) -> None:
         """(the victim last)"""
-        act_triple_vict_last(msgs, self.ch, self.obj, self.vict)
+        act_triple(msgs, self.ch, self.obj, self.vict, vict_last=True)
 
     def falls(self) -> None:
         self.obj.leave()
@@ -315,9 +314,9 @@ class CmdThrow(Command):
         act_triple(msgs, ch, None, vict)
         if has_flag(obj, ExtraFlag.ICE) and vict.race is not Race.ANDROID and vict.race is not Race.ICER:
             vict.lose_stamina(int((vict.maximum_stamina() * 0.005) + obj.weight), 0)
-            act("@mYou lose some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.vict))
-            act("@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.actor))
-            act("@C$N@m loses some stamina to the @ccold@m!@n", True, ch, None, vict, act_target(act_to.notvict))
+            act("@mYou lose some stamina to the @ccold@m!@n", ch, vict=vict, to=To.VICT)
+            act("@C$N@m loses some stamina to the @ccold@m!@n", ch, vict=vict, to=To.ACTOR)
+            act("@C$N@m loses some stamina to the @ccold@m!@n", ch, vict=vict, to=To.NOT_VICT)
         self.damage = int(self.damage * critical(ch, HitSpot.HEAD))
 
     def follow_up(self, weight: int, *, unarmed: int) -> None:
@@ -390,6 +389,6 @@ class CmdThrow(Command):
     def banner(self, hurt: Character, *, to: Character) -> None:
         """Names who is hurt next, to the thrower and the other, and to them."""
         ch = self.ch
-        act("@W--@R$N@W--@n", True, ch, None, hurt, act_target(act_to.actor))
-        act("@W--@R$N@W--@n", True, to, None, hurt, act_target(act_to.actor))
-        act("@W--@RYOU@W--@n", True, hurt, None, None, act_target(act_to.actor))
+        act("@W--@R$N@W--@n", ch, vict=hurt, to=To.ACTOR)
+        act("@W--@R$N@W--@n", to, vict=hurt, to=To.ACTOR)
+        act("@W--@RYOU@W--@n", hurt, to=To.ACTOR)

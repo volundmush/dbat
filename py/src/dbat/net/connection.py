@@ -17,13 +17,12 @@ from dbat.consts import (
     LogLevel,
     PlayerFlag,
     PrefFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.net.output import send_now
 from dbat.net.transport import NO_TRANSPORT, SocketTransport, Transport
 from dbat.storage.players import save_player
@@ -157,7 +156,7 @@ def close_session(d: GameSession) -> None:
         if desc_is_playing(d) or d.state == ConnectionState.DISCONNECT:
             link_challenged = d.original if d.original is not None else d.character
             # We are guaranteed to have a person.
-            act("$n has lost $s link.", True, link_challenged, None, None, act_target(act_to.room))
+            act("$n has lost $s link.", link_challenged)
             save_player(link_challenged)
             level = max(AdminLevel.IMMORTAL, link_challenged.invis_level)
             mudlog(g, LogLevel.NORMAL, level, True, "Closing link to: {}.", link_challenged.display_name())

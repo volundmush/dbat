@@ -14,10 +14,9 @@ from dbat.consts import (
     Size,
     WearSlot,
     WieldEase,
-    act_to,
 )
 from dbat.entities import Character, MobTemplate, Object
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import SOFTCAP_FIXED, Race
 from dbat.structs import transform_bonus
 from dbat.systems.transformations import base_form, oozaru_form
@@ -406,16 +405,16 @@ def race_echo_transform(ch: Character, tier: int) -> None:
             "admin!\r\n"
         )
         return
-    act(echo[0], True, ch, None, None, act_target(act_to.actor))
-    act(echo[1], True, ch, None, None, act_target(act_to.room))
+    act(echo[0], ch, to=To.ACTOR)
+    act(echo[1], ch)
 
 
 def race_echo_revert(ch: Character, tier: int) -> None:
     """Tells ch and the room about ch reverting from tier (nothing for a race whose forms say nothing)."""
     echo = ch.race.revert_echo(ch, tier)
     if echo is not None:
-        act(echo[0], True, ch, None, None, act_target(act_to.actor))
-        act(echo[1], True, ch, None, None, act_target(act_to.room))
+        act(echo[0], ch, to=To.ACTOR)
+        act(echo[1], ch)
 
 
 def race_find(arg: str, sex: Sex, pc_only: bool) -> Race | None:

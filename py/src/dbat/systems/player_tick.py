@@ -15,7 +15,6 @@ from dbat.consts import (
     AffFlag,
     LogLevel,
     PlayerFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
@@ -24,7 +23,7 @@ from dbat.entities.room_utils import (
     room_get_geffect,
     room_set_geffect,
 )
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -52,16 +51,9 @@ def _absorbing_moved_off(ch: Character) -> None:
 
 def _stop_absorbing(ch: Character, target: Character, why: str) -> None:
     """An android stops absorbing target, and the two fight."""
-    act(
-        f"@WYou stop absorbing stamina and ki from @c$N as {why}@W!@n",
-        True,
-        ch,
-        None,
-        target,
-        act_target(act_to.actor),
-    )
-    act("@C$n@W stops absorbing stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
-    act("@C$n@W stops absorbing stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
+    act(f"@WYou stop absorbing stamina and ki from @c$N as {why}@W!@n", ch, vict=target, to=To.ACTOR)
+    act("@C$n@W stops absorbing stamina and ki from you!@n", ch, vict=target, to=To.VICT)
+    act("@C$n@W stops absorbing stamina and ki from @c$N@w!@n", ch, vict=target, to=To.NOT_VICT)
     # (The C++ took the absorber, ch itself, for the one ch fights, so neither fought: L17)
     if ch.fighting is not target:
         set_fighting(ch, target)
@@ -117,10 +109,10 @@ def _absorb(ch: Character) -> None:
     ch.gain_stamina(int(ch.maximum_stamina() * 0.08), True)
     target.lose_ki(ch.maximum_ki() // 20, 1)
     target.lose_stamina(ch.maximum_stamina() // 20, 1)
-    act("@WYou absorb stamina and ki from @c$N@W!@n", True, ch, None, target, act_target(act_to.actor))
-    act("@C$n@W absorbs stamina and ki from you!@n", True, ch, None, target, act_target(act_to.vict))
+    act("@WYou absorb stamina and ki from @c$N@W!@n", ch, vict=target, to=To.ACTOR)
+    act("@C$n@W absorbs stamina and ki from you!@n", ch, vict=target, to=To.VICT)
     target.send("@wTry 'escape'!@n\r\n")
-    act("@C$n@W absorbs stamina and ki from @c$N@w!@n", True, ch, None, target, act_target(act_to.notvict))
+    act("@C$n@W absorbs stamina and ki from @c$N@w!@n", ch, vict=target, to=To.NOT_VICT)
     if ch.current_power_level() < ch.effective_maximum_power_level():
         ch.gain_health(int(ch.maximum_ki() * 0.04), True)
         ch.send("@CYou convert a portion of the absorbed energy into refilling your powerlevel.@n\r\n")
@@ -202,20 +194,13 @@ def _goop_regenerated(ch: Character) -> None:
         ch.restore_health(True)
         act(
             "@GYour body has fully regenerated! You flex your arms and legs outward with a rush of renewed strength!@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@g$n@G's body has fully regenerated! Suddenly $e flexes $s arms and legs and a rush of "
             "power erupts from off of $s body!@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
     elif ch.race is Race.SAIYAN:  # Zenkai Boost
         ch.set_current_health_percent(0.5)
@@ -242,40 +227,26 @@ def _goop_regenerated(ch: Character) -> None:
             "passage of time distorts and an indescribable amount of time passes as raw emotions "
             "pass through your very being. Your eyes open and focus with a newfound clarity as your "
             "unadulterated emotions and feelings revive you for a second wind!@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@r$n@R collapses to the ground, seemingly dead. After a brief moment, their eyes flash "
             "open with a determined look on their face!",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
     else:
         ch.restore_health(True)
         act(
             "@MYour body has fully regenerated! You scream out in triumph and a short gust of steam "
             "erupts from your pores!@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@m$n@M's body has fully regenerated! Suddenly $e screams out in gleeful triumph and "
             "short gust of steam erupts from $s skin pores!",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
     set_flag(ch, PlayerFlag.GOOP, False)
 
@@ -287,9 +258,9 @@ def _goop(ch: Character) -> None:
     if stage is not None:
         bio_ch, bio_room, other_ch, other_room = stage
         to_ch, to_room = (bio_ch, bio_room) if ch.race is Race.BIO else (other_ch, other_room)
-        act(to_ch, True, ch, None, None, act_target(act_to.actor))
+        act(to_ch, ch, to=To.ACTOR)
         if to_room is not None:
-            act(to_room, True, ch, None, None, act_target(act_to.room))
+            act(to_room, ch)
         ch.gooptime = ch.gooptime - 1
     elif goop and ch.gooptime == 0:
         _goop_regenerated(ch)
@@ -317,8 +288,8 @@ def _lava(ch: Character) -> None:
         text = "@RLava covers the entire area now!@n"
     else:
         return
-    act(text, False, ch, None, None, act_target(act_to.room))
-    act(text, False, ch, None, None, act_target(act_to.actor))
+    act(text, ch, hide_invisible=False)
+    act(text, ch, to=To.ACTOR)
     room_set_geffect(g, where, room_get_geffect(g, where) + 1)
 
 

@@ -5,8 +5,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import ConnectionState, act_to
+from dbat.consts import ConnectionState
 from dbat.entities import Character, Object, Zone
+lazy from dbat.net.messages import To
 
 __all__ = ["send_to_zone", "write_with_names"]
 
@@ -66,14 +67,14 @@ def _sub_write_to_char(ch: Character, pieces: list[_sub_piece]) -> None:
     ch.send("{}", text)
 
 
-def write_with_names(arg: str, ch: Character, targets: act_to) -> None:
-    """Sends arg to ch (act_to.actor) and to the others in ch's room (act_to.room), each seeing the characters and
+def write_with_names(arg: str, ch: Character, targets: To) -> None:
+    """Sends arg to ch (To.ACTOR) or to the others in ch's room (To.ROOM), each seeing the characters and
     objects it names as they see them: ~name is the character's name (you), |name its possessive (your), ^name
     his/her/its, &name he/she/it, *name him/her/it, and _name an object's short description. They are found in ch's
     room whether or not ch can see them. A backslash gives the character after it as it is."""
     g = ch.world
     from dbat.dg.uids import get_char_in_room, get_obj_in_room
-    from dbat.net.messages import sendok
+    from dbat.net.messages import receives
 
     pieces = [_sub_piece()]
     room = g.room(ch.in_room)
@@ -104,12 +105,12 @@ def write_with_names(arg: str, ch: Character, targets: act_to) -> None:
             pieces[-1].text += c
             p += 1
 
-    if (targets.value & act_to.actor.value) and sendok(ch, to_sleeping):
+    if targets is To.ACTOR and receives(ch, to_sleeping):
         _sub_write_to_char(ch, pieces)
 
-    if targets.value & act_to.room.value:
+    if targets is To.ROOM:
         for to in g.room_people(ch.in_room):
-            if to is not ch and sendok(to, to_sleeping):
+            if to is not ch and receives(to, to_sleeping):
                 _sub_write_to_char(to, pieces)
 
 

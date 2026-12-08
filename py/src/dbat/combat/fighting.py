@@ -2,11 +2,11 @@
 
 from __future__ import annotations
 
-from dbat.consts import AffFlag, Direction, Limb, Position, act_to
+from dbat.consts import AffFlag, Direction, Limb, Position
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 
@@ -71,6 +71,6 @@ def regrow_limbs(ch: Character) -> None:
             to_room = str_format("$n's {} starts to regrow! Within moments it is whole again!", limb.label)
         else:
             continue
-        act(to_char, True, ch, None, None, act_target(act_to.actor))
-        act(to_room, True, ch, None, None, act_target(act_to.room))
+        act(to_char, ch, to=To.ACTOR)
+        act(to_room, ch)
         ch.set_limb(limb, 100)

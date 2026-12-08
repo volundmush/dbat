@@ -197,25 +197,23 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
 
 
 def _send_char_pos(ch: Character, dam: int) -> None:
-    from dbat.consts import act_to
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import To, act
 
-    room = act_target(act_to.room)
     if ch.position == Position.MORTALLY_WOUNDED:
-        act("$n is mortally wounded, and will die soon, if not aided.", True, ch, None, None, room)
+        act("$n is mortally wounded, and will die soon, if not aided.", ch)
         ch.send("You are mortally wounded, and will die soon, if not aided.\r\n")
     elif ch.position == Position.INCAPACITATED:
-        act("$n is incapacitated and will slowly die, if not aided.", True, ch, None, None, room)
+        act("$n is incapacitated and will slowly die, if not aided.", ch)
         ch.send("You are incapacitated and will slowly die, if not aided.\r\n")
     elif ch.position == Position.STUNNED:
-        act("$n is stunned, but will probably regain consciousness again.", True, ch, None, None, room)
+        act("$n is stunned, but will probably regain consciousness again.", ch)
         ch.send("You're stunned, but will probably regain consciousness again.\r\n")
     elif ch.position == Position.DEAD:
-        act("$n is dead!  R.I.P.", False, ch, None, None, room)
+        act("$n is dead!  R.I.P.", ch, hide_invisible=False)
         ch.send("You are dead!  Sorry...\r\n")
     else:  # >= POSITION SLEEPING
         if dam > (ch.effective_maximum_power_level() >> 2):
-            act("That really did HURT!", False, ch, None, None, act_target(act_to.actor))
+            act("That really did HURT!", ch, to=To.ACTOR)
         if ch.current_power_level() < (ch.effective_maximum_power_level() >> 2):
             ch.send("@rYou wish that your wounds would stop BLEEDING so much!@n\r\n")
 

@@ -13,10 +13,10 @@ from dbat.combat.engine.ki import KiAttack
 from dbat.combat.engine.text import NO_MSGS
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import DamageSort, Outcome
-from dbat.consts import AffFlag, MobFlag, Position, RoomFlag, act_to
+from dbat.consts import AffFlag, MobFlag, Position, RoomFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
@@ -27,11 +27,11 @@ __all__ = ["AreaAttack", "AreaText", "fair_game", "ungrouped", "vanishes"]
 
 @dataclass(slots=True, frozen=True, eq=False, kw_only=True)
 class AreaText:
-    fail: act_msgs = NO_MSGS  # to the attacker and the room: their skill fails them
-    launch: act_msgs = NO_MSGS  # to the attacker and the room
-    vanish: act_msgs = NO_MSGS
-    escape: act_msgs = NO_MSGS
-    hit: act_msgs = NO_MSGS
+    fail: ActMessages = NO_MSGS  # to the attacker and the room: their skill fails them
+    launch: ActMessages = NO_MSGS  # to the attacker and the room
+    vanish: ActMessages = NO_MSGS
+    escape: ActMessages = NO_MSGS
+    hit: ActMessages = NO_MSGS
 
 
 def fair_game(vict: Character) -> bool:
@@ -48,7 +48,7 @@ def ungrouped(ch: Character, vict: Character) -> bool:
     return fair_game(vict)
 
 
-def vanishes(ch: Character, vict: Character, msgs: act_msgs) -> bool:
+def vanishes(ch: Character, vict: Character, msgs: ActMessages) -> bool:
     """Whether vict vanishes from it with a zanzoken, or as a fast icer might, paying for it."""
     g = ch.world
     if (
@@ -177,7 +177,7 @@ class AreaAttack(KiAttack):
         ):
             knock_down(vict)
 
-    def tell_all(self, msgs: act_msgs) -> None:
+    def tell_all(self, msgs: ActMessages) -> None:
         """The attacker, and then the room."""
-        act(msgs.to_char, True, self.ch, None, None, act_target(act_to.actor))
-        act(msgs.to_room, True, self.ch, None, None, act_target(act_to.room))
+        act(msgs.to_char, self.ch, to=To.ACTOR)
+        act(msgs.to_room, self.ch)

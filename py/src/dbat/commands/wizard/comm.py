@@ -22,13 +22,12 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     PrefFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.load_error import load_error
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.olc.improved_edit import send_editor_help
 from dbat.storage.players import intro_known
 from dbat.storage.text import news_entry, news_list, next_news_number
@@ -188,7 +187,7 @@ class CmdNewsedit(Command):
             g.send_to_imm("ERROR: News file entries are disorganized. Report to Iovan for analysis.\r\n")
             return
 
-        act("$n begins to edit the news.", True, ch, None, None, act_target(act_to.room))
+        act("$n begins to edit the news.", ch)
         ch.send("@D----------------------=[@GNews Edit@D]=----------------------@n\n")
         ch.send(" @RRemember that using # in newsedit is not possible. That\n")
         ch.send("character will be eaten because it is required for the news\n")
@@ -233,20 +232,17 @@ class EchoBase(Command):
                 str_format(
                     "@D(@GOOC@W: @gSmote by user {}@D)@n", ch.display_name() if ch.is_npc() else ch.account_name()
                 ),
-                False,
                 ch,
-                None,
-                None,
-                act_target(act_to.room),
+                hide_invisible=False,
             )
         if tch is None:
-            act(buf, False, ch, None, None, act_target(act_to.actor))
-            act(buf, False, ch, None, None, act_target(act_to.room))
+            act(buf, ch, to=To.ACTOR)
+            act(buf, ch, hide_invisible=False)
             return
-        act(buf, False, ch, None, tch, act_target(act_to.actor))
-        act(buf, False, ch, None, tch, act_target(act_to.notvict))
+        act(buf, ch, vict=tch, to=To.ACTOR)
+        act(buf, ch, vict=tch, to=To.NOT_VICT, hide_invisible=False)
         buf = search_replace(buf, "$N", "you")
-        act(buf, False, ch, None, tch, act_target(act_to.vict))
+        act(buf, ch, vict=tch, to=To.VICT)
 
 
 class CmdEcho(EchoBase):

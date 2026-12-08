@@ -11,9 +11,9 @@ from dbat.combat.damage import attack_damage
 from dbat.combat.engine.attack import Attack
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot
-from dbat.consts import BonusTrait, Limb, WearSlot, act_to
+from dbat.consts import BonusTrait, Limb, WearSlot
 from dbat.entities import Character
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
@@ -250,7 +250,7 @@ def _legs_ready(ch: Character) -> bool:
             ch.send(worse)
             ch.set_limb(limb, ch.limb(limb) - rand_number(g, 3, 5))
             if ch.limb(limb) < 0:
-                act(gone_char, True, ch, None, None, act_target(act_to.actor))
-                act(gone_room, True, ch, None, None, act_target(act_to.room))
+                act(gone_char, ch, to=To.ACTOR)
+                act(gone_room, ch)
             break
     return True

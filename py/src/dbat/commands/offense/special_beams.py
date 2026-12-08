@@ -16,13 +16,12 @@ from dbat.consts import (
     BonusTrait,
     ExtraFlag,
     Position,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_geffect, room_set_geffect
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.techniques import tech_handle_burn
@@ -41,9 +40,8 @@ def ruby_flares(ch: Character) -> bool:
     ruby = next((o for o in ch.inventory if obj_get_vnum(o) == RUBY and has_flag(o, ExtraFlag.HOT)), None)
     if ruby is None:
         return False
-    act("@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", True, ch, ruby, None,
-        act_target(act_to.actor))  # fmt: skip
-    act("@R$n's@R $p@R flares up and disappears!@n", True, ch, ruby, None, act_target(act_to.room))
+    act("@RYour $p@R flares up and disappears. Your fire attack has been aided!@n", ch, ruby, to=To.ACTOR)
+    act("@R$n's@R $p@R flares up and disappears!@n", ch, ruby)
     ruby.extract()
     return True
 
@@ -64,8 +62,8 @@ def shock_mind(vict: Character) -> None:
     """The victim's mind may be shocked."""
     g = vict.world
     if not has_flag(vict, AffFlag.SHOCKED) and rand_number(g, 1, 4) == 4 and not has_flag(vict, AffFlag.SANCTUARY):
-        act("@MYour mind has been shocked!@n", True, vict, None, None, act_target(act_to.actor))
-        act("@M$n@m's mind has been shocked!@n", True, vict, None, None, act_target(act_to.room))
+        act("@MYour mind has been shocked!@n", vict, to=To.ACTOR)
+        act("@M$n@m's mind has been shocked!@n", vict)
         set_flag(vict, AffFlag.SHOCKED, True)
 
 

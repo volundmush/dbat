@@ -19,7 +19,6 @@ from dbat.consts import (
     RoomFlag,
     WearSlot,
     ZoneFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
@@ -27,7 +26,7 @@ from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_zone
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.storage.rent import delete_backup
 from dbat.structs import id_list, mob_vnum, obj_vnum, zone_vnum
 from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
@@ -124,11 +123,11 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
 def _transfer(ch: Character, victim: Character) -> None:
     """victim, by ch's doing, to where ch is"""
     g = ch.world
-    act("$n disappears in a mushroom cloud.", False, victim, None, None, act_target(act_to.room))
+    act("$n disappears in a mushroom cloud.", victim, hide_invisible=False)
     victim.leave()
     char_to_room(victim, ch.in_room)
-    act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-    act("$n has transferred you!", False, ch, None, victim, act_target(act_to.vict))
+    act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
+    act("$n has transferred you!", ch, vict=victim, to=To.VICT)
     look_at_room(victim.in_room, victim, 0)
     events.enter(nn(g.room(victim.in_room)), victim, None)
 
@@ -167,8 +166,8 @@ class CmdTranso(Command):
             to = self.find_char(search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
             if self.reject(to):
                 return
-            act("You send $p to $N.", True, ch, obj, to, act_target(act_to.actor))
-            act("$n sends $p across the universe to you.", True, ch, obj, to, act_target(act_to.vict))
+            act("You send $p to $N.", ch, obj, to, to=To.ACTOR)
+            act("$n sends $p across the universe to you.", ch, obj, to, to=To.VICT)
             obj.leave()
             to.inventory.add(obj)
             return
@@ -177,12 +176,12 @@ class CmdTranso(Command):
         num = obj_get_vnum(obj) or obj_vnum(
             -1
         )  # quirk: for something with none, everyone is told of it but gets nothing
-        act("You send $p to everyone in the game.", True, ch, obj, None, act_target(act_to.actor))
+        act("You send $p to everyone in the game.", ch, obj, to=To.ACTOR)
         for d in g.each_connection():
             who = d.character
             if not desc_is_playing(d) or who is None or who.is_npc() or who is ch:
                 continue
-            act("$N sends $p across the universe to you.", True, who, obj, ch, act_target(act_to.actor))
+            act("$N sends $p across the universe to you.", who, obj, ch, to=To.ACTOR)
             who.inventory.add(g.read_object(num))
 
 
@@ -198,7 +197,7 @@ class CmdRecall(Command):
             ch.send("You are not an immortal!\r\n")
             return
         ch.send("You disappear in a burst of light!\r\n")
-        act("$n disappears in a burst of light!", False, ch, None, None, act_target(act_to.room))
+        act("$n disappears in a burst of light!", ch, hide_invisible=False)
         if g.room(room_vnum(2)) is None:
             return
         ch.leave()
@@ -251,24 +250,10 @@ class CmdGoto(Command):
             ch.send("They are inside a healing tank!\r\n")
             return
 
-        act(
-            str_format("$n {}", ch.poofout or "disappears in a puff of smoke."),
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
+        act(str_format("$n {}", ch.poofout or "disappears in a puff of smoke."), ch)
         ch.leave()
         char_to_room(ch, location)
-        act(
-            str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."),
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
+        act(str_format("$n {}", ch.poofin or "appears with an ear-splitting bang."), ch)
         look_at_room(ch.in_room, ch, 0)
         events.enter(nn(g.room(ch.in_room)), ch, None)
 
@@ -348,11 +333,11 @@ class CmdTeleport(Command):
             ch.send("They are inside a healing tank!\r\n")
             return
         ch.send(g.config_info.play.OK)
-        act("$n disappears in a puff of smoke.", False, victim, None, None, act_target(act_to.room))
+        act("$n disappears in a puff of smoke.", victim, hide_invisible=False)
         victim.leave()
         char_to_room(victim, target)
-        act("$n arrives from a puff of smoke.", False, victim, None, None, act_target(act_to.room))
-        act("$n has teleported you!", False, ch, None, victim, act_target(act_to.vict))
+        act("$n arrives from a puff of smoke.", victim, hide_invisible=False)
+        act("$n has teleported you!", ch, vict=victim, to=To.VICT)
         look_at_room(victim.in_room, victim, 0)
         events.enter(nn(g.room(victim.in_room)), victim, None)
 
@@ -496,16 +481,9 @@ class CmdLoad(Command):
             for _ in range(n):
                 mob = nn(g.read_mobile(mvnum))
                 char_to_room(mob, ch.in_room)
-                act(
-                    "$n makes a quaint, magical gesture with one hand.",
-                    True,
-                    ch,
-                    None,
-                    None,
-                    act_target(act_to.room),
-                )
-                act("$n has created $N!", False, ch, None, mob, act_target(act_to.room))
-                act("You create $N.", False, ch, None, mob, act_target(act_to.actor))
+                act("$n makes a quaint, magical gesture with one hand.", ch)
+                act("$n has created $N!", ch, vict=mob, hide_invisible=False)
+                act("You create $N.", ch, vict=mob, to=To.ACTOR)
                 events.load(mob)
             return
         if not is_abbrev(kind, "obj"):
@@ -525,9 +503,9 @@ class CmdLoad(Command):
                 ch.inventory.add(obj)
             else:
                 obj_to_room(obj, ch.in_room)
-            act("$n makes a strange magical gesture.", True, ch, None, None, act_target(act_to.room))
-            act("$n has created $p!", False, ch, obj, None, act_target(act_to.room))
-            act("You create $p.", False, ch, obj, None, act_target(act_to.actor))
+            act("$n makes a strange magical gesture.", ch)
+            act("$n has created $p!", ch, obj, hide_invisible=False)
+            act("You create $p.", ch, obj, to=To.ACTOR)
             events.load(obj)
 
 
@@ -542,14 +520,7 @@ class CmdPurge(Command):
         buf, _ = take_arg(argument)
 
         if not buf:
-            act(
-                "$n gestures... You are surrounded by scorching flames!",
-                False,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
+            act("$n gestures... You are surrounded by scorching flames!", ch, hide_invisible=False)
             g.send_to_room(ch.in_room, "The world seems a little cleaner.\r\n")
             for tch in g.room_people(ch.in_room):
                 if not tch.is_npc():
@@ -571,7 +542,7 @@ class CmdPurge(Command):
             if not vict.is_npc() and ch.admlevel <= vict.admlevel:
                 ch.send("Fuuuuuuuuu!\r\n")
                 return
-            act("$n disintegrates $N.", False, ch, None, vict, act_target(act_to.notvict))
+            act("$n disintegrates $N.", ch, vict=vict, to=To.NOT_VICT, hide_invisible=False)
             if not vict.is_npc():
                 g.send_to_all(
                     str_format(
@@ -603,7 +574,7 @@ class CmdPurge(Command):
             if obj is None:
                 ch.send("Nothing here by that name.\r\n")
                 return
-            act("$n destroys $p.", False, ch, obj, None, act_target(act_to.room))
+            act("$n destroys $p.", ch, obj, hide_invisible=False)
             obj.extract()
         ch.send(g.config_info.play.OK)
 
@@ -632,7 +603,7 @@ class CmdForce(Command):
                 ch.send("No, no, no!\r\n")
                 return
             ch.send(g.config_info.play.OK)
-            act(forced, True, ch, None, vict, act_target(act_to.vict))
+            act(forced, ch, vict=vict, to=To.VICT)
             mudlog(
                 g,
                 LogLevel.NORMAL,
@@ -661,7 +632,7 @@ class CmdForce(Command):
             for tch in g.room_people(ch.in_room):
                 if not tch.is_npc() and tch.admlevel >= ch.admlevel:
                     continue
-                act(forced, True, ch, None, tch, act_target(act_to.vict))
+                act(forced, ch, vict=tch, to=To.VICT)
                 tch.execute_command(to_force)
             return
         mudlog(g, LogLevel.NORMAL, log_level, True, "(GC) {} forced all to {}", ch.display_name(), to_force)
@@ -673,7 +644,7 @@ class CmdForce(Command):
                 or (not vict.is_npc() and vict.admlevel >= ch.admlevel)
             ):
                 continue
-            act(forced, True, ch, None, vict, act_target(act_to.vict))
+            act(forced, ch, vict=vict, to=To.VICT)
             vict.execute_command(to_force)
 
 

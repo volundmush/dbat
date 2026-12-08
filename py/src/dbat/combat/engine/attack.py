@@ -16,10 +16,10 @@ from dbat.combat.defence import Defences, defences, defender_intercepts, evasion
 from dbat.combat.engine.text import AttackText
 from dbat.combat.kinds import AttackKind
 from dbat.commands.base import Command
-from dbat.consts import AffFlag, MobFlag, act_to
+from dbat.consts import AffFlag, MobFlag
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.skills import Skill
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -28,7 +28,9 @@ lazy from dbat.systems.techniques import tech_handle_targeting, tech_handle_zanz
 
 __all__ = ["Attack"]
 
-_KNOCKED_OUT: Final = act_msgs("@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True)
+_KNOCKED_OUT: Final = ActMessages(
+    "@C$N@W is knocked out!@n", "@WYou are knocked out!@n", "@C$N@W is knocked out!@n", True
+)
 
 
 class Attack(Command):
@@ -179,12 +181,12 @@ class Attack(Command):
 
     # ---- telling ----
 
-    def tell(self, msgs: act_msgs) -> None:
+    def tell(self, msgs: ActMessages) -> None:
         """The attacker, the victim and the rest of the room."""
         act_triple(msgs, self.ch, None, self.vict)
 
     def tell_at_object(self) -> None:
         to_char, to_room = self.text.at_object
         hide = self.text.at_object_hidden
-        act(to_char, hide, self.ch, self.obj, None, act_target(act_to.actor))
-        act(to_room, hide, self.ch, self.obj, None, act_target(act_to.room))
+        act(to_char, self.ch, self.obj, to=To.ACTOR)
+        act(to_room, self.ch, self.obj, hide_invisible=hide)

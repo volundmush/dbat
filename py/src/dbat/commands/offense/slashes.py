@@ -16,11 +16,10 @@ from dbat.consts import (
     Limb,
     Position,
     WearSlot,
-    act_to,
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.skills import Skill
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.asserts import nn
@@ -133,8 +132,8 @@ class CmdDarkness(SwordAttack):
     def after_hit(self) -> None:
         g, vict = self.g, self.vict
         if rand_number(g, 1, 3) == 3 and not has_flag(vict, AffFlag.BLIND):
-            act("@mYou are struck blind temporarily!@n", True, vict, None, None, act_target(act_to.actor))
-            act("@c$n@m is struck blind by the attack!@n", True, vict, None, None, act_target(act_to.room))
+            act("@mYou are struck blind temporarily!@n", vict, to=To.ACTOR)
+            act("@c$n@m is struck blind by the attack!@n", vict)
             vict.assign_affect(AffFlag.BLIND, Skill.SOLAR_FLARE, 1, 0, 0, 0, 0, 0, 0)
 
 

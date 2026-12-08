@@ -24,7 +24,6 @@ from dbat.consts import (
     Position,
     RoomFlag,
     Stat,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
@@ -32,7 +31,7 @@ from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import (
     room_get_gravity,
 )
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -235,8 +234,8 @@ class CmdTrain(Command):
 
         ch.reveal_hiding(0)
         to_char, to_room = stat.drills[rand_number(g, 1, 3) - 1]
-        act(to_char, True, ch, None, None, act_target(act_to.actor))
-        act(to_room, True, ch, None, None, act_target(act_to.room))
+        act(to_char, ch, to=To.ACTOR)
+        act(to_room, ch)
 
         plus = (plus + 75) * 2
         if _in_rooms(ch, 19800, 19899):
@@ -323,7 +322,7 @@ class CmdPotential(Command):
             vict.gain_base_stamina(vict.basest // 100 * boost, False)
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You place your hand on top of $N's head. After a moment of concentrating you release their hidden potential.",
                 "$n places $s hand on top of your head. After a moment you feel a rush of power as your hidden potential is released!",
                 "$n places $s hand on $N's head. After a moment a rush of power explodes off of $N's body!",
@@ -431,8 +430,8 @@ def _body_workout(ch: Character, gravity: int, what: str) -> int:
     if tier is None:
         return 0
     bonus = _roll(g, tier.body_lo, tier.body_hi)
-    act(str_format("@gYou do a {}{}@n", what, tier.to_char), True, ch, None, None, act_target(act_to.actor))
-    act(str_format("@g$n does a {}{}@n", what, tier.to_room), True, ch, None, None, act_target(act_to.room))
+    act(str_format("@gYou do a {}{}@n", what, tier.to_char), ch, to=To.ACTOR)
+    act(str_format("@g$n does a {}{}@n", what, tier.to_room), ch)
     return bonus
 
 
@@ -650,15 +649,8 @@ def _break_mind_link(ch: Character) -> None:
         ch.send("You do not have enough ki to manage a break.\r\n")
         return
     if ch.aff_abils.intel + rand_number(g, -5, 10) >= linked.aff_abils.intel + (linked.skill(Skill.TELEPATHY) * 0.1):
-        act(
-            "@rYou manage to break the mind link between you and @R$N@r!@n",
-            False,
-            ch,
-            None,
-            linked,
-            act_target(act_to.actor),
-        )
-        act("$n closes their eyes for a few seconds.", False, ch, None, linked, act_target(act_to.room))
+        act("@rYou manage to break the mind link between you and @R$N@r!@n", ch, vict=linked, to=To.ACTOR)
+        act("$n closes their eyes for a few seconds.", ch, vict=linked, hide_invisible=False)
         linked.send("@rYour mind linked target manages to push you out!@n\r\n")
         if linked.aff_abils.intel < axion_dice(g, -10) and not has_flag(linked, AffFlag.SHOCKED):
             linked.send("Your mind is shocked by the flood of mental energy that pushed it out!@n\r\n")
@@ -667,21 +659,12 @@ def _break_mind_link(ch: Character) -> None:
         linked.mindlink = None
         ch.mindlink = None
         return
-    act(
-        "@rYou struggle to free your mind of @R$N's@r link, but fail!@n",
-        False,
-        ch,
-        None,
-        linked,
-        act_target(act_to.actor),
-    )
+    act("@rYou struggle to free your mind of @R$N's@r link, but fail!@n", ch, vict=linked, to=To.ACTOR)
     act(
         "$n closes their eyes for a few seconds, and appears to struggle quite a bit.",
-        False,
         ch,
-        None,
-        linked,
-        act_target(act_to.room),
+        vict=linked,
+        hide_invisible=False,
     )
     linked.send("@rYour mind linked target struggles to free their mind, but fails!@n\r\n")
     ch.lose_ki(int(linked.maximum_ki() * 0.05), 0)
@@ -754,15 +737,8 @@ class CmdMeditate(Command):
             ch.send("You don't have enough ki!\r\n")
             return
 
-        act(
-            "@cYou close your eyes and concentrate, lifting $p@c with your ki.@n",
-            True,
-            ch,
-            obj,
-            None,
-            act_target(act_to.actor),
-        )
-        act("@c$n closes $s eyes and lifts $p@c with $s ki.@n", True, ch, obj, None, act_target(act_to.room))
+        act("@cYou close your eyes and concentrate, lifting $p@c with your ki.@n", ch, obj, to=To.ACTOR)
+        act("@c$n closes $s eyes and lifts $p@c with $s ki.@n", ch, obj)
 
         tier = _GRAVITIES.get(gravity)
         bonus = _roll(g, tier.mind_lo, tier.mind_hi) if tier is not None else 0

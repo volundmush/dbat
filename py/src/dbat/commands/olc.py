@@ -24,7 +24,6 @@ from dbat.consts import (
     RoomFlag,
     SaveKind,
     ScriptType,
-    act_to,
 )
 from dbat.dg.wizard import type_names
 from dbat.entities import Character, Room, Zone, room_utils
@@ -39,7 +38,7 @@ from dbat.entities.room_utils import (
     room_set_description,
     room_set_dir_option,
 )
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.olc.cedit import save_config, start_config_editor
 from dbat.olc.editor import text_or_undefined
 from dbat.storage.etc import save_assemblies, save_house_control
@@ -179,10 +178,12 @@ def do_oasis_redit(ch: Character, argument: str) -> None:
         if droid is None:
             ch.send("You do not have a R.A.D. Remodeling Assistance Droid.\r\n")
             return
-        act("@GYou open up the computer panel on the droid and begin to program its remodeling routine.@n", True, ch,
-            None, None, act_target(act_to.actor))  # fmt: skip
-        act("@g$n@G opens up a computer panel on some kind of small spherical droid and begins to program it.@n",
-            True, ch, None, None, act_target(act_to.room))  # fmt: skip
+        act(
+            "@GYou open up the computer panel on the droid and begin to program its remodeling routine.@n",
+            ch,
+            to=To.ACTOR,
+        )
+        act("@g$n@G opens up a computer panel on some kind of small spherical droid and begins to program it.@n", ch)
         droid.extract()
 
     chosen: int | None = None  # the number given, or from "save"

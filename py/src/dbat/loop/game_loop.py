@@ -7,10 +7,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import AdminLevel, ConnectionState, LogLevel, act_to
+from dbat.consts import AdminLevel, ConnectionState, LogLevel
 from dbat.entities.relocate import char_to_room
 from dbat.loop.heartbeat import HEARTBEAT
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.systems.aliases import perform_alias
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
@@ -46,7 +46,7 @@ def _next_command(d: GameSession) -> QueuedLine | None:
                 ch.leave()
             char_to_room(ch, ch.was_in_room)
             ch.was_in_room = None
-            act("$n has returned.", True, ch, None, None, act_target(act_to.room))
+            act("$n has returned.", ch)
         ch.wait = 1
     d.has_prompt = False
     return line

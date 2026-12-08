@@ -4,9 +4,9 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.consts import Position, act_to
+from dbat.consts import Position
 from dbat.entities import Character
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.skills import Skill
 from dbat.util.rng import axion_dice, rand_number
 
@@ -37,11 +37,13 @@ def knock_down(ch: Character) -> None:
     g = ch.world
     chance = _mob_roll(ch, _MOB_FOOTING) if ch.is_npc() else int(ch.skill(Skill.BALANCE) * 0.5)
     if chance > axion_dice(g, 0):
-        act("@mYou are @GALMOST@m knocked off your feet, but your great balance helps you keep your footing!@n",
-            True, ch, None, None, act_target(act_to.actor))  # fmt: skip
-        act("@W$n@m is @GALMOST@m knocked off $s feet, but $s great balance helps $m keep $s footing!@n", True, ch,
-            None, None, act_target(act_to.room))  # fmt: skip
+        act(
+            "@mYou are @GALMOST@m knocked off your feet, but your great balance helps you keep your footing!@n",
+            ch,
+            to=To.ACTOR,
+        )
+        act("@W$n@m is @GALMOST@m knocked off $s feet, but $s great balance helps $m keep $s footing!@n", ch)
         return
-    act("@mYou are knocked off your feet!@n", True, ch, None, None, act_target(act_to.actor))
-    act("@W$n@m is knocked off $s feet!@n", True, ch, None, None, act_target(act_to.room))
+    act("@mYou are knocked off your feet!@n", ch, to=To.ACTOR)
+    act("@W$n@m is knocked off $s feet!@n", ch)
     ch.position = Position.SITTING

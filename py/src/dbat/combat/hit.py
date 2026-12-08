@@ -29,12 +29,11 @@ from dbat.consts import (
     Position,
     PrefFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_sunken
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -109,7 +108,7 @@ class Hit:
         """That share more damage, or less."""
         self.damage = add_share(self.damage, share)
 
-    def tell(self, msgs: act_msgs) -> None:
+    def tell(self, msgs: ActMessages) -> None:
         """The attacker, the victim and the rest of the room."""
         act_triple(msgs, self.attacker, None, self.victim)
 
@@ -132,8 +131,8 @@ class Hit:
 
 
 def _tell_self(who: Character, to_self: str, to_room: str, hide: bool = True) -> None:
-    act(to_self, hide, who, None, None, act_target(act_to.actor))
-    act(to_room, hide, who, None, None, act_target(act_to.room))
+    act(to_self, who, to=To.ACTOR)
+    act(to_room, who, hide_invisible=hide)
 
 
 # ---- what the attacker brings, whatever is hit ----
@@ -224,10 +223,8 @@ def rubbery_body(hit: Hit) -> None:
     hit.damage -= drain
     hit.attacker.lose_stamina(drain, 1)
     # (nobody else sees it)
-    act("@Y$N's rubbery body makes hitting it tiring!@n", True, hit.attacker, None, hit.victim,
-        act_target(act_to.actor))  # fmt: skip
-    act("@Y$n's stamina is sapped a bit by hitting your rubbery body!@n", True, hit.attacker, None, hit.victim,
-        act_target(act_to.vict))  # fmt: skip
+    act("@Y$N's rubbery body makes hitting it tiring!@n", hit.attacker, vict=hit.victim, to=To.ACTOR)
+    act("@Y$n's stamina is sapped a bit by hitting your rubbery body!@n", hit.attacker, vict=hit.victim, to=To.VICT)
 
 
 def oozaru(hit: Hit) -> None:
@@ -299,7 +296,7 @@ def ki_fighter(hit: Hit) -> None:
         hit.change(-0.08)
 
 
-_BARRIER_BURSTS: Final = act_msgs(
+_BARRIER_BURSTS: Final = ActMessages(
     "@c$N's@C barrier bursts!@n", "@CYour barrier bursts!@n", "@c$N's@C barrier bursts!@n", True
 )
 
@@ -313,7 +310,7 @@ def barrier(hit: Hit) -> None:
     if vict.barrier > hit.damage:
         absorbs = "@c$N's@C barrier absorbs the damage!@n"
         told = str_format("@CYour barrier absorbs the damage! @D[@B{}@D]@n", add_commas(hit.damage))
-        hit.tell(act_msgs(absorbs, told, absorbs, True))
+        hit.tell(ActMessages(absorbs, told, absorbs, True))
         vict.barrier -= hit.damage
         hit.damage = 0
     else:
@@ -323,13 +320,13 @@ def barrier(hit: Hit) -> None:
         set_flag(vict, AffFlag.SANCTUARY, False)
 
 
-_FIRESHIELD_REPELS: Final = act_msgs(
+_FIRESHIELD_REPELS: Final = ActMessages(
     "@c$N's@C fireshield repels the damage!@n",
     "@CYour fireshield repels the damage!@n",
     "@c$N's@C fireshield repels the damage!@n",
     True,
 )
-_FIRESHIELD_GONE: Final = act_msgs(
+_FIRESHIELD_GONE: Final = ActMessages(
     "@c$N's@C fireshield disappears...@n",
     "@CYour fireshield disappears...@n",
     "@c$N's@C fireshield disappears...@n",
@@ -555,7 +552,7 @@ def noticed(hit: Hit) -> None:
         vict.lasthit = ch.idnum
 
 
-_AWAKER: Final = act_msgs(
+_AWAKER: Final = ActMessages(
     "@c$N@W seems to be more aware now.@n",
     "@WYou are no longer so sleepy.@n",
     "@c$N@W seems to be more aware now.@n",
@@ -571,7 +568,7 @@ def awoken(hit: Hit) -> None:
     if has_flag(vict, AffFlag.KNOCKED) and rand_number(hit.world, 1, 12) >= 11:
         vict.cure_knockout(True)
         if vict.is_npc() and rand_number(hit.world, 1, 20) >= 12:
-            act("@W$n@W stands up.@n", False, vict, None, None, act_target(act_to.room))
+            act("@W$n@W stands up.@n", vict, hide_invisible=False)
             vict.position = Position.STANDING
 
 
@@ -644,13 +641,13 @@ def stands(hit: Hit) -> None:
 
 # ---- sparring, and those who can't die ----
 
-_SPAR_FAINTS: Final = act_msgs(
+_SPAR_FAINTS: Final = ActMessages(
     "@c$N@w falls down unconscious, and you stop sparring with $M.@n",
     "@C$n@w stops sparring with you as you fall unconscious.@n",
     "@c$N@w falls down unconscious, and @C$n@w stops sparring with $M.@n",
     True,
 )
-_SPARED: Final = act_msgs(
+_SPARED: Final = ActMessages(
     "@c$N@w falls down unconscious, and you spare $S life.@n",
     "@C$n@w spares your life as you fall unconscious.@n",
     "@c$N@w falls down unconscious, and @C$n@w spares $S life.@n",
@@ -672,10 +669,10 @@ def sparring(hit: Hit) -> None:
         hit.tell(_SPARED)
         _knocked_out(hit)
     elif ours and not theirs and ch.is_npc():
-        act("@w$n@w stops sparring!@n", True, ch, None, vict, act_target(act_to.room))
+        act("@w$n@w stops sparring!@n", ch, vict=vict)
         set_flag(ch, MobFlag.SPAR, False)
     elif not ours and theirs and vict.is_npc():
-        act("@w$n@w stops sparring!@n", True, vict, None, ch, act_target(act_to.room))
+        act("@w$n@w stops sparring!@n", vict, vict=ch)
         set_flag(vict, MobFlag.SPAR, False)
 
 
@@ -696,10 +693,8 @@ def _knocked_out(hit: Hit) -> None:
 
 def _admits_defeat(hit: Hit) -> None:
     ch, vict = hit.attacker, hit.victim
-    act("@c$N@w admits defeat to you, stops sparring, and stumbles away.@n", True, ch, None, vict,
-        act_target(act_to.actor))  # fmt: skip
-    act("@c$N@w admits defeat to $n, stops sparring, and stumbles away.@n", True, ch, None, vict,
-        act_target(act_to.notvict))  # fmt: skip
+    act("@c$N@w admits defeat to you, stops sparring, and stumbles away.@n", ch, vict=vict, to=To.ACTOR)
+    act("@c$N@w admits defeat to $n, stops sparring, and stumbles away.@n", ch, vict=vict, to=To.NOT_VICT)
     solo_gain(ch, vict)
     left = False
     for reward in vict.inventory:
@@ -707,13 +702,13 @@ def _admits_defeat(hit: Hit) -> None:
         obj_to_room(reward, vict.in_room)
         left = True
     if left:
-        act("@c$N@w leaves a reward behind out of respect.@n", True, ch, None, vict, act_target(act_to.actor))
+        act("@c$N@w leaves a reward behind out of respect.@n", ch, vict=vict, to=To.ACTOR)
     vict.set_current_health(0)
     vict.extract()
     hit.end()
 
 
-_SAVED_BY_IMMORTALITY: Final = act_msgs(
+_SAVED_BY_IMMORTALITY: Final = ActMessages(
     "@c$N@w disappears right before dying. $N appears to be immortal.@n",
     "@CYou disappear right before death, having been saved by your immortality.@n",
     "@c$N@w disappears right before dying. $N appears to be immortal.@n.",
@@ -762,9 +757,8 @@ def holds(hit: Hit) -> None:
 
 def _hurt_holder(hit: Hit, other: Character, why: str, why_room: str) -> None:
     vict = hit.victim
-    act(f"@YThe attack hurts YOU as well because {why}!@n", True, vict, None, other, act_target(act_to.vict))
-    act(f"@YThe attack hurts @y$N@Y as well because {why_room}!@n", True, vict, None, other,
-        act_target(act_to.notvict))  # fmt: skip
+    act(f"@YThe attack hurts YOU as well because {why}!@n", vict, vict=other, to=To.VICT)
+    act(f"@YThe attack hurts @y$N@Y as well because {why_room}!@n", vict, vict=other, to=To.NOT_VICT)
     hit.shared //= 2
     Hit(hit.attacker, other, hit.shared, DamageSort.SHARED).deal()
 
@@ -781,7 +775,7 @@ def wound_or_kill(hit: Hit) -> None:
         _wound(hit)
 
 
-_CLINGS_TO_LIFE: Final = act_msgs(
+_CLINGS_TO_LIFE: Final = ActMessages(
     "@c$N@w barely clings to life!@n", "@CYou barely cling to life!@n", "@c$N@w barely clings to life!@n.", True
 )
 
@@ -796,8 +790,8 @@ def _kill(hit: Hit) -> None:
     if vict.death_type != DeathType.HEAD:
         vict.death_type = DeathType.NORMAL
     if vict.is_npc() and has_flag(vict, MobFlag.DUMMY):
-        act("@R$N@w self destructs with a mild explosion!@n", True, ch, None, vict, act_target(act_to.actor))
-        act("@R$N@w self destructs with a mild explosion!@n", True, ch, None, vict, act_target(act_to.room))
+        act("@R$N@w self destructs with a mild explosion!@n", ch, vict=vict, to=To.ACTOR)
+        act("@R$N@w self destructs with a mild explosion!@n", ch, vict=vict)
     else:
         tell_death(ch, vict, ki=not hit.sort.bodily)
     if hit.damage > 1:
@@ -847,8 +841,8 @@ def _last_blow(hit: Hit) -> None:
     vict.send("@D[@rDamage@W: @R{}@D]@n\r\n", add_commas(hit.damage))
     drained = int(vict.effective_maximum_power_level() * 0.12)
     if has_flag(ch, AffFlag.METAMORPH) and ch.current_power_level() <= ch.effective_maximum_power_level():
-        act("@RYour dark aura saps some of @r$N's@R life energy!@n", True, ch, None, vict, act_target(act_to.actor))
-        act("@r$n@R's dark aura saps some of your life energy!@n", True, ch, None, vict, act_target(act_to.vict))
+        act("@RYour dark aura saps some of @r$N's@R life energy!@n", ch, vict=vict, to=To.ACTOR)
+        act("@r$n@R's dark aura saps some of your life energy!@n", ch, vict=vict, to=To.VICT)
         ch.gain_health(drained, True)
     _natural_energy(hit)
     if not ch.is_sparring() and vict.is_npc():
@@ -861,8 +855,8 @@ def _last_blow(hit: Hit) -> None:
     if vict.has_affect_setting(AffFlag.ECHAINS) and hit.sort is DamageSort.PHYSICAL:
         chains = "@CEthereal chains burn into existence! They quickly latch onto "
         hampers = " body and begin temporarily hampering $s actions!@n"
-        act(chains + "@RYOUR@C" + hampers, True, ch, None, vict, act_target(act_to.actor))
-        act(chains + "@c$n's@C" + hampers, True, ch, None, vict, act_target(act_to.room))
+        act(chains + "@RYOUR@C" + hampers, ch, vict=vict, to=To.ACTOR)
+        act(chains + "@c$n's@C" + hampers, ch, vict=vict)
         if ch.is_npc():
             ch.assign_affect(AffFlag.ECHAINS, None, -1, 0, 0, 0, 0, 0, -2)
         else:

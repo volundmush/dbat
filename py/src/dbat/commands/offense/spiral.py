@@ -12,10 +12,10 @@ from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, HitSpot, Outcome
 from dbat.commands.base import Command
 from dbat.commands.offense.texts import spiral as texts
-from dbat.consts import FindFlag, PlayerFlag, Position, act_to
+from dbat.consts import FindFlag, PlayerFlag, Position
 from dbat.entities import Character
 from dbat.entities.flags import set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.skills import Skill
 from dbat.systems.search import get_char_vis, search_target
 from dbat.systems.techniques import tech_handle_zanzoken
@@ -66,8 +66,8 @@ class SpiralBlast(KiAttack):
 
     @staticmethod
     def end(ch: Character, why: str) -> None:
-        act(why, True, ch, None, None, act_target(act_to.actor))
-        act("@C$n@W slows down until $s vortex disappears.@n", True, ch, None, None, act_target(act_to.room))
+        act(why, ch, to=To.ACTOR)
+        act("@C$n@W slows down until $s vortex disappears.@n", ch)
         set_flag(ch, PlayerFlag.SPIRAL, False)
 
     def at_victim(self) -> None:
@@ -142,7 +142,7 @@ class CmdSpiral(Command):
         set_flag(ch, PlayerFlag.SPIRAL, True)
         ch.improve_skill(Skill.SPIRAL_COMET, 0)
         to_char, to_room = texts.VORTEX
-        act(to_char, True, ch, None, None, act_target(act_to.actor))
-        act(to_room, True, ch, None, None, act_target(act_to.room))
+        act(to_char, ch, to=To.ACTOR)
+        act(to_room, ch)
         FirstBlast.fire(ch, vict, roll)
         cool_down(ch, 8)

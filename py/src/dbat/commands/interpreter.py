@@ -12,11 +12,10 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.systems.disabled import check_disabled
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_alpha, is_space, to_lower
@@ -70,8 +69,8 @@ def _command_pass(cmd: str, ch: Character) -> bool:
         and ch.aff_abils.intel < rand_number(g, 1, 60)
         and not _allowed_while_restrained(cmd, False)
     ):
-        act("@yYou fail to overcome your paralysis!@n", True, ch, None, None, act_target(act_to.actor))
-        act("@Y$n @ystruggles with $s paralysis!@n", True, ch, None, None, act_target(act_to.notvict))
+        act("@yYou fail to overcome your paralysis!@n", ch, to=To.ACTOR)
+        act("@Y$n @ystruggles with $s paralysis!@n", ch, to=To.NOT_VICT)
         return False
     return True
 

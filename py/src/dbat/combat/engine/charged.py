@@ -9,9 +9,9 @@ from dbat.combat.accuracy import cool_down
 from dbat.combat.damage import attack_damage
 from dbat.combat.defence import defender_intercepts
 from dbat.combat.engine.ki import KiAttack
-from dbat.consts import FindFlag, act_to
+from dbat.consts import FindFlag
 from dbat.entities.relocate import obj_to_room
-from dbat.net.messages import act, act_msgs, act_target
+from dbat.net.messages import ActMessages, To, act
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
@@ -24,7 +24,7 @@ __all__ = ["BallText", "ChargedBall"]
 @dataclass(slots=True, frozen=True, eq=False, kw_only=True)
 class BallText:
     fail: tuple[str, str]  # to the user, to the room
-    formed: act_msgs
+    formed: ActMessages
 
 
 class ChargedBall(KiAttack):
@@ -72,8 +72,8 @@ class ChargedBall(KiAttack):
 
     def failed(self) -> None:
         to_char, to_room = self.told.fail
-        act(to_char, True, self.ch, None, None, act_target(act_to.actor))
-        act(to_room, True, self.ch, None, None, act_target(act_to.room))
+        act(to_char, self.ch, to=To.ACTOR)
+        act(to_room, self.ch)
         self.hit_for_nothing()
         self.ch.pay_points(self.uses, 0)
 

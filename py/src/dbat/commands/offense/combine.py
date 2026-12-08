@@ -11,10 +11,10 @@ from dbat.combat.kinds import DamageSort, GroupAttack
 from dbat.commands.base import Command, Name
 from dbat.commands.offense.special_beams import shock_mind
 from dbat.commands.offense.texts import combine as texts
-from dbat.consts import AffFlag, AttackType, FindFlag, Position, WearSlot, act_to
+from dbat.consts import AffFlag, AttackType, FindFlag, Position, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.systems.search import get_char_vis, search_target
@@ -42,7 +42,7 @@ def _shocks(ch: Character, vict: Character) -> None:
 class Joint:
     """What a group attack is, led by one of its kind."""
 
-    text: act_msgs
+    text: ActMessages
     share: float  # of each one's ki
     speed: int = 0
     bonus: Callable[[Character], int] = lambda ch: 0  # the leader's, twice if all are of the kind
@@ -157,8 +157,7 @@ class CmdCombine(Command):
         if not _charged(ch):
             self.send("You do not have the minimum 5{} ki charged.\r\n", "%")
             return
-        act("@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n", True, ch, None, None,
-            act_target(act_to.room))  # fmt: skip
+        act("@C$n@c appears to be concentrating hard and focusing $s energy!@n\r\n", ch)
         self.tell_group(
             lambda to: to.send(
                 "@BCOMBINE@c: @Y{}@C has prepared to combine a @c'@G{}@c'@C with the next group attack!@n\r\n",
@@ -220,10 +219,8 @@ def _make(ch: Character, vict: Character, attack: GroupAttack) -> None:
         members += 1
         skills += fol.skill(readied.skill)
         called = readied.label
-        act(str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called), True, fol,
-            None, None, act_target(act_to.room))  # fmt: skip
-        act(str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called), True, fol,
-            None, None, act_target(act_to.actor))  # fmt: skip
+        act(str_format("@Y$n@W times and merges $s @B'@R{}@B'@W into the group attack!@n", called), fol)
+        act(str_format("@WYou time and merge your @B'@R{}@B'@W into the group attack!@n", called), fol, to=To.ACTOR)
     total += bonus * 2 if same else bonus
     if joint.avoidable and _avoided(ch, vict, joint.speed + skills // members):
         return
@@ -246,6 +243,6 @@ def _avoided(ch: Character, vict: Character, speed: int) -> bool:
         room = "@r$n@G manages to block the combined attack!@n"
     else:
         return False
-    act(told, True, vict, None, None, act_target(act_to.actor))
-    act(room, True, vict, None, None, act_target(act_to.room))
+    act(told, vict, to=To.ACTOR)
+    act(room, vict)
     return True

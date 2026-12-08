@@ -20,12 +20,11 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     RoomFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum, room_vnum
@@ -43,13 +42,13 @@ def _aura_gone(ch: Character) -> None:
     g = ch.world
     r = rand_number(g, 1, 3)
     if r == 1:
-        act("$n@w's aura disappears.@n", True, ch, None, None, act_target(act_to.room))
+        act("$n@w's aura disappears.@n", ch)
     elif r == 2:
-        act("$n@w's aura fades.@n", True, ch, None, None, act_target(act_to.room))
+        act("$n@w's aura fades.@n", ch)
     elif r == 3:
-        act("$n@w's aura flickers brightly before disappearing.@n", True, ch, None, None, act_target(act_to.room))
+        act("$n@w's aura flickers brightly before disappearing.@n", ch)
     else:
-        act("$n@w's aura disappears.@n", True, ch, None, None, act_target(act_to.room))
+        act("$n@w's aura disappears.@n", ch)
 
 
 class CmdCharge(Command):
@@ -139,14 +138,14 @@ class CmdCharge(Command):
                 )
                 ch.send("@D[@RCost@D: @r{}@D]@n\r\n", add_commas(spiritcost))
                 bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", ch.aura.label)
-                act(bloom, True, ch, None, None, act_target(act_to.room))
+                act(bloom, ch)
                 ch.charge = int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff)
                 ch.lose_ki(int((((ch.maximum_ki() * 0.01) * amt) + 1) - diff + spiritcost), 0)
             else:
                 ch.reveal_hiding(0)
                 ch.send("You begin to charge some energy, as a {} aura begins to burn around you!\r\n", ch.aura.label)
                 bloom = str_format("@wA {} aura flashes up brightly around $n@w!@n", ch.aura.label)
-                act(bloom, True, ch, None, None, act_target(act_to.room))
+                act(bloom, ch)
                 ch.chargeto = int(((ch.maximum_ki() * 0.01) * amt) + 1)
                 ch.charge += 1
                 set_flag(ch, PlayerFlag.CHARGE, True)
@@ -199,8 +198,8 @@ _POWERUP_TOP = (
 def _powerup_begins(ch: Character) -> None:
     pl = ch.effective_maximum_power_level()
     to_char, to_room = next(((c, r) for below, c, r in _POWERUP_STARTS if pl < below), _POWERUP_TOP)
-    act(to_char, True, ch, None, None, act_target(act_to.actor))
-    act(to_room, True, ch, None, None, act_target(act_to.room))
+    act(to_char, ch, to=To.ACTOR)
+    act(to_room, ch)
 
 
 class CmdPowerup(Command):
@@ -264,41 +263,18 @@ class CmdRescue(Command):
             if ch.is_npc():
                 mobbonus = int(ch.speed() * 0.2)
             if ch.speed() + mobbonus < opponent.speed() and rand_number(g, 1, 3) != 3:
-                act(
-                    "@GYou leap towards @g$N@G and try to rescue $M but are too slow!@n",
-                    True,
-                    ch,
-                    None,
-                    helpee,
-                    act_target(act_to.actor),
-                )
-                act(
-                    "@g$n@G leaps towards you! $n is too slow and fails to rescue you!@n",
-                    True,
-                    ch,
-                    None,
-                    helpee,
-                    act_target(act_to.vict),
-                )
+                act("@GYou leap towards @g$N@G and try to rescue $M but are too slow!@n", ch, vict=helpee, to=To.ACTOR)
+                act("@g$n@G leaps towards you! $n is too slow and fails to rescue you!@n", ch, vict=helpee, to=To.VICT)
                 act(
                     "@g$n@G leaps towards @g$N@G and tries to rescue $M but is too slow!@n",
-                    True,
                     ch,
-                    None,
-                    helpee,
-                    act_target(act_to.notvict),
+                    vict=helpee,
+                    to=To.NOT_VICT,
                 )
                 return
-            act("@GYou leap in front of @g$N@G and rescue $M!@n", True, ch, None, helpee, act_target(act_to.actor))
-            act("@g$n@G leaps in front of you! You are rescued!@n", True, ch, None, helpee, act_target(act_to.vict))
-            act(
-                "@g$n@G leaps in front of @g$N@G and rescues $M!@n",
-                True,
-                ch,
-                None,
-                helpee,
-                act_target(act_to.notvict),
-            )
+            act("@GYou leap in front of @g$N@G and rescue $M!@n", ch, vict=helpee, to=To.ACTOR)
+            act("@g$n@G leaps in front of you! You are rescued!@n", ch, vict=helpee, to=To.VICT)
+            act("@g$n@G leaps in front of @g$N@G and rescues $M!@n", ch, vict=helpee, to=To.NOT_VICT)
             stop_fighting(opponent)
             Hit(ch, opponent, rand_number(g, 1, ch.total_level()), DamageSort.KI).deal()
             Hit(opponent, ch, rand_number(g, 1, ch.total_level()), DamageSort.KI).deal()
@@ -330,15 +306,15 @@ class CmdAssist(Command):
                 opponent = next((c for c in g.room_people(ch.in_room) if c.fighting is helpee), None)
 
             if opponent is None:
-                act("But nobody is fighting $M!", True, ch, None, helpee, act_target(act_to.actor))
+                act("But nobody is fighting $M!", ch, vict=helpee, to=To.ACTOR)
             elif not ch.can_see(opponent):
-                act("You can't see who is fighting $M!", True, ch, None, helpee, act_target(act_to.actor))
+                act("You can't see who is fighting $M!", ch, vict=helpee, to=To.ACTOR)
             # prevent accidental pkill
             else:
                 ch.reveal_hiding(0)
                 ch.send("You join the fight!\r\n")
-                act("$N assists you!", False, helpee, None, ch, act_target(act_to.actor))
-                act("$n assists $N.", True, ch, None, helpee, act_target(act_to.notvict))
+                act("$N assists you!", helpee, vict=ch, to=To.ACTOR)
+                act("$n assists $N.", ch, vict=helpee, to=To.NOT_VICT)
                 if ch.fighting is None:
                     set_fighting(ch, opponent)
                 if opponent.fighting is None:
@@ -365,9 +341,9 @@ class CmdKill(Command):
         elif ch is vict:
             ch.send("Your mother would be so sad.. :(\r\n")
         else:
-            act("You chop $M to pieces!  Ah!  The blood!", True, ch, None, vict, act_target(act_to.actor))
-            act("$N chops you to pieces!", True, vict, None, ch, act_target(act_to.actor))
-            act("$n brutally slays $N!", True, ch, None, vict, act_target(act_to.notvict))
+            act("You chop $M to pieces!  Ah!  The blood!", ch, vict=vict, to=To.ACTOR)
+            act("$N chops you to pieces!", vict, vict=ch, to=To.ACTOR)
+            act("$n brutally slays $N!", ch, vict=vict, to=To.NOT_VICT)
             raw_kill(vict, ch)
 
 
@@ -414,7 +390,7 @@ class CmdFlee(Command):
             named = Direction.find(arg) if arg else None
             attempt = named if named is not None else Direction.random(g)
             if ch.can_go(attempt) and not has_flag(g.room(nn(ch.exit(attempt)).to_room), RoomFlag.DEATH):
-                act("$n panics, and attempts to flee!", True, ch, None, None, act_target(act_to.room))
+                act("$n panics, and attempts to flee!", ch)
                 if ch.is_npc() and has_flag(g.room(nn(ch.exit(attempt)).to_room), RoomFlag.NOMOB):
                     return
 
@@ -437,37 +413,16 @@ class CmdFlee(Command):
                         absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
                         ch.wait = PULSE_2SEC
                         return
-                    act(
-                        "@c$N@W manages to break loose of @C$n's@W hold!@n",
-                        True,
-                        absorbby,
-                        None,
-                        ch,
-                        act_target(act_to.notvict),
-                    )
-                    act(
-                        "@WYou manage to break loose of @C$n's@W hold!@n",
-                        True,
-                        absorbby,
-                        None,
-                        ch,
-                        act_target(act_to.vict),
-                    )
-                    act(
-                        "@c$N@W manages to break loose of your hold!@n",
-                        True,
-                        absorbby,
-                        None,
-                        ch,
-                        act_target(act_to.actor),
-                    )
+                    act("@c$N@W manages to break loose of @C$n's@W hold!@n", absorbby, vict=ch, to=To.NOT_VICT)
+                    act("@WYou manage to break loose of @C$n's@W hold!@n", absorbby, vict=ch, to=To.VICT)
+                    act("@c$N@W manages to break loose of your hold!@n", absorbby, vict=ch, to=To.ACTOR)
                     absorbby.absorbing = None
                     ch.absorbby = None
                 if do_simple_move(ch, attempt, True):
                     ch.send("You flee head over heels.\r\n")
                     ch.wait = PULSE_2SEC
                 else:
-                    act("$n tries to flee, but can't!", True, ch, None, None, act_target(act_to.room))
+                    act("$n tries to flee, but can't!", ch)
                     ch.wait = PULSE_2SEC
                 return
         ch.send("PANIC!  You couldn't escape!\r\n")

@@ -25,13 +25,12 @@ from dbat.consts import (
     PrefFlag,
     WearFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room, object_list_new_owner
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.skills import Skill
 from dbat.systems.races import get_size
 from dbat.util.asserts import nn
@@ -151,7 +150,7 @@ def _falls_to_ash(ch: Character) -> None:
     if not has_flag(ch, AffFlag.ASHED):
         return
     g = ch.world
-    act("@WSome ashes fall off the corpse.@n", True, ch, None, None, act_target(act_to.room))
+    act("@WSome ashes fall off the corpse.@n", ch)
     if rand_number(g, 1, 3) == 2:
         n = 3
     elif rand_number(g, 1, 2) == 2:

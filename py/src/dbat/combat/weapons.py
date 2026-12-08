@@ -21,12 +21,11 @@ from dbat.consts import (
     MobFlag,
     PlayerFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import obj_to_room
-from dbat.net.messages import act, act_target, act_triple, act_triple_vict_last
+from dbat.net.messages import To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.formatting import str_format
@@ -104,8 +103,8 @@ def wear_out(ch: Character, weapon: Object, vict: Character) -> None:
         wear = min(wear, 1) if rand_number(g, 1, 3) == 3 else 0
     if ch.skill(Skill.HANDLING) >= axion_dice(g, 10):
         to_char, to_room = texts.WEAPON_HANDLED
-        act(to_char, True, ch, weapon, None, act_target(act_to.actor))
-        act(to_room, True, ch, weapon, None, act_target(act_to.room))
+        act(to_char, ch, weapon, to=To.ACTOR)
+        act(to_room, ch, weapon)
         wear = 0
     if wear <= 0:
         return
@@ -141,7 +140,7 @@ def disarm(ch: Character, vict: Character) -> None:
     weapon = ch.equipment[slot]
     if mine >= theirs or weapon is None:
         return
-    act_triple_vict_last(texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict)
+    act_triple(texts.DISARM_SAVED if keeps else texts.DISARMED, ch, weapon, vict, vict_last=True)
     if not keeps:
         perform_remove(ch, slot)
         if obj_get_vnum(weapon) != BOUND_SWORD:
@@ -203,9 +202,9 @@ def backstab(ch: Character, vict: Character, level: int, damage: int) -> bool:
 
 
 def _loses(ch: Character, vict: Character, limb: str) -> None:
-    act(str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.actor))
-    act(str_format("@RYOU lose your {}!@n", limb), True, ch, None, vict, act_target(act_to.vict))
-    act(str_format("@R$N@r loses $s {}!@n", limb), True, ch, None, vict, act_target(act_to.notvict))
+    act(str_format("@R$N@r loses $s {}!@n", limb), ch, vict=vict, to=To.ACTOR)
+    act(str_format("@RYOU lose your {}!@n", limb), ch, vict=vict, to=To.VICT)
+    act(str_format("@R$N@r loses $s {}!@n", limb), ch, vict=vict, to=To.NOT_VICT)
 
 
 # A player's limbs that a slash can take off, left first

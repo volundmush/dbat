@@ -3,10 +3,10 @@ hello, spar, goodbye and train."""
 
 from __future__ import annotations
 
-from dbat.consts import MobFlag, Sex, act_to
+from dbat.consts import MobFlag, Sex
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.races import Race
 from dbat.util.rng import rand_number
 
@@ -95,7 +95,7 @@ def mob_talk(ch: Character, speech: str) -> None:
 
 
 def _say(mob: Character, ch: Character, text: str) -> None:
-    act(f"@w$n@W says, '@C{text}@W'@n", True, mob, None, ch, act_target(act_to.room))
+    act(f"@w$n@W says, '@C{text}@W'@n", mob, vict=ch)
 
 
 def _mob_respond(ch: Character, mob: Character, speech: str) -> bool:
@@ -121,7 +121,7 @@ def _mob_respond(ch: Character, mob: Character, speech: str) -> bool:
 def _hello(ch: Character, mob: Character) -> None:
     lines = _HELLOS.get(mob.race)
     if lines is None:
-        act("Hmph, yeah hi.", True, mob, None, ch, act_target(act_to.room))  # (said by no one: quirk S4)
+        act("Hmph, yeah hi.", mob, vict=ch)  # (said by no one: quirk S4)
         return
     line = lines[0] if len(lines) == 1 else lines[rand_number(mob.world, 1, len(lines)) - 1]
     if mob.race is Race.TRUFFLE and ch.race is Race.SAIYAN:

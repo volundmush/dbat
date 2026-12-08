@@ -18,13 +18,12 @@ from dbat.consts import (
     Position,
     PrefFlag,
     RoomFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_dir_option
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.structs import GameWorld
 from dbat.util.asserts import nn
@@ -137,10 +136,8 @@ def _fed(ch: Character) -> None:
 def _wished_immortal(ch: Character) -> bool:
     if not has_flag(ch, PlayerFlag.IMMORTAL):
         return False
-    act("@c$n@w disappears right before dying. $n appears to be immortal.@n", True, ch, None, None,
-        act_target(act_to.actor))  # fmt: skip
-    act("@c$n@w disappears right before dying. $n appears to be immortal.@n.", True, ch, None, None,
-        act_target(act_to.room))  # fmt: skip
+    act("@c$n@w disappears right before dying. $n appears to be immortal.@n", ch, to=To.ACTOR)
+    act("@c$n@w disappears right before dying. $n appears to be immortal.@n.", ch)
     ch.lose_health_percent(1, 1)
     ch.lose_ki_percent(1, 1)
     ch.lose_stamina_percent(1, 1)

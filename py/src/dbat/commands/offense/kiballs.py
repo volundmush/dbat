@@ -11,10 +11,9 @@ from dbat.commands.offense.texts import kiballs as texts
 from dbat.consts import (
     AffFlag,
     Position,
-    act_to,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.techniques import tech_handle_crashdown
@@ -156,10 +155,8 @@ class CmdKiball(KiAttack):
     def before_landing(self) -> None:
         if self.volley > 1:
             ch, vict = self.ch, self.vict
-            act("@CYour expertise has allowed you to fire multiple shots in a row!@n", True, ch, None, vict,
-                act_target(act_to.actor))  # fmt: skip
-            act("@C$n's@C expertise has allowed $m to fire multiple shots in a row!@n", True, ch, None, vict,
-                act_target(act_to.room))  # fmt: skip
+            act("@CYour expertise has allowed you to fire multiple shots in a row!@n", ch, vict=vict, to=To.ACTOR)
+            act("@C$n's@C expertise has allowed $m to fire multiple shots in a row!@n", ch, vict=vict)
 
     def times(self) -> int:
         return self.volley

@@ -11,10 +11,9 @@ from dbat.commands.offense.texts import kiblasts as texts
 from dbat.consts import (
     AffFlag,
     Position,
-    act_to,
 )
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -159,8 +158,8 @@ class CmdShogekiha(KiAttack):
             return
         shatters = ch.charge >= ball.kicharge
         to_char, to_room = texts.SHOGEKIHA_SHATTERS if shatters else texts.SHOGEKIHA_WEAKENS
-        act(to_char, True, ch, ball, None, act_target(act_to.actor))
-        act(to_room, True, ch, ball, None, act_target(act_to.room))
+        act(to_char, ch, ball, to=To.ACTOR)
+        act(to_room, ch, ball)
         ball.kicharge -= ch.charge
         if not shatters:
             ch.charge = 0

@@ -17,11 +17,10 @@ from dbat.consts import (
     RoomFlag,
     ScriptType,
     Sector,
-    act_to,
 )
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
 from dbat.olc.fields import Field, FieldKind, fields
@@ -304,8 +303,7 @@ class RoomEditor(Editor):
             self.leave()
             if ch.admlevel < AdminLevel.IMMORTAL:
                 self.send("@GYou close the droids interface and put it back among the rest of your things.@n\r\n")
-                act("@g$n@G stops typing information into the droid in $s hands and closes it back up.@n\r\n", True,
-                    ch, None, None, act_target(act_to.room))  # fmt: skip
+                act("@g$n@G stops typing information into the droid in $s hands and closes it back up.@n\r\n", ch)
                 ch.inventory.add(g.read_object(REMODEL_DROID))
             return
 
@@ -318,9 +316,11 @@ class RoomEditor(Editor):
             if self.mortal():
                 self.send("@GThe remodeling droid quickly launches about with remodeling the room to your "
                           "specifications. It seems to finish in no time at all...@n\r\n")  # fmt: skip
-                act("@GThe remodeling droid quickly launches about with remodeling the room as to @g$n's@G "
-                    "specifications. It seems to finish in no time at all...@n", True, ch, None, None,
-                    act_target(act_to.room))  # fmt: skip
+                act(
+                    "@GThe remodeling droid quickly launches about with remodeling the room as to @g$n's@G "
+                    "specifications. It seems to finish in no time at all...@n",
+                    ch,
+                )
             else:
                 self.send("Room saved to disk.\r\n")
         else:

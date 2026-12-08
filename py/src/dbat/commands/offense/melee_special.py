@@ -22,7 +22,6 @@ from dbat.consts import (
     Position,
     RoomFlag,
     Sector,
-    act_to,
 )
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
@@ -32,7 +31,7 @@ from dbat.entities.room_utils import (
     room_set_dmg,
     room_set_geffect,
 )
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.systems.techniques import (
@@ -175,8 +174,8 @@ class CmdSlam(Strike):
 
     def show(self, scenery: tuple[str, str]) -> None:
         to_char, to_room = scenery
-        act(to_char, True, self.ch, None, self.vict, act_target(act_to.actor))
-        act(to_room or to_char, True, self.ch, None, self.vict, act_target(act_to.room))
+        act(to_char, self.ch, vict=self.vict, to=To.ACTOR)
+        act(to_room or to_char, self.ch, vict=self.vict)
 
 
 class CmdTailwhip(Strike):

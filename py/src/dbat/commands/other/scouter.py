@@ -28,7 +28,6 @@ from dbat.consts import (
     RoomFlag,
     SearchResult,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -36,7 +35,7 @@ from dbat.entities.character_utils import (
 )
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import intro_known, save_player
@@ -106,7 +105,7 @@ def _telepathy_link(ch: Character, target: str) -> None:
     linked = ch.mindlink
     if linked is not None:
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@CYou remove the link your mind had with @w$N.@n",
                 "@w$n@C removes the link $s mind had with yours.@n",
                 "",
@@ -140,23 +139,16 @@ def _telepathy_link(ch: Character, target: str) -> None:
     if ch.skill(Skill.TELEPATHY) < axion_dice(g, int(vict.aff_abils.intel * 0.1)):
         act(
             "@R$n@r tried to link $s mind with yours, but you manage to force a break in the link!@n",
-            False,
             ch,
-            None,
-            vict,
-            act_target(act_to.vict),
+            vict=vict,
+            to=To.VICT,
         )
         act(
-            "@R$N@r manages to sense the intrusion and with $S intelligence push you out!@n",
-            False,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
+            "@R$N@r manages to sense the intrusion and with $S intelligence push you out!@n", ch, vict=vict, to=To.ACTOR
         )
         return
     act_triple(
-        act_msgs(
+        ActMessages(
             "@CYou link your mind with @w$N.@n",
             "@w$n@C links $s mind with yours. You can speak your thoughts to $m with 'think'.@n",
             "",
@@ -194,16 +186,9 @@ def _telepathy_read(ch: Character, target: str) -> None:
         return
     if axion_dice(g, 0) > ch.skill(Skill.TELEPATHY):
         _telepathy_cost(ch)
-        act(
-            "@wYou attempt to read $N's@w mind, but fail to see it clearly.@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
+        act("@wYou attempt to read $N's@w mind, but fail to see it clearly.@n", ch, vict=vict, to=To.ACTOR)
         if rand_number(g, 1, 15) >= 14 and not has_flag(ch, AffFlag.SHOCKED):
-            act("@MYour mind has been shocked!@n", True, ch, None, None, act_target(act_to.actor))
+            act("@MYour mind has been shocked!@n", ch, to=To.ACTOR)
             set_flag(ch, AffFlag.SHOCKED, True)
         else:
             ch.improve_skill(Skill.TELEPATHY, 0)
@@ -211,7 +196,7 @@ def _telepathy_read(ch: Character, target: str) -> None:
     if vict.skill(Skill.TELEPATHY) >= ch.skill(Skill.TELEPATHY) and rand_number(g, 1, 2) == 2:
         _telepathy_cost(ch)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@wYou fail to read @c$N's@w mind and they seemed to have noticed the attempt!@n",
                 "@C$n@w attempts to read your mind, but you resist and force $m out!@n",
                 "",
@@ -352,8 +337,8 @@ def check_eq(ch: Character) -> None:
             to_room = "@C$n@W lets go of @c$p@W!@n"
         else:
             continue
-        act(to_char, False, ch, obj, None, act_target(act_to.actor))
-        act(to_room, False, ch, obj, None, act_target(act_to.room))
+        act(to_char, ch, obj, to=To.ACTOR)
+        act(to_room, ch, obj, hide_invisible=False)
         perform_remove(ch, i)
         return
 
@@ -467,17 +452,8 @@ class CmdSnet(Command):
         channel = parse_int(arg) if call <= -1 else 0
         if channel > 0:
             obj.scoutfreq = min(channel, 999)
-            act(
-                "@wYou push some buttons on $p@w and change its channel.", True, ch, obj, None, act_target(act_to.actor)
-            )
-            act(
-                "@C$n@w pushes some buttons on $p@w and changes its channel.",
-                True,
-                ch,
-                obj,
-                None,
-                act_target(act_to.room),
-            )
+            act("@wYou push some buttons on $p@w and change its channel.", ch, obj, to=To.ACTOR)
+            act("@C$n@w pushes some buttons on $p@w and changes its channel.", ch, obj)
             return
         if ch.has_bonus(BonusTrait.MUTE):
             ch.send("You are unable to speak though.\r\n")
@@ -556,14 +532,7 @@ def _snet_echo(ch: Character, t: _Transmission, reached: bool) -> None:
         hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", t.call, t.arg2)
     ch.send("{}", hist)
     add_history(ch, hist, History.SNET)
-    act(
-        str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", t.said()),
-        True,
-        ch,
-        None,
-        None,
-        act_target(act_to.room),
-    )
+    act(str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", t.said()), ch)
     if t.kind == _CALL:
         if not reached:
             ch.send("@mThe transmission didn't reach them.@n\r\n")
@@ -665,7 +634,7 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
         ch.send("{:d} powerlevels detected.\r\n", count)
 
 
-_POINTED = act_msgs("", "$n points $s scouter at you.", "$n points $s scouter at $N.")
+_POINTED = ActMessages("", "$n points $s scouter at you.", "$n points $s scouter at $N.")
 
 
 class CmdScouter(Command):
@@ -709,7 +678,7 @@ class CmdScouter(Command):
             act_triple(_POINTED, ch, None, vict)
             perform_remove(ch, WearSlot.EYE)
             ch.send("Your scouter overloads and explodes!\r\n")
-            act("$n's scouter explodes!", False, ch, None, None, act_target(act_to.room))
+            act("$n's scouter explodes!", ch, hide_invisible=False)
             obj.extract()
             save_player(ch)
             return

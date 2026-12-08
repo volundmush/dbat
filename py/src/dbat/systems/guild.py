@@ -25,11 +25,10 @@ from dbat.consts import (
     SkillFlag,
     SkillKind,
     TradeFlag,
-    act_to,
 )
 from dbat.entities import Character, Guild, Zone
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -254,30 +253,9 @@ def do_teach(ch: Character, argument: str) -> None:
         ch.send("They do not even know the basics. It's a waste of your teaching skills.\r\n")
         return
     name = skill.label
-    act(
-        str_format("@YYou instruct @y$N@Y in the finer points of @C{}@Y.@n\r\n", name),
-        True,
-        ch,
-        None,
-        vict,
-        act_target(act_to.actor),
-    )
-    act(
-        str_format("@y$n@Y instructs you in the finer points of @C{}@Y.@n\r\n", name),
-        True,
-        ch,
-        None,
-        vict,
-        act_target(act_to.vict),
-    )
-    act(
-        str_format("@y$n@Y instructs @y$N@Y in the finer points of @C{}@Y.@n\r\n", name),
-        True,
-        ch,
-        None,
-        vict,
-        act_target(act_to.notvict),
-    )
+    act(str_format("@YYou instruct @y$N@Y in the finer points of @C{}@Y.@n\r\n", name), ch, vict=vict, to=To.ACTOR)
+    act(str_format("@y$n@Y instructs you in the finer points of @C{}@Y.@n\r\n", name), ch, vict=vict, to=To.VICT)
+    act(str_format("@y$n@Y instructs @y$N@Y in the finer points of @C{}@Y.@n\r\n", name), ch, vict=vict, to=To.NOT_VICT)
     vict.set_skill_base(skill, vict.skill_base(skill) + 1)
     if not free:
         vict.practice_points = vict.practice_points - cost
@@ -761,8 +739,8 @@ def _handle_study(keeper: Character, guild: Guild, ch: Character, argument: str)
     ch.exp = ch.exp - expcost
     ch.gold = ch.gold - goldcost
     ch.practice_points = ch.practice_points + 25
-    act("@c$N@W spends time lecturing you on various subjects.@n", True, ch, None, keeper, act_target(act_to.actor))
-    act("@c$N@W spends time lecturing @C$n@W on various subjects.@n", True, ch, None, keeper, act_target(act_to.room))
+    act("@c$N@W spends time lecturing you on various subjects.@n", ch, vict=keeper, to=To.ACTOR)
+    act("@c$N@W spends time lecturing @C$n@W on various subjects.@n", ch, vict=keeper)
     ch.send(
         "@wYou have gained {:d} practice sessions in exchange for {} EXP and {} zenni.\r\n",
         reward,

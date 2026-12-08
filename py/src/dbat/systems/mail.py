@@ -21,12 +21,11 @@ from dbat.consts import (
     PlayerFlag,
     StringAdd,
     WearFlag,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.structs import GameWorld, mail_letter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -118,31 +117,30 @@ def _postmaster_send_mail(ch: Character, mailman: Character, cmd: Match | None, 
     g = ch.world
     if ch.total_level() < MIN_MAIL_LEVEL and ch.admlevel < AdminLevel.IMMORTAL:
         buf = str_format("$n tells you, 'Sorry, you have to be level {:d} to send mail!'", MIN_MAIL_LEVEL)
-        act(buf, False, mailman, None, ch, act_target(act_to.vict))
+        act(buf, mailman, vict=ch, to=To.VICT)
         return
     name, _ = take_arg(arg)
 
     if not name:  # you'll get no argument from me!
-        act("$n tells you, 'You need to specify an addressee!'", False, mailman, None, ch, act_target(act_to.vict))
+        act("$n tells you, 'You need to specify an addressee!'", mailman, vict=ch, to=To.VICT)
         return
     if ch.gold < STAMP_PRICE and not has_flag(ch, AdminFlag.MONEY):
         buf = str_format(
             "$n tells you, 'A stamp costs {:d} zenni.'\r\n$n tells you, '...which I see you can't afford.'", STAMP_PRICE
         )
-        act(buf, False, mailman, None, ch, act_target(act_to.vict))
+        act(buf, mailman, vict=ch, to=To.VICT)
         return
     recipient = g.player_id(name)
     if recipient < 0 or not _mail_recip_ok(g, name):
-        act("$n tells you, 'No one by that name is registered here!'", False, mailman, None, ch,
-            act_target(act_to.vict))  # fmt: skip
+        act("$n tells you, 'No one by that name is registered here!'", mailman, vict=ch, to=To.VICT)
         return
-    act("$n starts to write some mail.", True, ch, None, None, act_target(act_to.room))
+    act("$n starts to write some mail.", ch)
     buf = str_format(
         "$n tells you, 'I'll take {:d} zenni for the stamp.'\r\n$n tells you, 'Write your message. (/s saves /h for "
         "help).'",
         STAMP_PRICE)  # fmt: skip
-    act(buf, False, mailman, None, ch, act_target(act_to.vict))
-    act("@C$n@w starts writing a letter.@n", True, ch, None, None, act_target(act_to.room))
+    act(buf, mailman, vict=ch, to=To.VICT)
+    act("@C$n@w starts writing a letter.@n", ch)
     ch.gold = ch.gold - STAMP_PRICE
     set_flag(ch, PlayerFlag.MAILING, True)  # string_write() sets writing.
 
@@ -169,17 +167,15 @@ def _letter_written(d: GameSession, recipient: int, action: StringAdd) -> None:
 def _postmaster_check_mail(ch: Character, mailman: Character, cmd: Match | None, arg: str) -> None:
     g = ch.world
     if has_mail(g, ch.idnum):
-        act("$n tells you, 'You have mail waiting.'", False, mailman, None, ch, act_target(act_to.vict))
+        act("$n tells you, 'You have mail waiting.'", mailman, vict=ch, to=To.VICT)
     else:
-        act("$n tells you, 'Sorry, you don't have any mail waiting.'", False, mailman, None, ch,
-            act_target(act_to.vict))  # fmt: skip
+        act("$n tells you, 'Sorry, you don't have any mail waiting.'", mailman, vict=ch, to=To.VICT)
 
 
 def _postmaster_receive_mail(ch: Character, mailman: Character | None, cmd: Match | None, arg: str) -> None:
     g = ch.world
     if not has_mail(g, ch.idnum) and mailman is not None:
-        act("$n tells you, 'Sorry, you don't have any mail waiting.'", False, mailman, None, ch,
-            act_target(act_to.vict))  # fmt: skip
+        act("$n tells you, 'Sorry, you don't have any mail waiting.'", mailman, vict=ch, to=To.VICT)
         return
     while has_mail(g, ch.idnum):
         obj = g.create_object()
@@ -210,8 +206,8 @@ def _postmaster_receive_mail(ch: Character, mailman: Character | None, cmd: Matc
 
         if desc_is_playing(nn(ch.desc)) and mailman is not None:
             ch.inventory.add(obj)
-            act("$n gives you a piece of mail.", False, mailman, None, ch, act_target(act_to.vict))
-            act("$N gives $n a piece of mail.", False, ch, None, mailman, act_target(act_to.room))
+            act("$n gives you a piece of mail.", mailman, vict=ch, to=To.VICT)
+            act("$N gives $n a piece of mail.", ch, vict=mailman, hide_invisible=False)
         else:
             obj.extract()
 

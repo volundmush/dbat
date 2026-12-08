@@ -23,11 +23,10 @@ from dbat.consts import (
     ExtraFlag,
     Position,
     Stat,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.files import append as append_file
@@ -392,39 +391,19 @@ class CmdCommune(Command):
             ch.reveal_hiding(0)
             act(
                 "@cYou close your eyes and try to commune with the Eldritch Star. You are unable to concentrate though.@n",
-                True,
                 ch,
-                None,
-                None,
-                act_target(act_to.actor),
+                to=To.ACTOR,
             )
-            act(
-                "@W$n closes $s eyes for a moment. Then $e reopens them and frowns.@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
+            act("@W$n closes $s eyes for a moment. Then $e reopens them and frowns.@n", ch)
         else:
             ch.lose_stamina(cost, 0)  # quirk: it takes stamina, while saying it replenishes it
             ch.reveal_hiding(0)
             act(
                 "@cYou close your eyes and commune with the Eldritch Star spiritually. You feel your stamina replenish some.@n",
-                True,
                 ch,
-                None,
-                None,
-                act_target(act_to.actor),
+                to=To.ACTOR,
             )
-            act(
-                "@W$n closes $s eyes for a moment. Then $e reopens them and smiles.@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
+            act("@W$n closes $s eyes for a moment. Then $e reopens them and smiles.@n", ch)
         ch.wait = PULSE_2SEC
 
 
@@ -479,26 +458,12 @@ class CmdPose(Command):
 
         ch.reveal_hiding(0)
         if prob < perc:
-            act(
-                "@WYou attempt to strike an awe inspiring pose, but end up falling on your face!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.actor),
-            )
-            act(
-                "@C$n@W attempts to strike an awe inspiring pose, but ends up falling on $s face!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
+            act("@WYou attempt to strike an awe inspiring pose, but end up falling on your face!@n", ch, to=To.ACTOR)
+            act("@C$n@W attempts to strike an awe inspiring pose, but ends up falling on $s face!@n", ch)
         else:
             to_char, to_room = _POSES[rand_number(g, 1, 4) - 1]
-            act(to_char, True, ch, None, None, act_target(act_to.actor))
-            act(to_room, True, ch, None, None, act_target(act_to.room))
+            act(to_char, ch, to=To.ACTOR)
+            act(to_room, ch)
             ch.send("@WYou feel your confidence increase! @G+8 Str @Wand@G +8 Agl!@n\r\n")
             ch.assign_affect(AffFlag.SPECIAL_POSE, Skill.SPECIAL_POSE, -1, 8, 0, 0, 8, 0, 0)
             save_player(ch)

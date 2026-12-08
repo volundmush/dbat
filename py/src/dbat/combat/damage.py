@@ -11,10 +11,10 @@ from typing import Final
 
 from dbat.combat.arith import add_percent, add_share
 from dbat.combat.kinds import AttackKind
-from dbat.consts import AffFlag, BonusTrait, FightPreference, PlayerFlag, act_to
+from dbat.consts import AffFlag, BonusTrait, FightPreference, PlayerFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -65,9 +65,8 @@ def attack_damage(ch: Character, kind: AttackKind, skill: int, share: float = 0)
 def _enraged(ch: Character, kind: AttackKind, damage: int) -> int:
     """A halfbreed's fury: half more from a strike, and perhaps kept; double from anything else, and spent."""
     damage = int(damage * 1.5) if kind.raged else damage * 2
-    act("Your rage magnifies your attack power!", True, ch, None, None, act_target(act_to.actor))
-    act("Swirling energy flows around $n as $e releases $s rage in the attack!", True, ch, None, None,
-        act_target(act_to.room))  # fmt: skip
+    act("Your rage magnifies your attack power!", ch, to=To.ACTOR)
+    act("Swirling energy flows around $n as $e releases $s rage in the attack!", ch)
     if kind.raged:
         if rand_number(ch.world, 1, 10) < 7:
             return damage

@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, ClassVar
 
-from dbat.consts import UID_CHAR, AdminLevel, AffFlag, Direction, FindFlag, RoomFlag, act_to
+from dbat.consts import UID_CHAR, AdminLevel, AffFlag, Direction, FindFlag, RoomFlag
 from dbat.dg.diagnostics import obj_room, script_log
 from dbat.dg.uids import (
     get_char_by_obj,
@@ -29,6 +29,7 @@ from dbat.util.args import take_arg
 from dbat.util.ctype import is_digit
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, room_vnum
+lazy from dbat.net.messages import To
 lazy from dbat.systems.search import get_char_room_vis, get_char_vis, get_obj_vis, search_target
 
 if TYPE_CHECKING:
@@ -119,13 +120,13 @@ def first_char(s: str) -> str:
 
 def echo_around(msg: str, ch: Character) -> None:
     """msg to everyone in ch's room but ch, with ch's name in it made $n."""
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import act
     from dbat.util.stringutils import search_replace
 
     who = ch.display_name()
     if who:  # empty for a mob with no short description
         msg = search_replace(msg, who, "$n")
-    act(msg, True, ch, None, None, act_target(act_to.room))
+    act(msg, ch)
 
 
 @dataclass(slots=True)
@@ -199,10 +200,10 @@ class ObjectRunner(Runner["Object"]):
             return
         first = r.occupants.first()
         assert first is not None
-        write_with_names(text, first, act_to.room)
+        write_with_names(text, first, To.ROOM)
         first = r.occupants.first()  # (looked up again, as the C++ does)
         assert first is not None
-        write_with_names(text, first, act_to.actor)
+        write_with_names(text, first, To.ACTOR)
 
     def echo_around(self, msg: str, ch: Character) -> None:
         echo_around(msg, ch)
@@ -281,22 +282,22 @@ class RoomRunner(Runner["Room"]):
         return Direction.by_id(parse_int(word))
 
     def echo_to(self, room: room_vnum, text: str) -> None:
-        """text to everyone in room: since you can't use act(..., act_to.room) for a room, it goes to the room and the
+        """text to everyone in room: since you can't use act(..., to=To.ROOM) for a room, it goes to the room and the
         actor for its first occupant. (just dont use $n or you might get strange results)"""
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import act
 
         r = self.g.room(room)
         assert r is not None
         if not r.people:  # no one is in the room
             return
-        act(text, False, r.occupants.first(), None, None, act_target(act_to.room))
-        act(text, False, r.occupants.first(), None, None, act_target(act_to.actor))
+        act(text, r.occupants.first(), hide_invisible=False)
+        act(text, r.occupants.first(), to=To.ACTOR)
 
     def echo_around(self, msg: str, ch: Character) -> None:
         """quirk: a room's echoaround is write_with_names(), so the name isn't made $n"""
         from dbat.dg.messages import write_with_names
 
-        write_with_names(msg, ch, act_to.room)
+        write_with_names(msg, ch, To.ROOM)
 
     def destination(self, word: str) -> room_vnum | None:
         """The room a teleport numbers, None if there's none."""

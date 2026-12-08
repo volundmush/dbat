@@ -6,22 +6,22 @@ from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, Landing
 from dbat.combat.kinds import HitSpot
-from dbat.net.messages import act_msgs
+from dbat.net.messages import ActMessages
 
 BREATH = AttackText(
-    block=act_msgs(
+    block=ActMessages(
         "",
         "@WYou move quickly and block @C$n's@W fiery breath!@n",
         "@C$N@W moves quickly and blocks @c$n's@W fiery breath!@n",
         True,
     ),
-    dodge=act_msgs(
+    dodge=ActMessages(
         "",
         "@WYou dodge the fiery jets of flames coming from @C$n's@W mouth!@n",
         "@C$N@W manages to dodge the fiery jets of flames coming from @c$n's@W mouth!@n",
         True,
     ),
-    miss=act_msgs(
+    miss=ActMessages(
         "",
         "@C$n@W moves to breath flames on you, but misses!@n",
         "@c$n@W moves to breath flames on @C$N@W, but somehow misses!@n",
@@ -30,7 +30,7 @@ BREATH = AttackText(
     landings=(
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
                 "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
@@ -39,7 +39,7 @@ BREATH = AttackText(
         ),
         Landing(
             HitSpot.HEAD,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR face!@n",
                 "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W face!@n",
@@ -48,7 +48,7 @@ BREATH = AttackText(
         ),
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
                 "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
@@ -57,7 +57,7 @@ BREATH = AttackText(
         ),
         Landing(
             HitSpot.ARM,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR arm!@n",
                 "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W arm!@n",
@@ -66,7 +66,7 @@ BREATH = AttackText(
         ),
         Landing(
             HitSpot.LEG,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR leg!@n",
                 "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W leg!@n",
@@ -79,22 +79,22 @@ BREATH = AttackText(
 )
 
 RAM = AttackText(
-    block=act_msgs(
+    block=ActMessages(
         "",
         "@WYou move quickly and block @C$n's@W body as $e tries to ram YOU!@n",
         "@C$N@W moves quickly and blocks @c$n's@W body as $e tries to ram $M!@n",
         True,
     ),
-    dodge=act_msgs(
+    dodge=ActMessages(
         "", "@WYou dodge @C$n's@W attempted ram!@n", "@C$N@W manages to dodge @c$n's@W attempted ram!@n", True
     ),
-    miss=act_msgs(
+    miss=ActMessages(
         "", "@C$n@W moves to ram you, but misses!@n", "@c$n@W moves to ram @C$N@W, but somehow misses!@n", True
     ),
     landings=(
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s body at YOU and rams into YOUR body!@n",
                 "@c$n@W aims $s body at @C$N@W and rams into $S body!@n",
@@ -103,7 +103,7 @@ RAM = AttackText(
         ),
         Landing(
             HitSpot.HEAD,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s body at YOU and rams into YOUR face!@n",
                 "@c$n@W aims $s body at @C$N@W and rams into $S face!@n",
@@ -112,7 +112,7 @@ RAM = AttackText(
         ),
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s body at YOU and rams into YOUR body!@n",
                 "@c$n@W aims $s body at @C$N@W and rams into $S body!@n",
@@ -121,7 +121,7 @@ RAM = AttackText(
         ),
         Landing(
             HitSpot.ARM,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s body at YOU and rams into YOUR arm!@n",
                 "@c$n@W aims $s body at @C$N@W and rams into $S arm!@n",
@@ -130,7 +130,7 @@ RAM = AttackText(
         ),
         Landing(
             HitSpot.LEG,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W aims $s body at YOU and rams into YOUR leg!@n",
                 "@c$n@W aims $s body at @C$N@W and rams into $S leg!@n",
@@ -143,20 +143,22 @@ RAM = AttackText(
 )
 
 FANG_STRIKE = AttackText(
-    parry=act_msgs(
+    parry=ActMessages(
         "",
         "@WYou parry @C$n's@W fang strike with a punch of your own!@n",
         "@C$N@W parries @c$n's@W fang strike with a punch of $S own!@n",
         True,
     ),
-    block=act_msgs(
+    block=ActMessages(
         "",
         "@WYou move quickly and block @C$n's@W fang strike!@n",
         "@C$N@W moves quickly and blocks @c$n's@W fang strike!@n",
         True,
     ),
-    dodge=act_msgs("", "@WYou dodge @C$n's@W fang strike!@n", "@C$N@W manages to dodge @c$n's@W fang strike!@n", True),
-    miss=act_msgs(
+    dodge=ActMessages(
+        "", "@WYou dodge @C$n's@W fang strike!@n", "@C$N@W manages to dodge @c$n's@W fang strike!@n", True
+    ),
+    miss=ActMessages(
         "",
         "@C$n@W moves to fang strike you, but misses!@n",
         "@c$n@W moves to fang strike @C$N@W, but somehow misses!@n",
@@ -165,7 +167,7 @@ FANG_STRIKE = AttackText(
     landings=(
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR body!@n",
                 "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S body!@n",
@@ -174,7 +176,7 @@ FANG_STRIKE = AttackText(
         ),
         Landing(
             HitSpot.HEAD,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR face!@n",
                 "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S face!@n",
@@ -183,7 +185,7 @@ FANG_STRIKE = AttackText(
         ),
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR body!@n",
                 "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S body!@n",
@@ -192,7 +194,7 @@ FANG_STRIKE = AttackText(
         ),
         Landing(
             HitSpot.ARM,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR arm!@n",
                 "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S arm!@n",
@@ -201,7 +203,7 @@ FANG_STRIKE = AttackText(
         ),
         Landing(
             HitSpot.LEG,
-            act_msgs(
+            ActMessages(
                 "",
                 "@C$n@W launches $s body at YOU and sinks $s fang strike into YOUR leg!@n",
                 "@c$n@W launches $s body at @C$N@W and sinks $s fang strike into $S leg!@n",
@@ -214,31 +216,31 @@ FANG_STRIKE = AttackText(
 )
 
 BITE = AttackText(
-    miss_spent=act_msgs(
+    miss_spent=ActMessages(
         "",
         "@C$n@W moves to bite you, but misses!@n",
         "@c$n@W moves to bite @C$N@W, but somehow misses!@n",
         True,
     ),
-    parry=act_msgs(
+    parry=ActMessages(
         "@C$N@W parries your bite with a punch of their own!@n",
         "@WYou parry @C$n's@W bite with a punch of your own!@n",
         "@C$N@W parries @c$n's@W bite with a punch of $S own!@n",
         True,
     ),
-    block=act_msgs(
+    block=ActMessages(
         "@C$N@W moves quickly and blocks your bite!@n",
         "@WYou move quickly and block @C$n's@W bite!@n",
         "@C$N@W moves quickly and blocks @c$n's@W bite!@n",
         True,
     ),
-    dodge=act_msgs(
+    dodge=ActMessages(
         "@C$N@W manages to dodge your bite!@n",
         "@WYou dodge @C$n's@W bite!@n",
         "@C$N@W manages to dodge @c$n's@W bite!@n",
         True,
     ),
-    miss=act_msgs(
+    miss=ActMessages(
         "@WYou move to bite @C$N@W, but miss!@n",
         "@C$n@W moves to bite you, but misses!@n",
         "@c$n@W moves to bite @C$N@W, but somehow misses!@n",
@@ -247,14 +249,16 @@ BITE = AttackText(
     landings=(
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "@WYou bite @C$N's@W face!@n", "@C$n@W bites your face!@n", "@c$n@W bites into $N's face!@n", True
             ),
         ),
-        Landing(HitSpot.HEAD, act_msgs("@WYou bite @C$N@W!@n", "@C$n@W bites you!@n", "@C$n@W bites @c$N@W!@n", True)),
+        Landing(
+            HitSpot.HEAD, ActMessages("@WYou bite @C$N@W!@n", "@C$n@W bites you!@n", "@C$n@W bites @c$N@W!@n", True)
+        ),
         Landing(
             HitSpot.BODY,
-            act_msgs(
+            ActMessages(
                 "@WYou bite @C$N's@W body!@n",
                 "@C$n@W bites you on the body, sending blood flying!@n",
                 "@C$n@W bites @c$N@W on the body, sending blood flying!@n",
@@ -263,7 +267,7 @@ BITE = AttackText(
         ),
         Landing(
             HitSpot.ARM,
-            act_msgs(
+            ActMessages(
                 "@WYou bite @C$N's@W arm!@n",
                 "@C$n@W bites you on the arm!@n",
                 "@C$n@W bites @c$N@W on the arm!@n",
@@ -272,7 +276,7 @@ BITE = AttackText(
         ),
         Landing(
             HitSpot.LEG,
-            act_msgs(
+            ActMessages(
                 "@WYou bite @C$N's@W leg!@n", "@C$n@W bites into your leg!@n", "@c$n@W bites into @c$N's@W leg!@n", True
             ),
         ),

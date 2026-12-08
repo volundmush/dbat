@@ -18,11 +18,10 @@ from dbat.consts import (
     Position,
     PrefFlag,
     Sex,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target, arena_watch
+from dbat.net.messages import To, act, arena_watch
 from dbat.skills import Skill
 from dbat.storage.players import save_player
 from dbat.structs import obj_vnum, room_vnum
@@ -230,19 +229,14 @@ class CmdInstill(Command):
 
         act(
             "@GYou instill the token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@g$n@G instills a token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.room),
         )
         raise_ = token.affect_at(0).modifier
         token.extract()
@@ -303,11 +297,9 @@ class CmdArena(Command):
                     continue
                 act(
                     str_format("@YFighter Number@D: @w{:d}, $N.@n", d.character.idnum),
-                    True,
                     ch,
-                    None,
-                    d.character,
-                    act_target(act_to.actor),
+                    vict=d.character,
+                    to=To.ACTOR,
                 )
                 found = True
             if not found:
@@ -328,15 +320,8 @@ class CmdArena(Command):
         if not fighting:
             ch.send("A fighter with such a number was not found in the arena.\r\n")
             return
-        act(
-            "@wYou start watching the action surrounding that particular fighter in the arena.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act("@C$n@w starts watching the action in the arena.@n", True, ch, None, None, act_target(act_to.room))
+        act("@wYou start watching the action surrounding that particular fighter in the arena.@n", ch, to=To.ACTOR)
+        act("@C$n@w starts watching the action in the arena.@n", ch)
         set_flag(ch, PrefFlag.ARENAWATCH, True)
         ch.arenawatch = num
 

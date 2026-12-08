@@ -28,12 +28,11 @@ from dbat.consts import (
     PlayerFlag,
     PrefFlag,
     StringAdd,
-    act_to,
 )
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, board_info, board_memory, board_msg
 from dbat.util.args import skip_spaces
@@ -348,7 +347,7 @@ def write_board_message(board_vnum: obj_vnum, ch: Character, arg: str) -> None:
     if len(subject) > 45:
         ch.send("Your subject can only be 45 characters long(including colorcode).\r\n")
         return
-    act("@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
+    act("@C$n@w starts writing on the board.@n", ch)
     subject = delete_doubledollar(subject)
 
     ch.send("Write your message.  (/s saves /h for help)\r\n")
@@ -382,7 +381,7 @@ def board_respond(board_vnum: obj_vnum, ch: Character, mnum: int) -> None:
     msg = _new_message(ch, until_nul(str_format("Re: {}", other.subject)))
 
     ch.send("Write your message.  (/s saves /h for help)\r\n\r\n")
-    act("@C$n@w starts writing on the board.@n", True, ch, None, None, act_target(act_to.room))
+    act("@C$n@w starts writing on the board.@n", ch)
 
     msg.data = str_format(
         "\t@D------- @cQuoted message @D-------@w\r\n{}\t@D   ------- @cEnd Quote @D-------@w\r\n", other.data
@@ -424,7 +423,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
 
     board.messages.remove(msg)
     ch.send("Message removed.\r\n")
-    act(str_format("$n just removed message {:d}.", arg), False, ch, None, None, act_target(act_to.room))
+    act(str_format("$n just removed message {:d}.", arg), ch, hide_invisible=False)
     save_board(g, board)
 
 

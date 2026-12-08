@@ -21,7 +21,6 @@ from dbat.consts import (
     Position,
     RoomFlag,
     Sector,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.field_paths import getter, setter
@@ -29,7 +28,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room
 from dbat.entities.room_utils import room_sect
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.storage.etc import save_time
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, obj_vnum, room_vnum
@@ -86,19 +85,12 @@ class CmdSummon(Command):
         ch.reveal_hiding(0)
         act(
             "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise Eternal Dragon Shenron!@W'@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@W$n places the dragon balls on the ground and with both hands outstretched towards them $e says '@CArise Eternal Dragon Shenron!@W'@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
         g.SHENRON = True
         g.DRAGONC = 300

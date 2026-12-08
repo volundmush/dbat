@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import ConnectionState
-lazy from dbat.consts import AffFlag, act_to
+lazy from dbat.consts import AffFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import PARTY_EXCOL, PARTY_EXHAUST, PARTY_PLCOL, party_member
 lazy from dbat.entities.flags import has_flag
@@ -29,7 +29,7 @@ class Following:
 
     def follow(self: Character, leader: Character) -> None:
         """ch follows leader. Do NOT call this before having checked if a circle of followers will arise."""
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
         if self.master is not None:
             mud_log("SYSERR: Assertion failed at add_follower()!")  # the C++'s core_dump()
@@ -38,24 +38,24 @@ class Following:
         self.master = leader
         leader.follower_ids.add(self.id)
 
-        act("You now follow $N.", False, self, None, leader, act_target(act_to.actor))
+        act("You now follow $N.", self, vict=leader, to=To.ACTOR)
         if self.in_room is not None and leader.in_room is not None and leader.can_see(self):
-            act("$n starts following you.", True, self, None, leader, act_target(act_to.vict))
-            act("\r\n$n starts to follow $N.", True, self, None, leader, act_target(act_to.notvict))
+            act("$n starts following you.", self, vict=leader, to=To.VICT)
+            act("\r\n$n starts to follow $N.", self, vict=leader, to=To.NOT_VICT)
 
     def stop_following(self: Character) -> None:
         """Called when stop following persons, or stopping charm. This will NOT do if a character quits/dies!!"""
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
         master = self.master
         if master is None:
             mud_log("SYSERR: Assertion failed at stop_follower()!")  # the C++'s core_dump()
             return
 
-        act("You stop following $N.", False, self, None, master, act_target(act_to.actor))
-        act("$n stops following $N.", True, self, None, master, act_target(act_to.notvict))
+        act("You stop following $N.", self, vict=master, to=To.ACTOR)
+        act("$n stops following $N.", self, vict=master, to=To.NOT_VICT)
         if not (master.is_dead() or (master.desc is not None and master.desc.state == ConnectionState.MENU)):
-            act("$n stops following you.", True, self, None, master, act_target(act_to.vict))
+            act("$n stops following you.", self, vict=master, to=To.VICT)
 
         if self.has_group():
             self.combatexpertise = 0

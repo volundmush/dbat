@@ -21,12 +21,11 @@ from dbat.consts import (
     LogLevel,
     PlayerFlag,
     StringAdd,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.olc.editor import Editor
 from dbat.olc.improved_edit import send_editor_help
 from dbat.storage.etc import save_time
@@ -75,7 +74,7 @@ def news_string_cleanup(d: GameSession, terminator: StringAdd) -> None:
                 CmdReload.run(ch, "news")
     else:
         ch.send("Edit aborted.\r\n")
-        act("$n stops editing the news.", True, ch, None, None, act_target(act_to.room))
+        act("$n stops editing the news.", ch)
 
     # Common cleanup code.
     d.draft = ""
@@ -134,7 +133,7 @@ class TextFileEditor(Editor):
             self.save(slot)
         else:
             self.send("Edit aborted.\r\n")
-            act("$n stops editing some scrolls.", True, self.ch, None, None, act_target(act_to.room))
+            act("$n stops editing some scrolls.", self.ch)
         self.leave()
         self.d.state = ConnectionState.PLAYING
 
@@ -168,6 +167,6 @@ def start_text_file_editor(ch: Character, which: str) -> None:
         ch.send("{}", until_nul(buffer))
     slot = TextSlot(g, attr)
     TextEditor.open(d, slot, size, restores=True, done=lambda action: editor.text_closed(slot, action))
-    act("$n begins editing a text file.", True, ch, None, None, act_target(act_to.room))
+    act("$n begins editing a text file.", ch)
     set_flag(ch, PlayerFlag.WRITING, True)
     d.state = ConnectionState.TEDIT

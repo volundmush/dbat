@@ -39,7 +39,6 @@ from dbat.consts import (
     Sector,
     Sky,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -60,7 +59,7 @@ from dbat.entities.room_utils import (
     room_set_timed,
     room_sunken,
 )
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -147,25 +146,18 @@ def timed_dt(g: GameWorld, ch: Character | None) -> None:
 def _mind_read(ch: Character, gain: int) -> tuple[int, int]:
     """Some of ch's gain taken by whoever reads ch's mind, if their levels are near enough: the gain left, and the
     amount read (0 for none)."""
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import To, act
 
     reader = nn(ch.mindlink)
     if ch.total_level() + 20 < reader.total_level() or ch.total_level() - 20 > reader.total_level():
         reader.send("The level difference between the two of you is too great to gain from mind read.\r\n")
         return gain, 0
-    act("@GYou've absorbed some new experiences from @W$n@G!@n", False, ch, None, reader, act_target(act_to.vict))
+    act("@GYou've absorbed some new experiences from @W$n@G!@n", ch, vict=reader, to=To.VICT)
     read = int(gain * 0.12)
     gain -= read
     given = read if read != 0 else 1
     gain_exp(reader, given)
-    act(
-        "@RYou sense that @W$N@R has stolen some of your experiences with $S mind!@n",
-        False,
-        ch,
-        None,
-        reader,
-        act_target(act_to.actor),
-    )
+    act("@RYou sense that @W$N@R has stolen some of your experiences with $S mind!@n", ch, vict=reader, to=To.ACTOR)
     return gain, read
 
 
@@ -376,19 +368,12 @@ def _barrier_shed(ch: Character) -> None:
     ch.barrier = ch.barrier - loss
     if ch.barrier <= 0:
         ch.barrier = 0
-        act("@cYour barrier disappears.@n", True, ch, None, None, act_target(act_to.actor))
-        act("@c$n@c's barrier disappears.@n", True, ch, None, None, act_target(act_to.room))
+        act("@cYour barrier disappears.@n", ch, to=To.ACTOR)
+        act("@c$n@c's barrier disappears.@n", ch)
     else:
-        act("@cYour barrier loses some energy.@n", True, ch, None, None, act_target(act_to.actor))
+        act("@cYour barrier loses some energy.@n", ch, to=To.ACTOR)
         ch.send("@D[@C{}@D]@n\r\n", add_commas(loss))
-        act(
-            "@c$n@c's barrier sends some sparks into the air as it seems to get a bit weaker.@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
+        act("@c$n@c's barrier sends some sparks into the air as it seems to get a bit weaker.@n", ch)
     if recharge > 0 and ch.current_ki() < ch.maximum_ki():
         ch.gain_ki(recharge, True)
         ch.send("@CYou reabsorb some of the energy lost into your body!@n\r\n")
@@ -780,7 +765,7 @@ def _grow_tail(ch: Character) -> None:
 def _tail_grown(ch: Character) -> None:
     if ch.tail_growth >= 10:
         ch.send("@wYour tail grows back.@n\r\n")
-        act("$n@w's tail grows back.@n", True, ch, None, None, act_target(act_to.room))
+        act("$n@w's tail grows back.@n", ch)
         ch.gain_tail(True)
         ch.tail_growth = 0
 
@@ -806,7 +791,7 @@ def _late_sleeper_wakes(ch: Character) -> None:
         and ch.current_ki() >= ch.maximum_ki()
     ):
         ch.send("You FINALLY wake up.\r\n")
-        act("$n wakes up.", True, ch, None, None, act_target(act_to.room))
+        act("$n wakes up.", ch)
         ch.position = Position.SITTING
 
 
@@ -893,14 +878,14 @@ def _mind_recovers(ch: Character) -> None:
 def _thawed(ch: Character) -> None:
     if has_flag(ch, AffFlag.FROZEN) and rand_number(ch.world, 1, 2) == 2:
         ch.send("@wYou realize you have thawed enough and break out of the ice holding you prisoner!\r\n")
-        act("$n@W breaks out of the ice holding $m prisoner!", True, ch, None, None, act_target(act_to.room))
+        act("$n@W breaks out of the ice holding $m prisoner!", ch)
         set_flag(ch, AffFlag.FROZEN, False)
 
 
 def _withering_beaten(ch: Character) -> None:
     if ch.has_affect_setting(AffFlag.WITHER) and rand_number(ch.world, 1, 6 + _SICK_FAIL) == 2:
         ch.send("@wYour body returns to normal and you beat the withering that plagued you.\r\n")
-        act("$n@W's looks more fit now.", True, ch, None, None, act_target(act_to.room))
+        act("$n@W's looks more fit now.", ch)
         ch.remove_affects_setting(AffFlag.WITHER)
         save_player(ch)
 
@@ -987,7 +972,7 @@ def _check_idling(ch: Character) -> None:
             stop_fighting(fighting)
             stop_fighting(ch)
         _void_load_room(ch)
-        act("$n disappears into the void.", True, ch, None, None, act_target(act_to.room))
+        act("$n disappears into the void.", ch)
         ch.send("You have been idle, and are pulled into a void.\r\n")
         save_player(ch)
         ch.leave()
@@ -1031,22 +1016,8 @@ def _heal_limb(ch: Character) -> None:
             cond = ch.limb(i)
             if 0 < cond < 50:
                 if cond + healrate >= 50:
-                    act(
-                        f"You realize your {name} is no longer broken.",
-                        True,
-                        ch,
-                        None,
-                        None,
-                        act_target(act_to.actor),
-                    )
-                    act(
-                        f"$n starts moving $s {name} gingerly for a moment.",
-                        True,
-                        ch,
-                        None,
-                        None,
-                        act_target(act_to.room),
-                    )
+                    act(f"You realize your {name} is no longer broken.", ch, to=To.ACTOR)
+                    act(f"$n starts moving $s {name} gingerly for a moment.", ch)
                     ch.set_limb(i, cond + healrate)
                     recovered = True
                 else:
@@ -1113,10 +1084,10 @@ def _update_char_objects(ch: Character) -> None:
             eq.value[VAL_LIGHT_TIME] = 3
             if j == 1:
                 ch.send("Your light begins to flicker and fade.\r\n")
-                act("$n's light begins to flicker and fade.", False, ch, None, None, act_target(act_to.room))
+                act("$n's light begins to flicker and fade.", ch, hide_invisible=False)
             elif j == 0:
                 ch.send("Your light sputters out and dies.\r\n")
-                act("$n's light sputters out and dies.", False, ch, None, None, act_target(act_to.room))
+                act("$n's light sputters out and dies.", ch, hide_invisible=False)
                 room_set_light(g, ch.in_room, room_get_light(g, ch.in_room) - 1)
         elif eq.type_flag == ItemType.LIGHT and eq.value[VAL_LIGHT_HOURS] > 0:
             eq.value[VAL_LIGHT_TIME] = eq.value[VAL_LIGHT_TIME] - 1
@@ -1149,7 +1120,7 @@ def _aura_light(i: Character) -> None:
         i.lose_ki(_mana_gain(i) + i.percent_of_maximum_ki(0.05), 0)
     else:
         i.send("You don't have enough energy to keep the aura active.\r\n")
-        act("$n's aura slowly stops shining and fades.\r\n", True, i, None, None, act_target(act_to.room))
+        act("$n's aura slowly stops shining and fades.\r\n", i)
         set_flag(i, PlayerFlag.AURALIGHT, False)
         room_set_light(g, i.in_room, room_get_light(g, i.in_room) - 1)
 
@@ -1173,23 +1144,16 @@ def _swim(i: Character) -> None:
     """Treading deep water, by stamina against what's carried, or drowning."""
     weight = i.carried_weight()
     if i.current_stamina() >= weight:
-        act("@bYou swim in place.@n", True, i, None, None, act_target(act_to.actor))
-        act("@C$n@b swims in place.@n", True, i, None, None, act_target(act_to.room))
+        act("@bYou swim in place.@n", i, to=To.ACTOR)
+        act("@C$n@b swims in place.@n", i)
         i.lose_stamina(weight, 0)
         return
     i.lose_stamina(weight, 0)
-    act("@RYou are drowning!@n", True, i, None, None, act_target(act_to.actor))
-    act(
-        "@C$n@b gulps water as $e struggles to stay above the water line.@n",
-        True,
-        i,
-        None,
-        None,
-        act_target(act_to.room),
-    )
+    act("@RYou are drowning!@n", i, to=To.ACTOR)
+    act("@C$n@b gulps water as $e struggles to stay above the water line.@n", i)
     if i.current_power_level() - i.effective_maximum_power_level() // 3 <= 0:
-        act("@rYou drown!@n", True, i, None, None, act_target(act_to.actor))
-        act("@R$n@r drowns!@n", True, i, None, None, act_target(act_to.room))
+        act("@rYou drown!@n", i, to=To.ACTOR)
+        act("@R$n@r drowns!@n", i)
         die(i, None)
     else:
         i.lose_health(i.effective_maximum_power_level() // 3, 0)
@@ -1211,26 +1175,26 @@ def _breathe(i: Character, space: bool) -> None:
         i.send("You have drowned!\r\n")
         if space:
             i.lose_health_percent(1, 1)
-        act("@W$n@W drowns right in front of you.@n", False, i, None, None, act_target(act_to.room))
+        act("@W$n@W drowns right in front of you.@n", i, hide_invisible=False)
         die(i, None)
 
 
 def _lava_burns(i: Character) -> None:
     g = i.world
-    act("@rYour legs are burned by the lava!@n", True, i, None, None, act_target(act_to.actor))
-    act("@R$n@r's legs are burned by the lava!@n", True, i, None, None, act_target(act_to.room))
+    act("@rYour legs are burned by the lava!@n", i, to=To.ACTOR)
+    act("@R$n@r's legs are burned by the lava!@n", i)
     if i.is_npc() and i.is_humanoid() and rand_number(g, 1, 2) == 2:
         CmdFly.run(i)
     i.lose_health_percent(0.05, 0)
     if i.current_power_level() < 0:
-        act("@rYou have burned to death!@n", True, i, None, None, act_target(act_to.actor))
-        act("@R$n@r has burned to death!@n", True, i, None, None, act_target(act_to.room))
+        act("@rYou have burned to death!@n", i, to=To.ACTOR)
+        act("@R$n@r has burned to death!@n", i)
         die(i, None)
 
 
 def _leave_tank(i: Character, chair: Object) -> None:
-    act("You step out of the now empty healing tank.", True, i, None, None, act_target(act_to.actor))
-    act("@C$n@w steps out of the now empty healing tank.@n", True, i, None, None, act_target(act_to.room))
+    act("You step out of the now empty healing tank.", i, to=To.ACTOR)
+    act("@C$n@w steps out of the now empty healing tank.@n", i)
     set_flag(i, PlayerFlag.HEALT, False)
     chair.sitting = None
     i.sits = None
@@ -1281,11 +1245,11 @@ def _poison(i: Character) -> None:
     cost = next((c for least, c in _POISON_COSTS if con >= least), 0.06)
     if i.current_power_level() - i.effective_maximum_power_level() * cost > 0:
         i.send("You puke as the poison burns through your blood.\r\n")
-        act("$n shivers and then pukes.", True, i, None, None, act_target(act_to.room))
+        act("$n shivers and then pukes.", i)
         i.lose_health(int(i.effective_maximum_power_level() * cost), 0)
         return
     i.send("The poison claims your life!\r\n")
-    act("$n pukes up blood and falls down dead!", True, i, None, None, act_target(act_to.room))
+    act("$n pukes up blood and falls down dead!", i)
     poisoner = i.poisonby
     if poisoner is not None:
         kill_gain(poisoner, i)
@@ -1306,7 +1270,7 @@ def _awake_update(i: Character) -> None:
     _sleep_and_kaioken(i)
     if has_flag(i, AffFlag.BURNED) and rand_number(g, 1, 5) >= 4:
         i.send("Your burns are healed now.\r\n")
-        act("$n@w's burns are now healed.@n", True, i, None, None, act_target(act_to.room))
+        act("$n@w's burns are now healed.@n", i)
         set_flag(i, AffFlag.BURNED, False)
 
     i.gain_health(_hit_gain(i), True)
@@ -1380,8 +1344,8 @@ def _flies(j: Object, text: str) -> None:
     if where is None or not _people(g, where):
         return
     first = g.first_char(_people(g, where))
-    act(text, True, first, j, None, act_target(act_to.actor))
-    act(text, True, first, j, None, act_target(act_to.room))
+    act(text, first, j, to=To.ACTOR)
+    act(text, first, j)
 
 
 _DECAY = {
@@ -1412,10 +1376,10 @@ def _corpse(j: Object) -> bool:
     )
     carrier = j.carried_by
     if carrier is not None:
-        act("$p decays in your hands.", False, carrier, j, None, act_target(act_to.actor))
-        act(gone, True, carrier, j, None, act_target(act_to.room))
+        act("$p decays in your hands.", carrier, j, to=To.ACTOR)
+        act(gone, carrier, j)
     elif (holder := j.holder) is not None:
-        act(gone, True, holder, j, None, act_target(act_to.actor))
+        act(gone, holder, j, to=To.ACTOR)
     for jj in j.inventory:
         jj.leave()
         if j.in_obj is not None:
@@ -1506,8 +1470,8 @@ def _burns_out(j: Object, to_room: str, to_first: str) -> bool:
     where = j.in_room
     if where is not None:
         first = g.first_char(_people(g, where))
-        act(to_room, True, first, j, None, act_target(act_to.room))
-        act(to_first, True, first, j, None, act_target(act_to.actor))
+        act(to_room, first, j)
+        act(to_first, first, j, to=To.ACTOR)
     j.extract()
     return True
 

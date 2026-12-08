@@ -82,14 +82,13 @@ from dbat.consts import (
     Size,
     WearFlag,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import obj_to_room
 from dbat.entities.room_utils import cook_element, room_sect
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -178,19 +177,14 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
     if skill < chance:
         act(
             "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, but unfortunately the ink explodes into a mess instead!@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles up the leaves in $s hands and begins to squeeze. A nasty explosion of a mess is all that follows!@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.room),
         )
         ch.improve_skill(Skill.EXTRACT, 0)
         obj.extract()
@@ -198,19 +192,14 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
         return
     act(
         "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, and manage to get every last drop of ink into it.@n",
-        True,
         ch,
         obj,
-        None,
-        act_target(act_to.actor),
+        to=To.ACTOR,
     )
     act(
         "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles up the leaves in $s hands and begins to squeeze ink carefully from the leaves into a bottle.@n",
-        True,
         ch,
         obj,
-        None,
-        act_target(act_to.room),
     )
     obj.extract()
     bottle.value[(6)] = bottle.value[(6)] + rand_number(g, 4, 6)
@@ -222,19 +211,14 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
         ch.lose_ki(0, 0)
         act(
             "@GAs the last of the ink fills the bottle you infuse a final burst of ki into the bottle.@n",
-            True,
             ch,
             filled,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@GAs the last of the ink fills the bottle @g$n@G infuses a final burst of ki into the bottle.@n ",
-            True,
             ch,
             filled,
-            None,
-            act_target(act_to.room),
         )
     else:
         ch.send("You will need to fill the bottle before giving it a final infusion of ki to complete the process.\r\n")
@@ -316,11 +300,8 @@ def _write_rune(
                 effect.name,
                 flash,
             ),
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             str_format(
@@ -328,11 +309,7 @@ def _write_rune(
                 effect.name,
                 flash,
             ),
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
     else:
         to_char = str_format(
@@ -350,7 +327,7 @@ def _write_rune(
             r.room_name or effect.name,
             flash,
         )
-        act_triple(act_msgs(to_char, to_vict, to_room, True), ch, None, vict)
+        act_triple(ActMessages(to_char, to_vict, to_room, True), ch, None, vict)
     ch.send("@D[@B{:d}@b ink used.@D]@n\r\n", inkcost)
 
     if effect.affect == AffFlag.DONTUSE:
@@ -428,19 +405,14 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
     if prob <= perc:
         act(
             "@WYou attempt to weave $p@W into the desired piece but end up ruining the entire bundle instead.@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@C$n@W attempts to weave $p@W into some type of clothing but ends up ruining the entire bundle instead.@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.room),
         )
         obj.extract()
         ch.wait = PULSE_4SEC
@@ -459,22 +431,8 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
         weaved.set_affect(1, Apply.STRENGTH, grade.str_)
     if grade.intel > 0:
         weaved.set_affect(2, Apply.INTELLIGENCE, grade.intel)
-    act(
-        "@WYou attempt to weave the bundle and manage to create $p@W!@n",
-        True,
-        ch,
-        weaved,
-        None,
-        act_target(act_to.actor),
-    )
-    act(
-        "@C$n@W attempts to weave a bundle into something and manages to create $p@W!@n",
-        True,
-        ch,
-        weaved,
-        None,
-        act_target(act_to.room),
-    )
+    act("@WYou attempt to weave the bundle and manage to create $p@W!@n", ch, weaved, to=To.ACTOR)
+    act("@C$n@W attempts to weave a bundle into something and manages to create $p@W!@n", ch, weaved)
     CmdGet.run(ch, keyword)
     obj.extract()
     ch.wait = PULSE_4SEC
@@ -498,40 +456,25 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         obj_to_room(obj, ch.in_room)
         act(
             "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         ch.send("@YIt's SUPER grand!@n\r\n")
         act(
             "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
-            True,
             ch,
             obj,
-            None,
-            act_target(act_to.room),
         )
         ch.lose_ki(cost, 0)
         return
     if prob <= perc:
         act(
             "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You end up making a poorly formed puddle of goo...@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
-        act(
-            "@C$n@W seems to concentrate for a moment before spitting out a poorly formed puddle of goo...@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
+        act("@C$n@W seems to concentrate for a moment before spitting out a poorly formed puddle of goo...@n", ch)
         ch.lose_ki(cost, 0)
         ch.improve_skill(Skill.SILK, 1)
         return
@@ -540,19 +483,14 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
     obj_to_room(obj, ch.in_room)
     act(
         "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@W piled at your feet!@n",
-        True,
         ch,
         obj,
-        None,
-        act_target(act_to.actor),
+        to=To.ACTOR,
     )
     act(
         "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
-        True,
         ch,
         obj,
-        None,
-        act_target(act_to.room),
     )
     ch.lose_ki(cost, 0)
 
@@ -838,19 +776,12 @@ def _ink_mishap(ch: Character, bottle: Object, skill: int, cost: int) -> bool:
     if skill < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
         act(
             "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
         bottle.extract()
         ch.improve_skill(Skill.RUNIC, 1)
@@ -861,19 +792,12 @@ def _ink_mishap(ch: Character, bottle: Object, skill: int, cost: int) -> bool:
         ch.lose_ki(cost, 0)
         act(
             "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
-            True,
             ch,
-            None,
-            None,
-            act_target(act_to.room),
         )
         ch.improve_skill(Skill.RUNIC, 1)
         bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
@@ -925,8 +849,8 @@ class CmdResize(Command):
                 else "The equipment is already medium sized.\r\n"
             )
             return
-        act("@WYou carefully adjust the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.actor))
-        act("@C$n@W carefully adjusts the size of @c$p@W.@n", True, ch, obj, None, act_target(act_to.room))
+        act("@WYou carefully adjust the size of @c$p@W.@n", ch, obj, to=To.ACTOR)
+        act("@C$n@W carefully adjusts the size of @c$p@W.@n", ch, obj)
         obj.size = size
         ch.lose_stamina(obj.weight + ch.maximum_stamina() // 40, 0)
 
@@ -978,36 +902,26 @@ class CmdDig(Command):
             if not sand:
                 act(
                     "@yYou start digging in a spot of soft dirt. Once you have an appropriately sized hole you drop @G$p@y in and then cover it.@n",
-                    True,
                     ch,
                     obj,
-                    None,
-                    act_target(act_to.actor),
+                    to=To.ACTOR,
                 )
                 act(
                     "@C$n@y starts digging in a spot of soft dirt. Once $e has an appropriately sized hole $e drops @G$p@y in and then covers it.@n",
-                    True,
                     ch,
                     obj,
-                    None,
-                    act_target(act_to.room),
                 )
             else:
                 act(
                     "@YYou start digging in a spot of soft sand. Once you have an appropriately sized hole you drop @G$p@Y in and then cover it.@n",
-                    True,
                     ch,
                     obj,
-                    None,
-                    act_target(act_to.actor),
+                    to=To.ACTOR,
                 )
                 act(
                     "@C$n@Y starts digging in a spot of soft sand. Once $e has an appropriately sized hole $e drops @G$p@Y in and then covers it.@n",
-                    True,
                     ch,
                     obj,
-                    None,
-                    act_target(act_to.room),
                 )
             obj.leave()
             obj_to_room(obj, ch.in_room)
@@ -1022,36 +936,26 @@ class CmdDig(Command):
         if not sand:
             act(
                 "@yYou slowly dig and reveal @G$p@y buried in the dirt! You pull it out and set it on the ground before covering the hole back up.@n",
-                True,
                 ch,
                 fobj,
-                None,
-                act_target(act_to.actor),
+                to=To.ACTOR,
             )
             act(
                 "@C$n@y starts digging and shortly reveals @G$p@y buried in the dirt! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
-                True,
                 ch,
                 fobj,
-                None,
-                act_target(act_to.room),
             )
         else:
             act(
                 "@YYou slowly dig and reveal @G$p@Y buried in the sand! You pull it out and set it on the ground before covering the hole back up.@n",
-                True,
                 ch,
                 fobj,
-                None,
-                act_target(act_to.actor),
+                to=To.ACTOR,
             )
             act(
                 "@C$n@Y starts digging and shortly reveals @G$p@Y buried in the sand! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
-                True,
                 ch,
                 fobj,
-                None,
-                act_target(act_to.room),
             )
         set_flag(fobj, ExtraFlag.BURIED, False)
 
@@ -1131,22 +1035,8 @@ class CmdCook(Command):
             return
         _gather_ingredients(ch, d, True)
         if skill < prob:
-            act(
-                "@wYou screw up the preparation of the recipe and end up wasting the ingredients!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.actor),
-            )
-            act(
-                "@C$n@w starts to prepare some food, but ends up ruining the ingredients instead!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
+            act("@wYou screw up the preparation of the recipe and end up wasting the ingredients!@n", ch, to=To.ACTOR)
+            act("@C$n@w starts to prepare some food, but ends up ruining the ingredients instead!@n", ch)
             ch.improve_skill(Skill.COOKING, 0)
             ch.wait = PULSE_2SEC
             return
@@ -1159,19 +1049,14 @@ class CmdCook(Command):
             expbonus += 3
         act(
             "@wYou carefully prepare the ingredients and then start cooking them. After a while of patience  and skillful care you successfully make @D'@C$p@D'@w!@n",
-            True,
             ch,
             meal,
-            None,
-            act_target(act_to.actor),
+            to=To.ACTOR,
         )
         act(
             "@C$n@w carefully prepares some ingredients and starts cooking them. After a while of patience and skillful care $e succeeds in making @D'@C$p@D'@w!@n",
-            True,
             ch,
             meal,
-            None,
-            act_target(act_to.room),
         )
         ch.improve_skill(Skill.COOKING, 0)
 
@@ -1226,7 +1111,7 @@ class CmdFeed(Command):
             ch.send("You need to be grouped with them first.\r\n")
             return
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@WYou take $p@W and pop it into @C$N@W's mouth!@n",
                 "@C$n@W takes $p@W and pops it into YOUR mouth!@n",
                 "@C$n@W takes $p@W and pops it into @c$N@W's mouth!@n",
@@ -1269,39 +1154,11 @@ class CmdDecapitate(Command):
             AttackType.PIERCE,
             AttackType.STAB,
         ):
-            act(
-                "@C$n@W reaches down and @rcuts@W the head off of @R$p@W!@n",
-                True,
-                ch,
-                obj,
-                None,
-                act_target(act_to.room),
-            )
-            act(
-                "@WYou reach down and @rcut@W the head off of @R$p@W!@n",
-                True,
-                ch,
-                obj,
-                None,
-                act_target(act_to.actor),
-            )
+            act("@C$n@W reaches down and @rcuts@W the head off of @R$p@W!@n", ch, obj)
+            act("@WYou reach down and @rcut@W the head off of @R$p@W!@n", ch, obj, to=To.ACTOR)
         else:
-            act(
-                "@C$n@W reaches down and @rtears@W the head off of @R$p@W!@n",
-                True,
-                ch,
-                obj,
-                None,
-                act_target(act_to.room),
-            )
-            act(
-                "@WYou reach down and @rtear@W the head off of @R$p@W!@n",
-                True,
-                ch,
-                obj,
-                None,
-                act_target(act_to.actor),
-            )
+            act("@C$n@W reaches down and @rtears@W the head off of @R$p@W!@n", ch, obj)
+            act("@WYou reach down and @rtear@W the head off of @R$p@W!@n", ch, obj, to=To.ACTOR)
         obj.value[VAL_CORPSE_HEAD] = 0
 
         head = g.create_object()

@@ -8,11 +8,11 @@ from typing import Final
 from dbat.combat.arith import add_share
 from dbat.combat.groups import leader_sensei
 from dbat.combat.kinds import DamageSort
-from dbat.consts import AffFlag, BonusTrait, MobFlag, PlayerFlag, PrefFlag, RoomFlag, WearSlot, act_to
+from dbat.consts import AffFlag, BonusTrait, MobFlag, PlayerFlag, PrefFlag, RoomFlag, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_gravity
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.util.formatting import str_format
@@ -433,8 +433,7 @@ def _attacker_gain(ch: Character, vict: Character, sort: DamageSort, dmg: int, c
     bonus = 1
     if not vict.is_npc() and has_flag(vict, PrefFlag.INSTRUCT) and vict.practice_points > 10:
         vict.send("You instruct them in proper fighting techniques and strategies.\r\n")
-        act("You take $N's instruction to heart and gain more experience.\r\n", False, ch, None, vict,
-            act_target(act_to.actor))  # fmt: skip
+        act("You take $N's instruction to heart and gain more experience.\r\n", ch, vict=vict, to=To.ACTOR)
         vict.practice_points -= 10
         bonus = 2
     if ch.race is Race.SAIYAN:

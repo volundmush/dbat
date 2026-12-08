@@ -3,7 +3,6 @@
 with reportGeneralTypeIssues off here."""
 
 # pyright: reportGeneralTypeIssues=false
-# ruff: noqa: E501 - made from the C++ one for one (as character_utils.py was)
 
 from __future__ import annotations
 
@@ -186,8 +185,7 @@ class Senses:
         """Whether what ch did gave away their hiding spot: 0 surely, 1 by a roll, 2 to a player who spots them, 3 a
         scouter's beeping heard, 4 surely and quietly."""
         g = self.world
-        from dbat.consts import act_to
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
         from dbat.util.rng import axion_dice, rand_number
 
         if self.is_npc() or not has_flag(self, AffFlag.HIDE):
@@ -197,13 +195,13 @@ class Senses:
         bonus = 10 if has_flag(self, AffFlag.LIQUEFIED) else 0
         revealed = "@MYou feel as though what you just did may have revealed your hiding spot...@n"
         if type_ == 0:
-            act(revealed, True, self, None, None, act_target(act_to.actor))
-            act("@M$n moves a little and you notice them!@n", True, self, None, None, act_target(act_to.room))
+            act(revealed, self, to=To.ACTOR)
+            act("@M$n moves a little and you notice them!@n", self)
             set_flag(self, AffFlag.HIDE, False)
         elif type_ == 1:
             if self.skill(Skill.HIDE) + bonus < axion_dice(g, 0):
-                act(revealed, True, self, None, None, act_target(act_to.actor))
-                act("@M$n moves a little and you notice them!@n", True, self, None, None, act_target(act_to.room))
+                act(revealed, self, to=To.ACTOR)
+                act("@M$n moves a little and you notice them!@n", self)
                 set_flag(self, AffFlag.HIDE, False)
         elif type_ == 2:
             for d in g.each_connection():
@@ -215,21 +213,17 @@ class Senses:
                     continue
                 if tch.skill(Skill.SPOT) + rand1 >= self.skill(Skill.HIDE) + rand2:
                     set_flag(self, AffFlag.HIDE, False)
-                    act("@M$N seems to notice you!@n", True, self, None, tch, act_target(act_to.actor))
+                    act("@M$N seems to notice you!@n", self, vict=tch, to=To.ACTOR)
+                    act("@MYou notice $n's movements reveal $s hiding spot!@n", self, vict=tch, to=To.VICT)
                     act(
-                        "@MYou notice $n's movements reveal $s hiding spot!@n",
-                        True,
+                        "@MYou notice $N look keenly somewhere nearby. At that spot you see $n hiding!@n",
                         self,
-                        None,
-                        tch,
-                        act_target(act_to.vict),
+                        vict=tch,
+                        to=To.NOT_VICT,
                     )
-                    act("@MYou notice $N look keenly somewhere nearby. At that spot you see $n hiding!@n", True, self, None,
-                        tch, act_target(act_to.notvict))  # fmt: skip
                     return
         elif type_ == 3:
-            act("@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", True, self, None, None,
-                act_target(act_to.actor))  # fmt: skip
+            act("@MThe scouter makes some beeping sounds as you tinker with its buttons.@n", self, to=To.ACTOR)
             for d in g.each_connection():
                 if d.state != ConnectionState.PLAYING:
                     continue
@@ -238,8 +232,7 @@ class Senses:
                 if tch is self or tch.in_room != self.in_room:
                     continue
                 if tch.skill(Skill.LISTEN) > axion_dice(g, 0):
-                    act("@MYou notice some beeping sounds that sound really close by.@n", True, self, None, tch,
-                        act_target(act_to.vict))  # fmt: skip
+                    act("@MYou notice some beeping sounds that sound really close by.@n", self, vict=tch, to=To.VICT)
                     break
         elif type_ == 4:
             set_flag(self, AffFlag.HIDE, False)

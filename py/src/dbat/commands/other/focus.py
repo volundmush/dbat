@@ -20,12 +20,11 @@ from dbat.consts import (
     Mutation,
     PlayerFlag,
     Position,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.field_paths import getter
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
@@ -41,10 +40,10 @@ lazy from dbat.commands.offense.general import CmdCharge
 __all__ = ["CmdFocus"]
 
 
-def _act_self(m: act_msgs, ch: Character) -> None:
+def _act_self(m: ActMessages, ch: Character) -> None:
     """to the user, then to the room, of something they do to themselves"""
-    act(m.to_char, True, ch, None, None, act_target(act_to.actor))
-    act(m.to_room, True, ch, None, None, act_target(act_to.room))
+    act(m.to_char, ch, to=To.ACTOR)
+    act(m.to_room, ch)
 
 
 def _focus_cost(ch: Character) -> int:
@@ -103,16 +102,16 @@ class _focus_buff:
     demon_immune: bool = False
     self_no_ki: str
     vict_no_ki: str
-    self_fail: act_msgs  # to_char and to_room
-    vict_fail: act_msgs
+    self_fail: ActMessages  # to_char and to_room
+    vict_fail: ActMessages
     vict_fail_unnamed: bool = False  # quirk: the user's message of a failure on another is act()ed without them
     duration_add: int = 2  # roll_aff_duration(intelligence, this)
     self_flat_duration: bool = False  # quirk: on themselves, it lasts intelligence / 20, unrolled
     pays_first: bool = False  # the ki is spent before the duration is rolled, not after the affect
     self_sets_flag: bool = False  # quirk: on themselves, the flag is set before the affect is
     mods: tuple[int, int, int, int, int, int] = (0, 0, 0, 0, 0, 0)  # str, con, int, agl, wis, spd
-    self_done: act_msgs  # to_char and to_room
-    vict_done: act_msgs
+    self_done: ActMessages  # to_char and to_room
+    vict_done: ActMessages
     before_msgs: _focus_after | None = None
     after: _focus_after | None = None
 
@@ -162,8 +161,8 @@ def _focus_buff_on(ch: Character, name: str, b: _focus_buff) -> None:
         if self:
             _act_self(b.self_fail, ch)
         elif b.vict_fail_unnamed:
-            act(b.vict_fail.to_char, True, ch, None, None, act_target(act_to.actor))
-            act_triple(act_msgs("", b.vict_fail.to_vict, b.vict_fail.to_room, True), ch, None, vict)
+            act(b.vict_fail.to_char, ch, to=To.ACTOR)
+            act_triple(ActMessages("", b.vict_fail.to_vict, b.vict_fail.to_room, True), ch, None, vict)
         else:
             act_triple(b.vict_fail, ch, None, vict)
         return
@@ -266,23 +265,23 @@ _TOUGH = _focus_buff(
     vict_has="They already have tough skin!\r\n",
     self_no_ki="You do not have enough ki to infuse into your skin.\r\n",
     vict_no_ki="You do not have enough ki to infuse into their skin.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki into your skin, but fail in making it tough!",
         "",
         "$n focuses ki into $s skin, but fails in making it tough!",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki into $N's skin, but fail in making it tough!",
         "$n focuses ki into your skin, but fails in making it tough!",
         "$n focuses ki into $N's skin, but fails in making it tough!",
         True,
     ),
     self_flat_duration=True,
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki into your skin, making it tough!", "", "$n focuses ki into $s skin, making it tough!", True
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki into $N's skin, making it tough!",
         "$n focuses ki into your skin, making it tough!",
         "$n focuses ki into $N's skin, making it tough!",
@@ -326,13 +325,13 @@ _MIGHT = _focus_buff(
     ),
     self_no_ki="You do not have enough ki to infuse into your muscles.\r\n",
     vict_no_ki="You do not have enough ki to infuse into their muscles.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki into your muscles, but fail in making them mighty!",
         "",
         "$n focuses ki into $s muscles, but fails in making them mighty!",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki into $N's muscles, but fail in making them mighty!",
         "$n focuses ki into your muscles, but fails in making them mighty!",
         "$n focuses ki into $N's muscles, but fails in making them mighty!",
@@ -341,13 +340,13 @@ _MIGHT = _focus_buff(
     pays_first=True,
     self_sets_flag=True,
     mods=(10, 2, 0, 0, 0, 0),
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki into your muscles, making them mighty!",
         "",
         "$n focuses ki into $s muscles, making them mighty!",
         True,
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki into $N's muscles, making them mighty!",
         "$n focuses ki into your muscles, making them mighty!",
         "$n focuses ki into $N's muscles, making them mighty!",
@@ -379,26 +378,26 @@ _ENLIGHTEN = _focus_buff(
     ),
     self_no_ki="You do not have enough ki to use this skill.\r\n",
     vict_no_ki="You do not have enough ki to use this skill.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki into your mind, but fail in awakening it to cosmic wisdom!",
         "",
         "$n focuses ki into $s mind, but fails in awakening it to cosmic wisdom!",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki into $N's mind, but fail in awakening it to cosmic wisdom!",
         "$n focuses ki into your mind, but fails in awakening it to cosmic wisdom!",
         "$n focuses ki into $N's mind, but fails in awakening it to cosmic wisdom!",
         True,
     ),
     mods=(0, 0, 0, 0, 10, 0),
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki into your mind, awakening it to cosmic wisdom!",
         "",
         "$n focuses ki into $s mind, awakening it to cosmic wisdom!",
         True,
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki into $N's mind, awakening it to cosmic wisdom!",
         "$n focuses ki into your mind, awakening it to cosmic wisdom!",
         "$n focuses ki into $N's mind, awakening it to cosmic wisdom!",
@@ -431,26 +430,26 @@ _GENIUS = _focus_buff(
     ),
     self_no_ki="You do not have enough ki to infuse into your mind.\r\n",
     vict_no_ki="You do not have enough ki to infuse into their mind.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki into your mind, but fail in making it work faster!",
         "",
         "$n focuses ki into $s muscles, but fails in making it work faster!",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki into $N's mind, but fail in making it work faster!",
         "$n focuses ki into your mind, but fails in making it work faster!",
         "$n focuses ki into $N's mind, but fails in making it work faster!",
         True,
     ),
     mods=(0, 0, 10, 0, 0, 0),
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki into your mind, making it work faster!",
         "",
         "$n focuses ki into $s mind, making it work faster!",
         True,
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki into $N's mind, making it work faster!",
         "$n focuses ki into your mind, making it work faster!",
         "$n focuses ki into $N's mind, making it work faster!",
@@ -483,13 +482,13 @@ _FLEX = _focus_buff(
     ),  # quirk: 3, not 10
     self_no_ki="You do not have enough ki to infuse into your limbs.\r\n",
     vict_no_ki="You do not have enough ki to infuse into their limbs.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki into your limbs, but fail in making them more flexible!",
         "",
         "$n focuses ki into $s muscles, but fails in making them more flexible!",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki into $N's limbs, but fail in making them more flexible!",
         "$n focuses ki into your limbs, but fails in making them more flexible!",
         "$n focuses ki into $N's limbs, but fails in making them more flexible!",
@@ -497,13 +496,13 @@ _FLEX = _focus_buff(
     ),
     pays_first=True,
     mods=(0, 0, 0, 10, 0, 0),
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki into your limbs, making them more flexible!",
         "",
         "$n focuses ki into $s limbs, making them more flexible!",
         True,
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki into $N's limbs, making them more flexible!",
         "$n focuses ki into your limbs, making them more flexible!",
         "$n focuses ki into $N's limbs, making them more flexible!",
@@ -520,13 +519,13 @@ _BLESS = _focus_buff(
     vict_has="They already have been blessed!\r\n",
     self_no_ki="You do not have enough ki to bless.\r\n",
     vict_no_ki="You do not have enough ki to bless.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki while chanting spiritual words. Your blessing does nothing though, you must have messed up!",
         "",
         "$n focuses ki while chanting spiritual words. $n seems disappointed.",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki while chanting spiritual words. Your blessing fails!",
         "$n focuses ki while chanting spiritual words. $n places a hand on your head, but nothing happens!",
         "$n focuses ki while chanting spiritual words. $n places a hand on $N's head, but nothing happens!",
@@ -534,13 +533,13 @@ _BLESS = _focus_buff(
     ),
     vict_fail_unnamed=True,
     duration_add=3,
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki while chanting spiritual words. You feel your body recovering at above normal speed!",
         "",
         "$n focuses ki while chanting spiritual words. $n smiles after finishing $s chant.",
         True,
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki while chanting spiritual words. Blessing $N with faster regeneration!",
         "$n focuses ki while chanting spiritual words. $n then places a hand on your head, blessing you!",
         "$n focuses ki while chanting spiritual words. $n then places a hand on $N's head, blessing them!",
@@ -560,13 +559,13 @@ _CURSE = _focus_buff(
     demon_immune=True,
     self_no_ki="You do not have enough ki to CURSE.\r\n",
     vict_no_ki="You do not have enough ki to CURSE.\r\n",
-    self_fail=act_msgs(
+    self_fail=ActMessages(
         "You focus ki while chanting demonic words. Your cursing does nothing though, you must have messed up!",
         "",
         "$n focuses ki while chanting demonic words. $n seems disappointed.",
         True,
     ),
-    vict_fail=act_msgs(
+    vict_fail=ActMessages(
         "You focus ki while chanting demonic words. Your cursing fails!",
         "$n focuses ki while chanting demonic words. $n places a hand on your head, but nothing happens!",
         "$n focuses ki while chanting demonic words. $n places a hand on $N's head, but nothing happens!",
@@ -574,13 +573,13 @@ _CURSE = _focus_buff(
     ),
     vict_fail_unnamed=True,
     duration_add=3,
-    self_done=act_msgs(
+    self_done=ActMessages(
         "You focus ki while chanting demonic words. You feel your body recovering at below normal speed!",
         "",
         "$n focuses ki while chanting demonic words. $n grins after finishing $s chant.",
         True,
     ),
-    vict_done=act_msgs(
+    vict_done=ActMessages(
         "You focus ki while chanting demonic words. cursing $N with slower regeneration!",
         "$n focuses ki while chanting demonic words. $n then places a hand on your head, cursing you!",
         "$n focuses ki while chanting demonic words. $n then places a hand on $N's head, cursing them!",
@@ -616,7 +615,7 @@ def _wither(ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You focus ki into $N's body, but fail in withering it!",
                 "$n focuses ki into your body, but fails in withering it!",
                 "$n focuses ki into $N's body, but fails in withering it!",
@@ -632,7 +631,7 @@ def _wither(ch: Character, name: str) -> None:
     save_player(vict)
     ch.reveal_hiding(0)
     act_triple(
-        act_msgs(
+        ActMessages(
             "You focus ki into $N's body, and succeed in withering it!",
             "$n focuses ki into your body, and succeeds in withering it!",
             "$n focuses ki into $N's body, and succeeds in withering it!",
@@ -666,7 +665,7 @@ def _yoikominminken(ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You focus ki while moving your hands in lulling patterns, but $N doesn't look the least bit sleepy!",
                 "$n focuses ki while moving $s hands in a lulling pattern, but you just don't feel tired.",
                 "$n focuses ki while moving $s hands in a lulling pattern, but $N doesn't look the least bit sleepy!",
@@ -683,7 +682,7 @@ def _yoikominminken(ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You focus ki while moving your hands in lulling patterns, but fail to put $N to sleep!",
                 "$n focuses ki while moving $s hands in a lulling pattern, but you resist the technique!",
                 "$n focuses ki while moving $s hands in a lulling pattern, but $N resists the technique!",
@@ -699,7 +698,7 @@ def _yoikominminken(ch: Character, name: str) -> None:
     ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     act_triple(
-        act_msgs(
+        ActMessages(
             "You focus ki while moving your hands in lulling patterns, putting $N to sleep!",
             "$n focuses ki while moving $s hands in a lulling pattern, before you realise it you are asleep!",
             "$n focuses ki while moving $s hands in a lulling pattern, putting $N to sleep!",
@@ -737,7 +736,7 @@ def _vigor(ch: Character, name: str) -> None:
         ch.reveal_hiding(0)
         if self:
             _act_self(
-                act_msgs(
+                ActMessages(
                     "You focus ki into your very cells, but fail at re-engerizing them!",
                     "",
                     "$n focuses ki and glows green for a moment, $e then frowns.",
@@ -746,7 +745,7 @@ def _vigor(ch: Character, name: str) -> None:
             )
         else:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "You focus ki into $N's very cells, and fail at re-energizing them!",
                     "$n focuses ki into your very cells, but nothing happens!",
                     "$n focuses ki and $N glows green for a moment, $N frowns.",
@@ -771,7 +770,7 @@ def _vigor(ch: Character, name: str) -> None:
     ch.reveal_hiding(0)
     if self:
         _act_self(
-            act_msgs(
+            ActMessages(
                 "You focus ki into your very cells, and manage to re-energize them!",
                 "",
                 "$n focuses ki and glows green for a moment, $e then smiles.",
@@ -780,7 +779,7 @@ def _vigor(ch: Character, name: str) -> None:
         )
     else:
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You focus ki into $N's very cells, and manage to re-energize them!",
                 "$n focuses ki into your very cells, and manages to re-energize them!",
                 "$n focuses ki and $N glows green for a moment, $N smiles.",
@@ -814,7 +813,7 @@ def _cure(ch: Character, name: str) -> None:
         ch.reveal_hiding(0)
         if self:
             _act_self(
-                act_msgs(
+                ActMessages(
                     "You focus ki and aim a pulsing light at your body. Nothing happens!",
                     "",
                     "$n focuses ki and aims a pulsing light at $s body. Nothing seems to happen.",
@@ -823,7 +822,7 @@ def _cure(ch: Character, name: str) -> None:
             )
         else:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "You focus ki and aim a pulsing light at $N's body. Nothing happens.",
                     "$n focuses ki and aims a pulsing light at your body. You are STILL poisoned!",
                     "$n focuses ki and aims a pulsing light at $N's body. $N looks disappointed.",
@@ -839,7 +838,7 @@ def _cure(ch: Character, name: str) -> None:
     ch.reveal_hiding(0)
     if self:
         _act_self(
-            act_msgs(
+            ActMessages(
                 "You focus ki and aim a pulsing light at your body. You feel the poison in your blood disappear!",
                 "",
                 "$n focuses ki and aims a pulsing light at $s body. $n smiles.",
@@ -848,7 +847,7 @@ def _cure(ch: Character, name: str) -> None:
         )
     else:
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You focus ki and aim a pulsing light at $N's body. $e is cured.",
                 "$n focuses ki and aims a pulsing light at your body. You have been cured of your poison!",
                 "$n focuses ki and aims a pulsing light at $N's body. $N smiles.",
@@ -880,7 +879,7 @@ def _poison(ch: Character, name: str) -> None:
         ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "You focus ki and fling poison at $N. You missed!",
                 "$n focuses ki and flings poison at you, but misses!",
                 "$n focuses ki and flings poison at $N, but misses!",
@@ -894,7 +893,7 @@ def _poison(ch: Character, name: str) -> None:
     ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     act_triple(
-        act_msgs(
+        ActMessages(
             "You focus ki and fling poison at $N! The poison burns into $s skin!",
             "$n focuses ki and flings poison at you! The poison burns into your skin!",
             "$n focuses ki and flings poison at $N! The poison burns into $s skin!",
@@ -908,7 +907,7 @@ def _poison(ch: Character, name: str) -> None:
         set_fighting(vict, ch)
     if vict.has_mutation(Mutation.POISONOUS):
         act_triple(
-            act_msgs(
+            ActMessages(
                 "However $N seems unaffected by the poison.",
                 "Your natural immunity to poison prevents it from affecting you.",
                 "However $N seems unaffected by the poison.",

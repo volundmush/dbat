@@ -9,10 +9,9 @@ from dbat.commands.base import Command, Name
 from dbat.consts import (
     AffFlag,
     Position,
-    act_to,
 )
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
 from dbat.systems.songs import DESTINATIONS, NO_KI, TUNES, UNSKILLED, held_instrument
@@ -38,8 +37,8 @@ class CmdSong(Command):
             return
 
         if ch.song is not None:
-            act("@cYou stop playing your ocarina.@n", True, ch, None, None, act_target(act_to.actor))
-            act("@c$n stops playing their ocarina.@n", True, ch, None, None, act_target(act_to.room))
+            act("@cYou stop playing your ocarina.@n", ch, to=To.ACTOR)
+            act("@c$n stops playing their ocarina.@n", ch)
             ch.song = None
             return
 
@@ -88,8 +87,8 @@ class CmdSong(Command):
                 )
                 return
             ch.song = to.song
-        act(t.to_char, True, ch, None, None, act_target(act_to.actor))
-        act(t.to_room, True, ch, None, None, act_target(act_to.room))
+        act(t.to_char, ch, to=To.ACTOR)
+        act(t.to_room, ch)
         if t.song is not None:
             ch.song = t.song
         ch.lose_ki(cost, 0)

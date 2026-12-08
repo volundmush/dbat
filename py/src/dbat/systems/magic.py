@@ -21,11 +21,10 @@ from dbat.consts import (
     MagSave,
     MobFlag,
     Position,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.skills import Spell
 from dbat.structs import GameWorld, affected_type, obj_vnum
 from dbat.util.asserts import nn
@@ -263,7 +262,7 @@ def mag_affects(level: int, ch: Character | None, victim: Character | None, spel
             a.bitvector = effect.bitvector
     if spellnum in (Spell.SLEEP, Spell.HAYASA) and victim.position > Position.SLEEPING:
         victim.send("You feel very sleepy...  Zzzz......\r\n")
-        act("$n goes to sleep.", True, victim, None, None, act_target(act_to.room))
+        act("$n goes to sleep.", victim)
         victim.position = Position.SLEEPING
 
     if _refused(ch, victim, spellnum, af, spell.accum_duration or spell.accum_affect):
@@ -274,9 +273,9 @@ def mag_affects(level: int, ch: Character | None, victim: Character | None, spel
             victim.join_affect(a, spell.accum_duration, False, spell.accum_affect, False)
 
     if spell.to_vict:
-        act(spell.to_vict, False, victim, None, ch, act_target(act_to.actor))
+        act(spell.to_vict, victim, vict=ch, to=To.ACTOR)
     if spell.to_room:
-        act(spell.to_room, True, victim, None, ch, act_target(act_to.room))
+        act(spell.to_room, victim, vict=ch)
 
 
 def _falls_asleep(ch: Character, victim: Character) -> bool:
@@ -340,9 +339,9 @@ def mag_areas(level: int, ch: Character | None, spellnum: Spell) -> None:
         to_char = "You gesture and the earth begins to shake all around you!"
         to_room = "$n gracefully gestures and the earth begins to shake violently!"
     if to_char:
-        act(to_char, False, ch, None, None, act_target(act_to.actor))
+        act(to_char, ch, to=To.ACTOR)
     if to_room:
-        act(to_room, False, ch, None, None, act_target(act_to.room))
+        act(to_room, ch, hide_invisible=False)
 
     for tch in g.room_people(ch.in_room):
         # The skips: 1: the caster, 2: immortals, 3: if no pk on this mud, skips over all players, 4: pets (charmed
@@ -416,9 +415,9 @@ def mag_unaffects(level: int, ch: Character | None, victim: Character | None, sp
         return
 
     victim.remove_affects_of(spell)
-    act(to_vict, False, victim, None, ch, act_target(act_to.actor))
+    act(to_vict, victim, vict=ch, to=To.ACTOR)
     if to_room:
-        act(to_room, True, victim, None, ch, act_target(act_to.room))
+        act(to_room, victim, vict=ch)
 
 
 def mag_alter_objs(level: int, ch: Character | None, obj: Object | None, spellnum: Spell) -> None:
@@ -458,8 +457,8 @@ def mag_alter_objs(level: int, ch: Character | None, obj: Object | None, spellnu
     if not to_char:
         nn(ch).send(g.config_info.play.NOEFFECT)
     else:
-        act(to_char, True, ch, obj, None, act_target(act_to.actor))
-        act(to_char, True, ch, obj, None, act_target(act_to.room))
+        act(to_char, ch, obj, to=To.ACTOR)
+        act(to_char, ch, obj)
 
 
 def mag_creations(level: int, ch: Character | None, spellnum: Spell) -> None:
@@ -480,8 +479,8 @@ def mag_creations(level: int, ch: Character | None, spellnum: Spell) -> None:
         return
     tobj.add_unique_id()
     ch.inventory.add(tobj)
-    act("$n creates $p.", False, ch, tobj, None, act_target(act_to.room))
-    act("You create $p.", False, ch, tobj, None, act_target(act_to.actor))
+    act("$n creates $p.", ch, tobj, hide_invisible=False)
+    act("You create $p.", ch, tobj, to=To.ACTOR)
     events.load(tobj)
 
 
@@ -555,6 +554,6 @@ def mag_affectsv(level: int, ch: Character | None, victim: Character | None, spe
         return
 
     if to_vict:
-        act(to_vict, False, victim, None, ch, act_target(act_to.actor))
+        act(to_vict, victim, vict=ch, to=To.ACTOR)
     if to_room:
-        act(to_room, True, victim, None, ch, act_target(act_to.room))
+        act(to_room, victim, vict=ch)

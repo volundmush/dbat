@@ -11,10 +11,9 @@ from dbat.consts import (
     PULSE_3SEC,
     AffFlag,
     Position,
-    act_to,
 )
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.rng import rand_number
@@ -131,6 +130,6 @@ class CmdKoteiru(KiAttack):
             return
         g, vict = self.g, self.vict
         if rand_number(g, 1, 4) == 1 and not has_flag(vict, AffFlag.FROZEN) and vict.race is not Race.DEMON:
-            act("@CYour body completely freezes!@n", True, vict, None, None, act_target(act_to.actor))
-            act("@c$n's@C body completely freezes!@n", True, vict, None, None, act_target(act_to.room))
+            act("@CYour body completely freezes!@n", vict, to=To.ACTOR)
+            act("@c$n's@C body completely freezes!@n", vict)
             set_flag(vict, AffFlag.FROZEN, True)

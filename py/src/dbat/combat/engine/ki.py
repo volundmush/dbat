@@ -16,11 +16,11 @@ from dbat.combat.engine.text import CutText, SeverText
 from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight, HitSpot, Outcome
 from dbat.combat.rewards import slay
-from dbat.consts import AffFlag, AttackType, BonusTrait, DeathType, Limb, WearSlot, act_to
+from dbat.consts import AffFlag, AttackType, BonusTrait, DeathType, Limb, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
-from dbat.net.messages import act, act_msgs, act_target
+from dbat.net.messages import ActMessages, To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.util.args import take_arg
@@ -476,14 +476,13 @@ class Cutter(KiAttack):
             limb, msgs = right, text.right
         else:
             return
-        others = act_to.vict if text.told_to_vict else act_to.notvict
-        act(msgs.to_char, True, self.ch, None, vict, act_target(act_to.actor))
-        act(msgs.to_vict, True, self.ch, None, vict, act_target(act_to.vict))
-        act(msgs.to_room, True, self.ch, None, vict, act_target(others))
+        act(msgs.to_char, self.ch, vict=vict, to=To.ACTOR)
+        act(msgs.to_vict, self.ch, vict=vict, to=To.VICT)
+        act(msgs.to_room, self.ch, vict=vict, to=To.VICT if text.told_to_vict else To.NOT_VICT)
         vict.set_limb(limb, 0)
         leave_part(vict, Severed.of(limb))
 
-    def cut_tail(self, msgs: act_msgs) -> None:
+    def cut_tail(self, msgs: ActMessages) -> None:
         if self.vict.has_tail():
             self.tell(msgs)
             self.vict.lose_tail()

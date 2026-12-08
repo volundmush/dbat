@@ -16,12 +16,11 @@ lazy from dbat.consts import (
     PlayerFlag,
     PrefFlag,
     RoomFlag,
-    act_to,
 )
 lazy from dbat.entities import Character, MobTemplate, Object
 lazy from dbat.entities.character_utils import BREAKABLE_UNBREAKABLES, GRAV_NEEDS, GRAV_THRESHOLDS
 lazy from dbat.entities.flags import has_flag, set_flag
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 lazy from dbat.races import Race
 lazy from dbat.senseis import Sensei
 lazy from dbat.skills import Skill, Spell
@@ -161,15 +160,12 @@ class Combat:
 
     def _reaches(self: Character, vict: Character, num: int) -> bool:
         """Whether ch can reach vict, up or down (a Namek stretching to), telling ch why not."""
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
         if vict.altitude != self.altitude and self.race is Race.NAMEK:
-            act("@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
-                act_target(act_to.actor))  # fmt: skip
-            act("@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, self, None, vict,
-                act_target(act_to.vict))  # fmt: skip
-            act("@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
-                act_target(act_to.notvict))  # fmt: skip
+            act("@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", self, vict=vict, to=To.ACTOR)
+            act("@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", self, vict=vict, to=To.VICT)
+            act("@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", self, vict=vict, to=To.NOT_VICT)
             return True
         if has_flag(self, AffFlag.FLYING) and not has_flag(vict, AffFlag.FLYING) and num == 0:
             self.send("You are too far above them.\r\n")
@@ -211,39 +207,23 @@ class Combat:
         return True
 
     def _escapes(self: Character, blocker: Character, how: str) -> None:
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
-        act(
-            f"$n proves $s great skill and escapes from $N{how}!",
-            True,
-            self,
-            None,
-            blocker,
-            act_target(act_to.notvict),
-        )
+        act(f"$n proves $s great skill and escapes from $N{how}!", self, vict=blocker, to=To.NOT_VICT)
         act(
             f"$n proves $s great skill and escapes from {'your attempted block' if how else 'you'}!",
-            True,
             self,
-            None,
-            blocker,
-            act_target(act_to.vict),
+            vict=blocker,
+            to=To.VICT,
         )
-        act(
-            f"Using your great skill you manage to escape from $N{how}!",
-            True,
-            self,
-            None,
-            blocker,
-            act_target(act_to.actor),
-        )
+        act(f"Using your great skill you manage to escape from $N{how}!", self, vict=blocker, to=To.ACTOR)
         self.blocked = None
         blocker.blocks = None
 
     def gets_past_blockers(self: Character) -> bool:
         """Whether ch gets past whoever blocks their way (saying so either way)."""
         g = self.world
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
         blocker = self.blocked
         if blocker is None:
@@ -254,23 +234,9 @@ class Combat:
                 minimum = min(blocker.aff_abils.cha + rand_number(g, 5, 20), 100)
                 escape = self.skill(Skill.ESCAPE)
                 if not escape or (escape and escape < rand_number(g, minimum, 120)):
-                    act(
-                        "$n tries to leave, but can't outrun $N!",
-                        True,
-                        self,
-                        None,
-                        blocker,
-                        act_target(act_to.notvict),
-                    )
-                    act(
-                        "$n tries to leave, but can't outrun you!",
-                        True,
-                        self,
-                        None,
-                        blocker,
-                        act_target(act_to.vict),
-                    )
-                    act("You try to leave, but can't outrun $N!", True, self, None, blocker, act_target(act_to.actor))
+                    act("$n tries to leave, but can't outrun $N!", self, vict=blocker, to=To.NOT_VICT)
+                    act("$n tries to leave, but can't outrun you!", self, vict=blocker, to=To.VICT)
+                    act("You try to leave, but can't outrun $N!", self, vict=blocker, to=To.ACTOR)
                     if has_flag(self, AffFlag.FLYING) and not has_flag(blocker, AffFlag.FLYING) and self.altitude == 1:
                         blocker.send("You're now floating in the air.\r\n")
                         set_flag(blocker, AffFlag.FLYING, True)
@@ -381,14 +347,7 @@ class Combat:
         for obj in g.room_contents(self.in_room):
             if obj_get_vnum(obj) in (obj_vnum(80), obj_vnum(81)):
                 if obj.target is self or obj.user is self:
-                    act(
-                        "$p @wloses its target and flies off into the distance.@n",
-                        True,
-                        None,
-                        obj,
-                        None,
-                        act_target(act_to.room),
-                    )
+                    act("$p @wloses its target and flies off into the distance.@n", None, obj)
                     obj.extract()
                     continue
 
@@ -405,22 +364,8 @@ class Combat:
             roll = axion_dice(g, 0)
             bonus = {3: 0, 2: 10, 1: 20}.get(ash.cost)
             if bonus is not None and self.aff_abils.intel + bonus > roll:
-                act(
-                    "@GYou clear the air with the shockwaves of your power!@n",
-                    True,
-                    self,
-                    ash,
-                    None,
-                    act_target(act_to.actor),
-                )
-                act(
-                    "@C$n@G clears the air with the shockwaves of $s power!@n",
-                    True,
-                    self,
-                    ash,
-                    None,
-                    act_target(act_to.room),
-                )
+                act("@GYou clear the air with the shockwaves of your power!@n", self, ash, to=To.ACTOR)
+                act("@C$n@G clears the air with the shockwaves of $s power!@n", self, ash)
                 ash.extract()
 
     def gravity_cost(self: Character, num: int) -> bool:
@@ -474,18 +419,11 @@ class Combat:
 
     def cure_knockout(self: Character, announce: bool) -> None:
         from dbat.commands.movement import carry_drop
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import act
 
         if has_flag(self, AffFlag.KNOCKED):
             if announce:
-                act(
-                    "@W$n@W is no longer senseless, and wakes up.@n",
-                    False,
-                    self,
-                    None,
-                    None,
-                    act_target(act_to.room),
-                )
+                act("@W$n@W is no longer senseless, and wakes up.@n", self, hide_invisible=False)
                 self.send("You are no longer knocked out, and wake up!@n\r\n")
             carrier = self.carrier()
             if carrier is not None:
@@ -494,19 +432,19 @@ class Combat:
             self.position = Position.SITTING
 
     def _cure_burn(self: Character, announce: bool) -> None:
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import act
 
         if has_flag(self, AffFlag.BURNED):
             if announce:
                 self.send("Your burns are healed now.\r\n")
-                act("$n@w's burns are now healed.@n", True, self, None, None, act_target(act_to.room))
+                act("$n@w's burns are now healed.@n", self)
             set_flag(self, AffFlag.BURNED, False)
 
     def _cure_poison(self: Character, announce: bool) -> None:
         """(quirk: said whether or not ch was poisoned)"""
-        from dbat.net.messages import act, act_target
+        from dbat.net.messages import To, act
 
-        act("@C$n@W suddenly looks a lot better!@b", False, self, None, None, act_target(act_to.notvict))
+        act("@C$n@W suddenly looks a lot better!@b", self, to=To.NOT_VICT, hide_invisible=False)
         self.remove_affects_of(Spell.POISON)
 
     def restore_status(self: Character, announce: bool) -> None:

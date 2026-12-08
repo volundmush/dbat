@@ -13,10 +13,9 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     PrefFlag,
-    act_to,
 )
 from dbat.entities.flags import has_flag, toggle_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.skills import Skill
 from dbat.systems.guild import slot_count
 from dbat.systems.mail import has_mail
@@ -61,9 +60,9 @@ class CmdAfk(Toggle):
     def announce(self) -> None:
         g, ch = self.g, self.ch
         if has_flag(ch, PrefFlag.AFK):
-            act("$n has gone AFK.", True, ch, None, None, act_target(act_to.room))
+            act("$n has gone AFK.", ch)
             return
-        act("$n has come back from AFK.", True, ch, None, None, act_target(act_to.room))
+        act("$n has come back from AFK.", ch)
         if has_mail(g, ch.idnum):
             ch.send("You have mail waiting.\r\n")
 

@@ -5,7 +5,7 @@ one command each."""
 
 from __future__ import annotations
 
-from dbat.consts import Direction, act_to
+from dbat.consts import Direction
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
 from dbat.systems.search import search_target
@@ -14,6 +14,7 @@ from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_number, parse_int
 from dbat.vnum import room_vnum
 lazy from dbat.dg.messages import send_to_zone, write_with_names
+lazy from dbat.net.messages import To
 
 __all__ = [
     "asound",
@@ -77,7 +78,7 @@ def send(r: ObjectRunner | RoomRunner, argument: str, around: bool = False) -> N
     elif around:
         r.echo_around(msg, ch)
     else:
-        write_with_names(msg, ch, act_to.actor)
+        write_with_names(msg, ch, To.ACTOR)
 
 
 def zoneecho(r: AnyRunner, argument: str) -> None:
@@ -117,7 +118,7 @@ def do_mecho(ch: Character, argument: str) -> None:
     if not argument:
         MobRunner(ch).log("mecho called with no arguments")
         return
-    write_with_names(skip_spaces(argument), ch, act_to.room)
+    write_with_names(skip_spaces(argument), ch, To.ROOM)
 
 
 def do_masound(ch: Character, argument: str) -> None:
@@ -135,7 +136,7 @@ def do_masound(ch: Character, argument: str) -> None:
         newexit = r.exit(door) if r is not None else None
         if newexit is not None and newexit.to_room is not None and newexit.to_room != was_in_room:
             ch.in_room = newexit.to_room
-            write_with_names(text, ch, act_to.room)
+            write_with_names(text, ch, To.ROOM)
     ch.in_room = was_in_room
 
 
@@ -160,7 +161,7 @@ def do_msend(ch: Character, argument: str) -> None:
         return
     victim, msg = _named(ch, argument, "msend")
     if victim is not None:
-        write_with_names(msg, victim, act_to.actor)
+        write_with_names(msg, victim, To.ACTOR)
 
 
 def do_mechoaround(ch: Character, argument: str) -> None:

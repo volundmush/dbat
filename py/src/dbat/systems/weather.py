@@ -23,13 +23,12 @@ from dbat.consts import (
     RoomFlag,
     Sky,
     Sun,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.character_utils import MOON_TIMECHECK
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.storage.players import save_player
 from dbat.structs import GameWorld, time_info_data
@@ -118,8 +117,8 @@ _REVERT_TO_ROOM = (
 def oozaru_transform(ch: Character) -> None:
     if has_flag(ch, PlayerFlag.OOZARU):
         return
-    act(_OOZARU_TO_SELF, True, ch, None, None, act_target(act_to.actor))
-    act(_OOZARU_TO_ROOM, True, ch, None, None, act_target(act_to.room))
+    act(_OOZARU_TO_SELF, ch, to=To.ACTOR)
+    act(_OOZARU_TO_ROOM, ch)
     set_flag(ch, PlayerFlag.OOZARU, True)
 
 
@@ -127,8 +126,8 @@ def oozaru_revert(ch: Character) -> None:
     """Back from oozaru, and asleep."""
     if not has_flag(ch, PlayerFlag.OOZARU):
         return
-    act(_REVERT_TO_SELF, True, ch, None, None, act_target(act_to.actor))
-    act(_REVERT_TO_ROOM, True, ch, None, None, act_target(act_to.room))
+    act(_REVERT_TO_SELF, ch, to=To.ACTOR)
+    act(_REVERT_TO_ROOM, ch)
     ch.position = Position.SLEEPING
     set_flag(ch, PlayerFlag.OOZARU, False)
 
@@ -214,8 +213,8 @@ def _feel_star_phase(ch: Character, phase: int) -> None:
         ch.world.send_to_imm(str_format("Strange Error in star_phase by: {}", ch.display_name()))
         return
     if p.comes(ch.starphase):
-        act(p.to_self, True, ch, None, None, act_target(act_to.actor))
-        act(p.to_room, True, ch, None, None, act_target(act_to.room))
+        act(p.to_self, ch, to=To.ACTOR)
+        act(p.to_room, ch)
         _phase_powerup(ch, phase, p.bonus)
 
 

@@ -7,7 +7,7 @@ from typing import Final, NamedTuple
 from dbat.consts import AffFlag, BonusTrait, Mutation, PlayerFlag, Position, PrefFlag, WearSlot
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.net.messages import act_msgs, act_triple
+from dbat.net.messages import ActMessages, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.util.rng import axion_dice, rand_number
@@ -144,13 +144,13 @@ def defences(vict: Character) -> Defences:
     return Defences(parry, block, dodge)
 
 
-_INTERCEPTS: Final = act_msgs(
+_INTERCEPTS: Final = ActMessages(
     "@YYou move to and manage to intercept the attack aimed at @y$N@Y!@n",
     "@y$n@Y moves to and manages to intercept the attack aimed at YOU!@n",
     "@y$n@Y moves to and manages to intercept the attack aimed at @y$N@Y!@n",
     True,
 )
-_TOO_SLOW: Final = act_msgs(
+_TOO_SLOW: Final = ActMessages(
     "@YYou move to intercept the attack aimed at @y$N@Y, but just not fast enough!@n",
     "@y$n@Y moves to intercept the attack aimed at YOU, but $e wasn't fast enough!@n",
     "@y$n@Y moves to intercept the attack aimed at @y$N@Y, but $e wasn't fast enough!@n",

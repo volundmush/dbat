@@ -10,11 +10,11 @@ from __future__ import annotations
 import functools
 from typing import TYPE_CHECKING
 
-lazy from dbat.consts import AffFlag, PlayerFlag, RoomFlag, act_to
+lazy from dbat.consts import AffFlag, PlayerFlag, RoomFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.character_utils import MOON_TIMECHECK, room_planet_zenith
 lazy from dbat.entities.flags import has_flag
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 lazy from dbat.races import Race
 lazy from dbat.util.rng import rand_number
 lazy from dbat.util.stringutils import add_commas
@@ -172,19 +172,12 @@ class Forms:
                     self.armor = 50000
                 act(
                     "@gYour @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. You quickly shed it and reveal a stronger version that was growing beneath it! At the same time you feel your adrenal sacs to be more efficient@n",
-                    True,
                     self,
-                    None,
-                    None,
-                    act_target(act_to.actor),
+                    to=To.ACTOR,
                 )
                 act(
                     "@G$n's@g @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn@g begins to crack. Suddenly $e sheds the damaged @De@Wx@wo@Ds@Wk@we@Dl@We@wt@Do@Wn and reveals a stronger version that had been growing underneath!@n",
-                    True,
                     self,
-                    None,
-                    None,
-                    act_target(act_to.room),
                 )
                 self.send("@D[@RPL@W: @G+{}@D] [@gStamina@W: @G+{}@D] [@wArmor Index@W: @G+{}@D]@n\r\n", add_commas(plgain), add_commas(stamgain), "50k CAP" if self.armor >= 50000 else add_commas(armorgain))  # fmt: skip
             else:

@@ -16,7 +16,7 @@ from dbat.combat.hit import Hit
 from dbat.combat.kinds import AttackKind, DamageSort, Flight
 from dbat.combat.rewards import slay
 from dbat.commands.offense.texts import flight as texts
-from dbat.consts import AffFlag, ExtraFlag, MobFlag, RoomFlag, Sector, act_to
+from dbat.consts import AffFlag, ExtraFlag, MobFlag, RoomFlag, Sector
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import (
@@ -26,7 +26,7 @@ from dbat.entities.room_utils import (
     room_set_dmg,
     room_set_geffect,
 )
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
@@ -76,24 +76,24 @@ def deflected(ch: Character, vict: Character, title: str, kind: AttackKind, roll
             continue
         if parry_roll(other) > rand_number(g, 1, 140):
             msgs = texts.DEFLECTED_AGAIN
-            act_triple(act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), ch, None, other)
+            act_triple(ActMessages(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), ch, None, other)
             continue
         msgs = texts.DEFLECTED_AT_SOMEONE
-        act_triple(act_msgs(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), vict, None, other)
+        act_triple(ActMessages(told(msgs.to_char), told(msgs.to_vict), told(msgs.to_room), True), vict, None, other)
         Hit(ch, other, attack_damage(ch, kind, roll, share), DamageSort.KI).deal()
         return
     for obj in g.room_contents(ch.in_room):
         if not has_flag(obj, ExtraFlag.UNBREAKABLE) and rand_number(g, 1, 101) >= 80:
             to_char, to_room = texts.DEFLECTED_AT_SOMETHING
-            act(told(to_char), True, vict, obj, None, act_target(act_to.actor))
-            act(told(to_room), True, vict, obj, None, act_target(act_to.room))
+            act(told(to_char), vict, obj, to=To.ACTOR)
+            act(told(to_room), vict, obj)
             Hit(ch, obj, 25, DamageSort.KI).deal()
             return
     if has_flag(g.room(vict.in_room), RoomFlag.SPACE):
         return
     to_char, to_room = texts.DEFLECTED_AT_GROUND
-    act(told(to_char), True, vict, None, None, act_target(act_to.actor))
-    act(told(to_room), True, vict, None, None, act_target(act_to.room))
+    act(told(to_char), vict, to=To.ACTOR)
+    act(told(to_room), vict)
     tech_impact_scenery(ch, vict, vict.in_room, 1)
     _scar(g, ch.in_room)
     _shake_zone(ch, "An explosion shakes the entire area!\r\n")
@@ -115,8 +115,8 @@ def goes_on(ch: Character, vict: Character, flight: Flight, kind: AttackKind, ro
 
 def _both(ch: Character, vict: Character, text: str, room_text: str | None = None) -> None:
     """The same message to ch and the room."""
-    act(text, True, ch, None, vict, act_target(act_to.actor))
-    act(text if room_text is None else room_text, True, ch, None, vict, act_target(act_to.room))
+    act(text, ch, vict=vict, to=To.ACTOR)
+    act(text if room_text is None else room_text, ch, vict=vict)
 
 
 def _goes_straight(ch: Character, vict: Character) -> None:
@@ -204,8 +204,8 @@ class Projectile:
 
     def tell(self, msgs: tuple[str, str]) -> None:
         """The one it is after, and the rest of the room."""
-        act(msgs[0], True, self.vict, self.ball, None, act_target(act_to.actor))
-        act(msgs[1], True, self.vict, self.ball, None, act_target(act_to.room))
+        act(msgs[0], self.vict, self.ball, to=To.ACTOR)
+        act(msgs[1], self.vict, self.ball)
 
     def strikes(self) -> None:
         """Once it is at them: they parry it, or it hits."""
@@ -347,8 +347,8 @@ class FallingBall:
         self.explodes(ch)
 
     def tell(self, msgs: tuple[str, str]) -> None:
-        act(msgs[0], True, self.target, None, None, act_target(act_to.actor))
-        act(msgs[1], True, self.target, None, None, act_target(act_to.room))
+        act(msgs[0], self.target, to=To.ACTOR)
+        act(msgs[1], self.target)
 
     def in_reach(self, ch: Character, vict: Character, *, direct: bool) -> bool:
         """Whether the explosion reaches vict. (A direct hit's spares all the group, another's only the one they lead or
@@ -413,14 +413,14 @@ def charged_balls_tick(g: GameWorld) -> None:
         if obj.kicharge <= 0 or obj_get_vnum(obj) not in CHARGED_BALLS:
             continue
         if obj.distance > 0:
-            act("$p@W descends slowly towards the ground!@n", True, None, obj, None, act_target(act_to.room))
+            act("$p@W descends slowly towards the ground!@n", None, obj)
             obj.distance -= 1
             continue
         kind = _FALLING.get(obj.kitype)
         if kind is None:
             obj.extract()
         elif obj.target is None or obj.user is None:
-            act("$p@W dissipates harmlessly.@n", True, None, obj, None, act_target(act_to.room))
+            act("$p@W dissipates harmlessly.@n", None, obj)
             obj.extract()
         else:
             kind(Sky(g), obj, nn(obj.target), nn(obj.user)).falls()

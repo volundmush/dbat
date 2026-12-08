@@ -647,9 +647,9 @@ _WATCHED_CONTAINERS = (697, 698, 682, 683, 684)
 
 def _look_in_container(ch: Character, obj: Object, bits: object | None) -> None:
     from dbat.commands.informative.show import list_obj_to_char
-    from dbat.consts import ContainerFlag, FindFlag, act_to
+    from dbat.consts import ContainerFlag, FindFlag
     from dbat.entities.objects import obj_get_vnum
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import act
 
     if has_flag(obj, ContainerFlag.CLOSED):
         ch.send("It is closed.\r\n")
@@ -657,7 +657,7 @@ def _look_in_container(ch: Character, obj: Object, bits: object | None) -> None:
     ch.send("{}", obj.short_description)
     v = obj_get_vnum(obj)
     if obj.type_flag == ItemType.CONTAINER and v is not None and v.value in _WATCHED_CONTAINERS:
-        act("$n looks in $p.", True, ch, obj, None, act_target(act_to.room))
+        act("$n looks in $p.", ch, obj)
     if bits == FindFlag.OBJ_INV:
         ch.send(" (carried): \r\n")
     elif bits == FindFlag.OBJ_ROOM:
@@ -818,7 +818,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
     g = ch.world
     from dbat import consts as c
     from dbat.commands.informative.show import look_at_char, show_obj_modifiers, show_obj_to_char
-    from dbat.net.messages import act_msgs, act_triple
+    from dbat.net.messages import ActMessages, act_triple
     from dbat.systems.search import generic_find, get_number, isname, search_target
 
     if ch.desc is None:
@@ -837,7 +837,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
     if found_char is not None:
         look_at_char(found_char, ch)
         if ch is not found_char and not has_flag(ch, c.AffFlag.HIDE):
-            act_triple(act_msgs("", "$n looks at you.", "$n looks at $N.", True), ch, None, found_char)
+            act_triple(ActMessages("", "$n looks at you.", "$n looks at $N.", True), ch, None, found_char)
         return
 
     # Strip off "number." from 2.foo and friends.
@@ -924,7 +924,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
 def look_out_window(ch: Character, arg: str) -> None:
     g = ch.world
     from dbat import consts as c
-    from dbat.net.messages import act, act_target
+    from dbat.net.messages import To, act
     from dbat.systems.search import generic_find, isname
     from dbat.vnum import obj_vnum
 
@@ -975,9 +975,9 @@ def look_out_window(ch: Character, arg: str) -> None:
         ch.send("You don't seem to be able to see outside.\r\n")
         return
     if viewport.action_description:
-        act(viewport.action_description, True, ch, viewport, None, act_target(c.act_to.actor))
+        act(viewport.action_description, ch, viewport, to=To.ACTOR)
     else:
-        act("$n looks out the window.", True, ch, None, None, act_target(c.act_to.room))
+        act("$n looks out the window.", ch)
     ch.send("You look outside and see:\r\n")
     look_at_room(target_room, ch, 0)
 

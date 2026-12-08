@@ -25,13 +25,12 @@ from dbat.consts import (
     PlayerFlag,
     Position,
     Sector,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_sect
-from dbat.net.messages import act, act_msgs, act_target, act_triple
+from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
@@ -67,8 +66,8 @@ def _speed_modifier(ch: Character, vict: Character) -> int:
 class _zanzoken_msgs:
     """What's said when vict zanzokens away from something, and when ch's own zanzoken catches them anyway"""
 
-    dodged: act_msgs
-    caught: act_msgs
+    dodged: ActMessages
+    caught: ActMessages
 
 
 def _zanzoken_escape(ch: Character, vict: Character, msgs: _zanzoken_msgs, cost: int) -> bool:
@@ -103,14 +102,14 @@ class _grapple_hold:
     """The holds grapple takes, by name"""
 
     hold: Hold
-    msgs: act_msgs
+    msgs: ActMessages
     revealed: bool  # whether ch comes out of hiding to do it
 
 
 _GRAPPLE_HOLDS = (
     _grapple_hold(
         Hold.HOLD,
-        act_msgs(
+        ActMessages(
             "@RYou rush at @r$N@R and manage to get $M in a hold from behind!@n",
             "@r$n@R rushes at YOU and manages to get you in a hold from behind!@n",
             "@r$n@R rushes at @r$N@R and manages to get $M in a hold from behind!@n",
@@ -120,7 +119,7 @@ _GRAPPLE_HOLDS = (
     ),
     _grapple_hold(
         Hold.CHOKE,
-        act_msgs(
+        ActMessages(
             "@RYou rush at @r$N@R and manage to grab $S throat with both hands!@n",
             "@r$n@R rushes at YOU and manages to grab your throat with both hands!@n",
             "@r$n@R rushes at @r$N@R and manages to grab $S throat with both hands!@n",
@@ -130,7 +129,7 @@ _GRAPPLE_HOLDS = (
     ),
     _grapple_hold(
         Hold.WRAP,
-        act_msgs(
+        ActMessages(
             "@MMoving quickly you stretch your body out and wrap it around the length of @c$N's@M body! You tighten your body until you begin crushing @c$N@M!",
             "@C$n@M quickly stretches out $s body and wraps it around @RYOU@M! You feel $s body begin to crush your own!@n",
             "@C$n@M quickly stretches out $s body and wraps it around @c$N@M! It appears that @c$N's@M body is being crushed slowly!@n",
@@ -140,7 +139,7 @@ _GRAPPLE_HOLDS = (
     ),
     _grapple_hold(
         Hold.GRAB,
-        act_msgs(
+        ActMessages(
             "@RYou rush at @r$N@R and manage to lock your arm onto $S!@n",
             "@r$n@R rushes at YOU and manages to lock $s arm onto your's!@n",
             "@r$n@R rushes at @r$N@R and manages to lock $s arm onto @r$N's@R!@n",
@@ -150,25 +149,25 @@ _GRAPPLE_HOLDS = (
     ),
 )
 
-_OVERPOWERED = act_msgs(
+_OVERPOWERED = ActMessages(
     "@RYou try to grapple with @r$N@R, but $E manages to overpower you!@n",
     "@r$n@R tries to grapple with YOU, but you manage to overpower $m!@n",
     "@r$n@R tries to grapple with @r$N@R, but $E manages to overpower @r$n@R!@n",
     True,
 )
-_AVOIDED = act_msgs(
+_AVOIDED = ActMessages(
     "@RYou try to grapple with @r$N@R, but $E manages to avoid it!@n",
     "@r$n@R tries to grapple with YOU, but you manage to avoid it!@n",
     "@r$n@R tries to grapple with @r$N@R, but $E manages to avoid it!@n",
     True,
 )
 _GRAPPLE_ZANZOKEN = _zanzoken_msgs(
-    act_msgs(
+    ActMessages(
         "@C$N@c disappears, avoiding your grapple attempt before reappearing!@n",
         "@cYou disappear, avoiding @C$n's@c grapple attempt before reappearing!@n",
         "@C$N@c disappears, avoiding @C$n's@c grapple attempt before reappearing!@n",
     ),
-    act_msgs(
+    ActMessages(
         "@C$N@c disappears, trying to avoid your grapple but your zanzoken is faster!@n",
         "@cYou zanzoken to avoid the grapple attempt but @C$n's@c zanzoken is faster!@n",
         "@C$N@c disappears, trying to avoid @C$n's@c grapple attempt but @C$n's@c zanzoken is faster!@n",
@@ -183,7 +182,7 @@ def _grapple_tried(ch: Character, cost: int) -> None:
     ch.wait = PULSE_4SEC
 
 
-def _grapple_fails(ch: Character, vict: Character, msgs: act_msgs, cost: int) -> None:
+def _grapple_fails(ch: Character, vict: Character, msgs: ActMessages, cost: int) -> None:
     ch.reveal_hiding(0)
     act_triple(msgs, ch, None, vict)
     _grapple_tried(ch, cost)
@@ -215,7 +214,7 @@ class CmdGrapple(Command):
         held = ch.grappling
         if held is not None:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@RYou stop grappling with @r$N@R!@n",
                     "@r$n@R stops grappling with @rYOU!!@n",
                     "@r$n@R stops grappling with @r$N@R!@n",
@@ -291,12 +290,12 @@ class CmdGrapple(Command):
 
 
 _TRIP_ZANZOKEN = _zanzoken_msgs(
-    act_msgs(
+    ActMessages(
         "@C$N@c disappears, avoiding your trip before reappearing!@n",
         "@cYou disappear, avoiding @C$n's@c trip before reappearing!@n",
         "@C$N@c disappears, avoiding @C$n's@c trip before reappearing!@n",
     ),
-    act_msgs(
+    ActMessages(
         "@C$N@c disappears, trying to avoid your trip but your zanzoken is faster!@n",
         "@cYou zanzoken to avoid the trip but @C$n's@c zanzoken is faster!@n",
         "@C$N@c disappears, trying to avoid @C$n's@c trip but @C$n's@c zanzoken is faster!@n",
@@ -348,7 +347,7 @@ class CmdTrip(Command):
         ch.reveal_hiding(0)
         if perc < prob:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@mYou move to trip $N@m, but you screw up and $E keeps $S footing!@n",
                     "@m$n@m moves to trip YOU, but $e screws up and you manage to keep your footing!@n",
                     "@m$n@m moves to trip $N@m, but $e screws up and $N@m manages to keep $S footing!@n",
@@ -367,7 +366,7 @@ class CmdTrip(Command):
                 set_fighting(vict, ch)
             return
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@mYou move to trip $N@m, and manage to knock $M off $S feet!@n",
                 "@m$n@m moves to trip YOU, and manages to knock you off your feet!@n",
                 "@m$n@m moves to trip $N@m, and manages to knock $N@m off $S feet!@n",
@@ -407,8 +406,8 @@ class CmdRip(Command):
             return
         if ch is vict:
             ch.reveal_hiding(0)
-            act("@rYou grab your own tail and yank it off!@n", True, ch, None, None, act_target(act_to.actor))
-            act("@R$n@r grabs $s own tail and yanks it off!@n", True, ch, None, None, act_target(act_to.room))
+            act("@rYou grab your own tail and yank it off!@n", ch, to=To.ACTOR)
+            act("@R$n@r grabs $s own tail and yanks it off!@n", ch)
             vict.lose_tail()
             return
         if ch.current_stamina() < ch.maximum_stamina() // 20:
@@ -418,7 +417,7 @@ class CmdRip(Command):
             ch.lose_stamina(ch.maximum_ki() // 20, 0)
             ch.reveal_hiding(0)
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@rYou reach and grab @R$N's@r tail! With a powerful tug you pull it off!@n",
                     "@RYou feel your tail pulled off!@n",
                     "@R$n@R reaches and grabs @R$N's@r tail! With a powerful tug $e pulls it off!@n",
@@ -434,7 +433,7 @@ class CmdRip(Command):
         ch.reveal_hiding(0)
         if ch.speed() <= vict.speed():
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@rYou rush at @R$N@r and try to grab $S tail, but fail!@n",
                     "@R$n@r rushes at YOU and tries to grab your tail, but fails!@n",
                     "@R$n@R rushes at @R$N@r and tries to grab $S tail, but fails!@n",
@@ -446,7 +445,7 @@ class CmdRip(Command):
             )
         elif ch.current_power_level() > vict.current_power_level() * 2:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@rYou rush at @R$N@r and grab $S tail! With a powerful tug you pull it off!@n",
                     "@R$n@r rushes at YOU and grabs your tail! With a powerful tug $e pulls it off!@n",
                     "@R$n@R rushes at @R$N@r and grab $S tail! With a powerful tug $e pulls it off!@n",
@@ -459,7 +458,7 @@ class CmdRip(Command):
             vict.lose_tail()
         else:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@rYou rush at @R$N@r and grab $S tail! You are too weak to pull it off though!@n",
                     "@R$n@r rushes at YOU and grabs your tail! $e is too weak to pull it off though!@n",
                     "@R$n@R rushes at @R$N@r and grab $S tail! $e is too weak to pull it off though!@n",
@@ -485,8 +484,8 @@ class CmdDrag(Command):
         if dragged is not None:
             ch.drag = None
             dragged.dragged = None
-            act("@wYou stop dragging @C$N@W.@n", True, ch, None, dragged, act_target(act_to.actor))
-            act("@C$n@W stops dragging @c$N@W.@n", True, ch, None, dragged, act_target(act_to.room))
+            act("@wYou stop dragging @C$N@W.@n", ch, vict=dragged, to=To.ACTOR)
+            act("@C$n@W stops dragging @c$N@W.@n", ch, vict=dragged)
             return
         refusal = ""
         if has_flag(ch, PlayerFlag.PILOTING):
@@ -517,7 +516,7 @@ class CmdDrag(Command):
         ch.reveal_hiding(0)
         if vict.position != Position.SLEEPING:
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@wYou try to grab and pull @C$N@W with you, but $E resists!@n",
                     "@C$n@W tries to grab and pull you! However you resist!@n",
                     "@C$n@W tries to grab and pull @c$N@W but $E resists!@n",
@@ -531,25 +530,13 @@ class CmdDrag(Command):
                 set_fighting(vict, ch)
             return
         if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
-            act(
-                "@wYou try to grab and pull @C$N@W with you, but $E is too heavy!@n",
-                True,
-                ch,
-                None,
-                vict,
-                act_target(act_to.actor),
-            )
-            act(
-                "@C$n@W tries to grab and pull @c$N@W but $E is too heavy!@n",
-                True,
-                ch,
-                None,
-                vict,
-                act_target(act_to.room),
-            )
+            act("@wYou try to grab and pull @C$N@W with you, but $E is too heavy!@n", ch, vict=vict, to=To.ACTOR)
+            act("@C$n@W tries to grab and pull @c$N@W but $E is too heavy!@n", ch, vict=vict)
             return
         act_triple(
-            act_msgs("@wYou grab and start dragging @C$N@W.@n", "", "@C$n@W grabs and starts dragging @c$N@W.@n", True),
+            ActMessages(
+                "@wYou grab and start dragging @C$N@W.@n", "", "@C$n@W grabs and starts dragging @c$N@W.@n", True
+            ),
             ch,
             None,
             vict,
@@ -574,20 +561,20 @@ class CmdStop(Command):
         if not ch.fighting:
             ch.send("You are not even fighting!\r\n")
             return
-        act("@CYou move out of your fighting posture.@n", True, ch, None, None, act_target(act_to.actor))
-        act("@c$n@C moves out of $s fighting posture.@n", True, ch, None, None, act_target(act_to.room))
+        act("@CYou move out of your fighting posture.@n", ch, to=To.ACTOR)
+        act("@c$n@C moves out of $s fighting posture.@n", ch)
         stop_fighting(ch)
         ch.wait = PULSE_2SEC
 
 
 # Said by the holder (ch of the act) of the held (its victim): to the rest of the room, the held, then the holder
-_BROKE_LOOSE = act_msgs(
+_BROKE_LOOSE = ActMessages(
     "@c$N@W manages to break loose of your hold!@n",
     "@WYou manage to break loose of @C$n's@W hold!@n",
     "@c$N@W manages to break loose of @C$n's@W hold!@n",
     True,
 )
-_STRUGGLES = act_msgs(
+_STRUGGLES = ActMessages(
     "@c$N@W struggles to break loose of your hold!@n",
     "@WYou struggle to break loose of @C$n's@W hold!@n",
     "@c$N@W struggles to break loose of @C$n's@W hold!@n",
@@ -595,10 +582,10 @@ _STRUGGLES = act_msgs(
 )
 
 
-def _tell_of_hold(m: act_msgs, holder: Character, held: Character) -> None:
-    act(m.to_room, m.hide, holder, None, held, act_target(act_to.notvict))
-    act(m.to_vict, m.hide, holder, None, held, act_target(act_to.vict))
-    act(m.to_char, m.hide, holder, None, held, act_target(act_to.actor))
+def _tell_of_hold(m: ActMessages, holder: Character, held: Character) -> None:
+    act(m.to_room, holder, vict=held, to=To.NOT_VICT, hide_invisible=m.hide)
+    act(m.to_vict, holder, vict=held, to=To.VICT)
+    act(m.to_char, holder, vict=held, to=To.ACTOR)
 
 
 def _struggle(
@@ -676,7 +663,7 @@ class CmdEscape(Command):
                 return
             if grappler.hold is Hold.WRAP:
                 act_triple(
-                    act_msgs(
+                    ActMessages(
                         "@c$N@M flexes with all $S might and causes your body to explode outward into gooey chunks!@n",
                         "@MYou flex with all your might and cause @C$n's@M body to explode outward into gooey chunks!@n",
                         "@c$N@M flexes with all $S might and causes @C$n's@M body to explode outward into gooey chunks!@n",
@@ -686,15 +673,8 @@ class CmdEscape(Command):
                     None,
                     ch,
                 )
-                act(
-                    "@MYou reform your body mere moments later.@n",
-                    True,
-                    grappler,
-                    None,
-                    None,
-                    act_target(act_to.actor),
-                )
-                act("@C$n@M reforms $s body mere moments later.", True, grappler, None, None, act_target(act_to.room))
+                act("@MYou reform your body mere moments later.@n", grappler, to=To.ACTOR)
+                act("@C$n@M reforms $s body mere moments later.", grappler)
             else:
                 _tell_of_hold(_BROKE_LOOSE, grappler, ch)
             _fight_back(ch, grappler)
@@ -703,7 +683,7 @@ class CmdEscape(Command):
 
 def _stop_blocking(ch: Character, blocked: Character) -> None:
     act_triple(
-        act_msgs(
+        ActMessages(
             "@wYou stop blocking @c$N@w.@n", "@C$n@w stops blocking you.@n", "@C$n@w stops blocking @c$N@w.@n", True
         ),
         ch,
@@ -750,7 +730,7 @@ class CmdBlock(Command):
         vict.blocked = ch
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@wYou start blocking @c$N's@w escape.@n",
                 "@C$n@w starts blocking your escape.@n",
                 "@C$n@w starts blocking @c$N's@w escape.@n",
@@ -830,7 +810,7 @@ def _steal_zenni(ch: Character, vict: Character, prob: int, perc: int) -> None:
     if prob <= perc:
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@rYou are caught trying to steal zenni from @R$N@r!@n",
                 "@rYou catch @R$n's@r hand trying to snatch your zenni!@n",
                 "@R$N@r catches @R$n's@r hand trying to snatch $S zenni!@n",
@@ -859,7 +839,7 @@ def _steal_zenni(ch: Character, vict: Character, prob: int, perc: int) -> None:
     if axion_dice(g, 0) > prob:
         ch.send("You think that your movements might have been a bit obvious.\r\n")
         ch.reveal_hiding(0)
-        act("@R$n@r just stole zenni from @R$N@r!@n", True, ch, None, vict, act_target(act_to.room))
+        act("@R$n@r just stole zenni from @R$N@r!@n", ch, vict=vict)
         vict.send("You feel like something may be missing...\r\n")
         if vict.is_npc() and rand_number(g, 1, 3) == 3:
             set_fighting(vict, ch)
@@ -872,7 +852,7 @@ def _steal_worn(ch: Character, vict: Character, arg: str, prob: int, perc: int) 
     g = ch.world
     obj = next((worn for worn in vict.equipment if isname(arg, worn.name) and ch.can_see_object(worn)), None)
     if obj is None:
-        act("$E isn't wearing that item.", False, ch, None, vict, act_target(act_to.actor))
+        act("$E isn't wearing that item.", ch, vict=vict, to=To.ACTOR)
         return
     if vict.position > Position.SLEEPING:
         ch.send("Steal worn equipment from them while they are awake? That's a stupid idea...\r\n")
@@ -885,7 +865,7 @@ def _steal_worn(ch: Character, vict: Character, arg: str, prob: int, perc: int) 
         ch.reveal_hiding(0)
         vict.position = Position.SITTING
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@rYou are caught trying to steal $p@r from @R$N@r!@n",
                 "@rYou feel your body being shifted while you sleep and wake up to find @R$n@r trying to steal $p@r from you!@n",
                 "@R$N@r catches @R$n's@r trying to $p@r from $M during $S sleep!@n",
@@ -897,11 +877,11 @@ def _steal_worn(ch: Character, vict: Character, arg: str, prob: int, perc: int) 
         )
         _caught_stealing(ch, vict, True)
         return
-    act("You unequip $p and steal it.", False, ch, obj, vict, act_target(act_to.actor))
+    act("You unequip $p and steal it.", ch, obj, vict, to=To.ACTOR)
     if axion_dice(g, 0) > prob:
         ch.send("You think that your movements might have been a bit obvious.\r\n")
         ch.reveal_hiding(0)
-        act("@R$n@r just stole $p@r from @R$N@r!@n", True, ch, obj, vict, act_target(act_to.room))
+        act("@R$n@r just stole $p@r from @R$N@r!@n", ch, obj, vict)
         vict.send("You feel your body being disturbed.\r\n")
         vict.improve_skill(Skill.SPOT, 1)
     # quirk: unlike anything else stolen, this isn't logged and doesn't mark the victim
@@ -918,7 +898,7 @@ def _steal_carried(ch: Character, vict: Character, obj: Object, prob: int, perc:
     if prob <= perc:
         ch.reveal_hiding(0)
         act_triple(
-            act_msgs(
+            ActMessages(
                 "@rYou are caught trying to steal $p@r from @R$N@r!@n",
                 "@rYou catch @R$n@r trying to steal $p@r from you!@n",
                 "@R$N@r catches @R$n's@r trying to $p@r!@n",
@@ -930,14 +910,14 @@ def _steal_carried(ch: Character, vict: Character, obj: Object, prob: int, perc:
         )
         _caught_stealing(ch, vict, True)
         return
-    act("You steal $p from $N.", False, ch, obj, vict, act_target(act_to.actor))
+    act("You steal $p from $N.", ch, obj, vict, to=To.ACTOR)
     obj.leave()
     ch.inventory.add(obj)
     _theft_logged(ch, vict, obj.short_description)
     if axion_dice(g, 0) > prob:
         ch.reveal_hiding(0)
         ch.send("You think that your movements might have been a bit obvious.\r\n")
-        act("@R$n@r just stole $p@r from @R$N@r!@n", True, ch, obj, vict, act_target(act_to.room))
+        act("@R$n@r just stole $p@r from @R$N@r!@n", ch, obj, vict)
         vict.send("You feel like something may be missing...\r\n")
         if vict.is_npc() and rand_number(g, 1, 3) == 3:
             set_fighting(vict, ch)
@@ -1008,7 +988,7 @@ class CmdSteal(Command):
         if axion_dice(g, 0) > 100 and awake:  # Unlucky!
             ch.reveal_hiding(0)
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@r$N@R just happens to glance in your direction! What terrible luck!@n",
                     "@RYou just happen to glance behind you and spot @r$n@R trying to STEAL from you!@n",
                     "@r$N@R just happens to glance in @r$n's@R direction and catches $m trying to STEAL!@n",
@@ -1022,7 +1002,7 @@ class CmdSteal(Command):
         if prob + 20 < perc and awake:  # Critical failure!
             ch.reveal_hiding(0)
             act_triple(
-                act_msgs(
+                ActMessages(
                     "@rYou are caught trying to stick your hand in @R$N's@r possessions!@n",
                     "@rYou catch @R$n@r trying to rummage through your possessions!@n",
                     "@R$n@R is caught by @R$N@r as $e sticks $s hand in @R$N's@r possessions!@n",

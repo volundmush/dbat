@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.combat.kinds import HitSpot
-from dbat.consts import VAL_ALL_HEALTH, AffFlag, ExtraFlag, Material, act_to
+from dbat.consts import VAL_ALL_HEALTH, AffFlag, ExtraFlag, Material
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum
 lazy from dbat.commands.objects import perform_remove
@@ -64,8 +64,8 @@ def _loss(vict: Character, worn: Object) -> int:
 
 
 def _tell(vict: Character, worn: Object, does: str) -> None:
-    act(f"@WYour $p@W {does}!@n", False, None, worn, vict, act_target(act_to.vict))
-    act(f"@C$N's@W $p@W {does}!@n", False, None, worn, vict, act_target(act_to.notvict))
+    act(f"@WYour $p@W {does}!@n", None, worn, vict, to=To.VICT)
+    act(f"@C$N's@W $p@W {does}!@n", None, worn, vict, to=To.NOT_VICT, hide_invisible=False)
 
 
 def _tell_blessing(vict: Character) -> None:
@@ -77,4 +77,4 @@ def _tell_blessing(vict: Character) -> None:
         told = "@c...but @C$N's@c body glows red for a moment and the damage grow three times worse!@n"
     else:
         return
-    act(told, True, None, None, vict, act_target(act_to.notvict))
+    act(told, None, vict=vict, to=To.NOT_VICT)

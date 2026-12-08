@@ -35,14 +35,13 @@ from dbat.consts import (
     ShopOperator,
     TradeFlag,
     TradeVerdict,
-    act_to,
 )
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.room_utils import room_get_name
 from dbat.name_table import name_table
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, label_of
@@ -490,20 +489,12 @@ def _shopping_app(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
 
     act(
         "@C$N@W hands you @G$p@W for a moment and let's you examine it before taking it back.@n",
-        True,
         ch,
         obj,
         keeper,
-        act_target(act_to.actor),
+        to=To.ACTOR,
     )
-    act(
-        "@c$N@W hands @C$n@W @G$p@W for a moment and let's $m examine it before taking it back.@n",
-        True,
-        ch,
-        obj,
-        keeper,
-        act_target(act_to.room),
-    )
+    act("@c$N@W hands @C$n@W @G$p@W for a moment and let's $m examine it before taking it back.@n", ch, obj, keeper)
 
     if not ch.skill(Skill.APPRAISE):
         ch.send("You are unskilled at appraising.\r\n")
@@ -653,7 +644,7 @@ def _shopping_buy(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
         keeper.gold = keeper.gold + goldamt
 
     tempstr = _times_message(ch.inventory.first(), "", bought)
-    act(str_format("$n buys {}.", tempstr), False, ch, obj, None, act_target(act_to.room))
+    act(str_format("$n buys {}.", tempstr), ch, obj, hide_invisible=False)
     _tell(keeper, npc_message(shop.message_buy, ch.display_name(), goldamt))
     ch.send("You now have {}.\r\n", tempstr)
 
@@ -766,14 +757,7 @@ def _shopping_sell(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
         else:
             buf = str_format("{} Something really screwy made me buy {:d}.", ch.display_name(), sold)
         _tell(keeper, buf)
-    act(
-        str_format("$n sells something to {}.\r\n", keeper.display_name()),
-        False,
-        ch,
-        obj,
-        None,
-        act_target(act_to.room),
-    )
+    act(str_format("$n sells something to {}.\r\n", keeper.display_name()), ch, obj, hide_invisible=False)
     _tell(keeper, npc_message(shop.message_sell, ch.display_name(), goldamt))
 
     ch.send("The shopkeeper gives you {} zenni.\r\n", add_commas(goldamt))
@@ -886,8 +870,8 @@ def shop_command(ch: Character, keeper: Character, shop: Shop, cmd: Match | None
     if command == "steal":
         if ShopFlag.ALLOW_STEAL not in shop.bitvector:
             argm = str_format("$N shouts '{}'", MSG_NO_STEAL_HERE)
-            act(argm, False, ch, None, keeper, act_target(act_to.actor))
-            act(argm, False, ch, None, keeper, act_target(act_to.room))
+            act(argm, ch, vict=keeper, to=To.ACTOR)
+            act(argm, ch, vict=keeper, hide_invisible=False)
             Social.run(keeper, ch.display_name(), g.commands.match("slap"))
             return True
         return False

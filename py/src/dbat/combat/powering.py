@@ -5,10 +5,10 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.combat.arith import tier
-from dbat.consts import BonusTrait, FightPreference, PlayerFlag, Position, act_to
+from dbat.consts import BonusTrait, FightPreference, PlayerFlag, Position
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.systems.races import race_current_trans_tier
@@ -22,7 +22,7 @@ __all__ = ["charge", "charge_broken", "charge_fades", "form_upkeep", "power_up"]
 
 
 def _room_sees(ch: Character, text: str) -> None:
-    act(text, True, ch, None, None, act_target(act_to.room))
+    act(text, ch)
 
 
 # ---- forms ----
@@ -33,8 +33,7 @@ def form_upkeep(ch: Character) -> None:
     if ch.current_stamina() < ch.maximum_stamina() // 60 and not (
         race_current_trans_tier(ch) == 1 and has_flag(ch, PlayerFlag.FPSSJ)
     ):
-        act("@mExhausted of stamina, your body forcibly reverts from its form.@n", True, ch, None, None,
-            act_target(act_to.actor))  # fmt: skip
+        act("@mExhausted of stamina, your body forcibly reverts from its form.@n", ch, to=To.ACTOR)
         _room_sees(ch, "@C$n @wbreathing heavily, reverts from $s form, returning to normal.@n")
         if ch.kaioken > 0:
             CmdKaioken.run(ch, "0")
@@ -126,7 +125,7 @@ def power_up(ch: Character) -> None:
 
 def _stop(ch: Character, why: str) -> None:
     """ch stops powering up: the messages, and the scouters' last reading."""
-    act(why, True, ch, None, None, act_target(act_to.actor))
+    act(why, ch, to=To.ACTOR)
     _room_sees(ch, "@R$n stops powering up in a flash of light!@n")
     send_to_sense(0, "You sense someone stop powering up", ch)
     reading = str_format("@D[@GBlip@D]@r Rising Powerlevel Final@D: [@Y{}@D]", add_commas(ch.current_power_level()))
@@ -141,7 +140,7 @@ def _rise(ch: Character, cost: int) -> None:
         ch.gain_stamina(int(ch.maximum_stamina() * 0.02), True)
     power = ch.effective_maximum_power_level()
     to_char, to_room = next(((a, r) for under, a, r in _SIGHTS if power < under), _GREATEST_SIGHT)
-    act(to_char, True, ch, None, None, act_target(act_to.actor))
+    act(to_char, ch, to=To.ACTOR)
     _room_sees(ch, to_room)
     send_to_sense(0, "You sense someone powering up", ch)
     send_to_worlds(ch)

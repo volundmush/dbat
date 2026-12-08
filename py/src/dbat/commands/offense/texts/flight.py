@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from dbat.net.messages import act_msgs
+from dbat.net.messages import ActMessages
 
 
 class Falling(NamedTuple):
@@ -17,13 +17,13 @@ class Falling(NamedTuple):
 
 
 # One parried ({} is its name)
-DEFLECTED_AGAIN = act_msgs(
+DEFLECTED_AGAIN = ActMessages(
     "@C$N@W deflects your {}, sending it flying away!@n",
     "@WYou deflect @C$n's@W {} sending it flying away!@n",
     "@C$N@W deflects @c$n's@W {} sending it flying away!@n",
     True,
 )
-DEFLECTED_AT_SOMEONE = act_msgs(
+DEFLECTED_AT_SOMEONE = ActMessages(
     "@WYou watch as the deflected {} slams into @C$N@W, exploding with a roar of blinding light!@n",
     "@c$n@W watches as the deflected {} slams into you! The {} explodes with a roar of blinding light!@n",
     "@c$n@W watches as the deflected {} slams into @C$N@W! The {} explodes with a roar of blinding light!@n",
@@ -39,19 +39,19 @@ DEFLECTED_AT_GROUND = (
 )
 
 # One dodged
-PURSUES = act_msgs(
+PURSUES = ActMessages(
     "@RIt turns around at the last second and begins to pursue @r$N@R!@n",
     "@RIt turns around at the last second and begins to pursue YOU!@n",
     "@RIt turns around at the last second and begins to pursue @r$N@R!@n",
     True,
 )
-FAILS_TO_FOLLOW = act_msgs(
+FAILS_TO_FOLLOW = ActMessages(
     "@RIt fails to follow after @r$N@R!@n",
     "@RIt fails to follow after YOU!@n",
     "@RIt fails to follow after @r$N@R!@n",
     True,
 )
-TURNED_AROUND = act_msgs(
+TURNED_AROUND = ActMessages(
     "@RYou turn it around and send it back after @r$N@R!@n",
     "@W$n @Rturns it around and sends it back after YOU!@n",
     "@W$n @Rturns it around and sends it back after @r$N@R!@n",
@@ -104,25 +104,25 @@ KNOCKED_INTO_SURROUNDINGS = (
     "@wYou manage to deflect the $p@w sending it flying away into the nearby surroundings!@n",
     "@C$n @wmanages to deflect the $p@w sending it flying away into the nearby surroundings!@n",
 )
-LOSES_SIGHT = act_msgs(
+LOSES_SIGHT = ActMessages(
     "@wYou lose sight of @C$N@W and let $p@W fly away!@n",
     "@wYou manage to escape @C$n's@W $p@W!@n",
     "@C$n@W loses sight of @c$N@W and lets $s $p@W fly away!@n",
     True,
 )
-DIRECTS = act_msgs(
+DIRECTS = ActMessages(
     "@RYou move your hand and direct $p@R after @r$N@R!@n",
     "@r$n@R moves $s hand and directs $p@R after YOU!@n",
     "@r$n@R moves $s hand and directs $p@R after @r$N@R!@n",
     True,
 )
-CUT_IN_HALF = act_msgs(
+CUT_IN_HALF = ActMessages(
     "@R$N@r is cut in half by the attack!@n",
     "@rYou are cut in half by the attack!@n",
     "@R$N@r is cut in half by the attack!@n",
     True,
 )
-REGENERATES = act_msgs(
+REGENERATES = ActMessages(
     "@R$N@r is cut in half by the attack but regenerates a moment later!@n",
     "@rYou are cut in half by the attack but regenerate a moment later!@n",
     "@R$N@r is cut in half by the attack but regenerates a moment later!@n",
@@ -152,18 +152,18 @@ OVERPOWERED = (
     "@WYou manage to overpower the attack! You lift up into the sky slowly with it and toss it up and away out of sight!@n",
     "@C$n@W manages to unbelievably overpower the attack! It is lifted up into the sky and tossed away dramatically!@n",
 )
-VANISHES = act_msgs(
+VANISHES = ActMessages(
     "@C$N@c disappears, avoiding the explosion!@n",
     "@cYou disappear, avoiding the explosion!@n",
     "@C$N@c disappears, avoiding the explosion!@n",
 )
-ESCAPES = act_msgs(
+ESCAPES = ActMessages(
     "@c$N@W manages to escape the explosion!@n",
     "@WYou manage to escape the explosion!@n",
     "@c$N@W manages to escape the explosion!@n",
     True,
 )
-CAUGHT = act_msgs(
+CAUGHT = ActMessages(
     "@R$N@r is caught by the explosion!@n",
     "@RYou are caught by the explosion!@n",
     "@R$N@r is caught by the explosion!@n",

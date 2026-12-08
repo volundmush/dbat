@@ -15,7 +15,6 @@ from dbat.consts import (
     MobFlag,
     Position,
     RoomFlag,
-    act_to,
     alignments,
 )
 from dbat.entities import Character
@@ -26,7 +25,7 @@ from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice
 from dbat.vnum import obj_vnum, room_vnum
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 
 __all__ = [
     "BREAKABLE_UNBREAKABLES",
@@ -261,12 +260,12 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
 
     if skill > perc:
         inroom = ch.in_room
-        act("@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
+        act("@C$n@R pursues after the fleeing @c$N@R!@n", ch, vict=vict, to=To.NOT_VICT)
         ch.leave()
         char_to_room(ch, vict.in_room)
-        act("@GYou pursue right after @c$N@G!@n", True, ch, None, vict, act_target(act_to.actor))
-        act("@C$n@R pursues after you!@n", True, ch, None, vict, act_target(act_to.vict))
-        act("@C$n@R pursues after the fleeing @c$N@R!@n", True, ch, None, vict, act_target(act_to.notvict))
+        act("@GYou pursue right after @c$N@G!@n", ch, vict=vict, to=To.ACTOR)
+        act("@C$n@R pursues after you!@n", ch, vict=vict, to=To.VICT)
+        act("@C$n@R pursues after the fleeing @c$N@R!@n", ch, vict=vict, to=To.NOT_VICT)
 
         if ch.follower_ids:
             for fol in ch.followers:
@@ -274,9 +273,9 @@ def roll_pursue(g: GameWorld, ch: Character | None, vict: Character | None) -> b
                     fol.in_room == inroom and fol.position >= Position.STANDING
                     and (not has_flag(ch, AffFlag.ZANZOKEN) or (has_flag(ch, AffFlag.GROUP) and has_flag(fol, AffFlag.GROUP)))
                 ):  # fmt: skip
-                    act("You follow $N.", True, fol, None, ch, act_target(act_to.actor))
-                    act("$n follows after $N.", True, fol, None, ch, act_target(act_to.notvict))
-                    act("$n follows after you.", True, fol, None, ch, act_target(act_to.vict))
+                    act("You follow $N.", fol, vict=ch, to=To.ACTOR)
+                    act("$n follows after $N.", fol, vict=ch, to=To.NOT_VICT)
+                    act("$n follows after you.", fol, vict=ch, to=To.VICT)
                     fol.leave()
                     char_to_room(fol, ch.in_room)
         set_flag(vict, AffFlag.PURSUIT, False)

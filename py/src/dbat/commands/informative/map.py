@@ -14,12 +14,11 @@ from dbat.consts import (
     ObjectDisplay,
     Position,
     Sector,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option, room_sect, room_sunken
-from dbat.net.messages import act, act_msgs, act_target
+from dbat.net.messages import ActMessages, To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld
@@ -51,7 +50,7 @@ def _terrain_bonus(ch: Character) -> float:
     return bonus
 
 
-_FOUND_HIDING = act_msgs("@YYou find @y$N@Y hiding nearby!@n", "@y$n@Y has found your hiding spot!@n",
+_FOUND_HIDING = ActMessages("@YYou find @y$N@Y hiding nearby!@n", "@y$n@Y has found your hiding spot!@n",
                          "@y$n@Y has found @y$N's@Y hiding spot!@n", True)  # fmt: skip
 
 
@@ -74,7 +73,7 @@ def search_room(ch: Character) -> None:
     if ch.skill(Skill.SENSE):
         bonus += ch.skill(Skill.SENSE) * 0.01
     ch.reveal_hiding(0)
-    act("@y$n@Y begins searching the room carefully.@n", True, ch, None, None, act_target(act_to.room))
+    act("@y$n@Y begins searching the room carefully.@n", ch)
     ch.wait = c.PULSE_1SEC
 
     for vict in g.room_people(ch.in_room):
@@ -97,8 +96,8 @@ def search_room(ch: Character) -> None:
 
     for obj in g.room_contents(ch.in_room):
         if c.ExtraFlag.BURIED in obj.extra_flags and perc * bonus > rand_number(g, 50, 200):
-            act("@YYou uncover @y$p@Y, which had been burried here.@n", True, ch, obj, None, act_target(act_to.actor))
-            act("@y$n@Y uncovers @y$p@Y, which had burried here.@n", True, ch, obj, None, act_target(act_to.room))
+            act("@YYou uncover @y$p@Y, which had been burried here.@n", ch, obj, to=To.ACTOR)
+            act("@y$n@Y uncovers @y$p@Y, which had burried here.@n", ch, obj)
             set_flag(obj, c.ExtraFlag.BURIED, False)
             found += 1
     ch.lose_stamina_percent(0.001, 0)
@@ -355,7 +354,7 @@ def search_in_direction(ch: Character, dir_: Direction) -> None:
     from dbat.util.stringutils import fname
 
     ch.send("You search for secret doors.\r\n")
-    act("$n searches the area intently.", True, ch, None, None, act_target(act_to.room))
+    act("$n searches the area intently.", ch)
     # SEARCHING is allowed untrained
     skill_lvl = ch.skill(Skill.SEARCH)
     if ch.race is Race.TRUFFLE or ch.race is Race.HUMAN:

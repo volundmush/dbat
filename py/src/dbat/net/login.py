@@ -26,7 +26,6 @@ from dbat.consts import (
     PrefFlag,
     StringAdd,
     WearSlot,
-    act_to,
     selfdelete_fastwipe,
 )
 from dbat.dg.registry import register_character
@@ -36,7 +35,7 @@ from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
 from dbat.net.menus import find_menu, menu
-from dbat.net.messages import act, act_target
+from dbat.net.messages import act
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
@@ -387,7 +386,7 @@ def _reconnected(d: GameSession) -> None:
     d.send("Reconnecting.\r\n")
     _pay_player_count_rewards(g, _update_player_count(g))
     ch.time.logon = g.now()
-    act("$n has reconnected.", True, ch, None, None, act_target(act_to.room))
+    act("$n has reconnected.", ch)
     mudlog(
         g,
         LogLevel.NORMAL,
@@ -408,11 +407,7 @@ def _usurped(d: GameSession) -> None:
     act(
         "$n suddenly keels over in pain, surrounded by a white aura...\r\n"
         "$n's body has been taken over by a new spirit!",
-        True,
         ch,
-        None,
-        None,
-        act_target(act_to.room),
     )
     ch.rp = d.account.rpp
     mudlog(
@@ -994,7 +989,7 @@ def _enter_game(d: GameSession) -> None:
         return
     load_result = enter_player_game(d)
     ch.send(g.config_info.operation.WELC_MESSG)
-    act("$n has entered the game.", True, ch, None, None, act_target(act_to.room))
+    act("$n has entered the game.", ch)
 
     oldcount = _update_player_count(g)
     ch.time.logon = g.now()

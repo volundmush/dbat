@@ -20,7 +20,6 @@ from dbat.consts import (
     RoomFlag,
     SearchResult,
     Sector,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.character_utils import (
@@ -33,7 +32,7 @@ from dbat.entities.room_utils import (
     room_get_dir_option,
     room_sect,
 )
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
@@ -224,7 +223,7 @@ def do_radar(ch: Character, argument: str) -> None:
         return
 
     ch.wait = PULSE_2SEC
-    act("$n holds up a dragon radar and pushes its button.", False, ch, None, None, act_target(act_to.room))
+    act("$n holds up a dragon radar and pushes its button.", ch, hide_invisible=False)
     found = False
     fcount = 0
     for num in range(20000):
@@ -415,9 +414,9 @@ def _sense_foe(ch: Character, vict: Character) -> None:
     if not sensed(ch, vict):
         ch.send("You will remember their ki signal from now on.\r\n")
         remember_sensed(ch, vict)
-    act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
-    act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
-    act("$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
+    act("You look at $N@n intently for a moment.", ch, vict=vict, to=To.ACTOR)
+    act("$n looks at you intently for a moment.", ch, vict=vict, to=To.VICT)
+    act("$n looks at $N@n intently for a moment.", ch, vict=vict, to=To.NOT_VICT)
     if vict.race is not Race.ANDROID:
         _sense_alignment(ch, vict)
         _sense_power(ch, vict)
@@ -506,9 +505,9 @@ def _sense_way(ch: Character, vict: Character) -> None:
     if dir_ is SearchResult.ERROR:
         ch.send("Hmm.. something seems to be wrong.\r\n")
     elif dir_ is SearchResult.ALREADY_THERE:
-        act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
-        act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
-        act("$n looks at $N intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
+        act("You look at $N@n intently for a moment.", ch, vict=vict, to=To.ACTOR)
+        act("$n looks at you intently for a moment.", ch, vict=vict, to=To.VICT)
+        act("$n looks at $N intently for a moment.", ch, vict=vict, to=To.NOT_VICT)
         if vict.race is not Race.ANDROID:
             _sense_alignment(ch, vict)
             _sense_power(ch, vict)

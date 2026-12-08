@@ -35,7 +35,6 @@ from dbat.consts import (
     SkillKind,
     SkinColor,
     WearSlot,
-    act_to,
 )
 from dbat.entities import Character
 from dbat.entities.characters import clear_char, desc_is_playing
@@ -44,7 +43,7 @@ from dbat.entities.flags import has_flag, set_flag, toggle_flag
 from dbat.entities.relocate import char_to_room
 from dbat.game_enum import GameEnum
 from dbat.net.accounts import reward_offline_user
-from dbat.net.messages import act, act_target
+from dbat.net.messages import To, act
 from dbat.skills import UNUSED_LABEL, Skill, label_of
 from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
 from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
@@ -171,9 +170,9 @@ def _perform_immort_invis(ch: Character, level: int) -> None:
         if tch is ch:
             continue
         if ch.invis_level <= tch.admlevel < level:
-            act("You blink and suddenly realize that $n is gone.", False, ch, None, tch, act_target(act_to.vict))
+            act("You blink and suddenly realize that $n is gone.", ch, vict=tch, to=To.VICT)
         if tch.admlevel < ch.invis_level and tch.admlevel >= level:
-            act("You suddenly realize that $n is standing beside you.", False, ch, None, tch, act_target(act_to.vict))
+            act("You suddenly realize that $n is standing beside you.", ch, vict=tch, to=To.VICT)
     ch.invis_level = level
     ch.send("Your invisibility level is {:d}.\r\n", level)
 
@@ -412,14 +411,19 @@ class CmdAdvance(Command):
         if newlevel < victim.total_level():
             ch.send("You cannot demote a player.\r\n")
         else:
-            act("$n makes some strange gestures.\r\n"
+            act(
+                "$n makes some strange gestures.\r\n"
                 "A strange feeling comes upon you, like a giant hand, light comes down\r\n"
                 "from above, grabbing your body, which begins to pulse with colored\r\n"
                 "lights from inside.\r\n\r\n"
                 "Your head seems to be filled with demons from another plane as your\r\n"
                 "body dissolves to the elements of time and space itself.\r\n\r\n"
                 "Suddenly a silent explosion of light snaps you back to reality.\r\n\r\n"
-                "You feel slightly different.", False, ch, None, victim, act_target(act_to.vict))  # fmt: skip
+                "You feel slightly different.",
+                ch,
+                vict=victim,
+                to=To.VICT,
+            )
 
         ch.send(g.config_info.play.OK)
 
@@ -644,7 +648,7 @@ class CmdFreeze(WizUtil):
         vict.freeze_level = ch.admlevel
         vict.send("A bitter wind suddenly rises and drains every erg of heat from your body!\r\nYou feel frozen!\r\n")
         ch.send("Frozen.\r\n")
-        act("A sudden cold wind conjured from nowhere freezes $n!", False, vict, None, None, act_target(act_to.room))
+        act("A sudden cold wind conjured from nowhere freezes $n!", vict, hide_invisible=False)
         mudlog(
             g,
             LogLevel.BRIEF,
@@ -686,7 +690,7 @@ class CmdThaw(WizUtil):
         set_flag(vict, PlayerFlag.FROZEN, False)
         vict.send("A fireball suddenly explodes in front of you, melting the ice!\r\nYou feel thawed.\r\n")
         ch.send("Thawed.\r\n")
-        act("A sudden fireball conjured from nowhere thaws $n!", False, vict, None, None, act_target(act_to.room))
+        act("A sudden fireball conjured from nowhere thaws $n!", vict, hide_invisible=False)
         return True
 
 
@@ -1335,28 +1339,14 @@ class CmdChown(Command):
 
         act(
             "@n$n makes a magical gesture and $p@n flies from $N to $m.",
-            False,
             ch,
             obj,
             victim,
-            act_target(act_to.notvict),
+            to=To.NOT_VICT,
+            hide_invisible=False,
         )
-        act(
-            "@n$n makes a magical gesture and $p@n flies away from you to $m.",
-            False,
-            ch,
-            obj,
-            victim,
-            act_target(act_to.vict),
-        )
-        act(
-            "@nYou make a magical gesture and $p@n flies away from $N to you.",
-            False,
-            ch,
-            obj,
-            victim,
-            act_target(act_to.actor),
-        )
+        act("@n$n makes a magical gesture and $p@n flies away from you to $m.", ch, obj, victim, to=To.VICT)
+        act("@nYou make a magical gesture and $p@n flies away from $N to you.", ch, obj, victim, to=To.ACTOR)
         if obj is None:  # (the quirk above) the C++'s move of nothing, logged
             mud_log("SYSERR: NULL object passed to obj_from_char.")
         else:

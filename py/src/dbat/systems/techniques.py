@@ -13,7 +13,6 @@ from dbat.consts import (
     Limb,
     Position,
     Sector,
-    act_to,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -27,7 +26,7 @@ from dbat.util.stringutils import parse_int
 lazy from dbat.combat.balance import knock_down
 lazy from dbat.combat.fighting import impact_sound
 lazy from dbat.combat.hit import Hit
-lazy from dbat.net.messages import act, act_target
+lazy from dbat.net.messages import To, act
 lazy from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
 
 __all__ = [
@@ -55,55 +54,34 @@ def tech_handle_zanzoken(ch: Character, vict: Character, name: str) -> bool:
         ):
             act(
                 str_format("@C$N@c disappears, avoiding your {} before reappearing!@n", name),
-                True,
                 ch,
-                None,
-                vict,
-                act_target(act_to.actor),
+                vict=vict,
+                to=To.ACTOR,
             )
             act(
                 str_format("@cYou disappear, avoiding @C$n's@c {} before reappearing!@n", name),
-                True,
                 ch,
-                None,
-                vict,
-                act_target(act_to.vict),
+                vict=vict,
+                to=To.VICT,
             )
             act(
                 str_format("@C$N@c disappears, avoiding @C$n's@c {} before reappearing!@n", name),
-                True,
                 ch,
-                None,
-                vict,
-                act_target(act_to.notvict),
+                vict=vict,
+                to=To.NOT_VICT,
             )
             if has_flag(ch, AffFlag.ZANZOKEN):
                 set_flag(ch, AffFlag.ZANZOKEN, False)
             set_flag(vict, AffFlag.ZANZOKEN, False)
             return False
-        act(
-            "@C$N@c disappears, trying to avoid your attack but your zanzoken is faster!@n",
-            False,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
-        act(
-            "@cYou zanzoken to avoid the attack but @C$n's@c zanzoken is faster!@n",
-            False,
-            ch,
-            None,
-            vict,
-            act_target(act_to.vict),
-        )
+        act("@C$N@c disappears, trying to avoid your attack but your zanzoken is faster!@n", ch, vict=vict, to=To.ACTOR)
+        act("@cYou zanzoken to avoid the attack but @C$n's@c zanzoken is faster!@n", ch, vict=vict, to=To.VICT)
         act(
             "@C$N@c disappears, trying to avoid @C$n's@c attack but @C$n's@c zanzoken is faster!@n",
-            False,
             ch,
-            None,
-            vict,
-            act_target(act_to.notvict),
+            vict=vict,
+            to=To.NOT_VICT,
+            hide_invisible=False,
         )
         set_flag(vict, AffFlag.ZANZOKEN, False)
         set_flag(ch, AffFlag.ZANZOKEN, False)
@@ -199,8 +177,8 @@ def tech_impact_scenery(
     def show(sc: tuple[str, str]) -> None:
         if not sc[0]:
             return
-        act(sc[0], True, ch, None, vict, act_target(act_to.actor))
-        act(sc[1] or sc[0], True, ch, None, vict, act_target(act_to.room))
+        act(sc[0], ch, vict=vict, to=To.ACTOR)
+        act(sc[1] or sc[0], ch, vict=vict)
 
     sect = room_sect(g, where)
 
@@ -232,30 +210,9 @@ def tech_handle_fireshield(ch: Character, vict: Character, part: str) -> None:
         and ch.race is not Race.DEMON
     ):
         part_name = part or "body"
-        act(
-            str_format("@c$N's@W fireshield burns your {}!@n", part_name),
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
-        act(
-            str_format("@C$n's@W {} is burned by your fireshield!@n", part_name),
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.vict),
-        )
-        act(
-            str_format("@c$n's@W {} is burned by @C$N's@W fireshield!@n", part_name),
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.notvict),
-        )
+        act(str_format("@c$N's@W fireshield burns your {}!@n", part_name), ch, vict=vict, to=To.ACTOR)
+        act(str_format("@C$n's@W {} is burned by your fireshield!@n", part_name), ch, vict=vict, to=To.VICT)
+        act(str_format("@c$n's@W {} is burned by @C$N's@W fireshield!@n", part_name), ch, vict=vict, to=To.NOT_VICT)
         dmg = int(vict.maximum_ki() * 0.02)
         vict.burns += 1
         Hit(vict, ch, dmg).deal()
@@ -279,30 +236,9 @@ def tech_handle_fireshield(ch: Character, vict: Character, part: str) -> None:
 def tech_handle_android_absorb(ch: Character, vict: Character) -> bool:
     g = ch.world
     if vict.race is Race.ANDROID and vict.has_arms() and vict.skill(Skill.ABSORB) > rand_number(g, 1, 140):
-        act(
-            "@C$N@W absorbs your ki attack and all your charged ki with $S hand!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.actor),
-        )
-        act(
-            "@WYou absorb @C$n's@W ki attack and all $s charged ki with your hand!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.vict),
-        )
-        act(
-            "@C$N@W absorbs @c$n's@W ki attack and all $s charged ki with $S hand!@n",
-            True,
-            ch,
-            None,
-            vict,
-            act_target(act_to.notvict),
-        )
+        act("@C$N@W absorbs your ki attack and all your charged ki with $S hand!@n", ch, vict=vict, to=To.ACTOR)
+        act("@WYou absorb @C$n's@W ki attack and all $s charged ki with your hand!@n", ch, vict=vict, to=To.VICT)
+        act("@C$N@W absorbs @c$n's@W ki attack and all $s charged ki with $S hand!@n", ch, vict=vict, to=To.NOT_VICT)
         amot = ch.charge  # (an int in the C++)
         if ch.is_npc():
             amot = ch.maximum_ki() // 20
@@ -318,9 +254,9 @@ def tech_handle_android_absorb(ch: Character, vict: Character) -> bool:
 def tech_handle_crashdown(ch: Character, vict: Character) -> None:
 
     if has_flag(vict, AffFlag.FLYING):
-        act("@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.actor))
-        act("@wYou are knocked out of the air!@n", True, ch, None, vict, act_target(act_to.vict))
-        act("@w$N@w is knocked out of the air!@n", True, ch, None, vict, act_target(act_to.notvict))
+        act("@w$N@w is knocked out of the air!@n", ch, vict=vict, to=To.ACTOR)
+        act("@wYou are knocked out of the air!@n", ch, vict=vict, to=To.VICT)
+        act("@w$N@w is knocked out of the air!@n", ch, vict=vict, to=To.NOT_VICT)
         set_flag(vict, AffFlag.FLYING, False)
         vict.altitude = 0
         vict.position = Position.SITTING
@@ -337,12 +273,12 @@ def tech_handle_arms(ch: Character) -> bool:
         ch.send("Using your broken right arm has damaged it more!@n\r\n")
         ch.set_limb(Limb.RIGHT_ARM, ch.limb(Limb.RIGHT_ARM) - rand_number(g, 3, 5))
         if ch.limb(Limb.RIGHT_ARM) < 0:
-            act("@RYour right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
-            act("@r$n@R's right arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
+            act("@RYour right arm has fallen apart!@n", ch, to=To.ACTOR)
+            act("@r$n@R's right arm has fallen apart!@n", ch)
     elif 0 < ch.limb(Limb.LEFT_ARM) < 50 and ch.limb(Limb.RIGHT_ARM) < 0:
         ch.send("Using your broken left arm has damaged it more!@n\r\n")
         ch.set_limb(Limb.LEFT_ARM, ch.limb(Limb.LEFT_ARM) - rand_number(g, 3, 5))
         if ch.limb(Limb.LEFT_ARM) < 0:
-            act("@RYour left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.actor))
-            act("@r$n@R's left arm has fallen apart!@n", True, ch, None, None, act_target(act_to.room))
+            act("@RYour left arm has fallen apart!@n", ch, to=To.ACTOR)
+            act("@r$n@R's left arm has fallen apart!@n", ch)
     return True
