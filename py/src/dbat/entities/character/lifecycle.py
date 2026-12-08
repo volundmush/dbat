@@ -87,6 +87,40 @@ class Lifecycle:
         if self.in_room is None:
             mud_log("SYSERR: NOWHERE extracting char {}. ({}, extract_char_final)", self.display_name(), "extract.cpp")
             raise SystemExit(1)
+        self._return_switched()
+        self._release_ties()
+        self._drop_belongings()
+        if self.fighting is not None:
+            stop_fighting(self)
+
+        for k in g.each_fighting():
+            if k.fighting is self:
+                stop_fighting(k)
+
+        self.leave()
+
+        if self.is_npc():
+            index = g.mob_proto(self.nr) if self.nr is not None else None
+            if index is not None:  # prototyped, and still is
+                index.number -= 1
+            self.forget_attackers()
+            self.scripts.extract()
+            self.memory = []  # extract_script_mem()
+        else:
+            save_player(self)
+            delete_if_crash(self)
+
+        # If there's a descriptor, they're in the menu now: out of the game, and not to be found by id, until they
+        # enter it again.
+        if self.is_npc() or self.desc is None:
+            self.free()
+        else:
+            unregister_character(self)
+
+    def _return_switched(self: Character) -> None:
+        """Whoever switched into or out of ch put back in their own body, or (with no body to go back to) at the
+        menu, booting anyone logging in as ch."""
+        g = self.world
         # We're booting the character of someone who has switched so first we need to stuff them back into their own
         # body. This will set ch.desc we're checking below this loop to the proper value.
         if not self.is_npc() and self.desc is None:
@@ -113,6 +147,10 @@ class Lifecycle:
                 self.desc.state = ConnectionState.MENU
                 self.desc.send(g.config_info.operation.MENU)
 
+    def _release_ties(self: Character) -> None:
+        """ch let go of everyone ch is tied to, and they of ch: followers, seats, clones, homing attacks, mind links,
+        grapples, carrying, dragging, defending, blocking and absorbing."""
+        g = self.world
         # On with the character's assets...
         if self.follower_ids or self.master is not None:
             self.drop_followers()
@@ -187,6 +225,9 @@ class Lifecycle:
             absorbby.absorbing = None
             self.absorbby = None
 
+    def _drop_belongings(self: Character) -> None:
+        """What ch carries and wears, left in ch's room."""
+        g = self.world
         # transfer objects to room, if any
         while self.carrying:
             obj = g.objects.find(self.carrying.newest())
@@ -198,33 +239,6 @@ class Lifecycle:
         for i in WearSlot:
             if self.equipment[i] is not None:
                 obj_to_room(self.equipment.unequip(i), self.in_room)
-
-        if self.fighting is not None:
-            stop_fighting(self)
-
-        for k in g.each_fighting():
-            if k.fighting is self:
-                stop_fighting(k)
-
-        self.leave()
-
-        if self.is_npc():
-            index = g.mob_proto(self.nr) if self.nr is not None else None
-            if index is not None:  # prototyped, and still is
-                index.number -= 1
-            self.forget_attackers()
-            self.scripts.extract()
-            self.memory = []  # extract_script_mem()
-        else:
-            save_player(self)
-            delete_if_crash(self)
-
-        # If there's a descriptor, they're in the menu now: out of the game, and not to be found by id, until they
-        # enter it again.
-        if self.is_npc() or self.desc is None:
-            self.free()
-        else:
-            unregister_character(self)
 
     def free(self: Character) -> None:
         """(characters.cpp) What is left of an extracted character, released."""

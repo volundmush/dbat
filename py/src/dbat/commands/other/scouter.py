@@ -5,6 +5,8 @@ telepathy, eavesdrop, snet, scouter, and check_eq (the training commands' check 
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from dbat.commands.base import Command, Name
 from dbat.commands.cmdargs import find_char, reject
 from dbat.commands.informative.help import add_history
@@ -403,13 +405,40 @@ def _snet_reaches(ch: Character, d: GameSession) -> bool:
 _BAND, _BROADCAST, _CALL = range(3)
 
 
+@dataclass(slots=True)
+class _Transmission:
+    """What is said on the scouter net: on ch's frequency (a band), to every scouter ("*"), or a call to one scouter
+    by its number."""
+
+    kind: int
+    arg: str
+    arg2: str
+    call: int
+    freq: int
+    voice: str
+
+    def said(self) -> str:
+        """quirk: CAP() capitalises arg itself, so on a band ch's own echo is capitalised only if someone heard it"""
+        if self.kind == _BAND:
+            self.arg = CAP(self.arg)
+            return str_format("{} {}", self.arg, self.arg2)
+        self.arg2 = CAP(self.arg2)
+        return self.arg2
+
+    def band(self) -> str:
+        return str_format("@D[@WSNET FREQ@D: @Y{:d}@D]", self.freq)
+
+    def broadcast(self) -> str:
+        return str_format("@D[@WSNET FREQ@D: @Y{:d} @mBroadcast@D]", self.freq)
+
+
 class CmdSnet(Command):
     names = ("snet",)
     priority = 20
     min_position = Position.RESTING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         arg, rest = take_word(argument)
         arg2 = skip_spaces(rest)
 
@@ -439,12 +468,7 @@ class CmdSnet(Command):
         if channel > 0:
             obj.scoutfreq = min(channel, 999)
             act(
-                "@wYou push some buttons on $p@w and change its channel.",
-                True,
-                ch,
-                obj,
-                None,
-                act_target(act_to.actor),
+                "@wYou push some buttons on $p@w and change its channel.", True, ch, obj, None, act_target(act_to.actor)
             )
             act(
                 "@C$n@w pushes some buttons on $p@w and changes its channel.",
@@ -460,95 +484,91 @@ class CmdSnet(Command):
             return
         if obj.scoutfreq == 0:
             obj.scoutfreq = 1
-
-        # said on the scouter's frequency, broadcast to all of them ("*"), or a call to one scouter by its number
         kind = _CALL if call > -1 else _BROADCAST if str_eq_nocase(arg, "*") else _BAND
-        freq = obj.scoutfreq
-        voice = ch.voice or "A generic voice"
+        t = _Transmission(kind, arg, arg2, call, obj.scoutfreq, ch.voice or "A generic voice")
+        reached = _transmit(ch, t)
+        _snet_echo(ch, t, reached)
 
-        def said() -> str:
-            """quirk: CAP() capitalises arg itself, so on a band ch's own echo below is capitalised only if someone heard
-            it"""
-            nonlocal arg, arg2
-            if kind == _BAND:
-                arg = CAP(arg)
-                return str_format("{} {}", arg, arg2)
-            arg2 = CAP(arg2)
-            return arg2
 
-        band = str_format("@D[@WSNET FREQ@D: @Y{:d}@D]", freq)
-        broadcast = str_format("@D[@WSNET FREQ@D: @Y{:d} @mBroadcast@D]", freq)
-        reached = False
-
-        for d in g.each_connection():
-            who = d.character
-            if who is None or who is ch:
-                continue
-            # It will always be heard and logged for admin.
-            if who.admlevel >= AdminLevel.IMMORTAL:
-                tag = (
-                    band
-                    if kind == _BAND
-                    else broadcast
-                    if kind == _BROADCAST
-                    else str_format("@D[@WCall to @R#@Y{:d}@D]", call)
-                )
-                hist = str_format("@C{} ({}) is heard, {} @G{}@n\r\n", voice, ch.display_name(), tag, said())
-                who.send(hist)
-                add_history(who, hist, History.SNET)
-                continue
-            if not _snet_reaches(ch, d):
-                continue
-            theirs = who.equipment[WearSlot.EYE]
-            if theirs is None:
-                continue
-            if theirs.scoutfreq == 0:
-                theirs.scoutfreq = 1
-            if kind == _BAND and theirs.scoutfreq == freq:
-                tag = band
-            elif kind == _BROADCAST:
-                tag = broadcast
-            elif kind == _CALL and who.id == call:
-                tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", ch.id)
-                reached = True
-            else:
-                continue
-            hist = str_format(
-                "@C{} is heard @W(@c{}@W), {} @G{}@n\r\n",
-                voice,
-                who.introduced_name(ch) if intro_known(who, ch) == 1 else "Unknown",
-                tag,
-                said(),
+def _transmit(ch: Character, t: _Transmission) -> bool:
+    """t heard by every admin, and every scouter it reaches; whether a call reached its scouter."""
+    g = ch.world
+    reached = False
+    for d in g.each_connection():
+        who = d.character
+        if who is None or who is ch:
+            continue
+        # It will always be heard and logged for admin.
+        if who.admlevel >= AdminLevel.IMMORTAL:
+            tag = (
+                t.band()
+                if t.kind == _BAND
+                else t.broadcast()
+                if t.kind == _BROADCAST
+                else str_format("@D[@WCall to @R#@Y{:d}@D]", t.call)
             )
-            who.send("{}", hist)
+            hist = str_format("@C{} ({}) is heard, {} @G{}@n\r\n", t.voice, ch.display_name(), tag, t.said())
+            who.send(hist)
             add_history(who, hist, History.SNET)
-            if _has_scanner(who):
-                who.send("@WScanner@D: @Y{}@n\r\n", ch.sense_location())
-
-        ch.reveal_hiding(3)
-        if kind == _BAND:
-            hist = str_format("@CYou {} @G{} {}@n\r\n", band, arg, arg2)
-        elif kind == _BROADCAST:
-            arg2 = CAP(arg2)
-            hist = str_format("@CYou {} @G{}@n\r\n", broadcast, arg2)
+            continue
+        if not _snet_reaches(ch, d):
+            continue
+        theirs = who.equipment[WearSlot.EYE]
+        if theirs is None:
+            continue
+        if theirs.scoutfreq == 0:
+            theirs.scoutfreq = 1
+        if t.kind == _BAND and theirs.scoutfreq == t.freq:
+            tag = t.band()
+        elif t.kind == _BROADCAST:
+            tag = t.broadcast()
+        elif t.kind == _CALL and who.id == t.call:
+            tag = str_format("@D[@R#@W{:d} @Ycalling YOU@D]", ch.id)
+            reached = True
         else:
-            arg2 = CAP(arg2)
-            hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", call, arg2)
-        ch.send("{}", hist)
-        add_history(ch, hist, History.SNET)
-        act(
-            str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", said()),
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
+            continue
+        hist = str_format(
+            "@C{} is heard @W(@c{}@W), {} @G{}@n\r\n",
+            t.voice,
+            who.introduced_name(ch) if intro_known(who, ch) == 1 else "Unknown",
+            tag,
+            t.said(),
         )
-        if kind == _CALL:
-            if not reached:
-                ch.send("@mThe transmission didn't reach them.@n\r\n")
-        elif has_flag(g.room(ch.in_room), RoomFlag.RHELL) or has_flag(g.room(ch.in_room), RoomFlag.AL):
-            ch.send("@mThe transmission only reaches those who are in the afterlife.@n\r\n")
+        who.send("{}", hist)
+        add_history(who, hist, History.SNET)
+        if _has_scanner(who):
+            who.send("@WScanner@D: @Y{}@n\r\n", ch.sense_location())
+    return reached
+
+
+def _snet_echo(ch: Character, t: _Transmission, reached: bool) -> None:
+    """What ch hears of their own transmission, and the room of ch saying it; whether a call or the afterlife cut it
+    short."""
+    g = ch.world
+    ch.reveal_hiding(3)
+    if t.kind == _BAND:
+        hist = str_format("@CYou {} @G{} {}@n\r\n", t.band(), t.arg, t.arg2)
+    elif t.kind == _BROADCAST:
+        t.arg2 = CAP(t.arg2)
+        hist = str_format("@CYou {} @G{}@n\r\n", t.broadcast(), t.arg2)
+    else:
+        t.arg2 = CAP(t.arg2)
+        hist = str_format("@CYou call @D[@R#@W{:d}@D] @G{}@n\r\n", t.call, t.arg2)
+    ch.send("{}", hist)
+    add_history(ch, hist, History.SNET)
+    act(
+        str_format("@C$n@W says into $s scouter, '@G@G{}@W'@n\r\n", t.said()),
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.room),
+    )
+    if t.kind == _CALL:
+        if not reached:
+            ch.send("@mThe transmission didn't reach them.@n\r\n")
+    elif has_flag(g.room(ch.in_room), RoomFlag.RHELL) or has_flag(g.room(ch.in_room), RoomFlag.AL):
+        ch.send("@mThe transmission only reaches those who are in the afterlife.@n\r\n")
 
 
 # What each kind of scouter can't read without overloading

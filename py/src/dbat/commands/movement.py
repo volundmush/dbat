@@ -573,14 +573,58 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     def to_room() -> room_vnum | None:
         return nn(ch.exit(dir_)).to_room
 
-    willfall = False
     # if this room or the one we're going to needs flight, check for it
-    if (room_sect(g, ch.in_room) == Sector.FLYING or room_sect(g, to_room()) == Sector.FLYING) and not _has_flight(ch):
-        if dir_ is not Direction.UP:
-            willfall = True
-        else:
-            ch.send("You need to fly to go there!\r\n")
-            return False
+    willfall = (
+        room_sect(g, ch.in_room) == Sector.FLYING or room_sect(g, to_room()) == Sector.FLYING
+    ) and not _has_flight(ch)
+    if willfall and dir_ is Direction.UP:
+        ch.send("You need to fly to go there!\r\n")
+        return False
+    if not _crosses_terrain(ch, dir_):
+        return False
+    need_movement = _move_cost(ch)
+    _spend_flight(ch)
+    if not _passes_exit(ch, dir_, need_movement, need_specials_check):
+        return False
+    if not _may_enter(ch, dir_):
+        return False
+    _set_off(ch, dir_, need_movement)
+    was_in = ch.in_room
+    if not _go(ch, dir_, was_in):
+        return False
+    _arrive(ch, dir_, was_in)
+    _burn_in_lava(ch, was_in)
+    if has_flag(g.room(ch.in_room), RoomFlag.TIMED_DT) and not has_flag(ch, AdminFlag.WALKANYWHERE):
+        timed_dt(g, None)
+
+    if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
+        log_death_trap(ch)
+        death_cry(ch)
+        ch.extract()
+        return False
+
+    events.entry_remembered(ch)
+    if not events.greet(ch, dir_):
+        ch.leave()
+        char_to_room(ch, was_in)
+        look_at_room(ch.in_room, ch, 0)
+    else:
+        events.greet_remembered(ch)
+    if willfall:
+        _handle_fall(ch)
+        drag = ch.drag
+        if drag is not None:
+            _handle_fall(drag)
+    return True
+
+
+def _crosses_terrain(ch: Character, dir_: Direction) -> bool:
+    """Whether ch gets through the water, space, lava, no-mob rooms and sunken rooms on the way (swimming, holding their
+    breath or drowning)."""
+    g = ch.world
+
+    def to_room() -> room_vnum | None:
+        return nn(ch.exit(dir_)).to_room
 
     if (
         (room_sect(g, ch.in_room) == Sector.WATER or room_sect(g, to_room()) == Sector.WATER)
@@ -618,7 +662,11 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
         elif not has_o2(ch):
             ch.send("@CYou hold your breath!@n\r\n")
             ch.lose_ki(breath, 0)
+    return True
 
+
+def _move_cost(ch: Character) -> int:
+    """The stamina a step costs ch: the rooms' average, more while hiding or sneaking."""
     # move points needed is avg. move loss for src and destination sect type
     need_movement = _walk_cost(ch)
     # Stealth increases your move cost, less if you are good at it
@@ -626,7 +674,11 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
         need_movement = need_movement * (2 if roll_skill(ch, Skill.HIDE) > 15 else 4)
     if has_flag(ch, AffFlag.SNEAK):
         need_movement = int(need_movement * (1.2 if roll_skill(ch, Skill.MOVE_SILENTLY) > 15 else 2))
+    return need_movement
 
+
+def _spend_flight(ch: Character) -> None:
+    """The ki flying a step costs ch (less with concentration and focus), crashing if ch hasn't enough."""
     flight_cost = 0
     if has_flag(ch, AffFlag.FLYING) and ch.race is not Race.ANDROID:
         concentration = ch.skill(Skill.CONCENTRATION)
@@ -648,6 +700,9 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     elif has_flag(ch, AffFlag.FLYING) and ch.race is not Race.ANDROID:
         ch.lose_ki(flight_cost, 0)
 
+
+def _passes_exit(ch: Character, dir_: Direction, need_movement: int, need_specials_check: bool) -> bool:
+    """Whether ch has the stamina to go, and the skill the exit needs."""
     if ch.current_stamina() < need_movement and not has_flag(ch, AffFlag.FLYING) and not ch.is_npc():
         if need_specials_check and ch.master is not None:
             ch.send("You are too exhausted to follow.\r\n")
@@ -665,6 +720,15 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
                 ch.lose_stamina(need_movement, 0)
             return False
         ch.send("Your skill in {} aids in your movement.\r\n", ex.dcskill.label)
+    return True
+
+
+def _may_enter(ch: Character, dir_: Direction) -> bool:
+    """Whether ch may enter the room that way: private, crowded or godly rooms, and the zone's limits."""
+    g = ch.world
+
+    def to_room() -> room_vnum | None:
+        return nn(ch.exit(dir_)).to_room
 
     if has_flag(g.room(ch.in_room), RoomFlag.ATRIUM) and not House_can_enter(ch, to_room()):
         ch.send("That's private property -- no trespassing!\r\n")
@@ -711,7 +775,12 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     ):
         ch.send("This is a Quest zone.\r\n")
         return False
+    return True
 
+
+def _set_off(ch: Character, dir_: Direction, need_movement: int) -> None:
+    """ch spends the stamina, learns to sneak, and the room sees ch go."""
+    g = ch.world
     # Now we know we're allowed to go into the room.
     if not has_flag(ch, AdminFlag.WALKANYWHERE) and not ch.is_npc() and not has_flag(ch, AffFlag.FLYING):
         ch.lose_stamina(need_movement, 0)
@@ -735,7 +804,10 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
     if not has_flag(ch, AffFlag.SNEAK) and has_flag(ch, AffFlag.FLYING):
         act(str_format("$n flies {}.", dir_.label), True, ch, None, None, act_target(act_to.room))
 
-    was_in = ch.in_room
+
+def _go(ch: Character, dir_: Direction, was_in: room_vnum | None) -> bool:
+    """ch moved into the room that way; False (and ch moved back) if a trigger there refuses."""
+    g = ch.world
     if ch.drag is not None:
         act("@C$n@w drags @c$N@w with $m.@n", True, ch, None, ch.drag, act_target(act_to.room))
     if ch.carried_character() is not None:
@@ -757,7 +829,13 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
         char_to_room(ch, was_in)
         set_flag(ch, AffFlag.PURSUIT, False)
         return False
+    return True
 
+
+def _arrive(ch: Character, dir_: Direction, was_in: room_vnum | None) -> None:
+    """The room sees ch arrive, with whoever ch drags or carries; ch's foe may pursue; ch looks, and may make a
+    noise."""
+    g = ch.world
     from_where = str_format(
         "{}{}",
         "" if dir_ in (Direction.UP, Direction.DOWN) else "the ",
@@ -812,6 +890,10 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
             ch.reveal_hiding(0)
             set_flag(ch, AffFlag.SNEAK, False)
 
+
+def _burn_in_lava(ch: Character, was_in: room_vnum | None) -> None:
+    """Lava, where ch was or is, burns ch and whoever ch drags."""
+    g = ch.world
     if room_get_geffect(g, ch.in_room) == 6 or room_get_geffect(g, was_in) == 6:
         if ch.race is not Race.DEMON and not has_flag(ch, AffFlag.FLYING) and leader_sensei(ch) is not Sensei.DABURA:
             act("@rYour legs are burned by the lava!@n", True, ch, None, None, act_target(act_to.actor))
@@ -832,29 +914,6 @@ def do_simple_move(ch: Character, dir_: Direction, need_specials_check: bool) ->
                 act("@rYou have burned to death!@n", True, drag, None, None, act_target(act_to.actor))
                 act("@R$n@r has burned to death!@n", True, drag, None, None, act_target(act_to.room))
                 die(drag, None)
-
-    if has_flag(g.room(ch.in_room), RoomFlag.TIMED_DT) and not has_flag(ch, AdminFlag.WALKANYWHERE):
-        timed_dt(g, None)
-
-    if has_flag(g.room(ch.in_room), RoomFlag.DEATH) and not has_flag(ch, AdminFlag.WALKANYWHERE):
-        log_death_trap(ch)
-        death_cry(ch)
-        ch.extract()
-        return False
-
-    events.entry_remembered(ch)
-    if not events.greet(ch, dir_):
-        ch.leave()
-        char_to_room(ch, was_in)
-        look_at_room(ch.in_room, ch, 0)
-    else:
-        events.greet_remembered(ch)
-    if willfall:
-        _handle_fall(ch)
-        drag = ch.drag
-        if drag is not None:
-            _handle_fall(drag)
-    return True
 
 
 def perform_move(ch: Character, dir_: Direction, need_specials_check: bool) -> bool:
@@ -1037,6 +1096,129 @@ def _get_off_seat(ch: Character) -> None:
         ch.sits = None
 
 
+def _pilot(ch: Character, dir_: Direction) -> None:
+    """ch flying their ship that way, from its controls."""
+    g = ch.world
+    vehicle: Object | None = None
+    controls = find_control(ch)
+    noship = False
+    if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
+        noship = True
+    else:
+        vehicle = g.vehicle(obj_vnum(nn(controls).value[(0)]))
+        if vehicle is None:
+            noship = True
+    if noship:
+        ch.send("Your ship controls are not here or your ship was not found, report to Iovan!\r\n")
+        return
+    if controls is not None and vehicle is not None:
+        if controls.value[(2)] <= 0:
+            ch.send("The ship is out of fuel!\r\n")
+            return
+        drive_in_direction(ch, vehicle, dir_)
+        if controls.value[(1)] == 1:
+            ch.wait = PULSE_2SEC
+        elif controls.value[(1)] == 2:
+            ch.wait = PULSE_1SEC
+
+
+def _held_back(ch: Character) -> bool:
+    """Whether ch can't leave: limbless, grappling, absorbing, or held by an absorber (who may lose their grip)."""
+    g = ch.world
+    limbs = [ch.limb(i) for i in Limb]
+    if not ch.is_npc() and all(c <= 0 for c in limbs) and not has_flag(ch, AffFlag.FLYING):
+        ch.send("Unless you fly, you can't get far with no limbs.\r\n")
+        return True
+    if ch.grappling is not None or ch.grappled is not None:
+        ch.send("You are grappling with someone!\r\n")
+        return True
+    absorbing = ch.absorbing
+    if absorbing is not None:
+        ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
+        return True
+    absorbby = ch.absorbby
+    if absorbby is not None:
+        if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
+            ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
+            absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
+            ch.wait = PULSE_2SEC
+            return True
+        act(
+            "@c$N@W manages to break loose of @C$n's@W hold!@n",
+            True,
+            absorbby,
+            None,
+            ch,
+            act_target(act_to.notvict),
+        )
+        act("@WYou manage to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.vict))
+        act("@c$N@W manages to break loose of your hold!@n", True, absorbby, None, ch, act_target(act_to.actor))
+        absorbby.absorbing = None
+        ch.absorbby = None
+    return False
+
+
+def _set_gait(ch: Character) -> bool:
+    """A walking player's gait, by their limbs and position (straining what they use), and the delay it costs; False
+    if they can't move at all."""
+    g = ch.world
+    if has_flag(ch, PrefFlag.ARENAWATCH):
+        set_flag(ch, PrefFlag.ARENAWATCH, False)
+        ch.arenawatch = -1
+    if ch.in_room is not None and ch.in_room not in (room_vnum(0), room_vnum(1)):
+        ch.load_room = ch.in_room
+    _slowed_by_gravity(ch)
+    flying = has_flag(ch, AffFlag.FLYING)
+    if has_flag(g.room(ch.in_room), RoomFlag.SPACE) and ch.admlevel < AdminLevel.IMMORTAL:
+        ch.send("You struggle to cross the vast distance.\r\n")
+        ch.wait = PULSE_6SEC
+    elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and ch.limb(Limb.RIGHT_ARM) <= 0 and not flying:
+        _tell_both(
+            ch,
+            "@wYou slowly pull yourself along with your arm...@n",
+            "@C$n@w slowly pulls $mself along with one arm...@n",
+        )
+        _strain(ch, Limb.LEFT_ARM, Limb.RIGHT_ARM, "left arm")  # quirk: whether it falls apart is the right arm's state
+        ch.wait = PULSE_5SEC
+    elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and ch.limb(Limb.LEFT_ARM) <= 0 and not flying:
+        _tell_both(
+            ch,
+            "@wYou slowly pull yourself along with your arm...@n",
+            "@C$n@w slowly pulls $mself along with one arm...@n",
+        )
+        _strain(ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
+        ch.wait = PULSE_5SEC
+    elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
+        _tell_both(
+            ch,
+            "@wYou slowly pull yourself along with your arms...@n",
+            "@C$n@w slowly pulls $mself along with one arms...@n",
+        )
+        _strain(ch, Limb.LEFT_ARM, Limb.LEFT_ARM, "left arm")
+        _strain(ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
+        ch.wait = PULSE_3SEC
+    elif ch.limb(Limb.RIGHT_LEG) <= 0 and not flying:
+        _tell_both(ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
+        _strain(ch, Limb.LEFT_LEG, Limb.LEFT_LEG, "left leg")
+        ch.wait = PULSE_2SEC
+    elif ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
+        _tell_both(ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
+        _strain(ch, Limb.RIGHT_LEG, Limb.RIGHT_LEG, "right leg")
+        ch.wait = PULSE_2SEC
+    elif ch.position == Position.RESTING:
+        _tell_both(ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
+        _get_off_seat(ch)
+        ch.wait = PULSE_3SEC
+    elif ch.position == Position.SITTING:
+        _tell_both(ch, "@wYou shuffle on your hands and knees.@n", "@C$n@w shuffles on $s hands and knees.@n")
+        _get_off_seat(ch)
+        ch.wait = PULSE_2SEC
+    elif ch.position < Position.RESTING:
+        ch.send("You are in no condition to move! Try standing...\r\n")
+        return False
+    return True
+
+
 class Move(Command):
     """Walking (or piloting, or fleeing) one of the ways out of a room."""
 
@@ -1074,27 +1256,7 @@ class Move(Command):
             return
 
         if has_flag(ch, PlayerFlag.PILOTING):
-            vehicle: Object | None = None
-            controls = find_control(ch)
-            noship = False
-            if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
-                noship = True
-            else:
-                vehicle = g.vehicle(obj_vnum(nn(controls).value[(0)]))
-                if vehicle is None:
-                    noship = True
-            if noship:
-                ch.send("Your ship controls are not here or your ship was not found, report to Iovan!\r\n")
-                return
-            if controls is not None and vehicle is not None:
-                if controls.value[(2)] <= 0:
-                    ch.send("The ship is out of fuel!\r\n")
-                    return
-                drive_in_direction(ch, vehicle, self.dir)
-                if controls.value[(1)] == 1:
-                    ch.wait = PULSE_2SEC
-                elif controls.value[(1)] == 2:
-                    ch.wait = PULSE_1SEC
+            _pilot(ch, self.dir)
             return
         if has_flag(ch, PlayerFlag.HEALT):
             ch.send("You are inside a healing tank!\r\n")
@@ -1108,108 +1270,15 @@ class Move(Command):
                 ch.send("You are too busy controlling your attack!\r\n")
                 return
 
-        limbs = [ch.limb(i) for i in Limb]
-        if not ch.is_npc() and all(c <= 0 for c in limbs) and not has_flag(ch, AffFlag.FLYING):
-            ch.send("Unless you fly, you can't get far with no limbs.\r\n")
+        if _held_back(ch):
             return
-        if ch.grappling is not None or ch.grappled is not None:
-            ch.send("You are grappling with someone!\r\n")
-            return
-        absorbing = ch.absorbing
-        if absorbing is not None:
-            ch.send("You are busy absorbing from {}!\r\n", absorbing.display_name())
-            return
-        absorbby = ch.absorbby
-        if absorbby is not None:
-            if axion_dice(g, 0) < absorbby.skill(Skill.ABSORB):
-                ch.send("You are being held by {}, they are absorbing you!\r\n", absorbby.display_name())
-                absorbby.send("{} struggles in your grasp!\r\n", ch.display_name())
-                ch.wait = PULSE_2SEC
-                return
-            act(
-                "@c$N@W manages to break loose of @C$n's@W hold!@n",
-                True,
-                absorbby,
-                None,
-                ch,
-                act_target(act_to.notvict),
-            )
-            act("@WYou manage to break loose of @C$n's@W hold!@n", True, absorbby, None, ch, act_target(act_to.vict))
-            act("@c$N@W manages to break loose of your hold!@n", True, absorbby, None, ch, act_target(act_to.actor))
-            absorbby.absorbing = None
-            ch.absorbby = None
         if not ch.gets_past_blockers():
             return
         if opt_gt(ch.listenroom, room_vnum(0)):
             ch.send("You stop eavesdropping.\r\n")
             ch.listenroom = room_vnum(0)
-        if not ch.is_npc():
-            if has_flag(ch, PrefFlag.ARENAWATCH):
-                set_flag(ch, PrefFlag.ARENAWATCH, False)
-                ch.arenawatch = -1
-            if ch.in_room is not None and ch.in_room not in (room_vnum(0), room_vnum(1)):
-                ch.load_room = ch.in_room
-            _slowed_by_gravity(ch)
-            flying = has_flag(ch, AffFlag.FLYING)
-            if has_flag(g.room(ch.in_room), RoomFlag.SPACE) and ch.admlevel < AdminLevel.IMMORTAL:
-                ch.send("You struggle to cross the vast distance.\r\n")
-                ch.wait = PULSE_6SEC
-            elif (
-                ch.limb(Limb.RIGHT_LEG) <= 0
-                and ch.limb(Limb.LEFT_LEG) <= 0
-                and ch.limb(Limb.RIGHT_ARM) <= 0
-                and not flying
-            ):
-                _tell_both(
-                    ch,
-                    "@wYou slowly pull yourself along with your arm...@n",
-                    "@C$n@w slowly pulls $mself along with one arm...@n",
-                )
-                _strain(
-                    ch, Limb.LEFT_ARM, Limb.RIGHT_ARM, "left arm"
-                )  # quirk: whether it falls apart is the right arm's state
-                ch.wait = PULSE_5SEC
-            elif (
-                ch.limb(Limb.RIGHT_LEG) <= 0
-                and ch.limb(Limb.LEFT_LEG) <= 0
-                and ch.limb(Limb.LEFT_ARM) <= 0
-                and not flying
-            ):
-                _tell_both(
-                    ch,
-                    "@wYou slowly pull yourself along with your arm...@n",
-                    "@C$n@w slowly pulls $mself along with one arm...@n",
-                )
-                _strain(ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
-                ch.wait = PULSE_5SEC
-            elif ch.limb(Limb.RIGHT_LEG) <= 0 and ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
-                _tell_both(
-                    ch,
-                    "@wYou slowly pull yourself along with your arms...@n",
-                    "@C$n@w slowly pulls $mself along with one arms...@n",
-                )
-                _strain(ch, Limb.LEFT_ARM, Limb.LEFT_ARM, "left arm")
-                _strain(ch, Limb.RIGHT_ARM, Limb.RIGHT_ARM, "right arm")
-                ch.wait = PULSE_3SEC
-            elif ch.limb(Limb.RIGHT_LEG) <= 0 and not flying:
-                _tell_both(ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-                _strain(ch, Limb.LEFT_LEG, Limb.LEFT_LEG, "left leg")
-                ch.wait = PULSE_2SEC
-            elif ch.limb(Limb.LEFT_LEG) <= 0 and not flying:
-                _tell_both(ch, "@wYou hop on one leg...@n", "@C$n@w hops on one leg...@n")
-                _strain(ch, Limb.RIGHT_LEG, Limb.RIGHT_LEG, "right leg")
-                ch.wait = PULSE_2SEC
-            elif ch.position == Position.RESTING:
-                _tell_both(ch, "@wYou crawl on your hands and knees.@n", "@C$n@w crawls on $s hands and knees.@n")
-                _get_off_seat(ch)
-                ch.wait = PULSE_3SEC
-            elif ch.position == Position.SITTING:
-                _tell_both(ch, "@wYou shuffle on your hands and knees.@n", "@C$n@w shuffles on $s hands and knees.@n")
-                _get_off_seat(ch)
-                ch.wait = PULSE_2SEC
-            elif ch.position < Position.RESTING:
-                ch.send("You are in no condition to move! Try standing...\r\n")
-                return
+        if not ch.is_npc() and not _set_gait(ch):
+            return
         perform_move(ch, self.dir, False)
         if ch.rdisplay and ch.rdisplay != "Empty":
             ch.rdisplay = "Empty"

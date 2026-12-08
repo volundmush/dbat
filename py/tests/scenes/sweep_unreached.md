@@ -20,6 +20,8 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
     mob and a player in each position, health, body, look and state. Unreached lines went from 155, 134 and 178 to
     53, 27 and 77.
   - `mag_affects`: every spell, on oneself and another. Unreached lines went from 139 to 12.
+- **`do_track`** (the sense command, split at X2) was reached by no driver: no tester has the Sense skill. The
+  `sense_track` sweep covers it except the error, no-path and too-far results.
 - **The X7 stages** add scenes for their own files before rewriting them. Many systems are never called by any
   driver: the shops' buy, appraise and list, the guilds' practice and teach, vehicles, the heal tank, the gravity and
   augmenter procedures, the mail's receive, and several spells (identify, charm, summon, portal, locate object).

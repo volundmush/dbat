@@ -24,3 +24,8 @@ scene "every spell's affect, on oneself and another" "sweepscene" seeds=1
 
 scene "a room's zone commands of every kind, listed" "sweepscene" seeds=1
     zone_commands_listed(att)
+
+# ---- sensing (systems/graph.py) ----
+
+scene "sensing a foe, the planet, and someone by name" "sweepscene" seeds=1
+    sense_track(att)

@@ -79,7 +79,7 @@ from dbat.consts import (
 )
 from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
-from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectTemplate, Room, Zone
+from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
 from dbat.entities.assemblies import assemblyListToChar
 from dbat.entities.characters import clear_char, vnum_mobile
 from dbat.entities.flags import has_flag
@@ -451,7 +451,14 @@ def _do_stat_object(ch: Character, j: Object) -> None:
     ch.send("In object: {}, ", j.in_obj.short_description if j.in_obj is not None else "None")
     ch.send("Carried by: {}, ", j.carried_by.display_name() if j.carried_by is not None else "Nobody")
     ch.send("Worn by: {}\r\n", j.worn_by.display_name() if j.worn_by is not None else "Nobody")
+    _stat_object_values(ch, j)
+    _stat_object_contents(ch, j)
+    _stat_object_affects(ch, j)
+    stat_object_scripts(ch, j)
 
+
+def _stat_object_values(ch: Character, j: Object) -> None:
+    """What j's values mean, by its kind."""
     match j.type_flag:
         case ItemType.LIGHT:
             if j.value[VAL_LIGHT_HOURS] == -1:
@@ -498,6 +505,9 @@ def _do_stat_object(ch: Character, j: Object) -> None:
         # I deleted the "equipment status" code from here because it seemed more or less useless and just takes up
         # valuable screen space.
 
+
+def _stat_object_contents(ch: Character, j: Object) -> None:
+    """What j holds."""
     if j.contains:
         ch.send("\r\nContents:@g")
         column = 9  # ^^^ strlen ^^^
@@ -514,6 +524,10 @@ def _do_stat_object(ch: Character, j: Object) -> None:
             ch.send("\r\n")
         ch.send("@n")
 
+
+def _stat_object_affects(ch: Character, j: Object) -> None:
+    """What j's affects change."""
+    g = ch.world
     found = 0
     ch.send("Affections:")
     for aff in j.affected:
@@ -530,13 +544,9 @@ def _do_stat_object(ch: Character, j: Object) -> None:
 
     ch.send("\r\n")
 
-    # check the object for a script
-    stat_object_scripts(ch, j)
-
 
 def _do_stat_character(ch: Character, k: Character) -> None:
     g = ch.world
-    found = 0
 
     if k.is_npc():
         ch.send("LOADED AT: [{}]\r\n", asctime_text(k.lastpl))
@@ -583,6 +593,15 @@ def _do_stat_character(ch: Character, k: Character) -> None:
             else:
                 ch.send(", OLC: [@c{:d}@n]", olc_zone.value)
         ch.send("\r\n")
+    _stat_char_points(ch, k)
+    _stat_char_state(ch, k)
+    _stat_char_belongings(ch, k)
+    _stat_char_affects(ch, k)
+    _stat_char_extras(ch, k)
+
+
+def _stat_char_points(ch: Character, k: Character) -> None:
+    """k's abilities, points, admin level, money and armor."""
     ch.send("Str: [@c{:d}@n]  Int: [@c{:d}@n]  Wis: [@c{:d}@n]  Dex: [@c{:d}@n]  Con: [@c{:d}@n]  Cha: [@c{:d}@n]\r\n", k.aff_abils.str, k.aff_abils.intel, k.aff_abils.wis, k.aff_abils.dex, k.aff_abils.con, k.aff_abils.cha)  # fmt: skip
 
     ch.send("PL :[@g{:>12}@n]  KI :[@g{:>12}@n]  ST :[@g{:>12}@n]\r\n", add_commas(k.current_power_level()), add_commas(k.current_ki()), add_commas(k.current_stamina()))  # fmt: skip
@@ -597,6 +616,10 @@ def _do_stat_character(ch: Character, k: Character) -> None:
 
     ch.send("Armor: [{:d} ]\r\n", k.armor)
 
+
+def _stat_char_state(ch: Character, k: Character) -> None:
+    """k's position, connection, flags and bare-handed damage."""
+    g = ch.world
     buf = k.position.label
     fighting = k.fighting
     ch.send("Pos: {}, Fighting: {}", buf, fighting.display_name() if fighting is not None else "Nobody")
@@ -626,6 +649,10 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         ch.send("Mob Spec-Proc: {}, NPC Bare Hand Dam: {:d}d{:d}\r\n", "Exists" if nn(g.mob_proto(k.nr)).func else "None", damno, damsize)  # fmt: skip
         ch.send("Average damage per round {:.1f} ({:.1f} [BHD] + {:d} [STR MOD])\r\n", ((damsize + 1) / 2.0) * damno + ability_mod_value(k.aff_abils.str), ((damsize + 1) / 2.0) * damno, ability_mod_value(k.aff_abils.str))  # fmt: skip
 
+
+def _stat_char_belongings(ch: Character, k: Character) -> None:
+    """What k carries, k's conditions, master and followers."""
+    found = 0
     counts = 0
     i = 0
     for item in k.inventory:
@@ -663,6 +690,9 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         if column != 0:
             ch.send("\r\n")
 
+
+def _stat_char_affects(ch: Character, k: Character) -> None:
+    """What k sits on, and k's affects."""
     chair = k.sits
     if chair is not None:
         ch.send("Is on: {}@n\r\n", chair.short_description)
@@ -686,6 +716,10 @@ def _do_stat_character(ch: Character, k: Character) -> None:
             ch.send("sets {}", buf)
         ch.send("\r\n")
 
+
+def _stat_char_extras(ch: Character, k: Character) -> None:
+    """A mob's scripts and memory, or a player's bonuses and negatives."""
+    g = ch.world
     # check mobiles for a script
     if k.is_npc():
         stat_character_scripts(ch, k)
@@ -1355,7 +1389,7 @@ _MAX_APPLY_DAMAGE_MOD_TOTAL = 5
 
 # room limits
 # Off limit zones are any zones a player should NOT be able to walk to (ex. Limbo)
-_OFFLIMIT_ZONES = (0, 12, 13, 14, -1)  # what zones can no room connect to (virtual num)
+_OFFLIMIT_ZONES = (0, 12, 13, 14)  # what zones can no room connect to (virtual num)
 _MIN_ROOM_DESC_LENGTH = 80  # at least one line - set to 0 to not care.
 _MAX_COLOUMN_WIDTH = 80  # at most 80 chars per line
 
@@ -1370,279 +1404,234 @@ class CmdZcheck(Command):
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args
-        mob: MobPrototype | None = None
-        found = False  # found is used as a 'send now' flag
-        buf = ""
-
         zarg, _ = take_arg(argument)
-
-        zrnum = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else g.zone(zone_vnum(parse_int(zarg)))
-
-        if zrnum is None:
+        zone = room_get_zone(g, ch.in_room) if not zarg or zarg == "." else g.zone(zone_vnum(parse_int(zarg)))
+        if zone is None:
             ch.send("Check what zone ?\r\n")
             return
-        ch.send("Checking zone {:d}!\r\n", zrnum.number.value)
-
-        # Check mobs
+        ch.send("Checking zone {:d}!\r\n", zone.number.value)
         ch.send("Checking Mobs for limits...\r\n")
-        # check mobs first
-        for mvnum in g.mob_prototypes.vnums():
-            if g.zone_holding(nn(g.mob_proto(mvnum)).vnum) is zrnum:  # is mob in this zone?
-                mob = nn(g.mob_proto(mvnum))
-                if mob.name == "mob unfinished":
-                    found = True
-                    buf += "- Alias hasn't been set.\r\n"
-
-                if mob.short_descr == "the unfinished mob":
-                    found = True
-                    buf += "- Short description hasn't been set.\r\n"
-
-                if mob.long_descr.startswith("An unfinished mob stands here."):
-                    found = True
-                    buf += "- Long description hasn't been set.\r\n"
-
-                if mob.description:
-                    if mob.description.startswith("It looks unfinished."):
-                        found = True
-                        buf += "- Description hasn't been set.\r\n"
-                    elif not mob.description.startswith("   "):
-                        found = True
-                        buf += "- Description hasn't been formatted. (/fi)\r\n"
-
-                if mob.total_level() > _MAX_LEVEL_ALLOWED:
-                    found = True
-                    buf += str_format("- Is level {:d} (limit: 1-{:d})\r\n", mob.total_level(), _MAX_LEVEL_ALLOWED)
-
-                # avg. dam per round of combat
-                avg_dam = (mob.mob_specials.damsizedice / 2.0) * mob.mob_specials.damnodice
-                if avg_dam > _MAX_MOB_DAM_ALLOWED:
-                    found = True
-                    buf += str_format(
-                        "- average damage of {:>4.1f} is too high (limit: {:d})\r\n", avg_dam, _MAX_MOB_DAM_ALLOWED
-                    )
-
-                if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
-                    found = True
-                    buf += str_format("- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(ch, C_NRM), CCNRM(ch, C_NRM))
-
-                # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
-                if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
-                    found = True
-                    buf += "- Both aggresive and agressive to align.\r\n"
-
-                if mob.gold > _max_gold_allowed(mob):
-                    found = True
-                    buf += str_format("- Set to {:d} Gold (limit : {:d}).\r\n", mob.gold, _max_gold_allowed(mob))
-
-                if mob.exp > _max_exp_allowed(mob):
-                    found = True
-                    buf += str_format("- Has {:d} experience (limit: {:d})\r\n", mob.exp, _max_exp_allowed(mob))
-                # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their
-                # numbers or-ed as bits, 9 | 22 | 12 is 31
-                if has_flag(mob, AffFlag.TAMED):
-                    found = True
-                    buf += str_format("- Has illegal affection bits set ({} {} {})\r\n",
-                                      "GROUP" if has_flag(mob, AffFlag.GROUP) else "",
-                                      "CHARM" if has_flag(mob, AffFlag.CHARM) else "",
-                                      "POISON" if has_flag(mob, AffFlag.POISON) else "")  # fmt: skip
-
-                if has_flag(mob, MobFlag.SPEC):
-                    found = True
-                    buf += "- SPEC flag needs to be removed.\r\n"
-
-                # ADDITIONAL MOB CHECKS HERE
-                if found:
-                    ch.send("{}[{:>5d}]{} {:<30}: {}\r\n{}", CCCYN(ch, C_NRM), raw_or_none(mob.mob_vnum()), CCYEL(ch, C_NRM), mob.display_name(), CCNRM(ch, C_NRM), buf)  # fmt: skip
-                buf = ""
-                found = False
-
-        # Check objects
+        last_mob = _zcheck_mobs(ch, zone)
         ch.send("\r\nChecking Objects for limits...\r\n")
-        for ovnum in g.object_prototypes.vnums():
-            if g.zone_holding(nn(g.obj_proto(ovnum)).vnum) is zrnum:  # is object in this zone?
-                obj = nn(g.obj_proto(ovnum))
-                t = obj.type_flag
-                if t == ItemType.MONEY:
-                    value = obj.value[(1)]
-                    if value > _max_gold_allowed(nn(mob)):  # quirk: the last mob checked's limit (none crashes the C++)
-                        found = True
-                        buf += str_format(
-                            "- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(mob))
-                        )
-                elif t == ItemType.WEAPON:
-                    if obj.value[(3)] >= len(AttackType.of_weapons()):
-                        found = True
-                        buf += str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)])
-
-                    if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
-                        found = True
-                        buf += str_format("- Damroll is {:>2.1f} (limit {:d})\r\n", _obj_avg_dam(obj), _MAX_DAM_ALLOWED)
-                elif t == ItemType.ARMOR:
-                    ac = obj.value[(0)]
-                    for j in range(_TOTAL_WEAR_CHECKS):
-                        bit, ac_allowed, message = _ZARMOR[j]
-                        if has_flag(obj, bit) and ac > ac_allowed:
-                            found = True
-                            buf += str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed)
-
-                if not has_flag(obj, WearFlag.TAKE):
-                    if obj.cost or (obj.weight and obj.type_flag != ItemType.FOUNTAIN) or obj.cost_per_day:
-                        found = True
-                        buf += str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
-                                          obj.cost, obj.weight, obj.cost_per_day)  # fmt: skip
-                else:
-                    if obj.cost == 0:
-                        found = True
-                        buf += "- has 0 cost (min. 1).\r\n"
-
-                    if obj.weight == 0:
-                        found = True
-                        buf += "- has 0 weight (min. 1).\r\n"
-
-                    if obj.weight > _MAX_OBJ_WEIGHT:
-                        found = True
-                        buf += str_format("  Weight is too high: {:d} (limit  {:d}).\r\n", obj.weight, _MAX_OBJ_WEIGHT)
-
-                    if obj.cost > _MAX_OBJ_COST:
-                        found = True
-                        buf += str_format("- has {:d} cost (max {:d}).\r\n", obj.cost, _MAX_OBJ_COST)
-
-                if obj.level > AdminLevel.IMMORTAL - 1:
-                    found = True
-                    buf += str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, AdminLevel.IMMORTAL - 1)
-
-                if obj.action_description and obj.type_flag not in (
-                    ItemType.STAFF,
-                    ItemType.WAND,
-                    ItemType.SCROLL,
-                    ItemType.NOTE,
-                ):
-                    found = True
-                    buf += "- has action_description set, but is inappropriate type.\r\n"
-
-                # first check for over-all affections
-                affs = sum(1 for aff in obj.affected if aff.modifier)
-
-                if affs > _MAX_AFFECTS_ALLOWED:
-                    found = True
-                    buf += str_format("- has {:d} affects (limit {:d}).\r\n", affs, _MAX_AFFECTS_ALLOWED)
-
-                # check for out of range affections.
-                for aff in obj.affected:
-                    min_aff, max_aff, message = _ZAFFS[aff.location.id]
-                    if max_aff != -99 and (
-                        aff.modifier > max_aff or aff.modifier < min_aff or min_aff == max_aff
-                    ):  # only care if a range is set
-                        found = True
-                        buf += str_format(
-                            "- apply to {} is {:d} (limit {:d} - {:d}).\r\n", message, aff.modifier, min_aff, max_aff
-                        )
-
-                # special handling of +hit and +dam because of +hit_n_dam
-                todam = 0
-                tohit = 0
-                for aff in obj.affected:
-                    if aff.location is Apply.DAMAGE:
-                        todam += aff.modifier
-                if abs(todam) > _MAX_APPLY_DAMAGE_MOD_TOTAL:
-                    found = True
-                    buf += str_format(
-                        "- total damage mod {:d} out of range (limit +/-{:d}.\r\n", todam, _MAX_APPLY_DAMAGE_MOD_TOTAL
-                    )
-                if abs(tohit) > _MAX_APPLY_ACCURCY_MOD_TOTAL:
-                    found = True
-                    buf += str_format(
-                        "- total accurcy mod {:d} out of range (limit +/-{:d}).\r\n",
-                        tohit,
-                        _MAX_APPLY_ACCURCY_MOD_TOTAL,
-                    )
-
-                if _unformatted(obj.ex_description):
-                    found = True
-                    buf += "- has unformatted extra description\r\n"
-                # ADDITIONAL OBJ CHECKS HERE
-                if found:
-                    ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(obj)), obj.short_description, buf)
-                buf = ""
-                found = False
-
-        # Check rooms
+        _zcheck_objects(ch, zone, last_mob)
         ch.send("\r\nChecking Rooms for limits...\r\n")
-        for i in g.rooms.vnums():
-            if room_get_zone(g, i) is zrnum:
-                for j in Direction:
-                    # check for exit, but ignore off limits if you're in an offlimit zone
-                    ex = room_get_dir_option(g, i, j)
-                    if ex is None:
-                        continue
-                    exroom = ex.to_room
-                    if exroom is None:
-                        continue
-                    if room_get_zone(g, exroom) is zrnum:
-                        continue
-                    if room_get_zone(g, exroom) is room_get_zone(g, i):
-                        continue
-
-                    k = 0
-                    while _OFFLIMIT_ZONES[k] != -1:
-                        if room_get_zone(g, exroom) is g.zone(zone_vnum(_OFFLIMIT_ZONES[k])):
-                            found = True
-                            buf += str_format(
-                                "- Exit {} cannot connect to {:d} (zone off limits).\r\n", j.label, raw_or_none(exroom)
-                            )
-                        k += 1
-
-                # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they
-                # were bits, and 11 | 12 | 13 | 14 | 15 is 15
-                if has_flag(g.room(i), RoomFlag.BFS_MARK):
-                    buf += str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
-                                      "ATRIUM" if has_flag(g.room(i), RoomFlag.ATRIUM) else "",
-                                      "HOUSE" if has_flag(g.room(i), RoomFlag.HOUSE) else "",
-                                      "HCRSH" if has_flag(g.room(i), RoomFlag.HOUSE_CRASH) else "",
-                                      "OLC" if has_flag(g.room(i), RoomFlag.OLC) else "",
-                                      "*" if has_flag(g.room(i), RoomFlag.BFS_MARK) else "")  # fmt: skip
-
-                rm = nn(g.room(i))
-                description = rm.description
-                if len(description) < _MIN_ROOM_DESC_LENGTH:
-                    found = True
-                    buf += str_format("- Room description is too short. ({:>4} of min. {:d} characters).\r\n",
-                                      printf_digits(len(description), 4), _MIN_ROOM_DESC_LENGTH)  # fmt: skip
-
-                if not description.startswith("   "):
-                    found = True
-                    buf += "- Room description not formatted with indent (/fi in the editor).\r\n"
-
-                # the length of the first line
-                first_end = min(
-                    (p for p in (description.find("\r"), description.find("\n")) if p != -1), default=len(description)
-                )
-                if first_end > _MAX_COLOUMN_WIDTH:
-                    found = True
-                    buf += str_format(
-                        "- Room description not wrapped at {:d} chars (/fi in the editor).\r\n", _MAX_COLOUMN_WIDTH
-                    )
-
-                if _unformatted(rm.ex_description):
-                    found = True
-                    buf += "- has unformatted extra description\r\n"
-
-                if found:
-                    ch.send("[{:>5d}] {:<30}: \r\n{}", i.value, rm.name or "An unnamed room", buf)
-                    buf = ""
-                    found = False
-
-        m = 0
-        l = 0  # noqa: E741 - the C++'s name
-        for i in g.rooms.vnums():
-            if room_get_zone(g, i) is zrnum:
-                m += 1
-                k = sum(1 for j in Direction if room_get_dir_option(g, i, j) is None)
-
-                if k == len(Direction):
-                    l += 1  # noqa: E741
-        if l * 3 > m:
+        _zcheck_rooms(ch, zone)
+        rooms = [i for i in g.rooms.vnums() if room_get_zone(g, i) is zone]
+        unlinked = sum(1 for i in rooms if all(room_get_dir_option(g, i, d) is None for d in Direction))
+        if unlinked * 3 > len(rooms):
             ch.send("More than 1/3 of the rooms are not linked.\r\n")
+
+
+def _zcheck_mobs(ch: Character, zone: Zone) -> MobPrototype | None:
+    """Each of zone's mobs that breaks a limit, with how; the last mob checked."""
+    g = ch.world
+    mob: MobPrototype | None = None
+    for mvnum in g.mob_prototypes.vnums():
+        if g.zone_holding(nn(g.mob_proto(mvnum)).vnum) is not zone:
+            continue
+        mob = nn(g.mob_proto(mvnum))
+        problems = _mob_problems(ch, mob)
+        if problems:
+            ch.send("{}[{:>5d}]{} {:<30}: {}\r\n{}", CCCYN(ch, C_NRM), raw_or_none(mob.mob_vnum()), CCYEL(ch, C_NRM),
+                    mob.display_name(), CCNRM(ch, C_NRM), "".join(problems))  # fmt: skip
+    return mob
+
+
+def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
+    problems: list[str] = []
+    if mob.name == "mob unfinished":
+        problems.append("- Alias hasn't been set.\r\n")
+    if mob.short_descr == "the unfinished mob":
+        problems.append("- Short description hasn't been set.\r\n")
+    if mob.long_descr.startswith("An unfinished mob stands here."):
+        problems.append("- Long description hasn't been set.\r\n")
+    if mob.description:
+        if mob.description.startswith("It looks unfinished."):
+            problems.append("- Description hasn't been set.\r\n")
+        elif not mob.description.startswith("   "):
+            problems.append("- Description hasn't been formatted. (/fi)\r\n")
+    if mob.total_level() > _MAX_LEVEL_ALLOWED:
+        problems.append(str_format("- Is level {:d} (limit: 1-{:d})\r\n", mob.total_level(), _MAX_LEVEL_ALLOWED))
+    # avg. dam per round of combat
+    avg_dam = (mob.mob_specials.damsizedice / 2.0) * mob.mob_specials.damnodice
+    if avg_dam > _MAX_MOB_DAM_ALLOWED:
+        problems.append(
+            str_format("- average damage of {:>4.1f} is too high (limit: {:d})\r\n", avg_dam, _MAX_MOB_DAM_ALLOWED)
+        )
+    if mob.mob_specials.damsizedice == 1 and mob.mob_specials.damnodice == 1 and mob.total_level() == 0:
+        problems.append(str_format("- Needs to be fixed - {}Autogenerate!{}\r\n", CCYEL(ch, C_NRM), CCNRM(ch, C_NRM)))
+    # quirk: reads MEMORY (AGGR_GOOD | AGGR_EVIL | AGGR_NEUTRAL, 9 | 8 | 10), meant any of them
+    if has_flag(mob, MobFlag.AGGRESSIVE) and has_flag(mob, MobFlag.MEMORY):
+        problems.append("- Both aggresive and agressive to align.\r\n")
+    if mob.gold > _max_gold_allowed(mob):
+        problems.append(str_format("- Set to {:d} Gold (limit : {:d}).\r\n", mob.gold, _max_gold_allowed(mob)))
+    if mob.exp > _max_exp_allowed(mob):
+        problems.append(str_format("- Has {:d} experience (limit: {:d})\r\n", mob.exp, _max_exp_allowed(mob)))
+    # quirk: reads aff_flag::tamed alone, meant aff_flag::group, aff_flag::charm or aff_flag::poison: their numbers
+    # or-ed as bits, 9 | 22 | 12 is 31
+    if has_flag(mob, AffFlag.TAMED):
+        problems.append(str_format("- Has illegal affection bits set ({} {} {})\r\n",
+                                   "GROUP" if has_flag(mob, AffFlag.GROUP) else "",
+                                   "CHARM" if has_flag(mob, AffFlag.CHARM) else "",
+                                   "POISON" if has_flag(mob, AffFlag.POISON) else ""))  # fmt: skip
+    if has_flag(mob, MobFlag.SPEC):
+        problems.append("- SPEC flag needs to be removed.\r\n")
+    return problems
+
+
+def _zcheck_objects(ch: Character, zone: Zone, last_mob: MobPrototype | None) -> None:
+    """Each of zone's objects that breaks a limit, with how."""
+    g = ch.world
+    for ovnum in g.object_prototypes.vnums():
+        if g.zone_holding(nn(g.obj_proto(ovnum)).vnum) is not zone:
+            continue
+        obj = nn(g.obj_proto(ovnum))
+        problems = _obj_kind_problems(obj, last_mob) + _obj_problems(obj)
+        if problems:
+            ch.send("[{:>5d}] {:<30}: \r\n{}", raw_or_none(obj_get_vnum(obj)), obj.short_description, "".join(problems))
+
+
+def _obj_kind_problems(obj: ObjectPrototype, last_mob: MobPrototype | None) -> list[str]:
+    """What breaks the limits of obj's kind: money's worth, a weapon's attack and damage, armor's AC."""
+    problems: list[str] = []
+    match obj.type_flag:
+        case ItemType.MONEY:
+            value = obj.value[(1)]
+            # quirk: the last mob checked's limit (none crashes the C++)
+            if value > _max_gold_allowed(nn(last_mob)):
+                problems.append(
+                    str_format("- Is worth {:d} (money limit {:d} coins).\r\n", value, _max_gold_allowed(nn(last_mob)))
+                )
+        case ItemType.WEAPON:
+            if obj.value[(3)] >= len(AttackType.of_weapons()):
+                problems.append(str_format("- has out of range attack type {:d}.\r\n", obj.value[(3)]))
+            if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
+                problems.append(
+                    str_format("- Damroll is {:>2.1f} (limit {:d})\r\n", _obj_avg_dam(obj), _MAX_DAM_ALLOWED)
+                )
+        case ItemType.ARMOR:
+            ac = obj.value[(0)]
+            for bit, ac_allowed, message in _ZARMOR[:_TOTAL_WEAR_CHECKS]:
+                if has_flag(obj, bit) and ac > ac_allowed:
+                    problems.append(str_format("- Has AC {:d} ({} limit is {:d})\r\n", ac, message, ac_allowed))
+        case _:
+            pass
+    return problems
+
+
+def _obj_problems(obj: ObjectPrototype) -> list[str]:
+    """What breaks any object's limits: cost, weight, level, affects and descriptions."""
+    problems: list[str] = []
+    if not has_flag(obj, WearFlag.TAKE):
+        if obj.cost or (obj.weight and obj.type_flag != ItemType.FOUNTAIN) or obj.cost_per_day:
+            problems.append(str_format("- is NO_TAKE, but has cost ({:d}) weight ({:d}) or rent ({:d}) set.\r\n",
+                                       obj.cost, obj.weight, obj.cost_per_day))  # fmt: skip
+    else:
+        if obj.cost == 0:
+            problems.append("- has 0 cost (min. 1).\r\n")
+        if obj.weight == 0:
+            problems.append("- has 0 weight (min. 1).\r\n")
+        if obj.weight > _MAX_OBJ_WEIGHT:
+            problems.append(str_format("  Weight is too high: {:d} (limit  {:d}).\r\n", obj.weight, _MAX_OBJ_WEIGHT))
+        if obj.cost > _MAX_OBJ_COST:
+            problems.append(str_format("- has {:d} cost (max {:d}).\r\n", obj.cost, _MAX_OBJ_COST))
+    if obj.level > AdminLevel.IMMORTAL - 1:
+        problems.append(str_format("- has min level set to {:d} (max {:d}).\r\n", obj.level, AdminLevel.IMMORTAL - 1))
+    if obj.action_description and obj.type_flag not in (
+        ItemType.STAFF,
+        ItemType.WAND,
+        ItemType.SCROLL,
+        ItemType.NOTE,
+    ):
+        problems.append("- has action_description set, but is inappropriate type.\r\n")
+    affs = sum(1 for aff in obj.affected if aff.modifier)
+    if affs > _MAX_AFFECTS_ALLOWED:
+        problems.append(str_format("- has {:d} affects (limit {:d}).\r\n", affs, _MAX_AFFECTS_ALLOWED))
+    for aff in obj.affected:  # out of range affects, where a range is set
+        min_aff, max_aff, message = _ZAFFS[aff.location.id]
+        if max_aff != -99 and (aff.modifier > max_aff or aff.modifier < min_aff or min_aff == max_aff):
+            problems.append(
+                str_format("- apply to {} is {:d} (limit {:d} - {:d}).\r\n", message, aff.modifier, min_aff, max_aff)
+            )
+    todam = sum(aff.modifier for aff in obj.affected if aff.location is Apply.DAMAGE)
+    tohit = 0  # (never added to)
+    if abs(todam) > _MAX_APPLY_DAMAGE_MOD_TOTAL:
+        problems.append(
+            str_format("- total damage mod {:d} out of range (limit +/-{:d}.\r\n", todam, _MAX_APPLY_DAMAGE_MOD_TOTAL)
+        )
+    if abs(tohit) > _MAX_APPLY_ACCURCY_MOD_TOTAL:
+        problems.append(
+            str_format(
+                "- total accurcy mod {:d} out of range (limit +/-{:d}).\r\n", tohit, _MAX_APPLY_ACCURCY_MOD_TOTAL
+            )
+        )
+    if _unformatted(obj.ex_description):
+        problems.append("- has unformatted extra description\r\n")
+    return problems
+
+
+def _zcheck_rooms(ch: Character, zone: Zone) -> None:
+    """Each of zone's rooms that breaks a limit, with how (quirk: a room with only illegal flags shows them with the
+    next room that has a problem)."""
+    g = ch.world
+    pending: list[str] = []
+    for i in g.rooms.vnums():
+        if room_get_zone(g, i) is not zone:
+            continue
+        problems, found = _room_problems(g, i, zone)
+        pending += problems
+        if found:
+            ch.send("[{:>5d}] {:<30}: \r\n{}", i.value, nn(g.room(i)).name or "An unnamed room", "".join(pending))
+            pending = []
+
+
+def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> tuple[list[str], bool]:
+    """What's wrong with room i, and whether any of it counts as a problem (its illegal flags don't)."""
+    problems: list[str] = []
+    found = False
+    for j in Direction:
+        ex = room_get_dir_option(g, i, j)
+        if ex is None or ex.to_room is None:
+            continue
+        there = room_get_zone(g, ex.to_room)
+        if there is zone or there is room_get_zone(g, i):
+            continue
+        for off_limits in _OFFLIMIT_ZONES:
+            if room_get_zone(g, ex.to_room) is g.zone(zone_vnum(off_limits)):
+                found = True
+                problems.append(
+                    str_format(
+                        "- Exit {} cannot connect to {:d} (zone off limits).\r\n", j.label, raw_or_none(ex.to_room)
+                    )
+                )
+    rm = nn(g.room(i))
+    # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they were
+    # bits, and 11 | 12 | 13 | 14 | 15 is 15
+    if has_flag(rm, RoomFlag.BFS_MARK):
+        problems.append(str_format("- Has illegal affection bits set ({} {} {} {} {})\r\n",
+                                   "ATRIUM" if has_flag(rm, RoomFlag.ATRIUM) else "",
+                                   "HOUSE" if has_flag(rm, RoomFlag.HOUSE) else "",
+                                   "HCRSH" if has_flag(rm, RoomFlag.HOUSE_CRASH) else "",
+                                   "OLC" if has_flag(rm, RoomFlag.OLC) else "",
+                                   "*" if has_flag(rm, RoomFlag.BFS_MARK) else ""))  # fmt: skip
+    description = rm.description
+    if len(description) < _MIN_ROOM_DESC_LENGTH:
+        found = True
+        problems.append(str_format("- Room description is too short. ({:>4} of min. {:d} characters).\r\n",
+                                   printf_digits(len(description), 4), _MIN_ROOM_DESC_LENGTH))  # fmt: skip
+    if not description.startswith("   "):
+        found = True
+        problems.append("- Room description not formatted with indent (/fi in the editor).\r\n")
+    first_end = min((p for p in (description.find("\r"), description.find("\n")) if p != -1), default=len(description))
+    if first_end > _MAX_COLOUMN_WIDTH:
+        found = True
+        problems.append(
+            str_format("- Room description not wrapped at {:d} chars (/fi in the editor).\r\n", _MAX_COLOUMN_WIDTH)
+        )
+    if _unformatted(rm.ex_description):
+        found = True
+        problems.append("- has unformatted extra description\r\n")
+    return problems, found
 
 
 def _mob_checkload(ch: Character, mvnum: mob_vnum) -> None:

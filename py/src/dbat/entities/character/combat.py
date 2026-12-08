@@ -71,10 +71,6 @@ class Combat:
     def can_kill(self: Character, vict: Character | None, obj: Object | None, num: int) -> bool:
         """Whether ch may attack vict (or obj), telling them why not. num: 0 a melee attack, 2 a ki one (which the
         afterlife allows), 3 a tier 4 or area one (which a spiral can't stop)."""
-        g = self.world
-        from dbat.entities.objects import obj_get_vnum
-        from dbat.net.messages import act, act_target
-
         # Target Related
         if not self.is_npc() and has_flag(self, PlayerFlag.HEALT):
             self.send("You are inside a healing tank!\r\n")
@@ -83,118 +79,136 @@ class Combat:
             self.send("You are weighted down too much!\r\n")
             return False
         if vict is not None:
-            if vict.current_power_level() <= 0 and vict.fighting:
-                return False
-            if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
-                self.send("This room just has such a peaceful, easy feeling...\r\n")
-                return False
-            if vict is self:
-                self.send("That's insane, don't hurt yourself. Hurt others! That's the key to life ^_^\r\n")
-                return False
-            if vict.gooptime > 0:
-                self.send("It seems like it'll be hard to kill them right now...\r\n")
-                return False
-            if self.carried_character():
-                self.send("You are too busy protecting the person on your shoulder!\r\n")
-                return False
-            if vict.carrier():
-                self.send("They are being protected by someone else!\r\n")
-                return False
-            if has_flag(vict, AffFlag.PARALYZE):
-                self.send("They are a statue, just leave them alone...\r\n")
-                return False
-            if has_flag(vict, MobFlag.NOKILL):
-                self.send("But they are not to be killed!\r\n")
-                return False
-            if self.majinize == vict.id:
-                self.send("You can not harm your master!\r\n")
-                return False
-            if (self.has_bonus(BonusTrait.COWARD)
-                    and float(vict.effective_maximum_power_level()) > float(self.effective_maximum_power_level()) + (self.effective_maximum_power_level() * 0.5)
-                    and not self.fighting):  # fmt: skip
-                self.send("You are too cowardly to start anything with someone so much stronger than yourself!\r\n")
-                return False
-            if vict.majinize == self.id:
-                self.send("You can not harm your servant.\r\n")
-                return False
-            if ((self.grappling and self.hold is not Hold.GRAB)
-                    or (self.grappled and self.hold in (Hold.HOLD, Hold.WRAP))):  # fmt: skip
-                self.send("You are too busy grappling!{}\r\n", " Try 'escape'!" if self.grappled is not None else "")  # fmt: skip
-                return False
-            if self.grappling and self.grappling is not vict:
-                self.send("You can't reach that far in your current position!\r\n")
-                return False
-            if self.grappled and self.grappled is not vict:
-                self.send("You can't reach that far in your current position!\r\n")
-                return False
-            if (not self.is_npc() and not vict.is_npc() and has_flag(self, AffFlag.SPIRIT)
-                    and (not self.is_sparring() or not vict.is_sparring()) and num != 2):  # fmt: skip
-                self.send("You can not fight other players in AL/Hell.\r\n")
-                return False
-            if (vict.total_level() <= 8 and not self.is_npc() and not vict.is_npc()
-                    and (not self.is_sparring() or not vict.is_sparring())):  # fmt: skip
-                self.send("Newbie Shield Protects them!\r\n")
-                return False
-            if (self.total_level() <= 8 and not self.is_npc() and not vict.is_npc()
-                    and (not self.is_sparring() or not vict.is_sparring())):  # fmt: skip
-                self.send("Newbie Shield Protects you until level 8.\r\n")
-                return False
-            if has_flag(vict, PlayerFlag.SPIRAL) and num != 3:
-                self.send(
-                    "Due to the nature of their current technique anything less than a Tier 4 or AOE attack will not work on them.\r\n"
-                )
-                return False
-            absorbing = self.absorbing
-            if absorbing is not None:
-                self.send("You are too busy absorbing {}!\r\n", absorbing.display_name())
-                return False
-            absorbby = self.absorbby
-            if absorbby is not None:
-                self.send("You are too busy being absorbed by {}!\r\n", absorbby.display_name())
-                return False
-            if vict.altitude != self.altitude and self.race is Race.NAMEK:
-                act("@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
-                    act_target(act_to.actor))  # fmt: skip
-                act("@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, self, None, vict,
-                    act_target(act_to.vict))  # fmt: skip
-                act("@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
-                    act_target(act_to.notvict))  # fmt: skip
-                return True
-            if has_flag(self, AffFlag.FLYING) and not has_flag(vict, AffFlag.FLYING) and num == 0:
-                self.send("You are too far above them.\r\n")
-                return False
-            if not has_flag(self, AffFlag.FLYING) and has_flag(vict, AffFlag.FLYING) and num == 0:
-                self.send("They are too far above you.\r\n")
-                return False
-            if not self.is_npc() and self.altitude > vict.altitude and not vict.is_npc() and num == 0:
-                if vict.altitude < 0:
-                    vict.altitude = self.altitude
-                    return True
-                self.send("You are too far above them.\r\n")
-                return False
-            if not self.is_npc() and self.altitude < vict.altitude and not vict.is_npc() and num == 0:
-                if vict.altitude > 2:
-                    vict.altitude = self.altitude
-                    return True
-                self.send("They are too far above you.\r\n")
-                return False
-            return True
+            return self._may_attack(vict, num) and self._reaches(vict, num)
         if obj is not None:
-            if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
-                self.send("This room just has such a peaceful, easy feeling...\r\n")
-                return False
-            if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(obj) not in BREAKABLE_UNBREAKABLES:
-                self.send("You can't hit that, it is protected by the immortals!\r\n")
-                return False
-            if has_flag(self, AffFlag.FLYING):
-                self.send("You are too far above it.\r\n")
-                return False
-            if has_flag(obj, ExtraFlag.BROKEN):
-                self.send("It is already broken!\r\n")
-                return False
-            return True
+            return self._may_break(obj)
         self.send("Error: Report to imm.")
         return False
+
+    def _may_attack(self: Character, vict: Character, num: int) -> bool:
+        """Whether nothing stops ch attacking vict (telling ch what does)."""
+        g = self.world
+        if vict.current_power_level() <= 0 and vict.fighting:
+            return False
+        if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
+            self.send("This room just has such a peaceful, easy feeling...\r\n")
+            return False
+        if vict is self:
+            self.send("That's insane, don't hurt yourself. Hurt others! That's the key to life ^_^\r\n")
+            return False
+        if vict.gooptime > 0:
+            self.send("It seems like it'll be hard to kill them right now...\r\n")
+            return False
+        if self.carried_character():
+            self.send("You are too busy protecting the person on your shoulder!\r\n")
+            return False
+        if vict.carrier():
+            self.send("They are being protected by someone else!\r\n")
+            return False
+        if has_flag(vict, AffFlag.PARALYZE):
+            self.send("They are a statue, just leave them alone...\r\n")
+            return False
+        if has_flag(vict, MobFlag.NOKILL):
+            self.send("But they are not to be killed!\r\n")
+            return False
+        if self.majinize == vict.id:
+            self.send("You can not harm your master!\r\n")
+            return False
+        if (self.has_bonus(BonusTrait.COWARD)
+                and float(vict.effective_maximum_power_level()) > float(self.effective_maximum_power_level()) + (self.effective_maximum_power_level() * 0.5)
+                and not self.fighting):  # fmt: skip
+            self.send("You are too cowardly to start anything with someone so much stronger than yourself!\r\n")
+            return False
+        if vict.majinize == self.id:
+            self.send("You can not harm your servant.\r\n")
+            return False
+        if ((self.grappling and self.hold is not Hold.GRAB)
+                or (self.grappled and self.hold in (Hold.HOLD, Hold.WRAP))):  # fmt: skip
+            self.send("You are too busy grappling!{}\r\n", " Try 'escape'!" if self.grappled is not None else "")  # fmt: skip
+            return False
+        if self.grappling and self.grappling is not vict:
+            self.send("You can't reach that far in your current position!\r\n")
+            return False
+        if self.grappled and self.grappled is not vict:
+            self.send("You can't reach that far in your current position!\r\n")
+            return False
+        if (not self.is_npc() and not vict.is_npc() and has_flag(self, AffFlag.SPIRIT)
+                and (not self.is_sparring() or not vict.is_sparring()) and num != 2):  # fmt: skip
+            self.send("You can not fight other players in AL/Hell.\r\n")
+            return False
+        if (vict.total_level() <= 8 and not self.is_npc() and not vict.is_npc()
+                and (not self.is_sparring() or not vict.is_sparring())):  # fmt: skip
+            self.send("Newbie Shield Protects them!\r\n")
+            return False
+        if (self.total_level() <= 8 and not self.is_npc() and not vict.is_npc()
+                and (not self.is_sparring() or not vict.is_sparring())):  # fmt: skip
+            self.send("Newbie Shield Protects you until level 8.\r\n")
+            return False
+        if has_flag(vict, PlayerFlag.SPIRAL) and num != 3:
+            self.send(
+                "Due to the nature of their current technique anything less than a Tier 4 or AOE attack will not work on them.\r\n"
+            )
+            return False
+        absorbing = self.absorbing
+        if absorbing is not None:
+            self.send("You are too busy absorbing {}!\r\n", absorbing.display_name())
+            return False
+        absorbby = self.absorbby
+        if absorbby is not None:
+            self.send("You are too busy being absorbed by {}!\r\n", absorbby.display_name())
+            return False
+        return True
+
+    def _reaches(self: Character, vict: Character, num: int) -> bool:
+        """Whether ch can reach vict, up or down (a Namek stretching to), telling ch why not."""
+        from dbat.net.messages import act, act_target
+
+        if vict.altitude != self.altitude and self.race is Race.NAMEK:
+            act("@GYou stretch your limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
+                act_target(act_to.actor))  # fmt: skip
+            act("@g$n@G stretches $s limbs toward @RYOU@G in an attempt to land a hit!@n", True, self, None, vict,
+                act_target(act_to.vict))  # fmt: skip
+            act("@g$n@G stretches $s limbs toward @g$N@G in an attempt to hit $M!@n", True, self, None, vict,
+                act_target(act_to.notvict))  # fmt: skip
+            return True
+        if has_flag(self, AffFlag.FLYING) and not has_flag(vict, AffFlag.FLYING) and num == 0:
+            self.send("You are too far above them.\r\n")
+            return False
+        if not has_flag(self, AffFlag.FLYING) and has_flag(vict, AffFlag.FLYING) and num == 0:
+            self.send("They are too far above you.\r\n")
+            return False
+        if not self.is_npc() and self.altitude > vict.altitude and not vict.is_npc() and num == 0:
+            if vict.altitude < 0:
+                vict.altitude = self.altitude
+                return True
+            self.send("You are too far above them.\r\n")
+            return False
+        if not self.is_npc() and self.altitude < vict.altitude and not vict.is_npc() and num == 0:
+            if vict.altitude > 2:
+                vict.altitude = self.altitude
+                return True
+            self.send("They are too far above you.\r\n")
+            return False
+        return True
+
+    def _may_break(self: Character, obj: Object) -> bool:
+        """Whether ch may attack obj, telling ch why not."""
+        g = self.world
+        from dbat.entities.objects import obj_get_vnum
+
+        if has_flag(g.room(self.in_room), RoomFlag.PEACEFUL):
+            self.send("This room just has such a peaceful, easy feeling...\r\n")
+            return False
+        if has_flag(obj, ExtraFlag.UNBREAKABLE) and obj_get_vnum(obj) not in BREAKABLE_UNBREAKABLES:
+            self.send("You can't hit that, it is protected by the immortals!\r\n")
+            return False
+        if has_flag(self, AffFlag.FLYING):
+            self.send("You are too far above it.\r\n")
+            return False
+        if has_flag(obj, ExtraFlag.BROKEN):
+            self.send("It is already broken!\r\n")
+            return False
+        return True
 
     def _escapes(self: Character, blocker: Character, how: str) -> None:
         from dbat.net.messages import act, act_target

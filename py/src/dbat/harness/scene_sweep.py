@@ -610,8 +610,100 @@ def zone_commands_listed(att: Character) -> None:
     zone.cmd = old
 
 
+# ---- sensing (systems/graph.py) ----
+
+
+def sense_track(att: Character) -> None:
+    """do_track() (the sense command) without the skill and suppressing; on a foe; scanning the planet for a player at
+    each alignment and power; and by name: no one, untrackable, an android, too weak, here, a step away, unreachable,
+    and (as a master) on another planet."""
+    g = att.world
+    from dbat.consts import Direction
+    from dbat.entities.room_utils import room_set_dir_option
+    from dbat.structs import room_direction_data
+    from dbat.systems.graph import do_track
+    from dbat.vnum import room_vnum
+
+    kit.clear_arena(g, att, cast.helper)
+    assert cast.helper is not None
+    helper = cast.helper
+
+    def track(label: str, arg: str, times: int = 1) -> None:
+        for n in range(times):
+            _label(att, f"{label} #{n}" if times > 1 else label)
+            do_track(att, arg)
+
+    track("without the skill", "")
+    att.set_skill_base(Skill.SENSE, 60)
+    att.suppression = 10
+    track("suppressing", "")
+    att.suppression = 0
+    track("no one named, not fighting", "")
+
+    m = _mob(g)
+    m.name = keyword = "quarry"
+    att.fighting = m
+    track("a foe", "")
+    set_flag(m, AffFlag.NOTRACK, True)
+    track("an untrackable foe", "")
+    set_flag(m, AffFlag.NOTRACK, False)
+    att.fighting = None
+
+    arena = g.room(ARENA)
+    assert arena is not None
+    set_flag(arena, RoomFlag.EARTH, True)
+    for align in (600, 500, 499, 300, 100, 0, -100, -300, -600):
+        helper.alignment = align
+        track(f"a scan, the helper at {align}", "scan")
+    helper.alignment = 0
+    for times in (3, 1000, 1, 0):
+        helper.basepl = max(1, att.basepl * times // 10)
+        helper.restore_vitals(False)
+        track(f"a scan, the helper at {times} tenths of my power", "scan")
+    set_flag(arena, RoomFlag.EARTH, False)
+    track("a scan off any planet", "scan")
+
+    track("no one by that name", "zzyzx")
+    set_flag(m, AffFlag.NOTRACK, True)
+    track("someone untrackable", keyword)
+    set_flag(m, AffFlag.NOTRACK, False)
+    strong = m.basepl
+    m.basepl = 1
+    m.restore_vitals(False)
+    track("someone too weak, here", keyword, 2)
+    m.basepl = strong
+    m.restore_vitals(False)
+    track("someone here", keyword, 6)
+
+    yard = room_vnum(302)
+    exit_ = room_direction_data()
+    exit_.to_room = yard
+    room_set_dir_option(g, ARENA, Direction.NORTH, exit_)
+    kit.moved(m, yard)
+    track("someone a step north", keyword, 6)
+    m.basepl = 1
+    m.restore_vitals(False)
+    track("someone too weak, elsewhere", keyword)
+    m.basepl = strong
+    m.restore_vitals(False)
+    room_set_dir_option(g, ARENA, Direction.NORTH, None)
+    track("someone with no way there", keyword, 4)
+
+    att.set_skill_base(Skill.SENSE, 100)
+    there = g.room(yard)
+    assert there is not None
+    for flag in (RoomFlag.EARTH, RoomFlag.NAMEK, RoomFlag.ARLIA):
+        set_flag(there, flag, True)
+        track(f"a master sensing someone on {flag.label}", keyword)
+        set_flag(there, flag, False)
+    track("a master sensing someone on no planet", keyword, 2)
+    _gone(m)
+    att.set_skill_base(Skill.SENSE, 0)
+
+
 PARTS: dict[str, Callable[..., object]] = {
     "mob_talk_sweep": mob_talk_sweep,
+    "sense_track": sense_track,
     "show_characters": show_characters,
     "show_objects": show_objects,
     "spell_affects": spell_affects,

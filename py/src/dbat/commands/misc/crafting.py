@@ -749,7 +749,7 @@ class CmdRunic(Command):
     min_position = Position.STANDING
 
     def execute(self) -> None:
-        g, ch, argument = self.g, self.ch, self.args
+        ch, argument = self.ch, self.args
         if not ch.skill(Skill.RUNIC):
             ch.send("You do not know how to write down runes.\r\n")
             return
@@ -761,26 +761,10 @@ class CmdRunic(Command):
             ch.send("You are too busy fighting to write runes!\r\n")
             return
         if not arg or not arg2:
-            ch.send("Syntax: runic (target) (skill)\r\n")
-            ch.send("@D----@GRunic Skills@D----@n\r\n")
-            ch.send(
-                "@Rkenaz\n{}\n{}\n{}\n{}\n{}\n{}@n\n",
-                "@Galgiz" if skill >= 40 else "",
-                "@moagaz" if skill >= 40 else "",
-                "@CLaguz" if skill >= 50 else "",
-                "@Ywunjo" if skill >= 60 else "",
-                "@rpurisaz" if skill >= 80 else "",
-                "@mgebo" if skill >= 100 else "",
-            )
+            _runic_syntax(ch, skill, True)
             return
 
-        # The fullest bottle of ink, the first of them
-        bottle: Object | None = None
-        amount = 0
-        for obj in ch.inventory:
-            if obj_get_vnum(obj) == obj_vnum(3424) and obj.value[(6)] > amount:
-                bottle = obj
-                amount = obj.value[(6)]
+        bottle, amount = _fullest_ink(ch)
         brush = any(obj_get_vnum(obj) == obj_vnum(3427) for obj in ch.inventory)
         if bottle is None:
             ch.send("You do not have a bottle with enough ink in it.\r\n")
@@ -802,63 +786,12 @@ class CmdRunic(Command):
         if ch.current_ki() < cost:
             ch.send("You do not have enough ki to write runes.\r\n")
             return
-        if skill + bonus < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
-            act(
-                "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.actor),
-            )
-            act(
-                "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
-            bottle.extract()
-            ch.improve_skill(Skill.RUNIC, 1)
-            ch.lose_ki(cost, 0)
-            ch.wait = PULSE_3SEC
-            return
-        if skill + bonus < axion_dice(g, 0):
-            ch.lose_ki(cost, 0)
-            act(
-                "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.actor),
-            )
-            act(
-                "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
-            ch.improve_skill(Skill.RUNIC, 1)
-            bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
-            ch.wait = PULSE_3SEC
+        if _ink_mishap(ch, bottle, skill + bonus, cost):
             return
 
         r = next((r for r in _RUNES if str_eq_nocase(arg2, r.word)), None)
-        if r is None:  # quirk: this list leaves out Laguz
-            ch.send("Syntax: runic (target) (skill)\r\n")
-            ch.send("@D----@GRunic Skills@D----@n\r\n")
-            ch.send(
-                "@Rkenaz\n{}\n{}\n{}\n{}\n{}@n\n",
-                "@Galgiz" if skill >= 40 else "",
-                "@moagaz" if skill >= 40 else "",
-                "@Ywunjo" if skill >= 60 else "",
-                "@rpurisaz" if skill >= 80 else "",
-                "@mgebo" if skill >= 100 else "",
-            )
+        if r is None:
+            _runic_syntax(ch, skill, False)  # quirk: this list leaves out Laguz
             return
         inkcost += r.ink
         if r.ink_checked and amount < inkcost:
@@ -871,6 +804,82 @@ class CmdRunic(Command):
             return
         ch.improve_skill(Skill.RUNIC, 1)
         ch.wait = PULSE_3SEC
+
+
+def _runic_syntax(ch: Character, skill: int, laguz: bool) -> None:
+    """How to write runes, and those ch's skill allows (Laguz only if laguz)."""
+    ch.send("Syntax: runic (target) (skill)\r\n")
+    ch.send("@D----@GRunic Skills@D----@n\r\n")
+    runes = [
+        "@Galgiz" if skill >= 40 else "",
+        "@moagaz" if skill >= 40 else "",
+        *(["@CLaguz" if skill >= 50 else ""] if laguz else []),
+        "@Ywunjo" if skill >= 60 else "",
+        "@rpurisaz" if skill >= 80 else "",
+        "@mgebo" if skill >= 100 else "",
+    ]
+    ch.send("@Rkenaz\n" + "\n".join("{}" for _ in runes) + "@n\n", *runes)
+
+
+def _fullest_ink(ch: Character) -> tuple[Object | None, int]:
+    """The fullest bottle of ink ch carries (the first of them), and how full it is."""
+    bottle: Object | None = None
+    amount = 0
+    for obj in ch.inventory:
+        if obj_get_vnum(obj) == obj_vnum(3424) and obj.value[(6)] > amount:
+            bottle = obj
+            amount = obj.value[(6)]
+    return bottle, amount
+
+
+def _ink_mishap(ch: Character, bottle: Object, skill: int, cost: int) -> bool:
+    """Whether ch's ki flow goes wrong: the bottle destroyed, or some ink evaporated."""
+    g = ch.world
+    if skill < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
+        act(
+            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        bottle.extract()
+        ch.improve_skill(Skill.RUNIC, 1)
+        ch.lose_ki(cost, 0)
+        ch.wait = PULSE_3SEC
+        return True
+    if skill < axion_dice(g, 0):
+        ch.lose_ki(cost, 0)
+        act(
+            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.actor),
+        )
+        act(
+            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
+            True,
+            ch,
+            None,
+            None,
+            act_target(act_to.room),
+        )
+        ch.improve_skill(Skill.RUNIC, 1)
+        bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
+        ch.wait = PULSE_3SEC
+        return True
+    return False
 
 
 class CmdResize(Command):

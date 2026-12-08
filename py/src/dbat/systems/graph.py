@@ -363,68 +363,11 @@ def do_track(ch: Character, argument: str) -> None:
         ch.send("Whom are you trying to sense?\r\n")
         return
     if not arg and fighting is not None:
-        vict = fighting
-        ch.send("You focus on the one your are fighting.\r\n")
-        if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
-            ch.send("You can't sense them.\r\n")
-            return
-        if not sensed(ch, vict):
-            ch.send("You will remember their ki signal from now on.\r\n")
-            remember_sensed(ch, vict)
-        act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
-        act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
-        act("$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
-        if vict.race is not Race.ANDROID:
-            _sense_alignment(ch, vict)
-            _sense_power(ch, vict)
-        else:
-            ch.send("You can't sense their powerlevel as they are a machine.\r\n")
+        _sense_foe(ch, fighting)
         return
-
-    # Scanning the entire planet.
-    if str_eq_nocase(arg, "scan"):
-        count = 0
-        for i in g.each_connection():
-            if i.state != ConnectionState.PLAYING:
-                continue
-            other = nn(i.character)
-            if other.race is Race.ANDROID:
-                continue
-            if other is ch:
-                continue
-            if float(other.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
-                continue
-            if planet_check(ch, other):
-                if intro_known(ch, other) == 1:
-                    ch.send("@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, ch.introduced_name(other))
-                else:
-                    ch.send("@D[@Y{:d}@D] @CYou sense ", count + 1)
-                # How strong is the one we sense?
-                line = _power_line(other.current_power_level(), ch.current_power_level())
-                if line is not None:
-                    ch.send(_POWER_SCAN[line])
-                # What's their alignment?
-                a = other.alignment
-                if a >= 500:
-                    ch.send("@wYou sense an extremely pure and good ki from them.@n\n")
-                elif a > 200:
-                    ch.send("@wYou sense a pure and good ki from them.@n\n")
-                elif a > 50:
-                    ch.send("@wYou sense slightly pure and good ki from them.@n\n")
-                elif a > -50:
-                    ch.send("@wYou sense a slightly mild indefinable ki from them.@n\n")
-                elif a > -200:
-                    ch.send("@wYou sense a slightly sour and evil ki from them.@n\n")
-                elif a > -500:
-                    ch.send("@wYou sense a sour and evil ki from them.@n\n")
-                else:
-                    ch.send("@wYou sense an extremely evil ki from them.@n\n")
-                ch.send("@wLastly you sense that they are at... @C{}@n\n", other.sense_location())
-                count += 1
-        if count == 0:
-            ch.send("You sense that there is no one important around.@n\n")
+    if str_eq_nocase(arg, "scan"):  # the entire planet
+        _sense_scan(ch)
         return
-
     # The person can't see the victim.
     vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
     if vict is None:
@@ -443,6 +386,79 @@ def do_track(ch: Character, argument: str) -> None:
             ch.send("Their powerlevel is too weak for you to sense properly.\r\n")
         return
 
+    if _sensed_elsewhere(ch, vict, arg):
+        return
+    if ch.skill(Skill.SENSE) < rand_number(g, 1, 101):
+        _sense_unsure(ch)
+        return
+    _sense_way(ch, vict)
+
+
+# What a scan senses of someone's alignment: the first it is above, else evil
+_SCAN_ALIGNMENTS = (
+    (499, "@wYou sense an extremely pure and good ki from them.@n\n"),
+    (200, "@wYou sense a pure and good ki from them.@n\n"),
+    (50, "@wYou sense slightly pure and good ki from them.@n\n"),
+    (-50, "@wYou sense a slightly mild indefinable ki from them.@n\n"),
+    (-200, "@wYou sense a slightly sour and evil ki from them.@n\n"),
+    (-500, "@wYou sense a sour and evil ki from them.@n\n"),
+)
+_SCAN_EVIL = "@wYou sense an extremely evil ki from them.@n\n"
+
+
+def _sense_foe(ch: Character, vict: Character) -> None:
+    """ch sensing the one they fight, remembering their ki."""
+    ch.send("You focus on the one your are fighting.\r\n")
+    if has_flag(vict, AffFlag.NOTRACK) or vict.race is Race.ANDROID:
+        ch.send("You can't sense them.\r\n")
+        return
+    if not sensed(ch, vict):
+        ch.send("You will remember their ki signal from now on.\r\n")
+        remember_sensed(ch, vict)
+    act("You look at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.actor))
+    act("$n looks at you intently for a moment.", True, ch, None, vict, act_target(act_to.vict))
+    act("$n looks at $N@n intently for a moment.", True, ch, None, vict, act_target(act_to.notvict))
+    if vict.race is not Race.ANDROID:
+        _sense_alignment(ch, vict)
+        _sense_power(ch, vict)
+    else:
+        ch.send("You can't sense their powerlevel as they are a machine.\r\n")
+
+
+def _sense_scan(ch: Character) -> None:
+    """ch scanning the planet: each player strong enough, their power, alignment and place."""
+    g = ch.world
+    count = 0
+    for i in g.each_connection():
+        if i.state != ConnectionState.PLAYING:
+            continue
+        other = nn(i.character)
+        if other.race is Race.ANDROID:
+            continue
+        if other is ch:
+            continue
+        if float(other.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
+            continue
+        if planet_check(ch, other):
+            if intro_known(ch, other) == 1:
+                ch.send("@D[@Y{:d}@D] @CYou sense @c{}@C with ", count + 1, ch.introduced_name(other))
+            else:
+                ch.send("@D[@Y{:d}@D] @CYou sense ", count + 1)
+            # How strong is the one we sense?
+            line = _power_line(other.current_power_level(), ch.current_power_level())
+            if line is not None:
+                ch.send(_POWER_SCAN[line])
+            # What's their alignment?
+            ch.send(next((said for above, said in _SCAN_ALIGNMENTS if other.alignment > above), _SCAN_EVIL))
+            ch.send("@wLastly you sense that they are at... @C{}@n\n", other.sense_location())
+            count += 1
+    if count == 0:
+        ch.send("You sense that there is no one important around.@n\n")
+
+
+def _sensed_elsewhere(ch: Character, vict: Character, arg: str) -> bool:
+    """Whether a master of sensing senses vict on another planet (or Zenith), and where."""
+    g = ch.world
     master = ch.skill_base(Skill.SENSE) == 100
     here = ch.in_room
     there = vict.in_room
@@ -457,27 +473,34 @@ def do_track(ch: Character, argument: str) -> None:
                 elsewhere = "@CZenith"
     if elsewhere is not None:
         ch.send("@WSense@D: " + elsewhere + "@n\r\n")
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
-        if vict is not None:
-            ch.send("@WSense@D: @Y{}@n\r\n", vict.sense_location())
-        return
+        again = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+        if again is not None:
+            ch.send("@WSense@D: @Y{}@n\r\n", again.sense_location())
+        return True
+    return False
 
-    if ch.skill(Skill.SENSE) < rand_number(g, 1, 101):
-        tries = 10
-        # Find a random direction. :)
-        while True:
-            dir_ = Direction.random(g)
-            if ch.can_go(dir_):
-                break
-            tries -= 1
-            if not tries:
-                break
-        ch.send("You sense them {} faintly from here, but are unsure....\r\n", dir_.label)
-        ch.improve_skill(Skill.SENSE, 1)
-        ch.improve_skill(Skill.SENSE, 1)
-        ch.improve_skill(Skill.SENSE, 1)
-        return
 
+def _sense_unsure(ch: Character) -> None:
+    """ch failing to sense the way: a random way out, faintly."""
+    g = ch.world
+    tries = 10
+    # Find a random direction. :)
+    while True:
+        dir_ = Direction.random(g)
+        if ch.can_go(dir_):
+            break
+        tries -= 1
+        if not tries:
+            break
+    ch.send("You sense them {} faintly from here, but are unsure....\r\n", dir_.label)
+    ch.improve_skill(Skill.SENSE, 1)
+    ch.improve_skill(Skill.SENSE, 1)
+    ch.improve_skill(Skill.SENSE, 1)
+
+
+def _sense_way(ch: Character, vict: Character) -> None:
+    """ch sensing the first step toward vict, or vict if here."""
+    g = ch.world
     # They passed the skill check.
     dir_ = find_first_step(g, ch.in_room, vict.in_room)
     if dir_ is SearchResult.ERROR:

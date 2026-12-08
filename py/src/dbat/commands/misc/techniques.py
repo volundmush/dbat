@@ -43,7 +43,7 @@ from dbat.consts import (
     Sex,
     act_to,
 )
-from dbat.entities import Character
+from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.objects import obj_get_vnum
 from dbat.entities.relocate import char_to_room, obj_to_room
@@ -2143,24 +2143,7 @@ class CmdHyoga(Command):
             ch.send("That direction does not exist here.\r\n")
             return
         if skill < prob:
-            act(
-                "@CYou channel your ki and start to create a wall of water, but lose your concentration and the water promptly disappears.@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.actor),
-            )
-            act(
-                "@c$n@C channels $s ki and starts to create a wall of water, but loses $s concentration and the water promptly disappears.@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
-            ch.lose_ki(cost, 0)
-            ch.improve_skill(Skill.HYOGA_KABE, 0)
+            _hyoga_fails(ch, cost)
             return
         newroom = nn(room_get_dir_option(g, ch.in_room, dir_)).to_room
         if has_flag(g.room(newroom), RoomFlag.PEACEFUL):
@@ -2173,68 +2156,101 @@ class CmdHyoga(Command):
             None,
         )
         if wall is not None:
-            act(
-                "@CYou place your hands on the glacial wall and concentrate. You unfreeze the wall and evaporate the water effortlessly.@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.actor),
-            )
-            act(
-                "@c$n@C places $s hands on the glacial wall and concentrates. Suddenly the wall melts and then evaporates!@n",
-                True,
-                ch,
-                None,
-                None,
-                act_target(act_to.room),
-            )
-            ch.lose_ki(cost // 2, 0)
-            wall.extract()
+            _melt_wall(ch, wall, cost)
             return
+        _raise_wall(ch, dir_, newroom, skill, cost)
 
-        far_side = nn(g.read_object(obj_vnum(79)))
-        obj_to_room(far_side, newroom)
-        near_side = nn(g.read_object(obj_vnum(79)))
-        obj_to_room(near_side, ch.in_room)
 
-        strength = int((((ch.aff_abils.intel * skill) * ch.aff_abils.wis) * 20) + (ch.maximum_ki() * 0.001))
-        for times in (20, 15, 10, 5, 2):
-            if strength > ch.effective_maximum_power_level() * times:
-                strength = ch.effective_maximum_power_level() + strength // times
-                break
+def _hyoga_fails(ch: Character, cost: int) -> None:
+    """The wall of water lost with ch's concentration."""
+    act(
+        "@CYou channel your ki and start to create a wall of water, but lose your concentration and the water promptly disappears.@n",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.actor),
+    )
+    act(
+        "@c$n@C channels $s ki and starts to create a wall of water, but loses $s concentration and the water promptly disappears.@n",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.room),
+    )
+    ch.lose_ki(cost, 0)
+    ch.improve_skill(Skill.HYOGA_KABE, 0)
 
-        far_side.cost = dir2.id
-        far_side.weight = strength
-        near_side.cost = dir_.id
-        near_side.weight = strength
-        far_side.fellow_wall = near_side
-        near_side.fellow_wall = far_side
-        act(
-            "@CYou concentrate and channel your ki. A wall of water starts to form in such a way to block off the direction of your choice. As the wall becomes complete it freezes solid by your will!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.actor),
-        )
-        act(
-            "@c$n@C concentrates and channels $s ki. A wall of water starts to form in such a way to block off one of the directions of this area. As the wall becomes complete it freezes solid by @c$n's@C will!@n",
-            True,
-            ch,
-            None,
-            None,
-            act_target(act_to.room),
-        )
-        g.send_to_room(
-            newroom,
-            str_format(
-                "@cA wall of water forms slowly upward blocking off the {} direction. This wall of water then freezes instantly once it stops growing.@n\r\n",
-                dir2.label,
-            ),
-        )
-        ch.improve_skill(Skill.HYOGA_KABE, 0)
-        ch.lose_ki(cost, 0)
+
+def _melt_wall(ch: Character, wall: Object, cost: int) -> None:
+    """A wall already there, facing this way, melted instead."""
+    act(
+        "@CYou place your hands on the glacial wall and concentrate. You unfreeze the wall and evaporate the water effortlessly.@n",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.actor),
+    )
+    act(
+        "@c$n@C places $s hands on the glacial wall and concentrates. Suddenly the wall melts and then evaporates!@n",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.room),
+    )
+    ch.lose_ki(cost // 2, 0)
+    wall.extract()
+
+
+def _raise_wall(ch: Character, dir_: Direction, newroom: room_vnum | None, skill: int, cost: int) -> None:
+    """A glacial wall raised that way, a side in each room, as strong as ch's mind and skill."""
+    g = ch.world
+    dir2 = dir_.reverse()
+    far_side = nn(g.read_object(obj_vnum(79)))
+    obj_to_room(far_side, newroom)
+    near_side = nn(g.read_object(obj_vnum(79)))
+    obj_to_room(near_side, ch.in_room)
+
+    strength = int((((ch.aff_abils.intel * skill) * ch.aff_abils.wis) * 20) + (ch.maximum_ki() * 0.001))
+    for times in (20, 15, 10, 5, 2):
+        if strength > ch.effective_maximum_power_level() * times:
+            strength = ch.effective_maximum_power_level() + strength // times
+            break
+
+    far_side.cost = dir2.id
+    far_side.weight = strength
+    near_side.cost = dir_.id
+    near_side.weight = strength
+    far_side.fellow_wall = near_side
+    near_side.fellow_wall = far_side
+    act(
+        "@CYou concentrate and channel your ki. A wall of water starts to form in such a way to block off the direction of your choice. As the wall becomes complete it freezes solid by your will!@n",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.actor),
+    )
+    act(
+        "@c$n@C concentrates and channels $s ki. A wall of water starts to form in such a way to block off one of the directions of this area. As the wall becomes complete it freezes solid by @c$n's@C will!@n",
+        True,
+        ch,
+        None,
+        None,
+        act_target(act_to.room),
+    )
+    g.send_to_room(
+        newroom,
+        str_format(
+            "@cA wall of water forms slowly upward blocking off the {} direction. This wall of water then freezes instantly once it stops growing.@n\r\n",
+            dir2.label,
+        ),
+    )
+    ch.improve_skill(Skill.HYOGA_KABE, 0)
+    ch.lose_ki(cost, 0)
 
 
 class CmdDimizu(Command):

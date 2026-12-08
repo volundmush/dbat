@@ -165,6 +165,55 @@ def spawn_mobile(proto: MobPrototype) -> Character:
     mob = Character(g)
     mob.from_prototype(proto)
 
+    mob.absorbs = 0
+    mob.absorbing = None
+    mob.absorbby = None
+    mob.sits = None
+    mob.blocked = None
+    mob.blocks = None
+
+    _mob_looks(mob)
+
+    vnum = mob.mob_vnum()
+    if vnum is not None and 81 <= vnum.value <= 87:
+        mob.roll_dragon_level()
+
+    level = mob.total_level()
+    _mob_points(mob, level, vnum)
+
+    _mob_rewards(mob, level)
+
+    mob.time.birth = g.now() - birth_age(mob)
+    mob.time.logon = g.now()
+    mob.time.created = mob.time.logon  # why not
+    mob.time.maxage = mob.time.birth + max_age(mob)
+    mob.time.played = 0
+    mob.time.logon = g.now()
+    mob.hometown = None
+
+    if mob.is_humanoid():
+        set_flag(mob, MobFlag.RARM, True)
+        set_flag(mob, MobFlag.LARM, True)
+        set_flag(mob, MobFlag.RLEG, True)
+        set_flag(mob, MobFlag.LLEG, True)
+
+    proto.number += 1
+
+    mob.id = new_mob_id(g)
+    register_character(mob)
+
+    mob.scripts.assign_from_prototype(proto)
+    racial_body_parts(mob)
+
+    if vnum is not None and 800 <= vnum.value <= 805:
+        g.number_of_assassins += 1
+
+    return mob
+
+
+def _mob_looks(mob: Character) -> None:
+    """A new mob's hair, eyes and skin, at random as its race allows."""
+    g = mob.world
     if mob.race is Race.HOSHIJIN and mob.sex == Sex.MALE:
         mob.hairl = HairLength.BALD
         mob.hairc = HairColor.NONE
@@ -175,13 +224,6 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         mob.hairs = nn(HairStyle.by_id(rand_number(g, 1, 11)))
 
     mob.eye = nn(EyeColor.by_id(rand_number(g, 0, 11)))
-
-    mob.absorbs = 0
-    mob.absorbing = None
-    mob.absorbby = None
-    mob.sits = None
-    mob.blocked = None
-    mob.blocks = None
 
     if (
         mob.race is not Race.HUMAN
@@ -203,11 +245,10 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         mob.hairc = nn(HairColor.by_id(rand_number(g, 1, 2)))
         mob.eye = EyeColor.BLACK
 
-    vnum = mob.mob_vnum()
-    if vnum is not None and 81 <= vnum.value <= 87:
-        mob.roll_dragon_level()
 
-    level = mob.total_level()
+def _mob_points(mob: Character, level: int, vnum: mob_vnum | None) -> None:
+    """A new mob's PL, KI and ST, if its prototype leaves them to be set: a roll by level, times the level."""
+    g = mob.world
     roll = _level_roll(_MOB_MULT, level)
     if roll is not None:
         mult = rand_number(g, *roll)
@@ -233,6 +274,10 @@ def spawn_mobile(proto: MobPrototype) -> Character:
         mob.baseki = rand_number(g, 1, 4)
         mob.basest = rand_number(g, 1, 4)
 
+
+def _mob_rewards(mob: Character, level: int) -> None:
+    """A new mob's gold and experience, if its prototype leaves them to be set: by level, race and sensei."""
+    g = mob.world
     roll = _level_roll(_MOB_BASE, level)
     base = rand_number(g, *roll) if roll is not None else rand_number(g, 130000, 180000)
     mob.cooldown = 0
@@ -261,33 +306,6 @@ def spawn_mobile(proto: MobPrototype) -> Character:
             mob.exp = 20000000
         if mob.exp < 0:
             mob.exp = 0
-
-    mob.time.birth = g.now() - birth_age(mob)
-    mob.time.logon = g.now()
-    mob.time.created = mob.time.logon  # why not
-    mob.time.maxage = mob.time.birth + max_age(mob)
-    mob.time.played = 0
-    mob.time.logon = g.now()
-    mob.hometown = None
-
-    if mob.is_humanoid():
-        set_flag(mob, MobFlag.RARM, True)
-        set_flag(mob, MobFlag.LARM, True)
-        set_flag(mob, MobFlag.RLEG, True)
-        set_flag(mob, MobFlag.LLEG, True)
-
-    proto.number += 1
-
-    mob.id = new_mob_id(g)
-    register_character(mob)
-
-    mob.scripts.assign_from_prototype(proto)
-    racial_body_parts(mob)
-
-    if vnum is not None and 800 <= vnum.value <= 805:
-        g.number_of_assassins += 1
-
-    return mob
 
 
 def vnum_mobile(searchname: str, ch: Character) -> int:

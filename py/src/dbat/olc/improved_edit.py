@@ -109,27 +109,32 @@ def _one_of(chars: str, c: str) -> bool:
     return c != "\0" and c in chars
 
 
+def _lines_before(copy: _NulText, low: int) -> str | None:
+    """The lines of copy before line low, as they are (each with its newline); None if there aren't that many."""
+    rest = copy.from_(0)
+    at = 0
+    for _ in range(low - 1):
+        newline = rest.find("\n", at)
+        if newline == -1:
+            return None
+        at = newline + 1
+    return rest[:at]
+
+
 def _format_text(text: str, indent: bool, ed: TextEditor, maxlen: int, low: int, high: int) -> str | None:
     """Re-formats the lines low to high of text, wrapping it at PAGE_WIDTH, capitalising its sentences and (with
     indent) indenting it, keeping the text to maxlen. None, after saying why, if there aren't low lines."""
     if not text:
         return None
 
-    formatted: list[str] = []
     copy = _NulText(text)
-    at = 0
-
-    # the lines before low, as they are
-    i = 0
-    while i < low - 1:
-        rest = copy.from_(at)
-        newline = rest.find("\n")
-        if newline == -1:
-            ed.send("There aren't that many lines!\r\n")
-            return None
-        formatted.append(rest[: newline + 1])
-        at += newline + 1
-        i += 1
+    before = _lines_before(copy, low)
+    if before is None:
+        ed.send("There aren't that many lines!\r\n")
+        return None
+    formatted = [before]
+    at = len(before)
+    i = max(low - 1, 0)
 
     line_chars = color_chars = 0
     pass_line = False

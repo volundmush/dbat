@@ -187,140 +187,157 @@ AUCTION_TIME: Final = 604800  # how long a lot stays up
 
 
 def auction(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
+    """The auction house: cancel ch's lots, pick up what ch won, or put something up for auction."""
+    if cmd_is(cmd, "cancel"):
+        _auction_cancel(ch)
+        return True
+    if cmd_is(cmd, "pickup"):
+        _auction_pickup(ch)
+        return True
+    if cmd_is(cmd, "auction"):
+        _auction_place(ch, argument)
+        return True
+    # All commands except list and buy
+    return False
+
+
+def _auction_cancel(ch: Character) -> None:
+    """ch's lots taken back, unless someone's bid license still holds them."""
     g = ch.world
     found = False
     auct_room = AUCTION_ROOM
+    for obj in g.room_contents(auct_room):
+        if obj.aucter != ch.id:
+            continue
+        found = True
 
-    if cmd_is(cmd, "cancel"):
-        for obj in g.room_contents(auct_room):
-            if obj.aucter != ch.id:
-                continue
-            found = True
+        if obj.curBidder != -1 and obj.aucTime + 518400 > g.now():
+            ch.send("Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
+            remain = (obj.aucTime + 518400) - g.now()
+            day = remain % 604800 // 86400
+            hour = remain % 86400 // 3600
+            minu = remain % 3600 // 60
+            ch.send("Time Till License Expiration: {:d} day{}, {:d} hour{}, {:d} minute{}.\r\n", day, _plural(day), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
+            continue
 
-            if obj.curBidder != -1 and obj.aucTime + 518400 > g.now():
-                ch.send("Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
-                remain = (obj.aucTime + 518400) - g.now()
-                day = remain % 604800 // 86400
-                hour = remain % 86400 // 3600
-                minu = remain % 3600 // 60
-                ch.send("Time Till License Expiration: {:d} day{}, {:d} hour{}, {:d} minute{}.\r\n", day, _plural(day), hour, _plural(hour), minu, _plural(minu))  # fmt: skip
-                continue
-
-            ch.send("@wYou cancel the auction of {}@w and it is returned to you.@n\r\n", obj.short_description)  # fmt: skip
-            _scouter_news(ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
-                                            obj.short_description))  # fmt: skip
-            obj.leave()
-            ch.inventory.add(obj)
-            save_auction(g)
-
-        if not found:
-            ch.send("There are no items being auctioned by you.\r\n")
-        return True
-
-    if cmd_is(cmd, "pickup"):
-        founded = False
-        for obj in g.room_contents(auct_room):
-            if obj.curBidder != ch.id:
-                continue
-            found = True
-
-            if obj.aucter <= 0:
-                continue
-            if obj.bid > ch.gold:
-                ch.send("Unable to purchase {}, you don't have enough money on hand.\r\n", obj.short_description)  # fmt: skip
-                continue
-            if obj.aucTime + 86400 > g.now():
-                remain = (obj.aucTime + 86400) - g.now()
-                hour = remain % 86400 // 3600
-                minu = remain % 3600 // 60
-                ch.send("Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n", obj.short_description, hour, _plural(hour), minu, _plural(minu))  # fmt: skip
-                continue
-
-            ch.gold = ch.gold - obj.bid
-            obj.leave()
-            ch.inventory.add(obj)
-            ch.send("You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
-            save_auction(g)
-
-            for d in g.each_connection():
-                if d.state != ConnectionState.PLAYING or nn(d.character).is_npc():
-                    continue
-                other = nn(d.character)
-                if other is ch:
-                    continue
-                if other.idnum == obj.aucter:
-                    founded = True
-                    other.bank_gold = other.bank_gold + obj.bid
-                    if other.equipment[WearSlot.EYE] is not None:
-                        other.send("@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n", obj.short_description)  # fmt: skip
-                elif other.equipment[WearSlot.EYE] is not None:
-                    other.send("@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n", obj.short_description)  # fmt: skip
-
-            if not founded:
-                vict = Character(g)
-                clear_char(vict)
-                vict.player_specials = player_special_data()
-                player_i = load_player(obj.auctname, vict)
-                if player_i <= -1:
-                    vict.free()
-                    continue
-                vict.bank_gold = vict.bank_gold + obj.bid
-                vict.pfilepos = player_i
-                save_player(vict)
-                vict.free()
-
-        if not found:
-            ch.send("There are no items that you have bid on.\r\n")
-        return True
-
-    if cmd_is(cmd, "auction"):
-        arg, rest = take_arg(argument)
-        arg2, rest = take_arg(rest)
-
-        if not arg or not arg2:
-            ch.send("Auction what item and for how much?\r\n")
-            return True
-
-        value = parse_int(arg2)
-
-        obj2 = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
-        if obj2 is None:
-            ch.send("You don't have that item to auction.\r\n")
-            return True
-        if value <= 999:
-            ch.send("Do not auction anything for less than 1,000 zenni.\r\n")
-            return True
-        if has_flag(obj2, ExtraFlag.BROKEN):
-            act("$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
-            return True
-        if has_flag(obj2, ExtraFlag.NODONATE):
-            act("$P is junk and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
-            return True
-
-        obj2.bid = value
-        obj2.startbid = 0
-        obj2.aucter = 0
-        obj2.aucTime = 0
-
-        obj2.bid = value
-        obj2.startbid = obj2.bid
-        obj2.aucter = ch.id
-        obj2.auctname = ch.display_name()
-        obj2.aucTime = g.now()
-        obj2.curBidder = -1
-        obj2.leave()
-        obj_to_room(obj2, auct_room)
+        ch.send("@wYou cancel the auction of {}@w and it is returned to you.@n\r\n", obj.short_description)  # fmt: skip
+        _scouter_news(ch, str_format("@RScouter Auction News@D: @GThe auction of @w{}@G has been canceled.\r\n",
+                                        obj.short_description))  # fmt: skip
+        obj.leave()
+        ch.inventory.add(obj)
         save_auction(g)
-        ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
-        mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
-                           obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
-        _scouter_news(ch, str_format(
-            "@RScouter Auction News@D: @GThe item, @w{}@G, has been placed on auction for @Y{}@G zenni.@n\r\n",
-            obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
-        return True
 
-    # All commands except list and buy
-    return False
+    if not found:
+        ch.send("There are no items being auctioned by you.\r\n")
+
+
+def _auction_pickup(ch: Character) -> None:
+    """What ch won paid for and taken, the seller paid (in the bank, saved if they're away)."""
+    g = ch.world
+    found = False
+    auct_room = AUCTION_ROOM
+    founded = False
+    for obj in g.room_contents(auct_room):
+        if obj.curBidder != ch.id:
+            continue
+        found = True
+
+        if obj.aucter <= 0:
+            continue
+        if obj.bid > ch.gold:
+            ch.send("Unable to purchase {}, you don't have enough money on hand.\r\n", obj.short_description)  # fmt: skip
+            continue
+        if obj.aucTime + 86400 > g.now():
+            remain = (obj.aucTime + 86400) - g.now()
+            hour = remain % 86400 // 3600
+            minu = remain % 3600 // 60
+            ch.send("Unable to purchase {}, minimum time to bid is 24 hours. {:d} hour{} and {:d} minute{} remain.\r\n", obj.short_description, hour, _plural(hour), minu, _plural(minu))  # fmt: skip
+            continue
+
+        ch.gold = ch.gold - obj.bid
+        obj.leave()
+        ch.inventory.add(obj)
+        ch.send("You pay {} zenni and receive the item.\r\n", add_commas(obj.bid))
+        save_auction(g)
+
+        for d in g.each_connection():
+            if d.state != ConnectionState.PLAYING or nn(d.character).is_npc():
+                continue
+            other = nn(d.character)
+            if other is ch:
+                continue
+            if other.idnum == obj.aucter:
+                founded = True
+                other.bank_gold = other.bank_gold + obj.bid
+                if other.equipment[WearSlot.EYE] is not None:
+                    other.send("@RScouter Auction News@D: @GSomeone has purchased your @w{}@G and you had the money put in your bank account.\r\n", obj.short_description)  # fmt: skip
+            elif other.equipment[WearSlot.EYE] is not None:
+                other.send("@RScouter Auction News@D: @GSomeone has purchased the @w{}@G that was on auction.\r\n", obj.short_description)  # fmt: skip
+
+        if not founded:
+            vict = Character(g)
+            clear_char(vict)
+            vict.player_specials = player_special_data()
+            player_i = load_player(obj.auctname, vict)
+            if player_i <= -1:
+                vict.free()
+                continue
+            vict.bank_gold = vict.bank_gold + obj.bid
+            vict.pfilepos = player_i
+            save_player(vict)
+            vict.free()
+
+    if not found:
+        ch.send("There are no items that you have bid on.\r\n")
+
+
+def _auction_place(ch: Character, argument: str) -> None:
+    """Something ch carries put up for auction at a price."""
+    g = ch.world
+    auct_room = AUCTION_ROOM
+    arg, rest = take_arg(argument)
+    arg2, rest = take_arg(rest)
+
+    if not arg or not arg2:
+        ch.send("Auction what item and for how much?\r\n")
+        return
+
+    value = parse_int(arg2)
+
+    obj2 = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
+    if obj2 is None:
+        ch.send("You don't have that item to auction.\r\n")
+        return
+    if value <= 999:
+        ch.send("Do not auction anything for less than 1,000 zenni.\r\n")
+        return
+    if has_flag(obj2, ExtraFlag.BROKEN):
+        act("$P is broken and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
+        return
+    if has_flag(obj2, ExtraFlag.NODONATE):
+        act("$P is junk and we will not accept it.", False, ch, None, obj2, act_target(act_to.actor))
+        return
+
+    obj2.bid = value
+    obj2.startbid = 0
+    obj2.aucter = 0
+    obj2.aucTime = 0
+
+    obj2.bid = value
+    obj2.startbid = obj2.bid
+    obj2.aucter = ch.id
+    obj2.auctname = ch.display_name()
+    obj2.aucTime = g.now()
+    obj2.curBidder = -1
+    obj2.leave()
+    obj_to_room(obj2, auct_room)
+    save_auction(g)
+    ch.send("You place {} on auction for {} zenni.\r\n", obj2.short_description, add_commas(obj2.bid))  # fmt: skip
+    mud_log(str_format("AUCTION: {} places {} on auction for {}", ch.display_name(),
+                       obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
+    _scouter_news(ch, str_format(
+        "@RScouter Auction News@D: @GThe item, @w{}@G, has been placed on auction for @Y{}@G zenni.@n\r\n",
+        obj2.short_description, add_commas(obj2.bid)))  # fmt: skip
 
 
 # ********************************************************************
@@ -544,128 +561,136 @@ def gravity(ch: Character, me: object, cmd: Match | None, argument: str) -> bool
 
 
 def bank(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
-    g = ch.world
-    num = 0
+    """A bank, or an ATM (broken, it does nothing): balance, wire, deposit and withdraw."""
     obj = _last_in_room(ch, 3034)  # an ATM here, if any: this also runs for a carried cashcard
     broken = obj is not None and has_flag(obj, ExtraFlag.BROKEN)
-
-    if cmd_is(cmd, "balance"):
-        if broken:
-            ch.send("The ATM is broken!\r\n")
-            return True
-        if ch.bank_gold > 0:
-            ch.send("Your current balance is {:d} zenni.\r\n", ch.bank_gold)
-        else:
-            ch.send("You currently have no money deposited.\r\n")
-        return True
-
-    if cmd_is(cmd, "wire"):
-        arg, rest = take_arg(argument)
-        arg2, rest = take_arg(rest)
-        if broken:
-            ch.send("The ATM is broken!\r\n")
-            return True
-        amount = parse_int(arg)
-        if amount <= 0:
-            ch.send("How much do you want to transfer?\r\n")
-            return True
-        fee = amount + amount // 100
-        if ch.bank_gold < fee:
-            ch.send("You don't have that much zenni in the bank (plus 1{} charge)!\r\n", "%")
-            return True
-        if not arg2:
-            ch.send("You want to transfer it to who?!\r\n")
-            return True
-        vict = get_player_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
-        if vict is None:
-            vict = Character(g)
-            clear_char(vict)
-            vict.player_specials = player_special_data()
-            name = intro_name(ch, arg2)
-            player_i = load_player(name, vict)
-            if player_i <= -1:
-                vict.free()
-                ch.send("That person doesn't exist.\r\n")
-                return True
-            d = nn(ch.desc)
-            if not d.account.user:
-                ch.send("There is an error. Report to Iovan.")
-                return True
-            if any(str_eq_nocase(vict.display_name(), slot) for slot in d.account.slots):
-                ch.send("You can not transfer money to your own offline characters...")
-                vict.free()
-                return True
-            vict.bank_gold = vict.bank_gold + amount
-            ch.bank_gold = ch.bank_gold - fee
-            vict.pfilepos = player_i
-            mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
-                   "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
-                   vict.display_name())  # fmt: skip
-            save_player(vict)
-            vict.free()
-        else:
-            vict.bank_gold = vict.bank_gold + amount
-            ch.bank_gold = ch.bank_gold - fee
-            vict.send("@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n", add_commas(amount))  # fmt: skip
-        ch.send("You transfer {} zenni to them.\r\n", add_commas(amount))
-        act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
-        return True
-
-    if cmd_is(cmd, "deposit"):
-        if broken:
-            ch.send("The ATM is broken!\r\n")
-            return True
-        amount = parse_int(argument)
-        if amount <= 0:
-            ch.send("How much do you want to deposit?\r\n")
-            return True
-        if ch.gold < amount:
-            ch.send("You don't have that much zenni!\r\n")
-            return True
-        ch.gold = ch.gold - amount
-        ch.bank_gold = ch.bank_gold + amount
-        ch.send("You deposit {:d} zenni.\r\n", amount)
-        act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
-        return True
-
-    if cmd_is(cmd, "withdraw"):
-        if broken:
-            ch.send("The ATM is broken!\r\n")
-            return True
-        amount = parse_int(argument)
-        if amount <= 0:
-            ch.send("How much do you want to withdraw?\r\n")
-            return True
-        if ch.bank_gold < amount:
-            ch.send("You don't have that much zenni!\r\n")
-            return True
-        if ch.bank_gold - (amount + (1 + amount // 100)) < 0:
-            amount = amount + amount // 100 if amount >= 100 else amount + 1
-            ch.send("You need at least {} in the bank with the 1 percent withdraw fee.\r\n", add_commas(amount))  # fmt: skip
-            return True
-        if ch.gold + amount > ch.maximum_gold():
-            ch.send("You can only carry {} zenni, you left the rest.\r\n", add_commas(ch.maximum_gold()))
-            diff = (ch.gold + amount) - ch.maximum_gold()
-            ch.gold = ch.maximum_gold()
-            amount -= diff
-            if amount >= 100:
-                num = amount // 100
-                ch.bank_gold = ch.bank_gold - (amount + num)
+    for word, action in _BANK_COMMANDS:
+        if cmd_is(cmd, word):
+            if broken:
+                ch.send("The ATM is broken!\r\n")
             else:
-                ch.bank_gold = ch.bank_gold - (amount + 1)
-            ch.send("You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
-            act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+                action(ch, argument)
             return True
-        ch.gold = ch.gold + amount
+    return False
+
+
+def _bank_balance(ch: Character, argument: str) -> None:
+    """How much ch has in the bank."""
+    if ch.bank_gold > 0:
+        ch.send("Your current balance is {:d} zenni.\r\n", ch.bank_gold)
+    else:
+        ch.send("You currently have no money deposited.\r\n")
+
+
+def _bank_wire(ch: Character, argument: str) -> None:
+    """Zenni wired from ch's account to a player's (online or not, but none of ch's own), less a 1% fee."""
+    g = ch.world
+    arg, rest = take_arg(argument)
+    arg2, rest = take_arg(rest)
+    amount = parse_int(arg)
+    if amount <= 0:
+        ch.send("How much do you want to transfer?\r\n")
+        return
+    fee = amount + amount // 100
+    if ch.bank_gold < fee:
+        ch.send("You don't have that much zenni in the bank (plus 1{} charge)!\r\n", "%")
+        return
+    if not arg2:
+        ch.send("You want to transfer it to who?!\r\n")
+        return
+    vict = get_player_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
+    if vict is None:
+        vict = Character(g)
+        clear_char(vict)
+        vict.player_specials = player_special_data()
+        name = intro_name(ch, arg2)
+        player_i = load_player(name, vict)
+        if player_i <= -1:
+            vict.free()
+            ch.send("That person doesn't exist.\r\n")
+            return
+        d = nn(ch.desc)
+        if not d.account.user:
+            ch.send("There is an error. Report to Iovan.")
+            return
+        if any(str_eq_nocase(vict.display_name(), slot) for slot in d.account.slots):
+            ch.send("You can not transfer money to your own offline characters...")
+            vict.free()
+            return
+        vict.bank_gold = vict.bank_gold + amount
+        ch.bank_gold = ch.bank_gold - fee
+        vict.pfilepos = player_i
+        mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMPLEMENTOR, ch.invis_level), True,
+               "EXCHANGE: {} gave {} zenni to user {}", ch.display_name(), add_commas(amount),
+               vict.display_name())  # fmt: skip
+        save_player(vict)
+        vict.free()
+    else:
+        vict.bank_gold = vict.bank_gold + amount
+        ch.bank_gold = ch.bank_gold - fee
+        vict.send("@WYou have just had @Y{}@W zenni wired into your bank account.@n\r\n", add_commas(amount))  # fmt: skip
+    ch.send("You transfer {} zenni to them.\r\n", add_commas(amount))
+    act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+
+
+def _bank_deposit(ch: Character, argument: str) -> None:
+    """Zenni ch carries put in the bank."""
+    amount = parse_int(argument)
+    if amount <= 0:
+        ch.send("How much do you want to deposit?\r\n")
+        return
+    if ch.gold < amount:
+        ch.send("You don't have that much zenni!\r\n")
+        return
+    ch.gold = ch.gold - amount
+    ch.bank_gold = ch.bank_gold + amount
+    ch.send("You deposit {:d} zenni.\r\n", amount)
+    act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+
+
+def _bank_withdraw(ch: Character, argument: str) -> None:
+    """Zenni taken out of the bank, with a 1% fee, as much as ch can carry."""
+    num = 0
+    amount = parse_int(argument)
+    if amount <= 0:
+        ch.send("How much do you want to withdraw?\r\n")
+        return
+    if ch.bank_gold < amount:
+        ch.send("You don't have that much zenni!\r\n")
+        return
+    if ch.bank_gold - (amount + (1 + amount // 100)) < 0:
+        amount = amount + amount // 100 if amount >= 100 else amount + 1
+        ch.send("You need at least {} in the bank with the 1 percent withdraw fee.\r\n", add_commas(amount))  # fmt: skip
+        return
+    if ch.gold + amount > ch.maximum_gold():
+        ch.send("You can only carry {} zenni, you left the rest.\r\n", add_commas(ch.maximum_gold()))
+        diff = (ch.gold + amount) - ch.maximum_gold()
+        ch.gold = ch.maximum_gold()
+        amount -= diff
         if amount >= 100:
             num = amount // 100
             ch.bank_gold = ch.bank_gold - (amount + num)
         else:
             ch.bank_gold = ch.bank_gold - (amount + 1)
-        ch.send("You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
+        ch.send("You withdraw {} zenni,  and pay {} in withdraw fees.\r\n.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
         act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
-        return True
-    return False
+        return
+    ch.gold = ch.gold + amount
+    if amount >= 100:
+        num = amount // 100
+        ch.bank_gold = ch.bank_gold - (amount + num)
+    else:
+        ch.bank_gold = ch.bank_gold - (amount + 1)
+    ch.send("You withdraw {} zenni, and pay {} in withdraw fees.\r\n", add_commas(amount), add_commas(num))  # fmt: skip
+    act("$n makes a bank transaction.", True, ch, None, None, act_target(act_to.room))
+
+
+_BANK_COMMANDS: tuple[tuple[str, Callable[[Character, str], None]], ...] = (
+    ("balance", _bank_balance),
+    ("wire", _bank_wire),
+    ("deposit", _bank_deposit),
+    ("withdraw", _bank_withdraw),
+)
 
 
 def postmaster(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:

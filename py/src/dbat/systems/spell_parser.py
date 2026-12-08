@@ -141,116 +141,139 @@ def mag_objectmagic(ch: Character, obj: Object, argument: str) -> None:
 
     Staves and wands will default to level 14 if the level is not specified; the DikuMUD format did not specify staff
     and wand levels in the world files (this is a CircleMUD enhancement)."""
-    g = ch.world
     arg, _ = take_arg(argument)
     k, tch, tobj = generic_find(arg, FindFlag.CHAR_ROOM | FindFlag.OBJ_INV | FindFlag.OBJ_ROOM | FindFlag.OBJ_EQUIP, ch)
     kind = obj.type_flag
 
-    if kind == ItemType.STAFF:
-        act("You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
-        if obj.action_description:
-            act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
-        else:
-            act("$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
+    match kind:
+        case ItemType.STAFF:
+            _use_staff(ch, obj)
+        case ItemType.WAND:
+            _use_wand(ch, obj, k, tch, tobj)
+        case ItemType.SCROLL:
+            _use_scroll(ch, obj, arg, k, tch, tobj)
+        case ItemType.SENSU:
+            _use_sensu(ch, obj)
+        case _:
+            mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind.id))
 
-        if obj.value[VAL_STAFF_CHARGES] <= 0:
-            ch.send("It seems powerless.\r\n")
-            act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
-        else:
-            obj.value[VAL_STAFF_CHARGES] = obj.value[VAL_STAFF_CHARGES] - 1
-            set_flag(ch, AffFlag.NEXTNOACTION, True)
-            # Level to cast spell at.
-            level = obj.value[VAL_STAFF_LEVEL] or DEFAULT_STAFF_LVL
-            # Problem : Area/mass spells on staves can cause crashes.
-            # Solution: Remove the special nature of area/mass spells on staves.
-            # Problem : People like that behavior.
-            # Solution: We special case the area/mass spells here.
-            staff_spell = Spell.by_id(obj.value[VAL_STAFF_SPELL])
-            if staff_spell is not None and spell_has_routine(staff_spell, MagRoutine.MASSES | MagRoutine.AREAS):
-                i = sum(1 for _ in g.room_people(ch.in_room))
-                while i > 0:
-                    i -= 1
-                    call_magic(ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
-            else:
-                for vict in g.room_people(ch.in_room):
-                    if ch is not vict:
-                        call_magic(ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
-    elif kind == ItemType.WAND:
-        if k == FindFlag.CHAR_ROOM:
-            if tch is ch:
-                act("You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
-                act("$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
-            else:
-                act("You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
-                if obj.action_description:
-                    act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
-                else:
-                    act("$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
-        elif tobj is not None:
-            act("You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
-            if obj.action_description:
-                act(obj.action_description, False, ch, obj, tobj, act_target(act_to.room))
-            else:
-                act("$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
-        elif (wand_spell := Spell.by_id(obj.value[VAL_WAND_SPELL])) is not None and bool(
-            wand_spell.routines & MagRoutine.AREAS | MagRoutine.MASSES
-        ):
-            # Wands with area spells don't need to be pointed.
-            act("You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
-            act("$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
-        else:
-            act("At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
-            return
 
-        if obj.value[VAL_WAND_CHARGES] <= 0:
-            ch.send("It seems powerless.\r\n")
-            act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
-            return
-        obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
-        set_flag(ch, AffFlag.NEXTNOACTION, True)
-        if obj.value[VAL_WAND_LEVEL]:
-            call_magic(ch, tch, tobj, obj.value[VAL_WAND_SPELL], obj.value[VAL_WAND_LEVEL],
-                       CastType.WAND)  # fmt: skip
-        else:
-            call_magic(ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CastType.WAND)
-    elif kind == ItemType.SCROLL:
-        if arg:
-            if k is None:
-                act("There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
-                return
-        else:
-            tch = ch
-
-        act("You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
-        if obj.action_description:
-            act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
-        else:
-            act("$n recites $p.", False, ch, obj, None, act_target(act_to.room))
-
-        set_flag(ch, AffFlag.NEXTNOACTION, True)
-        for i in range(1, 4):
-            if call_magic(ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
-                          CastType.SCROLL) <= 0:  # fmt: skip
-                break
-        obj.extract()
-    elif kind == ItemType.SENSU:
-        if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
-            return
-
-        act("You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
-        if obj.action_description:
-            act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
-        else:
-            act("$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
-
-        set_flag(ch, AffFlag.NEXTNOACTION, True)
-        for i in range(1, 4):
-            if call_magic(ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
-                          CastType.POTION) <= 0:  # fmt: skip
-                break
-        obj.extract()
+def _use_staff(ch: Character, obj: Object) -> None:
+    """A staff tapped: its spell on everyone else here (an area spell once for each)."""
+    g = ch.world
+    act("You tap $p three times on the ground.", False, ch, obj, None, act_target(act_to.actor))
+    if obj.action_description:
+        act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
     else:
-        mud_log(str_format("SYSERR: Unknown object_type {:d} in mag_objectmagic.", kind.id))
+        act("$n taps $p three times on the ground.", False, ch, obj, None, act_target(act_to.room))
+
+    if obj.value[VAL_STAFF_CHARGES] <= 0:
+        ch.send("It seems powerless.\r\n")
+        act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+    else:
+        obj.value[VAL_STAFF_CHARGES] = obj.value[VAL_STAFF_CHARGES] - 1
+        set_flag(ch, AffFlag.NEXTNOACTION, True)
+        # Level to cast spell at.
+        level = obj.value[VAL_STAFF_LEVEL] or DEFAULT_STAFF_LVL
+        # Problem : Area/mass spells on staves can cause crashes.
+        # Solution: Remove the special nature of area/mass spells on staves.
+        # Problem : People like that behavior.
+        # Solution: We special case the area/mass spells here.
+        staff_spell = Spell.by_id(obj.value[VAL_STAFF_SPELL])
+        if staff_spell is not None and spell_has_routine(staff_spell, MagRoutine.MASSES | MagRoutine.AREAS):
+            i = sum(1 for _ in g.room_people(ch.in_room))
+            while i > 0:
+                i -= 1
+                call_magic(ch, None, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
+        else:
+            for vict in g.room_people(ch.in_room):
+                if ch is not vict:
+                    call_magic(ch, vict, None, obj.value[VAL_STAFF_SPELL], level, CastType.STAFF)
+
+
+def _use_wand(ch: Character, obj: Object, k: FindFlag | None, tch: Character | None, tobj: Object | None) -> None:
+    """A wand pointed at someone or something (or outward, for an area spell) and its spell cast."""
+    if k == FindFlag.CHAR_ROOM:
+        if tch is ch:
+            act("You point $p at yourself.", False, ch, obj, None, act_target(act_to.actor))
+            act("$n points $p at $mself.", False, ch, obj, None, act_target(act_to.room))
+        else:
+            act("You point $p at $N.", False, ch, obj, tch, act_target(act_to.actor))
+            if obj.action_description:
+                act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
+            else:
+                act("$n points $p at $N.", True, ch, obj, tch, act_target(act_to.room))
+    elif tobj is not None:
+        act("You point $p at $P.", False, ch, obj, tobj, act_target(act_to.actor))
+        if obj.action_description:
+            act(obj.action_description, False, ch, obj, tobj, act_target(act_to.room))
+        else:
+            act("$n points $p at $P.", True, ch, obj, tobj, act_target(act_to.room))
+    elif (wand_spell := Spell.by_id(obj.value[VAL_WAND_SPELL])) is not None and bool(
+        wand_spell.routines & MagRoutine.AREAS | MagRoutine.MASSES
+    ):
+        # Wands with area spells don't need to be pointed.
+        act("You point $p outward.", False, ch, obj, None, act_target(act_to.actor))
+        act("$n points $p outward.", True, ch, obj, None, act_target(act_to.room))
+    else:
+        act("At what should $p be pointed?", False, ch, obj, None, act_target(act_to.actor))
+        return
+
+    if obj.value[VAL_WAND_CHARGES] <= 0:
+        ch.send("It seems powerless.\r\n")
+        act("Nothing seems to happen.", False, ch, obj, None, act_target(act_to.room))
+        return
+    obj.value[VAL_WAND_CHARGES] = obj.value[VAL_WAND_CHARGES] - 1
+    set_flag(ch, AffFlag.NEXTNOACTION, True)
+    if obj.value[VAL_WAND_LEVEL]:
+        call_magic(ch, tch, tobj, obj.value[VAL_WAND_SPELL], obj.value[VAL_WAND_LEVEL],
+                   CastType.WAND)  # fmt: skip
+    else:
+        call_magic(ch, tch, tobj, obj.value[VAL_WAND_SPELL], DEFAULT_WAND_LVL, CastType.WAND)
+
+
+def _use_scroll(
+    ch: Character, obj: Object, arg: str, k: FindFlag | None, tch: Character | None, tobj: Object | None
+) -> None:
+    """A scroll recited: its spells, until one fails, then it dissolves."""
+    if arg:
+        if k is None:
+            act("There is nothing to here to affect with $p.", False, ch, obj, None, act_target(act_to.actor))
+            return
+    else:
+        tch = ch
+
+    act("You recite $p which dissolves.", True, ch, obj, None, act_target(act_to.actor))
+    if obj.action_description:
+        act(obj.action_description, False, ch, obj, tch, act_target(act_to.room))
+    else:
+        act("$n recites $p.", False, ch, obj, None, act_target(act_to.room))
+
+    set_flag(ch, AffFlag.NEXTNOACTION, True)
+    for i in range(1, 4):
+        if call_magic(ch, tch, tobj, obj.value[i], obj.value[VAL_SCROLL_LEVEL],
+                      CastType.SCROLL) <= 0:  # fmt: skip
+            break
+    obj.extract()
+
+
+def _use_sensu(ch: Character, obj: Object) -> None:
+    """A sensu swallowed: its spells on ch, until one fails."""
+    if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
+        return
+
+    act("You swallow $p.", False, ch, obj, None, act_target(act_to.actor))
+    if obj.action_description:
+        act(obj.action_description, False, ch, obj, None, act_target(act_to.room))
+    else:
+        act("$n swallows $p.", True, ch, obj, None, act_target(act_to.room))
+
+    set_flag(ch, AffFlag.NEXTNOACTION, True)
+    for i in range(1, 4):
+        if call_magic(ch, ch, None, obj.value[i], obj.value[VAL_POTION_LEVEL],
+                      CastType.POTION) <= 0:  # fmt: skip
+            break
+    obj.extract()
 
 
 def spell_has_routine(spell: Spell, routines: MagRoutine) -> bool:

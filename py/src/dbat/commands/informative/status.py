@@ -289,6 +289,157 @@ def _asks_for(view: str, arg: str) -> bool:
     return arg in view or arg in capital
 
 
+def _score_personal(ch: Character) -> None:
+    """score's personal view: name, title, race, sensei, age, size and alignment."""
+    ch.send("  @cO@D-----------------------------[  @cPersonal  @D]-----------------------------@cO@n\n")
+    ch.send("  @D|  @CName@D: @W{:>15}@D,   @CTitle@D: @W{:<38}@D|@n\n", ch.display_name(), ch.display_title())
+    if ch.race is Race.ANDROID:
+        ch.send(
+            "  @D| @CModel@D: {:>15}@D,    @CUGP@D: @G{:>15}@D,  @CVersion@D: @r{:<12}@D|@n\n",
+            _first_flagged(ch, _ANDROID_MODELS),
+            add_commas(ch.upgrade),
+            _first_flagged(ch, _ANDROID_VERSIONS),
+        )
+    ch.send(
+        "  @D|  @CRace@D: @W{:>10}@D,  @CSensei@D: @W{:>15}@D,     @CArt@D: @W{:<17}@D|@n\n",
+        ch.true_race_name(),
+        ch.sensei_name(),
+        ch.sensei.style,
+    )
+    hei = str_format("{:d}cm", ch.measure(ch.pc_height(), 0))
+    wei = str_format("{:d}kg", ch.measure(0, ch.pc_weight()))
+    ch.send(
+        "  @D|   @CAge@D: @W{:>10}@D,  @CHeight@D: @W{:>15}@D,  @CWeight@D: @W{:<17}@D|@n\n",
+        add_commas(ch.age_years()),
+        hei,
+        wei,
+    )
+    ch.send(
+        "  @D|@CGender@D: @W{:>10}@D,  @C  Size@D: @W{:>15}@D,  @C Align@D: @W{:<17}@D|@n\n",
+        ch.sex.label,
+        get_size(ch).label,
+        ch.alignment_name(),
+    )
+
+
+def _score_health(ch: Character) -> None:
+    """score's health view: pL, KI and ST: current, maximum and base; life force."""
+    ch.send("  @cO@D-----------------------------@D[   @cHealth   @D]-----------------------------@cO@n\n")
+    ch.send("                 @D<@rPowerlevel@D>          <@BKi@D>             <@GStamina@D>@n\n")
+    ch.send(
+        "    @wCurrent   @D-[@R{:<16}@D]-[@R{:<16}@D]-[@R{:<16}@D]@n\n",
+        add_commas(ch.current_power_level()),
+        add_commas(ch.current_ki()),
+        add_commas(ch.current_stamina()),
+    )
+    ch.send(
+        "    @wMaximum   @D-[@r{:<16}@D]-[@r{:<16}@D]-[@r{:<16}@D]@n\n",
+        add_commas(ch.effective_maximum_power_level()),
+        add_commas(ch.maximum_ki()),
+        add_commas(ch.maximum_stamina()),
+    )
+    ch.send(
+        "    @wBase      @D-[@m{:<16}@D]-[@m{:<16}@D]-[@m{:<16}@D]@n\n",
+        add_commas(ch.effective_base_power_level()),
+        add_commas(ch.effective_base_ki()),
+        add_commas(ch.effective_base_stamina()),
+    )
+    if ch.race is not Race.ANDROID:
+        ch.send(
+            "    @wLife Force@D-[@C{:>16}@D{}@c{:>16}@D]- @wLife Percent@D-[@Y{:>3d}{}@D]@n\n",
+            add_commas(ch.current_life_force() if ch.current_life_force() > 0 else 0),
+            "/",
+            add_commas(ch.maximum_life_force()),
+            ch.lifeperc,
+            "%",
+        )
+
+
+def _score_statistics(ch: Character) -> None:
+    """score's statistics view: level, RPP, speed, armor and abilities."""
+    ch.send("  @cO@D-----------------------------@D[ @cStatistics @D]-----------------------------@cO@n\n")
+    ch.send(
+        "      @D<@wCharacter Level@D: @w{:<3d}@D> <@wRPP@D: @w{:<3d}@D> <@wRPP Bank@D: @w{:<3d}@D>@n\n",
+        ch.total_level(),
+        ch.rp,
+        ch.rbank,
+    )
+    ch.send(
+        "      @D<@wSpeed Index@D: @w{:<15}@D> <@wArmor Index@D: @w{:<15}@D>@n\n",
+        add_commas(int(ch.speed())),
+        add_commas(ch.armor),
+    )
+    ch.send(
+        "    @D[    @RStrength@D|@G{:>2d} ({:>3d})@D] [     @YAgility@D|@G{:>2d} ({:>3d})@D] [      @BSpeed@D|@G{:>2d} ({:>3d})@D]@n\n",
+        ch.real_abils.str,
+        ch.aff_abils.str,
+        ch.real_abils.dex,
+        ch.aff_abils.dex,
+        ch.real_abils.cha,
+        ch.aff_abils.cha,
+    )
+    ch.send(
+        "    @D[@gConstitution@D|@G{:>2d} ({:>3d})@D] [@CIntelligence@D|@G{:>2d} ({:>3d})@D] [     @MWisdom@D|@G{:>2d} ({:>3d})@D]@n\n",
+        ch.real_abils.con,
+        ch.aff_abils.con,
+        ch.real_abils.intel,
+        ch.aff_abils.intel,
+        ch.real_abils.wis,
+        ch.aff_abils.wis,
+    )
+
+
+def _score_other(ch: Character) -> None:
+    """score's other view: zenni, carrying, evolution, advancement and time played."""
+    ch.send("  @cO@D-----------------------------@D[   @cOther    @D]-----------------------------@cO@n\n")
+    ch.send("                @D<@YZenni@D>                 <@rInventory Weight@D>@n\n")
+    ch.send(
+        "      @D[   @CCarried@D| @W{:<15}@D] [   @CCarried@D| @W{:<15}@D]@n\n",
+        add_commas(ch.gold),
+        add_commas(ch.carried_weight()),
+    )
+    ch.send(
+        "      @D[      @CBank@D| @W{:<15}@D] [ @CMax Carry@D| @W{:<15}@D]@n\n",
+        add_commas(ch.bank_gold),
+        add_commas(ch.maximum_carry_weight()),
+    )
+    ch.send("      @D[ @CMax Carry@D| @W{:<15}@D]@n\n", add_commas(ch.maximum_gold()))
+    ch.send("      @D[  @CInterest@D| @W{:<15}@D]\n", add_commas(ch.bank_interest()))
+    if ch.race is Race.ARLIAN:
+        ch.send("                             @D<@GEvolution @D>@n\n")
+        ch.send(
+            "      @D[ @CEvo Level@D| @W{:<15d}@D] [   @CEvo Exp@D| @W{:<15}@D]\n",
+            ch.moltlevel,
+            add_commas(ch.moltexp),
+        )
+        ch.send("      @D[ @CThreshold@D| @W{:<15}@D]@n\n", add_commas(ch.molt_threshold()))
+    if ch.total_level() < 100:
+        ch.send("                             @D<@gAdvancement@D>@n\n")
+        ch.send(
+            "      @D[@CExperience@D| @W{:<15}@D] [@CNext Level@D| @W{:<15}@D]@n\n",
+            add_commas(ch.exp),
+            add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp),
+        )
+        ch.send("      @D[  @CRpp Cost@D| @W{:<15d}@D]@n\n", rpp_to_level(ch))
+    played = ch.time.played
+    ch.send(
+        "\n     @D<@wPlayed@D: @yYears @D(@W{:>2d}@D) @yWeeks @D(@W{:>2d}@D) @yDays @D(@W{:>2d}@D) @yHours @D(@W{:>2d}@D) @yMinutes @D(@W{:>2d}@D)>@n\n",
+        played // 31536000,
+        played % 31536000 // 604800,
+        played % 604800 // 86400,
+        played % 86400 // 3600,
+        played % 3600 // 60,
+    )
+
+
+_SCORE_VIEWS: tuple[tuple[str, Callable[[Character], None]], ...] = (
+    ("personal", _score_personal),
+    ("health", _score_health),
+    ("statistics", _score_statistics),
+    ("other", _score_other),
+)
+
+
 class CmdScore(Command):
     names = (Name("score", "sc"),)
 
@@ -296,149 +447,17 @@ class CmdScore(Command):
         ch, argument = self.ch, self.args
         if ch.is_npc():
             return
-
         arg, _ = take_arg(argument)
-
-        all_ = not arg
-        personal = not all_ and _asks_for("personal", arg)
-        health = not all_ and not personal and _asks_for("health", arg)
-        stats = not all_ and not personal and not health and _asks_for("statistics", arg)
-        other = not all_ and not personal and not health and not stats and _asks_for("other", arg)
-        if not all_ and not personal and not health and not stats and not other:
-            ch.send("Syntax: score, or... score (personal, health, statistics, other)\r\n")
-            return
-
-        if all_ or personal:
-            ch.send("  @cO@D-----------------------------[  @cPersonal  @D]-----------------------------@cO@n\n")
-            ch.send("  @D|  @CName@D: @W{:>15}@D,   @CTitle@D: @W{:<38}@D|@n\n", ch.display_name(), ch.display_title())
-            if ch.race is Race.ANDROID:
-                ch.send(
-                    "  @D| @CModel@D: {:>15}@D,    @CUGP@D: @G{:>15}@D,  @CVersion@D: @r{:<12}@D|@n\n",
-                    _first_flagged(ch, _ANDROID_MODELS),
-                    add_commas(ch.upgrade),
-                    _first_flagged(ch, _ANDROID_VERSIONS),
-                )
-            ch.send(
-                "  @D|  @CRace@D: @W{:>10}@D,  @CSensei@D: @W{:>15}@D,     @CArt@D: @W{:<17}@D|@n\n",
-                ch.true_race_name(),
-                ch.sensei_name(),
-                ch.sensei.style,
-            )
-            hei = str_format("{:d}cm", ch.measure(ch.pc_height(), 0))
-            wei = str_format("{:d}kg", ch.measure(0, ch.pc_weight()))
-            ch.send(
-                "  @D|   @CAge@D: @W{:>10}@D,  @CHeight@D: @W{:>15}@D,  @CWeight@D: @W{:<17}@D|@n\n",
-                add_commas(ch.age_years()),
-                hei,
-                wei,
-            )
-            ch.send(
-                "  @D|@CGender@D: @W{:>10}@D,  @C  Size@D: @W{:>15}@D,  @C Align@D: @W{:<17}@D|@n\n",
-                ch.sex.label,
-                get_size(ch).label,
-                ch.alignment_name(),
-            )
-        if all_ or health:
-            ch.send("  @cO@D-----------------------------@D[   @cHealth   @D]-----------------------------@cO@n\n")
-            ch.send("                 @D<@rPowerlevel@D>          <@BKi@D>             <@GStamina@D>@n\n")
-            ch.send(
-                "    @wCurrent   @D-[@R{:<16}@D]-[@R{:<16}@D]-[@R{:<16}@D]@n\n",
-                add_commas(ch.current_power_level()),
-                add_commas(ch.current_ki()),
-                add_commas(ch.current_stamina()),
-            )
-            ch.send(
-                "    @wMaximum   @D-[@r{:<16}@D]-[@r{:<16}@D]-[@r{:<16}@D]@n\n",
-                add_commas(ch.effective_maximum_power_level()),
-                add_commas(ch.maximum_ki()),
-                add_commas(ch.maximum_stamina()),
-            )
-            ch.send(
-                "    @wBase      @D-[@m{:<16}@D]-[@m{:<16}@D]-[@m{:<16}@D]@n\n",
-                add_commas(ch.effective_base_power_level()),
-                add_commas(ch.effective_base_ki()),
-                add_commas(ch.effective_base_stamina()),
-            )
-            if ch.race is not Race.ANDROID:
-                ch.send(
-                    "    @wLife Force@D-[@C{:>16}@D{}@c{:>16}@D]- @wLife Percent@D-[@Y{:>3d}{}@D]@n\n",
-                    add_commas(ch.current_life_force() if ch.current_life_force() > 0 else 0),
-                    "/",
-                    add_commas(ch.maximum_life_force()),
-                    ch.lifeperc,
-                    "%",
-                )
-        if all_ or stats:
-            ch.send("  @cO@D-----------------------------@D[ @cStatistics @D]-----------------------------@cO@n\n")
-            ch.send(
-                "      @D<@wCharacter Level@D: @w{:<3d}@D> <@wRPP@D: @w{:<3d}@D> <@wRPP Bank@D: @w{:<3d}@D>@n\n",
-                ch.total_level(),
-                ch.rp,
-                ch.rbank,
-            )
-            ch.send(
-                "      @D<@wSpeed Index@D: @w{:<15}@D> <@wArmor Index@D: @w{:<15}@D>@n\n",
-                add_commas(int(ch.speed())),
-                add_commas(ch.armor),
-            )
-            ch.send(
-                "    @D[    @RStrength@D|@G{:>2d} ({:>3d})@D] [     @YAgility@D|@G{:>2d} ({:>3d})@D] [      @BSpeed@D|@G{:>2d} ({:>3d})@D]@n\n",
-                ch.real_abils.str,
-                ch.aff_abils.str,
-                ch.real_abils.dex,
-                ch.aff_abils.dex,
-                ch.real_abils.cha,
-                ch.aff_abils.cha,
-            )
-            ch.send(
-                "    @D[@gConstitution@D|@G{:>2d} ({:>3d})@D] [@CIntelligence@D|@G{:>2d} ({:>3d})@D] [     @MWisdom@D|@G{:>2d} ({:>3d})@D]@n\n",
-                ch.real_abils.con,
-                ch.aff_abils.con,
-                ch.real_abils.intel,
-                ch.aff_abils.intel,
-                ch.real_abils.wis,
-                ch.aff_abils.wis,
-            )
-        if all_ or other:
-            ch.send("  @cO@D-----------------------------@D[   @cOther    @D]-----------------------------@cO@n\n")
-            ch.send("                @D<@YZenni@D>                 <@rInventory Weight@D>@n\n")
-            ch.send(
-                "      @D[   @CCarried@D| @W{:<15}@D] [   @CCarried@D| @W{:<15}@D]@n\n",
-                add_commas(ch.gold),
-                add_commas(ch.carried_weight()),
-            )
-            ch.send(
-                "      @D[      @CBank@D| @W{:<15}@D] [ @CMax Carry@D| @W{:<15}@D]@n\n",
-                add_commas(ch.bank_gold),
-                add_commas(ch.maximum_carry_weight()),
-            )
-            ch.send("      @D[ @CMax Carry@D| @W{:<15}@D]@n\n", add_commas(ch.maximum_gold()))
-            ch.send("      @D[  @CInterest@D| @W{:<15}@D]\n", add_commas(ch.bank_interest()))
-            if ch.race is Race.ARLIAN:
-                ch.send("                             @D<@GEvolution @D>@n\n")
-                ch.send(
-                    "      @D[ @CEvo Level@D| @W{:<15d}@D] [   @CEvo Exp@D| @W{:<15}@D]\n",
-                    ch.moltlevel,
-                    add_commas(ch.moltexp),
-                )
-                ch.send("      @D[ @CThreshold@D| @W{:<15}@D]@n\n", add_commas(ch.molt_threshold()))
-            if ch.total_level() < 100:
-                ch.send("                             @D<@gAdvancement@D>@n\n")
-                ch.send(
-                    "      @D[@CExperience@D| @W{:<15}@D] [@CNext Level@D| @W{:<15}@D]@n\n",
-                    add_commas(ch.exp),
-                    add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp),
-                )
-                ch.send("      @D[  @CRpp Cost@D| @W{:<15d}@D]@n\n", rpp_to_level(ch))
-            played = ch.time.played
-            ch.send(
-                "\n     @D<@wPlayed@D: @yYears @D(@W{:>2d}@D) @yWeeks @D(@W{:>2d}@D) @yDays @D(@W{:>2d}@D) @yHours @D(@W{:>2d}@D) @yMinutes @D(@W{:>2d}@D)>@n\n",
-                played // 31536000,
-                played % 31536000 // 604800,
-                played % 604800 // 86400,
-                played % 86400 // 3600,
-                played % 3600 // 60,
-            )
+        if not arg:
+            views = [view for _, view in _SCORE_VIEWS]
+        else:
+            asked = next((view for name, view in _SCORE_VIEWS if _asks_for(name, arg)), None)
+            if asked is None:
+                ch.send("Syntax: score, or... score (personal, health, statistics, other)\r\n")
+                return
+            views = [asked]
+        for view in views:
+            view(ch)
         ch.send("  @cO@D------------------------------------------------------------------------@cO@n\n")
 
 

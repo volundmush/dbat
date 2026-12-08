@@ -174,13 +174,22 @@ def do_start(ch: Character) -> None:
     """A new player's first level: conditions, preferences, skills, starting gold and equipment, and the level."""
     g = ch.world
     from dbat.storage.players import save_player
-    from dbat.systems.local_limits import set_title
 
     ch.level = 1
     ch.race_level = 0
     ch.level_adj = 0
     ch.exp = 1
+    _start_body(ch)
+    _start_skills(ch)
+    _start_title_and_gear(ch)
+    g.send_to_imm(str_format("New character created, {}, by user, {}.", ch.display_name(), ch.account_name()))
+    advance_level(ch, ch.sensei)
+    _start_finish(ch)
+    save_player(ch)
 
+
+def _start_body(ch: Character) -> None:
+    """A new player's conditions, preferences, limbs, skill slots and tail."""
     if ch.race is Race.ANDROID:
         for c, v in ((Condition.HUNGER, -1), (Condition.THIRST, -1), (Condition.DRUNK, -1)):
             ch.set_condition(c, v)
@@ -227,6 +236,10 @@ def do_start(ch: Character) -> None:
     for f in (PrefFlag.VIEWORDER, PrefFlag.DISPMOVE, PrefFlag.DISPKI, PrefFlag.DISPEXP, PrefFlag.DISPTNL):
         set_flag(ch, f, True)
 
+
+def _start_skills(ch: Character) -> None:
+    """A new player's chosen skills (unless they chose to forget) and their race's skills."""
+    g = ch.world
     if not has_flag(ch, PlayerFlag.FORGET):
         _choice_skills(ch)  # End CC skills
     else:
@@ -247,6 +260,12 @@ def do_start(ch: Character) -> None:
         ch.set_skill_base(Skill.SEISHOU_ENKO, rand_number(g, 30, 50))
     if ch.race is Race.ICER:
         ch.set_skill_base(Skill.TAILWHIP, rand_number(g, 20, 30))
+
+
+def _start_title_and_gear(ch: Character) -> None:
+    """A new player's title, gold, tongue and starting equipment."""
+    g = ch.world
+    from dbat.systems.local_limits import set_title
 
     if -51 < ch.alignment < 51:
         set_title(ch, "the Warrior")
@@ -279,9 +298,11 @@ def do_start(ch: Character) -> None:
         ch.inventory.add(g.read_object(obj_vnum(19055)))
         ch.inventory.add(g.read_object(obj_vnum(19055)))
 
-    g.send_to_imm(str_format("New character created, {}, by user, {}.", ch.display_name(), ch.account_name()))
-    advance_level(ch, ch.sensei)
 
+def _start_finish(ch: Character) -> None:
+    """After the first level: base points at least 100, abilities within 8-20, transformation class, a Legendary
+    Super Saiyan by chance, and full vitals."""
+    g = ch.world
     ch.basepl = max(ch.basepl, 100)
     ch.baseki = max(ch.baseki, 100)
     ch.basest = max(ch.basest, 100)
@@ -309,7 +330,6 @@ def do_start(ch: Character) -> None:
 
     assert ch.player_specials is not None
     ch.player_specials.olc_zone = None
-    save_player(ch)
 
 
 # advance_level()'s bands of a gain: (from, below, the share kept, the floor's roll)
@@ -376,10 +396,6 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
     g = ch.world
     from dbat.storage.players import save_player
 
-    add_hp = add_move = add_mana = 0
-    add_prac = 1
-    add_gen_feats = 0
-
     if not g.config_info.advance.allow_multiclass and whichclass != ch.sensei:
         mud_log("Attempt to gain a second class without multiclass enabled for {}", ch.display_name())
         whichclass = ch.sensei
@@ -389,6 +405,79 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
         ch.race_level = 0
 
     level = ch.total_level()
+    add_hp, add_move, add_mana, add_prac = _level_gains(ch, level)
+    add_gen_feats = 1 if level == 1 or not level % 3 else 0
+
+    if ch.race == Race.HUMAN:  # Humans get 4 extra at level 1 and 1 extra per level for adaptability
+        add_prac += 2
+
+    ability_mod_value(ch.aff_abils.con)  # (worked out, and not used)
+    if level <= 1:
+        ch.gain_base_power_level(rand_number(g, 1, 20), False)
+        ch.basepl = max(ch.basepl, 250)
+        ch.baseki = max(ch.baseki, 250)
+        ch.basest = max(ch.basest, 250)
+        add_prac = 5
+        if has_flag(ch, PlayerFlag.SKILLP):
+            set_flag(ch, PlayerFlag.SKILLP, False)
+            add_prac *= 5
+        else:
+            add_prac *= 2
+
+    if rand_number(g, 1, 8) == 2:
+        ch.ability_trains = ch.ability_trains + 1
+    if rand_number(g, 1, 4) == 4:
+        ch.send("@D[@mPractice Session Bonus!@D]@n\r\n")
+        add_prac += rand_number(g, 4, 12)
+
+    if ch.race is Race.DEMON or ch.race is Race.KANASSAN:
+        for above, times in ((80, 2.0), (60, 1.75), (50, 1.5), (40, 1.25)):
+            if level > above:
+                add_hp = int(add_hp * times)
+                add_mana = int(add_mana * times)
+                add_move = int(add_move * times)
+                break
+    ch.practice_points = ch.practice_points + add_prac
+    ch.gain_base_power_level(add_hp, True)
+    ch.gain_base_ki(add_mana, True)
+    ch.gain_base_stamina(add_move, True)
+    # epic and class feat points no longer exist; epic characters gained only those
+    if ch.level < LVL_EPICSTART:
+        ch.feat_points = ch.feat_points + add_gen_feats
+
+    if ch.admlevel >= AdminLevel.IMMORTAL:
+        for i in Condition:
+            ch.set_condition(i, -1)
+        set_flag(ch, PrefFlag.HOLYLIGHT, True)
+
+    buf = str_format(
+        "@D[@YGain@D: @RPl@D(@G{}@D) @gSt@D(@G{}@D) @CKi@D(@G{}@D) @bPS@D(@G{}@D)]",
+        add_commas(add_hp),
+        add_commas(add_move),
+        add_commas(add_mana),
+        add_commas(add_prac),
+    )
+    _level_rewards(ch, level)
+
+    buf += ".\r\n"
+    ch.send(buf)
+
+    _level_bonuses(ch, level)
+
+    if level == 1:
+        ch.armor = 0
+    if level == 2:
+        g.ERAPLAYERS += 1
+    _snoop_check(ch)
+    save_player(ch)
+
+
+def _level_gains(ch: Character, level: int) -> tuple[int, int, int, int]:
+    """What reaching level gains ch: PL, ST and KI (shares of the base, by race and level, softened, with a bonus at
+    some levels) and practice sessions."""
+    g = ch.world
+    add_hp = add_move = add_mana = 0
+    add_prac = 1
     if level >= 1:
         pl_percent = ki_percent = st_percent = 10.0
         prac_reward = float(ch.aff_abils.wis)
@@ -428,59 +517,12 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
         add_hp += rand_number(g, lo, hi)
         add_move += rand_number(g, lo, hi)
         add_mana += rand_number(g, lo, hi)
-    if level == 1 or not level % 3:
-        add_gen_feats += 1
+    return add_hp, add_move, add_mana, add_prac
 
-    if ch.race == Race.HUMAN:  # Humans get 4 extra at level 1 and 1 extra per level for adaptability
-        add_prac += 2
 
-    ability_mod_value(ch.aff_abils.con)  # (worked out, and not used)
-    if level <= 1:
-        ch.gain_base_power_level(rand_number(g, 1, 20), False)
-        ch.basepl = max(ch.basepl, 250)
-        ch.baseki = max(ch.baseki, 250)
-        ch.basest = max(ch.basest, 250)
-        add_prac = 5
-        if has_flag(ch, PlayerFlag.SKILLP):
-            set_flag(ch, PlayerFlag.SKILLP, False)
-            add_prac *= 5
-        else:
-            add_prac *= 2
-
-    if rand_number(g, 1, 8) == 2:
-        ch.ability_trains = ch.ability_trains + 1
-    if rand_number(g, 1, 4) == 4:
-        ch.send("@D[@mPractice Session Bonus!@D]@n\r\n")
-        add_prac += rand_number(g, 4, 12)
-
-    if ch.race is Race.DEMON or ch.race is Race.KANASSAN:
-        for above, times in ((80, 2.0), (60, 1.75), (50, 1.5), (40, 1.25)):
-            if level > above:
-                add_hp = int(add_hp * times)
-                add_mana = int(add_mana * times)
-                add_move = int(add_move * times)
-                break
-    ch.practice_points = ch.practice_points + add_prac
-    ch.gain_base_power_level(add_hp, True)
-    ch.gain_base_ki(add_mana, True)
-    ch.gain_base_stamina(add_move, True)
-    add_hp, add_mana, add_move = add_hp, add_mana, add_move  # (through an int)
-    # epic and class feat points no longer exist; epic characters gained only those
-    if ch.level < LVL_EPICSTART:
-        ch.feat_points = ch.feat_points + add_gen_feats
-
-    if ch.admlevel >= AdminLevel.IMMORTAL:
-        for i in Condition:
-            ch.set_condition(i, -1)
-        set_flag(ch, PrefFlag.HOLYLIGHT, True)
-
-    buf = str_format(
-        "@D[@YGain@D: @RPl@D(@G{}@D) @gSt@D(@G{}@D) @CKi@D(@G{}@D) @bPS@D(@G{}@D)]",
-        add_commas(add_hp),
-        add_commas(add_move),
-        add_commas(add_mana),
-        add_commas(add_prac),
-    )
+def _level_rewards(ch: Character, level: int) -> None:
+    """The skill slots, optimal strength and stats some races and bonuses gain with a level."""
+    g = ch.world
     if ch.has_bonus(BonusTrait.GOOD_MEMORY) and level in (20, 40, 60, 80, 100):
         ch.skill_slots = ch.skill_slots + 1
         ch.send("@CYou feel like you could remember a new skill!@n\r\n")
@@ -525,9 +567,10 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
                 "@RBoth strength and agility are capped!@n",
             )
 
-    buf += ".\r\n"
-    ch.send(buf)
 
+def _level_bonuses(ch: Character, level: int) -> None:
+    """The boosts and the bonus traits' stats a level may bring."""
+    g = ch.world
     if ch.skill(Skill.POTENTIAL_RELEASE) and rand_number(g, 1, 4) == 4:
         ch.send("You can now perform another Potential Release.\r\n")
         ch.boosts = ch.boosts + 1
@@ -546,13 +589,6 @@ def advance_level(ch: Character, whichclass: Sensei) -> None:
             if ch.has_bonus(bonus):
                 setattr(r, name, getattr(r, name) + 2)
                 ch.send(msg)
-
-    if level == 1:
-        ch.armor = 0
-    if level == 2:
-        g.ERAPLAYERS += 1
-    _snoop_check(ch)
-    save_player(ch)
 
 
 def _snoop_check(ch: Character) -> None:
