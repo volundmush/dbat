@@ -1331,12 +1331,12 @@ class CmdFix(Command):
         if not arg:
             ch.send("Usually you fix SOMETHING.\r\n")
             return
-        self = arg.lower() == "self"
-        if self and ch.race is not Race.ANDROID:
+        on_self = arg.lower() == "self"
+        if on_self and ch.race is not Race.ANDROID:
             ch.send("Only androids can fix their bodies with repair kits.\r\n")
             return
         obj: Object | None = None
-        if not self:
+        if not on_self:
             found, _, obj = generic_find(arg, FindFlag.OBJ_INV | FindFlag.OBJ_EQUIP | FindFlag.OBJ_ROOM, ch)
             if found is None or obj is None:
                 ch.send("Can't seem to find what you want to fix!\r\n")
@@ -1355,7 +1355,7 @@ class CmdFix(Command):
                 else "You do not even have a repair kit.\r\n"
             )
             return
-        if self:
+        if on_self:
             _fix_self(ch, kit)
         else:
             _fix_thing(ch, nn(obj), kit)

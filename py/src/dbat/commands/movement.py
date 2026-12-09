@@ -1,10 +1,5 @@
 """Movement, as libs/dbat/src/commands/act.movement.cpp (CircleMUD): walking and its checks, doors, entering and
-leaving, flying and landing, carrying, and sitting, resting, sleeping, waking and following.
-
-What fighting does on the way (dying, being pursued, a mob dragged waking to fight, fleeing) raises until fighting is
-ported (P5h)."""
-
-# ruff: noqa: E501 - made from the C++ one for one
+leaving, flying and landing, carrying, and sitting, resting, sleeping, waking and following."""
 
 from __future__ import annotations
 
@@ -78,7 +73,7 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, IdList, obj_vnum, room_vnum
+from dbat.structs import GameWorld, IdList
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
 from dbat.systems.guild import slot_count
 from dbat.systems.houses import House_can_enter
@@ -101,7 +96,7 @@ from dbat.util.ctype import upper
 from dbat.util.log import log_death_trap, mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, fname
-from dbat.vnum import vnum_or_none
+from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
 lazy from dbat.commands.offense.general import CmdFlee
 lazy from dbat.commands.olc import buildwalk
 lazy from dbat.dg import events
@@ -268,7 +263,8 @@ class CmdCarry(Command):
         if vict.pc_weight() + vict.carry_weight > ch.maximum_carry_weight():
             act_triple(
                 ActMessages(
-                    "@WYou try to pick up @C$N@W but have to put them down. They are too heavy for you at the moment.@n",
+                    "@WYou try to pick up @C$N@W but have to put them down. They are too heavy for you at the "
+                    "moment.@n",
                     "",
                     "@C$n@W tries to pick up @c$N@W. After struggling for a moment $e has to put $M down.@n",
                     True,
@@ -338,7 +334,7 @@ def carry_drop(ch: Character, type_: int) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _orbit:
+class _Orbit:
     """A planet's sky: the room above it, where it can be landed at (and where, if the place named is unknown), and
     the list of places shown."""
 
@@ -349,20 +345,70 @@ class _orbit:
     shown: str
 
 
-_EARTH = (("Nexus City", 300), ("South Ocean", 800), ("Nexus Field", 1150), ("Cherry Blossom Mountain", 1180), ("Sandy Desert", 1287),
-          ("Northern Plains", 1428), ("Korin's Tower", 1456), ("Kami's Lookout", 1506), ("Shadow Forest", 1636), ("Decrepit Area", 1710),
-          ("West City", 19510), ("Hercule Beach", 2141), ("Satan City", 13020))  # fmt: skip
-_FRIGID = (("Ice Crown City", 4264), ("Ice Highway", 4300), ("Topica Snowfield", 4351), ("Glug's Volcano", 4400), ("Platonic Sea", 4600),
-           ("Slave City", 4800), ("Acturian Woods", 5100), ("Desolate Demesne", 5150), ("Chateau Ishran", 5165), ("Wyrm Spine Mountain", 5200),
-           ("Cloud Ruler Temple", 5500), ("Koltoan Mine", 4944))  # fmt: skip
-_KONACK = (("Tiranoc City", 8006), ("Great Oroist Temple", 8300), ("Elzthuan Forest", 8400), ("Mazori Farm", 8447), ("Dres", 8500),
-           ("Colvian Farm", 8600), ("St Alucia", 8700), ("Meridius Memorial", 8800), ("Desert of Illusion", 8900), ("Plains of Confusion", 8954),
-           ("Turlon Fair", 9200), ("Wetlands", 9700), ("Kerberos", 9855), ("Shaeras Mansion", 9864), ("Slavinus Ravine", 9900),
-           ("Furian Citadel", 9949))  # fmt: skip
-_VEGETA = (("Vegetos City", 2226), ("Blood Dunes", 2600), ("Ancestral Mountains", 2616), ("Destopa Swamp", 2709), ("Pride forest", 2800),
-           ("Pride Tower", 2899), ("Ruby Cave", 2615))  # fmt: skip
-_NAMEK = (("Senzu Village", 11600), ("Guru's House", 10182), ("Crystalline Cave", 10474), ("Elder Village", 13300), ("Frieza's Ship", 10203),
-          ("Kakureta Village", 10922))  # fmt: skip
+_EARTH = (
+    ("Nexus City", 300),
+    ("South Ocean", 800),
+    ("Nexus Field", 1150),
+    ("Cherry Blossom Mountain", 1180),
+    ("Sandy Desert", 1287),
+    ("Northern Plains", 1428),
+    ("Korin's Tower", 1456),
+    ("Kami's Lookout", 1506),
+    ("Shadow Forest", 1636),
+    ("Decrepit Area", 1710),
+    ("West City", 19510),
+    ("Hercule Beach", 2141),
+    ("Satan City", 13020),
+)
+_FRIGID = (
+    ("Ice Crown City", 4264),
+    ("Ice Highway", 4300),
+    ("Topica Snowfield", 4351),
+    ("Glug's Volcano", 4400),
+    ("Platonic Sea", 4600),
+    ("Slave City", 4800),
+    ("Acturian Woods", 5100),
+    ("Desolate Demesne", 5150),
+    ("Chateau Ishran", 5165),
+    ("Wyrm Spine Mountain", 5200),
+    ("Cloud Ruler Temple", 5500),
+    ("Koltoan Mine", 4944),
+)
+_KONACK = (
+    ("Tiranoc City", 8006),
+    ("Great Oroist Temple", 8300),
+    ("Elzthuan Forest", 8400),
+    ("Mazori Farm", 8447),
+    ("Dres", 8500),
+    ("Colvian Farm", 8600),
+    ("St Alucia", 8700),
+    ("Meridius Memorial", 8800),
+    ("Desert of Illusion", 8900),
+    ("Plains of Confusion", 8954),
+    ("Turlon Fair", 9200),
+    ("Wetlands", 9700),
+    ("Kerberos", 9855),
+    ("Shaeras Mansion", 9864),
+    ("Slavinus Ravine", 9900),
+    ("Furian Citadel", 9949),
+)
+_VEGETA = (
+    ("Vegetos City", 2226),
+    ("Blood Dunes", 2600),
+    ("Ancestral Mountains", 2616),
+    ("Destopa Swamp", 2709),
+    ("Pride forest", 2800),
+    ("Pride Tower", 2899),
+    ("Ruby Cave", 2615),
+)
+_NAMEK = (
+    ("Senzu Village", 11600),
+    ("Guru's House", 10182),
+    ("Crystalline Cave", 10474),
+    ("Elder Village", 13300),
+    ("Frieza's Ship", 10203),
+    ("Kakureta Village", 10922),
+)
 _AETHER = (
     ("Haven City", 12010),
     ("Serenity Lake", 12103),
@@ -380,68 +426,123 @@ _YOU_GUESS = "You don't know where that made up place is, but decided to land an
 _you_guess = "you don't know where that made up place is, but decided to land anyway."
 
 _ORBITS = (
-    _orbit(room_vnum(50), _EARTH, room_vnum(300), _YOU_GUESS,
-           "@D------------------[ @GEarth@D ]------------------@c\n"
-           "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n"
-           "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n"
-           "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n"
-           "@D---------------------------------------------@n\n"),
-    _orbit(room_vnum(51), _FRIGID, room_vnum(4264), _YOU_GUESS,
-           "@D------------------[ @CFrigid@D ]------------------@c\n"
-           "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n"
-           "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n"
-           "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n"
-           "@D---------------------------------------------@n\n"),
-    _orbit(room_vnum(52), _KONACK, room_vnum(8006), _you_guess,
-           "@D------------------[ @MKonack@D ]------------------@c\n"
-           "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n"
-           "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n"
-           "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n"
-           "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n"
-           "@D---------------------------------------------@n\n"),
-    _orbit(room_vnum(53), _VEGETA, room_vnum(2226), _you_guess,
-           "@D------------------[ @YVegeta@D ]------------------@c\n"
-           "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n"
-           "Pride Forest, Pride tower, Ruby Cave.\n"
-           "@D---------------------------------------------@n\n"),
-    _orbit(room_vnum(54), _NAMEK, room_vnum(11600), _you_guess,
-           "@D------------------[ @gNamek@D ]------------------@c\n"
-           "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n"
-           "Frieza's Ship, Kakureta Village.\n"
-           "@D---------------------------------------------@n\n"),
-    _orbit(room_vnum(55), _AETHER, room_vnum(12010), _you_guess,
-           "@D------------------[ @BAether@D ]-----------------@c\n"
-           "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n"
-           "Silent Glade.\n"
-           "@D--------------------------------------------@n\n"),
-    _orbit(room_vnum(56), _YARDRAT, room_vnum(14008), _you_guess,
-           "@D-----------------[ @mYardrat@D ]-----------------@c\n"
-           "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n"
-           "@D-------------------------------------------@n\n"),
-    _orbit(room_vnum(198), _CERRIA, room_vnum(17531), _you_guess,
-           "@D------------------[ @MCerria@D ]------------------@c\n"
-           "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n"
-           "@D---------------------------------------------@n\n"),
-    _orbit(room_vnum(57), _ZENNITH, room_vnum(3412), _you_guess,
-           "@D-----------------[ @CZennith@D ]-----------------@c\n"
-           "Utatlan City, Zenith Jungle, Ancient Castle.\n"
-           "@D-------------------------------------------@n\n"),
-    _orbit(room_vnum(58), _KANASSA, room_vnum(14904), _you_guess,
-           "@D-----------------[ @CKanassa@D ]-----------------@c\n"
-           "Aquis City, Yunkai Pirate Base.\n"
-           "@D-------------------------------------------@n\n"),
-    _orbit(room_vnum(59), _ARLIA, room_vnum(16009), _you_guess,
-           "@D------------------[ @MArlia@D ]------------------@c\n"
-           "Janacre, Arlian Wasteland, Arlia Mine.\n"
-           "@D---------------------------------------------@n\n"),
-)  # fmt: skip
+    _Orbit(
+        room_vnum(50),
+        _EARTH,
+        room_vnum(300),
+        _YOU_GUESS,
+        "@D------------------[ @GEarth@D ]------------------@c\n"
+        "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n"
+        "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n"
+        "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(51),
+        _FRIGID,
+        room_vnum(4264),
+        _YOU_GUESS,
+        "@D------------------[ @CFrigid@D ]------------------@c\n"
+        "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n"
+        "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n"
+        "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(52),
+        _KONACK,
+        room_vnum(8006),
+        _you_guess,
+        "@D------------------[ @MKonack@D ]------------------@c\n"
+        "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n"
+        "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n"
+        "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n"
+        "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(53),
+        _VEGETA,
+        room_vnum(2226),
+        _you_guess,
+        "@D------------------[ @YVegeta@D ]------------------@c\n"
+        "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n"
+        "Pride Forest, Pride tower, Ruby Cave.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(54),
+        _NAMEK,
+        room_vnum(11600),
+        _you_guess,
+        "@D------------------[ @gNamek@D ]------------------@c\n"
+        "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n"
+        "Frieza's Ship, Kakureta Village.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(55),
+        _AETHER,
+        room_vnum(12010),
+        _you_guess,
+        "@D------------------[ @BAether@D ]-----------------@c\n"
+        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n"
+        "Silent Glade.\n"
+        "@D--------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(56),
+        _YARDRAT,
+        room_vnum(14008),
+        _you_guess,
+        "@D-----------------[ @mYardrat@D ]-----------------@c\n"
+        "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n"
+        "@D-------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(198),
+        _CERRIA,
+        room_vnum(17531),
+        _you_guess,
+        "@D------------------[ @MCerria@D ]------------------@c\n"
+        "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(57),
+        _ZENNITH,
+        room_vnum(3412),
+        _you_guess,
+        "@D-----------------[ @CZennith@D ]-----------------@c\n"
+        "Utatlan City, Zenith Jungle, Ancient Castle.\n"
+        "@D-------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(58),
+        _KANASSA,
+        room_vnum(14904),
+        _you_guess,
+        "@D-----------------[ @CKanassa@D ]-----------------@c\n"
+        "Aquis City, Yunkai Pirate Base.\n"
+        "@D-------------------------------------------@n\n",
+    ),
+    _Orbit(
+        room_vnum(59),
+        _ARLIA,
+        room_vnum(16009),
+        _you_guess,
+        "@D------------------[ @MArlia@D ]------------------@c\n"
+        "Janacre, Arlian Wasteland, Arlia Mine.\n"
+        "@D---------------------------------------------@n\n",
+    ),
+)
 
 
-def _orbit_at(room: room_vnum | None) -> _orbit | None:
+def _orbit_at(room: room_vnum | None) -> _Orbit | None:
     return next((o for o in _ORBITS if o.above == room), None)
 
 
-def _land_location(ch: Character, o: _orbit, arg: str) -> room_vnum:
+def _land_location(ch: Character, o: _Orbit, arg: str) -> room_vnum:
     """Where ch lands from this orbit, for the place named."""
     place = next((room for name, room in o.places if arg.lower() == name.lower()), None)
     if place is not None:
@@ -473,7 +574,8 @@ class CmdLand(Command):
         landing = _land_location(ch, o, argument)
         was_in = ch.in_room
         ch.send(
-            "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the ground below.\r\n"
+            "You descend through the upper atmosphere, and coming down through the clouds you land quickly on the "
+            "ground below.\r\n"
         )
         # Where it will be, as sensed from there, told to those it leaves
         ch.leave()
@@ -655,7 +757,7 @@ def _move_cost(ch: Character) -> int:
     need_movement = _walk_cost(ch)
     # Stealth increases your move cost, less if you are good at it
     if has_flag(ch, AffFlag.HIDE):
-        need_movement = need_movement * (2 if roll_skill(ch, Skill.HIDE) > 15 else 4)
+        need_movement *= 2 if roll_skill(ch, Skill.HIDE) > 15 else 4
     if has_flag(ch, AffFlag.SNEAK):
         need_movement = int(need_movement * (1.2 if roll_skill(ch, Skill.MOVE_SILENTLY) > 15 else 2))
     return need_movement
@@ -801,7 +903,10 @@ def _go(ch: Character, dir_: Direction, was_in: room_vnum | None) -> bool:
     char_to_room(ch, nn(room_get_dir_option(g, was_in, dir_)).to_room)
     if room_get_zone(g, ch.in_room) is not room_get_zone(g, was_in) and not ch.is_npc() and ch.race is not Race.ANDROID:
         send_to_sense(0, "You sense someone", ch)
-        buf3 = f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has entered your scouter detection range@n."
+        buf3 = (
+            f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has entered your scouter detection "
+            "range@n."
+        )
         send_to_scouter(buf3, ch, 0, 0)
     # move them first, then move them back if they aren't allowed to go.
     # see if an entry trigger disallows the move
@@ -817,7 +922,10 @@ def _arrive(ch: Character, dir_: Direction, was_in: room_vnum | None) -> None:
     """The room sees ch arrive, with whoever ch drags or carries; ch's foe may pursue; ch looks, and may make a
     noise."""
     g = ch.world
-    from_where = f"{'' if dir_ in (Direction.UP, Direction.DOWN) else 'the '}{'below' if dir_ is Direction.UP else 'above' if dir_ is Direction.DOWN else dir_.reverse().label}"
+    from_where = (
+        f"{'' if dir_ in (Direction.UP, Direction.DOWN) else 'the '}"
+        f"{'below' if dir_ is Direction.UP else 'above' if dir_ is Direction.DOWN else dir_.reverse().label}"
+    )
     act("$n arrives from $T.", ch, vict=from_where, sneaking=True)
     fighting = ch.fighting
     if fighting is not None:
@@ -1351,19 +1459,24 @@ _FLAGS_DOOR = (
 )
 
 
-class _change(Enum):
+class _Change(Enum):
     set = auto()
     clear = auto()
     toggle = auto()
 
 
-def _change_flag[E: GameFlag](flags: E, how: _change, flag: E) -> E:
+def _change_flag[E: GameFlag](flags: E, how: _Change, flag: E) -> E:
     """The flags with flag set, cleared or toggled."""
-    if how is _change.set:
+    if how is _Change.set:
         return flags | flag
-    if how is _change.clear:
+    if how is _Change.clear:
         return flags & ~flag
     return flags ^ flag
+
+
+def _door_exit(ch: Character, door: Direction | None) -> Exit:
+    """The exit that way from ch's room, when the door is no container's: there is one."""
+    return nn(ch.exit(nn(door)))
 
 
 def _change_door(
@@ -1371,7 +1484,7 @@ def _change_door(
     room: room_vnum | None,
     obj: Object | None,
     door: Direction | None,
-    how: _change,
+    how: _Change,
     cont_bit: ContainerFlag,
     ex_bit: ExitFlag,
 ) -> None:
@@ -1389,7 +1502,7 @@ class _DoorChange:
     inside, then outside, then of space), and as the ship from outside (the same); else, the words for a door and what
     the other side hears."""
 
-    how: _change
+    how: _Change
     cont_bit: ContainerFlag
     ex_bit: ExitFlag
     always_say_obj: bool
@@ -1402,17 +1515,49 @@ class _DoorChange:
 
 
 _DOOR_CHANGES = (
-    _DoorChange(_change.clear, ContainerFlag.CLOSED, ExitFlag.CLOSED, False,
-                 ("@wThe ship hatch opens slowly and settles onto the ground outside.\r\n", "@wThe ship hatch opens slowly and settles onto the ground.\r\n", "@wA great vortex forms as air begins to get sucked out into the void!\r\n"),
-                 ("@wThe ship hatch opens slowly and settles onto the ground.\r\n", "@wThe ship hatch opens slowly.\r\n", "@wThe air starts getting sucked out into space as the hatch opens!\r\n"),
-                 "@wYou open @c$p@w.", "@C$n@w opens @c$p@w.", "@wThe door to {}@w is opened from the other side.\r\n", "@wThe door is opened from the other side.\r\n"),
-    _DoorChange(_change.set, ContainerFlag.CLOSED, ExitFlag.CLOSED, False,
-                 ("@wThe ship hatch slowly closes, sealing the ship from the outside.\r\n", "@wThe ship hatch slowly closes, sealing the ship.\r\n", "@wThe air stops getting sucked out into space as the hatch seals!\r\n"),
-                 ("@wThe ship hatch slowly closes, sealing the ship.\r\n", "@wThe ship hatch slowly closes, sealing the ship from the outside.\r\n", "@wAir stops getting sucked out into space as the hatch seals!\r\n"),
-                 "@wYou close @c$p@w.", "@C$n@w closes @c$p@w.", "@wThe door to {}@w is closed from the other side.\r\n", "@wThe door to {}@w is closed from the other side.\r\n"),
-    _DoorChange(_change.clear, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
-    _DoorChange(_change.set, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
-)  # fmt: skip
+    _DoorChange(
+        _Change.clear,
+        ContainerFlag.CLOSED,
+        ExitFlag.CLOSED,
+        False,
+        (
+            "@wThe ship hatch opens slowly and settles onto the ground outside.\r\n",
+            "@wThe ship hatch opens slowly and settles onto the ground.\r\n",
+            "@wA great vortex forms as air begins to get sucked out into the void!\r\n",
+        ),
+        (
+            "@wThe ship hatch opens slowly and settles onto the ground.\r\n",
+            "@wThe ship hatch opens slowly.\r\n",
+            "@wThe air starts getting sucked out into space as the hatch opens!\r\n",
+        ),
+        "@wYou open @c$p@w.",
+        "@C$n@w opens @c$p@w.",
+        "@wThe door to {}@w is opened from the other side.\r\n",
+        "@wThe door is opened from the other side.\r\n",
+    ),
+    _DoorChange(
+        _Change.set,
+        ContainerFlag.CLOSED,
+        ExitFlag.CLOSED,
+        False,
+        (
+            "@wThe ship hatch slowly closes, sealing the ship from the outside.\r\n",
+            "@wThe ship hatch slowly closes, sealing the ship.\r\n",
+            "@wThe air stops getting sucked out into space as the hatch seals!\r\n",
+        ),
+        (
+            "@wThe ship hatch slowly closes, sealing the ship.\r\n",
+            "@wThe ship hatch slowly closes, sealing the ship from the outside.\r\n",
+            "@wAir stops getting sucked out into space as the hatch seals!\r\n",
+        ),
+        "@wYou close @c$p@w.",
+        "@C$n@w closes @c$p@w.",
+        "@wThe door to {}@w is closed from the other side.\r\n",
+        "@wThe door to {}@w is closed from the other side.\r\n",
+    ),
+    _DoorChange(_Change.clear, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
+    _DoorChange(_Change.set, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
+)
 
 
 def _send_to_room_of(room: room_vnum | None, fmt: str, about: Object) -> None:
@@ -1443,16 +1588,16 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
 
     buf = f"$n {_CMD_DOOR[scmd]}s "
     if obj is None:
-        other_room = nn(ch.exit(nn(door))).to_room
+        other_room = _door_exit(ch, door).to_room
         if other_room is not None:
             back = room_get_dir_option(g, other_room, nn(door).reverse())
             if back is not None and back.to_room != ch.in_room:
                 back = None
 
     if scmd == DoorAct.PICK:
-        _change_door(g, ch.in_room, obj, door, _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
+        _change_door(g, ch.in_room, obj, door, _Change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         if back is not None:
-            _change_door(g, other_room, obj, nn(door).reverse(), _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
+            _change_door(g, other_room, obj, nn(door).reverse(), _Change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         ch.send("The lock quickly yields to your skills.\r\n")
         buf = "$n skillfully picks the lock on "
     else:
@@ -1494,28 +1639,33 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             _change_door(g, other_room, obj, nn(door).reverse(), d.how, d.cont_bit, d.ex_bit)
         if obj is None:
             ch.send(
-                f"You {_CMD_DOOR[scmd]} the {nn(ch.exit(nn(door))).keyword or 'door'} that leads {nn(door).label}.\r\n"
+                f"You {_CMD_DOOR[scmd]} the {_door_exit(ch, door).keyword or 'door'} that leads {nn(door).label}.\r\n"
             )
         elif d.always_say_obj or (obj.type_flag != ItemType.VEHICLE and obj.type_flag != ItemType.HATCH):
             ch.send(f"You {_CMD_DOOR[scmd]} {obj.short_description}.\r\n")
 
     # Notify the room.
     dbuf = "" if obj is not None else nn(door).label
-    keyword = "" if obj is not None else nn(ch.exit(nn(door))).keyword  # NUL-ended: a std::string field
-    buf += f"{'' if obj is not None else 'the '}{'$p' if obj is not None else '$F' if keyword else 'door'}{'' if obj is not None else ' that leads '}{dbuf}."
+    keyword = "" if obj is not None else _door_exit(ch, door).keyword  # NUL-ended: a std::string field
+    buf += (
+        f"{'' if obj is not None else 'the '}{'$p' if obj is not None else '$F' if keyword else 'door'}"
+        f"{'' if obj is not None else ' that leads '}{dbuf}."
+    )
     if obj is None or obj.in_room is not None:
         act(buf, ch, obj, keyword or None, hide_invisible=False)
 
     # Notify the other room
     if back is not None and scmd in (DoorAct.OPEN, DoorAct.CLOSE):
         g.send_to_room(
-            nn(ch.exit(nn(door))).to_room,
-            f"The {'door' if not back.keyword else fname(back.keyword)} that leads {dbuf} is {_CMD_DOOR[scmd]}{'d' if scmd == DoorAct.CLOSE else 'ed'} from the other side.\r\n",
+            _door_exit(ch, door).to_room,
+            f"The {'door' if not back.keyword else fname(back.keyword)} that leads {dbuf} is "
+            f"{_CMD_DOOR[scmd]}{'d' if scmd == DoorAct.CLOSE else 'ed'} from the other side.\r\n",
         )
     elif back is not None and scmd in (DoorAct.LOCK, DoorAct.UNLOCK):
         g.send_to_room(
-            nn(ch.exit(nn(door))).to_room,
-            f"The {'door' if not back.keyword else fname(back.keyword)} that leads {dbuf} is {_CMD_DOOR[scmd]}ed from the other side.\r\n",
+            _door_exit(ch, door).to_room,
+            f"The {'door' if not back.keyword else fname(back.keyword)} that leads {dbuf} is {_CMD_DOOR[scmd]}ed from "
+            "the other side.\r\n",
         )
 
 
@@ -1570,12 +1720,12 @@ def _door_flagged(
     """Whether obj, or else the door, has a flag: the container's, or the exit's."""
     if obj is not None:
         return has_flag(obj, cont_flag)
-    return has_flag(nn(ch.exit(nn(door))), ex_flag)
+    return has_flag(_door_exit(ch, door), ex_flag)
 
 
 def _door_openable(ch: Character, obj: Object | None, door: Direction | None) -> bool:
     if obj is None:
-        return has_flag(nn(ch.exit(nn(door))), ExitFlag.ISDOOR)
+        return has_flag(_door_exit(ch, door), ExitFlag.ISDOOR)
     return obj.type_flag in (
         ItemType.CONTAINER,
         ItemType.VEHICLE,
@@ -1611,12 +1761,12 @@ class DoorCommand(Command):
         if obj is None and door is None:
             return
 
-        keynum = vnum_or_none(obj_vnum, obj.value[VAL_KEY_KEYCODE]) if obj is not None else nn(ch.exit(nn(door))).key
-        if not (obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(nn(door))).dclock):
+        keynum = vnum_or_none(obj_vnum, obj.value[VAL_KEY_KEYCODE]) if obj is not None else _door_exit(ch, door).key
+        if not (obj.value[VAL_DOOR_DCLOCK] if obj is not None else _door_exit(ch, door).dclock):
             if obj is not None:
                 obj.value[VAL_DOOR_DCLOCK] = 20
             else:
-                nn(ch.exit(nn(door))).dclock = 20
+                _door_exit(ch, door).dclock = 20
         closed = _door_flagged(ch, obj, door, ContainerFlag.CLOSED, ExitFlag.CLOSED)
         locked = _door_flagged(ch, obj, door, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         needs = _FLAGS_DOOR[self.act]
@@ -1639,7 +1789,7 @@ class DoorCommand(Command):
             ch.send("You don't seem to have the proper key.\r\n")
         else:
             pickproof = _door_flagged(ch, obj, door, ContainerFlag.PICKPROOF, ExitFlag.PICKPROOF)
-            dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else nn(ch.exit(nn(door))).dclock
+            dclock = obj.value[VAL_DOOR_DCLOCK] if obj is not None else _door_exit(ch, door).dclock
             if _ok_pick(ch, keynum, pickproof, dclock, self.act, obj):
                 _do_doorcmd(ch, obj, door, self.act)
             elif obj is None:  # quirk: a door that fails to be picked is tried again, to no end
@@ -1923,7 +2073,10 @@ def _do_simple_leave(ch: Character, obj: Object, need_specials_check: bool) -> b
     _bring_held(ch, False)
 
     send_to_sense(0, "You sense someone ", ch)
-    buf3 = f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has entered your scouter detection range.@n"
+    buf3 = (
+        f"@D[@GBlip@D]@Y {add_commas(ch.current_power_level())}\r\n@RSomeone has entered your scouter detection "
+        "range.@n"
+    )
     send_to_scouter(buf3, ch, 0, 0)
 
     if ch.desc is not None:
@@ -2065,8 +2218,10 @@ def _fly_to_space(ch: Character, space: room_vnum) -> None:
     send_to_scouter("A powerlevel signal has left the planet", ch, 0, 2)
     _tell_both(
         ch,
-        "@CYou blast off from the ground and rocket through the air. Your speed increases until you manage to reach the brink of space!@n",
-        "@C$n blasts off from the ground and rockets through the air. You quickly lose sight of $m as $e continues upward!@n",
+        "@CYou blast off from the ground and rocket through the air. Your speed increases until you manage to reach "
+        "the brink of space!@n",
+        "@C$n blasts off from the ground and rockets through the air. You quickly lose sight of $m as $e continues "
+        "upward!@n",
     )
     ch.leave()
     char_to_room(ch, space)

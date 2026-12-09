@@ -462,12 +462,11 @@ class Object(ObjectTemplate):
         return room_get_dir_option(g, self.in_room, door)
 
     def weight_changed(self, change: int) -> None:
-        outer = self.in_obj
-        while outer is not None:
-            outer.weight = outer.weight + change
-            self = outer
-            outer = outer.in_obj
-        carrier = self.carried_by
+        top = self  # the outermost container, once each holding self has its weight changed
+        while (outer := top.in_obj) is not None:
+            outer.weight += change
+            top = outer
+        carrier = top.carried_by
         if carrier is not None:
             carrier.carry_weight = carrier.carry_weight + change
 

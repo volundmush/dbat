@@ -129,9 +129,9 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
     if not ch.knows_skill(b.skill):
         return
 
-    self = not name
+    on_self = not name
     vict: Character | None = None
-    if self:
+    if on_self:
         if has_flag(ch, b.aff):
             ch.send(f"{b.self_has}")
             return
@@ -152,13 +152,13 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
         if b.demon_immune and vict.race is Race.DEMON:
             ch.send("They are immune to curses!\r\n")
             return
-    if not _has_ki_for(ch, _focus_cost(ch), b.self_no_ki if self else b.vict_no_ki):
+    if not _has_ki_for(ch, _focus_cost(ch), b.self_no_ki if on_self else b.vict_no_ki):
         return
 
     if ch.skill(b.skill) < axion_dice(g, 0):
         ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
-        if self:
+        if on_self:
             _act_self(b.self_fail, ch)
         elif b.vict_fail_unnamed:
             act(b.vict_fail.to_char, ch, to=To.ACTOR)
@@ -167,10 +167,10 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
             act_triple(b.vict_fail, ch, None, vict)
         return
 
-    target = ch if self else nn(vict)
+    target = ch if on_self else nn(vict)
     str_, con, intel, agl, wis, spd = b.mods
     if b.pays_first:
-        if self and b.self_sets_flag:
+        if on_self and b.self_sets_flag:
             set_flag(ch, b.aff, True)
         ch.lose_ki(_focus_cost(ch), 0)
         duration = roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
@@ -178,20 +178,20 @@ def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
     else:
         duration = (
             ch.aff_abils.intel // 20
-            if self and b.self_flat_duration
+            if on_self and b.self_flat_duration
             else roll_aff_duration(g, ch.aff_abils.intel, b.duration_add)
         )
         target.assign_affect(b.aff, b.skill, duration, str_, con, intel, agl, wis, spd)
         ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
     if b.before_msgs is not None:
-        b.before_msgs(ch, target, self)
-    if self:
+        b.before_msgs(ch, target, on_self)
+    if on_self:
         _act_self(b.self_done, ch)
     else:
         act_triple(b.vict_done, ch, None, vict)
     if b.after is not None:
-        b.after(ch, target, self)
+        b.after(ch, target, on_self)
 
 
 def _kai_learns_from_another(ch: Character, vict: Character, self: bool) -> None:
@@ -719,9 +719,9 @@ def _vigor(ch: Character, name: str) -> None:
     g = ch.world
     if not ch.knows_skill(Skill.VIGOR):
         return
-    self = not name
+    on_self = not name
     vict: Character | None = None
-    if not self:
+    if not on_self:
         vict = _focus_target(ch, name, "VIGOR who?\r\n", 2)
         if vict is None or not _worth_ki(ch, vict):
             return
@@ -734,7 +734,7 @@ def _vigor(ch: Character, name: str) -> None:
     if ch.skill(Skill.VIGOR) < axion_dice(g, 0):
         ch.lose_ki(ch.maximum_ki() // 10, 0)
         ch.reveal_hiding(0)
-        if self:
+        if on_self:
             _act_self(
                 ActMessages(
                     "You focus ki into your very cells, but fail at re-engerizing them!",
@@ -757,10 +757,10 @@ def _vigor(ch: Character, name: str) -> None:
             )
         ch.wait = PULSE_2SEC
         return
-    if self and ch.current_stamina() >= ch.maximum_stamina():
+    if on_self and ch.current_stamina() >= ch.maximum_stamina():
         ch.send("You already have full stamina.\r\n")
         return
-    target = ch if self else nn(vict)
+    target = ch if on_self else nn(vict)
     if ch.has_bonus(BonusTrait.HEALER):
         target.gain_stamina(target.maximum_ki() // 8, True)  # quirk: the target's max ki, not the user's
         ch.lose_ki(ch.maximum_ki() // 8, 0)
@@ -768,7 +768,7 @@ def _vigor(ch: Character, name: str) -> None:
         target.gain_stamina(target.maximum_ki() // 10, True)
         ch.lose_ki(ch.maximum_ki() // 10, 0)
     ch.reveal_hiding(0)
-    if self:
+    if on_self:
         _act_self(
             ActMessages(
                 "You focus ki into your very cells, and manage to re-energize them!",
@@ -796,22 +796,22 @@ def _cure(ch: Character, name: str) -> None:
     g = ch.world
     if not ch.knows_skill(Skill.CURE_POISON):
         return
-    self = not name
+    on_self = not name
     vict: Character | None = None
-    if not self:
+    if not on_self:
         vict = _focus_target(ch, name, "cure who?\r\n", 2)
         if vict is None:
             return
-    target = ch if self else nn(vict)
+    target = ch if on_self else nn(vict)
     if not has_flag(target, AffFlag.POISON):
-        ch.send("You are not poisoned!\r\n" if self else "They are not poisoned!\r\n")
+        ch.send("You are not poisoned!\r\n" if on_self else "They are not poisoned!\r\n")
         return
     if not _has_ki_for(ch, _focus_cost(ch), "You do not have enough ki to cure.\r\n"):
         return
     if ch.skill(Skill.CURE_POISON) < axion_dice(g, 0):
         ch.lose_ki(_focus_cost(ch), 0)
         ch.reveal_hiding(0)
-        if self:
+        if on_self:
             _act_self(
                 ActMessages(
                     "You focus ki and aim a pulsing light at your body. Nothing happens!",
@@ -836,7 +836,7 @@ def _cure(ch: Character, name: str) -> None:
     target.remove_affects_of(Spell.POISON)
     ch.lose_ki(_focus_cost(ch), 0)
     ch.reveal_hiding(0)
-    if self:
+    if on_self:
         _act_self(
             ActMessages(
                 "You focus ki and aim a pulsing light at your body. You feel the poison in your blood disappear!",

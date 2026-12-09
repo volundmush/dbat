@@ -4,8 +4,6 @@ regenerate, kaioken, zanzoken, eyec, solar flare, heal, barrier, instant transmi
 
 Starting a fight (set_fighting) or a death (die) raises until fighting is ported (P5h)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -47,7 +45,6 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.storage.players import save_player
-from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import (
@@ -66,7 +63,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int
-from dbat.vnum import raw_or_none, vnum_range
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_range
 lazy from dbat.commands.offense.general import CmdCharge
 lazy from dbat.storage.players import sensed
 
@@ -123,31 +120,39 @@ class CmdWill(Command):
 
         def pay() -> None:
             ch.exp = 0
-            ch.practice_points = ch.practice_points - (200 if ch.total_level() >= 100 else 100)
+            ch.practice_points -= 200 if ch.total_level() >= 100 else 100
 
         pay()
         failed = rand_number(g, 10, 100) - ch.aff_abils.intel > 60
         if failed:
             ch.reveal_hiding(0)  # which rolls dice of its own, so after the roll
             act(
-                "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and the M on your forehead burns brightly. After a few moments you give up, having failed to overcome the majinization!@n",
+                "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body "
+                "and the M on your forehead burns brightly. After a few moments you give up, having failed to overcome "
+                "the majinization!@n",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@W$n focuses hard with $s eyes closed. Dark purple energy swirls around $s body and the M on $s head burns brightly. After a few moments $n seems to give up and the commotion dies down.@n",
+                "@W$n focuses hard with $s eyes closed. Dark purple energy swirls around $s body and the M on $s head "
+                "burns brightly. After a few moments $n seems to give up and the commotion dies down.@n",
                 ch,
             )
             return
         pay()  # quirk: success costs it all again
         ch.reveal_hiding(0)
         act(
-            "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and the M on your forehead burns brightly. After a few moments the ground splits beneath you and while letting out a piercing scream the M disappears from your forehead! You are free while still keeping the boost you had recieved from the majinization!@n",
+            "@WYou focus all your knowledge and will on breaking free. Dark purple energy swirls around your body and "
+            "the M on your forehead burns brightly. After a few moments the ground splits beneath you and while "
+            "letting out a piercing scream the M disappears from your forehead! You are free while still keeping the "
+            "boost you had recieved from the majinization!@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@W$n focuses hard with $s eyes closed. Dark purple energy swirls around $s body and the M on $s head burns brightly. After a few moments the ground beneath $n splits and $e lets out a piercing scream. The M on $s forehead disappears!@n",
+            "@W$n focuses hard with $s eyes closed. Dark purple energy swirls around $s body and the M on $s head "
+            "burns brightly. After a few moments the ground beneath $n splits and $e lets out a piercing scream. The M "
+            "on $s forehead disappears!@n",
             ch,
         )
         ch.majinize = 3
@@ -214,9 +219,12 @@ class CmdParalyze(Command):
             ch.lose_ki(cost, 0)
             act_triple(
                 ActMessages(
-                    "@RYou focus ki and point both your arms at @r$N@R. However $N seems to shake off your paralysis attack!@n",
-                    "@r$n @Rfocuses ki and points both $s arms at YOU! Your insomnia makes you immune to $s feeble paralysis attempt.@n",
-                    "@r$n @Rfocuses ki and points both $s arms at @r$N@R. However $N seems to shake off $s paralysis attack!@n",
+                    "@RYou focus ki and point both your arms at @r$N@R. However $N seems to shake off your paralysis "
+                    "attack!@n",
+                    "@r$n @Rfocuses ki and points both $s arms at YOU! Your insomnia makes you immune to $s feeble "
+                    "paralysis attempt.@n",
+                    "@r$n @Rfocuses ki and points both $s arms at @r$N@R. However $N seems to shake off $s paralysis "
+                    "attack!@n",
                     True,
                 ),
                 ch,
@@ -228,9 +236,11 @@ class CmdParalyze(Command):
         if prob < perc:
             act_triple(
                 ActMessages(
-                    "@RYou focus ki and point both your arms at @r$N@R. However $E manages to avoid your attempt to paralyze $M!@n",
+                    "@RYou focus ki and point both your arms at @r$N@R. However $E manages to avoid your attempt to "
+                    "paralyze $M!@n",
                     "@r$n @Rfocuses ki and points both $s arms at YOU! You manage to avoid $s technique though...@n",
-                    "@r$n @Rfocuses ki and points both $s arms at @r$N@R. However $E manages to avoid @r$n's@R attempted technique...@n",
+                    "@r$n @Rfocuses ki and points both $s arms at @r$N@R. However $E manages to avoid @r$n's@R "
+                    "attempted technique...@n",
                     True,
                 ),
                 ch,
@@ -240,9 +250,12 @@ class CmdParalyze(Command):
         else:
             act_triple(
                 ActMessages(
-                    "@RYou focus ki and point both your arms at @r$N@R. Your ki flows into $S body and partially paralyzes $M!@n",
-                    "@r$n @Rfocuses ki and points both $s arms at YOU! You are caught in $s paralysis technique and now can barely move!@n",
-                    "@r$n @Rfocuses ki and points both $s arms at @r$N@R. @r$n's@R ki flows into @r$N@R body and partially paralyzes $M!@n",
+                    "@RYou focus ki and point both your arms at @r$N@R. Your ki flows into $S body and partially "
+                    "paralyzes $M!@n",
+                    "@r$n @Rfocuses ki and points both $s arms at YOU! You are caught in $s paralysis technique and "
+                    "now can barely move!@n",
+                    "@r$n @Rfocuses ki and points both $s arms at @r$N@R. @r$n's@R ki flows into @r$N@R body and "
+                    "partially paralyzes $M!@n",
                     True,
                 ),
                 ch,
@@ -285,12 +298,14 @@ class CmdTaisha(Command):
             ch.improve_skill(Skill.TAISHA_REIKI, 1)
             return
         act(
-            "@WYou hold up your hands while channeling ki. Suddenly a @wburst@W of calming @Cblue@W light covers the surrounding area!@n",
+            "@WYou hold up your hands while channeling ki. Suddenly a @wburst@W of calming @Cblue@W light covers the "
+            "surrounding area!@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@g$n holds up $s hands while channeling ki. Suddenly a @wburst@W of calming @Cblue@W light covers the surrounding area!@n",
+            "@g$n holds up $s hands while channeling ki. Suddenly a @wburst@W of calming @Cblue@W light covers the "
+            "surrounding area!@n",
             ch,
         )
         ch.improve_skill(Skill.TAISHA_REIKI, 1)
@@ -330,22 +345,26 @@ class CmdKuraiiro(Command):
         ch.reveal_hiding(0)
         if failed:
             act(
-                "You crouch down and scream as your eyes turn red. You attempt to tap into your dark energies but you fail!",
+                "You crouch down and scream as your eyes turn red. You attempt to tap into your dark energies but you "
+                "fail!",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@c$n@w crouches down and screams as $s eyes turn red and $e attempts to tap into dark energies but fails!",
+                "@c$n@w crouches down and screams as $s eyes turn red and $e attempts to tap into dark energies but "
+                "fails!",
                 ch,
             )
         else:
             act(
-                "You crouch down and scream as your eyes turn red. You attempt to tap into your dark energies and succeed as a rush of energy explodes around you!",
+                "You crouch down and scream as your eyes turn red. You attempt to tap into your dark energies and "
+                "succeed as a rush of energy explodes around you!",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@c$n@w crouches down and screams as $s eyes turn red. Suddenly $e manages to tap into dark energies and a rush of energy explodes around $m!",
+                "@c$n@w crouches down and screams as $s eyes turn red. Suddenly $e manages to tap into dark energies "
+                "and a rush of energy explodes around $m!",
                 ch,
             )
         ch.improve_skill(Skill.KURAIIRO_SEIKI, 0)
@@ -406,9 +425,11 @@ class CmdCandy(Command):
             return
         act_triple(
             ActMessages(
-                "@cYou aim your forelock at @R$N@c and fire a beam of energy that envelopes $S entire body and changes $M into candy!@n",
+                "@cYou aim your forelock at @R$N@c and fire a beam of energy that envelopes $S entire body and changes "
+                "$M into candy!@n",
                 "",
-                "@C$n@c aims $s forelock at @R$N@c and fires a beam of energy that envelopes $S entire body and changes $M into candy!@n ",
+                "@C$n@c aims $s forelock at @R$N@c and fires a beam of energy that envelopes $S entire body and "
+                "changes $M into candy!@n ",
                 True,
             ),
             ch,
@@ -448,7 +469,7 @@ class CmdFuture(Command):
         vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Bestow advance future sight on who?\r\n")
         if self.reject(vict):
             return
-        self = vict is ch
+        on_self = vict is ch
         refusal = ""
         if has_flag(vict, AffFlag.FUTURE):
             refusal = "They already can see the future.\r\n"
@@ -461,22 +482,22 @@ class CmdFuture(Command):
         elif vict.real_abils.cha + 5 > 70 and vict.has_bonus(BonusTrait.SLOW):
             refusal = (
                 "You can't handle having your speed increased beyond 70.\r\n"
-                if self
+                if on_self
                 else "They can't handle having their speed increased beyond 70.\r\n"
             )
         elif vict.real_abils.intel + 2 > 70 and vict.has_bonus(BonusTrait.DULL):
             refusal = (
                 "You can't handle having your intelligence increased beyond 70.\r\n"
-                if self
+                if on_self
                 else "They can't handle having their intelligence increased beyond 70.\r\n"
             )
         if refusal:
             ch.send(refusal)
             return
         ch.lose_ki(ch.maximum_ki() // 40, 0)
-        ch.practice_points = ch.practice_points - 100
+        ch.practice_points -= 100
         ch.reveal_hiding(0)
-        if self:
+        if on_self:
             act_triple(
                 ActMessages(
                     "@CYou focus your energy into your mind and awaken your latent Future Sight powers!@n",
@@ -491,9 +512,12 @@ class CmdFuture(Command):
         else:
             act_triple(
                 ActMessages(
-                    "@CYou focus your energy into your fingers before stabbing your claws into $N and bestowing the power of Future Sight upon $M. Shortly after $E passes out.@n",
-                    "@C$n focuses $s energy into $s fingers before stabbing $s claws into YOUR neck and bestowing the power of Future Sight upon you! Soon after you pass out!@n",
-                    "@C$n focuses $s energy into $s fingers before stabbing $s claws into $N's neck and bestowing the power of Future Sight upon $M! Soon after $E passes out!@n",
+                    "@CYou focus your energy into your fingers before stabbing your claws into $N and bestowing the "
+                    "power of Future Sight upon $M. Shortly after $E passes out.@n",
+                    "@C$n focuses $s energy into $s fingers before stabbing $s claws into YOUR neck and bestowing the "
+                    "power of Future Sight upon you! Soon after you pass out!@n",
+                    "@C$n focuses $s energy into $s fingers before stabbing $s claws into $N's neck and bestowing the "
+                    "power of Future Sight upon $M! Soon after $E passes out!@n",
                     True,
                 ),
                 ch,
@@ -501,8 +525,8 @@ class CmdFuture(Command):
                 vict,
             )
         set_flag(vict, AffFlag.FUTURE, True)
-        vict.real_abils.cha = vict.real_abils.cha + 5
-        vict.real_abils.intel = vict.real_abils.intel + 2
+        vict.real_abils.cha += 5
+        vict.real_abils.intel += 2
         vict.position = Position.SLEEPING
         save_player(vict)
 
@@ -643,9 +667,11 @@ class CmdImplant(Command):
         if vict is not ch:
             act_triple(
                 ActMessages(
-                    f"@WYou place the $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {name}!@n",
+                    "@WYou place the $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new "
+                    f"{name}!@n",
                     f"@C$n@W places a $p@W up to your body. It automaticly adjusts itself, becoming a new {name}!@n",
-                    f"@C$n@W places a $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new {name}!@n",
+                    "@C$n@W places a $p@W up to @c$N@W's body. It automaticly adjusts itself, becoming a new "
+                    f"{name}!@n",
                     True,
                 ),
                 ch,
@@ -687,7 +713,10 @@ class CmdFury(Command):
         elif ch.fury < 100:
             refusal = "You do not have enough anger to release your fury upon your foes!\r\n"
         elif arg and arg.lower() != "attack":
-            refusal = "Syntax: fury (attack) <--- this will not use up your LF to restore PL.\n        fury <--- fury by itself will do both LF to PL restore and attack boost.\r\n"
+            refusal = (
+                "Syntax: fury (attack) <--- this will not use up your LF to restore PL.\n        fury <--- fury "
+                "by itself will do both LF to PL restore and attack boost.\r\n"
+            )
         if refusal:
             ch.send(refusal)
             return
@@ -760,7 +789,7 @@ class CmdMajinize(Command):
                 vict,
             )
             vict.majinize = 0
-            ch.boosts = ch.boosts + 1
+            ch.boosts += 1
             if vict.majinizer == 0:
                 vict.majinizer = int(vict.basepl * 0.4)
             vict.lose_base_power_level(vict.majinizer, False)
@@ -773,9 +802,12 @@ class CmdMajinize(Command):
         ch.reveal_hiding(0)
         act_triple(
             ActMessages(
-                "You focus your power into $N, influencing their mind and increasing their strength! After the struggle ends in $S mind a glowing purple M forms on $S forehead.",
-                "$n focuses power into you, influencing your mind and increasing your strength! After the struggle in your mind ends a glowing purple M forms on your forehead.",
-                "$n focuses power into $N, influencing their mind and increasing their strength! After the struggle ends in $S mind a glowing purple M forms on $S forehead.",
+                "You focus your power into $N, influencing their mind and increasing their strength! After the "
+                "struggle ends in $S mind a glowing purple M forms on $S forehead.",
+                "$n focuses power into you, influencing your mind and increasing your strength! After the struggle in "
+                "your mind ends a glowing purple M forms on your forehead.",
+                "$n focuses power into $N, influencing their mind and increasing their strength! After the struggle "
+                "ends in $S mind a glowing purple M forms on $S forehead.",
                 True,
             ),
             ch,
@@ -783,7 +815,7 @@ class CmdMajinize(Command):
             vict,
         )
         vict.majinize = ch.id
-        ch.boosts = ch.boosts - 1
+        ch.boosts -= 1
         vict.majinizer = int(vict.basepl * 0.4)
         vict.gain_base_power_level_percent(0.4, True)
 
@@ -824,9 +856,11 @@ class CmdSpit(Command):
             ch.reveal_hiding(0)
             act_triple(
                 ActMessages(
-                    "@WGathering spit you concentrate ki into a wicked loogie and let it loose, but it falls short of hitting @c$N@W!@n",
+                    "@WGathering spit you concentrate ki into a wicked loogie and let it loose, but it falls short of "
+                    "hitting @c$N@W!@n",
                     "@C$n@W seems to focus ki before hawking a loogie at you! Fortunatly the loogie falls short.@n",
-                    "@C$n@W seems to focus ki before hawking a loogie at @c$N@W! Fortunatly for @c$N@W the loogie falls short.@n",
+                    "@C$n@W seems to focus ki before hawking a loogie at @c$N@W! Fortunatly for @c$N@W the loogie "
+                    "falls short.@n",
                     True,
                 ),
                 ch,
@@ -863,9 +897,12 @@ class CmdSpit(Command):
         ch.reveal_hiding(0)
         act_triple(
             ActMessages(
-                "@WGathering spit you concentrate ki into a wicked loogie and let it loose, and it smacks into @c$N@W turning $M into stone!@n",
-                "@C$n@W seems to focus ki before hawking a loogie at you! It manages to hit and you instantly turn to stone!@n",
-                "@C$n@W seems to focus ki before hawking a loogie at @c$N@W! It manages to hit and $E instantly turns to stone!@n",
+                "@WGathering spit you concentrate ki into a wicked loogie and let it loose, and it smacks into @c$N@W "
+                "turning $M into stone!@n",
+                "@C$n@W seems to focus ki before hawking a loogie at you! It manages to hit and you instantly turn to "
+                "stone!@n",
+                "@C$n@W seems to focus ki before hawking a loogie at @c$N@W! It manages to hit and $E instantly turns "
+                "to stone!@n",
                 True,
             ),
             ch,
@@ -961,16 +998,19 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
         return
     act_triple(
         ActMessages(
-            "@WYou rush at @c$N@W and your tail engulfs $M! You quickly suck $S squirming body into your tail, absorbing $m!@n",
-            "@C$n@W rushes at you and $s tail engulfs you! $e quickly sucks your squirming body into $s tail, absorbing you!@n",
-            "@C$n@w rushes at @c$N@W and $s tail engulfs $M! You quickly suck $S squirming body into your tail, absorbing @c$N@W!@n",
+            "@WYou rush at @c$N@W and your tail engulfs $M! You quickly suck $S squirming body into your tail, "
+            "absorbing $m!@n",
+            "@C$n@W rushes at you and $s tail engulfs you! $e quickly sucks your squirming body into $s tail, "
+            "absorbing you!@n",
+            "@C$n@w rushes at @c$N@W and $s tail engulfs $M! You quickly suck $S squirming body into your tail, "
+            "absorbing @c$N@W!@n",
             True,
         ),
         ch,
         None,
         vict,
     )
-    ch.absorbs = ch.absorbs - 1
+    ch.absorbs -= 1
     stam, ki, pl = vict.basest // 5, vict.baseki // 5, vict.basepl // 5
     ch.gain_base_power_level(pl, True)
     ch.gain_base_stamina(stam, True)
@@ -981,7 +1021,8 @@ def _bio_swallow(ch: Character, vict: Character) -> None:
         )
         set_flag(vict, PlayerFlag.ABSORBED, True)
     ch.send(
-        f"@D[@gABSORB@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: @D(@y{add_commas(stam)}@D)@n\r\n"
+        f"@D[@gABSORB@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: "
+        f"@D(@y{add_commas(stam)}@D)@n\r\n"
     )
     ch.improve_skill(Skill.ABSORB, 1)
     die(vict, None)
@@ -1019,9 +1060,11 @@ def _bio_extract(ch: Character, vict: Character) -> None:
         return
     act_triple(
         ActMessages(
-            "@WYou rush at @c$N@W and stab them with your tail! You quickly suck out all the bio extract you need and leave the empty husk behind!",
+            "@WYou rush at @c$N@W and stab them with your tail! You quickly suck out all the bio extract you need and "
+            "leave the empty husk behind!",
             "",
-            "@C$n@w rushes at @c$N@W and stabs $M with $s tail! $e quickly sucks out all the bio extract and leaves the empty husk of @c$N@W behind!@n",
+            "@C$n@w rushes at @c$N@W and stabs $M with $s tail! $e quickly sucks out all the bio extract and leaves "
+            "the empty husk of @c$N@W behind!@n",
             True,
         ),
         ch,
@@ -1038,7 +1081,8 @@ def _bio_extract(ch: Character, vict: Character) -> None:
     ch.gain_base_ki(ki, True)
     ch.gain_life_force_percent(0.05, True)
     ch.send(
-        f"@D[@gABSORB@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: @D(@y{add_commas(stam)}@D)@n\r\n"
+        f"@D[@gABSORB@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: "
+        f"@D(@y{add_commas(stam)}@D)@n\r\n"
     )
     ch.improve_skill(Skill.ABSORB, 0)
     ch.wait = PULSE_4SEC
@@ -1199,14 +1243,15 @@ class CmdRegenerate(Command):
 
         amt = int((ch.effective_maximum_power_level() * 0.01) * num)
         if amt > 1:
-            amt = amt // 2
+            amt //= 2
         if ch.race is Race.BIO:
             amt = int(amt * 0.9)
         life, energy = int(ch.current_life_force() - amt * 0.8), int(ch.current_ki() - amt * 0.2)
         if (life <= 0 or energy <= 0) and not ch.is_npc():
             ch.send("Your life force or ki are too low to regenerate that much.\r\n")
             ch.send(
-                f"@YLF Needed@D: @C{add_commas(int(amt * 0.8))}@w, @YKi Needed@D: @C{add_commas(int(amt * 0.2))}@w.@n\r\n"
+                f"@YLF Needed@D: @C{add_commas(int(amt * 0.8))}@w, @YKi Needed@D: "
+                f"@C{add_commas(int(amt * 0.2))}@w.@n\r\n"
             )
             return
         if ch.is_npc() and energy <= 0:
@@ -1324,12 +1369,14 @@ class CmdKaioken(Command):
             return
         if ch.maximum_health() < _KAIOKEN_LEVELS[x]:
             act(
-                "@rA blazing red aura bursts up around your body, flashing intensely before your body gives out and you release the kaioken because of the pressure!@n",
+                "@rA blazing red aura bursts up around your body, flashing intensely before your body gives out and "
+                "you release the kaioken because of the pressure!@n",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@rA blazing red aura bursts up around @R$n's @rbody, flashing intensely before $s body gives out and $e releases the kaioken because of the pressure!@n",
+                "@rA blazing red aura bursts up around @R$n's @rbody, flashing intensely before $s body gives out and "
+                "$e releases the kaioken because of the pressure!@n",
                 ch,
             )
             return
@@ -1403,12 +1450,14 @@ class CmdSolarflare(Command):
         prob += ch.aff_abils.intel // 3
         if prob < perc:
             act(
-                "@WYou raise both your hands to either side of your face, while closing your eyes, and shout '@YSolar Flare@W' but nothing happens!@n",
+                "@WYou raise both your hands to either side of your face, while closing your eyes, and shout '@YSolar "
+                "Flare@W' but nothing happens!@n",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@C$n@W raises both $s hands to either side of $s face, while closing $s eyes, and shouts '@YSolar Flare@W' but nothing happens!@n",
+                "@C$n@W raises both $s hands to either side of $s face, while closing $s eyes, and shouts '@YSolar "
+                "Flare@W' but nothing happens!@n",
                 ch,
             )
             ch.lose_ki(cost, 0)
@@ -1416,12 +1465,14 @@ class CmdSolarflare(Command):
             ch.improve_skill(Skill.SOLAR_FLARE, 0)
             return
         act(
-            "@WYou raise both your hands to either side of your face, while closing your eyes, and shout '@YSolar Flare@W' as a blinding light fills the area!@n",
+            "@WYou raise both your hands to either side of your face, while closing your eyes, and shout '@YSolar "
+            "Flare@W' as a blinding light fills the area!@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@C$n@W raises both $s hands to either side of $s face, while closing $s eyes, and shouts '@YSolar Flare@W' as a blinding light fills the area!@n",
+            "@C$n@W raises both $s hands to either side of $s face, while closing $s eyes, and shouts '@YSolar "
+            "Flare@W' as a blinding light fills the area!@n",
             ch,
         )
         # everyone else who can see it is blinded
@@ -1451,7 +1502,7 @@ _HEALING = ((100, 20, 5), (90, 16, 10), (75, 14, 12), (50, 12, 15), (25, 10, 20)
 
 def _mend(ch: Character, vict: Character, heal: int) -> None:
     """A healing's mending beyond powerlevel, by ch of vict"""
-    self = vict is ch
+    on_self = vict is ch
     # nail's students restore stamina too
     if ch.sensei is Sensei.NAIL:
         skill = ch.skill(Skill.HEAL)
@@ -1461,7 +1512,7 @@ def _mend(ch: Character, vict: Character, heal: int) -> None:
             vict.send("@GYou feel some of your stamina return as well!@n\r\n")
     vict.remove_empty_affects_setting(AffFlag.POISON)
     vict.remove_empty_affects_setting(AffFlag.BLIND)
-    if not self:  # quirk: healing yourself leaves these
+    if not on_self:  # quirk: healing yourself leaves these
         if has_flag(vict, AffFlag.BURNED):
             vict.send("Your burns are healed now.\r\n")
             act("$n@w's burns are now healed.@n", vict)
@@ -1480,7 +1531,7 @@ def _mend(ch: Character, vict: Character, heal: int) -> None:
         and not vict.is_npc()
     ):
         set_flag(vict, PlayerFlag.STAIL, True)
-    if not self and vict.current_life_force() <= vict.maximum_life_force() * 0.5 and vict.race is not Race.ANDROID:
+    if not on_self and vict.current_life_force() <= vict.maximum_life_force() * 0.5 and vict.race is not Race.ANDROID:
         vict.gain_life_force(int(vict.maximum_life_force() * 0.35), True)
         vict.send("You feel that your lifeforce has recovered some!\r\n")
 
@@ -1502,7 +1553,7 @@ class CmdHeal(Command):
         vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
         if self.reject(vict):
             return
-        self = vict is ch
+        on_self = vict is ch
 
         prob, perc = ch.skill_for_attempt(Skill.HEAL), rand_number(g, 0, 110)
         _, cost_divisor, heal_divisor = next(h for h in _HEALING if prob >= h[0])
@@ -1515,7 +1566,7 @@ class CmdHeal(Command):
             ch.send("You do not have enough ki.\r\n")
             return
         if vict.current_power_level() >= vict.effective_maximum_power_level():
-            ch.send("You are already at full health.\r\n" if self else "They are already at full health.\r\n")
+            ch.send("You are already at full health.\r\n" if on_self else "They are already at full health.\r\n")
             return
         if (
             vict.suppression > 0
@@ -1525,7 +1576,7 @@ class CmdHeal(Command):
             return
         prob += ch.aff_abils.intel // 2 + ch.aff_abils.wis // 3
         if prob < perc:
-            if self:
+            if on_self:
                 act_triple(
                     ActMessages(
                         "@WYou place your hands on your body, but fail to concentrate to heal yourself!@n",
@@ -1556,7 +1607,7 @@ class CmdHeal(Command):
 
         if ch.has_bonus(BonusTrait.HEALER):
             heal = int(heal + heal * 0.25)
-        if self:
+        if on_self:
             act_triple(
                 ActMessages(
                     "@WYou place your hands on your body and an orange glow surrounds you!@n",
@@ -1585,9 +1636,15 @@ class CmdHeal(Command):
         _mend(ch, vict, heal)
         ch.improve_skill(Skill.HEAL, 0)
         # a namekian of nail's teaching learns a little from healing a companion who needed it
-        if (not self and (vict.master is ch or ch.master is vict or ch.master is vict.master)
-                and ch.sensei is Sensei.NAIL and ch.race is Race.NAMEK and level_exp(ch, ch.total_level() + 1) - ch.exp > 0
-                and vict.current_power_level() <= vict.effective_maximum_power_level() * 0.85 and rand_number(g, 1, 3) == 3):  # fmt: skip
+        if (
+            not on_self
+            and (vict.master is ch or ch.master is vict or ch.master is vict.master)
+            and ch.sensei is Sensei.NAIL
+            and ch.race is Race.NAMEK
+            and level_exp(ch, ch.total_level() + 1) - ch.exp > 0
+            and vict.current_power_level() <= vict.effective_maximum_power_level() * 0.85
+            and rand_number(g, 1, 3) == 3
+        ):
             ch.exp = int(ch.exp + level_exp(ch, ch.total_level() + 1) * 0.005)
         ch.wait = PULSE_2SEC
 
@@ -1643,15 +1700,17 @@ class CmdBarrier(Command):
             return
         if prob < perc:
             act(
-                "@BYou shout as you form a barrier of ki around your body, but you imbalance it and it explodes outward!@n",
+                "@BYou shout as you form a barrier of ki around your body, but you imbalance it and it explodes "
+                "outward!@n",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@B$n@B shouts as $e forms a barrier of ki around $s body, but it becomes imbalanced and explodes outward!@n",
+                "@B$n@B shouts as $e forms a barrier of ki around $s body, but it becomes imbalanced and explodes "
+                "outward!@n",
                 ch,
             )
-            ch.charge = ch.charge - cost
+            ch.charge -= cost
             ch.improve_skill(skill, 2)
             ch.con_cooldown = 30
             return
@@ -1662,7 +1721,7 @@ class CmdBarrier(Command):
             act("@BYou shout as you form a barrier of ki and raging waters around your body!@n", ch, to=To.ACTOR)
             act("@B$n@B shouts as $e forms a barrier of ki and raging waters around $s body!@n", ch)
         ch.barrier = ch.maximum_ki() // 100 * size
-        ch.charge = ch.charge - cost
+        ch.charge -= cost
         ch.improve_skill(skill, 2)
         set_flag(ch, AffFlag.SANCTUARY, True)
         ch.con_cooldown = 20
@@ -1745,7 +1804,10 @@ class CmdInstant(Command):
         if why:
             ch.send(why)
             return
-        syntax = "Who or where do you want to instant transmission to? [target | planet-(planet name)]\r\nExample: instant goku\nExample 2: instant planet-earth\r\n"
+        syntax = (
+            "Who or where do you want to instant transmission to? [target | planet-(planet name)]\r\nExample: "
+            "instant goku\nExample 2: instant planet-earth\r\n"
+        )
         if not arg:
             ch.send(syntax)
             return
@@ -1794,7 +1856,9 @@ class CmdInstant(Command):
         if tar is None:
             ch.lose_ki(cost, 0)
             act(
-                "@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a speed that you move faster than light and arrive almost instantly at your destination. Having located the planet by its collective population's ki.@n",
+                "@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a "
+                "speed that you move faster than light and arrive almost instantly at your destination. Having located "
+                "the planet by its collective population's ki.@n",
                 ch,
                 to=To.ACTOR,
             )
@@ -1809,7 +1873,9 @@ class CmdInstant(Command):
         ch.lose_ki(cost, 0)
         act_triple(
             ActMessages(
-                "@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a speed that you move through the molecules of the universe faster than the speed of light. You stop as you arrive at $N@w!@n",
+                "@wPlacing two fingers on your forehead you close your eyes and concentrate. Accelerating to such a "
+                "speed that you move through the molecules of the universe faster than the speed of light. You stop as "
+                "you arrive at $N@w!@n",
                 "@w$n@w appears in an instant out of nowhere right next to you!@n",
                 "@w$n@w places two fingers on $s forehead and disappears in an instant!@n",
                 True,
@@ -1920,23 +1986,62 @@ class _MedicalProduct:
 
 
 _MEDICAL_PRODUCTS = (
-    _MedicalProduct("adrenex", 381, 65, 15,
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you begin to construct an Andrenex Adreneline Injector you screw up and end up breaking the water tight seal. The adreneline leaks out and is wasted.@n",
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully construct an Adrenex Adreneline Injector@n",
-                     "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Adrenex Adreneline Injector!@n"),
-    _MedicalProduct("antitoxin", 383, 40, 5,
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete the Antitoxin Injector you notice that you didn't seal the syringe properly and it all leaks out.@n",
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully assemble the Antitoxin Injector.@n",
-                     "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Antitoxin Injector!@n"),
-    _MedicalProduct("salve", 382, 50, 10,
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you go to put the salve ingredients into the kit's salve compartment and set the temperature you accidentally set it too high. The salve is burned and ruined. Yes you managed to burn a burn salve.@n",
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully boil a burn salve to perfection and it is automatically placed in a jar.@n",
-                     "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a jar of burn salve!@n"),
-    _MedicalProduct("formula-82", 385, 40, 15,
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete a vial of Formula 82 you notice that you read the mixture measurements wrong. You dispose of the vile vial immediately.@n",
-                     "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully assemble a vial of Formula 82.@n",
-                     "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Vial of Formula 82!@n"),
-)  # fmt: skip
+    _MedicalProduct(
+        "adrenex",
+        381,
+        65,
+        15,
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you begin to construct an "
+        "Andrenex Adreneline Injector you screw up and end up breaking the water tight seal. The adreneline leaks out "
+        "and is wasted.@n",
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic "
+        "medical devices and treatments helps you as you successfully construct an Adrenex Adreneline Injector@n",
+        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e "
+        "reaches into the case and begins constructing something. A moment later $e holds up a completed Adrenex "
+        "Adreneline Injector!@n",
+    ),
+    _MedicalProduct(
+        "antitoxin",
+        383,
+        40,
+        5,
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete the Antitoxin "
+        "Injector you notice that you didn't seal the syringe properly and it all leaks out.@n",
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic "
+        "medical devices and treatments helps you as you successfully assemble the Antitoxin Injector.@n",
+        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e "
+        "reaches into the case and begins constructing something. A moment later $e holds up a completed Antitoxin "
+        "Injector!@n",
+    ),
+    _MedicalProduct(
+        "salve",
+        382,
+        50,
+        10,
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you go to put the salve "
+        "ingredients into the kit's salve compartment and set the temperature you accidentally set it too high. The "
+        "salve is burned and ruined. Yes you managed to burn a burn salve.@n",
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic "
+        "medical devices and treatments helps you as you successfully boil a burn salve to perfection and it is "
+        "automatically placed in a jar.@n",
+        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e "
+        "reaches into the case and begins constructing something. A moment later $e holds up a jar of burn salve!@n",
+    ),
+    _MedicalProduct(
+        "formula-82",
+        385,
+        40,
+        15,
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete a vial of "
+        "Formula 82 you notice that you read the mixture measurements wrong. You dispose of the vile vial "
+        "immediately.@n",
+        "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic "
+        "medical devices and treatments helps you as you successfully assemble a vial of Formula 82.@n",
+        "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e "
+        "reaches into the case and begins constructing something. A moment later $e holds up a completed Vial of "
+        "Formula 82!@n",
+    ),
+)
 
 
 def _construct_aid(ch: Character, p: _MedicalProduct, kit: Object) -> None:
@@ -1948,7 +2053,9 @@ def _construct_aid(ch: Character, p: _MedicalProduct, kit: Object) -> None:
     if ch.skill(Skill.FIRST_AID) < axion_dice(g, p.difficulty):
         act(p.failed, ch, to=To.ACTOR)
         act(
-            "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A frown forms on $s face as it appears that $e has failed.@n",
+            "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e "
+            "reaches into the case and begins constructing something. A frown forms on $s face as it appears that $e "
+            "has failed.@n",
             ch,
         )
         kit.extract()
@@ -2035,7 +2142,8 @@ class CmdAid(Command):
             return
         if not arg:
             ch.send(
-                "Syntax: aid heal (target)\r\n        aid adrenex\r\n        aid antitoxin\r\n        aid salve\r\n        aid formula-82\r\n"
+                "Syntax: aid heal (target)\r\n        aid adrenex\r\n        aid antitoxin\r\n        aid salve\r\n    "
+                "    aid formula-82\r\n"
             )
             return
         # a product made with a construction kit (380), or else bandages (47)

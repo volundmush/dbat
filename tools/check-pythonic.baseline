@@ -14,8 +14,6 @@
 3 py/src/dbat/commands/misc/crafting.py
 2 py/src/dbat/commands/misc/rpp.py
 1 py/src/dbat/commands/misc/songs.py
-2 py/src/dbat/commands/misc/techniques.py
-3 py/src/dbat/commands/movement.py
 8 py/src/dbat/commands/objects.py
 1 py/src/dbat/commands/offense/texts/areas.py
 1 py/src/dbat/commands/offense/texts/barrages.py
@@ -34,7 +32,7 @@
 1 py/src/dbat/commands/offense/texts/throw.py
 1 py/src/dbat/commands/offense/texts/water.py
 17 py/src/dbat/commands/olc.py
-3 py/src/dbat/commands/other/abilities.py
+1 py/src/dbat/commands/other/abilities.py
 4 py/src/dbat/commands/other/dragonballs.py
 2 py/src/dbat/commands/other/grapple.py
 5 py/src/dbat/commands/other/items.py
