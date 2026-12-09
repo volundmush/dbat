@@ -125,6 +125,10 @@ These suspend some of the §3 ground rules until Step 1 ends.
   to ints, int64s, unsigned values, doubles, strings, chars and bools. Known
   differences from Python's `format()`: `{}` on a double gives `100`, not
   `100.0`; a bool gives `true` or `false`; a `char` prints as a character.
+  **Since the sweep (§8.19, X6)** the port uses Python's own f-strings and
+  `format()`; the `std::format` port is gone, and the fixture checks that
+  Python's formatting of what the game formats gives the C++'s text. Widths
+  count code points (B2), and a bool would print `True` (B3).
 - **Character classes.** The C++ `isspace`, `isdigit`, `tolower` and friends
   run in the C locale, where no byte from 0x80 up is a space, digit or letter.
   Python's `str.isspace()`, `str.lower()` and the like follow Unicode
@@ -189,8 +193,9 @@ These suspend some of the §3 ground rules until Step 1 ends.
 - **Enums hold any number.** `static_cast<E>(n)` is valid C++ for an `n` no
   member has (`mob_trig` has a gap at 18, and flag sets hand such bits
   back). Python's `IntEnum` raises `ValueError`, so the generated enums
-  derive from `dbat.c_enum.c_enum`, which makes an unnamed member
-  (`mob_trig(18)`).
+  derived from `dbat.c_enum.c_enum`, which made an unnamed member
+  (`mob_trig(18)`). Since §8.11 and §8.19 (X5) they are Python enums, keeping
+  `_missing_` only where the files hold unnamed values.
 
 ### 0.2 Step 1 decisions
 
@@ -2397,6 +2402,125 @@ as they were.
   259 → 328, zone resets 150 + `Zone.reset` → 562 with `zone.py` 397 → 88,
   the tick 519 in `player_tick.py` with `training.py` 1,176 → 794).
 
+### 8.19 The last of the C: a Pythonic sweep (`[DECIDED]`, 2026-12-07)
+
+After the subsystem plans, a survey of `py/src/dbat` (the harness aside)
+found what had slipped between them:
+
+- 64 files (44,450 lines) still marked `# ruff: noqa: E501 - made from the C++
+  one for one`;
+- data written as code: `sense_location`'s 79 branches, `mob_talk`'s 506-line
+  responder, `transformation_requirement` and the health ladders;
+- 42 functions over 100 lines, and 103 `_swN` and 37 `_rollN` temporaries;
+- a C emulation layer used everywhere:
+  - `str_format`, a port of `std::format`: 804 direct calls, plus every
+    `send(fmt, *args)`;
+  - `scanf` on what players type, `until_nul`, `str_eq_nocase` and `c_atol`;
+  - `cint` widths, and `opt_lt`/`opt_gt` on vnums;
+  - 49 snake_case C structs and `c_enum`;
+  - `act()`'s C signature, in 1,457 calls.
+
+It was rewritten in stages X0–X9 **with the same files and the same output**.
+X6 alone was allowed to change output, and it changed none that a driver
+records. The quirks the sweep found were kept until a review.
+
+- **X0, the safety net:**
+  - `tools/check-pythonic.py`, a ratchet per file of everything above: 2,835
+    in 220 files at the start, with `--rank` giving the order of work;
+  - Python's own scenes for unreached code
+    (`py/tests/scenes/sweep_more.scenes`, part "sweep" of the techniques
+    driver);
+  - `sweep_unreached.md`: the quirks found and the lines no scene reaches.
+- **X1, tables:**
+  - `sense_location` (zone → room ranges → names) and
+    `transformation_requirement` (race × tier × class), both checked
+    exhaustively against the old code;
+  - `mob_talk` (542 → 190 lines), the health ladders, `mag_affects` and
+    `spawn_mobile`;
+  - every `_swN`/`_rollN` gone.
+- **X2, giant functions** split into named steps in the old order. Nothing
+  over 120 lines remains.
+- **X3, `act()`:**
+  - the new signature is `act(text, ch, obj=None, vict=None, *, to=To.ROOM,
+    hide_invisible=True, even_asleep=False, sneaking=False)`;
+  - `To` is an enum, replacing `act_to`/`act_target`;
+  - the `$` codes are a table of small functions over a regex split, 2.3
+    times faster;
+  - a codemod rewrote 1,163 calls.
+- **X4, the C library layer:**
+  - `until_nul` is gone (only `legacy/text.py` keeps one);
+  - case-insensitive comparison is by `.lower()`;
+  - `c_atol` became `parse_int`/`take_int`, and `scanf` is only in `legacy/`;
+  - vnum comparisons use `vnum_range.__contains__`;
+  - `obj_get_vnum` became `.item_number`.
+- **X5, the C structs:**
+  - about 100 classes were renamed to PascalCase and moved to the modules
+    that use them (`ExtraDescription`, `Affect`, `ResetCommand`, `Exit`...);
+  - `c_enum` was replaced by Python enums, and `c_enum.py` deleted;
+  - `consts/other/` was folded into `consts` by topic;
+  - `structs.py` keeps `GameWorld`;
+  - the vnum family keeps its lowercase names, because its reprs are in the
+    files driver's references, and fields keep the C++'s names, for the files
+    snapshots.
+- **X6, Python's own formatting:**
+  - about 2,400 calls became f-strings, by a codemod that asked pyright for
+    each argument's type;
+  - `send()`, `mud_log()` and friends take plain text, and `vnum.__format__`
+    formats its number;
+  - `str_format`, `FormatError` and `Formattable` were deleted;
+  - `stringutils.pad_coloured` pads text that has colour codes;
+  - `test_formatting.py` checks Python's `format()` against the C++ fixture
+    (§0, "Formatting").
+- **X7, file by file**, worst first (X7a–X7j). No file is marked one for one.
+  Each file:
+  - lost its marker and its long lines;
+  - gained augmented assignment, helpers for repeated blocks, and
+    comprehensions and `next()` for searches;
+  - had hand-written scanners replaced by regexes (shop messages and keyword
+    expressions, fuzzed against the old code);
+  - uses `Zone.commands()` for walks to the closing "S", and
+    `ctype.SPACES` with `str.strip`;
+  - had its remaining race chains turned into tables (`roll_mob_stats`,
+    checked for every race).
+
+  A temporary deprecated overload of `raw_or_none` let pyright find the 53
+  calls whose vnum could never be None.
+- **X8, the review:** see "Quirks" below.
+- **Kept on purpose:** the ratchet's `ON_PURPOSE` table lists these, each
+  with its reason:
+  - the character scanners: dg expressions, dispatch, messages and program;
+    colour codes; the input reader; the interpreter; help's binary search;
+    the command line; `args`, `search`, `aliases`, `improved_edit`,
+    `script_editor` and `stringutils`;
+  - the C arithmetic in `util/rng.py` (so the same seed gives the same game);
+  - `util/cint.py`, and `util/cscan.py` (the legacy readers' scanf);
+  - the 16-bit exit flags in `dg/effects.py`.
+
+  `raw_or_none()` stays for the files' −1. A `@deprecated` overload in
+  `vnum.py` makes pyright fail on a call whose vnum can't be None.
+- **The ratchet:** `tools/check-pythonic.py` went from 2,835 to 0.
+- **Verification:**
+  - every stage ran the full suite: quick, slow, statedump, the real data and
+    scripts, the live server and copyover, the round trip, and the pulse
+    benchmark;
+  - every stage ran all seven drivers (techniques 309,404 cases, commands
+    121,296, combat 65,908, olc 338, files 2,524, login 260, bot 1,014), and
+    they were byte-identical through X7;
+  - a string check per file (`strcheck.py`) showed that each stage's string
+    constants and f-string templates were unchanged, except where meant.
+- **Quirks (X8):**
+  - three changes the sweep made on purpose were kept: B1, case folding covers
+    every letter, not only ASCII's; B2, padded columns count code points, not
+    display columns; B3, an int-typed value that is a bool prints `True`
+    (`g.SHENRON` is now typed `bool`);
+  - seven inherited quirks were fixed (S1–S7, §10 "Quirks fixed");
+  - the techniques and bot references were recorded again, and each of the 29
+    changed cases was put down to exactly one fix, by rerunning it with that
+    fix reverted.
+- **Size:** `py/src/dbat`, without the harness, went from 115,701 lines in 433
+  files to 115,023 in 422. The lines once exempt from the line length are now
+  wrapped.
+
 ## 9. Phases
 
 
@@ -4363,6 +4487,13 @@ Traps met while porting the commands (P5):
 | Player saves (A8, A9, A10) | Colour lines ended in `\r\n`; the host never changed once set; flags not cleared before a load. | `\n`; the latest host; flags cleared first. |
 | Guild files (A11, A12, B9) | A failed save returned True; a new zone's path had `//`; a line of spaces kept the last number; a missing with-whom line read the next record in its place; an empty record ended the file. | Returns False; one `/`; refuses the line; refuses the record; passes over the empty one. |
 | Context help (A13) | A damaged file exited the game. | Logs it; the contexts after the break have no help. |
+| Sense and scouter places (S1) | Named by the zone's position among the zones. | Named by the zone's vnum (the same names in the shipped world). |
+| An icer's third form (S2) | Looking at them crashed: a float height formatted as an integer. | The height as a whole number. |
+| Food condition (S3) | Most lines lacked their line ending. | Every line ends. |
+| A greeting to a mob with no greetings (S4) | "Hmph, yeah hi." echoed to the room by no one. | The mob says it. |
+| `act()`'s result (S5) | The last message any `act()` made, so a channel's history could take a stale line. | The message this call sent, or None. |
+| A social's body part (S6) | Reached mobs' act triggers as an object. | The triggers get no object. |
+| Health under 0 (S7) | No diagnosis. | "is nearly dead." (health is held at 0 or more). |
 | Socials (A14, B17) | The last line counted twice; the first message lost its leading spaces; at the end, the word read was the one before; the command lost its first character, whatever it was. | Counts it once; keeps the spaces; stops at the end (logged); drops only the "~". |
 | Missing fields (B1–B8, B12, B20, B21, B24) | A short line kept the previous line's numbers and words (object records, auction, time, disabled, player index, player files, intros, object files, accounts, senses, lockout). | Defaults; a line that can't be read is passed over, logged. |
 | hcontrol spares (B11) | Any read once the first was. | All six, or the file is refused. |
@@ -4486,3 +4617,5 @@ Traps met while porting the commands (P5):
 | 2026-12-06 | 25 of 27 networking quirks fixed (§10 "Quirks fixed"), among them login interest at the bank's rate, two accounts no longer making one name at once, the automatic prompt's KI, and stat lists wrapping by what they send. Kept: Q24 (outside the plan), Q25 (intended). Q28, found in the review, fixed after it: new characters are refused for a new-character ban or a wizlock, and the account name refuses only a full ban. |
 | 2026-12-06 | The main loop and its services made Pythonic (§8.18), stages M0–M10, same output, timing, random order and files: a `loop/` seam (`GameLoop`, `PulseClock`, `HEARTBEAT` of named beats) with `PollDriver` as its one driver; `GameServer` and an option table, no globals; the small services out of the commands into `systems/`; the tick, `point_update`, `mobile_activity`, weather and zone resets as named steps over tables; the world's loop counters keep their names. `check-loop` at 0. Byte-identical through M8. |
 | 2026-12-07 | 13 of 18 loop quirks fixed (§10 "Quirks fixed"), among them the level-100 gains told as received, the stardust set's zanzoken, a corpse rotting in a container told to its holder, Arlians' own rates, and an android that stops absorbing fighting its victim. Kept: L3, L12 (for now), L16, L18 (resting is how limbs come back). `-x` removed. Open: an Arlian stamina rate outside regeneration rooms. |
+| 2026-12-07 | The last of the C (§8.19), stages X0–X9: the `check-pythonic` ratchet; data as tables; giant functions split; `act()` redesigned with a `To` enum; the C library layer, the C structs and `c_enum` gone; Python's own formatting (`str_format` deleted); every file read and rewritten, none marked one for one. Byte-identical through X7. |
+| 2026-12-09 | The sweep's review: B1 (Unicode case folding) and B2 (widths by code point) kept; B3 kept, with `g.SHENRON` a bool; S1–S7 fixed (sense by zone vnum, the icer height, food line endings, a mob's plain hello said aloud, `act()` returning its own message, no object from a body part, "nearly dead"). The ratchet is at 0, and what stays C-shaped is listed with its reasons. |
