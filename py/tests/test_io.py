@@ -12,7 +12,7 @@ import pytest
 from dbat.consts import READ_SIZE
 from dbat.harness.legacy_api import player_path
 from dbat.legacy.text import LineCursor, TextReader
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage.files import TextFile, open_text
 from dbat.storage.files import append as append_file
 from dbat.storage.files import replace as replace_file
@@ -193,7 +193,7 @@ def check(case: Case) -> None:
             while not r.at_end():
                 try:
                     got.append(fixture(r.tilde_string("here")))
-                except load_error as e:
+                except LoadError as e:
                     error = fixture(e.text())
                     break
             assert (got, error, r.line_number) == (case.r, case.extra["error"], case.extra["line"])
@@ -241,7 +241,7 @@ def test_read_index(case: Case, tmp_path: Path) -> None:
 
 
 def test_open_missing(tmp_path: Path) -> None:
-    with pytest.raises(load_error) as e:
+    with pytest.raises(LoadError) as e:
         open_text(str(tmp_path / "nope"))
     assert e.value.text().endswith("nope: can't be opened")
 

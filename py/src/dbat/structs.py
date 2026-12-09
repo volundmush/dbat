@@ -1,16 +1,13 @@
-"""The game's data structs, first generated from the C++ headers by tools/gen_py_structs.py and
-maintained by hand since (the headers are frozen, and the fields are plain Python numbers now:
-PYTHON_PORT.md §8.4).
+"""GameWorld, which holds all the game's state, and the records it holds: the configuration, the time and weather,
+the help, socials, boards, houses, mail, bans and the like (PYTHON_PORT.md §8.4). The records an entity holds are its
+own module's: Exit with Room, Affect with the affects, PlayerSpecials with Character, ScriptData with the scripts.
 
-Each is the C++ struct of the same name, its fields in the same order with the same defaults.
-A field of a type not ported yet (the DG engine's internals, sockets and the like) is
-`object | None`, always None. Unlike the C++'s, these are references: copying one, as a mob is
-copied from its prototype, needs code that copies it as the C++ does (PYTHON_PORT.md §0, "Value
-semantics")."""
+Each record keeps the C++ struct's fields, in the same order with the same defaults (and the C++'s field names, which
+the files driver's snapshots show). Unlike the C++'s, these are references: copying one, as a mob is copied from its
+prototype, needs code that copies it as the C++ does (PYTHON_PORT.md §0, "Value semantics")."""
 
 from __future__ import annotations
 
-import copy
 import sys
 import time
 from dataclasses import dataclass, field
@@ -18,17 +15,12 @@ lazy from collections.abc import Iterator
 
 from dbat.consts import (
     AdminLevel,
-    AffFlag,
-    Apply,
     AssemblyType,
     AuctionState,
     Ban,
-    Condition,
     ConnectionState,
     ContextHelp,
     CreationMethod,
-    ExitFlag,
-    History,
     HouseFlag,
     HouseMode,
     ItemType,
@@ -39,14 +31,11 @@ from dbat.consts import (
     SaveKind,
     ScriptType,
     Sky,
-    Stat,
     Sun,
 )
-from dbat.dg.variables import Variables
 from dbat.entities.world_edits import WorldEdits
-from dbat.registry import id_list, id_table, vnum_table
-from dbat.skills import Ability, Skill
-from dbat.util.formatting import Char
+from dbat.registry import IdList, IdTable, VnumTable
+from dbat.skills import Skill
 from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, vnum, zone_vnum
 lazy from dbat.commands.base import Entry
 lazy from dbat.commands.table import CommandTable
@@ -83,58 +72,34 @@ lazy from dbat.vnum import raw_or_none, vnum_range
 
 __all__ = [
     "SIZEOF",
-    "Account",
-    "ChargenDraft",
+    "AdvanceConfig",
+    "Assembly",
+    "AssemblyComponent",
+    "AutowizConfig",
+    "BanEntry",
+    "Board",
+    "BoardMemory",
+    "BoardMessage",
+    "Config",
+    "CrashSaveConfig",
+    "CreationConfig",
+    "DisabledCommand",
+    "ExtraDescription",
+    "FeatInfo",
     "GameWorld",
-    "abil_data",
-    "act_msgs",
-    "advance_data",
-    "affected_type",
-    "alias_data",
-    "assembly_data",
-    "autowiz_data",
-    "ban_list_element",
-    "board_info",
-    "board_memory",
-    "board_msg",
-    "component_data",
-    "config_data",
-    "crash_save_data",
-    "creation_data",
-    "dg_run_ctx",
-    "disabled_data",
-    "extra_descr_data",
-    "feat_info",
-    "game_data",
-    "game_operation",
-    "help_index_element",
-    "house_control_file",
-    "house_control_rec",
-    "mail_letter",
-    "mapstruct",
-    "mob_special_data",
-    "obj_affected_type",
-    "obj_spellbook_spell",
-    "player_index_element",
-    "player_special_data",
-    "reset_com",
-    "room_direction_data",
-    "room_numbers",
-    "run_result",
-    "save_list_data",
-    "script_data",
-    "script_memory",
-    "script_owner",
-    "shop_buy_data",
-    "skill_data",
-    "social_messg",
-    "tick_data",
-    "time_data",
-    "time_info_data",
-    "transform_bonus",
-    "transforms_available",
-    "wait_event_data",
-    "weather_data",
+    "HelpEntry",
+    "House",
+    "MailLetter",
+    "OperationConfig",
+    "PlayConfig",
+    "PlayerIndexEntry",
+    "RoomNumbers",
+    "RunContext",
+    "SaveListEntry",
+    "SocialMessages",
+    "TickConfig",
+    "TimeInfo",
+    "Weather",
 ]
 
 # Each struct's sizeof() in the C++ (64-bit Linux), for the boot's logs of how much memory records take
@@ -212,92 +177,7 @@ SIZEOF: dict[str, int] = {
 
 
 @dataclass(slots=True, eq=False)
-class Account:
-    """A user account: its name, email and password, its character slots, and its RPP (dbat/account.hpp)."""
-
-    user: str = ""
-    email: str = ""
-    password: str = ""
-    total: int = 0
-    rpp: int = 0
-    slots: list[str] = field(default_factory=lambda: [""] * 5)
-    level: int = 0
-    customfile: bool = False
-    rbank: int = 0
-
-    def set_empty(self) -> None:
-        """What a session holds before it has logged in to an account."""
-        self.user = "Empty"
-        self.password = "Empty"
-        self.email = "Empty"
-        self.slots = ["Empty"] * len(self.slots)
-
-    def load(self, name: str) -> bool:
-        """name's account file read over this one; False if there's none, or it can't be read (which is logged)."""
-        from dbat.storage.players import account_path, read_account
-
-        got = read_account(name, self)
-        if got is None:
-            return False
-        if not got:
-            mud_log("ERROR: could not load user, {}, from filename, {}.", name, account_path(name) or "")
-            return False
-        return True
-
-    def save(self) -> None:
-        """Writes the account (none without a name), its name capitalised and its empty slots "Empty"; the name is
-        capitalised here too once it's written."""
-        from dbat.storage.players import write_account
-
-        if not self.user:
-            return
-        saved = copy.copy(self)
-        saved.slots = [slot or "Empty" for slot in self.slots]
-        saved.user = CAP(saved.user)
-        if write_account(self.user, saved):
-            self.user = saved.user
-
-    def create(self) -> bool:
-        """Writes a new account's file, with three slots, all empty, and no RPP, and takes those; False if it
-        couldn't be written."""
-        from dbat.storage.players import write_account
-
-        made = Account(user=CAP(self.user), email=self.email, password=self.password, total=3, rpp=0,
-                       slots=["Empty"] * 5, level=0, customfile=False, rbank=0)  # fmt: skip
-        if not write_account(self.user, made):
-            return False
-        # (no customs file yet: entering the game first makes one)
-        self.user = made.user
-        self.total = made.total
-        self.rpp = made.rpp
-        self.rbank = made.rbank
-        self.slots = list(made.slots)
-        self.level = made.level
-        self.customfile = made.customfile
-        return True
-
-    def delete(self, g: GameWorld) -> bool:
-        """Removes the account's file and its characters from the player index; False if it has no file."""
-        from dbat.storage.players import account_path, delete_account
-        from dbat.systems.player_index import remove_player
-
-        if account_path(self.user) is None:
-            return False
-        for slot in self.slots:
-            if slot.lower() != "empty":
-                player_i = g.player_index(slot)
-                if player_i >= 0:
-                    remove_player(g, player_i)
-        delete_account(self.user)
-        return True
-
-    def empty_slots_named(self, name: str) -> None:
-        """Empties every slot holding name (a character deleted or missing)."""
-        self.slots = ["Empty" if name.lower() == slot.lower() else slot for slot in self.slots]
-
-
-@dataclass(slots=True, eq=False)
-class extra_descr_data:
+class ExtraDescription:
     """dbat/extradesc.hpp"""
 
     keyword: str = ""
@@ -305,40 +185,16 @@ class extra_descr_data:
 
 
 @dataclass(slots=True, eq=False)
-class obj_affected_type:
-    """dbat/affected.hpp"""
-
-    location: Apply = Apply.NONE
-    specific: int = 0
-    modifier: int = 0
-
-    def is_blank(self) -> bool:
-        return self.location is Apply.NONE and self.modifier == 0 and self.specific == 0
-
-
-@dataclass(slots=True, eq=False)
-class affected_type:
-    """dbat/affected.hpp"""
-
-    type: Ability | None = None  # the skill or spell it comes from
-    duration: int = 0
-    modifier: int = 0
-    location: Apply = Apply.NONE
-    specific: int = 0
-    bitvector: AffFlag = AffFlag.DONTUSE  # one flag (an affect's), bit 0 by default
-
-
-@dataclass(slots=True, eq=False)
-class assembly_data:
+class Assembly:
     """dbat/assemblies.hpp"""
 
     lVnum: obj_vnum = obj_vnum(0)
     uchAssemblyType: AssemblyType = AssemblyType.MAKE
-    components: list[component_data] = field(default_factory=lambda: [])
+    components: list[AssemblyComponent] = field(default_factory=lambda: [])
 
 
 @dataclass(slots=True, eq=False)
-class component_data:
+class AssemblyComponent:
     """dbat/assemblies.hpp"""
 
     bExtract: bool = False
@@ -347,7 +203,7 @@ class component_data:
 
 
 @dataclass(slots=True, eq=False)
-class ban_list_element:
+class BanEntry:
     """dbat/ban.hpp"""
 
     site: str = ""
@@ -357,7 +213,7 @@ class ban_list_element:
 
 
 @dataclass(slots=True, eq=False)
-class board_msg:
+class BoardMessage:
     """dbat/boards.hpp"""
 
     timestamp: int = 0
@@ -367,7 +223,7 @@ class board_msg:
 
 
 @dataclass(slots=True, eq=False)
-class board_memory:
+class BoardMemory:
     """dbat/boards.hpp"""
 
     timestamp: int = 0
@@ -375,128 +231,20 @@ class board_memory:
 
 
 @dataclass(slots=True, eq=False)
-class board_info:
+class Board:
     """dbat/boards.hpp"""
 
     read_lvl: int = 0
     write_lvl: int = 0
     remove_lvl: int = 0
     vnum: obj_vnum = obj_vnum(0)
-    messages: list[board_msg] = field(default_factory=lambda: [])  # newest first
+    messages: list[BoardMessage] = field(default_factory=lambda: [])  # newest first
     version: int = 0
-    memory: dict[int, list[board_memory]] = field(default_factory=lambda: {})  # by memory_slot(), newest first
+    memory: dict[int, list[BoardMemory]] = field(default_factory=lambda: {})  # by memory_slot(), newest first
 
 
 @dataclass(slots=True, eq=False)
-class alias_data:
-    """dbat/command.hpp"""
-
-    alias: str = ""
-    replacement: str = ""
-    type: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class time_data:
-    """dbat/characters.hpp"""
-
-    birth: int = 0
-    created: int = 0
-    maxage: int = 0
-    logon: int = 0
-    played: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class abil_data:
-    """dbat/characters.hpp"""
-
-    str: int = 0
-    intel: int = 0
-    wis: int = 0
-    dex: int = 0
-    con: int = 0
-    cha: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class skill_data:
-    """dbat/characters.hpp"""
-
-    base: int = 0
-    mod: int = 0
-    perf: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class player_special_data:
-    """dbat/characters.hpp"""
-
-    poofin: str = ""
-    poofout: str = ""
-    aliases: list[alias_data] = field(default_factory=lambda: [])
-    last_tell: int = 0
-    host: str = ""
-    wimp_level: int = 0
-    freeze_level: int = 0
-    invis_level: int = 0
-    load_room: room_vnum | None = room_vnum(0)
-    skills: dict[Skill, skill_data] = field(default_factory=lambda: {})
-    pref: PrefFlag = field(default_factory=lambda: PrefFlag(0))
-    player_flags: PlayerFlag = field(default_factory=lambda: PlayerFlag(0))
-    bad_pws: int = 0
-    conditions: dict[Condition, int] = field(default_factory=lambda: {})  # through Character.condition()
-    practice_points: int = 0
-    comm_hist: dict[History, list[str]] = field(default_factory=lambda: {})
-    olc_zone: zone_vnum | None = zone_vnum(0)
-    speaking: int = 0
-    color_choices: dict[int, str] = field(default_factory=lambda: {})  # those that aren't the default
-    training: dict[Stat, int] = field(default_factory=lambda: {})  # through Character.training()
-    carrying_uid: int | None = None
-    carried_by_uid: int | None = None
-    racial_pref: int = 0
-    gauntlet: int = 0
-    tlevel: int = 0
-    ability_trains: int = 0
-    feat_points: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class mob_special_data:
-    """dbat/characters.hpp"""
-
-    memory: id_list = field(default_factory=lambda: id_list())
-    attack_type: int = 0
-    default_pos: Position = Position.DEAD
-    damnodice: int = 0
-    damsizedice: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class transform_bonus:
-    """dbat/transformations.hpp"""
-
-    bonus: int = 0
-    mult: float = 0.0
-    drain: float = 0.0
-    flag: PlayerFlag | None = None
-    rpp_cost: int = 0
-    requires_pl: int = 0
-    name: str = ""
-    msg_transform_self: str = ""
-    msg_transform_others: str = ""
-
-
-@dataclass(slots=True, eq=False)
-class transforms_available:
-    """dbat/transformations.hpp"""
-
-    number: int = 0
-    bonuses: transform_bonus | None = None
-
-
-@dataclass(slots=True, eq=False)
-class weather_data:
+class Weather:
     """dbat/weather.hpp"""
 
     pressure: int = 0
@@ -506,7 +254,7 @@ class weather_data:
 
 
 @dataclass(slots=True, eq=False)
-class time_info_data:
+class TimeInfo:
     """dbat/weather.hpp"""
 
     hours: int = 0
@@ -516,28 +264,7 @@ class time_info_data:
 
 
 @dataclass(slots=True, eq=False)
-class ChargenDraft:
-    """What character creation has chosen so far that isn't on the character yet (dbat/chargen_draft.hpp)."""
-
-    size: int = -1
-    answers: list[int] = field(default_factory=lambda: [0] * 9)
-    age: int = -1
-    alignment: int = 0
-    forget: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class act_msgs:
-    """dbat/comm.hpp"""
-
-    to_char: str = ""
-    to_vict: str = ""
-    to_room: str = ""
-    hide: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class game_data:
+class PlayConfig:
     """dbat/config.hpp"""
 
     pk_allowed: bool = False
@@ -572,7 +299,7 @@ class game_data:
 
 
 @dataclass(slots=True, eq=False)
-class crash_save_data:
+class CrashSaveConfig:
     """dbat/config.hpp"""
 
     free_rent: bool = False
@@ -585,7 +312,7 @@ class crash_save_data:
 
 
 @dataclass(slots=True, eq=False)
-class room_numbers:
+class RoomNumbers:
     """dbat/config.hpp"""
 
     mortal_start_room: room_vnum = room_vnum(0)
@@ -597,7 +324,7 @@ class room_numbers:
 
 
 @dataclass(slots=True, eq=False)
-class game_operation:
+class OperationConfig:
     """dbat/config.hpp"""
 
     DFLT_PORT: int = 0
@@ -617,7 +344,7 @@ class game_operation:
 
 
 @dataclass(slots=True, eq=False)
-class autowiz_data:
+class AutowizConfig:
     """dbat/config.hpp"""
 
     use_autowiz: bool = False
@@ -625,7 +352,7 @@ class autowiz_data:
 
 
 @dataclass(slots=True, eq=False)
-class tick_data:
+class TickConfig:
     """dbat/config.hpp"""
 
     pulse_violence: int = 0
@@ -640,7 +367,7 @@ class tick_data:
 
 
 @dataclass(slots=True, eq=False)
-class advance_data:
+class AdvanceConfig:
     """dbat/config.hpp"""
 
     allow_multiclass: bool = False
@@ -648,87 +375,29 @@ class advance_data:
 
 
 @dataclass(slots=True, eq=False)
-class creation_data:
+class CreationConfig:
     """dbat/config.hpp"""
 
     method: CreationMethod = CreationMethod.METHOD_1
 
 
 @dataclass(slots=True, eq=False)
-class config_data:
+class Config:
     """dbat/config.hpp"""
 
     CONFFILE: str = ""
-    play: game_data = field(default_factory=lambda: game_data())
-    csd: crash_save_data = field(default_factory=lambda: crash_save_data())
-    room_nums: room_numbers = field(default_factory=lambda: room_numbers())
-    operation: game_operation = field(default_factory=lambda: game_operation())
-    autowiz: autowiz_data = field(default_factory=lambda: autowiz_data())
-    advance: advance_data = field(default_factory=lambda: advance_data())
-    ticks: tick_data = field(default_factory=lambda: tick_data())
-    creation: creation_data = field(default_factory=lambda: creation_data())
+    play: PlayConfig = field(default_factory=lambda: PlayConfig())
+    csd: CrashSaveConfig = field(default_factory=lambda: CrashSaveConfig())
+    room_nums: RoomNumbers = field(default_factory=lambda: RoomNumbers())
+    operation: OperationConfig = field(default_factory=lambda: OperationConfig())
+    autowiz: AutowizConfig = field(default_factory=lambda: AutowizConfig())
+    advance: AdvanceConfig = field(default_factory=lambda: AdvanceConfig())
+    ticks: TickConfig = field(default_factory=lambda: TickConfig())
+    creation: CreationConfig = field(default_factory=lambda: CreationConfig())
 
 
 @dataclass(slots=True, eq=False)
-class script_owner:
-    """dbat/dg/owner.hpp"""
-
-    kind: int = 0
-    id: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class reset_com:
-    """dbat/zones.hpp"""
-
-    command: Char = Char(0)
-    if_flag: bool = False
-    arg1: int = 0
-    arg2: int = 0
-    arg3: int = 0
-    arg4: int = 0
-    arg5: int = 0
-    line: int = 0
-    sarg1: str = ""
-    sarg2: str = ""
-
-
-@dataclass(slots=True, eq=False)
-class script_data:
-    """dbat/dg_scripts.hpp"""
-
-    types: int = 0
-    triggers: list[Trigger] = field(default_factory=lambda: [])  # first to last, as the C++'s list ran
-    global_vars: Variables = field(default_factory=lambda: Variables())
-    context: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class wait_event_data:
-    """dbat/dg_scripts.hpp"""
-
-    trigger_id: int = 0
-    owner: script_owner = field(default_factory=lambda: script_owner())
-
-
-@dataclass(slots=True, eq=False)
-class script_memory:
-    """dbat/dg_scripts.hpp"""
-
-    id: int = 0
-    cmd: str = ""
-
-
-@dataclass(slots=True, eq=False)
-class run_result:
-    """dbat/dg_scripts.hpp"""
-
-    value: int = 0
-    owner_gone: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class dg_run_ctx:
+class RunContext:
     """dbat/dg_scripts.hpp"""
 
     active: bool = False
@@ -747,7 +416,7 @@ class dg_run_ctx:
 
 
 @dataclass(slots=True, eq=False)
-class disabled_data:
+class DisabledCommand:
     """dbat/disabled.hpp"""
 
     command: Entry | None = None
@@ -757,7 +426,7 @@ class disabled_data:
 
 
 @dataclass(slots=True, eq=False)
-class feat_info:
+class FeatInfo:
     """dbat/feats.hpp"""
 
     name: str = ""
@@ -767,7 +436,7 @@ class feat_info:
 
 
 @dataclass(slots=True, eq=False)
-class help_index_element:
+class HelpEntry:
     """dbat/help.hpp"""
 
     keywords: str = ""
@@ -777,45 +446,7 @@ class help_index_element:
 
 
 @dataclass(slots=True, eq=False)
-class room_direction_data:
-    """dbat/rooms.hpp"""
-
-    general_description: str = ""
-    keyword: str = ""
-    exit_info: ExitFlag = field(default_factory=lambda: ExitFlag(0))
-    key: obj_vnum | None = obj_vnum(0)
-    to_room: room_vnum | None = room_vnum(0)
-    dclock: int = 0
-    dchide: int = 0
-    dcskill: Skill | None = None  # the skill a move that way is checked against
-    dcmove: int = 0
-    failsavetype: int = 0
-    dcfailsave: int = 0
-    failroom: room_vnum | None = room_vnum(0)
-    totalfailroom: room_vnum | None = room_vnum(0)
-
-
-@dataclass(slots=True, eq=False)
-class obj_spellbook_spell:
-    """dbat/objects.hpp"""
-
-    spellname: int = 0
-    pages: int = 0
-
-    def is_blank(self) -> bool:
-        return self.spellname == 0 and self.pages == 0
-
-
-@dataclass(slots=True, eq=False)
-class shop_buy_data:
-    """dbat/shop.hpp"""
-
-    type: ItemType = ItemType.UNDEFINED
-    keywords: str = ""
-
-
-@dataclass(slots=True, eq=False)
-class house_control_rec:
+class House:
     """dbat/house.hpp"""
 
     vnum: room_vnum | None = room_vnum(0)
@@ -837,16 +468,7 @@ class house_control_rec:
 
 
 @dataclass(slots=True, eq=False)
-class house_control_file:
-    """dbat/house.hpp"""
-
-    houses: list[house_control_rec] = field(default_factory=lambda: [])
-    missing: bool = False
-    converted: bool = False
-
-
-@dataclass(slots=True, eq=False)
-class mail_letter:
+class MailLetter:
     """dbat/mail.hpp"""
 
     to: int = 0
@@ -856,15 +478,7 @@ class mail_letter:
 
 
 @dataclass(slots=True, eq=False)
-class mapstruct:
-    """dbat/maputils.hpp"""
-
-    x: int = 0
-    y: int = 0
-
-
-@dataclass(slots=True, eq=False)
-class save_list_data:
+class SaveListEntry:
     """dbat/game_world.hpp"""
 
     zone: zone_vnum = zone_vnum(0)
@@ -875,30 +489,30 @@ class save_list_data:
 class GameWorld(WorldEdits):
     """dbat/game_world.hpp (and what the editors change, from WorldEdits)"""
 
-    rooms: vnum_table[room_vnum, Room] = field(init=False)  # the entity tables: made in __post_init__, for the world
-    characters: id_table[Character] = field(default_factory=lambda: id_table[Character]())
-    objects: id_table[Object] = field(default_factory=lambda: id_table[Object]())
+    rooms: VnumTable[room_vnum, Room] = field(init=False)  # the entity tables: made in __post_init__, for the world
+    characters: IdTable[Character] = field(default_factory=lambda: IdTable[Character]())
+    objects: IdTable[Object] = field(default_factory=lambda: IdTable[Object]())
     extracted_objects: list[Object | None] = field(default_factory=lambda: [])
-    affect_list: id_table[Character] = field(default_factory=lambda: id_table[Character]())
-    combat_list: id_table[Character] = field(default_factory=lambda: id_table[Character]())
-    mob_prototypes: vnum_table[mob_vnum, MobPrototype] = field(init=False)  # with what the C++'s mob_index held
+    affect_list: IdTable[Character] = field(default_factory=lambda: IdTable[Character]())
+    combat_list: IdTable[Character] = field(default_factory=lambda: IdTable[Character]())
+    mob_prototypes: VnumTable[mob_vnum, MobPrototype] = field(init=False)  # with what the C++'s mob_index held
     max_mob_id: int = 0
-    object_prototypes: vnum_table[obj_vnum, ObjectPrototype] = field(init=False)  # with what the C++'s obj_index held
+    object_prototypes: VnumTable[obj_vnum, ObjectPrototype] = field(init=False)  # with what the C++'s obj_index held
     max_obj_id: int = 0
     obj_unique_hash_pools: object | None = None
     mob_specials_used: int = 0
     number_of_assassins: int = 0
-    zones: vnum_table[zone_vnum, Zone] = field(init=False)
+    zones: VnumTable[zone_vnum, Zone] = field(init=False)
     reset_q: list[zone_vnum] = field(default_factory=lambda: [])
-    shops: vnum_table[shop_vnum, Shop] = field(init=False)
-    guilds: vnum_table[guild_vnum, Guild] = field(init=False)
-    trigger_prototypes: vnum_table[trig_vnum, TriggerPrototype] = field(
-        default_factory=lambda: vnum_table[trig_vnum, TriggerPrototype](TriggerPrototype)
+    shops: VnumTable[shop_vnum, Shop] = field(init=False)
+    guilds: VnumTable[guild_vnum, Guild] = field(init=False)
+    trigger_prototypes: VnumTable[trig_vnum, TriggerPrototype] = field(
+        default_factory=lambda: VnumTable[trig_vnum, TriggerPrototype](TriggerPrototype)
     )
-    triggers: id_table[Trigger] = field(default_factory=lambda: id_table[Trigger]())
+    triggers: IdTable[Trigger] = field(default_factory=lambda: IdTable[Trigger]())
     max_trig_id: int = 0
     extracted_triggers: list[Trigger | None] = field(default_factory=lambda: [])
-    dg_ctx: dg_run_ctx = field(default_factory=lambda: dg_run_ctx())
+    dg_ctx: RunContext = field(default_factory=lambda: RunContext())
     dg_owner_purged: bool = False
     dg_eval_depth: int = 0
     dg_act_check: int = 0
@@ -906,11 +520,11 @@ class GameWorld(WorldEdits):
     warned_mob_lookup: bool = False
     warned_obj_lookup: bool = False
     scheduler: Scheduler = field(default_factory=lambda: Scheduler())  # timed events: the scripts' waits
-    player_table: list[player_index_element] = field(default_factory=lambda: [])
+    player_table: list[PlayerIndexEntry] = field(default_factory=lambda: [])
     top_of_p_table: int = 0
     top_of_p_file: int = 0
     top_idnum: int = 0
-    descriptors: id_table[GameSession] = field(default_factory=lambda: id_table[GameSession]())
+    descriptors: IdTable[GameSession] = field(default_factory=lambda: IdTable[GameSession]())
     buf_large_in_use: int = 0
     buf_largecount: int = 0
     buf_overflows: int = 0
@@ -935,11 +549,11 @@ class GameWorld(WorldEdits):
     no_rent_check: int = 0
     no_specials: int = 0
     scheck: int = 0
-    time_info: time_info_data = field(default_factory=lambda: time_info_data())
-    weather_info: weather_data = field(default_factory=lambda: weather_data())
+    time_info: TimeInfo = field(default_factory=lambda: TimeInfo())
+    weather_info: Weather = field(default_factory=lambda: Weather())
     rng_seed: int = 0
     pinned_time: int = 0
-    config_info: config_data = field(default_factory=lambda: config_data())
+    config_info: Config = field(default_factory=lambda: Config())
     exp_multiplier: float = 0.0
     r_mortal_start_room: room_vnum = room_vnum(0)
     r_immort_start_room: room_vnum = room_vnum(0)
@@ -949,11 +563,11 @@ class GameWorld(WorldEdits):
     save_classes: list[list[int]] = field(default_factory=lambda: [[0] * 31 for _ in range(3)])
     basehit_classes: list[int] = field(default_factory=lambda: [0] * 31)
     commands: CommandTable = field(default_factory=lambda: CommandTable(()))  # what a typed word names
-    feat_list: list[feat_info] = field(default_factory=lambda: [feat_info() for _ in range(252)])
+    feat_list: list[FeatInfo] = field(default_factory=lambda: [FeatInfo() for _ in range(252)])
     feat_sort_info: list[int] = field(default_factory=lambda: [0] * 750)
-    disabled: list[disabled_data] = field(default_factory=lambda: [])  # newest first
+    disabled: list[DisabledCommand] = field(default_factory=lambda: [])  # newest first
     disabled_unknown: list[str] = field(default_factory=lambda: [])  # disabled.cmds' lines for commands the game hasn't
-    soc_mess_list: list[social_messg] = field(default_factory=lambda: [])
+    soc_mess_list: list[SocialMessages] = field(default_factory=lambda: [])
     top_of_socialt: int = 0
     background: str = ""
     credits: str = ""
@@ -969,19 +583,19 @@ class GameWorld(WorldEdits):
     wizlist: str = ""
     GREETANSI: str = ""
     GREETINGS: str = ""
-    help_table: list[help_index_element] = field(default_factory=lambda: [])
+    help_table: list[HelpEntry] = field(default_factory=lambda: [])
     context_help_list: list[str] = field(default_factory=lambda: [""] * (len(ContextHelp) + 1))
-    bboards: list[board_info] = field(default_factory=lambda: [])  # newest first
+    bboards: list[Board] = field(default_factory=lambda: [])  # newest first
     BOARDNEWBUI: int = 0
     BOARDNEWCOD: int = 0
     BOARDNEWDUO: int = 0
     BOARDNEWIMM: int = 0
     BOARDNEWMORT: int = 0
-    mail: list[mail_letter] = field(default_factory=lambda: [])
-    houses: list[house_control_rec] = field(default_factory=lambda: [])  # up to MAX_HOUSES
-    ban_list: list[ban_list_element] = field(default_factory=lambda: [])  # newest first
+    mail: list[MailLetter] = field(default_factory=lambda: [])
+    houses: list[House] = field(default_factory=lambda: [])  # up to MAX_HOUSES
+    ban_list: list[BanEntry] = field(default_factory=lambda: [])  # newest first
     invalid_list: list[str] = field(default_factory=lambda: [])
-    assemblies: list[assembly_data] = field(default_factory=lambda: [])  # in vnum order
+    assemblies: list[Assembly] = field(default_factory=lambda: [])  # in vnum order
     SHENRON: int = 0
     DRAGONC: int = 0
     dballtime: int = 0
@@ -1024,18 +638,18 @@ class GameWorld(WorldEdits):
     aucstat: AuctionState = AuctionState.NULL_STATE
     curbid: int = 0
     mapnums: list[list[room_vnum | None]] = field(default_factory=lambda: [[None] * 200 for _ in range(200)])
-    save_list: list[save_list_data] = field(default_factory=lambda: [])
+    save_list: list[SaveListEntry] = field(default_factory=lambda: [])
     extractions_pending: int = 0
     zone_update_timer: int = 0
 
     def __post_init__(self) -> None:
         """The entity tables, whose entities are made knowing this world."""
-        self.rooms = vnum_table[room_vnum, Room](lambda: Room(self))
-        self.mob_prototypes = vnum_table[mob_vnum, MobPrototype](lambda: MobPrototype(self))
-        self.object_prototypes = vnum_table[obj_vnum, ObjectPrototype](lambda: ObjectPrototype(self))
-        self.zones = vnum_table[zone_vnum, Zone](lambda: Zone(self))
-        self.shops = vnum_table[shop_vnum, Shop](lambda: Shop(self))
-        self.guilds = vnum_table[guild_vnum, Guild](lambda: Guild(self))
+        self.rooms = VnumTable[room_vnum, Room](lambda: Room(self))
+        self.mob_prototypes = VnumTable[mob_vnum, MobPrototype](lambda: MobPrototype(self))
+        self.object_prototypes = VnumTable[obj_vnum, ObjectPrototype](lambda: ObjectPrototype(self))
+        self.zones = VnumTable[zone_vnum, Zone](lambda: Zone(self))
+        self.shops = VnumTable[shop_vnum, Shop](lambda: Shop(self))
+        self.guilds = VnumTable[guild_vnum, Guild](lambda: Guild(self))
 
     def each_character(self) -> Iterator[Character]:
         """Every character in the game, NPCs and players alike."""
@@ -1098,7 +712,7 @@ class GameWorld(WorldEdits):
                 return zone
         return None
 
-    def house(self, vnum: room_vnum | None) -> house_control_rec | None:
+    def house(self, vnum: room_vnum | None) -> House | None:
         return next((h for h in self.houses if h.vnum == vnum), None)
 
     def guild(self, vnum: guild_vnum) -> Guild | None:
@@ -1189,14 +803,14 @@ class GameWorld(WorldEdits):
         name = self.player_name(id_)
         return name if name is not None else otherwise
 
-    def board(self, board_vnum: obj_vnum) -> board_info | None:
+    def board(self, board_vnum: obj_vnum) -> Board | None:
         return next((board for board in self.bboards if board.vnum == board_vnum), None)
 
     def board_proto(self, vnum: obj_vnum) -> ObjectPrototype | None:
         """The prototype of a board's object, or None if it has none."""
         return self.object_prototypes.find(vnum)
 
-    def assembly(self, v: obj_vnum) -> assembly_data | None:
+    def assembly(self, v: obj_vnum) -> Assembly | None:
         i = assembly_place(self, v)
         return self.assemblies[i] if i < len(self.assemblies) and self.assemblies[i].lVnum == v else None
 
@@ -1234,22 +848,22 @@ class GameWorld(WorldEdits):
         r = room if isinstance(room, Room) else self.room(room)
         return iter(r.inventory) if r is not None else iter(())
 
-    def room_contents_slot(self, room: room_vnum | None) -> id_list | None:
+    def room_contents_slot(self, room: room_vnum | None) -> IdList | None:
         r = self.room(room)
         return r.contents if r is not None else None
 
-    def first_char(self, list_: id_list) -> Character | None:
+    def first_char(self, list_: IdList) -> Character | None:
         return self.characters.find(list_.newest()) if list_ else None
 
-    def first_obj(self, list_: id_list) -> Object | None:
+    def first_obj(self, list_: IdList) -> Object | None:
         """The newest member of a list, as the head of the old linked lists was, or None if it is empty."""
         return self.objects.find(list_.newest()) if list_ else None
 
-    def characters_in(self, list_: id_list) -> Iterator[Character]:
+    def characters_in(self, list_: IdList) -> Iterator[Character]:
         """The characters in list, which must be a room's people, for code that is handed one."""
         return chars_in_room_list(self, list_)
 
-    def objects_in(self, list_: id_list) -> Iterator[Object]:
+    def objects_in(self, list_: IdList) -> Iterator[Object]:
         """The objects in list: any of the three lists above, for code that is handed one."""
         return objs_in_content_list(self, list_)
 
@@ -1310,7 +924,7 @@ class GameWorld(WorldEdits):
             mud_log("SYSERR: Try to create negative or 0 money. ({:d})", amount)
             return None
         obj = self.create_object()
-        descr = extra_descr_data()
+        descr = ExtraDescription()
 
         obj.name = "zenni money"
         descr.keyword = "zenni money"
@@ -1466,7 +1080,7 @@ class GameWorld(WorldEdits):
 
 
 @dataclass(slots=True, eq=False)
-class player_index_element:
+class PlayerIndexEntry:
     """dbat/players.hpp"""
 
     name: str = ""
@@ -1481,7 +1095,7 @@ class player_index_element:
 
 
 @dataclass(slots=True, eq=False)
-class social_messg:
+class SocialMessages:
     """dbat/social.hpp"""
 
     act_nr: int = 0

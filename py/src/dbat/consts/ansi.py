@@ -43,6 +43,7 @@ __all__ = [
     "KYEL",
 ]
 
+
 KNRM: Final = "\x1b[0m"
 KRED: Final = "\x1b[31m"
 KGRN: Final = "\x1b[32m"

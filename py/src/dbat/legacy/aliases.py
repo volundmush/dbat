@@ -5,13 +5,13 @@ from __future__ import annotations
 
 from dbat.consts import MAX_STRING_LENGTH
 from dbat.legacy.text import scanf, until_nul
-from dbat.structs import alias_data
+from dbat.systems.aliases import Alias
 from dbat.util.ctype import is_space
 
 __all__ = ["dumps", "loads"]
 
 
-class _alias_reader:
+class _AliasReader:
     def __init__(self, text: str) -> None:
         self.text = text
         self.at = 0
@@ -40,9 +40,9 @@ class _alias_reader:
         return self.at >= len(self.text)
 
 
-def _read_alias(r: _alias_reader) -> alias_data | None:
+def _read_alias(r: _AliasReader) -> Alias | None:
     """One alias; None if the file ends or is malformed partway through it."""
-    a = alias_data()
+    a = Alias()
     length = r.number()
     if length is None or length < 0 or length >= MAX_STRING_LENGTH - 1:
         return None
@@ -58,10 +58,10 @@ def _read_alias(r: _alias_reader) -> alias_data | None:
     return a
 
 
-def loads(text: str) -> list[alias_data]:
+def loads(text: str) -> list[Alias]:
     """The aliases; a malformed record is dropped along with everything after it, the records before it kept."""
-    loaded: list[alias_data] = []
-    r = _alias_reader(text)
+    loaded: list[Alias] = []
+    r = _AliasReader(text)
     while not r.at_end():
         a = _read_alias(r)
         if a is None:
@@ -70,7 +70,7 @@ def loads(text: str) -> list[alias_data]:
     return loaded
 
 
-def dumps(aliases: list[alias_data]) -> str:
+def dumps(aliases: list[Alias]) -> str:
     out: list[str] = []
     for a in aliases:
         replacement = a.replacement[1:]  # its leading space

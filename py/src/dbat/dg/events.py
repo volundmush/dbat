@@ -15,7 +15,7 @@ from dbat.entities import Character, Object
 from dbat.util.asserts import nn
 
 if TYPE_CHECKING:
-    from dbat.consts import consume_cmd
+    from dbat.consts import Consume
     from dbat.entities import Room
     from dbat.vnum import room_vnum
 
@@ -198,7 +198,7 @@ def remove(obj: Object, actor: Character) -> bool:
     return d.object_remove(obj, actor)
 
 
-def consume(obj: Object, actor: Character, how: consume_cmd) -> bool:
+def consume(obj: Object, actor: Character, how: Consume) -> bool:
     """actor eating, drinking or quaffing obj: its consume triggers, which can stop them."""
     return d.object_consume(obj, actor, how)
 

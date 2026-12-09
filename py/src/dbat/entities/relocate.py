@@ -9,7 +9,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, ObjectTemplate
 from dbat.entities.components import character_to_room, object_to_room
-from dbat.structs import GameWorld, id_list
+from dbat.structs import GameWorld, IdList
 from dbat.util.log import mud_log
 from dbat.vnum import room_vnum
 
@@ -41,7 +41,7 @@ def char_to_room(ch: Character | None, room: room_vnum | None) -> None:
     character_to_room(ch, room)
 
 
-def object_list_new_owner(g: GameWorld, list_: id_list, ch: Character | None) -> None:
+def object_list_new_owner(g: GameWorld, list_: IdList, ch: Character | None) -> None:
     """Set all carried_by to point to new owner"""
     for id_ in list_.ids():
         obj = g.objects.find(id_)

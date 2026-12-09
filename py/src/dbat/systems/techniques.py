@@ -19,7 +19,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_geffect, room_sect, room_set_geffect
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import id_list, room_vnum
+from dbat.structs import IdList, room_vnum
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
@@ -27,7 +27,7 @@ lazy from dbat.combat.balance import knock_down
 lazy from dbat.combat.fighting import impact_sound
 lazy from dbat.combat.hit import Hit
 lazy from dbat.net.messages import To, act
-lazy from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
+lazy from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis
 
 __all__ = [
     "tech_handle_android_absorb",
@@ -109,12 +109,12 @@ def tech_handle_targeting(ch: Character, arg: str) -> tuple[bool, Character | No
     """Who or what an attack is aimed at: someone here by that name, else whoever they're fighting, else something here
     by that name. (whether there is one, the victim, the object)"""
     g = ch.world
-    vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
+    vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM) if arg else None
     if vict is None:
         foe = ch.fighting
         if foe is not None and foe.in_room == ch.in_room:
             return True, foe, None
-        obj = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
+        obj = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
         if obj is None:
             ch.send("Nothing around here by that name.\r\n")
             return False, None, None

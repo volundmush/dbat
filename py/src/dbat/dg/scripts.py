@@ -3,19 +3,33 @@ game."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from dbat.dg.triggers import Trigger
+from dbat.dg.variables import Variables
 from dbat.entities import Character, MobTemplate, Object, ObjectTemplate, Room
-from dbat.structs import GameWorld, script_data
+from dbat.structs import GameWorld
 from dbat.vnum import trig_vnum
 
-__all__ = [
-    "Scripts",
-    "delete_saved",
-    "extract_trigger",
-    "free_extracted",
-]
+__all__ = ["ScriptData", "ScriptMemory", "Scripts", "delete_saved", "extract_trigger", "free_extracted"]
+
+
+@dataclass(slots=True, eq=False)
+class ScriptData:
+    """dbat/dg_scripts.hpp"""
+
+    types: int = 0
+    triggers: list[Trigger] = field(default_factory=lambda: [])  # first to last, as the C++'s list ran
+    global_vars: Variables = field(default_factory=lambda: Variables())
+    context: int = 0
+
+
+@dataclass(slots=True, eq=False)
+class ScriptMemory:
+    """dbat/dg_scripts.hpp"""
+
+    id: int = 0
+    cmd: str = ""
 
 
 @dataclass(slots=True, eq=False)
@@ -30,11 +44,11 @@ class Scripts:
         sc = self.owner.script
         return sc.triggers if sc is not None else []
 
-    def ensure(self) -> script_data:
+    def ensure(self) -> ScriptData:
         """The owner's script, made if it has none."""
         sc = self.owner.script
         if sc is None:
-            sc = self.owner.script = script_data()
+            sc = self.owner.script = ScriptData()
         return sc
 
     def attach(self, trig: Trigger, loc: int = -1) -> None:

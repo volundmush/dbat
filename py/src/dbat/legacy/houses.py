@@ -7,16 +7,16 @@ from dbat.consts import ExtraFlag
 from dbat.entities import Object
 from dbat.entities.relocate import obj_to_room
 from dbat.legacy import object_records
-from dbat.legacy.object_records import bag_rows, record_kind
+from dbat.legacy.object_records import BagRows, RecordKind
 from dbat.legacy.text import LineCursor, TextReader
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.vnum import room_vnum
 
 __all__ = ["dumps", "loads"]
 
 
-def _save(g: GameWorld, list_: id_list, out: list[str], location: int) -> None:
+def _save(g: GameWorld, list_: IdList, out: list[str], location: int) -> None:
     """The records of a list of objects (taking their weight off their containers, until _restore_weight())."""
     saved: list[Object] = []
     ids = list_.ids()
@@ -45,7 +45,7 @@ def _save(g: GameWorld, list_: id_list, out: list[str], location: int) -> None:
             tmp = tmp.in_obj
 
 
-def _restore_weight(g: GameWorld, list_: id_list) -> None:
+def _restore_weight(g: GameWorld, list_: IdList) -> None:
     for id_ in list_.ids():
         obj = g.objects.find(id_)
         if obj is not None:
@@ -55,7 +55,7 @@ def _restore_weight(g: GameWorld, list_: id_list) -> None:
                 outer.weight = outer.weight + obj.weight
 
 
-def dumps(g: GameWorld, contents: id_list) -> str:
+def dumps(g: GameWorld, contents: IdList) -> str:
     """A house's file: the records of what is in it."""
     out: list[str] = []
     _save(g, contents, out, 0)
@@ -64,14 +64,14 @@ def dumps(g: GameWorld, contents: id_list) -> str:
 
 
 def loads(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
-    """A house file's objects, put back in the house; load_error if a record is broken partway through."""
+    """A house file's objects, put back in the house; LoadError if a record is broken partway through."""
     in_ = LineCursor(reader)
     in_.next()
-    rows = bag_rows(g, None, vnum)
+    rows = BagRows(g, None, vnum)
 
     def loaded(temp: Object, locate: int) -> None:
         obj_to_room(temp, vnum)
         rows.place(temp, locate)
 
-    object_records.loads(g, in_, record_kind.house, loaded)
+    object_records.loads(g, in_, RecordKind.house, loaded)
     rows.spill_all()  # those whose container never came

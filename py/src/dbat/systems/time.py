@@ -10,7 +10,7 @@ from dbat.consts import (
     SECS_PER_REAL_DAY,
     SECS_PER_REAL_HOUR,
 )
-from dbat.structs import GameWorld, time_info_data
+from dbat.structs import GameWorld, TimeInfo
 
 __all__ = [
     "mud_time_passed",
@@ -19,11 +19,11 @@ __all__ = [
 ]
 
 
-def mud_time_passed(t2: int, t1: int) -> time_info_data:
+def mud_time_passed(t2: int, t1: int) -> TimeInfo:
     """The game time from t1 to t2: hours, days, months and years. (The C++ returns a static it reuses; this a new
     one, which the caller copies in as the C++'s does.)"""
     secs = t2 - t1
-    now = time_info_data()
+    now = TimeInfo()
     now.hours = secs // SECS_PER_MUD_HOUR % 24  # 0..23 hours
     secs -= SECS_PER_MUD_HOUR * now.hours
     now.day = secs // SECS_PER_MUD_DAY % 30  # 0..29 days
@@ -34,7 +34,7 @@ def mud_time_passed(t2: int, t1: int) -> time_info_data:
     return now
 
 
-def mud_time_to_secs(g: GameWorld, now: time_info_data) -> int:
+def mud_time_to_secs(g: GameWorld, now: TimeInfo) -> int:
     """The real second the game's time began, for now to be the time."""
     when = now.year * SECS_PER_MUD_YEAR
     when += now.month * SECS_PER_MUD_MONTH
@@ -43,9 +43,9 @@ def mud_time_to_secs(g: GameWorld, now: time_info_data) -> int:
     return g.now() - when
 
 
-def real_time_passed(t2: int, t1: int) -> time_info_data:
+def real_time_passed(t2: int, t1: int) -> TimeInfo:
     """The real hours and days from t1 to t2."""
-    now = time_info_data()
+    now = TimeInfo()
     secs = t2 - t1
     now.hours = secs // SECS_PER_REAL_HOUR % 24
     secs -= SECS_PER_REAL_HOUR * now.hours

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["month_name", "weekdays"]
 
-weekdays: Final = name_table(
+weekdays: Final = NameTable(
     (
         "Sunday",
         "Monday",
@@ -19,7 +19,7 @@ weekdays: Final = name_table(
         "Saturday",
     )
 )
-month_name: Final = name_table(
+month_name: Final = NameTable(
     (
         "Month of January",
         "Month of February",

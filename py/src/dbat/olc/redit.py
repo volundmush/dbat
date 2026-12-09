@@ -20,6 +20,7 @@ from dbat.consts import (
 )
 from dbat.entities import Room, Zone
 from dbat.entities.flags import toggle_flag
+from dbat.entities.room import Exit
 from dbat.net.messages import act
 from dbat.olc.editor import Editor, clear_screen, text_or_undefined, wiznet_text, yes_or_no
 from dbat.olc.extra_desc import ExtraDescs, ExtraDescStyle
@@ -31,7 +32,7 @@ from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.olc.widgets import ChoiceMenu, FlagMenu
 from dbat.skills import Skill
 from dbat.storage.world import save_rooms
-from dbat.structs import extra_descr_data, obj_vnum, room_direction_data, room_vnum, trig_vnum
+from dbat.structs import ExtraDescription, obj_vnum, room_vnum, trig_vnum
 from dbat.systems.maputils import update_space
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -72,16 +73,16 @@ _EXITS = (
 )
 
 
-def _set_int(name: str) -> Callable[[room_direction_data, int], None]:
+def _set_int(name: str) -> Callable[[Exit, int], None]:
     """Stores a number into one of an exit's int fields, any negative one as -1"""
     return lambda e, n: setattr(e, name, max(n, -1))
 
 
-def _set_room(name: str) -> Callable[[room_direction_data, int], None]:
+def _set_room(name: str) -> Callable[[Exit, int], None]:
     return lambda e, n: setattr(e, name, None if n < 0 else room_vnum(n))
 
 
-def _set_key(e: room_direction_data, n: int) -> None:
+def _set_key(e: Exit, n: int) -> None:
     e.key = None if n < 0 else obj_vnum(n)
 
 
@@ -91,7 +92,7 @@ class _ExitField:
 
     key: str
     prompt: str
-    set: Callable[[room_direction_data, int], None]
+    set: Callable[[Exit, int], None]
     context: ContextHelp | None  # its help, if it has one
 
 
@@ -110,7 +111,7 @@ _EXIT_FIELDS = (
 _BUILDERS_ONLY = "3456789abcdefgwxsz"
 
 
-def _show_extra_desc(d: GameSession, desc: extra_descr_data, has_next: bool) -> None:
+def _show_extra_desc(d: GameSession, desc: ExtraDescription, has_next: bool) -> None:
     clear_screen(d)
     shown = (desc.keyword or "<NONE>", desc.description or "<NONE>")
     d.send(str_format("@g1@n) Keyword: @y{}\r\n@g2@n) Description:\r\n@y{}\r\n@g3@n) Goto next description: ", *shown))
@@ -143,7 +144,7 @@ fields(
     Field("proto_script", FieldKind.LIST, "Script", ContextHelp.SCRIPT_MAIN_MENU),
 )
 fields(
-    room_direction_data,
+    Exit,
     Field("to_room", FieldKind.VNUM, "Exit to", ContextHelp.REDIT_EXIT_NUMBER),
     Field(
         "general_description",
@@ -209,7 +210,7 @@ class RoomEditor(Editor):
         self.changed = True
         self.menu()
 
-    def exit(self) -> room_direction_data:
+    def exit(self) -> Exit:
         return nn(self.room.exit(self.exit_dir))
 
     def menu(self) -> None:
@@ -252,7 +253,7 @@ class RoomEditor(Editor):
     def exit_menu(self) -> None:
         """The exit being edited: made, if there wasn't one"""
         if self.room.exit(self.exit_dir) is None:
-            self.room.set_exit(self.exit_dir, room_direction_data())
+            self.room.set_exit(self.exit_dir, Exit())
         e = self.exit()
         self.clear_screen()
         self.send(

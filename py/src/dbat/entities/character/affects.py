@@ -13,10 +13,10 @@ lazy from dbat.consts import (
     AffFlag,
 )
 lazy from dbat.entities import Character, MobTemplate, Object
+lazy from dbat.entities.affect import Affect
 lazy from dbat.entities.flags import set_flag
 lazy from dbat.races import Race
 lazy from dbat.skills import Ability, Skill
-lazy from dbat.structs import affected_type
 lazy from dbat.util.log import mud_log
 
 __all__ = ["Affects", "AffectsTemplate"]
@@ -25,12 +25,12 @@ __all__ = ["Affects", "AffectsTemplate"]
 class Affects:
     __slots__ = ()
 
-    def add_affect(self: Character, af: affected_type) -> None:
+    def add_affect(self: Character, af: Affect) -> None:
         """Adds a copy of af to ch's affects, newest first, and applies it."""
         g = self.world
         if not self.affected:
             g.affect_list.add(self.id, self)
-        added = affected_type(
+        added = Affect(
             type=af.type,
             duration=af.duration,
             modifier=af.modifier,
@@ -42,7 +42,7 @@ class Affects:
         self.modify_affect(af.location, af.modifier, af.specific, af.bitvector, True)
         self.affect_total()
 
-    def remove_affect(self: Character, af: affected_type) -> None:
+    def remove_affect(self: Character, af: Affect) -> None:
         """Removes af, one of ch's own affects (the object itself), and takes its effect away."""
         i = next((n for n, a in enumerate(self.affected) if a is af), None)
         if i is None:
@@ -64,9 +64,7 @@ class Affects:
         """Whether ch is affected by a spell (SPELL_XXX)."""
         return any(hjp.type == type_ for hjp in self.affected)
 
-    def join_affect(
-        self: Character, af: affected_type, add_dur: bool, avg_dur: bool, add_mod: bool, avg_mod: bool
-    ) -> None:
+    def join_affect(self: Character, af: Affect, add_dur: bool, avg_dur: bool, add_mod: bool, avg_mod: bool) -> None:
         """af added to ch, in place of the first affect of the same type, location and specific (af's duration and
         modifier first added to or averaged with that one's, as asked)."""
         for hjp in list(self.affected):
@@ -179,7 +177,7 @@ class Affects:
                 if m != 0
             ]
         for modifier, location in changes:
-            af = affected_type(type=skill, duration=dur, modifier=modifier, location=location, bitvector=flag)
+            af = Affect(type=skill, duration=dur, modifier=modifier, location=location, bitvector=flag)
             self.join_affect(af, False, False, False, False)
 
     def remove_affects_setting(self: Character, flag: AffFlag) -> None:

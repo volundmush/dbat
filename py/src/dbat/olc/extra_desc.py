@@ -11,7 +11,7 @@ from dbat.consts import MAX_MESSAGE_LENGTH, ContextHelp
 from dbat.olc.editor import Editor, text_or_undefined
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot, smash_tilde
-from dbat.structs import extra_descr_data
+from dbat.structs import ExtraDescription
 from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
 
@@ -22,7 +22,7 @@ __all__ = ["ExtraDescStyle", "ExtraDescs"]
 class ExtraDescStyle:
     """How one editor's submenu reads and behaves: each had its own"""
 
-    show: Callable[[GameSession, extra_descr_data, bool], None]
+    show: Callable[[GameSession, ExtraDescription, bool], None]
     keyword_prompt: str
     description_prompt: str
     says_unfinished: bool  # going on from an unfinished description says why it can't, rather than nothing
@@ -36,20 +36,20 @@ class ExtraDescs:
     def __init__(self, owner: Editor, how: ExtraDescStyle) -> None:
         self.owner = owner
         self.how = how
-        self.list: list[extra_descr_data] = []
-        self.editing = extra_descr_data()
+        self.list: list[ExtraDescription] = []
+        self.editing = ExtraDescription()
         self.then: Callable[[], None] = lambda: None
 
-    def open(self, descs: list[extra_descr_data], then: Callable[[], None]) -> None:
+    def open(self, descs: list[ExtraDescription], then: Callable[[], None]) -> None:
         """Opens the submenu on the first description of the list, making one if there is none."""
         self.list = descs
         self.then = then
         if not descs:
-            descs.append(extra_descr_data())
+            descs.append(ExtraDescription())
         self.editing = descs[0]
         self.menu()
 
-    def following(self) -> extra_descr_data | None:
+    def following(self) -> ExtraDescription | None:
         i = next(i for i, e in enumerate(self.list) if e is self.editing)
         return self.list[i + 1] if i + 1 < len(self.list) else None
 
@@ -80,7 +80,7 @@ class ExtraDescs:
                 if self.finished():
                     following = self.following()
                     if following is None:
-                        following = extra_descr_data()
+                        following = ExtraDescription()
                         self.list.append(following)
                     self.editing = following
                 elif self.how.says_unfinished:

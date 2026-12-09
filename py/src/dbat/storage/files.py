@@ -17,7 +17,7 @@ import os
 import shutil
 
 from dbat.legacy.text import TextReader
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.util.encoding import decode, encode
 from dbat.util.formatting import Formattable, str_format
 from dbat.util.log import mud_log
@@ -32,11 +32,11 @@ def read(path: str | os.PathLike[str]) -> str:
 
 
 def open_text(path: str) -> TextReader:
-    """A reader of the file at path, named by it; load_error if it can't be read."""
+    """A reader of the file at path, named by it; LoadError if it can't be read."""
     try:
         return TextReader(path, read(path))
     except OSError:
-        raise load_error(path, 0, "can't be opened") from None
+        raise LoadError(path, 0, "can't be opened") from None
 
 
 def write_bytes(path: str | os.PathLike[str], data: bytes) -> None:

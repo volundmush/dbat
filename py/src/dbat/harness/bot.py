@@ -393,9 +393,9 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     every player saved again, and what came out differently noted. Objects only come back with a player in the game,
     given new unique ids the first time, so then only whether each is still there is noted; then the game is stopped
     and booted again, and each object file must come out as it went in."""
+    from dbat.entities.character import PlayerSpecials
     from dbat.entities.characters import clear_char
     from dbat.storage.players import load_player, save_player
-    from dbat.structs import player_special_data
 
     when = g.pinned_time
     _save_everything(g)
@@ -422,7 +422,7 @@ def _restart(g: GameWorld, before: dict[str, bytes], out: list[str]) -> None:
     for i in range(g.top_of_p_table + 1):
         pc = Character(g)
         clear_char(pc)
-        pc.player_specials = player_special_data()
+        pc.player_specials = PlayerSpecials()
         position = load_player(g.player_table[i].name, pc)
         if position >= 0:
             pc.pfilepos = position  # save_player() skips characters without one

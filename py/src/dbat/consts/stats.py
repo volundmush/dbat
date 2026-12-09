@@ -7,14 +7,14 @@ from typing import TYPE_CHECKING
 from dbat.game_enum import GameEnum
 
 if TYPE_CHECKING:
-    from dbat.structs import abil_data
+    from dbat.entities.character import AbilityScores
 
 __all__ = ["Stat"]
 
 
 class Stat(GameEnum):
-    """An ability. A member is `NAME = id, label, short, field`: short is what players type, and field where abil_data
-    keeps it."""
+    """An ability. A member is `NAME = id, label, short, field`: short is what players type, and field where
+    AbilityScores keeps it."""
 
     short: str
     field: str
@@ -30,9 +30,9 @@ class Stat(GameEnum):
     CONSTITUTION = 4, "constitution", "con", "con"
     SPEED = 5, "speed", "spd", "cha"
 
-    def of(self, abilities: abil_data) -> int:
+    def of(self, abilities: AbilityScores) -> int:
         """This one of a character's real or affected abilities."""
         return getattr(abilities, self.field)
 
-    def set_in(self, abilities: abil_data, value: int) -> None:
+    def set_in(self, abilities: AbilityScores, value: int) -> None:
         setattr(abilities, self.field, value)

@@ -16,7 +16,7 @@ from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 from dbat.vnum import obj_vnum
-lazy from dbat.systems.search import get_char_vis, search_target
+lazy from dbat.systems.search import SearchTarget, get_char_vis
 
 __all__ = ["BallText", "ChargedBall"]
 
@@ -61,7 +61,7 @@ class ChargedBall(KiAttack):
 
     def find_target(self) -> bool:
         ch = self.ch
-        vict = get_char_vis(ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
+        vict = get_char_vis(ch, SearchTarget(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             vict = ch.fighting
             if vict is None or vict.in_room != ch.in_room:

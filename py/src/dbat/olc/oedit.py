@@ -62,7 +62,7 @@ from dbat.olc.widgets import FlagMenu, list_columns
 from dbat.skills import Skill, Spell, is_spell, label_of
 from dbat.storage.boards import create_board, save_board
 from dbat.storage.world import save_objects
-from dbat.structs import extra_descr_data, obj_vnum
+from dbat.structs import ExtraDescription, obj_vnum
 from dbat.systems.feats import find_feat_num
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -136,7 +136,7 @@ _TEXTS = (
 )
 
 
-def _show_extra_desc(d: GameSession, desc: extra_descr_data, has_next: bool) -> None:
+def _show_extra_desc(d: GameSession, desc: ExtraDescription, has_next: bool) -> None:
     clear_screen(d)
     d.send("Extra desc menu\r\n@g1@n) Keyword: @y{}@n\r\n@g2@n) Description:\r\n@y{}@n\r\n"
         "@g3@n) Goto next description: {}\r\n@g0@n) Quit\r\nEnter choice : ",

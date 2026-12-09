@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from enum import Enum, auto
 from typing import Final
 
-from dbat.c_enum import c_enum
 from dbat.flags import GameFlag
 from dbat.game_enum import GameEnum
 from dbat.vnum import mob_vnum
@@ -22,19 +22,21 @@ __all__ = [
     "TRIG_NEW",
     "TRIG_RESTART",
     "UID_CHAR",
+    "Consume",
     "MobTrig",
     "ObjTrig",
     "OcmdWhere",
     "ScriptType",
     "WldTrig",
-    "consume_cmd",
 ]
 
 
-class consume_cmd(c_enum):
-    eat = 1
-    drink = 2
-    quaff = 3
+class Consume(Enum):
+    """How an object is consumed, for its consume triggers."""
+
+    EAT = auto()
+    DRINK = auto()
+    QUAFF = auto()
 
 
 TRIG_NEW: Final = 0

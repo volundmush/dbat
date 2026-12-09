@@ -6,6 +6,7 @@ from typing import Final
 
 __all__ = ["ALIAS_COMPLEX", "ALIAS_GLOB_CHAR", "ALIAS_SEP_CHAR", "ALIAS_SIMPLE", "ALIAS_VAR_CHAR"]
 
+
 ALIAS_SIMPLE: Final = 0
 ALIAS_COMPLEX: Final = 1
 ALIAS_SEP_CHAR: Final = 59

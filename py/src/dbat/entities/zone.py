@@ -7,12 +7,28 @@ from dataclasses import dataclass, field
 
 from dbat.consts import ZoneFlag
 from dbat.entities.entity import Entity
+from dbat.util.formatting import Char
 from dbat.vnum import zone_vnum
-lazy from dbat.structs import Char, reset_com
 lazy from dbat.systems.zone_reset import reset_zone
 lazy from dbat.vnum import room_vnum
 
-__all__ = ["Zone"]
+__all__ = ["ResetCommand", "Zone"]
+
+
+@dataclass(slots=True, eq=False)
+class ResetCommand:
+    """dbat/zones.hpp"""
+
+    command: Char = Char(0)
+    if_flag: bool = False
+    arg1: int = 0
+    arg2: int = 0
+    arg3: int = 0
+    arg4: int = 0
+    arg5: int = 0
+    line: int = 0
+    sarg1: str = ""
+    sarg2: str = ""
 
 
 @dataclass(slots=True, eq=False)
@@ -30,14 +46,14 @@ class Zone(Entity):
     min_level: int = 0
     max_level: int = 0
     zone_flags: ZoneFlag = field(default_factory=lambda: ZoneFlag(0))
-    cmd: list[reset_com] = field(default_factory=lambda: [])
+    cmd: list[ResetCommand] = field(default_factory=lambda: [])
 
     # ---- the reset commands as the editors change them (they end with an 'S') ----
 
     @staticmethod
-    def no_commands() -> list[reset_com]:
+    def no_commands() -> list[ResetCommand]:
         """A command list with none in it: only the closing 'S'"""
-        return [reset_com(command=Char.of("S"))]
+        return [ResetCommand(command=Char.of("S"))]
 
     def command_count(self) -> int:
         """The commands before the closing 'S'."""
@@ -46,7 +62,7 @@ class Zone(Entity):
             count += 1
         return count
 
-    def insert_command(self, command: reset_com, pos: int) -> None:
+    def insert_command(self, command: ResetCommand, pos: int) -> None:
         """A copy of command (which may be in the list) put at pos."""
         if not self.cmd:
             self.cmd = Zone.no_commands()
@@ -56,7 +72,7 @@ class Zone(Entity):
         """A new, blank command ('N') put at pos; False if pos is past the end."""
         if pos < 0 or pos > self.command_count():
             return False
-        self.insert_command(reset_com(command=Char.of("N")), pos)
+        self.insert_command(ResetCommand(command=Char.of("N")), pos)
         return True
 
     def delete_command(self, pos: int) -> None:

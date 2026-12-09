@@ -6,16 +6,16 @@ import pytest
 
 from dbat.consts import Mutation
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.game_world import game_world_create
-from dbat.legacy.pfile import PFILE_TAGS, genome_numbers, loads, pfile_writer
+from dbat.legacy.pfile import PFILE_TAGS, PfileWriter, genome_numbers, loads
 from dbat.legacy.text import TextReader
 from dbat.races import GENOMES, Race, genome_by_id, genome_id, genome_name
-from dbat.structs import player_special_data
 
 
 def _of(race: Race) -> Character:
     ch = Character(game_world_create())
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     ch.race = race
     return ch
 
@@ -63,5 +63,5 @@ def test_a_players_file(race: Race, lines: str, numbers: list[int]) -> None:
     out: list[str] = []
     for tag in PFILE_TAGS:
         if tag.tag in ("Geno", "Gen1") and tag.write is not None:
-            tag.write(pfile_writer(ch.world, ch, out, []), tag.tag)
+            tag.write(PfileWriter(ch.world, ch, out, []), tag.tag)
     assert "".join(out) == "".join(f"{t}: {n}\n" for t, n in zip(("Geno", "Gen1"), numbers, strict=False))

@@ -2,23 +2,24 @@
 
 The C++ finders take the name and the count ("2.sword" is the second sword) by reference, and change them: the count
 goes down as matches are passed, get_number() takes the "2." off the name, and get_char_room_vis() capitalises it as
-its scan reaches that comparison (quirk), which the caller then sees too. A search_target holds both, so the Python
+its scan reaches that comparison (quirk), which the caller then sees too. A SearchTarget holds both, so the Python
 finders change it the same way."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 
-from dbat.consts import AdminLevel, FindFlag, ItemType, WearSlot, find_dots
+from dbat.consts import AdminLevel, FindDots, FindFlag, ItemType, WearSlot
 from dbat.entities import Character, Object
 from dbat.entities.components import Equipment
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.util.ctype import is_alpha, is_digit, to_lower
 from dbat.util.stringutils import CAP, is_abbrev, is_number, parse_int
 from dbat.vnum import obj_vnum, room_vnum
 
 __all__ = [
+    "SearchTarget",
     "find_all_dots",
     "generic_find",
     "get_char_room",
@@ -36,7 +37,6 @@ __all__ = [
     "is_name",
     "isname",
     "obj_named_and_visible",
-    "search_target",
 ]
 
 
@@ -62,7 +62,7 @@ def isname(str_: str, namelist: str) -> bool:
         start = end + 1
 
 
-def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: id_list) -> Object | None:
+def get_obj_in_list_num(g: GameWorld, num: obj_vnum, list_: IdList) -> Object | None:
     """The first object of the list (newest first) of that vnum."""
     for id_ in list_.ids():
         i = g.objects.find(id_)
@@ -80,14 +80,14 @@ def get_obj_num(g: GameWorld, nr: obj_vnum) -> Object | None:
 
 
 @dataclass(slots=True)
-class search_target:
+class SearchTarget:
     """A finder's name and count, as the C++ passes them by reference; number None is "work it out from the name"."""
 
     name: str
     number: int | None = None
 
 
-def get_number(t: search_target) -> int:
+def get_number(t: SearchTarget) -> int:
     """The count in a "2.name" (taken off the name), 1 for none, 0 for one that isn't a number."""
     dot = t.name.find(".")
     if dot == -1:
@@ -99,7 +99,7 @@ def get_number(t: search_target) -> int:
     return parse_int(number)
 
 
-def _count(t: search_target) -> int:
+def _count(t: SearchTarget) -> int:
     if t.number is None:
         t.number = get_number(t)
     return t.number
@@ -139,7 +139,7 @@ def _people(g: GameWorld, room: room_vnum | None) -> list[int]:
     return r.people.ids() if r is not None else []
 
 
-def get_player_vis(ch: Character, t: search_target, inroom: FindFlag | None) -> Character | None:
+def get_player_vis(ch: Character, t: SearchTarget, inroom: FindFlag | None) -> Character | None:
     g = ch.world
     _count(t)
     assert t.number is not None
@@ -159,7 +159,7 @@ def get_player_vis(ch: Character, t: search_target, inroom: FindFlag | None) -> 
     return None
 
 
-def get_char_room_vis(ch: Character, t: search_target) -> Character | None:
+def get_char_room_vis(ch: Character, t: SearchTarget) -> Character | None:
     g = ch.world
     _count(t)
     assert t.number is not None
@@ -168,7 +168,7 @@ def get_char_room_vis(ch: Character, t: search_target) -> Character | None:
         return ch
     # 0.<name> means PC with name
     if t.number == 0:
-        return get_player_vis(ch, search_target(t.name), FindFlag.CHAR_ROOM)
+        return get_player_vis(ch, SearchTarget(t.name), FindFlag.CHAR_ROOM)
 
     def found(i: Character) -> bool:
         if not ch.can_see(i):
@@ -230,7 +230,7 @@ def get_char_room_vis(ch: Character, t: search_target) -> Character | None:
     return None
 
 
-def get_char_world_vis(ch: Character, t: search_target) -> Character | None:
+def get_char_world_vis(ch: Character, t: SearchTarget) -> Character | None:
     g = ch.world
     _count(t)
     i = get_char_room_vis(ch, t)
@@ -238,7 +238,7 @@ def get_char_world_vis(ch: Character, t: search_target) -> Character | None:
         return i
     assert t.number is not None
     if t.number == 0:
-        return get_player_vis(ch, search_target(t.name), None)
+        return get_player_vis(ch, SearchTarget(t.name), None)
     for _, tch in list(g.characters.visit()):
         if not t.number:
             break
@@ -253,7 +253,7 @@ def get_char_world_vis(ch: Character, t: search_target) -> Character | None:
     return None
 
 
-def get_char_vis(ch: Character, t: search_target, where: FindFlag) -> Character | None:
+def get_char_vis(ch: Character, t: SearchTarget, where: FindFlag) -> Character | None:
     if where == FindFlag.CHAR_ROOM:
         return get_char_room_vis(ch, t)
     if where == FindFlag.CHAR_WORLD:
@@ -265,7 +265,7 @@ def obj_named_and_visible(ch: Character, name: str, obj: Object) -> bool:
     return isname(name, obj.name) and (ch.can_see_object(obj) or obj.type_flag == ItemType.LIGHT)
 
 
-def get_obj_in_list_vis(ch: Character, t: search_target, list_: id_list) -> Object | None:
+def get_obj_in_list_vis(ch: Character, t: SearchTarget, list_: IdList) -> Object | None:
     g = ch.world
     _count(t)
     assert t.number is not None
@@ -284,7 +284,7 @@ def get_obj_in_list_vis(ch: Character, t: search_target, list_: id_list) -> Obje
     return None
 
 
-def get_obj_vis(ch: Character, t: search_target) -> Object | None:
+def get_obj_vis(ch: Character, t: SearchTarget) -> Object | None:
     """An object ch can see: carried, in the room, or anywhere."""
     g = ch.world
     _count(t)
@@ -309,7 +309,7 @@ def get_obj_vis(ch: Character, t: search_target) -> Object | None:
     return None
 
 
-def get_obj_pos_in_equip_vis(ch: Character, t: search_target, equipment: Equipment) -> WearSlot | None:
+def get_obj_pos_in_equip_vis(ch: Character, t: SearchTarget, equipment: Equipment) -> WearSlot | None:
     _count(t)
     assert t.number is not None
     if t.number == 0:
@@ -323,7 +323,7 @@ def get_obj_pos_in_equip_vis(ch: Character, t: search_target, equipment: Equipme
     return None
 
 
-def get_obj_in_equip_vis(ch: Character, t: search_target, equipment: Equipment) -> Object | None:
+def get_obj_in_equip_vis(ch: Character, t: SearchTarget, equipment: Equipment) -> Object | None:
     pos = get_obj_pos_in_equip_vis(ch, t, equipment)
     return equipment[pos] if pos is not None else None
 
@@ -359,13 +359,13 @@ def is_name(str_: str, namelist: str) -> bool:
         n += 1  # first char of new name
 
 
-def find_all_dots(arg: str) -> tuple[find_dots, str]:
+def find_all_dots(arg: str) -> tuple[FindDots, str]:
     """ "all", "all.name" or one: which, and arg with any "all." taken off."""
     if arg == "all":
-        return find_dots.all, arg
+        return FindDots.ALL, arg
     if arg.startswith("all."):
-        return find_dots.alldot, arg[4:]
-    return find_dots.indiv, arg
+        return FindDots.ALLDOT, arg[4:]
+    return FindDots.INDIV, arg
 
 
 def generic_find(arg: str, where: FindFlag, ch: Character
@@ -379,7 +379,7 @@ def generic_find(arg: str, where: FindFlag, ch: Character
     name, _ = take_arg(arg)
     if not name:
         return None, None, None
-    t = search_target(name)
+    t = SearchTarget(name)
     t.number = get_number(t)
     if not t.number:
         return None, None, None
@@ -415,7 +415,7 @@ def generic_find(arg: str, where: FindFlag, ch: Character
     return None, None, None
 
 
-def get_char_room(g: GameWorld, t: search_target, room: room_vnum | None) -> Character | None:
+def get_char_room(g: GameWorld, t: SearchTarget, room: room_vnum | None) -> Character | None:
     """The t.number-th character in room whose alias has t.name, seen or not."""
     number = _count(t)
     if number == 0:

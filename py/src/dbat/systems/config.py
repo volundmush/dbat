@@ -4,7 +4,7 @@ a "tag = value" line each (what each tag sets is cedit's config_load_option())."
 from __future__ import annotations
 
 from dbat.consts import CreationMethod
-from dbat.consts.other.config import (
+from dbat.consts.config import (
     DFLT_DIR,
     DFLT_IP,
     DFLT_PORT,

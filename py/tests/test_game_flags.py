@@ -60,9 +60,9 @@ def test_families_dont_mix() -> None:
 def test_entity_flags() -> None:
     from dbat.consts import AffFlag, ExtraFlag, PlayerFlag, RoomFlag
     from dbat.entities import Character, Object, Room
+    from dbat.entities.character import PlayerSpecials
     from dbat.entities.flags import has_flag, set_flag, toggle_flag
     from dbat.entities.game_world import game_world_create
-    from dbat.structs import player_special_data
 
     g = game_world_create()
     ch, obj = Character(g), Object(g)
@@ -75,7 +75,7 @@ def test_entity_flags() -> None:
 
     set_flag(ch, PlayerFlag.KILLER)  # no player data (an NPC): nowhere to write
     assert not has_flag(ch, PlayerFlag.KILLER)
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     set_flag(ch, PlayerFlag.KILLER)
     assert has_flag(ch, PlayerFlag.KILLER)
 

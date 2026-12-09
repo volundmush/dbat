@@ -4,11 +4,12 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["cmd_door"]
 
-cmd_door: Final = name_table(
+
+cmd_door: Final = NameTable(
     (
         "open",
         "close",

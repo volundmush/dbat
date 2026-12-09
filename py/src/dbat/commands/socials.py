@@ -10,7 +10,7 @@ from dbat.commands.table import CommandTable
 from dbat.consts import AdminLevel, Sex
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.structs import GameWorld, social_messg
+from dbat.structs import GameWorld, SocialMessages
 from dbat.util.args import take_arg
 from dbat.util.ctype import lower
 from dbat.util.formatting import str_format
@@ -29,7 +29,7 @@ def create_command_list(g: GameWorld) -> None:
 
     table = CommandTable(load(), socials, Social)
     for i, e in enumerate(table.entries):
-        if isinstance(e.data, social_messg):
+        if isinstance(e.data, SocialMessages):
             e.data.act_nr = i + 1
     g.commands = table
     mud_log("Command info rebuilt, {:d} total commands.", len(table.entries) + 1)  # (the old count had RESERVED)
@@ -45,7 +45,7 @@ def _find_action(g: GameWorld, cmd: Match | None) -> int:
     import bisect
 
     social = cmd.data if cmd else None
-    if not isinstance(social, social_messg) or g.top_of_socialt < 0:
+    if not isinstance(social, SocialMessages) or g.top_of_socialt < 0:
         return -1
     socials = g.soc_mess_list[: g.top_of_socialt + 1]
     i = bisect.bisect_left(socials, social.act_nr, key=lambda s: s.act_nr)
@@ -63,7 +63,7 @@ class Social(Command):
         g, ch, argument = self.g, self.ch, self.args
         from dbat.consts import FindFlag
         from dbat.net.messages import To, act
-        from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
+        from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis
 
         act_nr = _find_action(g, self.match)
         if act_nr < 0:
@@ -84,7 +84,7 @@ class Social(Command):
         if not action.char_found:  # the target word only counts for socials that take one
             arg = ""
 
-        t = search_target(arg)
+        t = SearchTarget(arg)
         vict = get_char_vis(ch, t, FindFlag.CHAR_ROOM)
         if vict is None:
             if action.char_obj_found:
@@ -153,14 +153,14 @@ def do_insult(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.consts import FindFlag
     from dbat.net.messages import To, act
-    from dbat.systems.search import get_char_vis, search_target
+    from dbat.systems.search import SearchTarget, get_char_vis
     from dbat.util.rng import rand_number
 
     arg, _ = take_arg(argument)
     if not arg:
         ch.send("I'm sure you don't want to insult *everybody*...\r\n")
         return
-    victim = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
+    victim = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM)
     if victim is None:
         ch.send("Can't hear you!\r\n")
         return
@@ -179,7 +179,7 @@ def do_gmote(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.consts import FindFlag, RoomFlag
     from dbat.net.messages import To, act
-    from dbat.systems.search import get_char_vis, search_target
+    from dbat.systems.search import SearchTarget, get_char_vis
     from dbat.util.args import skip_spaces, take_word
 
     buf, rest = take_word(argument)
@@ -206,7 +206,7 @@ def do_gmote(ch: Character, argument: str) -> None:
             return
         seen = _message_text(action.others_no_arg)
     else:
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("{}\r\n", _message_text(action.not_found))
             return

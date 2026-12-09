@@ -8,7 +8,7 @@ samples (py/tests/fixtures/files). A case loads one sample, as it is or with one
   drop  the line is gone
   word  the line's first number is a word
 into a fresh world, through the kind's own loader, in a directory of its own. Its record is what the loader returned
-(or the load_error it raised, or the kind of exception it crashed with), the log lines, and every field the load
+(or the LoadError it raised, or the kind of exception it crashed with), the log lines, and every field the load
 changed: the world's (or a part of it), and the character's or account's it loaded into.
 
     python -m dbat.harness.files [--record] [ONLY]
@@ -51,7 +51,7 @@ def _slot_names(cls: type) -> list[str]:
 
 
 def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth: int = 0) -> None:
-    from dbat.registry import id_list, id_table, vnum_table
+    from dbat.registry import IdList, IdTable, VnumTable
     from dbat.vnum import vnum
 
     if x is None or isinstance(x, (bool, int, float, str, bytes, vnum)):
@@ -85,14 +85,14 @@ def _flatten(x: Any, path: str, out: dict[str, str], seen: dict[int, str], depth
     if isinstance(x, (set, frozenset)):
         out[path] = "{" + ", ".join(sorted(_key(v) for v in x)) + "}"  # type: ignore[union-attr]
         return
-    if isinstance(x, (id_table, vnum_table)):
+    if isinstance(x, (IdTable, VnumTable)):
         items: list[tuple[Any, Any]] = list(x.visit())  # pyright: ignore[reportUnknownMemberType, reportUnknownArgumentType]
         if not items:
             out[path] = "(empty)"
         for k, v in items:
             _flatten(v, f"{path}[{_key(k)}]", out, seen, depth + 1)
         return
-    if isinstance(x, id_list):
+    if isinstance(x, IdList):
         out[path] = f"ids {x.ids()}"
         return
     names = [f.name for f in fields(x)] if is_dataclass(x) else _slot_names(type(x))  # pyright: ignore[reportUnknownArgumentType]
@@ -268,6 +268,7 @@ def _load_world_file(read: Callable[[Any, Any], None]) -> Callable[[case_context
 
 def _kinds() -> list[kind]:
     from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
+    from dbat.net.accounts import Account
     from dbat.storage.boards import load_board
     from dbat.storage.etc import (
         load_assemblies,
@@ -295,7 +296,6 @@ def _kinds() -> list[kind]:
     from dbat.storage.rent import load_rent
     from dbat.storage.text import load_context_help, load_levels, load_socials, read_page
     from dbat.storage.world import read_index
-    from dbat.structs import Account
     from dbat.vnum import obj_vnum, room_vnum
 
     w = WORLD
@@ -624,10 +624,10 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     it, and writes in out what changed since before it (the caller replaces that for a damaged file, with what
     differs from the file as it is)."""
     from dbat.entities import Character
+    from dbat.entities.character import PlayerSpecials
     from dbat.entities.characters import clear_char
-    from dbat.load_error import load_error
+    from dbat.load_error import LoadError
     from dbat.net.session import GameSession
-    from dbat.structs import player_special_data
     from dbat.util.encoding import encode
     from dbat.util.log import set_logfile
 
@@ -644,7 +644,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     if k.player:
         c.ch = Character(g)
         clear_char(c.ch)
-        c.ch.player_specials = player_special_data()
+        c.ch.player_specials = PlayerSpecials()
         c.ch.name = k.player
         c.ch.id = c.ch.idnum = 7
         if k.name == "player":
@@ -665,7 +665,7 @@ def _play(k: kind, text: str, g: Any, out: list[str]) -> dict[str, str]:
     try:
         result = k.load(c)
         out.append("returned\n")
-    except load_error as e:
+    except LoadError as e:
         out.append(f"load_error: {e.text()}\n")
     except SystemExit as e:
         out.append(f"exit: {e.code}\n")

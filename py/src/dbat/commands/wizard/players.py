@@ -37,6 +37,7 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.field_paths import set_path, setter
 from dbat.entities.flags import has_flag, set_flag, toggle_flag
@@ -46,12 +47,12 @@ from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import To, act
 from dbat.skills import UNUSED_LABEL, Skill, label_of
 from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
-from dbat.structs import GameWorld, player_special_data, room_vnum, zone_vnum
+from dbat.structs import GameWorld, room_vnum, zone_vnum
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
 from dbat.systems.races import race_find, racial_body_parts
 from dbat.systems.rent import rent_out
-from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, isname, search_target
+from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis, get_player_vis, isname
 from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -192,7 +193,7 @@ class CmdApprove(Command):
         if not arg:
             ch.send("What player do you want to approve as having an acceptable bio?\r\n")
             return
-        found = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
+        found = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
         if self.reject(found):
             return
         if has_flag(found, PlayerFlag.BIOGR):
@@ -351,7 +352,7 @@ class CmdLockout(Command):
             _print_lockout(ch)
             return
 
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             _lock_write(ch, arg)
             return
@@ -377,7 +378,7 @@ class CmdAdvance(Command):
         if not name:
             ch.send("Advance who?\r\n")
             return
-        victim = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
+        victim = get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_WORLD)
         if victim is None:
             ch.send("That player is not here.\r\n")
             return
@@ -492,7 +493,7 @@ class CmdRestore(Command):
                     j.character.restore_by(ch)
             ch.send("Okay.\r\n")
             return
-        vict = self.find_char(search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        vict = self.find_char(SearchTarget(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if self.reject(vict):
             return
         if not vict.is_npc() and ch is not vict and vict.admlevel >= ch.admlevel:
@@ -552,7 +553,7 @@ class WizUtil(Command):
         if not arg:
             ch.send("Yes, but for whom?!?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
         if self.reject(vict):
             return
         if vict.is_npc():
@@ -1011,7 +1012,7 @@ def _done_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Calla
 
 
 @dataclass(frozen=True, slots=True)
-class _set_field:
+class _SetField:
     name: str
     level: int
     pcnpc: int
@@ -1021,146 +1022,144 @@ class _set_field:
 
 # Matched exactly, then by prefix, in this order.
 _SET_FIELDS = (
-    _set_field("brief", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.BRIEF)),
-    _set_field("invstart", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.INVSTART)),
-    _set_field("title", AdminLevel.GOD, _PC, _MISC, _set_title),
-    _set_field("nosummon", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_nosummon),
-    _set_field("maxpl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_hit"), "maxpl")),
-    _set_field("maxki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_mana"), "maxki")),
-    _set_field("maxst", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_move"), "maxsta")),
-    _set_field("pl", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy hit field it set no longer exists
-    _set_field(
-        "ki", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing
-    ),  # the legacy mana field it set no longer exists
-    _set_field(
+    _SetField("brief", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.BRIEF)),
+    _SetField("invstart", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.INVSTART)),
+    _SetField("title", AdminLevel.GOD, _PC, _MISC, _set_title),
+    _SetField("nosummon", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_nosummon),
+    _SetField("maxpl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_hit"), "maxpl")),
+    _SetField("maxki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_mana"), "maxki")),
+    _SetField("maxst", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("max_move"), "maxsta")),
+    _SetField("pl", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy hit field it set no longer exists
+    _SetField("ki", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing),  # the legacy mana field it set no longer exists
+    _SetField(
         "sta", AdminLevel.BUILDER, _BOTH, _NUMBER, _does_nothing
     ),  # the legacy move field it set no longer exists
-    _set_field(
+    _SetField(
         "align", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("alignment"), "align", -1000, 1000, True)
     ),
-    _set_field("str", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.str"), "str", 0, 100, True)),
-    _set_field(
+    _SetField("str", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.str"), "str", 0, 100, True)),
+    _SetField(
         "stradd",
         AdminLevel.IMPLEMENTOR,
         _BOTH,
         _NUMBER,
         lambda s: s.says("Setting str_add does nothing now.\r\n", True),
     ),
-    _set_field(
+    _SetField(
         "int", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.intel"), "intel", 0, 100, True)
     ),
-    _set_field("wis", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.wis"), "wis", 0, 100, True)),
-    _set_field("dex", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.dex"), "dex", 0, 100, True)),
-    _set_field("con", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.con"), "con", 0, 100, True)),
-    _set_field("cha", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.cha"), "speed", 0, 100, True)),
-    _set_field(
+    _SetField("wis", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.wis"), "wis", 0, 100, True)),
+    _SetField("dex", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.dex"), "dex", 0, 100, True)),
+    _SetField("con", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.con"), "con", 0, 100, True)),
+    _SetField("cha", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("real_abils.cha"), "speed", 0, 100, True)),
+    _SetField(
         "ac", AdminLevel.IMPLEMENTOR, _BOTH, _NUMBER, _logged_set(setter("armor"), "armor index", -100, 500, True)
     ),
-    _set_field("zenni", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("gold"), "zenni", 0, 100000000)),
-    _set_field("bank", AdminLevel.BUILDER, _PC, _NUMBER, _logged_set(setter("bank_gold"), "bank", 0, 100000000)),
-    _set_field("exp", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("exp"), "exp", 0, 50000000)),
-    _set_field("accuracy", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _does_nothing),
-    _set_field("damage", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _does_nothing),  # damage mod no longer exists
-    _set_field("invis", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _set_invis),
-    _set_field(
+    _SetField("zenni", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("gold"), "zenni", 0, 100000000)),
+    _SetField("bank", AdminLevel.BUILDER, _PC, _NUMBER, _logged_set(setter("bank_gold"), "bank", 0, 100000000)),
+    _SetField("exp", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("exp"), "exp", 0, 50000000)),
+    _SetField("accuracy", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _does_nothing),
+    _SetField("damage", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _does_nothing),  # damage mod no longer exists
+    _SetField("invis", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _set_invis),
+    _SetField(
         "nohassle",
         AdminLevel.VICE_ADMIN,
         _PC,
         _BINARY,
         lambda s: not s.not_godly_enough() and _pref(PrefFlag.NOHASSLE)(s),
     ),
-    _set_field("frozen", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_frozen),
-    _set_field("practices", AdminLevel.BUILDER, _PC, _NUMBER, _practices),
-    _set_field("lessons", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _practices),
-    _set_field("drunk", AdminLevel.GOD, _BOTH, _MISC, _condition(Condition.DRUNK)),
-    _set_field("hunger", AdminLevel.BUILDER, _BOTH, _MISC, _condition(Condition.HUNGER)),
-    _set_field("thirst", AdminLevel.BUILDER, _BOTH, _MISC, _condition(Condition.THIRST)),
-    _set_field("killer", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.KILLER)),
-    _set_field("thief", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.THIEF)),
-    _set_field("level", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _set_level),
-    _set_field("room", AdminLevel.IMPLEMENTOR, _BOTH, _NUMBER, _set_room),
-    _set_field("roomflag", AdminLevel.VICE_ADMIN, _PC, _BINARY, _pref(PrefFlag.ROOMFLAGS)),
-    _set_field("siteok", AdminLevel.VICE_ADMIN, _PC, _BINARY, _act_flag(PlayerFlag.SITEOK)),
-    _set_field("deleted", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.DELETED)),
-    _set_field("class", AdminLevel.VICE_ADMIN, _BOTH, _MISC, _set_class),
-    _set_field("nowizlist", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.NOWIZLIST)),
-    _set_field("quest", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.QUEST)),
-    _set_field("loadroom", AdminLevel.VICE_ADMIN, _PC, _MISC, _set_loadroom),
-    _set_field("color", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.COLOR)),
-    _set_field("idnum", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _set_idnum),
-    _set_field("passwd", AdminLevel.IMPLEMENTOR, _PC, _MISC, _set_passwd),
-    _set_field("nodelete", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.NODELETE)),
-    _set_field("sex", AdminLevel.VICE_ADMIN, _BOTH, _MISC, _set_sex),
-    _set_field("age", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _set_age),
-    _set_field("height", AdminLevel.GOD, _BOTH, _NUMBER, _set_height),
-    _set_field("weight", AdminLevel.GOD, _BOTH, _NUMBER, _set_weight),
-    _set_field("olc", AdminLevel.GREATER_GOD, _PC, _MISC, _set_olc),
-    _set_field("race", AdminLevel.VICE_ADMIN, _PC, _MISC, _set_race),
-    _set_field(
+    _SetField("frozen", AdminLevel.GREATER_GOD, _PC, _BINARY, _set_frozen),
+    _SetField("practices", AdminLevel.BUILDER, _PC, _NUMBER, _practices),
+    _SetField("lessons", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _practices),
+    _SetField("drunk", AdminLevel.GOD, _BOTH, _MISC, _condition(Condition.DRUNK)),
+    _SetField("hunger", AdminLevel.BUILDER, _BOTH, _MISC, _condition(Condition.HUNGER)),
+    _SetField("thirst", AdminLevel.BUILDER, _BOTH, _MISC, _condition(Condition.THIRST)),
+    _SetField("killer", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.KILLER)),
+    _SetField("thief", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.THIEF)),
+    _SetField("level", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _set_level),
+    _SetField("room", AdminLevel.IMPLEMENTOR, _BOTH, _NUMBER, _set_room),
+    _SetField("roomflag", AdminLevel.VICE_ADMIN, _PC, _BINARY, _pref(PrefFlag.ROOMFLAGS)),
+    _SetField("siteok", AdminLevel.VICE_ADMIN, _PC, _BINARY, _act_flag(PlayerFlag.SITEOK)),
+    _SetField("deleted", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.DELETED)),
+    _SetField("class", AdminLevel.VICE_ADMIN, _BOTH, _MISC, _set_class),
+    _SetField("nowizlist", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.NOWIZLIST)),
+    _SetField("quest", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.QUEST)),
+    _SetField("loadroom", AdminLevel.VICE_ADMIN, _PC, _MISC, _set_loadroom),
+    _SetField("color", AdminLevel.GOD, _PC, _BINARY, _pref(PrefFlag.COLOR)),
+    _SetField("idnum", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _set_idnum),
+    _SetField("passwd", AdminLevel.IMPLEMENTOR, _PC, _MISC, _set_passwd),
+    _SetField("nodelete", AdminLevel.GOD, _PC, _BINARY, _act_flag(PlayerFlag.NODELETE)),
+    _SetField("sex", AdminLevel.VICE_ADMIN, _BOTH, _MISC, _set_sex),
+    _SetField("age", AdminLevel.VICE_ADMIN, _BOTH, _NUMBER, _set_age),
+    _SetField("height", AdminLevel.GOD, _BOTH, _NUMBER, _set_height),
+    _SetField("weight", AdminLevel.GOD, _BOTH, _NUMBER, _set_weight),
+    _SetField("olc", AdminLevel.GREATER_GOD, _PC, _MISC, _set_olc),
+    _SetField("race", AdminLevel.VICE_ADMIN, _PC, _MISC, _set_race),
+    _SetField(
         "trains",
         AdminLevel.VICE_ADMIN,
         _PC,
         _NUMBER,
         lambda s: (set_path(s.vict, "ability_trains", s.clamp(0, 500)), True)[1],
     ),
-    _set_field(
+    _SetField(
         "feats",
         AdminLevel.VICE_ADMIN,
         _PC,
         _NUMBER,
         lambda s: (set_path(s.vict, "feat_points", s.clamp(0, 500)), True)[1],
     ),
-    _set_field("ethic", AdminLevel.GOD, _BOTH, _NUMBER, _affects_again),
-    _set_field("unused1", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
-    _set_field("unused2", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
-    _set_field("adminlevel", AdminLevel.GREATER_GOD, _PC, _NUMBER, _set_adminlevel),
-    _set_field("hairl", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairLength, setter("hairl"))),
-    _set_field("hairs", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairStyle, setter("hairs"))),
-    _set_field("hairc", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairColor, setter("hairc"))),
-    _set_field("skin", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(SkinColor, setter("skin"))),
-    _set_field("eye", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(EyeColor, setter("eye"))),
-    _set_field("basepl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
-    _set_field("baseki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
-    _set_field("basest", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
-    _set_field(
+    _SetField("ethic", AdminLevel.GOD, _BOTH, _NUMBER, _affects_again),
+    _SetField("unused1", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
+    _SetField("unused2", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _affects_again),
+    _SetField("adminlevel", AdminLevel.GREATER_GOD, _PC, _NUMBER, _set_adminlevel),
+    _SetField("hairl", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairLength, setter("hairl"))),
+    _SetField("hairs", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairStyle, setter("hairs"))),
+    _SetField("hairc", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(HairColor, setter("hairc"))),
+    _SetField("skin", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(SkinColor, setter("skin"))),
+    _SetField("eye", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _look(EyeColor, setter("eye"))),
+    _SetField("basepl", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basepl"), "basepl")),
+    _SetField("baseki", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("baseki"), "baseki")),
+    _SetField("basest", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("basest"), "basest")),
+    _SetField(
         "droom",
         AdminLevel.GREATER_GOD,
         _BOTH,
         _NUMBER,
         lambda s: (set_path(s.vict, "droom", room_vnum(s.clamp(0, 20000))), True)[1],
     ),
-    _set_field("absorbs", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
-    _set_field(
+    _SetField("absorbs", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _logged_set(setter("absorbs"), "absorbs", 0, 3)),
+    _SetField(
         "ugp",
         AdminLevel.GREATER_GOD,
         _BOTH,
         _NUMBER,
         lambda s: (set_path(s.vict, "upgrade", s.vict.upgrade + s.clamp(1, 1000)), s.logged("upgrade points"))[1],
     ),
-    _set_field("aura", AdminLevel.IMMORTAL, _BOTH, _NUMBER, _aura),
-    _set_field("trp", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
-    _set_field("boost", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _quiet_set(setter("boosts"), -1000, 1000)),
-    _set_field("multi", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),
-    _set_field("deaths", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("dcount"), "death count", -1000, 1000)),
-    _set_field("user", AdminLevel.IMPLEMENTOR, _PC, _MISC, lambda s: s.says("No.", True)),
-    _set_field("phase", AdminLevel.IMMORTAL, _PC, _NUMBER, _set_phase),
-    _set_field(
+    _SetField("aura", AdminLevel.IMMORTAL, _BOTH, _NUMBER, _aura),
+    _SetField("trp", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, lambda s: s.says("Use the reward command.\r\n", True)),
+    _SetField("boost", AdminLevel.GREATER_GOD, _BOTH, _NUMBER, _quiet_set(setter("boosts"), -1000, 1000)),
+    _SetField("multi", AdminLevel.IMPLEMENTOR, _PC, _BINARY, _act_flag(PlayerFlag.MULTP)),
+    _SetField("deaths", AdminLevel.BUILDER, _BOTH, _NUMBER, _logged_set(setter("dcount"), "death count", -1000, 1000)),
+    _SetField("user", AdminLevel.IMPLEMENTOR, _PC, _MISC, lambda s: s.says("No.", True)),
+    _SetField("phase", AdminLevel.IMMORTAL, _PC, _NUMBER, _set_phase),
+    _SetField(
         "racial", AdminLevel.IMMORTAL, _PC, _NUMBER, lambda s: (s.vict.set_racial_preference(s.clamp(1, 3)), True)[1]
     ),
-    _set_field("slots", AdminLevel.IMMORTAL, _PC, _NUMBER, _logged_set(setter("skill_slots"), "skill slots", 1, 1000)),
-    _set_field("feature", AdminLevel.IMMORTAL, _PC, _BINARY, lambda s: (set_path(s.vict, "feature", ""), True)[1]),
-    _set_field(
+    _SetField("slots", AdminLevel.IMMORTAL, _PC, _NUMBER, _logged_set(setter("skill_slots"), "skill slots", 1, 1000)),
+    _SetField("feature", AdminLevel.IMMORTAL, _PC, _BINARY, lambda s: (set_path(s.vict, "feature", ""), True)[1]),
+    _SetField(
         "tclass", AdminLevel.VICE_ADMIN, _PC, _NUMBER, _logged_set(setter("transclass"), "transformation class", 1, 3)
     ),
-    _set_field("clones", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _done_set(setter("clones"), 1, 3)),
-    _set_field("armor", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _done_set(setter("armor"), 0, 1000000)),
+    _SetField("clones", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _done_set(setter("clones"), 1, 3)),
+    _SetField("armor", AdminLevel.IMPLEMENTOR, _PC, _NUMBER, _done_set(setter("armor"), 0, 1000000)),
 )
 
 # What a field no one has heard of is taken as.
-_UNKNOWN_FIELD = _set_field("", 0, _BOTH, _MISC, _cant_set)
+_UNKNOWN_FIELD = _SetField("", 0, _BOTH, _MISC, _cant_set)
 
 
-def _find_set_field(field: str) -> _set_field:
+def _find_set_field(field: str) -> _SetField:
     found = next((f for f in _SET_FIELDS if field == f.name), None)
     if found is None:
         found = next((f for f in _SET_FIELDS if f.name.startswith(field)), None)
@@ -1186,7 +1185,7 @@ def _strtoll(s: str) -> int:
     return max(-(2**63), min(2**63 - 1, v))
 
 
-def _perform_set(ch: Character, vict: Character, f: _set_field, val_arg: str) -> bool:
+def _perform_set(ch: Character, vict: Character, f: _SetField, val_arg: str) -> bool:
     # Check to make sure all the levels are correct
     g = ch.world
     if ch.admlevel != AdminLevel.IMPLEMENTOR and not vict.is_npc() and ch.admlevel <= vict.admlevel and vict is not ch:
@@ -1253,13 +1252,13 @@ class CmdSet(Command):
         # find the target
         player_i = 0
         if is_player:
-            found = get_player_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
+            found = get_player_vis(ch, SearchTarget(name), FindFlag.CHAR_WORLD)
             if found is None:
                 ch.send("There is no such player.\r\n")
                 return
             vict = found
         elif not is_file:
-            found = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
+            found = get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_WORLD)
             if found is None:
                 ch.send("There is no such creature.\r\n")
                 return
@@ -1268,7 +1267,7 @@ class CmdSet(Command):
             # try to load the player off disk
             vict = Character(g)
             clear_char(vict)
-            vict.player_specials = player_special_data()
+            vict.player_specials = PlayerSpecials()
             player_i = load_player(name, vict)
             if player_i < 0:
                 vict.free()
@@ -1306,7 +1305,7 @@ class CmdChown(Command):
         if not buf2:
             ch.send("Syntax: chown <object> <character>.\r\n")
             return
-        victim = self.find_char(search_target(buf3), FindFlag.CHAR_WORLD, "No one by that name here.\r\n")
+        victim = self.find_char(SearchTarget(buf3), FindFlag.CHAR_WORLD, "No one by that name here.\r\n")
         if self.reject(victim):
             return
         refusal = ""
@@ -1328,7 +1327,7 @@ class CmdChown(Command):
                 victim.inventory.add(victim.equipment.unequip(i))
                 taken_off = True
         # then it's looked for, as the victim sees, among what they carry
-        t = search_target(buf2)
+        t = SearchTarget(buf2)
         obj = get_obj_in_list_vis(victim, t, victim.carrying)
         buf2 = t.name  # the finder took off any "2."
         if obj is None and not taken_off:
@@ -1373,7 +1372,7 @@ def do_skillset(ch: Character, argument: str) -> None:
             ch.send("\r\n")
         return
 
-    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
+    vict = get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_WORLD)
     if vict is None:
         ch.send(g.config_info.play.NOPERSON)
         return

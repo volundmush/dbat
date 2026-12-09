@@ -13,7 +13,7 @@ none of today's data is in it.)
 from __future__ import annotations
 
 from dbat.legacy.text import TextReader, is_skipped_line, line_text, scanf
-from dbat.structs import mail_letter
+from dbat.structs import MailLetter
 
 __all__ = ["HEADER", "dumps", "is_binary", "loads"]
 
@@ -31,12 +31,12 @@ def is_binary(text: str) -> bool:
     return not text.startswith(HEADER) and _bytes(text) % _BLOCK_SIZE == 0
 
 
-def loads(reader: TextReader) -> list[mail_letter]:
-    """The letters; load_error if the file is damaged."""
+def loads(reader: TextReader) -> list[MailLetter]:
+    """The letters; LoadError if the file is damaged."""
     line = reader.raw_line()
     if line is None or not line.startswith(HEADER):
         raise reader.fail(f"expected '{HEADER}' to begin the file")
-    letters: list[mail_letter] = []
+    letters: list[MailLetter] = []
     while (line := reader.raw_line()) is not None:
         if is_skipped_line(line):
             continue
@@ -51,11 +51,11 @@ def loads(reader: TextReader) -> list[mail_letter]:
         end = reader.raw_line()
         if end is None or line_text(end) != "":
             raise reader.fail(f"the letter to {to} runs past its {length} bytes")
-        letters.append(mail_letter(to=to, from_=from_, time=when, text=text))
+        letters.append(MailLetter(to=to, from_=from_, time=when, text=text))
     return letters
 
 
-def dumps(letters: list[mail_letter]) -> str:
+def dumps(letters: list[MailLetter]) -> str:
     out = [f"{HEADER}\n"]
     out += [f"#{m.to:d} {m.from_:d} {m.time:d} {_bytes(m.text):d}\n{m.text}\n" for m in letters]
     return "".join(out)

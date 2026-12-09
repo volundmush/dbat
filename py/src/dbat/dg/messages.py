@@ -13,7 +13,7 @@ __all__ = ["send_to_zone", "write_with_names"]
 
 
 @dataclass(slots=True)
-class _sub_piece:
+class _SubPiece:
     """A piece of a message: its text, then who or what stands where the next ~|^&*_ was, if one was."""
 
     text: str = ""
@@ -35,7 +35,7 @@ def _take_name(text: str, p: int) -> tuple[str, int]:
     return "".join(name), p
 
 
-def _sub_write_to_char(ch: Character, pieces: list[_sub_piece]) -> None:
+def _sub_write_to_char(ch: Character, pieces: list[_SubPiece]) -> None:
     """The message as ch sees it."""
     from dbat.util.ctype import to_upper
 
@@ -76,7 +76,7 @@ def write_with_names(arg: str, ch: Character, targets: To) -> None:
     from dbat.dg.uids import get_char_in_room, get_obj_in_room
     from dbat.net.messages import receives
 
-    pieces = [_sub_piece()]
+    pieces = [_SubPiece()]
     room = g.room(ch.in_room)
     to_sleeping = True  # mainly for windows compiles
 
@@ -88,14 +88,14 @@ def write_with_names(arg: str, ch: Character, targets: To) -> None:
             piece.type = c
             name, p = _take_name(arg, p + 1)
             piece.ch = get_char_in_room(g, room, name)
-            pieces.append(_sub_piece())
+            pieces.append(_SubPiece())
         elif c == "_":
             piece = pieces[-1]
             piece.type = c
             name, p = _take_name(arg, p + 1)
             assert room is not None
             piece.obj = get_obj_in_room(room, name)
-            pieces.append(_sub_piece())
+            pieces.append(_SubPiece())
         elif c == "\\":  # the next character as it is, if there is one
             p += 1
             if p < len(arg):

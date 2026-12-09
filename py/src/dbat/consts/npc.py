@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["MAX_PERSONALITIES", "npc_personality"]
 
 MAX_PERSONALITIES: Final = 5
-npc_personality: Final = name_table(
+npc_personality: Final = NameTable(
     (
         "Basic",
         "Careful",

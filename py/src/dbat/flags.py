@@ -24,7 +24,7 @@ from collections.abc import Iterable, Sequence
 from enum import KEEP, Flag
 from typing import Self
 
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["FLAG_BITS", "FLAG_WORDS", "GameFlag", "flag_letters"]
 
@@ -33,7 +33,7 @@ FLAG_BITS = FLAG_WORDS * 32
 _WORD = 0xFFFFFFFF
 _LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEF"
 _GAP_LABEL = "UNUSED"  # what the trigger families' tables call the bits they skip
-_LABELS: dict[type[GameFlag], name_table] = {}
+_LABELS: dict[type[GameFlag], NameTable] = {}
 
 
 def flag_letters(word: int) -> str:
@@ -83,7 +83,7 @@ class GameFlag(Flag, boundary=KEEP):
         return None
 
     @classmethod
-    def labels(cls) -> name_table:
+    def labels(cls) -> NameTable:
         """The labels by bit, for the menus and searches that go by number: a gap reads "UNUSED", and the table ends
         before any trailing flags without a label."""
         table = _LABELS.get(cls)
@@ -95,7 +95,7 @@ class GameFlag(Flag, boundary=KEEP):
                     break
                 label = by_bit.get(b, _GAP_LABEL)  # a bit without a member is a gap; a label can be ""
                 texts.append(_GAP_LABEL if label is None else label)
-            table = _LABELS[cls] = name_table(texts)
+            table = _LABELS[cls] = NameTable(texts)
         return table
 
     @classmethod

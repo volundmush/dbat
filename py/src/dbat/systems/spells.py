@@ -37,10 +37,10 @@ from dbat.consts import (
     portal_object,
 )
 from dbat.entities import Character, Object
+from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
-from dbat.structs import affected_type
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
@@ -310,7 +310,7 @@ def spell_charm(level: int, ch: Character, victim: Character | None, obj: Object
         victim.follow(ch)
         victim.master_id = ch.idnum
 
-        af = affected_type()
+        af = Affect()
         af.type = Spell.CHARM_PERSON
         af.duration = 24 * 2
         if ch.aff_abils.cha:

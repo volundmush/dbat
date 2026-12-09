@@ -36,26 +36,26 @@ from dbat.entities.relocate import (
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import LineCursor, ascii_flags, scanf
-from dbat.structs import GameWorld, extra_descr_data
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int32
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
-__all__ = ["bag_rows", "dumps", "loads", "record_kind"]
+__all__ = ["BagRows", "RecordKind", "dumps", "loads"]
 
 
-class record_kind(Enum):
+class RecordKind(Enum):
     """The two kinds of file: a unique object rented is medium-sized, and one in a house is on no board."""
 
     rent = 0
     house = 1
 
 
-def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Object, int], None]) -> None:
+def loads(g: GameWorld, in_: LineCursor, kind: RecordKind, loaded: Callable[[Object, int], None]) -> None:
     """Reads object records from the line in_.line on, to the end of the file, calling loaded(obj, where it was) for
-    each object made; load_error if a record is broken partway through. A field a line doesn't have is the object's
+    each object made; LoadError if a record is broken partway through. A field a line doesn't have is the object's
     own (its prototype's, or none for one of its own)."""
-    file_kind = "rent" if kind == record_kind.rent else "house"
+    file_kind = "rent" if kind == RecordKind.rent else "house"
 
     while not in_.eof:
         if not in_.line.startswith("#"):
@@ -70,7 +70,7 @@ def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Ob
         if nr == -1:  # then it is unique
             temp = g.create_object()
             temp.item_number = None
-            if kind == record_kind.rent:
+            if kind == RecordKind.rent:
                 temp.size = Size.MEDIUM
         elif nr < 0 or nr >= 999999 or (temp := g.read_object(obj_vnum(nr))) is None:
             in_.next()
@@ -87,7 +87,7 @@ def loads(g: GameWorld, in_: LineCursor, kind: record_kind, loaded: Callable[[Ob
                 temp.extra_flags = temp.extra_flags.with_word(i, ascii_flags(word, 0, "asciiflag_conv"))
         for i in range(8, 16):
             temp.value[i] = s.get(i + 5, temp.value[i])
-        if kind == record_kind.house:
+        if kind == RecordKind.house:
             temp.posted_to = None
             temp.posttype = 0
 
@@ -124,7 +124,7 @@ def _read_extras(in_: LineCursor, temp: Object, file_kind: str, nr: int) -> None
         if letter == "E":
             keyword = in_.string(f"{file_kind} object #{nr}'s extra description")
             words = in_.string(f"{file_kind} object #{nr}'s extra description")
-            temp.ex_description.append(extra_descr_data(keyword=keyword, description=words))
+            temp.ex_description.append(ExtraDescription(keyword=keyword, description=words))
             in_.next()
         elif letter == "A":
             if affects >= MAX_OBJ_AFFECT:
@@ -202,7 +202,7 @@ def dumps(obj: Object, locate: int) -> str:
     return "".join(out)
 
 
-class bag_rows:
+class BagRows:
     """Puts each object back where the file says it was, as it loads: worn by ch, carried by ch, or in room, and the
     objects that were in a container into it once the container itself has loaded (a container's record comes after
     what it holds)."""

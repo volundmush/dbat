@@ -93,9 +93,10 @@ class Variables:
 
 if TYPE_CHECKING:
     from dbat.dg.expressions import Template, VariableRef
+    from dbat.dg.scripts import ScriptData
     from dbat.dg.triggers import Trigger, owner_ptr
     from dbat.entities import Character, Object, Room
-    from dbat.structs import GameWorld, script_data
+    from dbat.structs import GameWorld
     from dbat.vnum import room_vnum
 
 
@@ -185,7 +186,7 @@ _COMMAND_NAMES = (
 )
 
 
-def _find_variable(sc: script_data | None, trig: Trigger | None, var: str) -> Variable | None:
+def _find_variable(sc: ScriptData | None, trig: Trigger | None, var: str) -> Variable | None:
     """The variable var: the trigger's own, or else the script's global seen from its context."""
     vd = trig.var_list.find(var) if trig is not None else None  # X.global() has no trigger
     if vd is None and sc is not None:  # some waits once came here with no script
@@ -294,7 +295,7 @@ def _find_by_name(g: GameWorld, go: owner_ptr, name: str) -> Character | Object 
     return go.find_for_script(name)
 
 
-def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: ScriptType,
+def replacement(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None, type_: ScriptType,
                      var: str, field: str, subfield: str) -> str:  # fmt: skip
     """The value of var.field(subfield); type_ is go's trigger type."""
     from dbat.dg.fields import FieldReader
@@ -327,7 +328,7 @@ def replacement(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     return what.script_field(field, subfield, FieldReader(go, trig, type_))
 
 
-def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, type_: ScriptType,
+def plain_value(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None, type_: ScriptType,
                    var: str) -> str:  # fmt: skip
     """The value of a variable named var that has no field, as the script sc, of trigger type type_, sees it."""
     from dbat.consts import ROOM_ID_BASE
@@ -348,7 +349,7 @@ def plain_value(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigg
     return ""
 
 
-def _look_up(g: GameWorld, r: VariableRef, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
+def _look_up(g: GameWorld, r: VariableRef, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None) -> str:
     """The value of the variable r names, looking up a chain (%x.y.z%) a link at a time (see dbat.dg.expressions)."""
     from dbat.dg.language import evaluate_command
     from dbat.dg.triggers import owner_type
@@ -368,7 +369,7 @@ def _look_up(g: GameWorld, r: VariableRef, go: owner_ptr, sc: script_data | None
     return replacement(g, go, sc, trig, owner_type(go), var, field, subfield)
 
 
-def render(g: GameWorld, t: Template, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
+def render(g: GameWorld, t: Template, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None) -> str:
     """t with its variables' values, up to the length of a command line: once that is full, nothing more is looked
     up."""
     from dbat.consts import MAX_INPUT_LENGTH
@@ -385,7 +386,7 @@ def render(g: GameWorld, t: Template, go: owner_ptr, sc: script_data | None, tri
     return out[:max_len]
 
 
-def substitute(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger | None, text: str) -> str:
+def substitute(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None, text: str) -> str:
     """text with its variables' values, compiled and substituted as a command line is."""
     from dbat.dg.expressions import compile_template
 

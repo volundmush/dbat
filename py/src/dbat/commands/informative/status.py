@@ -31,7 +31,7 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.races import Race, genome_name
 from dbat.skills import Ability, Skill, Spell
 from dbat.structs import room_vnum
@@ -39,7 +39,7 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.guild import rpp_to_level
 from dbat.systems.mail import has_mail
 from dbat.systems.races import calc_soft_cap, get_size
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.systems.spell_parser import skill_name
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
@@ -670,7 +670,7 @@ _DRUNK_RUNGS: tuple[_rung, ...] = (
 )
 
 
-class _flag_kind(Enum):
+class _FlagKind(Enum):
     plr = auto()
     aff = auto()
     prf = auto()
@@ -680,24 +680,24 @@ class _flag_kind(Enum):
 
 # A line said when a flag is set: a player_flag for plr, a pref_flag for prf, an aff_flag for aff and affected, a
 # spell for spell.
-type _flag_line = tuple[_flag_kind, PlayerFlag | PrefFlag | AffFlag | Spell, str]
+type _flag_line = tuple[_FlagKind, PlayerFlag | PrefFlag | AffFlag | Spell, str]
 
 
-def _has_flag(ch: Character, kind: _flag_kind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
+def _has_flag(ch: Character, kind: _FlagKind, flag: PlayerFlag | PrefFlag | AffFlag | Spell) -> bool:
     match kind:
-        case _flag_kind.plr:
+        case _FlagKind.plr:
             assert isinstance(flag, PlayerFlag)
             return has_flag(ch, flag)
-        case _flag_kind.aff:
+        case _FlagKind.aff:
             assert isinstance(flag, AffFlag)
             return has_flag(ch, flag)
-        case _flag_kind.prf:
+        case _FlagKind.prf:
             assert isinstance(flag, PrefFlag)
             return has_flag(ch, flag)
-        case _flag_kind.affected:
+        case _FlagKind.affected:
             assert isinstance(flag, AffFlag)
             return ch.has_affect_setting(flag)
-        case _flag_kind.spell:
+        case _FlagKind.spell:
             assert isinstance(flag, Spell)
             return ch.is_affected_by(flag)
 
@@ -728,7 +728,7 @@ def _hair_word(ch: Character) -> str:
     return "hair is"
 
 
-_FORGET_LEVELS = name_table(
+_FORGET_LEVELS = NameTable(
     (
         "@GRemembered Well@n",
         "@GRemembered Well Enough@n",
@@ -822,37 +822,37 @@ def _info_status(ch: Character) -> None:
 
 
 _STEALTH_LINES: tuple[_flag_line, ...] = (
-    (_flag_kind.plr, PlayerFlag.EYEC, "Your eyes are closed.\r\n"),
-    (_flag_kind.aff, AffFlag.SNEAK, "You are prepared to sneak where ever you go.\r\n"),
-    (_flag_kind.plr, PlayerFlag.DISGUISED, "You have disguised your facial features.\r\n"),
-    (_flag_kind.aff, AffFlag.FLYING, "You are flying.\r\n"),
-    (_flag_kind.plr, PlayerFlag.PILOTING, "You are busy piloting a ship.\r\n"),
+    (_FlagKind.plr, PlayerFlag.EYEC, "Your eyes are closed.\r\n"),
+    (_FlagKind.aff, AffFlag.SNEAK, "You are prepared to sneak where ever you go.\r\n"),
+    (_FlagKind.plr, PlayerFlag.DISGUISED, "You have disguised your facial features.\r\n"),
+    (_FlagKind.aff, AffFlag.FLYING, "You are flying.\r\n"),
+    (_FlagKind.plr, PlayerFlag.PILOTING, "You are busy piloting a ship.\r\n"),
 )
 _READY_LINES: tuple[_flag_line, ...] = (
-    (_flag_kind.aff, AffFlag.ZANZOKEN, "You are prepared to zanzoken.\r\n"),
-    (_flag_kind.aff, AffFlag.HASS, "Your arms are moving fast.\r\n"),
-    (_flag_kind.aff, AffFlag.INFUSE, "Your ki will be infused in your next physical attack.\r\n"),
-    (_flag_kind.plr, PlayerFlag.TAILHIDE, "Your tail is hidden!\r\n"),
-    (_flag_kind.plr, PlayerFlag.NOGROW, "Your tail is no longer regrowing!\r\n"),
-    (_flag_kind.affected, AffFlag.SPECIAL_POSE, "You are feeling confident from your pose earlier.\r\n"),
-    (_flag_kind.affected, AffFlag.HYDROZAP, "You are effected by Kanso Suru.\r\n"),
+    (_FlagKind.aff, AffFlag.ZANZOKEN, "You are prepared to zanzoken.\r\n"),
+    (_FlagKind.aff, AffFlag.HASS, "Your arms are moving fast.\r\n"),
+    (_FlagKind.aff, AffFlag.INFUSE, "Your ki will be infused in your next physical attack.\r\n"),
+    (_FlagKind.plr, PlayerFlag.TAILHIDE, "Your tail is hidden!\r\n"),
+    (_FlagKind.plr, PlayerFlag.NOGROW, "Your tail is no longer regrowing!\r\n"),
+    (_FlagKind.affected, AffFlag.SPECIAL_POSE, "You are feeling confident from your pose earlier.\r\n"),
+    (_FlagKind.affected, AffFlag.HYDROZAP, "You are effected by Kanso Suru.\r\n"),
 )
 _AFFLICTION_LINES: tuple[_flag_line, ...] = (
-    (_flag_kind.aff, AffFlag.KNOCKED, "You have been knocked unconcious!\r\n"),
-    (_flag_kind.aff, AffFlag.INVISIBLE, "You are invisible.\r\n"),
-    (_flag_kind.aff, AffFlag.DETECT_INVIS, "You are sensitive to the presence of invisible things.\r\n"),
-    (_flag_kind.aff, AffFlag.MBREAK, "Your mind has been broken!\r\n"),
-    (_flag_kind.aff, AffFlag.WITHER, "You've been withered! You feel so weak...\r\n"),
-    (_flag_kind.aff, AffFlag.SHOCKED, "Your mind has been shocked!\r\n"),
-    (_flag_kind.aff, AffFlag.CHARM, "You have been charmed!\r\n"),
-    (_flag_kind.spell, Spell.MAGE_ARMOR, "You feel protected.\r\n"),
-    (_flag_kind.aff, AffFlag.INFRAVISION, "You can see in darkness with infravision.\r\n"),
-    (_flag_kind.prf, PrefFlag.SUMMONABLE, "You are summonable by other players.\r\n"),
-    (_flag_kind.aff, AffFlag.DETECT_ALIGN, "You see into the hearts of others.\r\n"),
-    (_flag_kind.aff, AffFlag.DETECT_MAGIC, "You are sensitive to the magical nature of things.\r\n"),
-    (_flag_kind.aff, AffFlag.SPIRIT, "You have died and are part of the SPIRIT world!\r\n"),
-    (_flag_kind.prf, PrefFlag.NOGIVE, "You are not accepting items being handed to you right now.\r\n"),
-    (_flag_kind.aff, AffFlag.ETHEREAL, "You are ethereal and cannot interact with normal space!\r\n"),
+    (_FlagKind.aff, AffFlag.KNOCKED, "You have been knocked unconcious!\r\n"),
+    (_FlagKind.aff, AffFlag.INVISIBLE, "You are invisible.\r\n"),
+    (_FlagKind.aff, AffFlag.DETECT_INVIS, "You are sensitive to the presence of invisible things.\r\n"),
+    (_FlagKind.aff, AffFlag.MBREAK, "Your mind has been broken!\r\n"),
+    (_FlagKind.aff, AffFlag.WITHER, "You've been withered! You feel so weak...\r\n"),
+    (_FlagKind.aff, AffFlag.SHOCKED, "Your mind has been shocked!\r\n"),
+    (_FlagKind.aff, AffFlag.CHARM, "You have been charmed!\r\n"),
+    (_FlagKind.spell, Spell.MAGE_ARMOR, "You feel protected.\r\n"),
+    (_FlagKind.aff, AffFlag.INFRAVISION, "You can see in darkness with infravision.\r\n"),
+    (_FlagKind.prf, PrefFlag.SUMMONABLE, "You are summonable by other players.\r\n"),
+    (_FlagKind.aff, AffFlag.DETECT_ALIGN, "You see into the hearts of others.\r\n"),
+    (_FlagKind.aff, AffFlag.DETECT_MAGIC, "You are sensitive to the magical nature of things.\r\n"),
+    (_FlagKind.aff, AffFlag.SPIRIT, "You have died and are part of the SPIRIT world!\r\n"),
+    (_FlagKind.prf, PrefFlag.NOGIVE, "You are not accepting items being handed to you right now.\r\n"),
+    (_FlagKind.aff, AffFlag.ETHEREAL, "You are ethereal and cannot interact with normal space!\r\n"),
 )
 
 # What lasting effects are told, by their skill's name: the text before " (n Mud Hours)"
@@ -1189,7 +1189,7 @@ class CmdConsider(Command):
         ch, argument = self.ch, self.args
         arg, _ = take_arg(argument)
 
-        victim = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
+        victim = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Consider killing who?\r\n")
         if self.reject(victim):
             return
         if victim is ch:
@@ -1210,7 +1210,7 @@ class CmdDiagnose(Command):
 
         vict = ch.fighting
         if arg:
-            found = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
+            found = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, g.config_info.play.NOPERSON)
             if self.reject(found):
                 return
             vict = found

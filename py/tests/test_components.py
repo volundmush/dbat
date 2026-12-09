@@ -5,8 +5,9 @@ from __future__ import annotations
 from dbat.consts import VAL_CONTAINER_CAPACITY, ItemType, WearSlot
 from dbat.dg.registry import register_character
 from dbat.entities import Character, Object
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.game_world import game_world_create
-from dbat.structs import GameWorld, player_special_data
+from dbat.structs import GameWorld
 from dbat.vnum import room_vnum
 
 
@@ -21,7 +22,7 @@ def _world() -> GameWorld:
 def _char(g: GameWorld, id_: int) -> Character:
     ch = Character(g)
     ch.id = id_
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     register_character(ch)
     return ch
 

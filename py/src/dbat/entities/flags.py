@@ -28,12 +28,12 @@ from dbat.consts import (
     ZoneFlag,
 )
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
+from dbat.entities.room import Exit
 from dbat.flags import GameFlag
-from dbat.structs import room_direction_data
 
 __all__ = ["Entity", "has_flag", "set_flag", "toggle_flag"]
 
-type Entity = MobTemplate | ObjectTemplate | Room | room_direction_data | Zone
+type Entity = MobTemplate | ObjectTemplate | Room | Exit | Zone
 
 
 class _Field(Protocol):
@@ -158,7 +158,7 @@ _FIELDS: dict[tuple[type, type[GameFlag]], _Field] = {
     (ObjectPrototype, WearFlag): _Attr("wear_flags"),
     (ObjectPrototype, ContainerFlag): _ContainerFlags(),
     (Room, RoomFlag): _Attr("room_flags"),
-    (room_direction_data, ExitFlag): _Attr("exit_info"),
+    (Exit, ExitFlag): _Attr("exit_info"),
     (Zone, ZoneFlag): _Attr("zone_flags"),
 }
 

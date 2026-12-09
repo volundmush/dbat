@@ -8,7 +8,7 @@ from collections.abc import Callable
 
 from dbat.consts import ConnectionState, Direction, WearSlot
 from dbat.entities import Character, Object
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.structs import GameWorld
 from dbat.util.formatting import Formattable, str_format
 from dbat.vnum import raw_or_none, room_vnum
@@ -221,7 +221,7 @@ def _audit_character(a: _audit, ch: Character) -> None:
             a.problem("{}: lists {} as a follower, who says otherwise", name, f.display_name())
 
 
-def _list_has_object(list_: id_list, obj: Object) -> bool:
+def _list_has_object(list_: IdList, obj: Object) -> bool:
     return list_.contains(obj.id)
 
 

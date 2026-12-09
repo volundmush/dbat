@@ -27,7 +27,7 @@ from dbat.consts import (
     ContextHelp,
 )
 from dbat.legacy import context_help, help, levels, news, socials, text_pages
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import why_unreadable
 from dbat.structs import GameWorld
@@ -78,7 +78,7 @@ def save_help(g: GameWorld) -> bool:
 
 
 def load_socials(g: GameWorld) -> None:
-    """The socials (the new form, or the old if the config says), into g; load_error if they can't be read."""
+    """The socials (the new form, or the old if the config says), into g; LoadError if they can't be read."""
     new_form = g.config_info.operation.use_new_socials
     socials.loads(g, files.open_text(SOCMESS_FILE_NEW if new_form else SOCMESS_FILE), new_form)
 
@@ -116,7 +116,7 @@ def load_levels(g: GameWorld) -> int:
     """etc/levels, into g; 0, or -1 if it couldn't be read (as logged)."""
     try:
         reader = files.open_text(LEVEL_CONFIG)
-    except load_error:
+    except LoadError:
         mud_log("SYSERR: Could not open level configuration file, error: {}!", why_unreadable(LEVEL_CONFIG))
         return -1
     return levels.loads(g, reader)
@@ -128,27 +128,27 @@ def load_context_help(g: GameWorld) -> None:
     g.context_help_list = [NO_HELP] * (len(ContextHelp) + 1)  # init to "no help" string
     try:
         reader = files.open_text(CONTEXT_HELP_FILE)
-    except load_error:
+    except LoadError:
         mud_log("No context help found : {}", why_unreadable(CONTEXT_HELP_FILE))
         return
     try:
         context_help.loads(g, reader)
-    except load_error as e:
+    except LoadError as e:
         mud_log("SYSERR: {}; the contexts after it have no help.", e.text())
 
 
 def news_entry(lookup: int) -> str | None:
-    """The news entry numbered lookup, as shown, or None if there's none; load_error if the news can't be read."""
+    """The news entry numbered lookup, as shown, or None if there's none; LoadError if the news can't be read."""
     return news.entry(files.open_text(NEWS_FILE), lookup)
 
 
 def news_list() -> tuple[int, str]:
-    """How many news entries there are, and their headings, as listed; load_error if the news can't be read."""
+    """How many news entries there are, and their headings, as listed; LoadError if the news can't be read."""
     return news.headings(files.open_text(NEWS_FILE))
 
 
 def next_news_number() -> int:
-    """The number the next news entry takes (0 if the numbering is broken); load_error if the news can't be read."""
+    """The number the next news entry takes (0 if the numbering is broken); LoadError if the news can't be read."""
     return news.next_number(files.open_text(NEWS_FILE))
 
 
@@ -156,5 +156,5 @@ def last_lines(path: str, wanted: int) -> str | None:
     """The last lines of the file at path, up to wanted, as the file command shows them; None if it can't be read."""
     try:
         return text_pages.last_lines(files.open_text(path), wanted)
-    except load_error:
+    except LoadError:
         return None

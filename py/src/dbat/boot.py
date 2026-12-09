@@ -17,7 +17,7 @@ from dbat.consts import (
 )
 from dbat.entities import Zone
 from dbat.entities.objects import init_obj_unique_hash
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage.boards import init_boards
 from dbat.storage.etc import load_assemblies, load_bans, load_disabled, load_invalid_names, load_mail, read_time
 from dbat.storage.houses import boot_houses
@@ -42,7 +42,7 @@ __all__ = ["boot_db", "boot_world", "check_start_rooms", "renum_world", "renum_z
 
 
 def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
-    """Loads the game, in the C++'s order, and resets every zone; load_error if a file can't be loaded (the C++ logs
+    """Loads the game, in the C++'s order, and resets every zone; LoadError if a file can't be loaded (the C++ logs
     it and exits). stop_at_first_reset is for the harness: it stops where tools/py_ref.sh's file I/O reference (P2)
     stops, with everything loaded and nothing reset yet."""
     mud_log("Boot db -- BEGIN.")
@@ -127,7 +127,7 @@ def boot_db(g: GameWorld, *, stop_at_first_reset: bool = False) -> None:
         mud_log("Booting houses.")
         try:
             boot_houses(g)
-        except load_error as e:
+        except LoadError as e:
             mud_log("SYSERR: {}", e.text())
             raise SystemExit(1) from None
 
@@ -186,7 +186,7 @@ def reset_time(g: GameWorld) -> None:
 
 
 def boot_world(g: GameWorld) -> None:
-    """Loads the world's files; load_error if one can't be."""
+    """Loads the world's files; LoadError if one can't be."""
     mud_log("Loading level tables.")
     load_levels(g)
 

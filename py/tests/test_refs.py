@@ -5,8 +5,9 @@ from __future__ import annotations
 import dataclasses
 
 from dbat.entities import Character, Object
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.refs import Ref
-from dbat.structs import GameWorld, player_special_data
+from dbat.structs import GameWorld
 
 
 def _char(g: GameWorld, id_: int) -> Character:
@@ -53,7 +54,7 @@ def test_one_with_no_id_is_nobody() -> None:
 def test_carrying() -> None:
     g = GameWorld()
     a, b = _char(g, 5), _char(g, 6)
-    a.player_specials = player_special_data()
+    a.player_specials = PlayerSpecials()
     assert a.carried_character() is None
     a.set_carried_character(b)
     assert a.carried_character() is b

@@ -26,7 +26,7 @@ from dbat.entities import Character
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act
-from dbat.structs import GameWorld, mail_letter
+from dbat.structs import GameWorld, MailLetter
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -56,7 +56,7 @@ def store_mail(g: GameWorld, to: int, from_: int, message: str) -> None:
     if (from_ < 0 and from_ != -1337) or to < 0 or not message:
         mud_log(str_format("SYSERR: Mail system -- non-fatal error #5. (from == {:d}, to == {:d})", from_, to))
         return
-    g.mail.append(mail_letter(to=to, from_=from_, time=g.now(), text=message))
+    g.mail.append(MailLetter(to=to, from_=from_, time=g.now(), text=message))
     _commit_mail(g)
 
 

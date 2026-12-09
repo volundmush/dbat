@@ -34,6 +34,10 @@ FORMATS = ('legacy/',)  # the file formats: their readers may keep the C library
 MARKER = re.compile(r'#\s*ruff:\s*noqa.*(made from the C\+\+ one for one|the game\'s messages)')
 FMT_SKIP = re.compile(r'#\s*fmt:\s*(skip|off)')
 TEMP = re.compile(r'^_(sw|roll)\d+$')
+# The vnum family stays as the C++ typedefs: value types named like Python's own (int, range), whose reprs
+# (room_vnum(300)) are what the files driver's references record
+VALUE_TYPES = frozenset({'vnum', 'room_vnum', 'obj_vnum', 'mob_vnum', 'zone_vnum', 'shop_vnum', 'trig_vnum', 'guild_vnum',
+                         'vnum_range'})
 SNAKE = re.compile(r'^_?[a-z][a-z0-9_]*$')
 C_CALLS = {
     'str_format': 'str_format()',
@@ -104,7 +108,7 @@ def find(rel, text, tree):
                     and _call_name(n.args[-1]) == 'act_target':
                 out.append((f, line, 'act() the C++ way'))
         elif isinstance(n, ast.ClassDef):
-            if SNAKE.match(n.name):
+            if SNAKE.match(n.name) and not (f.endswith('dbat/vnum.py') and n.name in VALUE_TYPES):
                 out.append((f, line, f'class {n.name}'))
             if any(isinstance(b, ast.Name) and b.id == 'c_enum' for b in n.bases):
                 out.append((f, line, f'c_enum {n.name}'))

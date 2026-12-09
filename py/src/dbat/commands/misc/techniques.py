@@ -43,6 +43,7 @@ from dbat.consts import (
     Sex,
 )
 from dbat.entities import Character, Object
+from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import (
@@ -57,9 +58,9 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, affected_type, mob_vnum, obj_vnum, room_vnum
+from dbat.structs import GameWorld, mob_vnum, obj_vnum, room_vnum
 from dbat.systems.class_ import level_exp
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.songs import grouped_with
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -204,7 +205,7 @@ def _liquefy_explode(ch: Character, target: str) -> None:
     if ch.current_ki() < (ch.maximum_ki() * 0.10) + 150:
         ch.send("You do not have enough ki for that action!@n\r\n")
         return
-    vict = find_char(ch, search_target(target), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+    vict = find_char(ch, SearchTarget(target), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
     if reject(vict, ch):
         return
     if not ch.can_kill(vict, None, 1):
@@ -417,7 +418,7 @@ def _hydromancy_flood(ch: Character, where: str, skill: int, chance: int, cost: 
 
 
 @dataclass(frozen=True, slots=True)
-class _snare_outcome:
+class _SnareOutcome:
     """How a swing of ensnaring silk turns out"""
 
     msgs: ActMessages
@@ -426,37 +427,37 @@ class _snare_outcome:
     ch_zanzoken_spent: bool
 
 
-_SNARE_FUMBLED = _snare_outcome(ActMessages(
+_SNARE_FUMBLED = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! Unfortunately you miss and lose the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! Fortunately $e misses and loses the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! Fortunately $e misses and loses the bundle...@n", True),
     False, False, False)  # fmt: skip
-_SNARE_ZANZOKENED = _snare_outcome(ActMessages(
+_SNARE_ZANZOKENED = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! Unfortunately @c$N@W zanzokens away avoiding it and you lose the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! Fortunately you zanzoken away avoiding it and @C$n@W loses the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! Fortunately @c$N@W zanzokens away avoiding it and @C$n@W loses the bundle...@n", True),
     False, True, False)  # fmt: skip
-_SNARE_BOTH_ZANZOKEN_MISS = _snare_outcome(ActMessages(
+_SNARE_BOTH_ZANZOKEN_MISS = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! You both zanzoken! Unfortunately @c$N@W manages to avoid it and you lose the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! You both zanzoken! Fortunately you manage to avoid it and @C$n@W loses the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! They both zanzoken! Fortunately @c$N@W manages to avoid it and @C$n@W loses the bundle...@n", True),
     False, True, True)  # fmt: skip
-_SNARE_BOTH_ZANZOKEN_HIT = _snare_outcome(ActMessages(
+_SNARE_BOTH_ZANZOKEN_HIT = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! Fortunately you manage to hit $M! You both zanzoken! Quickly you spin around $M and ensnare $S arms with the silk!@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! Unfortunately $e manages to hit YOU! You both zanzoken! Quickly $e spins around you and ensnares your arms with the silk!@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! Unfortunately $e manages to hit $M! They both zanzoken! Quickly $e spins around @c$N@W and ensnares $S arms with the silk!@n", True),
     True, True, True)  # fmt: skip
-_SNARE_ZANZOKEN_HIT = _snare_outcome(ActMessages(
+_SNARE_ZANZOKEN_HIT = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! Fortunately you manage to hit $M! Quickly you zanzoken and spin around $M and ensnare $S arms with the silk!@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! Unfortunately $e manages to hit YOU! Quickly $e zanzokens and spins around you and ensnares your arms with the silk!@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! Unfortunately $e manages to hit $M! Quickly $e zanzokens and spins around @c$N@W and ensnares $S arms with the silk!@n", True),
     True, False, True)  # fmt: skip
-_SNARE_DODGED = _snare_outcome(ActMessages(
+_SNARE_DODGED = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! Unfortunately @c$N@W manages to avoid it and you lose the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! Fortunately you manage to avoid it and @C$n@W loses the bundle...@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! Fortunately @c$N@W manages to avoid it and @C$n@W loses the bundle...@n", True),
     False, False, False)  # fmt: skip
-_SNARE_HIT = _snare_outcome(ActMessages(
+_SNARE_HIT = _SnareOutcome(ActMessages(
     "@WYou unwind your bundle of silk and grab a loose end of it. Splitting that end to reveal the sticky innards of the strand you swing the strand at @c$N@W! Fortunately you manage to hit $M! Quickly you spin around $M and ensnare $S arms with the silk!@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at YOU! Unfortunately $e manages to hit YOU! Quickly $e spins around you and ensnares your arms with the silk!@n",
     "@C$n@W unwinds a bundle of silk and grabs a loose end of it. Splitting that end to reveal the sticky innards of the strand $e swings the strand at @c$N@W! Unfortunately $e manages to hit $M! Quickly $e spins around @c$N@W and ensnares $S arms with the silk!@n", True),
@@ -862,7 +863,7 @@ class CmdDefend(Command):
             ch.defending = None
             return
 
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
         if self.reject(vict):
             return
         if vict is ch:
@@ -914,7 +915,7 @@ class CmdScry(Command):
         if not arg:
             ch.send("Syntax: scry (target)\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Who are you using Oracle Scry on?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Who are you using Oracle Scry on?\r\n")
         if self.reject(vict):
             return
         if vict is ch:
@@ -1076,7 +1077,7 @@ class CmdHealingglow(Command):
                     "You can not target anyone except yourself unless you are a master of this technique.\nSyntax: healingglow\r\n"
                 )
                 return
-            found = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Nobody around by that name.\r\n")
+            found = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Nobody around by that name.\r\n")
             if self.reject(found):
                 return
             vict = found
@@ -1218,7 +1219,7 @@ class CmdShimmer(Command):
         if place is not None:
             location = room_vnum(place)
         else:
-            tar = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+            tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:
                 ch.send("@RThat target doesn't exist.@n\r\n")
                 _shimmer_usage(ch)
@@ -1400,7 +1401,7 @@ class CmdKanso(Command):
             return
 
         arg, _ = take_arg(argument)
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Perform Kanso Suru on who?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Perform Kanso Suru on who?\r\n")
         if self.reject(vict):
             return
         if vict.race is Race.ANDROID:
@@ -1469,7 +1470,7 @@ class CmdKanso(Command):
                 None,
                 vict,
             )
-            af = affected_type()
+            af = Affect()
             af.type = Skill.PARALYZE
             af.duration = rand_number(g, 1, 3)
             af.modifier = 0
@@ -1510,7 +1511,7 @@ class CmdHayasa(Command):
                 ch,
             )
         else:
-            af = affected_type()
+            af = Affect()
             af.type = Spell.HAYASA
             af.duration = duration
             af.modifier = 0
@@ -1551,7 +1552,7 @@ class CmdEnsnare(Command):
         if not arg:
             ch.send("Syntax: ensnare (target)\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Who are you trying to target with ensnare?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Who are you trying to target with ensnare?\r\n")
         if self.reject(vict):
             return
         if has_flag(vict, AffFlag.ENSNARED):

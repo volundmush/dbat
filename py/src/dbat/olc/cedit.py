@@ -27,7 +27,7 @@ from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot, smash_tilde
 from dbat.storage.files import TextFile
-from dbat.structs import GameWorld, config_data
+from dbat.structs import Config, GameWorld
 from dbat.systems.spec_assign import assign_rooms
 from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
@@ -65,7 +65,7 @@ CT_BOOL, CT_INT, CT_ROOM, CT_METHOD, CT_PORT, CT_FLOAT, CT_MSG, CT_STR, CT_TEXT 
 class ConfigOption:
     key: str  # config file key
     type: OptionType
-    field: str  # where the option is in a config_data: "play.pk_allowed"
+    field: str  # where the option is in a Config: "play.pk_allowed"
     comment: str = ""  # comment lines written before it in the file, if any
     or_none: bool = False  # a CT_ROOM option that may be none (a donation room): none reads and writes as -1
     section: str = ""  # starts this section of the file
@@ -81,33 +81,33 @@ class ConfigOption:
     prompt: str = ""
     note: str = ""  # sent after it is toggled
 
-    def get(self, c: config_data) -> object:
+    def get(self, c: Config) -> object:
         """The option's value in c."""
         holder, name = self._holder(c)
         v = getattr(holder, name)
         return v.id if isinstance(v, CreationMethod) else v
 
-    def set(self, c: config_data, value: object) -> None:
+    def set(self, c: Config, value: object) -> None:
         holder, name = self._holder(c)
         if self.type == CT_METHOD:
             assert isinstance(value, int)
             value = member_or(CreationMethod, value, CreationMethod.METHOD_1, "the game's configuration")
         setattr(holder, name, value)
 
-    def _holder(self, c: config_data) -> tuple[object, str]:
+    def _holder(self, c: Config) -> tuple[object, str]:
         section, name = self.field.split(".")
         return getattr(c, section), name
 
     def is_string(self) -> bool:
         return self.type in (CT_MSG, CT_STR, CT_TEXT)
 
-    def room_number(self, c: config_data) -> int:
+    def room_number(self, c: Config) -> int:
         """A CT_ROOM option's room, as a number: -1 for none."""
         v = self.get(c)
         assert v is None or isinstance(v, room_vnum)
         return raw_or_none(v)
 
-    def set_room(self, c: config_data, n: int) -> None:
+    def set_room(self, c: Config, n: int) -> None:
         self.set(c, vnum_or_none(room_vnum, n) if self.or_none else room_vnum(n))
 
     def described(self) -> Field:
@@ -879,7 +879,7 @@ CEDIT_OPTIONS: tuple[ConfigOption, ...] = (
 )
 
 
-fields(config_data, *(o.described() for o in CEDIT_OPTIONS if o.menu))
+fields(Config, *(o.described() for o in CEDIT_OPTIONS if o.menu))
 
 
 def _option_keyed(tag: str) -> ConfigOption | None:
@@ -889,7 +889,7 @@ def _option_keyed(tag: str) -> ConfigOption | None:
 
 def config_load_option(g: GameWorld, tag: str, value: str, read_text: Callable[[str], str]) -> None:
     """Called by load_config() for each "tag = value" line of the config file (read_text(what) reads a "~" text
-    from it); load_error if a text runs out."""
+    from it); LoadError if a text runs out."""
     o = _option_keyed(tag)
     if o is None:
         for old in ("auto_level", "immort_level_ok"):
@@ -1024,7 +1024,7 @@ def _real_number(text: str) -> float | None:
 class ConfigEditor(Editor):
     """The configuration editor: a copy of the configuration, put in its place when saved"""
 
-    def __init__(self, d: GameSession, frm: config_data) -> None:
+    def __init__(self, d: GameSession, frm: Config) -> None:
         super().__init__(d)
         self.config = copy.deepcopy(frm)
         self.config.CONFFILE = ""

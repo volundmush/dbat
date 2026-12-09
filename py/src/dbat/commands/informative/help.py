@@ -25,10 +25,10 @@ from dbat.consts import (
 )
 from dbat.entities import Character
 from dbat.entities.flags import has_flag, set_flag
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.structs import GameWorld
 from dbat.systems.disabled import check_disabled
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import printf_digits, str_format
 from dbat.util.log import mudlog
@@ -256,7 +256,7 @@ class CmdWhoami(TextPage):
         self.ch.send("{}\r\n", self.ch.display_name())
 
 
-_CTYPES = name_table(("off", "on"))  # by C_OFF and C_ON
+_CTYPES = NameTable(("off", "on"))  # by C_OFF and C_ON
 
 
 class CmdColor(Command):
@@ -353,7 +353,7 @@ class CommandList(Command):
         vict = ch
 
         if arg:
-            who = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
+            who = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, "Who is that?\r\n")
             if not isinstance(who, Rejected) and who.is_npc():
                 who = Rejected("Who is that?\r\n")
             if self.reject(who):

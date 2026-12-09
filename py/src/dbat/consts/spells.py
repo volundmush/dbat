@@ -30,6 +30,7 @@ __all__ = [
     "SpellTarget",
 ]
 
+
 DEFAULT_STAFF_LVL: Final = 12
 DEFAULT_WAND_LVL: Final = 12
 

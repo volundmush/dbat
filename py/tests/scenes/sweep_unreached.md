@@ -33,6 +33,13 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
   typed text and the rent listing became `take_int`, `opt_*` became `vnum_range` membership and explicit comparisons,
   and `obj_get_vnum(o)` became `o.item_number` (its last caller, a C++ scene, has it in `harness/legacy_api.py`).
   `raw_or_none` stays where -1 is what's meant: the files, the object values, DG's numbers and the quirks built on it.
+- **The C structs** (X5): the classes became PascalCase by a scope-aware renamer (a local of the same spelling
+  keeps its name; comments and docstrings followed, other strings didn't), six dead structs went, and the records an
+  entity holds moved to its module (Exit to room.py, Affect to affect.py, ScriptData to dg/scripts.py ...).
+  `structs.py` keeps GameWorld and what it holds. Fields keep the C++'s names, which the files driver's snapshots
+  record, and so does the vnum family (`room_vnum(300)` is in its references). `find_dots` and `consume_cmd` became
+  Enums and `c_enum` went; `consts/other` folded into `consts`, its modules named by topic. Every module imports on
+  its own.
 - **The X7 stages** add scenes for their own files before rewriting them. Many systems are never called by any
   driver: the shops' buy, appraise and list, the guilds' practice and teach, vehicles, the heal tank, the gravity and
   augmenter procedures, the mail's receive, and several spells (identify, charm, summon, portal, locate object).

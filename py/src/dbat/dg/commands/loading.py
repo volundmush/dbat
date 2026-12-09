@@ -3,12 +3,12 @@ otransform, mjunk and odupe (dg_mobcmd.cpp, dg_objcmd.cpp and dg_wldcmd.cpp)."""
 
 from __future__ import annotations
 
-from dbat.consts import ExtraFlag, ItemType, WearFlag, WearSlot, find_dots
+from dbat.consts import ExtraFlag, FindDots, ItemType, WearFlag, WearSlot
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, mob_cmd_allowed
 from dbat.dg.uids import can_wear_on_pos, wear_position
 from dbat.entities import Character, Object
 from dbat.entities.flags import set_flag
-from dbat.systems.search import get_obj_in_list_vis, get_obj_pos_in_equip_vis, isname, search_target
+from dbat.systems.search import SearchTarget, get_obj_in_list_vis, get_obj_pos_in_equip_vis, isname
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
@@ -155,9 +155,9 @@ def do_mjunk(ch: Character, argument: str) -> None:
         MobRunner(ch).log("mjunk called with no argument")
         return
     dotmode, arg = find_all_dots(arg)  # takes "all." off arg
-    t = search_target(arg)
+    t = SearchTarget(arg)
 
-    if dotmode == find_dots.indiv:
+    if dotmode == FindDots.INDIV:
         # Thanks to Carlos Myers for fixing the line below
         pos = get_obj_pos_in_equip_vis(ch, search_again(t), ch.equipment)
         if pos is not None:
@@ -168,7 +168,7 @@ def do_mjunk(ch: Character, argument: str) -> None:
             obj.extract()
         return
     for item in ch.inventory:
-        if dotmode == find_dots.all or isname(t.name, item.name):
+        if dotmode == FindDots.ALL or isname(t.name, item.name):
             item.extract()
     # Thanks to Carlos Myers for fixing the line below
     while (pos := get_obj_pos_in_equip_vis(ch, search_again(t), ch.equipment)) is not None:

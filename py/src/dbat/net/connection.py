@@ -19,6 +19,7 @@ from dbat.consts import (
     PrefFlag,
 )
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net import platform
@@ -26,7 +27,7 @@ from dbat.net.messages import act
 from dbat.net.output import send_now
 from dbat.net.transport import NO_TRANSPORT, SocketTransport, Transport
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, player_special_data
+from dbat.structs import GameWorld
 from dbat.systems.bans import isbanned
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import add_commas
@@ -67,7 +68,7 @@ def _greet(d: GameSession) -> None:
     if d.character is None:
         ch = Character(g)
         clear_char(ch)
-        ch.player_specials = player_special_data()
+        ch.player_specials = PlayerSpecials()
         d.character = ch
         ch.desc = d
     set_flag(d.character, PrefFlag.COLOR, True)

@@ -50,12 +50,13 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import set_flag
+from dbat.entities.room import Exit
 from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, room_direction_data, social_messg
+from dbat.structs import GameWorld, SocialMessages
 from dbat.vnum import obj_vnum, room_vnum, vnum_or_none
 lazy from dbat.net.session import GameSession
 
@@ -733,7 +734,7 @@ def ashes(att: Character) -> None:
 
 
 def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = -1,
-               back: bool = True) -> room_direction_data:  # fmt: skip
+               back: bool = True) -> Exit:  # fmt: skip
     """... the way south, to room 300, a door of these flags (and the way back too), named so, opened by this
     key."""
     from dbat.entities.room_utils import room_get_dir_option, room_set_dir_option
@@ -744,7 +745,7 @@ def door_south(g: GameWorld, flags: ExitFlag, keyword: str = "door", key: int = 
     exit_.keyword = keyword
     exit_.key = vnum_or_none(obj_vnum, key)
     if back:
-        other = room_direction_data()
+        other = Exit()
         other.to_room = ARENA
         other.exit_info = flags
         other.keyword = "gate"
@@ -865,7 +866,7 @@ def limbs(ch: Character, ra: int, la: int, rl: int, ll: int) -> None:
 # ---- social (act.social.cpp's) -------------------------------------------------------------------------------------
 
 
-def nod(g: GameWorld) -> social_messg:
+def nod(g: GameWorld) -> SocialMessages:
     return g.soc_mess_list[0]
 
 
@@ -1026,14 +1027,14 @@ def deleted_in_slot(g: GameWorld) -> None:
     """The account's first slot holds Gonechar, whose player file is marked deleted (as one deleted with the fast wipe
     off leaves it)."""
     from dbat.consts import PlayerFlag
+    from dbat.entities.character import PlayerSpecials
     from dbat.entities.characters import clear_char
     from dbat.storage.players import save_index, save_player
-    from dbat.structs import player_special_data
     from dbat.systems.player_index import create_entry
 
     pc = Character(g)
     clear_char(pc)
-    pc.player_specials = player_special_data()
+    pc.player_specials = PlayerSpecials()
     pc.name = "Gonechar"
     pc.race = Race.HUMAN
     pc.sensei = Sensei.ROSHI
@@ -1087,15 +1088,15 @@ def other_account_with_testchar(g: GameWorld) -> None:
 def second_player(g: GameWorld) -> None:
     """(Python's own) A second account, Other (password Pa55word1), with a character ready to play in its first slot:
     Otherchar, a human of Roshi's."""
+    from dbat.entities.character import PlayerSpecials
     from dbat.entities.characters import clear_char
     from dbat.storage.paths import PlayerFile, player_file
     from dbat.storage.players import save_index, save_player
-    from dbat.structs import player_special_data
     from dbat.systems.player_index import create_entry
 
     pc = Character(g)
     clear_char(pc)
-    pc.player_specials = player_special_data()
+    pc.player_specials = PlayerSpecials()
     pc.name = "Otherchar"
     pc.race = Race.HUMAN
     pc.sensei = Sensei.ROSHI
@@ -1130,9 +1131,9 @@ def snoops(ch: Character, name: str) -> None:
 
 
 def _ban(g: GameWorld, kind: Ban) -> None:
-    from dbat.structs import ban_list_element
+    from dbat.structs import BanEntry
 
-    g.ban_list.insert(0, ban_list_element(site="127.0.0.1", type=kind))
+    g.ban_list.insert(0, BanEntry(site="127.0.0.1", type=kind))
 
 
 def new_banned_address(g: GameWorld) -> None:
@@ -1147,10 +1148,10 @@ def select_banned_address(g: GameWorld) -> None:
 
 def mail_waiting(ch: Character) -> None:
     """(Python's own) A letter waits for ch."""
-    from dbat.structs import mail_letter
+    from dbat.structs import MailLetter
 
     g = ch.world
-    g.mail.append(mail_letter(to=ch.idnum, from_=ch.idnum, time=g.now(), text="A letter.\n"))
+    g.mail.append(MailLetter(to=ch.idnum, from_=ch.idnum, time=g.now(), text="A letter.\n"))
 
 
 def interest_owed(ch: Character) -> None:
@@ -1225,9 +1226,9 @@ def one_player_game(g: GameWorld) -> None:
 
 def banned_address(g: GameWorld) -> None:
     """For the network journeys: a game that bans the clients' address."""
-    from dbat.structs import ban_list_element
+    from dbat.structs import BanEntry
 
-    ban = ban_list_element(site="127.0.0.1", type=Ban.ALL)
+    ban = BanEntry(site="127.0.0.1", type=Ban.ALL)
     g.ban_list.insert(0, ban)
 
 
@@ -1337,11 +1338,11 @@ def full_of_houses(ch: Character) -> None:
     """The house list full (MAX_HOUSES of them), of houses in rooms that aren't there"""
     g = ch.world
     from dbat.consts import MAX_HOUSES
-    from dbat.structs import house_control_rec
+    from dbat.structs import House
     from dbat.vnum import room_vnum
 
     while len(g.houses) < MAX_HOUSES:
-        g.houses.append(house_control_rec(vnum=room_vnum(90000 + len(g.houses))))
+        g.houses.append(House(vnum=room_vnum(90000 + len(g.houses))))
 
 
 def no_autosave(ch: Character) -> None:

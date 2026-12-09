@@ -63,7 +63,7 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_player, write_aliases
-from dbat.structs import GameWorld, id_list, obj_vnum, room_vnum
+from dbat.structs import GameWorld, IdList, obj_vnum, room_vnum
 from dbat.systems.class_ import advance_level, level_exp
 from dbat.systems.text_pages import reboot_wizlists
 from dbat.util.asserts import nn
@@ -1062,7 +1062,7 @@ def _update_object(obj: Object, use: int) -> None:
     _update_objects(g, obj.contains, use)
 
 
-def _update_objects(g: GameWorld, contents: id_list, use: int) -> None:
+def _update_objects(g: GameWorld, contents: IdList, use: int) -> None:
     for id_ in contents.ids():
         obj = g.objects.find(id_)
         if obj is not None:
@@ -1331,7 +1331,7 @@ def _point_update_characters(g: GameWorld) -> None:
                 i.timer = i.timer + 1
 
 
-def _people(g: GameWorld, where: room_vnum) -> id_list:
+def _people(g: GameWorld, where: room_vnum) -> IdList:
     return nn(g.room(where)).people
 
 

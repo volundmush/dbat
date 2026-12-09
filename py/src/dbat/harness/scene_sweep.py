@@ -21,14 +21,14 @@ from dbat.consts import (
     RoomFlag,
     Sex,
 )
+from dbat.consts.display import ObjectDisplay
 from dbat.consts.itemdata import VAL_FOOD_FOODVAL, VAL_LIGHT_HOURS, VAL_MATURITY, VAL_WATERLEVEL
-from dbat.consts.other.act_informative import ObjectDisplay
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.harness import scene_kit as kit
 from dbat.harness.scene_kit import ARENA, cast
 from dbat.races import Race
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.skills import Skill, Spell
 from dbat.structs import GameWorld
 from dbat.vnum import mob_vnum, obj_vnum
@@ -51,7 +51,7 @@ def _mob(g: GameWorld, vnum: mob_vnum = _TALKER) -> Character:
     return m
 
 
-def _room_people_list(g: GameWorld) -> id_list:
+def _room_people_list(g: GameWorld) -> IdList:
     room = g.room(ARENA)
     assert room is not None
     return room.people
@@ -572,7 +572,7 @@ def zone_commands_listed(att: Character) -> None:
     g = att.world
     from dbat.commands.wizard.info import _list_zone_commands_room  # pyright: ignore[reportPrivateUsage]
     from dbat.consts import ScriptType
-    from dbat.structs import reset_com
+    from dbat.entities.zone import ResetCommand
     from dbat.util.formatting import Char
 
     zone = g.zone_holding(ARENA)
@@ -581,8 +581,8 @@ def zone_commands_listed(att: Character) -> None:
     mob, obj = ScriptType.MOB.id, ScriptType.OBJECT.id
 
     def c(letter: str, if_flag: bool, a1: int, a2: int = 0, a3: int = 0, a4: int = 0, a5: int = 0, s1: str = "",
-          s2: str = "") -> reset_com:  # fmt: skip
-        return reset_com(Char.of(letter), if_flag, a1, a2, a3, a4, a5, 0, s1, s2)
+          s2: str = "") -> ResetCommand:  # fmt: skip
+        return ResetCommand(Char.of(letter), if_flag, a1, a2, a3, a4, a5, 0, s1, s2)
 
     old = zone.cmd
     for if_flag in (False, True):
@@ -619,8 +619,8 @@ def sense_track(att: Character) -> None:
     and (as a master) on another planet."""
     g = att.world
     from dbat.consts import Direction
+    from dbat.entities.room import Exit
     from dbat.entities.room_utils import room_set_dir_option
-    from dbat.structs import room_direction_data
     from dbat.systems.graph import do_track
     from dbat.vnum import room_vnum
 
@@ -676,7 +676,7 @@ def sense_track(att: Character) -> None:
     track("someone here", keyword, 6)
 
     yard = room_vnum(302)
-    exit_ = room_direction_data()
+    exit_ = Exit()
     exit_.to_room = yard
     room_set_dir_option(g, ARENA, Direction.NORTH, exit_)
     kit.moved(m, yard)

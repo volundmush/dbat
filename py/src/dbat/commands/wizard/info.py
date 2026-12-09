@@ -81,6 +81,7 @@ from dbat.dg import uids as dg_find
 from dbat.dg.wizard import name_of_uid, stat_character_scripts, stat_object_scripts, stat_room_scripts
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
 from dbat.entities.assemblies import assemblyListToChar
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, vnum_mobile
 from dbat.entities.flags import has_flag
 from dbat.entities.objects import (
@@ -97,26 +98,17 @@ from dbat.entities.room_utils import (
     room_get_zone,
 )
 from dbat.entities.world_audit import world_audit
+from dbat.entities.zone import ResetCommand
 from dbat.name_table import type_name
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.storage.players import load_player
 from dbat.storage.rent import list_rent
-from dbat.structs import (
-    GameWorld,
-    extra_descr_data,
-    id_list,
-    mob_vnum,
-    obj_vnum,
-    player_special_data,
-    reset_com,
-    room_vnum,
-    trig_vnum,
-    zone_vnum,
-)
+from dbat.structs import ExtraDescription, GameWorld, IdList, mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
 from dbat.systems.class_ import ability_mod_value, class_desc_str
 from dbat.systems.guild import show_guild
 from dbat.systems.houses import hcontrol_list_houses
 from dbat.systems.search import (
+    SearchTarget,
     generic_find,
     get_char_vis,
     get_char_world_vis,
@@ -125,7 +117,6 @@ from dbat.systems.search import (
     get_obj_in_list_vis,
     get_obj_vis,
     get_player_vis,
-    search_target,
 )
 from dbat.systems.shop import show_shops
 from dbat.systems.spell_parser import skill_name
@@ -167,7 +158,7 @@ def _next_char_in_room(room: Room, k: Character) -> bool:
     return nxt != 0 and g.characters.find(nxt) is not None
 
 
-def _next_obj_in(lst: id_list, j: Object) -> bool:
+def _next_obj_in(lst: IdList, j: Object) -> bool:
     """Whether something follows j in the list it's in, as obj_next_in_list() finds it."""
     g = j.world
     nxt = lst.after(j.id)
@@ -286,7 +277,7 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
         ch.send("None!\r\n")
 
 
-def _zone_command_line(g: GameWorld, z: reset_com) -> str | None:
+def _zone_command_line(g: GameWorld, z: ResetCommand) -> str | None:
     """How a zone command reads in the room's list (after its " then ", if it has one); None for an unknown one."""
 
     def mob(arg: int) -> str:
@@ -752,7 +743,7 @@ class CmdVarstat(Command):
         g, ch, argument = self.g, self.ch, self.args
         arg, _ = take_arg(argument)
 
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("That player is not in the game.\r\n")
             return
@@ -778,7 +769,7 @@ def _stat_mob(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which mobile?\r\n")
         return
-    found = find_char(ch, search_target(name), FindFlag.CHAR_WORLD, "No such mobile around.\r\n")
+    found = find_char(ch, SearchTarget(name), FindFlag.CHAR_WORLD, "No such mobile around.\r\n")
     if not reject(found, ch):
         assert isinstance(found, Character)
         _do_stat_character(ch, found)
@@ -788,7 +779,7 @@ def _stat_player(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which player?\r\n")
         return
-    found = find_player(ch, search_target(name), FindFlag.CHAR_WORLD, "No such player around.\r\n")
+    found = find_player(ch, SearchTarget(name), FindFlag.CHAR_WORLD, "No such player around.\r\n")
     if not reject(found, ch):
         assert isinstance(found, Character)
         _do_stat_character(ch, found)
@@ -798,7 +789,7 @@ def _new_player_specials(g: GameWorld) -> Character:
     """A blank character with player specials, for load_player()."""
     victim = Character(g)
     clear_char(victim)
-    victim.player_specials = player_special_data()
+    victim.player_specials = PlayerSpecials()
     return victim
 
 
@@ -807,7 +798,7 @@ def _stat_file(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which player?\r\n")
         return
-    victim = get_player_vis(ch, search_target(name), FindFlag.CHAR_WORLD)
+    victim = get_player_vis(ch, SearchTarget(name), FindFlag.CHAR_WORLD)
     if victim is not None:
         _do_stat_character(ch, victim)
         return
@@ -828,7 +819,7 @@ def _stat_object(ch: Character, name: str) -> None:
     if not name:
         ch.send("Stats on which object?\r\n")
         return
-    obj = get_obj_vis(ch, search_target(name))
+    obj = get_obj_vis(ch, SearchTarget(name))
     if obj is not None:
         _do_stat_object(ch, obj)
     else:
@@ -849,7 +840,7 @@ def _stat_room(ch: Character, name: str) -> None:
 def _stat_anything(ch: Character, name: str) -> None:
     """Anything by that name: worn, carried, here, then anywhere"""
     g = ch.world
-    t = search_target(name)
+    t = SearchTarget(name)
     t.number = get_number(t)
 
     if (obj := get_obj_in_equip_vis(ch, t, ch.equipment)) is not None or (
@@ -858,7 +849,7 @@ def _stat_anything(ch: Character, name: str) -> None:
         _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_ROOM)) is not None:
         _do_stat_character(ch, victim)
-    elif (obj := get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or id_list())) is not None:
+    elif (obj := get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or IdList())) is not None:
         _do_stat_object(ch, obj)
     elif (victim := get_char_vis(ch, t, FindFlag.CHAR_WORLD)) is not None:
         _do_stat_character(ch, victim)
@@ -1159,7 +1150,7 @@ def _show_affects(unit: str) -> Callable[[Character, str], None]:
         if not value:
             victs.extend(affected for _, affected in g.affect_list.visit())
         else:
-            vict = get_char_world_vis(ch, search_target(value))
+            vict = get_char_world_vis(ch, SearchTarget(value))
             if vict is None:
                 ch.send("Cannot find that character.\r\n")
                 return
@@ -1391,7 +1382,7 @@ _MIN_ROOM_DESC_LENGTH = 80  # at least one line - set to 0 to not care.
 _MAX_COLOUMN_WIDTH = 80  # at most 80 chars per line
 
 
-def _unformatted(descs: list[extra_descr_data]) -> bool:
+def _unformatted(descs: list[ExtraDescription]) -> bool:
     return any(not ext.description.startswith("   ") for ext in descs)
 
 

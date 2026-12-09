@@ -80,7 +80,7 @@ class Expression:
     operands: list[Expression] = dc_field(default_factory=list["Expression"])  # a group's one, or an op's two
 
 
-class _template_reader:
+class _TemplateReader:
     """Reads a template the way the old substitution scanned it. The scan cut its copy of the text into names and
     fields by writing a NUL at each ".", "(" and ")" it passed and at the "%" closing each variable; cut marks those
     places, and a name or field is the text from its start to the next of them."""
@@ -172,7 +172,7 @@ class _template_reader:
             self.cut[p] = True
         p += 1  # past the closing "%", or the end of an unclosed variable
         if subfield:
-            r.subfield = _template_reader("".join(subfield)).read()
+            r.subfield = _TemplateReader("".join(subfield)).read()
         return r, p
 
 
@@ -259,7 +259,7 @@ def _compile(text: str, depth_left: int) -> Expression:
 
 def compile_template(text: str) -> Template:
     """text, as written, compiled into a template."""
-    return _template_reader(text).read()
+    return _TemplateReader(text).read()
 
 
 def compile_expression(text: str, max_depth: int) -> Expression:
@@ -269,8 +269,9 @@ def compile_expression(text: str, max_depth: int) -> Expression:
 
 
 if TYPE_CHECKING:
+    from dbat.dg.scripts import ScriptData
     from dbat.dg.triggers import Trigger, owner_ptr
-    from dbat.structs import GameWorld, script_data
+    from dbat.structs import GameWorld
 
 
 MAX_EVAL_DEPTH = max_expression_depth
@@ -357,7 +358,7 @@ def apply_operator(op: str, lhs_text: str, rhs_text: str) -> str:
     return ""
 
 
-def evaluate(g: GameWorld, e: Expression, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
+def evaluate(g: GameWorld, e: Expression, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None) -> str:
     """Works out e: an operator's two sides in order, then the operator."""
     from dbat.dg.diagnostics import script_log
     from dbat.dg.variables import render
@@ -380,7 +381,7 @@ def evaluate(g: GameWorld, e: Expression, go: owner_ptr, sc: script_data | None,
         g.dg_eval_depth -= 1
 
 
-def evaluate_text(g: GameWorld, text: str, go: owner_ptr, sc: script_data | None, trig: Trigger | None) -> str:
+def evaluate_text(g: GameWorld, text: str, go: owner_ptr, sc: ScriptData | None, trig: Trigger | None) -> str:
     """What text, read as an expression when the script runs, works out to."""
     return evaluate(g, compile_expression(text, MAX_EVAL_DEPTH), go, sc, trig)
 

@@ -19,9 +19,10 @@ from dbat.consts import (
     PlayerFlag,
 )
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.net import platform
 from dbat.net.login import enter_player_game
 from dbat.net.output import send_now
@@ -36,7 +37,7 @@ from dbat.storage.etc import (
 )
 from dbat.storage.houses import save_all_houses
 from dbat.storage.players import load_player, save_player
-from dbat.structs import GameWorld, player_special_data, room_vnum
+from dbat.structs import GameWorld, room_vnum
 from dbat.systems.rent import rent_out, save_belongings
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -110,7 +111,7 @@ def _copyover_recover_player(g: GameWorld, sock: int, name: str, host: str, load
     # Now, find the pfile
     ch = Character(g)
     clear_char(ch)
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     ch.desc = d
     d.character = ch
     found = False
@@ -143,7 +144,7 @@ def copyover_recover(g: GameWorld) -> None:
     g.PCOUNTDAY = g.now() + 60
     try:
         lines = read_copyover()  # (the file is deleted in case this crashes, which doesn't prevent reading it)
-    except load_error as e:
+    except LoadError as e:
         # Carry on: anyone already connected gets told below, and everyone else can still log in.
         mud_log("SYSERR: copyover_recover: can't open {}: {}", COPYOVER_FILE, str(e))
         _close_orphaned_sockets(g)

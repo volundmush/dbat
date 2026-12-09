@@ -13,8 +13,8 @@ from dbat.consts import Direction, ExitDisplay, Sector
 lazy from dbat.consts import AffFlag, PlayerFlag, PrefFlag, RoomFlag
 lazy from dbat.entities import Character
 lazy from dbat.entities.flags import has_flag, set_flag
+lazy from dbat.entities.room import Exit
 lazy from dbat.skills import Skill
-lazy from dbat.structs import room_direction_data
 lazy from dbat.util.asserts import nn
 lazy from dbat.util.rng import axion_dice, rand_number
 lazy from dbat.vnum import room_vnum, zone_vnum
@@ -28,13 +28,13 @@ __all__ = ["Places"]
 class Places:
     __slots__ = ()
 
-    def exit(self: Character, door: Direction) -> room_direction_data | None:
+    def exit(self: Character, door: Direction) -> Exit | None:
         g = self.world
         from dbat.entities.room_utils import room_get_dir_option
 
         return room_get_dir_option(g, self.in_room, door)
 
-    def exit_beyond(self: Character, door: Direction) -> room_direction_data | None:
+    def exit_beyond(self: Character, door: Direction) -> Exit | None:
         """The exit the same way from the room past ch's exit that way."""
         g = self.world
         from dbat.entities.room_utils import room_get_dir_option

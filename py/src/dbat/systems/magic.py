@@ -23,10 +23,11 @@ from dbat.consts import (
     Position,
 )
 from dbat.entities import Character, Object
+from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act
 from dbat.skills import Spell
-from dbat.structs import GameWorld, affected_type, obj_vnum
+from dbat.structs import GameWorld, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -76,9 +77,9 @@ def mag_damage(level: int, ch: Character | None, victim: Character | None, spell
     return 0
 
 
-def _new_affects(spellnum: Spell) -> list[affected_type]:
+def _new_affects(spellnum: Spell) -> list[Affect]:
     return [
-        affected_type(type=spellnum, bitvector=AffFlag.DONTUSE, modifier=0, location=Apply.NONE)
+        Affect(type=spellnum, bitvector=AffFlag.DONTUSE, modifier=0, location=Apply.NONE)
         for _ in range(MAX_SPELL_AFFECTS)
     ]
 
@@ -91,7 +92,7 @@ def _saved(level: int, ch: Character, victim: Character, spellnum: Spell) -> boo
     return False
 
 
-def _refused(ch: Character, victim: Character, spellnum: Spell, af: list[affected_type], accum: bool) -> bool:
+def _refused(ch: Character, victim: Character, spellnum: Spell, af: list[Affect], accum: bool) -> bool:
     # If this is a mob that has this affect set in its mob file, do not perform the affect. This prevents people from
     # un-sancting mobs by sancting them and waiting for it to fade, for example.
     g = ch.world

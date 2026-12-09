@@ -19,7 +19,7 @@ from enum import Enum
 from functools import cache
 from typing import Protocol, Self
 
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["Family", "GameEnum", "OrderedEnum", "member_or"]
 
@@ -71,9 +71,9 @@ class GameEnum(Enum):
 
     @classmethod
     @cache
-    def labels(cls) -> name_table:
+    def labels(cls) -> NameTable:
         """The members' labels, in order."""
-        return name_table([m.label for m in cls])
+        return NameTable([m.label for m in cls])
 
 
 if os.environ.get("DBAT_ENUM_STRICT"):  # while converting: comparing a member with a number is a mistake, not False

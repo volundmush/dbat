@@ -15,7 +15,7 @@ import bisect
 
 from dbat.consts import AssemblyType
 from dbat.entities import Character, Object
-from dbat.structs import GameWorld, assembly_data, component_data
+from dbat.structs import Assembly, AssemblyComponent, GameWorld
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum, raw_or_none
@@ -40,7 +40,7 @@ def assemblyCreate(g: GameWorld, v: obj_vnum, assembled_type: AssemblyType) -> b
     """A new, empty assembly for v, in its place in the table; False if v is out of range, or has one."""
     if v.value < 0 or g.assembly(v) is not None:
         return False
-    g.assemblies.insert(assembly_place(g, v), assembly_data(lVnum=v, uchAssemblyType=assembled_type))
+    g.assemblies.insert(assembly_place(g, v), Assembly(lVnum=v, uchAssemblyType=assembled_type))
     return True
 
 
@@ -52,7 +52,7 @@ def assemblyAddComponent(g: GameWorld, v: obj_vnum, component: obj_vnum, extract
     if g.object_prototypes.find(component) is None:
         mud_log("SYSERR: assemblyAddComponent(): Invalid 'lComponentVnum' #{:d}.", component)
         return False
-    a.components.append(component_data(bExtract=extract, bInRoom=in_room, lVnum=component))
+    a.components.append(AssemblyComponent(bExtract=extract, bInRoom=in_room, lVnum=component))
     return True
 
 
@@ -60,7 +60,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
     """Whether pCharacter has every part of the assembly (carried, or in the room where it may be); the parts used
     up are extracted if extract_yes and all are there, the rest put back where they were."""
     from dbat.entities.relocate import obj_to_room
-    from dbat.registry import id_list
+    from dbat.registry import IdList
     from dbat.systems.search import get_obj_in_list_num
 
     if pCharacter is None:
@@ -82,7 +82,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
             ok = False
         elif part.bInRoom:
             found[i] = part_obj = get_obj_in_list_num(
-                g, part.lVnum, g.room_contents_slot(pCharacter.in_room) or id_list()
+                g, part.lVnum, g.room_contents_slot(pCharacter.in_room) or IdList()
             )
             if part_obj is None:
                 ok = False

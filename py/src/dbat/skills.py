@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Final, Self
 
-from dbat.consts.other.spells import MagRoutine, MagSave, SkillFlag, SpellTarget
+from dbat.consts.spells import MagRoutine, MagSave, SkillFlag, SpellTarget
 from dbat.game_enum import GameEnum
 
 __all__ = ["C_NAMES", "UNUSED_LABEL", "Ability", "Skill", "Spell", "ability_by_id", "is_spell", "label_of"]

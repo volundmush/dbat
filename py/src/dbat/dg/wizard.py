@@ -8,8 +8,9 @@ from __future__ import annotations
 from collections.abc import Iterator
 
 from dbat.consts import UID_CHAR, MobTrig, ObjTrig, ScriptType, WldTrig
+from dbat.dg.scripts import ScriptData
 from dbat.entities import Character, Object, Room
-from dbat.structs import GameWorld, script_data
+from dbat.structs import GameWorld
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -99,7 +100,7 @@ def do_attach(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.commands.wizard.world import find_target_room
     from dbat.consts import FindFlag
-    from dbat.systems.search import get_char_vis, get_obj_vis, search_target
+    from dbat.systems.search import SearchTarget, get_char_vis, get_obj_vis
     from dbat.util.args import take_arg
     from dbat.util.ctype import is_digit
     from dbat.util.stringutils import is_abbrev, parse_int
@@ -119,7 +120,7 @@ def do_attach(ch: Character, argument: str) -> None:
     here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
 
     if is_abbrev(arg, "mobile") or is_abbrev(arg, "mtr"):
-        victim = get_char_vis(ch, search_target(targ_name), FindFlag.CHAR_WORLD)
+        victim = get_char_vis(ch, SearchTarget(targ_name), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(ch, num_arg)
             if victim is None:
@@ -137,7 +138,7 @@ def do_attach(ch: Character, argument: str) -> None:
         ch.send("Trigger {:d} ({}) attached to {} [{:d}].\r\n", tn, trig.name, victim.short_descr, raw_or_none(victim.mob_vnum()))  # fmt: skip
 
     elif is_abbrev(arg, "object") or is_abbrev(arg, "otr"):
-        obj = get_obj_vis(ch, search_target(targ_name))
+        obj = get_obj_vis(ch, SearchTarget(targ_name))
         if obj is None:  # search room for one with this vnum
             obj = _first_obj_numbered(g, _room_ids(ch), num_arg)
             if obj is None:  # search inventory for one with this vnum
@@ -181,12 +182,12 @@ def do_detach(ch: Character, argument: str) -> None:
     g = ch.world
     from dbat.consts import FindFlag
     from dbat.systems.search import (
+        SearchTarget,
         get_char_room_vis,
         get_char_vis,
         get_obj_in_equip_vis,
         get_obj_in_list_vis,
         get_obj_vis,
-        search_target,
     )
     from dbat.util.args import take_arg
     from dbat.util.stringutils import is_abbrev, parse_int
@@ -217,7 +218,7 @@ def do_detach(ch: Character, argument: str) -> None:
         return
 
     if is_abbrev(arg1, "mobile") or arg1.lower() == "mtr":
-        victim = get_char_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
+        victim = get_char_vis(ch, SearchTarget(arg2), FindFlag.CHAR_WORLD)
         if victim is None:  # search room for one with this vnum
             victim = _first_mob_numbered(ch, num_arg)
             if victim is None:
@@ -228,7 +229,7 @@ def do_detach(ch: Character, argument: str) -> None:
         else:
             trigger = arg3
     elif is_abbrev(arg1, "object") or arg1.lower() == "otr":
-        obj = get_obj_vis(ch, search_target(arg2))
+        obj = get_obj_vis(ch, SearchTarget(arg2))
         if obj is None:  # search room for one with this vnum
             obj = _first_obj_numbered(g, _room_ids(ch), num_arg)
             if obj is None:  # search inventory for one with this vnum
@@ -243,17 +244,17 @@ def do_detach(ch: Character, argument: str) -> None:
     else:
         here = g.rooms.find(ch.in_room) if ch.in_room is not None else None
         # Thanks to Carlos Myers for fixing the line below: the first of these that finds something
-        obj = get_obj_in_equip_vis(ch, search_target(arg1), ch.equipment)
+        obj = get_obj_in_equip_vis(ch, SearchTarget(arg1), ch.equipment)
         if obj is None:
-            obj = get_obj_in_list_vis(ch, search_target(arg1), ch.carrying)
+            obj = get_obj_in_list_vis(ch, SearchTarget(arg1), ch.carrying)
         if obj is None:
-            victim = get_char_room_vis(ch, search_target(arg1))
+            victim = get_char_room_vis(ch, SearchTarget(arg1))
         if obj is None and victim is None and here is not None:
-            obj = get_obj_in_list_vis(ch, search_target(arg1), here.contents)
+            obj = get_obj_in_list_vis(ch, SearchTarget(arg1), here.contents)
         if obj is None and victim is None:
-            victim = get_char_vis(ch, search_target(arg1), FindFlag.CHAR_WORLD)
+            victim = get_char_vis(ch, SearchTarget(arg1), FindFlag.CHAR_WORLD)
         if obj is None and victim is None:
-            obj = get_obj_vis(ch, search_target(arg1))
+            obj = get_obj_vis(ch, SearchTarget(arg1))
         if obj is None and victim is None:
             ch.send("Nothing around by that name.\r\n")
         trigger = arg2
@@ -296,7 +297,7 @@ def name_of_uid(g: GameWorld, uid: str) -> str:
     return str_format("uid = {}, (not found)", uid)
 
 
-def _script_stat(ch: Character, sc: script_data) -> None:
+def _script_stat(ch: Character, sc: ScriptData) -> None:
     """general function to display stats on script sc"""
     g = ch.world
     ch.send("Global Variables: {}\r\n", "None" if sc.global_vars.empty() else "")
@@ -400,7 +401,7 @@ def _owner_text(go: Character | Object | Room) -> str:
     return go.script_description()
 
 
-def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, script_data]]:
+def _each_script(g: GameWorld) -> Iterator[tuple[Character | Object | Room, ScriptData]]:
     """Each thing in the game with a script, and the script."""
     for mob in g.each_character():
         if mob.script is not None:

@@ -13,7 +13,7 @@ lazy from dbat.entities import Character, MobTemplate
 lazy from dbat.entities.character_utils import align_name
 lazy from dbat.entities.flags import has_flag
 lazy from dbat.races import Race
-lazy from dbat.structs import time_info_data
+lazy from dbat.structs import TimeInfo
 
 __all__ = ["Appearance", "AppearanceTemplate"]
 
@@ -78,7 +78,7 @@ class Appearance:
     def pc_weight(self: Character) -> int:
         return self._sized(self.weight, (0.48, 0.55, 0.7, 0.85))
 
-    def age(self: Character) -> time_info_data:
+    def age(self: Character) -> TimeInfo:
         """ch's age in game time."""
         g = self.world
         from dbat.systems.time import mud_time_passed

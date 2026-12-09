@@ -20,9 +20,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from typing import NamedTuple
 
-from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
-from dbat.consts.other.act_informative import default_color_choices
-from dbat.consts.other.screen import (
+from dbat.consts.ansi import (
     AA_BLINK,
     AA_BOLD,
     AA_NORMAL,
@@ -48,6 +46,8 @@ from dbat.consts.other.screen import (
     ANSISEPSTR,
     ANSISTART,
 )
+from dbat.consts.colors import COLOR_NORMAL, NUM_COLOR
+from dbat.consts.display import default_color_choices
 from dbat.util.ctype import is_digit
 from dbat.util.rng import HasRng, rand_number
 

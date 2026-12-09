@@ -15,7 +15,7 @@ from dbat.consts import PlayerFlag, Sex, Size
 
 if TYPE_CHECKING:
     from dbat.entities import Character
-    from dbat.structs import transform_bonus
+    from dbat.systems.transformations import TransformBonus
 
 __all__ = ["GENOMES", "Race", "genome_by_id", "genome_id", "genome_name"]
 
@@ -155,7 +155,7 @@ class Race:
     def max_transform_tier(self, ch: Character) -> int:
         return self.max_transform
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         """The race's forms by tier; none for a race without them."""
         return []
 
@@ -191,10 +191,10 @@ class Race:
         return self in (Race.ICER, Race.BIO, Race.SAIYAN, Race.HALFBREED)
 
 
-def _table(name: str) -> list[transform_bonus]:
+def _table(name: str) -> list[TransformBonus]:
     from dbat.systems import races
 
-    table: list[transform_bonus] = getattr(races, name)
+    table: list[TransformBonus] = getattr(races, name)
     return table
 
 
@@ -207,7 +207,7 @@ class Human(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 4
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("human_trans_bonus")
 
     transform_echoes = (
@@ -272,7 +272,7 @@ class Saiyan(Race):
     def max_transform_tier(self, ch: Character) -> int:
         return 2 if _plr(ch, PlayerFlag.LSSJ) else 4
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("saiyan_trans_bonus_legendary" if _plr(ch, PlayerFlag.LSSJ) else "saiyan_trans_bonus")
 
     transform_echoes = (
@@ -368,7 +368,7 @@ class Icer(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 4
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("icer_trans_bonus")
 
     transform_echoes = (
@@ -431,7 +431,7 @@ class Konatsu(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("konatsu_trans_bonus")
 
     transform_echoes = (
@@ -489,7 +489,7 @@ class Namekian(Race):
     def allows_sex(self, sex: Sex) -> bool:
         return sex == Sex.NEUTRAL
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("namekian_trans_bonus")
 
     transform_echoes = (
@@ -552,7 +552,7 @@ class Mutant(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("mutant_trans_bonus")
 
     transform_echoes = (
@@ -617,7 +617,7 @@ class Halfbreed(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("halfbreed_trans_bonus")
 
     transform_echoes = Saiyan.transform_echoes
@@ -661,7 +661,7 @@ class BioAndroid(Race):
     def form_names(self, ch: Character) -> tuple[tuple[str, int], ...]:
         return (("mature", 1), ("semi-perfect", 2), ("perfect", 3), ("super-perfect", 4))
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("bio_trans_bonus")
 
     def unlock_problem(self, ch: Character, tier: int) -> str | None:
@@ -713,7 +713,7 @@ class Android(Race):
     def soft_cap_type(self, ch: Character) -> int:
         return SOFTCAP_FIXED if _plr(ch, PlayerFlag.ABSORB) else SOFTCAP_VARIABLE
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("android_trans_bonus_sense" if _plr(ch, PlayerFlag.SENSEM) else "android_trans_bonus")
 
     def unlock_rpp_cost(self, ch: Character, tier: int) -> int:
@@ -775,7 +775,7 @@ class Majin(Race):
     def form_names(self, ch: Character) -> tuple[tuple[str, int], ...]:
         return (("affinity", 1), ("super", 2), ("true", 3))
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("majin_trans_bonus")
 
     def unlock_problem(self, ch: Character, tier: int) -> str | None:
@@ -825,7 +825,7 @@ class Kai(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("kai_trans_bonus")
 
     transform_echoes = (
@@ -878,7 +878,7 @@ class Truffle(Race):
     body_parts = (0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1)
     max_transform = 3
 
-    def trans_table(self, ch: Character) -> list[transform_bonus]:
+    def trans_table(self, ch: Character) -> list[TransformBonus]:
         return _table("truffle_trans_bonus")
 
     transform_echoes = (

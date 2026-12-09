@@ -16,7 +16,7 @@ from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_dmg, room_set_dmg
 from dbat.skills import Skill
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.techniques import tech_impact_scenery
 from dbat.util.args import take_arg
 from dbat.util.rng import axion_dice
@@ -197,7 +197,7 @@ class CmdLight(AreaAttack):
 
     def find_target(self) -> bool:
         ch = self.ch
-        vict = get_char_vis(ch, search_target(self.word), FindFlag.CHAR_ROOM) if self.word else None
+        vict = get_char_vis(ch, SearchTarget(self.word), FindFlag.CHAR_ROOM) if self.word else None
         if vict is None:
             vict = ch.fighting
             if vict is None or vict.in_room != ch.in_room:

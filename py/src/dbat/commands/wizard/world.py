@@ -27,8 +27,8 @@ from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_zone
 from dbat.net.messages import To, act
 from dbat.storage.rent import delete_backup
-from dbat.structs import id_list, mob_vnum, obj_vnum, zone_vnum
-from dbat.systems.search import get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis, search_target
+from dbat.structs import IdList, mob_vnum, obj_vnum, zone_vnum
+from dbat.systems.search import SearchTarget, get_char_vis, get_number, get_obj_in_list_vis, get_obj_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
@@ -76,7 +76,7 @@ def find_target_room(ch: Character, rawroomstr: str) -> room_vnum | None:
             ch.send("No room exists with that number.\r\n")
             return None
     else:
-        t = search_target(roomstr)
+        t = SearchTarget(roomstr)
         t.number = get_number(t)
         target_mob = get_char_vis(ch, t, FindFlag.CHAR_WORLD)
         if target_mob is not None:
@@ -157,12 +157,12 @@ class CmdTranso(Command):
         if not arg or not arg2:
             ch.send("Syntax: transo (object) (target)\r\n")
             return
-        obj = self.find_carried(search_target(arg), "You want to send what?\r\n")
+        obj = self.find_carried(SearchTarget(arg), "You want to send what?\r\n")
         if self.reject(obj):
             return
 
         if arg2.lower() != "all":
-            to = self.find_char(search_target(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
+            to = self.find_char(SearchTarget(arg2), FindFlag.CHAR_WORLD, "That player is not in the game.\r\n")
             if self.reject(to):
                 return
             act("You send $p to $N.", ch, obj, to, to=To.ACTOR)
@@ -282,7 +282,7 @@ class CmdTransfer(Command):
             ch.send(g.config_info.play.OK)
             return
 
-        victim = self.find_char(search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        victim = self.find_char(SearchTarget(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if self.reject(victim):
             return
         if victim is ch:
@@ -310,7 +310,7 @@ class CmdTeleport(Command):
         if not buf:
             ch.send("Whom do you wish to teleport?\r\n")
             return
-        victim = self.find_char(search_target(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        victim = self.find_char(SearchTarget(buf), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if self.reject(victim):
             return
         refusal = ""
@@ -366,7 +366,7 @@ class CmdSnoop(Command):
         if not arg:
             _stop_snooping(ch)
             return
-        victim = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
+        victim = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, "No such person around.\r\n")
         if self.reject(victim):
             return
         vd = victim.desc
@@ -408,7 +408,7 @@ class CmdSwitch(Command):
         if not arg:
             ch.send("Switch with who?\r\n")
             return
-        victim = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
+        victim = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, "No such character.\r\n")
         if self.reject(victim):
             return
         refusal = ""
@@ -534,7 +534,7 @@ class CmdPurge(Command):
                 nn(g.first_obj(contents)).extract()
             return
 
-        vict = get_char_vis(ch, search_target(buf), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, SearchTarget(buf), FindFlag.CHAR_WORLD)
         if vict is not None:
             if not vict.is_npc() and ch.admlevel <= vict.admlevel:
                 ch.send("Fuuuuuuuuu!\r\n")
@@ -567,7 +567,7 @@ class CmdPurge(Command):
                     vict.desc = None
             vict.extract()
         else:
-            obj = get_obj_in_list_vis(ch, search_target(buf), g.room_contents_slot(ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, SearchTarget(buf), g.room_contents_slot(ch.in_room) or IdList())
             if obj is None:
                 ch.send("Nothing here by that name.\r\n")
                 return
@@ -593,7 +593,7 @@ class CmdForce(Command):
             return
         mass = has_flag(ch, AdminFlag.FORCEMASS) and (arg.lower() == "all" or arg.lower() == "room")
         if not mass:
-            vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+            vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
             if self.reject(vict):
                 return
             if not vict.is_npc() and ch.admlevel <= vict.admlevel:
@@ -718,7 +718,7 @@ class CmdRaise(Command):
 
         if ch.admlevel < AdminLevel.BUILDER and not ch.is_npc():
             return
-        vict = self.find_player(search_target(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
+        vict = self.find_player(SearchTarget(name), FindFlag.CHAR_WORLD, "There is no such player.\r\n")
         if self.reject(vict):
             return
         if vict.is_npc():

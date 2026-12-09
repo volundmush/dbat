@@ -21,26 +21,26 @@ from dbat.consts import MAX_SOCK_BUF
 from dbat.util.log import mud_log
 
 __all__ = [
+    "Accepted",
+    "IoResult",
+    "IoStatus",
+    "PollSet",
+    "Readiness",
+    "SignalFlags",
     "accept_from",
-    "accepted",
     "close",
     "drain_wakeup",
     "executable_path",
     "install_signals",
-    "io_result",
-    "io_status",
     "is_socket",
     "listen_on",
     "no_handle",
     "open_sockets",
-    "poll_set",
     "raise_descriptor_limit",
-    "readiness",
     "receive_some",
     "replace_process",
     "report_error",
     "send_some",
-    "signal_flags",
     "start_deadlock_timer",
     "stop_deadlock_timer",
     "wakeup_handle",
@@ -49,7 +49,7 @@ __all__ = [
 no_handle = -1
 
 
-class io_status(Enum):
+class IoStatus(Enum):
     done = 0
     would_block = 1
     closed = 2
@@ -57,20 +57,20 @@ class io_status(Enum):
 
 
 @dataclass(frozen=True, slots=True)
-class io_result:
-    status: io_status
+class IoResult:
+    status: IoStatus
     data: bytes = b""  # what was read
     bytes: int = 0  # how many were sent
 
 
 @dataclass(frozen=True, slots=True)
-class accepted:
+class Accepted:
     sock: int
     host: str
 
 
 @dataclass(slots=True)
-class readiness:
+class Readiness:
     readable: bool = False
     writable: bool = False
     hung_up: bool = False
@@ -149,7 +149,7 @@ def listen_on(ip: str, port: int) -> int:
     return s.detach()
 
 
-def accept_from(listener: int) -> accepted | None:
+def accept_from(listener: int) -> Accepted | None:
     lsock = _socket.socket(fileno=listener)
     try:
         conn, peer = lsock.accept()
@@ -171,10 +171,10 @@ def accept_from(listener: int) -> accepted | None:
     # The site is the numeric address. No reverse DNS: the lookup blocks the whole game, and the name it returns is
     # chosen by whoever controls the address, so it is no basis for bans.
     host = str(peer[0]) if isinstance(peer, tuple) and peer else "unknown"  # pyright: ignore[reportUnknownArgumentType]
-    return accepted(conn.detach(), host)
+    return Accepted(conn.detach(), host)
 
 
-def send_some(h: int, data: bytes) -> io_result:
+def send_some(h: int, data: bytes) -> IoResult:
     global _last_errno
     while True:
         try:
@@ -183,39 +183,39 @@ def send_some(h: int, data: bytes) -> io_result:
         except InterruptedError:
             continue
         except BlockingIOError:
-            return io_result(io_status.would_block)
+            return IoResult(IoStatus.would_block)
         except OSError as e:
             _last_errno = e.errno or 0
-            return io_result(io_status.failed)
+            return IoResult(IoStatus.failed)
     if result > 0:
-        return io_result(io_status.done, bytes=result)
+        return IoResult(IoStatus.done, bytes=result)
     # This should never happen!
     mud_log("SYSERR: Huh??  write() returned 0???  Please report this!")
-    return io_result(io_status.failed)
+    return IoResult(IoStatus.failed)
 
 
-def receive_some(h: int, size: int) -> io_result:
+def receive_some(h: int, size: int) -> IoResult:
     global _last_errno
     try:
         data = os.read(h, size)
     except InterruptedError, BlockingIOError:
-        return io_result(io_status.would_block)
+        return IoResult(IoStatus.would_block)
     except ConnectionResetError:
-        return io_result(io_status.failed)
+        return IoResult(IoStatus.failed)
     except OSError as e:
         # We don't know what happened, cut them off. This qualifies for a SYSERR because we have no idea what happened
         # at this point.
         _last_errno = e.errno or 0
         print(f"SYSERR: perform_socket_read: about to lose connection: {e.strerror}", file=sys.stderr)
-        return io_result(io_status.failed)
+        return IoResult(IoStatus.failed)
     if not data:
         mud_log("WARNING: EOF on socket read (connection broken by peer)")
-        return io_result(io_status.closed)
-    return io_result(io_status.done, data=data)
+        return IoResult(IoStatus.closed)
+    return IoResult(IoStatus.done, data=data)
 
 
 @dataclass(slots=True)
-class poll_set:
+class PollSet:
     """Descriptors to poll, in the order added, each with what it wants (reading, and writing if asked)."""
 
     entries: list[tuple[int, int]] = field(default_factory=list[tuple[int, int]])
@@ -247,9 +247,9 @@ class poll_set:
         self.revents = [by_handle.get(h, select.POLLNVAL if h < 0 else 0) for h, _ in self.entries]
         return "ready"
 
-    def at(self, i: int) -> readiness:
+    def at(self, i: int) -> Readiness:
         r = self.revents[i]
-        return readiness(
+        return Readiness(
             readable=bool(r & select.POLLIN),
             writable=bool(r & select.POLLOUT),
             hung_up=bool(r & select.POLLHUP),
@@ -282,7 +282,7 @@ def raise_descriptor_limit() -> int | None:
 
 
 @dataclass(slots=True)
-class signal_flags:
+class SignalFlags:
     """What the signal handlers were told, for the game loop to act on between passes"""
 
     shutdown: int = 0  # the signal: SIGHUP, SIGINT or SIGTERM
@@ -290,7 +290,7 @@ class signal_flags:
     emergency_unban: bool = False  # SIGUSR2
 
 
-def install_signals(to: signal_flags) -> None:
+def install_signals(to: SignalFlags) -> None:
     """The signals the game handles: each only sets a flag."""
 
     def reread_wizlists(sig: int, frame: object) -> None:

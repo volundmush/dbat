@@ -643,7 +643,7 @@ def zone_resets(att: Character) -> None:
     g = att.world
     from dbat.consts import ScriptType, Sector
     from dbat.entities.room_utils import room_set_geffect, room_set_sector_type
-    from dbat.structs import reset_com
+    from dbat.entities.zone import ResetCommand
     from dbat.util.formatting import Char
     from dbat.vnum import zone_vnum
 
@@ -652,8 +652,8 @@ def zone_resets(att: Character) -> None:
     mob, obj, room = ScriptType.MOB.id, ScriptType.OBJECT.id, ScriptType.ROOM.id
 
     def c(letter: str, if_flag: int, a1: int, a2: int = 0, a3: int = 0, a4: int = 0, a5: int = 0, s1: str = "",
-          s2: str = "") -> reset_com:  # fmt: skip
-        return reset_com(Char.of(letter), bool(if_flag), a1, a2, a3, a4, a5, 0, s1, s2)
+          s2: str = "") -> ResetCommand:  # fmt: skip
+        return ResetCommand(Char.of(letter), bool(if_flag), a1, a2, a3, a4, a5, 0, s1, s2)
 
     zone.cmd = [
         c("G", 0, 302, 5, -1),  # no mob yet: disabled
@@ -949,12 +949,12 @@ def heartbeat_all(att: Character) -> None:
     come round), saving a house."""
     g = att.world
     from dbat.loop.heartbeat import HEARTBEAT
-    from dbat.structs import house_control_rec
+    from dbat.structs import House
 
     csd = g.config_info.csd
     csd.auto_save = True
     g.mins_since_crashsave = csd.autosave_time - 1
-    g.houses.append(house_control_rec(vnum=ARENA, owner=att.idnum))
+    g.houses.append(House(vnum=ARENA, owner=att.idnum))
     _no_idling(g)
     HEARTBEAT.run(g, 0)
     att.send("autosaved: {}\r\n", g.mins_since_crashsave == 0)

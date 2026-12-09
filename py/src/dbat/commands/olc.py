@@ -29,6 +29,7 @@ from dbat.dg.wizard import type_names
 from dbat.entities import Character, Room, Zone, room_utils
 from dbat.entities.assemblies import assemblyCreate, assemblyDestroy
 from dbat.entities.flags import has_flag
+from dbat.entities.room import Exit
 from dbat.entities.room_utils import (
     room_get_dir_option,
     room_get_name,
@@ -43,21 +44,10 @@ from dbat.olc.editor import text_or_undefined
 from dbat.storage.etc import save_assemblies, save_house_control
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import index_boot, save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_zone
-from dbat.structs import (
-    GameWorld,
-    guild_vnum,
-    id_list,
-    mob_vnum,
-    obj_vnum,
-    room_direction_data,
-    room_vnum,
-    shop_vnum,
-    trig_vnum,
-    zone_vnum,
-)
+from dbat.structs import GameWorld, IdList, guild_vnum, mob_vnum, obj_vnum, room_vnum, shop_vnum, trig_vnum, zone_vnum
 from dbat.systems.guild import list_guilds
 from dbat.systems.maputils import update_space
-from dbat.systems.search import get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis, search_target
+from dbat.systems.search import SearchTarget, get_obj_in_equip_vis, get_obj_in_list_vis, get_obj_vis
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import printf_width, str_format
@@ -270,13 +260,13 @@ def do_iedit(ch: Character, argument: str) -> None:
         ch.send("You must supply an object name.\r\n")
         return
 
-    k = get_obj_in_equip_vis(ch, search_target(arg), ch.equipment)
+    k = get_obj_in_equip_vis(ch, SearchTarget(arg), ch.equipment)
     if k is None:
-        k = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
+        k = get_obj_in_list_vis(ch, SearchTarget(arg), ch.carrying)
     if k is None:
-        k = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
+        k = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
     if k is None:
-        k = get_obj_vis(ch, search_target(arg))
+        k = get_obj_vis(ch, SearchTarget(arg))
     if k is None:
         ch.send("Couldn't find that object. Sorry.\r\n")
         return
@@ -586,7 +576,7 @@ def do_oasis_aedit(ch: Character, argument: str) -> None:
     start_social_editor(d, arg)
 
 
-# A social's messages, in the order the menu and astat list them: (key, label, the social_messg field)
+# A social's messages, in the order the menu and astat list them: (key, label, the SocialMessages field)
 _MESSAGES = (
     ("a", "Char    [NO ARG]", "char_no_arg"),
     ("b", "Others  [NO ARG]", "others_no_arg"),
@@ -1132,9 +1122,9 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             room.description = str_format("This unfinished room was created by {}.\r\n", ch.display_name())
             redit_save_internally(room, vnum, here_zone, [])  # a free one was found
             # Link rooms
-            room_set_dir_option(g, ch.in_room, dir_, room_direction_data())  # char_set_exit()
+            room_set_dir_option(g, ch.in_room, dir_, Exit())  # char_set_exit()
             nn(ch.exit(dir_)).to_room = vnum
-            room_set_dir_option(g, vnum, dir_.reverse(), room_direction_data())
+            room_set_dir_option(g, vnum, dir_.reverse(), Exit())
             nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
             # Report room creation to user
             ch.send("@yRoom #{:d} created by BuildWalk.@n\r\n", raw_or_none(vnum))
@@ -1210,7 +1200,7 @@ def do_dig(ch: Character, argument: str) -> None:
         rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 
     # Now dig.
-    room_set_dir_option(g, here, dir_, room_direction_data())
+    room_set_dir_option(g, here, dir_, Exit())
     exit_ = nn(room_get_dir_option(g, here, dir_))
     exit_.general_description = ""
     exit_.keyword = ""
@@ -1232,7 +1222,7 @@ def do_dig(ch: Character, argument: str) -> None:
             dir_.reverse().label,
         )
     else:
-        room_set_dir_option(g, rrnum, dir_.reverse(), room_direction_data())
+        room_set_dir_option(g, rrnum, dir_.reverse(), Exit())
         back = nn(room_get_dir_option(g, rrnum, dir_.reverse()))
         back.general_description = ""
         back.keyword = ""

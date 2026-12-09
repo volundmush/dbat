@@ -19,9 +19,9 @@ lazy from dbat.dg.uids import Uid
 
 if TYPE_CHECKING:
     from dbat.dg.interpreter import _runner  # pyright: ignore[reportPrivateUsage]
+    from dbat.dg.scripts import ScriptData
     from dbat.dg.triggers import owner_ptr
     from dbat.entities import Character, Object, Room
-    from dbat.structs import script_data
 
 __all__ = [
     "CommandCall",
@@ -49,7 +49,7 @@ class CommandCall:
 
     g: GameWorld
     go: owner_ptr
-    sc: script_data | None
+    sc: ScriptData | None
     trig: Trigger
     cmd: str  # the line, substituted
     at: int  # its line, in trig.run's program
@@ -59,7 +59,7 @@ class CommandCall:
 # ---- the pulses' checks ------------------------------------------------------------------------------------------
 
 
-def _word_has(sc: script_data | None, bits: int) -> bool:
+def _word_has(sc: ScriptData | None, bits: int) -> bool:
     return sc is not None and bool(sc.types & bits)
 
 
@@ -128,7 +128,7 @@ def check_hour_triggers(g: GameWorld) -> None:
 
 
 @dataclass(slots=True)
-class _wait_event_data:
+class _WaitEventData:
     """The event data for the wait command: the trigger and what it runs on, found again when the wait is over."""
 
     trigger_id: int
@@ -142,7 +142,7 @@ def _trig_wait_event(g: GameWorld, event_obj: object) -> int:
     from dbat.dg.uids import OwnerKind, OwnerRef
     from dbat.util.log import mud_log
 
-    assert isinstance(event_obj, _wait_event_data)
+    assert isinstance(event_obj, _WaitEventData)
     owner = event_obj.owner
     assert isinstance(owner, OwnerRef)
     trig = g.triggers.find(event_obj.trigger_id)
@@ -174,7 +174,7 @@ def schedule_wait(g: GameWorld, go: owner_ptr, trig: Trigger, when: int) -> None
     """Waits when pulses from now, after which the run carries on where it is."""
     from dbat.dg.uids import OwnerRef
 
-    trig.wait_event = g.scheduler.schedule(g, _trig_wait_event, _wait_event_data(trig.id, OwnerRef.of(go)), when)
+    trig.wait_event = g.scheduler.schedule(g, _trig_wait_event, _WaitEventData(trig.id, OwnerRef.of(go)), when)
 
 
 def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int) -> bool:
@@ -225,7 +225,7 @@ def _process_wait(g: GameWorld, go: owner_ptr, trig: Trigger, cmd: str, at: int)
 # ---- the DG commands ---------------------------------------------------------------------------------------------
 
 
-def _context(sc: script_data | None) -> int:
+def _context(sc: ScriptData | None) -> int:
     return sc.context if sc is not None else 0
 
 
@@ -235,7 +235,7 @@ def _log_arg(g: GameWorld, trig: Trigger, what: str, cmd: str) -> None:
     script_log(g, "Trigger: {}, VNum {:d}. " + what, trig.name, trig.vnum(), cmd)
 
 
-def _process_set(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_set(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     from dbat.util.args import skip_spaces, take_arg
 
     _, value = take_arg(cmd)  # "set"
@@ -247,7 +247,7 @@ def _process_set(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) 
     trig.var_list.set(name, value, _context(sc))
 
 
-def evaluate_command(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def evaluate_command(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """The eval command: the variable gets what its expression works out to."""
     from dbat.dg.expressions import evaluate_text
     from dbat.util.args import skip_spaces, take_arg
@@ -262,7 +262,7 @@ def evaluate_command(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: 
     trig.var_list.set(name, result, _context(sc))
 
 
-def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger,
+def _find_target(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger,
                  id_text: str) -> Character | Object | Room | None:  # fmt: skip
     """The thing an attach or detach id names (a UID, or the bare number %x.id% gives), worked out as an
     expression."""
@@ -275,7 +275,7 @@ def _find_target(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trig
     return g.by_uid(uid) if uid is not None else None
 
 
-def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_attach(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """A script attaching a trigger to something."""
     from dbat.dg.diagnostics import script_log
     from dbat.entities import Character
@@ -304,7 +304,7 @@ def _process_attach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
     target.scripts.attach(proto.spawn())
 
 
-def _process_detach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_detach(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """A script detaching a trigger from something: all of them, or the one named; a thing left with none loses its
     script."""
     from dbat.util.args import skip_spaces, take_arg
@@ -329,7 +329,7 @@ def _process_detach(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: T
         scripts.extract()
 
 
-def _makeuid_var(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _makeuid_var(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """makeuid <variable> <id> | <mob|obj|room> <name>: the variable gets the UID (an id is the bare number %x.id%
     gives)."""
     from dbat.consts import UID_CHAR
@@ -391,7 +391,7 @@ def _process_return(g: GameWorld, trig: Trigger, cmd: str) -> int:
     return parse_int(value)
 
 
-def _process_unset(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_unset(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """Removes a variable from the global vars of sc, or the local vars of trig if not found in global list."""
     from dbat.util.args import skip_spaces, take_word
 
@@ -405,7 +405,7 @@ def _process_unset(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str
         trig.var_list.erase(var)
 
 
-def _find_remote_script(g: GameWorld, trig: Trigger, uid: Uid, uid_p: str) -> tuple[bool, script_data | None, bool]:
+def _find_remote_script(g: GameWorld, trig: Trigger, uid: Uid, uid_p: str) -> tuple[bool, ScriptData | None, bool]:
     """The script of the thing uid (given as uid_p) names, as remote and rdelete find it: (found, the script, whether
     it is a player's). Not found is logged."""
     from dbat.dg.diagnostics import script_log
@@ -418,7 +418,7 @@ def _find_remote_script(g: GameWorld, trig: Trigger, uid: Uid, uid_p: str) -> tu
     return True, thing.script, isinstance(thing, Character) and not thing.is_npc()
 
 
-def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_remote(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """remote <variable_name> <uid>: copies a locally owned variable to the globals of another script."""
     from dbat.util.args import take_arg, take_word
 
@@ -451,7 +451,7 @@ def _process_remote(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
     sc_remote.global_vars.set(vd.name, vd.value, context)  # which may be sc's own
 
 
-def _process_rdelete(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_rdelete(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """rdelete <variable_name> <uid>: deletes a variable from the globals of another script."""
     from dbat.util.args import take_arg, take_word
 
@@ -475,7 +475,7 @@ def _process_rdelete(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
         sc_remote.global_vars.erase_variable(vd)
 
 
-def _process_global(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str, id_: int) -> None:
+def _process_global(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str, id_: int) -> None:
     """Makes a local variable into a global variable."""
     from dbat.util.args import skip_spaces, take_word
 
@@ -493,7 +493,7 @@ def _process_global(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: st
     trig.var_list.erase_variable(vd)
 
 
-def _process_context(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _process_context(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """Sets the current context for a script."""
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int
@@ -507,7 +507,7 @@ def _process_context(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: s
     sc.context = parse_int(var)
 
 
-def _extract_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _extract_value(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """extract <variable> <n> <text>: the variable gets the text's nth word, or nothing."""
     from dbat.dg.diagnostics import script_log
     from dbat.util.args import skip_spaces, take_word
@@ -532,7 +532,7 @@ def _extract_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str
     trig.var_list.set(to, word, _context(sc))
 
 
-def _dg_letter_value(g: GameWorld, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def _dg_letter_value(g: GameWorld, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """dg_letter <new varname> <letter position> <string to get from> (Jamie Nelson, 4 Dimensions); the index starts
     at 1. Deprecated."""
     from dbat.dg.diagnostics import script_log

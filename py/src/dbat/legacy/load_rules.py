@@ -16,7 +16,7 @@ from dbat.entities import Character, ObjectTemplate, Room
 from dbat.entities.flags import set_flag
 from dbat.races import Race
 from dbat.senseis import Sensei
-from dbat.structs import extra_descr_data
+from dbat.structs import ExtraDescription
 from dbat.util.ctype import to_lower
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname
@@ -65,7 +65,7 @@ def gravity_by_vnum(room: Room, vnum: room_vnum) -> None:
             room.gravity = gravity
 
 
-def extra_description_ends_a_line(descr: extra_descr_data) -> None:
+def extra_description_ends_a_line(descr: ExtraDescription) -> None:
     """An extra description ends in a line end, as the editors' formatting assumes (Welcor 09/03)."""
     if descr.description and not descr.description.endswith("\n"):
         descr.description += "\r\n"

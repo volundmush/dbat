@@ -8,7 +8,7 @@ A line whose number can't be read, or a line missing at the end, leaves its fiel
 from __future__ import annotations
 
 from dbat.legacy.text import scanf
-from dbat.structs import GameWorld, time_info_data
+from dbat.structs import GameWorld, TimeInfo
 from dbat.systems.time import mud_time_to_secs
 from dbat.util.log import mud_log
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
@@ -67,7 +67,7 @@ def loads(g: GameWorld, text: str, beginning: int) -> int:
     return beginning
 
 
-def dumps(g: GameWorld, when: time_info_data) -> str:
+def dumps(g: GameWorld, when: TimeInfo) -> str:
     """The file: the time in when, and the counters."""
     out: list[str] = []
     for name, kind in FIELDS:

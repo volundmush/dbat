@@ -26,7 +26,7 @@ from dbat.skills import Skill
 from dbat.storage.players import save_player
 from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.races import get_size
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -72,7 +72,7 @@ _SPECIALIZATIONS = (
 
 
 @dataclass(frozen=True, slots=True)
-class _rpp_item:
+class _RppItem:
     """What the RPP item store sells, by choice number"""
 
     cost: int
@@ -88,19 +88,19 @@ class _rpp_item:
 
 
 _RPP_STORE = (
-    _rpp_item(20, 26, 13, 50, 1110, 1119, 1117, 0, False, False),  # Stardust Equipment Set
-    _rpp_item(5, 2, 1, 40, 1120, 1120, None, 0, True, False),  # Platinum Masamune
-    _rpp_item(5, 2, 1, 40, 1121, 1121, None, 0, False, False),  # Obsidian Dirk
-    _rpp_item(5, 2, 1, 40, 1122, 1122, None, 0, False, False),  # Emerald Javelin
-    _rpp_item(5, 2, 1, 40, 1123, 1123, None, 0, False, True),  # Ivory Cane
-    _rpp_item(5, 2, 1, 40, 1124, 1124, None, 0, False, False),  # Hyper X65 Cannon
-    _rpp_item(5, 2, 1, 40, 1125, 1125, None, 0, False, False),  # Jagged Rock
-    _rpp_item(8, 10000000, 1, 0, 1126, 1126, None, 10000000, False, False),  # Kachin Mountain
-    _rpp_item(15, 2, 1, 0, 1127, 1127, None, 0, False, False),  # Spar Booster
+    _RppItem(20, 26, 13, 50, 1110, 1119, 1117, 0, False, False),  # Stardust Equipment Set
+    _RppItem(5, 2, 1, 40, 1120, 1120, None, 0, True, False),  # Platinum Masamune
+    _RppItem(5, 2, 1, 40, 1121, 1121, None, 0, False, False),  # Obsidian Dirk
+    _RppItem(5, 2, 1, 40, 1122, 1122, None, 0, False, False),  # Emerald Javelin
+    _RppItem(5, 2, 1, 40, 1123, 1123, None, 0, False, True),  # Ivory Cane
+    _RppItem(5, 2, 1, 40, 1124, 1124, None, 0, False, False),  # Hyper X65 Cannon
+    _RppItem(5, 2, 1, 40, 1125, 1125, None, 0, False, False),  # Jagged Rock
+    _RppItem(8, 10000000, 1, 0, 1126, 1126, None, 10000000, False, False),  # Kachin Mountain
+    _RppItem(15, 2, 1, 0, 1127, 1127, None, 0, False, False),  # Spar Booster
 )
 
 
-def _receipt(ch: Character, item: _rpp_item) -> None:
+def _receipt(ch: Character, item: _RppItem) -> None:
     if item.bank_wording:
         ch.send("@R{:d}@W RPP from your Bank paid for your selection. Enjoy!@n\r\n", item.cost)
     else:
@@ -196,10 +196,10 @@ class CmdInstill(Command):
         if not arg or not arg2:
             ch.send(_INSTILL_SYNTAX)
             return
-        token = self.find_carried(search_target(arg), _INSTILL_SYNTAX)
+        token = self.find_carried(SearchTarget(arg), _INSTILL_SYNTAX)
         if self.reject(token):
             return
-        obj = self.find_carried(search_target(arg2), _INSTILL_SYNTAX)
+        obj = self.find_carried(SearchTarget(arg2), _INSTILL_SYNTAX)
         if self.reject(obj):
             return
 

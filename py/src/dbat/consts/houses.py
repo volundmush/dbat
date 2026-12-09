@@ -9,6 +9,7 @@ from dbat.game_enum import GameEnum
 
 __all__ = ["HOUSE_NUM_FLAGS", "MAX_GUESTS", "MAX_HOUSES", "HouseFlag", "HouseMode"]
 
+
 MAX_HOUSES: Final = 1000
 MAX_GUESTS: Final = 10
 

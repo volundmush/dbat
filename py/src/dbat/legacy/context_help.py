@@ -11,7 +11,7 @@ __all__ = ["loads"]
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """The contexts' help, into g.context_help_list (left as it is for any the file has none for); load_error if a
+    """The contexts' help, into g.context_help_list (left as it is for any the file has none for); LoadError if a
     text runs to the end of the file."""
     for line in reader.lines():
         if not line.startswith("#"):

@@ -63,7 +63,7 @@ def _read_trigger(g: GameWorld, reader: TextReader, vnum: trig_vnum) -> None:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """A trigger file's triggers, into g.trigger_prototypes; load_error if it can't be read."""
+    """A trigger file's triggers, into g.trigger_prototypes; LoadError if it can't be read."""
     for vnum in reader.records("trg"):
         _read_trigger(g, reader, trig_vnum(vnum))
 

@@ -82,6 +82,7 @@ __all__ = [
     "use_new_socials",
 ]
 
+
 CURRENT_ERA: Final = 8
 holler_move_cost: Final = 20
 level_can_shout: Final = 1

@@ -5,16 +5,16 @@ from __future__ import annotations
 from dbat.consts import AssemblyType, Position
 from dbat.olc import aedit, assedit
 from dbat.olc.fields import REFUSED, Field, FieldKind, fields_of
-from dbat.structs import assembly_data, social_messg
+from dbat.structs import Assembly, SocialMessages
 
 
 def test_registry() -> None:
     assert aedit is not None and assedit is not None  # (importing them registers their tables)
-    social = {f.attr: f for f in fields_of(social_messg)}
+    social = {f.attr: f for f in fields_of(SocialMessages)}
     assert social["command"].kind is FieldKind.TEXT
     assert social["min_char_position"].choices is Position
     assert len(social) == 19
-    assert [f.attr for f in fields_of(assembly_data)] == ["lVnum", "uchAssemblyType", "components"]
+    assert [f.attr for f in fields_of(Assembly)] == ["lVnum", "uchAssemblyType", "components"]
     assert fields_of(int) == ()
 
 
@@ -38,6 +38,6 @@ def test_read() -> None:
 
 def test_paths() -> None:
     f = Field("min_char_position", FieldKind.CHOICE, "Position", choices=Position)
-    s = social_messg()
+    s = SocialMessages()
     f.set(s, Position.SITTING)
     assert f.get(s) is Position.SITTING

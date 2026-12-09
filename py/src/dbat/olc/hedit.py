@@ -22,7 +22,7 @@ from dbat.olc.improved_edit import send_editor_help
 from dbat.olc.text_editor import TextSlot
 from dbat.storage.text import save_help
 from dbat.storage.world import index_boot
-from dbat.structs import GameWorld, help_index_element
+from dbat.structs import GameWorld, HelpEntry
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
@@ -32,7 +32,7 @@ lazy from dbat.net.session import GameSession
 __all__ = ["HelpEditor", "save_help_to_disk", "start_help_editor"]
 
 _KEYWORDS, _ENTRY, _MIN_LEVEL = fields(
-    help_index_element,
+    HelpEntry,
     Field("keywords", FieldKind.TEXT, "Keywords", limit=MAX_HELP_KEYWORDS - 1),
     Field("entry", FieldKind.TEXT_BLOCK, "Entry", limit=MAX_MESSAGE_LENGTH),
     Field("min_level", FieldKind.NUMBER, "Min Level", low=0, high=AdminLevel.IMPLEMENTOR),
@@ -55,7 +55,7 @@ class HelpEditor(Editor):
         super().__init__(d)
         self.keyword = asked  # what the builder asked to edit
         self.index: int | None = None  # the entry in g.help_table being edited, None for a new one
-        self.help = help_index_element()  # the entry as it's being edited
+        self.help = HelpEntry()  # the entry as it's being edited
         self.changed = False
         d.world.HEDITS = True
 
@@ -80,7 +80,7 @@ class HelpEditor(Editor):
         )  # fmt: skip
         self.ask(self.main_choice)
 
-    def start(self, frm: help_index_element) -> None:
+    def start(self, frm: HelpEntry) -> None:
         """Editing begins from this copy of the entry"""
         self.help = frm
         self.changed = False
@@ -154,7 +154,7 @@ class HelpEditor(Editor):
     def confirm_add(self, line: str) -> None:
         match line[:1]:
             case "y" | "Y":
-                self.start(help_index_element(keywords="<<X<< Put helpfile keywords here in caps",
+                self.start(HelpEntry(keywords="<<X<< Put helpfile keywords here in caps",
                                               entry="\r\nThis help file is unfinished.\r\n"))  # fmt: skip
             case "n" | "N" | "q" | "Q":
                 self.leave()

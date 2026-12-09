@@ -35,7 +35,7 @@ from dbat.storage.players import save_player
 from dbat.structs import obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
-from dbat.systems.search import get_obj_in_list_vis, search_target
+from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import skip_spaces, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -146,18 +146,18 @@ def _custom_equipment(ch: Character, arg: str) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _alignment_choice:
+class _AlignmentChoice:
     word: str
     says: str
     value: int
 
 
 _ALIGNMENTS = (
-    _alignment_choice("evil", "Evil", -750),
-    _alignment_choice("sorta-evil", "Sorta Evil", -50),
-    _alignment_choice("neutral", "Neutral", 0),
-    _alignment_choice("sorta-good", "Sorta Good", 51),
-    _alignment_choice("good", "Good", 300),
+    _AlignmentChoice("evil", "Evil", -750),
+    _AlignmentChoice("sorta-evil", "Sorta Evil", -50),
+    _AlignmentChoice("neutral", "Neutral", 0),
+    _AlignmentChoice("sorta-good", "Sorta Good", 51),
+    _AlignmentChoice("good", "Good", 300),
 )
 
 
@@ -185,7 +185,7 @@ def _zenni(ch: Character, arg: str) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _raised_stat:
+class _RaisedStat:
     word: str
     name: str
     negative: BonusTrait  # the trait that caps it at 70
@@ -193,12 +193,12 @@ class _raised_stat:
 
 
 _RAISED_STATS = (
-    _raised_stat("str", "strength", BonusTrait.WIMP, Stat.STRENGTH),
-    _raised_stat("con", "constitution", BonusTrait.FRAIL, Stat.CONSTITUTION),
-    _raised_stat("int", "intelligence", BonusTrait.DULL, Stat.INTELLIGENCE),
-    _raised_stat("wis", "wisdom", BonusTrait.FOOLISH, Stat.WISDOM),
-    _raised_stat("spd", "speed", BonusTrait.SLOW, Stat.SPEED),
-    _raised_stat("agl", "speed", BonusTrait.CLUMSY, Stat.AGILITY),  # quirk: speed
+    _RaisedStat("str", "strength", BonusTrait.WIMP, Stat.STRENGTH),
+    _RaisedStat("con", "constitution", BonusTrait.FRAIL, Stat.CONSTITUTION),
+    _RaisedStat("int", "intelligence", BonusTrait.DULL, Stat.INTELLIGENCE),
+    _RaisedStat("wis", "wisdom", BonusTrait.FOOLISH, Stat.WISDOM),
+    _RaisedStat("spd", "speed", BonusTrait.SLOW, Stat.SPEED),
+    _RaisedStat("agl", "speed", BonusTrait.CLUMSY, Stat.AGILITY),  # quirk: speed
 )
 
 
@@ -300,7 +300,7 @@ def _feature(ch: Character, arg: str) -> int:
 def _restring(ch: Character, arg: str) -> int:
     if _short_of(ch, 1, "You need at least 1 RPP to initiate an equipment restring.\r\n"):
         return 0
-    obj = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
+    obj = get_obj_in_list_vis(ch, SearchTarget(arg), ch.carrying)
     if obj is None:
         ch.send("You don't have a that equipment to restring in your inventory.\r\n")
         ch.send("Syntax: rpp 14 (obj name)\r\n")

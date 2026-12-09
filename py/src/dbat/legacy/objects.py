@@ -49,7 +49,7 @@ from dbat.legacy.load_rules import (
 )
 from dbat.legacy.text import TextReader, ascii_flags, scanf
 from dbat.legacy.triggers import read_trigger_line
-from dbat.structs import GameWorld, extra_descr_data
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP
 from dbat.vnum import obj_vnum, raw_or_none
@@ -163,7 +163,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
             raise reader.fail(f"object #{vnum.value:d}: the file ends before the next '#<vnum>' or the '$'")
         match line[:1]:
             case "E":
-                descr = extra_descr_data()
+                descr = ExtraDescription()
                 descr.keyword = reader.tilde_string(what)
                 descr.description = reader.tilde_string(what)
                 obj.ex_description.append(descr)
@@ -200,7 +200,7 @@ def _read_object(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> None:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """An object file's prototypes, into g.object_prototypes; load_error if it can't be read."""
+    """An object file's prototypes, into g.object_prototypes; LoadError if it can't be read."""
     for vnum in reader.records("obj"):
         _read_object(g, reader, obj_vnum(vnum))
 

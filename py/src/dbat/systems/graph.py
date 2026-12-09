@@ -36,7 +36,7 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.maputils import printmap
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
@@ -366,7 +366,7 @@ def do_track(ch: Character, argument: str) -> None:
         _sense_scan(ch)
         return
     # The person can't see the victim.
-    vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+    vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
     if vict is None:
         ch.send("No one is around by that name.\r\n")
         return
@@ -470,7 +470,7 @@ def _sensed_elsewhere(ch: Character, vict: Character, arg: str) -> bool:
                 elsewhere = "@CZenith"
     if elsewhere is not None:
         ch.send("@WSense@D: " + elsewhere + "@n\r\n")
-        again = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+        again = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if again is not None:
             ch.send("@WSense@D: @Y{}@n\r\n", again.sense_location())
         return True

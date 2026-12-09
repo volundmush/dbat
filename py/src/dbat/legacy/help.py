@@ -16,8 +16,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from dbat.legacy.text import TextReader, scanf
-from dbat.load_error import load_error
-from dbat.structs import GameWorld, help_index_element
+from dbat.load_error import LoadError
+from dbat.structs import GameWorld, HelpEntry
 from dbat.util.args import take_quoted
 from dbat.util.ctype import lower
 from dbat.util.log import mud_log
@@ -28,7 +28,7 @@ _ENTRY_ROOM = 32384 - 1  # what an entry's text may hold, as the old reader's bu
 _TRUNCATED = "\r\n*TRUNCATED*\r\n"
 
 
-class _help_lines:
+class _HelpLines:
     """A help file's lines."""
 
     def __init__(self, reader: TextReader) -> None:
@@ -46,7 +46,7 @@ class _entry:
     min_level: int = 0
 
 
-def _read_entry(lines: _help_lines, loading: bool) -> _entry | None:
+def _read_entry(lines: _HelpLines, loading: bool) -> _entry | None:
     """The next entry, or None at the "$" that ends the file. With loading set, what is cut short or missing is
     logged."""
 
@@ -91,7 +91,7 @@ def _each_keyword(key: str, fn: Callable[[str, int], None]) -> None:
 
 
 def _read_entries(reader: TextReader, loading: bool, fn: Callable[[_entry], None]) -> None:
-    lines = _help_lines(reader)
+    lines = _HelpLines(reader)
     while True:
         entry = _read_entry(lines, loading)
         if entry is None:
@@ -109,7 +109,7 @@ def count(reader: TextReader) -> int:
 
         _each_keyword(entry.key, add)
 
-    with contextlib.suppress(load_error):
+    with contextlib.suppress(LoadError):
         _read_entries(reader.copy(), False, count_one)
     return count[0]
 
@@ -119,9 +119,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
 
     def add_entry(entry: _entry) -> None:
         def add(keyword: str, n: int) -> None:
-            g.help_table.append(
-                help_index_element(keywords=keyword, entry=entry.text, duplicate=n, min_level=entry.min_level)
-            )
+            g.help_table.append(HelpEntry(keywords=keyword, entry=entry.text, duplicate=n, min_level=entry.min_level))
 
         _each_keyword(entry.key, add)
 

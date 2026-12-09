@@ -8,6 +8,7 @@ from dbat.game_enum import OrderedEnum
 
 __all__ = ["BANNED_SITE_LENGTH", "MAX_INVALID_NAMES", "Ban"]
 
+
 BANNED_SITE_LENGTH: Final = 50
 MAX_INVALID_NAMES: Final = 200
 

@@ -29,6 +29,7 @@ __all__ = [
     "shop_default_msgs",
 ]
 
+
 shop_default_msgs: Final = (
     "%s Sorry, I don't stock that item.",
     "%s You don't seem to have that.",

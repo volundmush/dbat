@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from dbat.consts import UID_CHAR, ConnectionState, FindFlag, PrefFlag
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed
+from dbat.dg.scripts import ScriptMemory
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.structs import script_memory
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import rand_number
@@ -99,7 +99,7 @@ def do_mforce(ch: Character, argument: str) -> None:
             ):
                 vch.execute_command(rest)
         return
-    t = search_target(arg)
+    t = SearchTarget(arg)
     by_uid = first_char(t.name) == _UID
     victim = r.victim(t)
     if victim is None:
@@ -122,7 +122,7 @@ def do_mkill(ch: Character, argument: str) -> None:
     if not arg:
         r.log("mkill called with no argument")
         return
-    t = search_target(arg)
+    t = SearchTarget(arg)
     victim = r.victim(t)
     if victim is None:
         r.log(str_format("mkill: victim ({}) not found", t.name))
@@ -171,13 +171,13 @@ def do_mremember(ch: Character, argument: str) -> None:
     if not arg:
         r.log("mremember: bad syntax")
         return
-    t = search_target(arg)
+    t = SearchTarget(arg)
     victim = r.victim(t, FindFlag.CHAR_WORLD)
     if victim is None:
         r.log(str_format("mremember: victim ({}) does not exist", t.name))
         return
     # create a structure and add it to the list
-    mem = script_memory()
+    mem = ScriptMemory()
     ch.memory.append(mem)
     # fill in the structure
     mem.id = victim.id
@@ -194,7 +194,7 @@ def do_mforget(ch: Character, argument: str) -> None:
     if not arg:
         r.log("mforget: bad syntax")
         return
-    t = search_target(arg)
+    t = SearchTarget(arg)
     victim = r.victim(t, FindFlag.CHAR_WORLD)
     if victim is None:
         r.log(str_format("mforget: victim ({}) does not exist", t.name))

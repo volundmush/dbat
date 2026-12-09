@@ -1,4 +1,4 @@
-"""dbat.flags, dbat.name_table and the flag families against flags.jsonl (written by the C++: a family is named
+"""dbat.flags, dbat.NameTable and the flag families against flags.jsonl (written by the C++: a family is named
 there by its C++ name, room_flag, which is RoomFlag here)."""
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ from dbat.consts import (
     WieldEase,
 )
 from dbat.flags import GameFlag
-from dbat.name_table import name_table, type_name
+from dbat.name_table import NameTable, type_name
 from golden import Case, cases, fixture, text
 
 
@@ -48,43 +48,43 @@ FLAG_TABLES = {"room_bits": "RoomFlag", "equipment_types": "BodyPart"}  # the C+
 
 ENUM_TABLES = {
     "dirs": Direction.labels(),
-    "abbr_dirs": name_table([d.abbr for d in Direction]),
+    "abbr_dirs": NameTable([d.abbr for d in Direction]),
     "position_types": Position.labels(),
     "genders": Sex.labels(),
     "size_names": Size.labels(),
     "sector_types": Sector.labels(),
     "item_types": ItemType.labels(),
-    "wear_where": name_table([w.shown for w in WearSlot]),
+    "wear_where": NameTable([w.shown for w in WearSlot]),
     "apply_types": Apply.labels(),
     "material_names": Material.labels(),
     "drinks": Liquid.labels(),
-    "drinknames": name_table([q.word for q in Liquid]),
-    "color_liquid": name_table([q.color for q in Liquid]),
+    "drinknames": NameTable([q.word for q in Liquid]),
+    "color_liquid": NameTable([q.color for q in Liquid]),
     "weapon_type": WeaponType.labels(),
     "AssemblyTypes": AssemblyType.labels(),
     "wield_names": WieldEase.labels(),
     "eye_types": EyeColor.labels(),
     "hairl_types": HairLength.labels(),
-    "FHA_types": name_table([h.feature for h in HairLength]),
+    "FHA_types": NameTable([h.feature for h in HairLength]),
     "hairc_types": HairColor.labels(),
     "hairs_types": HairStyle.labels(),
     "skin_types": SkinColor.labels(),
     "aura_types": AuraColor.labels(),
-    "song_types": name_table(["\n", *(s.label for s in Song), "\n"]),
+    "song_types": NameTable(["\n", *(s.label for s in Song), "\n"]),
     "connected_types": ConnectionState.labels(),
     "history_types": History.labels(),
     "creation_methods": CreationMethod.labels(),
-    "admin_level_names": name_table([a.label for a in AdminLevel]),
+    "admin_level_names": NameTable([a.label for a in AdminLevel]),
 }  # the C++'s tables, now a GameEnum family's data
 
 
-def table(name: str) -> name_table:
+def table(name: str) -> NameTable:
     if name in ENUM_TABLES:
         return ENUM_TABLES[name]
     if name in FLAG_TABLES:
         return family_named(FLAG_TABLES[name]).labels()
     found = getattr(dbat.consts, name)
-    assert isinstance(found, name_table)
+    assert isinstance(found, NameTable)
     return found
 
 

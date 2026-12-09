@@ -20,12 +20,12 @@ from dbat.consts import (
 from dbat.entities import Zone
 from dbat.entities.flags import set_flag
 from dbat.entities.room_utils import room_get_dir_option, room_get_name
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.olc.editor import Answer, Editor
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.storage.etc import save_house_control
 from dbat.storage.houses import delete_house
-from dbat.structs import GameWorld, house_control_rec, room_vnum
+from dbat.structs import GameWorld, House, room_vnum
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log, mudlog
@@ -36,7 +36,7 @@ lazy from dbat.net.session import GameSession
 
 __all__ = ["HouseEditor", "start_house_editor"]
 
-_HOUSE_TYPES = name_table(("PLAYER_OWNED", "IMM_OWNED", "CLAN_OWNED", "UNOWNED"))
+_HOUSE_TYPES = NameTable(("PLAYER_OWNED", "IMM_OWNED", "CLAN_OWNED", "UNOWNED"))
 
 # The atrium directions' menu lines, in the order of the directions
 _ATRIUM_DIRECTIONS = ("North  ", "East   ", "South  ", "West   ", "Up     ", "Down   ", "NorthW ", "NorthE ", "SouthE ",
@@ -44,7 +44,7 @@ _ATRIUM_DIRECTIONS = ("North  ", "East   ", "South  ", "West   ", "Up     ", "Do
 
 
 fields(
-    house_control_rec,
+    House,
     Field("owner", FieldKind.NUMBER, "Owner"),
     Field("atrium", FieldKind.VNUM, "Atrium"),
     Field("exit_num", FieldKind.CHOICE, "Direction", choices=Direction),
@@ -56,7 +56,7 @@ fields(
 )
 
 
-def _list_guests(g: GameWorld, house: house_control_rec) -> str:
+def _list_guests(g: GameWorld, house: House) -> str:
     """The guests' names, as the main menu lists them"""
     if not house.guests:
         return "NONE"
@@ -83,7 +83,7 @@ class HouseEditor(Editor):
         super().__init__(d)
         self.zone: Zone | None = None  # the zone the house's room is in
         self.number = room_vnum(0)  # the house's room, set before the editor opens
-        self.house = house_control_rec()  # the house as it's being edited
+        self.house = House()  # the house as it's being edited
         self.changed = False
 
     def log_leave(self) -> None:
@@ -486,7 +486,7 @@ def start_house_editor(d: GameSession, editor: HouseEditor, number: int) -> None
         mudlog(g, LogLevel.NORMAL, AdminLevel.BUILDER, True, "HSEDIT: MAX houses limit reached ({:d})\r\n", MAX_HOUSES)
         return
     else:
-        editor.house = house_control_rec(vnum=editor.number, exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
+        editor.house = House(vnum=editor.number, exit_num=-1, built_on=g.now(), mode=HouseMode.PRIVATE)
     editor.menu()
     editor.open(ConnectionState.HSEDIT)
     mudlog(g, LogLevel.COMPLETE, AdminLevel.BUILDER, True,

@@ -7,6 +7,7 @@ import contextlib
 import os
 import sys
 from collections.abc import Iterator
+from dataclasses import dataclass, field
 
 from dbat.consts import (
     ASSEMBLIES_FILE,
@@ -19,16 +20,16 @@ from dbat.consts import (
     TIME_FILE,
     XNAME_FILE,
 )
-from dbat.consts.other.config import DFLT_DIR
+from dbat.consts.config import DFLT_DIR
 from dbat.entities import Object
 from dbat.legacy import assemblies, auction, bans, config, copyover, disabled, hcontrol, mail, time_file, toplist
 from dbat.legacy.copyover import Malformed as CopyoverMalformed
 from dbat.legacy.copyover import Player as CopyoverPlayer
 from dbat.legacy.copyover import Restrict as CopyoverRestrict
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
-from dbat.structs import GameWorld, house_control_file, time_info_data
+from dbat.structs import GameWorld, House, TimeInfo
 from dbat.util.log import mud_log
 from dbat.vnum import room_vnum
 lazy from dbat.commands.table import commands_table
@@ -38,6 +39,7 @@ __all__ = [
     "CopyoverMalformed",
     "CopyoverPlayer",
     "CopyoverRestrict",
+    "HouseFile",
     "delete_copyover",
     "load_assemblies",
     "load_auction",
@@ -62,6 +64,16 @@ __all__ = [
     "write_copyover",
 ]
 
+
+@dataclass(slots=True, eq=False)
+class HouseFile:
+    """dbat/house.hpp"""
+
+    houses: list[House] = field(default_factory=lambda: [])
+    missing: bool = False
+    converted: bool = False
+
+
 AUCTION_ROOM = room_vnum(80)
 
 
@@ -71,15 +83,15 @@ def load_config(g: GameWorld) -> None:
     load_default_config(g)
     try:
         reader = files.open_text(g.config_info.CONFFILE)
-    except load_error:
+    except LoadError:
         try:
             reader = files.open_text(f"{DFLT_DIR}/{g.config_info.CONFFILE}")
-        except load_error:
+        except LoadError:
             mud_log("SYSERR: Game Config File: {}: can't be opened", g.config_info.CONFFILE)
             return
     try:
         config.loads(g, reader)
-    except load_error as e:
+    except LoadError as e:
         mud_log("SYSERR: {}", e.text())
         sys.exit(1)
     if not g.config_info.operation.DFLT_DIR:  # an empty DFLT_DIR line
@@ -96,7 +108,7 @@ def read_time(g: GameWorld, beginning: int) -> int:
     return time_file.loads(g, text, beginning)
 
 
-def save_time(g: GameWorld, when: time_info_data) -> None:
+def save_time(g: GameWorld, when: TimeInfo) -> None:
     """The time in when, and the counters, to etc/time."""
     files.replace(TIME_FILE, time_file.dumps(g, when))
 
@@ -111,7 +123,7 @@ def load_auction(obj: Object) -> None:
     """obj's auction, if the file has one for it: its seller, bids and when it ends."""
     try:
         reader = files.open_text(AUCTION_FILE)
-    except load_error:
+    except LoadError:
         mud_log("SYSERR: Can't read from '{}' auction file.", AUCTION_FILE)
         return
     auction.load_into(obj, reader)
@@ -125,9 +137,9 @@ def load_toplist(g: GameWorld) -> None:
     path = _toplist_path()
     try:
         if path is None:
-            raise load_error("", 0, "")
+            raise LoadError("", 0, "")
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         mud_log("ERROR: Toplist file does not exist.")
         return
     g.TOPLOADED = 1
@@ -160,10 +172,10 @@ def save_bans(g: GameWorld) -> None:
 
 
 def load_invalid_names(g: GameWorld) -> None:
-    """misc/xnames, into g; load_error if it holds too many names."""
+    """misc/xnames, into g; LoadError if it holds too many names."""
     try:
         reader = files.open_text(XNAME_FILE)
-    except load_error:
+    except LoadError:
         mud_log("SYSERR: Unable to open '{}' for reading", XNAME_FILE)
         return
     g.invalid_list.clear()
@@ -175,7 +187,7 @@ def load_disabled(g: GameWorld) -> None:
     g.disabled_unknown.clear()
     try:
         reader = files.open_text(DISABLED_FILE)
-    except load_error:
+    except LoadError:
         return  # No disabled file.. no disabled commands.
     g.disabled[:], g.disabled_unknown[:] = disabled.loads(reader, commands_table())  # (read before g.commands is)
 
@@ -191,7 +203,7 @@ def save_disabled(g: GameWorld) -> None:
 def load_assemblies(g: GameWorld) -> None:
     try:
         reader = files.open_text(ASSEMBLIES_FILE)
-    except load_error:
+    except LoadError:
         mud_log("SYSERR: assemblyBootAssemblies(): Couldn't open file '{}' for reading.", ASSEMBLIES_FILE)
         return
     assemblies.loads(g, reader)
@@ -201,12 +213,12 @@ def save_assemblies(g: GameWorld) -> None:
     files.replace(ASSEMBLIES_FILE, assemblies.dumps(g))
 
 
-def load_house_control() -> house_control_file:
-    """The houses etc/hcontrol holds (missing, if there's no such file); load_error if it can't be read."""
-    got = house_control_file()
+def load_house_control() -> HouseFile:
+    """The houses etc/hcontrol holds (missing, if there's no such file); LoadError if it can't be read."""
+    got = HouseFile()
     try:
         reader = files.open_text(HCONTROL_FILE)
-    except load_error:
+    except LoadError:
         got.missing = True
         return got
     if hcontrol.is_binary(reader.text):
@@ -231,7 +243,7 @@ def load_mail(g: GameWorld) -> bool:
     """Reads every letter waiting, at boot; False if the file is corrupt (mail is then disabled)."""
     try:
         reader = files.open_text(MAIL_FILE)
-    except load_error:
+    except LoadError:
         mud_log("   Mail file non-existant... creating new file.")
         save_mail(g)
         return True
@@ -246,7 +258,7 @@ def load_mail(g: GameWorld) -> bool:
     else:
         try:
             g.mail = mail.loads(reader)
-        except load_error as e:
+        except LoadError as e:
             mud_log("SYSERR: {}", e.text())
             mud_log("SYSERR: Error booting mail system -- Mail file corrupt!")
             mud_log("SYSERR: Mail disabled!")
@@ -268,13 +280,13 @@ def read_toplist_names() -> list[str] | None:
     path = _toplist_path()
     try:
         return toplist.names(files.open_text(path if path is not None else ""))
-    except load_error:
+    except LoadError:
         return None
 
 
 def read_copyover() -> Iterator[CopyoverPlayer | CopyoverMalformed | CopyoverRestrict]:
     """Who to bring back after a copyover, read from its file, which is then deleted (in case the recovery crashes);
-    load_error if it can't be read."""
+    LoadError if it can't be read."""
     reader = files.open_text(COPYOVER_FILE)
     delete_copyover()
     return copyover.loads(reader)

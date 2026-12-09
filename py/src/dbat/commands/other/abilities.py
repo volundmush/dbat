@@ -35,6 +35,7 @@ from dbat.consts import (
 )
 from dbat.dg.messages import send_to_zone
 from dbat.entities import Character, Object
+from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import (
     room_get_gravity,
@@ -46,7 +47,7 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.storage.players import save_player
-from dbat.structs import affected_type, obj_vnum, room_vnum
+from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import (
@@ -60,7 +61,7 @@ from dbat.systems.races import (
     race_find_form,
     race_flag_to_tier,
 )
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -191,7 +192,7 @@ class CmdParalyze(Command):
             return
         if not ch.limbs_usable(0):
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
@@ -363,7 +364,7 @@ class CmdCandy(Command):
         if ch.race is not Race.MAJIN:
             ch.send("You are not a majin, how can you do that?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Turn who into candy?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Turn who into candy?\r\n")
         if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
@@ -445,7 +446,7 @@ class CmdFuture(Command):
         if not arg:
             ch.send("Bestow advance future sight on who?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Bestow advance future sight on who?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Bestow advance future sight on who?\r\n")
         if self.reject(vict):
             return
         self = vict is ch
@@ -623,7 +624,7 @@ class CmdImplant(Command):
             return
         vict = ch
         if arg2:
-            found = self.find_char(search_target(arg2), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
+            found = self.find_char(SearchTarget(arg2), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
             if self.reject(found):
                 return
             vict = found
@@ -736,7 +737,7 @@ class CmdMajinize(Command):
         if not arg:
             ch.send("Who do you want to majinize?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
             return
         alignment_total = ch.alignment - vict.alignment
@@ -817,7 +818,7 @@ class CmdSpit(Command):
         if not arg:
             ch.send("Yes but who do you want to petrify?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
@@ -866,7 +867,7 @@ class CmdSpit(Command):
             ch.wait = PULSE_2SEC
             ch.improve_skill(Skill.STONE_SPIT, 1)
             return
-        af = affected_type()
+        af = Affect()
         af.type = Spell.STONE
         af.duration = rand_number(g, 1, 2)
         af.location = Apply.NONE
@@ -1127,7 +1128,7 @@ class CmdAbsorb(Command):
             ch.send("Who do you want to absorb?\r\n" if android else "Syntax: absorb (swallow | extract) (target)\r\n")
             return
         vict = self.find_char(
-            search_target(arg if android else arg2),
+            SearchTarget(arg if android else arg2),
             FindFlag.CHAR_ROOM,
             "Absorb from who?\r\n" if android else "Syntax: absorb (swallow | extract) (target)\r\n",
         )
@@ -1527,7 +1528,7 @@ class CmdHeal(Command):
         if not arg:
             ch.send("You want to heal WHO?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
         if self.reject(vict):
             return
         self = vict is ch
@@ -1802,7 +1803,7 @@ class CmdInstant(Command):
         if planet is not None:
             location = room_vnum(planet)
         else:
-            tar = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+            tar = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
             if tar is None:
                 ch.send("@RThat target was not found.@n\r\n{}", syntax)
                 return
@@ -1935,7 +1936,7 @@ class CmdTransform(Command):
 
 
 @dataclass(frozen=True, slots=True)
-class _medical_product:
+class _MedicalProduct:
     """What a TCX-Medical Equipment Construction Kit can make, by aid's word for it"""
 
     word: str
@@ -1948,26 +1949,26 @@ class _medical_product:
 
 
 _MEDICAL_PRODUCTS = (
-    _medical_product("adrenex", 381, 65, 15,
+    _MedicalProduct("adrenex", 381, 65, 15,
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you begin to construct an Andrenex Adreneline Injector you screw up and end up breaking the water tight seal. The adreneline leaks out and is wasted.@n",
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully construct an Adrenex Adreneline Injector@n",
                      "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Adrenex Adreneline Injector!@n"),
-    _medical_product("antitoxin", 383, 40, 5,
+    _MedicalProduct("antitoxin", 383, 40, 5,
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete the Antitoxin Injector you notice that you didn't seal the syringe properly and it all leaks out.@n",
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully assemble the Antitoxin Injector.@n",
                      "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Antitoxin Injector!@n"),
-    _medical_product("salve", 382, 50, 10,
+    _MedicalProduct("salve", 382, 50, 10,
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you go to put the salve ingredients into the kit's salve compartment and set the temperature you accidentally set it too high. The salve is burned and ruined. Yes you managed to burn a burn salve.@n",
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully boil a burn salve to perfection and it is automatically placed in a jar.@n",
                      "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a jar of burn salve!@n"),
-    _medical_product("formula-82", 385, 40, 15,
+    _MedicalProduct("formula-82", 385, 40, 15,
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. As you complete a vial of Formula 82 you notice that you read the mixture measurements wrong. You dispose of the vile vial immediately.@n",
                      "@WYou unlock and open the TCX-M.E.C.K. case. The case hisses as its lid opens. Your knowledge in basic medical devices and treatments helps you as you successfully assemble a vial of Formula 82.@n",
                      "@C$n@W holds a steel case up and opens it. The case hisses as its lid opens. @C$n@W wastes no time as $e reaches into the case and begins constructing something. A moment later $e holds up a completed Vial of Formula 82!@n"),
 )  # fmt: skip
 
 
-def _construct_aid(ch: Character, p: _medical_product, kit: Object) -> None:
+def _construct_aid(ch: Character, p: _MedicalProduct, kit: Object) -> None:
     """aid (product): one made with a construction kit, which is used up either way"""
     g = ch.world
     if ch.skill(Skill.FIRST_AID) < p.skill:
@@ -1994,7 +1995,7 @@ def _construct_aid(ch: Character, p: _medical_product, kit: Object) -> None:
 def _bandage(ch: Character, target: str, bandages: Object) -> None:
     """aid (anything else) (target): bandaging their wounds"""
     g = ch.world
-    vict = find_char(ch, search_target(target), FindFlag.CHAR_ROOM, "Apply first aid to who?\r\n")
+    vict = find_char(ch, SearchTarget(target), FindFlag.CHAR_ROOM, "Apply first aid to who?\r\n")
     if reject(vict, ch):
         return
     if vict.is_npc():

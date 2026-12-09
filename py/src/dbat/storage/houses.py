@@ -8,7 +8,7 @@ import os
 from dbat.consts import HCONTROL_FILE, LIB_HOUSE, MAX_HOUSES, RoomFlag
 from dbat.entities.flags import set_flag
 from dbat.legacy import houses
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.etc import load_house_control, save_house_control
 from dbat.storage.paths import why_unreadable
@@ -62,13 +62,13 @@ def load_house(g: GameWorld, vnum: room_vnum | None) -> bool:
         return False
     try:
         reader = files.open_text(p)
-    except load_error:
+    except LoadError:
         if os.path.exists(p):  # if it fails, NOT because of no file
             mud_log("SYSERR: READING HOUSE FILE {} (5): {}", p, why_unreadable(p))
         return False
     try:
         houses.loads(g, reader, vnum)  # type: ignore[arg-type] - g.room(vnum) found it
-    except load_error as e:
+    except LoadError as e:
         mud_log("SYSERR: {}", e.text())
         return False
     return True
@@ -76,7 +76,7 @@ def load_house(g: GameWorld, vnum: room_vnum | None) -> bool:
 
 def boot_houses(g: GameWorld) -> None:
     """From boot_db: loads the control records, the houses' objects, and sets their rooms' flags. A record whose
-    owner or room is gone, or whose room is a house already, is dropped. load_error if the control file is broken."""
+    owner or room is gone, or whose room is a house already, is dropped. LoadError if the control file is broken."""
     g.houses.clear()
     file = load_house_control()
     if file.missing:

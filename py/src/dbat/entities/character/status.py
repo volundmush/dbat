@@ -22,10 +22,11 @@ lazy from dbat.consts import (
     PrefFlag,
 )
 lazy from dbat.entities import Character, MobTemplate, Zone
+lazy from dbat.entities.character import PlayerSpecials
 lazy from dbat.entities.character_utils import DEFAULT_ADMIN_FLAGS
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.senseis import Sensei
-lazy from dbat.structs import alias_data, player_special_data
+lazy from dbat.systems.aliases import Alias
 lazy from dbat.systems.search import is_name
 lazy from dbat.util.formatting import Formattable, str_format
 lazy from dbat.util.log import mud_log, mudlog
@@ -111,7 +112,7 @@ class Status:
     def racial_preference(self: Character) -> int:
         return self.player_specials.racial_pref if self.player_specials is not None else 0
 
-    def aliases(self: Character) -> list[alias_data] | None:
+    def aliases(self: Character) -> list[Alias] | None:
         ps = self.player_data("aliases")
         return ps.aliases if ps is not None else None
 
@@ -209,7 +210,7 @@ class StatusTemplate:
     def is_awake(self: MobTemplate) -> bool:
         return self.position > Position.SLEEPING
 
-    def player_data(self: Character, field: str) -> player_special_data | None:
+    def player_data(self: Character, field: str) -> PlayerSpecials | None:
         """A PC's player_specials; for an NPC, logs which field was wanted and gives None (ps_of(); the C++ logs a
         backtrace too)."""
         if self.player_specials is not None:

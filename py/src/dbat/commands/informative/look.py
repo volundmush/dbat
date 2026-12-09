@@ -30,11 +30,12 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
+from dbat.entities.room import Exit
 from dbat.entities.room_utils import room_is_dark
 from dbat.game_enum import GameEnum
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.races import Race
-from dbat.structs import extra_descr_data, room_direction_data
+from dbat.structs import ExtraDescription
 from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
 from dbat.util.formatting import str_format
 from dbat.util.log import mud_log
@@ -42,7 +43,7 @@ from dbat.util.stringutils import fname
 from dbat.vnum import raw_or_none, room_vnum
 
 # Portal appearance types
-_portal_appearance = name_table((
+_portal_appearance = NameTable((
     "All you can see is the glow of the portal.",
     "You see an image of yourself in the room - my, you are looking attractive today.",
     "All you can see is a swirling grey mist.",
@@ -170,12 +171,12 @@ _EXIT_ORDER = (
 )
 
 
-def _exit_keyword(exit_: room_direction_data) -> str:
+def _exit_keyword(exit_: Exit) -> str:
 
     return exit_.keyword
 
 
-def _exit_seen_by_immortal(ch: Character, exit_: room_direction_data, dir_: str, door: Direction,
+def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Direction,
                            line: list[str]) -> bool:  # fmt: skip
     """What an immortal is told of an exit: where it goes, and of its door if it has one. False if its door has no
     keyword to name it by."""
@@ -207,7 +208,7 @@ def _exit_seen_by_immortal(ch: Character, exit_: room_direction_data, dir_: str,
     return True
 
 
-def _exit_seen_by_mortal(ch: Character, exit_: room_direction_data, dir_: str, has_light: bool) -> str:
+def _exit_seen_by_mortal(ch: Character, exit_: Exit, dir_: str, has_light: bool) -> str:
     """What a mortal is told of an exit: where an open one goes, or that a door is closed, if they can see it."""
     g = ch.world
     from dbat.entities.room_utils import room_get_name
@@ -542,7 +543,7 @@ def look_at_room(target_room: room_vnum | None, ch: Character, ignore_brief: int
     from dbat import consts as c
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
     from dbat.commands.objects import check_saveroom_count
-    from dbat.registry import id_list
+    from dbat.registry import IdList
 
     del ignore_brief
     if ch.desc is None:
@@ -575,8 +576,8 @@ def look_at_room(target_room: room_vnum | None, ch: Character, ignore_brief: int
     elif has_flag(g.room(target_room), c.RoomFlag.HOUSE):
         ch.send("@D[@GItems Stored@D: @g{:d}@D]@n\r\n", check_saveroom_count(ch, None))
     r = g.room(target_room)
-    list_obj_to_char(r.contents if r is not None else id_list(), ch, ObjectDisplay.LONG, False)
-    list_char_to_char(r.people if r is not None else id_list(), ch)
+    list_obj_to_char(r.contents if r is not None else IdList(), ch, ObjectDisplay.LONG, False)
+    list_char_to_char(r.people if r is not None else IdList(), ch)
 
 
 def _look_in_direction(ch: Character, dir_: Direction) -> None:
@@ -719,7 +720,7 @@ def _look_in_obj(ch: Character, arg: str) -> None:
         ch.send("There's nothing inside that!\r\n")
 
 
-def find_exdesc(word: str, list_: list[extra_descr_data]) -> str | None:
+def find_exdesc(word: str, list_: list[ExtraDescription]) -> str | None:
     """The description of the first extra description that word names (a keyword list may start with '.')."""
     from dbat.systems.search import isname
 
@@ -816,7 +817,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
     from dbat import consts as c
     from dbat.commands.informative.show import look_at_char, show_obj_modifiers, show_obj_to_char
     from dbat.net.messages import ActMessages, act_triple
-    from dbat.systems.search import generic_find, get_number, isname, search_target
+    from dbat.systems.search import SearchTarget, generic_find, get_number, isname
 
     if ch.desc is None:
         return
@@ -838,7 +839,7 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
         return
 
     # Strip off "number." from 2.foo and friends.
-    t = search_target(arg)
+    t = SearchTarget(arg)
     fnum = get_number(t)
     arg = t.name
     if not fnum:
@@ -993,7 +994,7 @@ class LookBase(Command):
         from dbat import consts as c
         from dbat.commands.informative.map import search_in_direction, search_room
         from dbat.commands.informative.show import list_char_to_char
-        from dbat.registry import id_list
+        from dbat.registry import IdList
         from dbat.util.args import take_arg, take_word
         from dbat.util.stringutils import is_abbrev
 
@@ -1011,7 +1012,7 @@ class LookBase(Command):
         room = g.room(ch.in_room)
         if room_is_dark(g, ch.in_room) and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT):
             ch.send("It is pitch black...\r\n")
-            list_char_to_char(room.people if room is not None else id_list(), ch)  # glowing red eyes
+            list_char_to_char(room.people if room is not None else IdList(), ch)  # glowing red eyes
             return
 
         if self.reading:

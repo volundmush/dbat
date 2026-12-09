@@ -401,9 +401,9 @@ def _fire_obj(g: GameWorld, s: stage, type_: int) -> str:
     if type_ == _bit(ObjTrig.LEAVE):
         return str_format("{:d}", int(T.object_leave(g.room(s.room), s.actor, Direction.NORTH)))
     if type_ == _bit(ObjTrig.CONSUME):
-        from dbat.consts import consume_cmd
+        from dbat.consts import Consume
 
-        return str_format("{:d}", int(T.object_consume(obj, s.actor, consume_cmd.eat)))
+        return str_format("{:d}", int(T.object_consume(obj, s.actor, Consume.EAT)))
     if type_ == _bit(ObjTrig.TIME):
         T.object_hour(obj)
         return "ran"

@@ -16,9 +16,10 @@ from __future__ import annotations
 
 from dbat.consts import CUR_ZONE_VERSION, NO_ARG, AdminLevel, LogLevel
 from dbat.entities import Zone
+from dbat.entities.zone import ResetCommand
 from dbat.flags import flag_letters
 from dbat.legacy.text import TextReader, ascii_flags, scanf
-from dbat.structs import GameWorld, reset_com
+from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.formatting import Char, str_format
 from dbat.util.log import mud_log, mudlog
@@ -95,7 +96,7 @@ def _read_numbers(reader: TextReader, zone: Zone, version: int, line: str) -> st
     return first_command
 
 
-def _read_command(reader: TextReader, n: int, cmd: reset_com, letter: str, rest: str, text: str) -> None:
+def _read_command(reader: TextReader, n: int, cmd: ResetCommand, letter: str, rest: str, text: str) -> None:
     """A reset command's numbers (and a V's two words) from rest, the line after its letter."""
     n_args = 4 if letter == "\0" or letter not in _LONG_COMMANDS else 8 if letter == "V" else 6
     s = scanf(rest, ("%d " * min(n_args, 6)) + ("%79s %79[^\f\n\r\t\v]" if letter == "V" else ""))
@@ -118,7 +119,7 @@ def _read_command(reader: TextReader, n: int, cmd: reset_com, letter: str, rest:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """A zone file's zone, into g.zones; load_error if it can't be read."""
+    """A zone file's zone, into g.zones; LoadError if it can't be read."""
     zone = Zone(g)
     version, line = _read_header(reader, zone)
     n = zone.number.value
@@ -139,7 +140,7 @@ def loads(g: GameWorld, reader: TextReader) -> None:
         letter = rest[:1] or "\0"
         if letter == "*":
             continue
-        cmd = reset_com()
+        cmd = ResetCommand()
         zone.cmd.append(cmd)
         if letter in ("S", "$"):
             cmd.command = Char.of("S")

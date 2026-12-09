@@ -10,7 +10,7 @@ from dbat.entities.assemblies import assemblyAddComponent, assemblyCreate, assem
 from dbat.olc.editor import Editor
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.storage.etc import save_assemblies
-from dbat.structs import assembly_data, component_data, obj_vnum
+from dbat.structs import Assembly, AssemblyComponent, obj_vnum
 from dbat.util.asserts import nn
 from dbat.util.stringutils import parse_int
 lazy from dbat.net.session import GameSession
@@ -18,7 +18,7 @@ lazy from dbat.net.session import GameSession
 __all__ = ["AssemblyEditor", "start_assembly_editor"]
 
 _VNUM, _TYPE, _COMPONENTS = fields(
-    assembly_data,
+    Assembly,
     Field("lVnum", FieldKind.VNUM, "Assembly Number"),
     Field("uchAssemblyType", FieldKind.CHOICE, "Assembly Type", choices=AssemblyType),
     Field("components", FieldKind.LIST, "Components"),
@@ -37,7 +37,7 @@ class AssemblyEditor(Editor):
         super().__init__(d)
         self.vnum = obj_vnum(0)  # the object assembled
         self.type = AssemblyType.MAKE
-        self.components: list[component_data] = []
+        self.components: list[AssemblyComponent] = []
         self.editing = 0  # the component being edited
 
     def log_leave(self) -> None:
@@ -111,7 +111,7 @@ class AssemblyEditor(Editor):
             self.ch.send("That object does not exist. Please try again\r\n")
             self.menu()
             return
-        self.components.append(component_data(bExtract=True, bInRoom=False, lVnum=obj_vnum(_component_number(line))))
+        self.components.append(AssemblyComponent(bExtract=True, bInRoom=False, lVnum=obj_vnum(_component_number(line))))
         self.menu()
 
     def edit_component(self, line: str) -> None:

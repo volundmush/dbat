@@ -14,7 +14,7 @@ from dbat.net.messages import act
 from dbat.systems.aliases import perform_alias
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
-lazy from dbat.net.platform import signal_flags
+lazy from dbat.net.platform import SignalFlags
 lazy from dbat.net.session import GameSession, QueuedLine
 lazy from dbat.structs import GameWorld
 lazy from dbat.systems.bans import free_ban_list
@@ -107,7 +107,7 @@ class GameLoop:
             g.pulse += 1
             HEARTBEAT.run(g, g.pulse)
 
-    def handle_signals(self, heard: signal_flags) -> None:
+    def handle_signals(self, heard: SignalFlags) -> None:
         """What the signals asked for since the last pass: SIGUSR1 rereads the wizlists, SIGUSR2 lifts every
         restriction (the emergency unban)."""
         g = self.g

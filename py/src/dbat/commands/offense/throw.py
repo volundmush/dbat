@@ -34,7 +34,7 @@ from dbat.entities.room_utils import room_get_gravity
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.systems.search import get_char_vis, get_obj_in_list_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis
 from dbat.systems.techniques import tech_handle_zanzoken
 from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
@@ -126,12 +126,12 @@ class CmdThrow(Command):
         if ch.is_sparring():
             self.send("You can not spar with throw.\r\n")
             return
-        obj = get_obj_in_list_vis(ch, search_target(what), ch.carrying)
-        who = None if obj is not None else get_char_vis(ch, search_target(what), FindFlag.CHAR_ROOM)
+        obj = get_obj_in_list_vis(ch, SearchTarget(what), ch.carrying)
+        who = None if obj is not None else get_char_vis(ch, SearchTarget(what), FindFlag.CHAR_ROOM)
         if obj is None and who is None:
             self.send("You do not have that object or character to throw!\r\n")
             return
-        vict = get_char_vis(ch, search_target(target), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(target), FindFlag.CHAR_ROOM)
         if vict is None:
             vict = ch.fighting
             if vict is None or vict.in_room != ch.in_room:

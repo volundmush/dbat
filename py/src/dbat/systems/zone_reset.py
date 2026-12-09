@@ -35,7 +35,8 @@ from dbat.entities.extract import finish_extractions
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room, obj_to_room
 from dbat.entities.room_utils import room_get_dir_option, room_sect
-from dbat.structs import GameWorld, reset_com
+from dbat.entities.zone import ResetCommand
+from dbat.structs import GameWorld
 from dbat.systems.search import get_obj_in_list_num, get_obj_num
 from dbat.util.formatting import Char
 from dbat.util.log import mud_log, mudlog
@@ -210,17 +211,17 @@ class _ResetRun:
     def g(self) -> GameWorld:
         return self.zone.world
 
-    def error(self, cmd: reset_com, message: str) -> None:
+    def error(self, cmd: ResetCommand, message: str) -> None:
         log_zone_error(self.zone, cmd, message)
         self.last_cmd = False
 
-    def disable(self, cmd: reset_com, message: str) -> None:
+    def disable(self, cmd: ResetCommand, message: str) -> None:
         """A command that can never work: told, and not run again."""
         self.error(cmd, message)
         cmd.command = DISABLED
 
 
-def log_zone_error(zone: Zone, cmd: reset_com, message: str) -> None:
+def log_zone_error(zone: Zone, cmd: ResetCommand, message: str) -> None:
     g = zone.world
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: zone file: {}", message)
     offending = "SYSERR: ...offending cmd: '{:c}' cmd in zone #{:d}, line {:d}"
@@ -239,18 +240,18 @@ def attach(owner: Character | Object | Room, vnum: int) -> None:
     owner.scripts.attach(proto.spawn())
 
 
-def _chance(run: _ResetRun, cmd: reset_com, loaded: int, also: bool = True) -> bool:
+def _chance(run: _ResetRun, cmd: ResetCommand, loaded: int, also: bool = True) -> bool:
     """Whether a load goes ahead: fewer than its limit in the game, `also`, and then its chance (arg5 is the roll it
     must reach). The roll is made last, only if the rest hold."""
     return loaded < cmd.arg2 and also and rand_number(run.g, 1, 100) >= cmd.arg5
 
 
-def _disabled(run: _ResetRun, cmd: reset_com) -> None:
+def _disabled(run: _ResetRun, cmd: ResetCommand) -> None:
     """'*': does nothing."""
     run.last_cmd = False
 
 
-def _load_mob(run: _ResetRun, cmd: reset_com) -> None:
+def _load_mob(run: _ResetRun, cmd: ResetCommand) -> None:
     """'M': a mob into a room, unless the room already has as many of it as arg4 allows (0: any number)."""
     g = run.g
     index = g.mob_prototypes.find(mob_vnum(cmd.arg1))
@@ -280,7 +281,7 @@ def _load_mob(run: _ResetRun, cmd: reset_com) -> None:
     run.tobj = None
 
 
-def _load_obj(run: _ResetRun, cmd: reset_com) -> None:
+def _load_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'O': an object into a room (unless the room already has as many of it as arg4 allows), or, with no room
     (arg3 NO_ARG), nowhere."""
     g = run.g
@@ -320,7 +321,7 @@ def _load_obj(run: _ResetRun, cmd: reset_com) -> None:
     run.tmob = None
 
 
-def _put_obj(run: _ResetRun, cmd: reset_com) -> None:
+def _put_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'P': an object into another (the first of its vnum in the game), after an object was loaded."""
     g = run.g
     oindex = g.obj_proto(obj_vnum(cmd.arg1))
@@ -342,7 +343,7 @@ def _put_obj(run: _ResetRun, cmd: reset_com) -> None:
     run.tmob = None
 
 
-def _give_obj(run: _ResetRun, cmd: reset_com) -> None:
+def _give_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'G': an object to the last mob read, after a mob was loaded (randomized, unless the mob keeps a shop)."""
     g, mob = run.g, run.mob
     if mob is None:
@@ -365,7 +366,7 @@ def _give_obj(run: _ResetRun, cmd: reset_com) -> None:
     run.tmob = None
 
 
-def _equip_obj(run: _ResetRun, cmd: reset_com) -> None:
+def _equip_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'E': an object worn by the last mob read (in its hands, if its wear trigger says no), after a mob was loaded."""
     g, mob = run.g, run.mob
     if mob is None:
@@ -399,7 +400,7 @@ def _equip_obj(run: _ResetRun, cmd: reset_com) -> None:
     run.tmob = None
 
 
-def _remove_obj(run: _ResetRun, cmd: reset_com) -> None:
+def _remove_obj(run: _ResetRun, cmd: ResetCommand) -> None:
     """'R': the first object of a vnum taken from a room."""
     g = run.g
     r = g.room(room_vnum(cmd.arg1))
@@ -415,7 +416,7 @@ def _remove_obj(run: _ResetRun, cmd: reset_com) -> None:
 _DOOR_STATES = {0: (False, False), 1: (True, False), 2: (True, True)}
 
 
-def _set_door(run: _ResetRun, cmd: reset_com) -> None:
+def _set_door(run: _ResetRun, cmd: ResetCommand) -> None:
     """'D': a door open, closed, or closed and locked."""
     way = Direction.by_id(cmd.arg2)
     door = room_get_dir_option(run.g, room_vnum(cmd.arg1), way) if way is not None else None
@@ -430,7 +431,7 @@ def _set_door(run: _ResetRun, cmd: reset_com) -> None:
     run.tobj = None
 
 
-def _attach_trigger(run: _ResetRun, cmd: reset_com) -> None:
+def _attach_trigger(run: _ResetRun, cmd: ResetCommand) -> None:
     """'T': a trigger for the mob or object just loaded, or for a room."""
     if cmd.arg1 == ScriptType.MOB.id and run.tmob is not None:
         attach(run.tmob, cmd.arg2)
@@ -447,7 +448,7 @@ def _attach_trigger(run: _ResetRun, cmd: reset_com) -> None:
         run.last_cmd = True
 
 
-def _set_variable(run: _ResetRun, cmd: reset_com) -> None:
+def _set_variable(run: _ResetRun, cmd: ResetCommand) -> None:
     """'V': a global variable for the script of the mob or object just loaded, or of a room."""
     if cmd.arg1 == ScriptType.MOB.id and run.tmob is not None:
         if run.tmob.script is None:
@@ -473,12 +474,12 @@ def _set_variable(run: _ResetRun, cmd: reset_com) -> None:
         run.last_cmd = True
 
 
-def _unknown(run: _ResetRun, cmd: reset_com) -> None:
+def _unknown(run: _ResetRun, cmd: ResetCommand) -> None:
     run.disable(cmd, "unknown cmd in reset table; cmd disabled")
 
 
 # Each reset command, by its letter ('S' ends them; any other letter is disabled as unknown)
-_COMMANDS: dict[str, Callable[[_ResetRun, reset_com], None]] = {
+_COMMANDS: dict[str, Callable[[_ResetRun, ResetCommand], None]] = {
     "*": _disabled,
     "M": _load_mob,
     "O": _load_obj,

@@ -6,12 +6,13 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from dbat.consts import AffFlag, Apply, CastType, Direction, LogLevel, Position
+from dbat.dg.scripts import ScriptData
 from dbat.dg.triggers import Trigger
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
 from dbat.skills import Spell
-from dbat.structs import GameWorld, script_data
+from dbat.structs import GameWorld
 from dbat.util.log import mudlog
 
 if TYPE_CHECKING:
@@ -48,7 +49,7 @@ def _take_quote_piece(rest: str) -> tuple[str | None, str]:
     return rest[start:stop], rest[stop + 1 :]
 
 
-def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def cast(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """Casts a spell; can be called by mobiles, objects and rooms, and no level check is required. A target must
     exist for the spell unless the spell is set to spell_target.ignore; group spells are not permitted. (Code
     borrowed from do_cast().)"""
@@ -139,11 +140,11 @@ def cast(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd
         call_magic(caster, tch, tobj, sinfo, caster.total_level(), CastType.SPELL, arg)
 
 
-def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, cmd: str) -> None:
+def affect(g: GameWorld, go: owner_ptr, sc: ScriptData | None, trig: Trigger, cmd: str) -> None:
     """Modifies an affection on the target: dg_affect <target> <property> <value> <duration>. An APPLY_x has an
     integer value, an AFF_x a boolean one; either way the duration must be positive."""
     from dbat.dg.diagnostics import script_log
-    from dbat.structs import affected_type
+    from dbat.entities.affect import Affect
     from dbat.util.args import skip_spaces, take_word
     from dbat.util.stringutils import parse_int
 
@@ -187,7 +188,7 @@ def affect(g: GameWorld, go: owner_ptr, sc: script_data | None, trig: Trigger, c
         return
 
     # add the affect
-    af = affected_type()
+    af = Affect()
     af.type = Spell.SCRIPT_INFLICTED
     af.duration = duration - 1
     af.modifier = value
@@ -247,7 +248,7 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
     """Sets field (an index into dg_door_fields) of exit dir_ of room rm to value, creating the exit first if needed;
     "purge" removes the exit. False if field is "room" and value is not a room vnum, so the caller can log it."""
     g = rm.world
-    from dbat.structs import room_direction_data
+    from dbat.entities.room import Exit
     from dbat.util.cint import int16, uint32
     from dbat.util.cscan import ascii_flags
     from dbat.util.stringutils import parse_int
@@ -260,7 +261,7 @@ def change_door(rm: Room, dir_: Direction, field: int, value: str) -> bool:
         return True
 
     if newexit is None:
-        newexit = room_direction_data()
+        newexit = Exit()
         rm.set_exit(dir_, newexit)
 
     if field == 1:  # description

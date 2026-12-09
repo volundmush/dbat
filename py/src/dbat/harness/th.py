@@ -24,6 +24,7 @@ from dbat.consts import (
     ConnectionState,
 )
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness.legacy_api import player_path
@@ -35,7 +36,7 @@ from dbat.senseis import Sensei
 from dbat.storage.etc import load_config, load_toplist
 from dbat.storage.files import read as read_text
 from dbat.storage.players import save_index, save_player
-from dbat.structs import GameWorld, player_special_data
+from dbat.structs import GameWorld
 from dbat.systems.class_ import birth_age, do_start
 from dbat.systems.player_index import create_entry
 from dbat.systems.rent import save_belongings
@@ -201,7 +202,7 @@ def th_player_as(g: GameWorld, name: str, admlevel: AdminLevel, race: Race, sens
     d = _new_test_descriptor(g)
     ch = Character(g)
     clear_char(ch)
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     ch.desc = d
     d.character = ch
     ch.name = name
@@ -396,7 +397,7 @@ def th_existing_player(g: GameWorld, name: str) -> Character | None:
     d = _new_test_descriptor(g)
     ch = Character(g)
     clear_char(ch)
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     ch.desc = d
     d.character = ch
     if load_player(name, ch) < 0:

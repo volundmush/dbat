@@ -34,7 +34,7 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import account_exists, intro_known, save_player, write_intro
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -183,10 +183,10 @@ class CmdTable(Command):
         if not arg or not arg2:
             ch.send("Syntax: table (red | blue | green | yellow) (card name)")
             return
-        table = self.find_in_room(search_target(arg), "You don't see that table here.\r\n")
+        table = self.find_in_room(SearchTarget(arg), "You don't see that table here.\r\n")
         if self.reject(table):
             return
-        card = self.find_inside(search_target(arg2), table, "That card doesn't seem to be on that table.\r\n")
+        card = self.find_inside(SearchTarget(arg2), table, "That card doesn't seem to be on that table.\r\n")
         if self.reject(card):
             return
 
@@ -208,7 +208,7 @@ def _at_duel_table(ch: Character) -> bool:
 
 
 def _card_case(ch: Character) -> Object | Rejected:
-    return find_carried(ch, search_target("case"), "You don't have a case.\r\n")
+    return find_carried(ch, SearchTarget("case"), "You don't have a case.\r\n")
 
 
 def _is_card(obj: Object) -> bool:
@@ -328,7 +328,7 @@ class CmdPost(Command):
         if not arg:
             ch.send("Syntax: post (obj name)\n        post (obj name) (target obj name)\r\n")
             return
-        obj = self.find_carried(search_target(arg), "You don't seem to have that.\r\n")
+        obj = self.find_carried(SearchTarget(arg), "You don't seem to have that.\r\n")
         if self.reject(obj):
             return
         if obj.type_flag != ItemType.NOTE:
@@ -348,7 +348,7 @@ class CmdPost(Command):
             obj_to_room(obj, ch.in_room)
             obj.posttype = 1
             return
-        obj2 = self.find_in_room(search_target(arg2), "You can't seem to find the thing you want to post it on.\r\n")
+        obj2 = self.find_in_room(SearchTarget(arg2), "You can't seem to find the thing you want to post it on.\r\n")
         if self.reject(obj2):
             return
         if obj2.posted_to is not None:
@@ -382,7 +382,7 @@ class CmdPlay(Command):
         if not arg:
             ch.send("Syntax: play (card name)")
             return
-        card = self.find_carried(search_target(arg), "You don't have that card to play.\r\n")
+        card = self.find_carried(SearchTarget(arg), "You don't have that card to play.\r\n")
         if self.reject(card):
             return
 
@@ -444,7 +444,7 @@ class CmdNickname(Command):
         ship = arg.lower() == "ship"
         item: Object | Rejected = Rejected("")
         if not ship:
-            item = self.find_carried(search_target(arg), "You don't have that item to nickname.\r\n")
+            item = self.find_carried(SearchTarget(arg), "You don't have that item to nickname.\r\n")
             if self.reject(item):
                 return
         if len(arg2) > 20:
@@ -489,10 +489,10 @@ class CmdShow(Command):
         if not arg or not arg2:
             ch.send("You want to show what item to what character?\r\n")
             return
-        obj = self.find_carried(search_target(arg), "You don't seem to have that.\r\n")
+        obj = self.find_carried(SearchTarget(arg), "You don't seem to have that.\r\n")
         if self.reject(obj):
             return
-        vict = self.find_player(search_target(arg2), FindFlag.CHAR_ROOM, "There is no such person around.\r\n")
+        vict = self.find_player(SearchTarget(arg2), FindFlag.CHAR_ROOM, "There is no such person around.\r\n")
         if self.reject(vict):
             return
         from dbat.commands.informative.show import show_obj_to_char  # show reads the intros here
@@ -537,7 +537,7 @@ class CmdDub(Command):
             ch.send("Illegal character. No symbols.\r\n")
             return
 
-        vict = self.find_player(search_target(arg), FindFlag.CHAR_ROOM, "There is no such person.\r\n")
+        vict = self.find_player(SearchTarget(arg), FindFlag.CHAR_ROOM, "There is no such person.\r\n")
         if self.reject(vict):
             return
         if vict is ch:

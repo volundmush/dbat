@@ -62,6 +62,7 @@ from dbat.entities.relocate import (
     char_to_room,
     obj_to_room,
 )
+from dbat.entities.room import Exit
 from dbat.entities.room_utils import (
     num_pc_in_room,
     room_get_dir_option,
@@ -72,25 +73,25 @@ from dbat.entities.room_utils import (
     room_sunken,
 )
 from dbat.flags import GameFlag
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import GameWorld, id_list, obj_vnum, room_direction_data, room_vnum
+from dbat.structs import GameWorld, IdList, obj_vnum, room_vnum
 from dbat.systems.broadcast import fly_zone, send_to_scouter, send_to_sense
 from dbat.systems.guild import slot_count
 from dbat.systems.houses import House_can_enter
 from dbat.systems.local_limits import timed_dt
 from dbat.systems.races import get_size
 from dbat.systems.search import (
+    SearchTarget,
     generic_find,
     get_char_vis,
     get_obj_in_equip_vis,
     get_obj_in_list_vis,
     is_name,
     isname,
-    search_target,
 )
 from dbat.systems.spells import roll_skill
 from dbat.systems.vehicles import drive_in_direction, find_control
@@ -253,7 +254,7 @@ class CmdCarry(Command):
         if not arg:
             ch.send("You want to carry who?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That person isn't here.\r\n")
         if self.reject(vict):
             return
         if vict.is_npc():
@@ -1328,7 +1329,7 @@ def _has_key(ch: Character, key: obj_vnum | None) -> bool:
 
 
 @dataclass(frozen=True, slots=True)
-class _door_needs:
+class _DoorNeeds:
     """What a door command needs the door to be."""
 
     open: bool = False
@@ -1337,7 +1338,7 @@ class _door_needs:
     locked: bool = False
 
 
-class door_act(IntEnum):
+class DoorAct(IntEnum):
     """What a door command does, in the order the tables below have them."""
 
     OPEN = 0
@@ -1347,14 +1348,14 @@ class door_act(IntEnum):
     PICK = 4
 
 
-_CMD_DOOR = name_table(("open", "close", "unlock", "lock", "pick"))  # by door_act
+_CMD_DOOR = NameTable(("open", "close", "unlock", "lock", "pick"))  # by DoorAct
 
 _FLAGS_DOOR = (
-    _door_needs(closed=True, unlocked=True),  # open
-    _door_needs(open=True),  # close
-    _door_needs(closed=True, locked=True),  # unlock
-    _door_needs(closed=True, unlocked=True),  # lock
-    _door_needs(closed=True, locked=True),  # pick
+    _DoorNeeds(closed=True, unlocked=True),  # open
+    _DoorNeeds(open=True),  # close
+    _DoorNeeds(closed=True, locked=True),  # unlock
+    _DoorNeeds(closed=True, unlocked=True),  # lock
+    _DoorNeeds(closed=True, locked=True),  # pick
 )
 
 
@@ -1391,7 +1392,7 @@ def _change_door(
 
 
 @dataclass(frozen=True, slots=True)
-class _door_change:
+class _DoorChange:
     """What open, close, unlock and lock do, and what's said of a ship's hatch opened or closed: from inside (seen
     inside, then outside, then of space), and as the ship from outside (the same); else, the words for a door and what
     the other side hears."""
@@ -1409,16 +1410,16 @@ class _door_change:
 
 
 _DOOR_CHANGES = (
-    _door_change(_change.clear, ContainerFlag.CLOSED, ExitFlag.CLOSED, False,
+    _DoorChange(_change.clear, ContainerFlag.CLOSED, ExitFlag.CLOSED, False,
                  ("@wThe ship hatch opens slowly and settles onto the ground outside.\r\n", "@wThe ship hatch opens slowly and settles onto the ground.\r\n", "@wA great vortex forms as air begins to get sucked out into the void!\r\n"),
                  ("@wThe ship hatch opens slowly and settles onto the ground.\r\n", "@wThe ship hatch opens slowly.\r\n", "@wThe air starts getting sucked out into space as the hatch opens!\r\n"),
                  "@wYou open @c$p@w.", "@C$n@w opens @c$p@w.", "@wThe door to {}@w is opened from the other side.\r\n", "@wThe door is opened from the other side.\r\n"),
-    _door_change(_change.set, ContainerFlag.CLOSED, ExitFlag.CLOSED, False,
+    _DoorChange(_change.set, ContainerFlag.CLOSED, ExitFlag.CLOSED, False,
                  ("@wThe ship hatch slowly closes, sealing the ship from the outside.\r\n", "@wThe ship hatch slowly closes, sealing the ship.\r\n", "@wThe air stops getting sucked out into space as the hatch seals!\r\n"),
                  ("@wThe ship hatch slowly closes, sealing the ship.\r\n", "@wThe ship hatch slowly closes, sealing the ship from the outside.\r\n", "@wAir stops getting sucked out into space as the hatch seals!\r\n"),
                  "@wYou close @c$p@w.", "@C$n@w closes @c$p@w.", "@wThe door to {}@w is closed from the other side.\r\n", "@wThe door to {}@w is closed from the other side.\r\n"),
-    _door_change(_change.clear, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
-    _door_change(_change.set, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
+    _DoorChange(_change.clear, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
+    _DoorChange(_change.set, ContainerFlag.LOCKED, ExitFlag.LOCKED, True),
 )  # fmt: skip
 
 
@@ -1427,11 +1428,11 @@ def _send_to_room_of(room: room_vnum | None, fmt: str, about: Object) -> None:
     g.send_to_room(room, str_format(fmt, about.short_description))
 
 
-def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd: door_act) -> None:
+def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd: DoorAct) -> None:
     g = ch.world
     num: room_vnum | None = room_vnum(0)
     other_room: room_vnum | None = None
-    back: room_direction_data | None = None
+    back: Exit | None = None
     hatch: Object | None = None
     vehicle: Object | None = None
 
@@ -1456,7 +1457,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
             if back is not None and back.to_room != ch.in_room:
                 back = None
 
-    if scmd == door_act.PICK:
+    if scmd == DoorAct.PICK:
         _change_door(g, ch.in_room, obj, door, _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
         if back is not None:
             _change_door(g, other_room, obj, nn(door).reverse(), _change.toggle, ContainerFlag.LOCKED, ExitFlag.LOCKED)
@@ -1523,7 +1524,7 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
         act(buf, ch, obj, keyword or None, hide_invisible=False)
 
     # Notify the other room
-    if back is not None and scmd in (door_act.OPEN, door_act.CLOSE):
+    if back is not None and scmd in (DoorAct.OPEN, DoorAct.CLOSE):
         g.send_to_room(
             nn(ch.exit(nn(door))).to_room,
             str_format(
@@ -1531,10 +1532,10 @@ def _do_doorcmd(ch: Character, obj: Object | None, door: Direction | None, scmd:
                 "door" if not back.keyword else fname(back.keyword),
                 dbuf,
                 _CMD_DOOR[scmd],
-                "d" if scmd == door_act.CLOSE else "ed",
+                "d" if scmd == DoorAct.CLOSE else "ed",
             ),
         )
-    elif back is not None and scmd in (door_act.LOCK, door_act.UNLOCK):
+    elif back is not None and scmd in (DoorAct.LOCK, DoorAct.UNLOCK):
         g.send_to_room(
             nn(ch.exit(nn(door))).to_room,
             str_format(
@@ -1551,11 +1552,11 @@ def _ok_pick(
     keynum: obj_vnum | None,
     pickproof: bool,
     dclock: int,
-    scmd: door_act,
+    scmd: DoorAct,
     hatch: Object | None,
 ) -> bool:
     g = ch.world
-    if scmd != door_act.PICK:
+    if scmd != DoorAct.PICK:
         return True
     # PICKING_LOCKS is not an untrained skill
     if not ch.skill(Skill.OPEN_LOCK):
@@ -1617,7 +1618,7 @@ class DoorCommand(Command):
 
     priority = 10
     min_position = Position.SITTING
-    act: ClassVar[door_act]
+    act: ClassVar[DoorAct]
 
     def execute(self) -> None:
         ch, argument = self.ch, self.args
@@ -1661,7 +1662,7 @@ class DoorCommand(Command):
         elif (
             not _has_key(ch, keynum)
             and not has_flag(ch, AdminFlag.NOKEYS)
-            and self.act in (door_act.LOCK, door_act.UNLOCK)
+            and self.act in (DoorAct.LOCK, DoorAct.UNLOCK)
         ):
             ch.send("You don't seem to have the proper key.\r\n")
         else:
@@ -1675,29 +1676,29 @@ class DoorCommand(Command):
 
 class CmdOpen(DoorCommand):
     names = (Name("open", "ope"),)
-    act = door_act.OPEN
+    act = DoorAct.OPEN
 
 
 class CmdClose(DoorCommand):
     names = (Name("close", "cl"),)
-    act = door_act.CLOSE
+    act = DoorAct.CLOSE
 
 
 class CmdUnlock(DoorCommand):
     names = ("unlock",)
-    act = door_act.UNLOCK
+    act = DoorAct.UNLOCK
 
 
 class CmdLock(DoorCommand):
     names = (Name("lock", "loc"),)
-    act = door_act.LOCK
+    act = DoorAct.LOCK
 
 
 class CmdPick(DoorCommand):
     names = (Name("pick", "pi"),)
     min_position = Position.STANDING
     min_level = 1
-    act = door_act.PICK
+    act = DoorAct.PICK
 
 
 def _portal_move_cost(ch: Character, dest_room: room_vnum | None, need_specials_check: bool) -> int:
@@ -1855,9 +1856,9 @@ class CmdEnter(Command):
         buf, _ = take_arg(argument)
 
         if buf:  # an argument was supplied, search for door keyword
-            t = search_target(buf)
+            t = SearchTarget(buf)
             # Is the object in the room? In the character's inventory? Is the character carrying (wearing) it?
-            obj = get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or id_list())
+            obj = get_obj_in_list_vis(ch, t, g.room_contents_slot(ch.in_room) or IdList())
             if obj is None:
                 t.number = None
                 obj = get_obj_in_list_vis(ch, t, ch.carrying)
@@ -2245,7 +2246,7 @@ def _seat_named(ch: Character, arg: str, chairs_too: bool, not_that: str) -> Obj
     if ch.sits is not None:
         ch.send("You are already on something!\r\n")
         return None
-    seat = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
+    seat = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
     if seat is None:
         ch.send("That isn't here.\r\n")
         return None
@@ -2583,7 +2584,7 @@ class CmdWake(Command):
             if ch.position == Position.SLEEPING:
                 ch.send("Maybe you should wake yourself up first.\r\n")
                 return
-            vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
+            vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM)
             if vict is None:
                 ch.send(g.config_info.play.NOPERSON)
                 return
@@ -2633,7 +2634,7 @@ class CmdFollow(Command):
         if not buf:
             ch.send("Whom do you wish to follow?\r\n")
             return
-        leader = get_char_vis(ch, search_target(buf), FindFlag.CHAR_ROOM)
+        leader = get_char_vis(ch, SearchTarget(buf), FindFlag.CHAR_ROOM)
         if leader is None:
             ch.send(g.config_info.play.NOPERSON)
             return

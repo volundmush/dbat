@@ -17,7 +17,7 @@ from dbat.entities.flags import has_flag
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.techniques import tech_handle_burn
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -169,7 +169,7 @@ class CmdCombine(Command):
     def lead(self, attack: GroupAttack, target: str) -> None:
         """The leader's: it is made, with those that are ready."""
         ch = self.ch
-        vict = get_char_vis(ch, search_target(target), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(target), FindFlag.CHAR_ROOM)
         if vict is None:
             self.send("Who will your combined attack be targeting?\r\n")
             return

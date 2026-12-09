@@ -34,8 +34,9 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
+from dbat.entities.shop import ShopBuyType
 from dbat.legacy.text import TextReader, is_skipped_line, scan_float, scanf, until_nul
-from dbat.structs import GameWorld, shop_buy_data
+from dbat.structs import GameWorld
 from dbat.systems.shop import npc_msg_format_problem
 from dbat.util.cint import int32, uint32
 from dbat.util.ctype import is_digit, is_space
@@ -49,7 +50,7 @@ _MESSAGES = ("no_such_item1", "no_such_item2", "do_not_buy", "missing_cash1", "m
 
 
 def _read_number(reader: TextReader, vnum: shop_vnum, n: int, what: str) -> int:
-    """A line's number; load_error if there is none, or it doesn't start with one."""
+    """A line's number; LoadError if there is none, or it doesn't start with one."""
     line = reader.line()
     s = scanf(line or "", "%d")
     if line is None or s.read == 0:
@@ -105,12 +106,12 @@ def _read_list(g: GameWorld, reader: TextReader, vnum: shop_vnum, type_: ShopLis
     return items
 
 
-def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[shop_buy_data]:
+def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[ShopBuyType]:
     """What a shop buys: "<type>[<keywords>]", the type a number or the start of an item type's name, each on its own
     line (comments and blank lines passed over), with anything after a ";" left out; up to a negative type, or the end
     of the file."""
     types: list[int] = []
-    items: list[shop_buy_data] = []
+    items: list[ShopBuyType] = []
     dropped = 0
     while True:
         raw = reader.raw_line()
@@ -151,7 +152,7 @@ def _read_buy_types(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> list[s
         full, num = _add_to_list(g, vnum, types, ShopList.TRADE, num)
         dropped += full
         if len(types) > len(items) and (kind := ItemType.by_id(num)) is not None:
-            items.append(shop_buy_data(type=kind, keywords=keywords))
+            items.append(ShopBuyType(type=kind, keywords=keywords))
         if num < 0:
             break
     _log_full_list(types, dropped)
@@ -227,7 +228,7 @@ def _read_shop(g: GameWorld, reader: TextReader, vnum: shop_vnum) -> None:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """A shop file's shops, into g.shops; load_error if it can't be read."""
+    """A shop file's shops, into g.shops; LoadError if it can't be read."""
     context = f"beginning of shop file {reader.name}"
     version3 = False
     while True:

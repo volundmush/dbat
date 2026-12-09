@@ -5,13 +5,13 @@ from __future__ import annotations
 from typing import Final
 
 from dbat.game_enum import GameEnum
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["MAX_ARMOR_TYPES", "MAX_CRIT_TYPE", "WeaponType", "WieldEase", "armor_type", "crit_type"]
 
 MAX_CRIT_TYPE: Final = 2
 MAX_ARMOR_TYPES: Final = 5
-armor_type: Final = name_table(
+armor_type: Final = NameTable(
     (
         "Undefined",
         "Light",
@@ -20,7 +20,7 @@ armor_type: Final = name_table(
         "Shield",
     )
 )
-crit_type: Final = name_table(
+crit_type: Final = NameTable(
     (
         "x2",
         "x3",

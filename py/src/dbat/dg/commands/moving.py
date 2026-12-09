@@ -8,7 +8,7 @@ from dbat.consts import UID_CHAR, AffFlag, FindFlag
 from dbat.dg.commands.runner import MobRunner, ObjectRunner, RoomRunner, first_char, mob_cmd_allowed, search_again
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.ctype import is_digit
 from dbat.util.formatting import str_format
@@ -137,7 +137,7 @@ def do_mteleport(ch: Character, argument: str) -> None:
                 assert to is not None
                 events.enter(to, ch, None)
     else:
-        t = search_target(arg1)
+        t = SearchTarget(arg1)
         vict = r.victim(t, FindFlag.CHAR_WORLD)
         if vict is None:
             r.log(str_format("mteleport: victim ({}) does not exist", t.name))
@@ -202,7 +202,7 @@ def do_mfollow(ch: Character, argument: str) -> None:
     if not buf:
         r.log("mfollow: bad syntax")
         return
-    t = search_target(buf)
+    t = SearchTarget(buf)
     if first_char(t.name) == _UID:
         leader = g.find_character(t.name)
         if leader is None:

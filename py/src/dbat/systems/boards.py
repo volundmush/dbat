@@ -34,7 +34,7 @@ from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import act
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, board_info, board_memory, board_msg
+from dbat.structs import Board, BoardMemory, BoardMessage, GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -59,13 +59,13 @@ __all__ = [
 ]
 
 
-def memory_slot(g: GameWorld, msg: board_msg) -> int:
+def memory_slot(g: GameWorld, msg: BoardMessage) -> int:
     """The memory[] bucket for a message. A deleted poster has id -1, which can make the sum negative."""
     slot = (msg.timestamp % BOARD_MEMORY_SLOTS + g.player_id(msg.name) % BOARD_MEMORY_SLOTS) % BOARD_MEMORY_SLOTS
     return slot + BOARD_MEMORY_SLOTS if slot < 0 else slot
 
 
-def message_being_written(g: GameWorld, msg: board_msg) -> bool:
+def message_being_written(g: GameWorld, msg: BoardMessage) -> bool:
     """True if a player's editor is currently writing into this message."""
     for _, d in g.descriptors.visit():
         if d.state is ConnectionState.PLAYING and d.text_editor is not None and d.text_editor.target.is_(msg, "data"):
@@ -73,13 +73,13 @@ def message_being_written(g: GameWorld, msg: board_msg) -> bool:
     return False
 
 
-def message_saveable(g: GameWorld, msg: board_msg) -> bool:
+def message_saveable(g: GameWorld, msg: BoardMessage) -> bool:
     """Saved messages: finished ones. Unfinished ones are written when their author saves them."""
     return bool(msg.data) and not message_being_written(g, msg)
 
 
-def _remember(board: board_info, slot: int, reader: str, timestamp: int) -> None:
-    board.memory.setdefault(slot, []).insert(0, board_memory(name=reader, timestamp=timestamp))
+def _remember(board: Board, slot: int, reader: str, timestamp: int) -> None:
+    board.memory.setdefault(slot, []).insert(0, BoardMemory(name=reader, timestamp=timestamp))
 
 
 def board_vnum_of(obj: Object) -> obj_vnum:
@@ -150,19 +150,19 @@ def board_login_notices(ch: Character) -> None:
         ch.send("\r\n@GThere is a new bulletin board post.@n\r\n")
 
 
-def _nth_message(board: board_info, n: int, from_oldest: bool) -> board_msg | None:
+def _nth_message(board: Board, n: int, from_oldest: bool) -> BoardMessage | None:
     """The n'th message (1-based), counted from the newest, or from the oldest if from_oldest."""
     if not 1 <= n <= len(board.messages):
         return None
     return board.messages[-n if from_oldest else n - 1]
 
 
-def _new_message(ch: Character, subject: str) -> board_msg:
+def _new_message(ch: Character, subject: str) -> BoardMessage:
     g = ch.world
-    return board_msg(name=ch.display_name(), timestamp=g.now(), subject=subject)
+    return BoardMessage(name=ch.display_name(), timestamp=g.now(), subject=subject)
 
 
-def _has_read(board: board_info, msg: board_msg, ch: Character) -> bool:
+def _has_read(board: Board, msg: BoardMessage, ch: Character) -> bool:
     g = ch.world
     return any(
         mem.name == ch.display_name() and mem.timestamp == msg.timestamp
@@ -170,7 +170,7 @@ def _has_read(board: board_info, msg: board_msg, ch: Character) -> bool:
     )
 
 
-def _mark_read(board: board_info, msg: board_msg, ch: Character) -> bool:
+def _mark_read(board: Board, msg: BoardMessage, ch: Character) -> bool:
     """Records that ch has read msg. Returns True if that is new."""
     g = ch.world
     if _has_read(board, msg, ch):
@@ -179,7 +179,7 @@ def _mark_read(board: board_info, msg: board_msg, ch: Character) -> bool:
     return True
 
 
-def _locate_or_create_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
+def _locate_or_create_board(g: GameWorld, board_vnum: obj_vnum) -> Board | None:
     board = g.board(board_vnum)
     if board is None:
         mud_log("Creating new board - board #{:d}", raw_or_none(board_vnum))
@@ -299,7 +299,7 @@ def board_display_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
         save_board(g, board)
 
 
-def _start_post(board: board_info, msg: board_msg, ch: Character) -> None:
+def _start_post(board: Board, msg: BoardMessage, ch: Character) -> None:
     """Shared by write and respond: puts msg on the board and opens the editor on its text."""
     g = ch.world
     board.messages.insert(0, msg)
@@ -426,7 +426,7 @@ def remove_board_msg(board_vnum: obj_vnum, ch: Character, arg: int) -> None:
     save_board(g, board)
 
 
-def board_discard_message(board: board_info | None, data: TextSlot) -> bool:
+def board_discard_message(board: Board | None, data: TextSlot) -> bool:
     """The message whose text the editor was writing taken off the board (its post aborted)."""
     if board is None:
         return False

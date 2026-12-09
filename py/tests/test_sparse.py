@@ -5,10 +5,11 @@ from __future__ import annotations
 
 from dbat.consts import BonusTrait, Condition, Direction, History, Limb, NewsBoard, Stat, WearSlot
 from dbat.entities import Character, Object, Room
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import char_assign
 from dbat.entities.game_world import game_world_create
+from dbat.entities.room import Exit
 from dbat.sparse import set_or_drop
-from dbat.structs import player_special_data, room_direction_data
 from dbat.vnum import room_vnum
 
 
@@ -51,7 +52,7 @@ def test_exits() -> None:
     g = game_world_create()
     room = Room(g)
     for d in reversed(Direction):
-        room.set_exit(d, room_direction_data(to_room=room_vnum(d.id)))
+        room.set_exit(d, Exit(to_room=room_vnum(d.id)))
     assert [e.to_room for d in Direction if (e := room.exit(d)) is not None] == [room_vnum(d.id) for d in Direction]
     copied = room.copy()
     assert copied.exits is not room.exits and copied.exit(Direction.UP) is not room.exit(Direction.UP)
@@ -83,7 +84,7 @@ def test_a_copy_shares_what_is_worn_but_not_the_dict() -> None:
 
 def _player() -> Character:
     ch = Character(game_world_create())
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     return ch
 
 

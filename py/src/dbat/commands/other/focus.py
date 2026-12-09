@@ -30,7 +30,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
 from dbat.storage.players import save_player
 from dbat.systems.class_ import level_exp
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number, roll_aff_duration
@@ -60,7 +60,7 @@ def _has_ki_for(ch: Character, cost: int, msg: str) -> bool:
 
 def _focus_target(ch: Character, name: str, who: str, kill_flag: int) -> Character | None:
     """Another to focus on, in the room: or no one, having been told why"""
-    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("{}", who)
         return None
@@ -77,7 +77,7 @@ def _worth_ki(ch: Character, vict: Character) -> bool:
 
 
 @dataclass(frozen=True, slots=True)
-class _focus_limit:
+class _FocusLimit:
     """The body can't take a stat over 70 with this bonus (a flaw), and this rise in it"""
 
     bonus: BonusTrait
@@ -90,15 +90,15 @@ type _focus_after = Callable[[Character, Character, bool], None]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _focus_buff:
+class _FocusBuff:
     skill: Skill
     aff: AffFlag
     kill_flag: int = 2  # can_kill()'s, on another
     who: str  # when there is no one by that name
     self_has: str  # already has it
     vict_has: str
-    self_limits: tuple[_focus_limit, ...] = ()
-    vict_limits: tuple[_focus_limit, ...] = ()
+    self_limits: tuple[_FocusLimit, ...] = ()
+    vict_limits: tuple[_FocusLimit, ...] = ()
     demon_immune: bool = False
     self_no_ki: str
     vict_no_ki: str
@@ -116,7 +116,7 @@ class _focus_buff:
     after: _focus_after | None = None
 
 
-def _within_limits(ch: Character, target: Character, limits: tuple[_focus_limit, ...]) -> bool:
+def _within_limits(ch: Character, target: Character, limits: tuple[_FocusLimit, ...]) -> bool:
     for lim in limits:
         if target.has_bonus(lim.bonus) and lim.stat(target) + lim.rise > 70:
             ch.send("{}", lim.msg)
@@ -124,7 +124,7 @@ def _within_limits(ch: Character, target: Character, limits: tuple[_focus_limit,
     return True
 
 
-def _focus_buff_on(ch: Character, name: str, b: _focus_buff) -> None:
+def _focus_buff_on(ch: Character, name: str, b: _FocusBuff) -> None:
     g = ch.world
     if not ch.knows_skill(b.skill):
         return
@@ -257,7 +257,7 @@ def _cursed(ch: Character, target: Character, self: bool) -> None:
         target.remove_empty_affects_setting(AffFlag.BLESS)
 
 
-_TOUGH = _focus_buff(
+_TOUGH = _FocusBuff(
     skill=Skill.TOUGH_SKIN,
     aff=AffFlag.STONESKIN,
     who="Focus your ki into who's skin?\r\n",
@@ -289,20 +289,20 @@ _TOUGH = _focus_buff(
     ),
 )
 
-_MIGHT = _focus_buff(
+_MIGHT = _FocusBuff(
     skill=Skill.MIGHT,
     aff=AffFlag.MIGHT,
     who="Focus your ki into who's muscles?\r\n",
     self_has="You already have mighty muscles!\r\n",
     vict_has="They already have mighty muscles!\r\n",
     self_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.WIMP,
             getter("aff_abils.str"),
             10,
             "Your body is not able to withstand increasing its strength beyond 70.\r\n",
         ),
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.FRAIL,
             getter("aff_abils.str"),
             2,
@@ -310,13 +310,13 @@ _MIGHT = _focus_buff(
         ),  # quirk: strength, not constitution
     ),
     vict_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.WIMP,
             getter("aff_abils.str"),
             10,
             "Their body is not able to withstand increasing its strength beyond 70.\r\n",
         ),
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.FRAIL,
             getter("aff_abils.con"),
             2,
@@ -354,14 +354,14 @@ _MIGHT = _focus_buff(
     ),
 )
 
-_ENLIGHTEN = _focus_buff(
+_ENLIGHTEN = _FocusBuff(
     skill=Skill.ENLIGHTEN,
     aff=AffFlag.ENLIGHTEN,
     who="Focus your ki into who's mind?\r\n",
     self_has="You already have superior wisdom!\r\n",
     vict_has="They already have superior wisdom!\r\n",
     self_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.FOOLISH,
             getter("aff_abils.wis"),
             10,
@@ -369,7 +369,7 @@ _ENLIGHTEN = _focus_buff(
         ),
     ),
     vict_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.FOOLISH,
             getter("aff_abils.wis"),
             10,
@@ -406,14 +406,14 @@ _ENLIGHTEN = _focus_buff(
     after=_jinto_enlightens,
 )
 
-_GENIUS = _focus_buff(
+_GENIUS = _FocusBuff(
     skill=Skill.GENIUS,
     aff=AffFlag.GENIUS,
     who="Focus your ki into who's mind?\r\n",
     self_has="You already have superior intelligence!\r\n",
     vict_has="They already have superior intelligence!\r\n",
     self_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.DULL,
             getter("aff_abils.intel"),
             10,
@@ -421,7 +421,7 @@ _GENIUS = _focus_buff(
         ),
     ),
     vict_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.DULL,
             getter("aff_abils.intel"),
             10,
@@ -458,14 +458,14 @@ _GENIUS = _focus_buff(
     after=_kai_learns_from_another,
 )
 
-_FLEX = _focus_buff(
+_FLEX = _FocusBuff(
     skill=Skill.FLEX,
     aff=AffFlag.FLEX,
     who="Focus your ki into who's limbs?\r\n",
     self_has="You already have superior agility!\r\n",
     vict_has="They already have superior agility!\r\n",
     self_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.CLUMSY,
             getter("aff_abils.dex"),
             10,
@@ -473,7 +473,7 @@ _FLEX = _focus_buff(
         ),
     ),
     vict_limits=(
-        _focus_limit(
+        _FocusLimit(
             BonusTrait.CLUMSY,
             getter("aff_abils.dex"),
             3,
@@ -511,7 +511,7 @@ _FLEX = _focus_buff(
     after=_kai_learns_from_another,
 )
 
-_BLESS = _focus_buff(
+_BLESS = _FocusBuff(
     skill=Skill.BLESS,
     aff=AffFlag.BLESS,
     who="Bless who?\r\n",
@@ -549,7 +549,7 @@ _BLESS = _focus_buff(
     after=_blessed,
 )
 
-_CURSE = _focus_buff(
+_CURSE = _FocusBuff(
     skill=Skill.CURSE,
     aff=AffFlag.CURSE,
     kill_flag=0,
@@ -589,7 +589,7 @@ _CURSE = _focus_buff(
 )
 
 
-def _buff(b: _focus_buff) -> Callable[[Character, str], None]:
+def _buff(b: _FocusBuff) -> Callable[[Character, str], None]:
     return lambda ch, name: _focus_buff_on(ch, name, b)
 
 
@@ -597,7 +597,7 @@ def _wither(ch: Character, name: str) -> None:
     g = ch.world
     if not ch.knows_skill(Skill.WITHER):
         return
-    vict = get_char_vis(ch, search_target(name), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, SearchTarget(name), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("Focus your ki into who's muscles?\r\n")
         return

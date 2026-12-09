@@ -36,8 +36,9 @@ lazy from dbat.storage.world import (
     save_shops,
     save_zone,
 )
-lazy from dbat.structs import Char, save_list_data
+lazy from dbat.structs import SaveListEntry
 lazy from dbat.util.asserts import nn
+lazy from dbat.util.formatting import Char
 lazy from dbat.util.log import mudlog
 
 __all__ = ["WorldEdits"]
@@ -65,7 +66,7 @@ class WorldEdits:
 
     # ---- the unsaved files: (zone, kind) pairs in g.save_list, oldest first ----
 
-    def _unsaved_entry(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> save_list_data | None:
+    def _unsaved_entry(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> SaveListEntry | None:
         return next((item for item in self.save_list if item.zone == zone and item.type == kind), None)
 
     def is_unsaved(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> bool:
@@ -80,7 +81,7 @@ class WorldEdits:
             return False
         if self.is_unsaved(zone, kind):
             return False
-        self.save_list.append(save_list_data(zone=nn(zone), type=kind))  # has one: checked above
+        self.save_list.append(SaveListEntry(zone=nn(zone), type=kind))  # has one: checked above
         return True
 
     def mark_saved(self: GameWorld, zone: zone_vnum | None, kind: SaveKind) -> bool:

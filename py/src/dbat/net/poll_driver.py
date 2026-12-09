@@ -25,7 +25,7 @@ class PollDriver:
     """Runs loop until the game shuts down, or a signal asks it to (heard)."""
 
     loop: GameLoop
-    heard: platform.signal_flags
+    heard: platform.SignalFlags
     clock: PulseClock = field(default_factory=lambda: PulseClock(time.monotonic()))
 
     def _listener(self) -> int:
@@ -34,7 +34,7 @@ class PollDriver:
 
     def _sleep_alone(self) -> None:
         """Nobody is connected: sleep until a client or a signal comes."""
-        alone = platform.poll_set()
+        alone = platform.PollSet()
         alone.add(self._listener(), False)
         platform.drain_wakeup()
         alone.add(platform.wakeup_handle(), False)  # a signal, which the C++'s poll() woke for
@@ -49,7 +49,7 @@ class PollDriver:
             mud_log("New connection.  Waking up.")
         self.clock.restart(time.monotonic())
 
-    def _poll(self, polled: platform.poll_set) -> bool:
+    def _poll(self, polled: platform.PollSet) -> bool:
         """Polls (without blocking) for new clients, input, output and hangups, each session told what its transport
         is ready for; False if the poll failed."""
         g = self.loop.g
@@ -70,7 +70,7 @@ class PollDriver:
     def run(self) -> None:
         loop, heard = self.loop, self.heard
         g = loop.g
-        polled = platform.poll_set()  # [0] is the listener, then one per session, in list order
+        polled = platform.PollSet()  # [0] is the listener, then one per session, in list order
 
         # The Main Loop. The Big Cheese. The Top Dog. The Head Honcho. The..
         while not g.circle_shutdown:
@@ -100,14 +100,14 @@ class PollDriver:
             # Kick out sockets in an error state, and hung-up ones with nothing left to read
             for d in g.each_connection():
                 r = d.ready
-                if isinstance(r, platform.readiness) and (r.failed or (r.hung_up and not r.readable)):
-                    d.ready = platform.readiness()
+                if isinstance(r, platform.Readiness) and (r.failed or (r.hung_up and not r.readable)):
+                    d.ready = platform.Readiness()
                     d.close()
 
             # Process descriptors with input pending
             for d in g.each_connection():
                 r = d.ready
-                if isinstance(r, platform.readiness) and r.readable and d.read() is ReadResult.LOST:
+                if isinstance(r, platform.Readiness) and r.readable and d.read() is ReadResult.LOST:
                     d.close()
 
             loop.run_commands()
@@ -115,7 +115,7 @@ class PollDriver:
             # Send queued output out to the operating system (ultimately to user).
             for d in g.each_connection():
                 r = d.ready
-                if d.output.text and isinstance(r, platform.readiness) and r.writable:
+                if d.output.text and isinstance(r, platform.Readiness) and r.writable:
                     if d.flush() is FlushResult.LOST:
                         mud_log("ERROR: Tried to send output to dead socket!")
                     else:

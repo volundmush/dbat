@@ -32,7 +32,7 @@ from dbat.consts import (
     Size,
 )
 from dbat.entities import Character, MobPrototype, MobTemplate, Zone
-from dbat.entities.affect import affect_checked_specific, affect_is_loadable
+from dbat.entities.affect import Affect, affect_checked_specific, affect_is_loadable
 from dbat.entities.characters import clear_char
 from dbat.entities.flags import set_flag
 from dbat.flags import flag_letters
@@ -48,7 +48,7 @@ from dbat.legacy.load_rules import (
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
 from dbat.legacy.triggers import read_trigger_line
 from dbat.skills import ability_by_id
-from dbat.structs import GameWorld, affected_type
+from dbat.structs import GameWorld
 from dbat.systems.races import get_size, set_height_and_weight_by_race
 from dbat.util.ctype import is_space, to_upper
 from dbat.util.log import mud_log
@@ -71,7 +71,7 @@ def _affect(mob: Character, value: str, number: int) -> None:
     if n[0] <= 0:
         return
     apply = Apply.by_id(n[3])  # a location there isn't, isn't either
-    af = affected_type(type=ability_by_id(n[0]), duration=n[1], modifier=n[2])
+    af = Affect(type=ability_by_id(n[0]), duration=n[1], modifier=n[2])
     if apply is not None:
         af.location = apply
         af.specific = affect_checked_specific(apply, n[5])
@@ -277,7 +277,7 @@ def _read_mob(g: GameWorld, reader: TextReader, vnum: mob_vnum) -> None:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """A mob file's prototypes, into g.mob_prototypes; load_error if it can't be read."""
+    """A mob file's prototypes, into g.mob_prototypes; LoadError if it can't be read."""
     for vnum in reader.records("mob"):
         _read_mob(g, reader, mob_vnum(vnum))
 

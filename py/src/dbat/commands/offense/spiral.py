@@ -17,7 +17,7 @@ from dbat.entities import Character
 from dbat.entities.flags import set_flag
 from dbat.net.messages import To, act
 from dbat.skills import Skill
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.techniques import tech_handle_zanzoken
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
@@ -131,7 +131,7 @@ class CmdSpiral(Command):
         if not ch.has_points_for(int(ch.maximum_ki() * 0.5), 0):
             return
         roll = ch.skill_for_attempt(Skill.SPIRAL_COMET)
-        vict = get_char_vis(ch, search_target(word), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(word), FindFlag.CHAR_ROOM)
         if vict is None and (vict := ch.fighting) is None:
             self.send("Nothing around here by that name.")
             return

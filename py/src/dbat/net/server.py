@@ -83,7 +83,7 @@ class GameServer:
     everyone and everything saved. heard is what the signal handlers were told, for the loop to act on."""
 
     g: GameWorld
-    heard: platform.signal_flags = field(default_factory=lambda: platform.signal_flags())
+    heard: platform.SignalFlags = field(default_factory=lambda: platform.SignalFlags())
     loop: GameLoop | None = None
 
     def serve(self, port: int) -> None:

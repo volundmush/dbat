@@ -1,4 +1,4 @@
-"""The C++'s dbat/db.hpp: the flag families are dbat.flags.GameFlag classes (PYTHON_PORT.md §8.5)."""
+"""Constants of the game's files and directories: the C++'s dbat/db.hpp, dbat/fileop.hpp."""
 
 from __future__ import annotations
 
@@ -8,6 +8,7 @@ from dbat.flags import GameFlag
 from dbat.game_enum import GameEnum
 
 __all__ = [
+    "ALIAS_FILE",
     "ASSEMBLIES_FILE",
     "AUCTION_FILE",
     "BACKGROUND_FILE",
@@ -15,10 +16,13 @@ __all__ = [
     "BUG_FILE",
     "CONFIG_FILE",
     "CONTEXT_HELP_FILE",
+    "CRASH_FILE",
     "CREDITS_FILE",
+    "CUSTOME_FILE",
     "CUSTOM_FILE",
     "DISABLED_FILE",
     "END_MARKER",
+    "ETEXT_FILE",
     "FASTBOOT_FILE",
     "GLD_PREFIX",
     "GREETANSI_FILE",
@@ -34,6 +38,7 @@ __all__ = [
     "IMOTD_FILE",
     "INDEX_FILE",
     "INFO_FILE",
+    "INTRO_FILE",
     "KILLSCRIPT_FILE",
     "LEVEL_CONFIG",
     "LIB_HOUSE",
@@ -46,14 +51,20 @@ __all__ = [
     "LIB_SENSE",
     "LIB_USER",
     "MAIL_FILE",
+    "MAX_FILES",
     "MINDEX_FILE",
     "MOB_PREFIX",
     "MOTD_FILE",
     "NEWS_FILE",
+    "NEW_OBJ_FILES",
     "OBJ_PREFIX",
     "PAUSE_FILE",
+    "PET_FILE",
+    "PLR_FILE",
     "POLICIES_FILE",
     "REQUEST_FILE",
+    "SCRIPT_VARS_FILE",
+    "SENSE_FILE",
     "SHP_PREFIX",
     "SLASH",
     "SOCMESS_FILE",
@@ -71,6 +82,7 @@ __all__ = [
     "TIME_FILE",
     "TRG_PREFIX",
     "TYPO_FILE",
+    "USER_FILE",
     "WIZLIST_FILE",
     "WLD_PREFIX",
     "XNAME_FILE",
@@ -78,6 +90,7 @@ __all__ = [
     "BootMode",
     "PindexFlag",
 ]
+
 
 LIB_USER: Final = "user/"
 LIB_INTRO: Final = "intro/"
@@ -170,3 +183,17 @@ class BootMode(GameEnum):
     HLP = 5, "hlp"
     TRG = 6, "trg"
     GLD = 7, "gld"
+
+
+CRASH_FILE: Final = 0
+ETEXT_FILE: Final = 1
+ALIAS_FILE: Final = 2
+SCRIPT_VARS_FILE: Final = 3
+NEW_OBJ_FILES: Final = 4
+PLR_FILE: Final = 5
+PET_FILE: Final = 6
+USER_FILE: Final = 8
+INTRO_FILE: Final = 9
+SENSE_FILE: Final = 10
+CUSTOME_FILE: Final = 11
+MAX_FILES: Final = 12

@@ -13,6 +13,7 @@ from dbat.consts import (
     TRIG_NEW,
     AdminLevel,
     AffFlag,
+    Consume,
     Direction,
     ExtraFlag,
     LogLevel,
@@ -23,14 +24,14 @@ from dbat.consts import (
     WearSlot,
     WldTrig,
     cmd_door,
-    consume_cmd,
 )
 from dbat.dg.interpreter import RunResult, run, trigger_ready
+from dbat.dg.scripts import ScriptData, ScriptMemory
 from dbat.dg.triggers import Trigger, owner_ptr
 from dbat.entities import Character, Object, Room
 from dbat.entities.flags import has_flag
-from dbat.registry import id_list
-from dbat.structs import GameWorld, script_data, script_memory
+from dbat.registry import IdList
+from dbat.structs import GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.ctype import is_punct, is_space, to_lower
 from dbat.util.formatting import str_format
@@ -160,7 +161,7 @@ def _fire(
     return last
 
 
-def _next_trigger(sc: script_data, t: Trigger) -> Trigger | None:
+def _next_trigger(sc: ScriptData, t: Trigger) -> Trigger | None:
     """What follows t in sc's triggers now, or, if t has left them, what followed it when it did."""
     triggers = sc.triggers
     if t in triggers:
@@ -319,7 +320,7 @@ def _person(g: GameWorld, id_: int) -> Character | None:
     return g.characters.find(id_)
 
 
-def _memory_of(ch: Character) -> list[script_memory]:
+def _memory_of(ch: Character) -> list[ScriptMemory]:
     """ch's memory as it is now (a script run in the loop can change it)."""
     return ch.memory
 
@@ -754,7 +755,7 @@ def _cmd_otrig(obj: Object | None, actor: Character, cmd: str, argument: str, ty
     return r is not None and (bool(r.value) or r.owner_gone)
 
 
-def _cmd_otrig_list(list_: id_list, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
+def _cmd_otrig_list(list_: IdList, actor: Character, cmd: str, argument: str, type_: OcmdWhere) -> bool:
     """Runs the command triggers on a list of objects, returning True if one of them took the command. (A script can
     purge any object at all: the loop passes over whatever goes.)"""
     g = actor.world
@@ -916,14 +917,14 @@ def object_leave(room: Room | None, actor: Character, dir_: Direction | None) ->
     return final
 
 
-def object_consume(obj: Object, actor: Character, cmd: consume_cmd) -> bool:
+def object_consume(obj: Object, actor: Character, cmd: Consume) -> bool:
     g = obj.world
 
     def vars_(t: Trigger) -> None:
         add_char_uid_var(t, "actor", actor, 0)
         t.var_list.set(
             "command",
-            {consume_cmd.eat: "eat", consume_cmd.drink: "drink", consume_cmd.quaff: "quaff"}[cmd],
+            {Consume.EAT: "eat", Consume.DRINK: "drink", Consume.QUAFF: "quaff"}[cmd],
             0,
         )
 

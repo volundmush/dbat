@@ -13,6 +13,8 @@ leading spaces too (quirk), and the text is that many characters, or up to and i
 
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from dbat.consts import (
     ALIAS_COMPLEX,
     ALIAS_GLOB_CHAR,
@@ -23,15 +25,23 @@ from dbat.consts import (
     MAX_RAW_INPUT_LENGTH,
 )
 from dbat.entities import Character
-from dbat.structs import alias_data
 from dbat.util.args import take_word
 from dbat.util.stringutils import delete_doubledollar
 lazy from dbat.net.session import CommandQueue, GameSession
 
-__all__ = ["do_alias", "find_alias", "perform_alias", "perform_complex_alias"]
+__all__ = ["Alias", "do_alias", "find_alias", "perform_alias", "perform_complex_alias"]
 
 
-def find_alias(aliases: list[alias_data], s: str) -> alias_data | None:
+@dataclass(slots=True, eq=False)
+class Alias:
+    """dbat/command.hpp"""
+
+    alias: str = ""
+    replacement: str = ""
+    type: int = 0
+
+
+def find_alias(aliases: list[Alias], s: str) -> Alias | None:
     """(command.cpp) The alias named s exactly."""
     return next((a for a in aliases if a.alias == s), None)
 
@@ -67,7 +77,7 @@ def do_alias(ch: Character, argument: str) -> None:
         return
     repl = delete_doubledollar(repl)
     complex_ = chr(ALIAS_SEP_CHAR) in repl or chr(ALIAS_VAR_CHAR) in repl
-    aliases.insert(0, alias_data(alias=arg, replacement=repl, type=ALIAS_COMPLEX if complex_ else ALIAS_SIMPLE))
+    aliases.insert(0, Alias(alias=arg, replacement=repl, type=ALIAS_COMPLEX if complex_ else ALIAS_SIMPLE))
     ch.send("Alias added.\r\n")
 
 
@@ -77,7 +87,7 @@ def do_alias(ch: Character, argument: str) -> None:
 NUM_TOKENS = 9
 
 
-def perform_complex_alias(input_q: CommandQueue, orig: str, a: alias_data) -> None:
+def perform_complex_alias(input_q: CommandQueue, orig: str, a: Alias) -> None:
     """The alias's lines, put at the front of the input queue: each at most MAX_RAW_INPUT_LENGTH - 1 long as it is
     built, then queued cut to a command's length."""
     temp_queue = CommandQueue()

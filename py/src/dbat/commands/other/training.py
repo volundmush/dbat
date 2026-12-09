@@ -35,10 +35,10 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, id_list, obj_vnum
+from dbat.structs import GameWorld, IdList, obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
-from dbat.systems.search import get_obj_in_list_vis, search_target
+from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import take_arg
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
@@ -49,7 +49,7 @@ __all__ = ["CmdMeditate", "CmdPotential", "CmdPushup", "CmdSitup", "CmdTrain"]
 
 
 @dataclass(frozen=True, slots=True)
-class _trained_stat:
+class _TrainedStat:
     """The stats one can train, in the order the status shows them"""
 
     word: str  # what's typed
@@ -63,27 +63,27 @@ class _trained_stat:
 
 
 _STATS = (
-    _trained_stat("str", "strength", "Strength Progress    ", Stat.STRENGTH, BonusTrait.BRAWNY, BonusTrait.WIMP, False,
+    _TrainedStat("str", "strength", "Strength Progress    ", Stat.STRENGTH, BonusTrait.BRAWNY, BonusTrait.WIMP, False,
                   (("@WYou throw a flurry of punches into the air at an invisible opponent.@n", "@W$n throws a flurry of punches into the air.@n"),
                    ("@WYou leap into the air and throw a wild kick at an invisible opponent@n", "@W$n leaps into the air and throws a wild kick at nothing.@n"),
                    ("@WYou leap high into the air and unleash a flurry of punches and kicks at an invisible opponent@n", "@W$n leaps high into the air and unleashes a flurry of punches and kicks at nothing.@n"))),
-    _trained_stat("spd", "speed", "Speed Progress       ", Stat.SPEED, BonusTrait.QUICK, BonusTrait.SLOW, False,
+    _TrainedStat("spd", "speed", "Speed Progress       ", Stat.SPEED, BonusTrait.QUICK, BonusTrait.SLOW, False,
                   (("@WYou dash quickly around the surrounding area as fast as you can!@n", "@W$n dashes quickly around the surrounding area as fast as $e can!@n"),
                    ("@WYou dodge to the side as fast as you can!@n", "@W$n dodges to the side as fast as $e can!@n"),
                    ("@WYou dash backwards as fast as you can!@n", "@W$n dashes backwards as fast as $e can!@n"))),
-    _trained_stat("con", "constitution", "Constitution Progress", Stat.CONSTITUTION, BonusTrait.STURDY, BonusTrait.FRAIL, False,
+    _TrainedStat("con", "constitution", "Constitution Progress", Stat.CONSTITUTION, BonusTrait.STURDY, BonusTrait.FRAIL, False,
                   (("@WYou leap into the air and then slam into the ground with your feet outstretched!@n", "@W$n leaps into the air and then slams into the ground with $s feet outstretched!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your fists!@n", "@W$n leaps into the air and then slams into the ground with $s fists!?@n"),
                    ("@WYou leap into the air and then slam into the ground with your body!@n", "@W$n leaps into the air and then slams into the ground with $s body!?@n"))),
-    _trained_stat("int", "intelligence", "Intelligence Progress", Stat.INTELLIGENCE, BonusTrait.SCHOLARLY, BonusTrait.DULL, True,
+    _TrainedStat("int", "intelligence", "Intelligence Progress", Stat.INTELLIGENCE, BonusTrait.SCHOLARLY, BonusTrait.DULL, True,
                   (("@WConcentrating you fly high into the air as fast as you can before settling slowly back to the ground.@n", "@W$n flies high into the air as fast as $e can before settling slowly back to the ground.@n"),
                    ("@WYou focus your ki at your outstretched hand and send a mild shockwave in that direction!@n", "@W$n focuses $s ki at $s outstretched hand and sends a mild shockwave in that direction!@n"),
                    ("@WYou concentrate on your ki and force torrents of it to rush out from your body randomly!@n", "@W$n seems to concentrate before torrents of ki randomly blasts out from $s body!@n"))),
-    _trained_stat("wis", "wisdom", "Wisdom Progress      ", Stat.WISDOM, BonusTrait.SAGE, BonusTrait.FOOLISH, True,
+    _TrainedStat("wis", "wisdom", "Wisdom Progress      ", Stat.WISDOM, BonusTrait.SAGE, BonusTrait.FOOLISH, True,
                   (("@WYou close your eyes and wage a mental battle against an imaginary opponent.@n", "@W$n closes $s eyes for a moment and an expression of intensity forms on it.@n"),
                    ("@WYou look around and contemplate battle tactics for an imaginary scenario.@n", "@W$n looks around and appears to be imagining things that aren't there.@n"),
                    ("@WYou invent a battle plan for a battle that doesn't exist!@n", "@W$n seems to have thought of something.@n"))),
-    _trained_stat("agl", "agility", "Agility Progress     ", Stat.AGILITY, BonusTrait.AGILE, BonusTrait.CLUMSY, False,
+    _TrainedStat("agl", "agility", "Agility Progress     ", Stat.AGILITY, BonusTrait.AGILE, BonusTrait.CLUMSY, False,
                   (("@WYou do a series of backflips through the air, landing gracefully on one foot a moment later.@n", "@W$n does a series of backflips through the air, landing gracefully on one foot a moment later.@n"),
                    ("@WYou flip forward and launch off your hands into the air. You land gracefully on one foot a moment later.@n", "@W$n flips forward and launches off $s hands into the air. Then $e lands gracefully on one foot a moment later.@n"),
                    ("@WYou flip to the side off one hand and then land on your feet.@n", "@W$n flips to the side off one hand and then lands on $s feet.@n"))),
@@ -291,7 +291,7 @@ class CmdPotential(Command):
         if not arg:
             ch.send("Who's potential do you want to release?\r\nPotential Releases: {:d}\r\n", ch.boosts)
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
             return
         refusal = ""
@@ -371,7 +371,7 @@ def _exercise_cost(ch: Character, gravity: int, weight: int = 0) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _gravity_tier:
+class _GravityTier:
     """The gravities one gains in, with what the body (situps and pushups) and the mind gain there, and how the body
     feels it. Any other gains nothing."""
 
@@ -387,24 +387,24 @@ class _gravity_tier:
 _GRAVITIES = {
     t.gravity: t
     for t in (
-        _gravity_tier(0, 1, 1, 1, 1, ".", "."),
-        _gravity_tier(10, 3, 7, 2, 4, ", feeling the strain of gravity.", ", while sweating."),
-        _gravity_tier(20, 8, 14, 5, 10, ", and feel gravity's pull.", ", while sweating."),
-        _gravity_tier(30, 14, 20, 10, 15, ", and feel the burn.", ", while sweating."),
-        _gravity_tier(40, 20, 35, 15, 20, ", and feel the burn.", ", while sweating."),
-        _gravity_tier(50, 40, 60, 40, 60, ", and feel the burn.", ", while sweating."),
-        _gravity_tier(100, 180, 250, 180, 250, ", and really strain against the gravity.", ", while sweating."),
-        _gravity_tier(200, 400, 600, 400, 600, ", and really strain against the gravity.", ", while sweating."),
-        _gravity_tier(300, 800, 1200, 800, 1200, ", and really strain against the gravity.", ", while sweating."),
-        _gravity_tier(400, 2000, 3000, 2000, 3000, ", and really strain against the gravity.", ", while sweating."),
-        _gravity_tier(500, 4000, 6000, 4000, 6000, ", and really strain against the gravity.", ", while sweating."),
-        _gravity_tier(
+        _GravityTier(0, 1, 1, 1, 1, ".", "."),
+        _GravityTier(10, 3, 7, 2, 4, ", feeling the strain of gravity.", ", while sweating."),
+        _GravityTier(20, 8, 14, 5, 10, ", and feel gravity's pull.", ", while sweating."),
+        _GravityTier(30, 14, 20, 10, 15, ", and feel the burn.", ", while sweating."),
+        _GravityTier(40, 20, 35, 15, 20, ", and feel the burn.", ", while sweating."),
+        _GravityTier(50, 40, 60, 40, 60, ", and feel the burn.", ", while sweating."),
+        _GravityTier(100, 180, 250, 180, 250, ", and really strain against the gravity.", ", while sweating."),
+        _GravityTier(200, 400, 600, 400, 600, ", and really strain against the gravity.", ", while sweating."),
+        _GravityTier(300, 800, 1200, 800, 1200, ", and really strain against the gravity.", ", while sweating."),
+        _GravityTier(400, 2000, 3000, 2000, 3000, ", and really strain against the gravity.", ", while sweating."),
+        _GravityTier(500, 4000, 6000, 4000, 6000, ", and really strain against the gravity.", ", while sweating."),
+        _GravityTier(
             1000, 9000, 10000, 9000, 10000, ", and it was a really hard one to finish.", ", while sweating profusely."
         ),
-        _gravity_tier(
+        _GravityTier(
             5000, 15000, 20000, 15000, 20000, ", and it was a really hard one to finish.", ", while sweating profusely."
         ),
-        _gravity_tier(
+        _GravityTier(
             10000,
             25000,
             30000,
@@ -716,7 +716,7 @@ class CmdMeditate(Command):
             _break_mind_link(ch)
             return
 
-        obj = get_obj_in_list_vis(ch, search_target(arg), g.room_contents_slot(ch.in_room) or id_list())
+        obj = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(ch.in_room) or IdList())
         if obj is None:
             ch.send(syntax)
             return

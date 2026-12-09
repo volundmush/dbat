@@ -17,7 +17,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_dir_option
 from dbat.storage import houses
 from dbat.storage.etc import save_house_control
-from dbat.structs import house_control_rec
+from dbat.structs import House
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import CAP, asctime_text, is_abbrev, parse_int, upper_first
@@ -45,7 +45,7 @@ def House_can_enter(ch: Character, house: room_vnum | None) -> bool:
     return False
 
 
-def _House_list_guests(ch: Character, house: house_control_rec, quiet: bool) -> None:
+def _House_list_guests(ch: Character, house: House, quiet: bool) -> None:
     g = ch.world
     if not house.guests:
         if not quiet:
@@ -146,7 +146,7 @@ def _hcontrol_build_house(ch: Character, arg: str) -> None:
         ch.send("Unknown player '{}'.\r\n", arg1)
         return
 
-    temp_house = house_control_rec()
+    temp_house = House()
     temp_house.mode = HouseMode.PRIVATE
     temp_house.vnum = virt_house
     temp_house.exit_num = way.id

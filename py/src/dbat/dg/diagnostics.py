@@ -62,9 +62,9 @@ def begin(go: Character | Object | Room, trig: Trigger) -> None:
     """Starts g.dg_ctx describing trig's run on go."""
     g = go.world
     from dbat.dg.triggers import owner_type
-    from dbat.structs import dg_run_ctx
+    from dbat.structs import RunContext
 
-    ctx = g.dg_ctx = dg_run_ctx()
+    ctx = g.dg_ctx = RunContext()
     ctx.active = True
     ctx.owner_type = owner_type(go)
     ctx.trig_vnum = trig.vnum().value

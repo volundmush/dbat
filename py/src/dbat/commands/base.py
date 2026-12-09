@@ -27,7 +27,7 @@ if TYPE_CHECKING:
     from dbat.consts import FindFlag
     from dbat.entities import Character, Object
     from dbat.structs import GameWorld
-    from dbat.systems.search import search_target
+    from dbat.systems.search import SearchTarget
     from dbat.util.formatting import Formattable
 
 __all__ = ["Command", "Entry", "Match", "Name", "all_commands", "cmd_is", "load"]
@@ -150,19 +150,19 @@ class Command:
 
     # What the arguments name, or a Rejected to pass to reject(): dbat.commands.cmdargs, for self.ch
 
-    def find_carried(self, word: search_target, why: str) -> Object | Rejected:
+    def find_carried(self, word: SearchTarget, why: str) -> Object | Rejected:
         return cmdargs.find_carried(self.ch, word, why)
 
-    def find_in_room(self, word: search_target, why: str) -> Object | Rejected:
+    def find_in_room(self, word: SearchTarget, why: str) -> Object | Rejected:
         return cmdargs.find_in_room(self.ch, word, why)
 
-    def find_inside(self, word: search_target, container: Object, why: str) -> Object | Rejected:
+    def find_inside(self, word: SearchTarget, container: Object, why: str) -> Object | Rejected:
         return cmdargs.find_inside(self.ch, word, container, why)
 
-    def find_char(self, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
+    def find_char(self, word: SearchTarget, where: FindFlag, why: str) -> Character | Rejected:
         return cmdargs.find_char(self.ch, word, where, why)
 
-    def find_player(self, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
+    def find_player(self, word: SearchTarget, where: FindFlag, why: str) -> Character | Rejected:
         return cmdargs.find_player(self.ch, word, where, why)
 
     def reject(self, p: object) -> TypeIs[Rejected]:

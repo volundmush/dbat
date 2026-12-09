@@ -13,7 +13,7 @@ from dbat.consts import (
     LogLevel,
 )
 from dbat.entities import Character
-from dbat.structs import GameWorld, ban_list_element
+from dbat.structs import BanEntry, GameWorld
 from dbat.util.args import take_arg
 from dbat.util.log import mudlog
 from dbat.util.stringutils import asctime_text
@@ -65,7 +65,7 @@ def do_ban(ch: Character, argument: str) -> None:
         ch.send("That site has already been banned -- unban it to change the ban type.\r\n")
         return
 
-    ban_node = ban_list_element()
+    ban_node = BanEntry()
     ban_node.site = site[:BANNED_SITE_LENGTH].lower()
     ban_node.name = ch.display_name()[:MAX_NAME_LENGTH]
     ban_node.date = g.now()

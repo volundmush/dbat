@@ -18,11 +18,11 @@ from dbat.consts import (
     AdminLevel,
     AffFlag,
     CastType,
+    Consume,
     FindFlag,
     ItemType,
     MagRoutine,
     RoomFlag,
-    consume_cmd,
 )
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
@@ -261,7 +261,7 @@ def _use_scroll(
 
 def _use_sensu(ch: Character, obj: Object) -> None:
     """A sensu swallowed: its spells on ch, until one fails."""
-    if not events.consume(obj, ch, consume_cmd.quaff):  # check trigger
+    if not events.consume(obj, ch, Consume.QUAFF):  # check trigger
         return
 
     act("You swallow $p.", ch, obj, to=To.ACTOR)

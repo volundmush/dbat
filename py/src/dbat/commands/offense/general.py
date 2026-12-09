@@ -27,7 +27,7 @@ from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum, room_vnum
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -246,7 +246,7 @@ class CmdRescue(Command):
         if not arg:
             ch.send("Whom do you wish to rescue?\r\n")
             return
-        helpee = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
+        helpee = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM)
         if helpee is None:
             ch.send(g.config_info.play.NOPERSON)
         elif helpee is ch:
@@ -293,7 +293,7 @@ class CmdAssist(Command):
         if not arg:
             ch.send("Whom do you wish to assist?\r\n")
             return
-        helpee = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
+        helpee = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM)
         if helpee is None:
             ch.send(g.config_info.play.NOPERSON)
         elif helpee is ch:
@@ -334,7 +334,7 @@ class CmdKill(Command):
         if not arg:
             ch.send("Kill who?\r\n")
             return
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM)
         if vict is None:
             ch.send("They aren't here.\r\n")
         elif ch is vict:

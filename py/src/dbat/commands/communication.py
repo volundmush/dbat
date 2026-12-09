@@ -35,13 +35,13 @@ from dbat.consts import (
 from dbat.entities import Character, Object
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.room_utils import room_get_zone
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.olc.improved_edit import send_editor_help
 from dbat.skills import Skill
 from dbat.structs import GameWorld
 from dbat.systems.boards import board_respond, board_vnum_of, write_board_message
-from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis, get_player_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_alpha, is_digit
@@ -76,7 +76,7 @@ __all__ = [
     "PrivateSay",
 ]
 
-_languages = name_table(("common", "elven", "gnomish", "dwarven", "halfling", "orc", "druid", "draconic"))
+_languages = NameTable(("common", "elven", "gnomish", "dwarven", "halfling", "orc", "druid", "draconic"))
 
 
 def _ok(g: GameWorld) -> str:
@@ -440,7 +440,7 @@ class CmdTell(Command):
                 ch.send("No user around with that name.")
                 return
         else:
-            vict = get_player_vis(ch, search_target(who), FindFlag.CHAR_WORLD)
+            vict = get_player_vis(ch, SearchTarget(who), FindFlag.CHAR_WORLD)
             if vict is None:
                 ch.send(g.config_info.play.NOPERSON)
                 return
@@ -548,7 +548,7 @@ class PrivateSay(Command):
         if not who or not what[0]:
             ch.send("Whom do you want to {}.. and what??\r\n", self.sing)
             return
-        vict = get_char_vis(ch, search_target(who), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(who), FindFlag.CHAR_ROOM)
         if vict is None:
             ch.send(g.config_info.play.NOPERSON)
             return
@@ -596,7 +596,7 @@ def _board_at_hand(ch: Character) -> Object | None:
     return next((o for o in g.room_contents(ch.in_room) if o.type_flag == ItemType.BOARD), None)
 
 
-def _writing_things(ch: Character, papername: search_target, penname: search_target) -> tuple[Object, Object] | None:
+def _writing_things(ch: Character, papername: SearchTarget, penname: SearchTarget) -> tuple[Object, Object] | None:
     """The paper and pen for write, from what was named and what's held; None if they can't be found, having said
     why. (The names are the C++'s, by reference: what the searches leave of them is what the messages show.)"""
     if penname.name:  # both named
@@ -647,7 +647,7 @@ class CmdWrite(Command):
         if not papername:
             ch.send("write on [what] with [what pen?]\r\n")
             return
-        found = _writing_things(ch, search_target(papername), search_target(penname))
+        found = _writing_things(ch, SearchTarget(papername), SearchTarget(penname))
         if found is None:
             return
         paper, pen = found
@@ -690,7 +690,7 @@ class CmdPage(Command):
                 if d.state == ConnectionState.PLAYING and d.character is not None:
                     act(buf, ch, vict=d.character, to=To.VICT)
             return
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_WORLD)
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_WORLD)
         if vict is None:
             ch.send("There is no such person in the game!\r\n")
             return

@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Self
 
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.util.cscan import (
     Scanned,
     ascii_flags,
@@ -140,7 +140,7 @@ def index_entries(text: str) -> list[str]:
 
 
 @dataclass(frozen=True, slots=True)
-class place:
+class Place:
     """Where a text_reader is, to come back to with go_back()."""
 
     pos: int
@@ -222,7 +222,7 @@ class TextReader:
 
     def records(self, label: str) -> Iterator[int]:
         """The "#<vnum>" records of a file up to its "$" (or a vnum of 99999 or more), each vnum as it is reached,
-        the reader then at its record's first line; load_error, naming label ("obj"), if the file isn't so."""
+        the reader then at its record's first line; LoadError, naming label ("obj"), if the file isn't so."""
         vnum = -1  # before the first record; the errors print it so
         any_read = False
         while True:
@@ -250,7 +250,7 @@ class TextReader:
             yield vnum
 
     def tilde_string(self, what: str) -> str:
-        """The next string by fread_string()'s rules ("" for an empty one); load_error naming what if the file ends
+        """The next string by fread_string()'s rules ("" for an empty one); LoadError naming what if the file ends
         first."""
         s = ""
         while True:
@@ -271,15 +271,15 @@ class TextReader:
             self._pos += 1
         return t[self._pos] if self._pos < len(t) else None
 
-    def here(self) -> place:
-        return place(self._pos, self._line, self._newlines)
+    def here(self) -> Place:
+        return Place(self._pos, self._line, self._newlines)
 
-    def go_back(self, p: place) -> None:
+    def go_back(self, p: Place) -> None:
         self._pos, self._line, self._newlines = p.pos, p.line, p.newlines
 
-    def fail(self, message: str) -> load_error:
+    def fail(self, message: str) -> LoadError:
         """An error at the line read last."""
-        return load_error(self.name, self._line, message)
+        return LoadError(self.name, self._line, message)
 
 
 class LineCursor:
@@ -312,5 +312,5 @@ class LineCursor:
             self.eof = True
         return text
 
-    def fail(self, message: str) -> load_error:
+    def fail(self, message: str) -> LoadError:
         return self._in.fail(message)

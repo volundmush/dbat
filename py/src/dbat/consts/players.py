@@ -1,4 +1,5 @@
-"""The C++'s dbat/pfdefaults.hpp."""
+"""Constants of the players: accounts, tells and new characters' defaults: the C++'s dbat/account.hpp,
+dbat/character_utils.hpp, dbat/pfdefaults.hpp."""
 
 from __future__ import annotations
 
@@ -7,6 +8,8 @@ from typing import Final
 from dbat.vnum import room_vnum
 
 __all__ = [
+    "MAX_ACCOUNT_SLOTS",
+    "NO_LAST_TELL",
     "PFDEF_AC",
     "PFDEF_ACCURACY",
     "PFDEF_ALIGNMENT",
@@ -53,6 +56,13 @@ __all__ = [
     "PFDEF_WIMPLEV",
     "PFDEF_WIS",
 ]
+
+
+MAX_ACCOUNT_SLOTS: Final = 5
+
+
+NO_LAST_TELL: Final = -1
+
 
 PFDEF_CLASS: Final = 0
 PFDEF_LEVEL: Final = 0

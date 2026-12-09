@@ -21,13 +21,14 @@ from __future__ import annotations
 
 from dbat.consts import STRING_TERMINATOR, Direction, ExitFlag, Sector
 from dbat.entities import Room, Zone
+from dbat.entities.room import Exit
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.load_rules import extra_description_ends_a_line, gravity_by_flags, gravity_by_vnum
 from dbat.legacy.text import TextReader, ascii_flags, c_atol, scanf
 from dbat.legacy.triggers import read_trigger_line
 from dbat.skills import Skill
-from dbat.structs import GameWorld, extra_descr_data, room_direction_data
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_or_none
 
 __all__ = ["door_number", "dumps", "loads"]
@@ -65,7 +66,7 @@ def door_number(exit_info: ExitFlag) -> int:
 
 def _read_exit(reader: TextReader, room: Room, vnum: room_vnum, dir_: Direction) -> None:
     what = f"room #{vnum.value:d}, direction D{dir_.id:d}"
-    exit_ = room_direction_data()
+    exit_ = Exit()
     room.set_exit(dir_, exit_)
     exit_.general_description = reader.tilde_string(what)
     exit_.keyword = reader.tilde_string(what)
@@ -133,7 +134,7 @@ def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
                     raise reader.fail(f"room #{vnum.value:d}: there is no direction D{number:d}")
                 _read_exit(reader, room, vnum, dir_)
             case "E":
-                descr = extra_descr_data()
+                descr = ExtraDescription()
                 descr.keyword = reader.tilde_string(what)
                 descr.description = reader.tilde_string(what)
                 extra_description_ends_a_line(descr)
@@ -149,7 +150,7 @@ def _read_room(g: GameWorld, reader: TextReader, vnum: room_vnum) -> None:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """A room file's rooms, into g.rooms; load_error if it can't be read."""
+    """A room file's rooms, into g.rooms; LoadError if it can't be read."""
     for vnum in reader.records("world"):
         _read_room(g, reader, room_vnum(vnum))
 

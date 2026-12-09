@@ -10,8 +10,8 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING
 
-from dbat.registry import id_list
-from dbat.structs import id_table
+from dbat.registry import IdList
+from dbat.structs import IdTable
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object
@@ -50,7 +50,7 @@ def walk[T, K](
             yield x
 
 
-def chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
+def chars_in_room_list(g: GameWorld, list_: IdList) -> Iterator[Character]:
     """The characters in list, which must be one room's people."""
     entries: list[tuple[int, room_vnum | None]] = []
     for id_ in list_.ids():
@@ -60,7 +60,7 @@ def chars_in_room_list(g: GameWorld, list_: id_list) -> Iterator[Character]:
     return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
 
 
-def objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
+def objs_in_content_list(g: GameWorld, list_: IdList) -> Iterator[Object]:
     """The objects in list: a room's contents, an inventory or a container's."""
     entries: list[tuple[int, obj_place]] = []
     for id_ in list_.ids():
@@ -70,7 +70,7 @@ def objs_in_content_list(g: GameWorld, list_: id_list) -> Iterator[Object]:
     return walk(entries, lambda id_: g.objects.find(id_), place_of)
 
 
-def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterator[Object]:
+def obj_list_from(g: GameWorld, list_: IdList, start: Object | None) -> Iterator[Object]:
     """The members of list from start on, newest first: what the old linked lists gave by following start. If start
     isn't a member, just start."""
     entries: list[tuple[int, obj_place]] = []
@@ -88,7 +88,7 @@ def obj_list_from(g: GameWorld, list_: id_list, start: Object | None) -> Iterato
     return walk(entries, lambda id_: g.objects.find(id_), place_of)
 
 
-def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Iterator[Character]:
+def char_list_from(g: GameWorld, list_: IdList, start: Character | None) -> Iterator[Character]:
     """The same, for a room's people (empty if start isn't one of them)."""
     entries: list[tuple[int, room_vnum | None]] = []
     if start is None:
@@ -102,7 +102,7 @@ def char_list_from(g: GameWorld, list_: id_list, start: Character | None) -> Ite
     return walk(entries, lambda id_: g.characters.find(id_), lambda ch: ch.in_room)
 
 
-def each_member_of(list_: id_table[Character]) -> Iterator[Character]:
+def each_member_of(list_: IdTable[Character]) -> Iterator[Character]:
     """The characters in a list of them (the fighting, the affected), found through the list itself: a player at the
     menu is unregistered, but their affects still wear off."""
     return walk([(id_, 0) for id_, _ in list_.visit()], list_.find, lambda _: 0)

@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
-from dbat.c_enum import c_enum
+from enum import Enum, auto
+
 from dbat.flags import GameFlag
 
-__all__ = ["FindFlag", "find_dots"]
+__all__ = ["FindDots", "FindFlag"]
 
 
-class find_dots(c_enum):
-    indiv = 0
-    all = 1
-    alldot = 2
+class FindDots(Enum):
+    """How many things a name asks for: one ("sword"), all of them ("all") or all of a name ("all.sword")."""
+
+    INDIV = auto()
+    ALL = auto()
+    ALLDOT = auto()
 
 
 class FindFlag(GameFlag):

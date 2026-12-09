@@ -18,8 +18,7 @@ from dbat.consts import (
 from dbat.entities import Character, MobTemplate, Object
 from dbat.net.messages import To, act
 from dbat.races import SOFTCAP_FIXED, Race
-from dbat.structs import transform_bonus
-from dbat.systems.transformations import base_form, oozaru_form
+from dbat.systems.transformations import TransformBonus, base_form, oozaru_form
 from dbat.util.match import partial_match
 from dbat.util.rng import dice
 from dbat.util.stringutils import add_commas
@@ -89,18 +88,18 @@ def race_current_trans_tier(ch: Character) -> int:
     return 0
 
 
-hoshi_birth = transform_bonus(bonus=0, mult=2, drain=0, flag=PlayerFlag.TRANS1)
-hoshi_life = transform_bonus(bonus=0, mult=3, drain=0, flag=PlayerFlag.TRANS2)
+hoshi_birth = TransformBonus(bonus=0, mult=2, drain=0, flag=PlayerFlag.TRANS1)
+hoshi_life = TransformBonus(bonus=0, mult=3, drain=0, flag=PlayerFlag.TRANS2)
 
 # Transformation bonuses, indexed by tier (1-6); entry 0 is unused. Missing tiers are zeroed.
 MAX_TRANS_TIER = 6
 
 
-def _table(*rows: tuple[int, float, float, PlayerFlag]) -> list[transform_bonus]:
+def _table(*rows: tuple[int, float, float, PlayerFlag]) -> list[TransformBonus]:
     """A race's forms, by tier: entry 0 and those past the rows given are all zeroes."""
-    out = [transform_bonus() for _ in range(MAX_TRANS_TIER + 1)]
+    out = [TransformBonus() for _ in range(MAX_TRANS_TIER + 1)]
     for tier, (bonus, mult, drain, flag) in enumerate(rows, 1):
-        out[tier] = transform_bonus(bonus=bonus, mult=mult, drain=drain, flag=flag)
+        out[tier] = TransformBonus(bonus=bonus, mult=mult, drain=drain, flag=flag)
     return out
 
 
@@ -199,7 +198,7 @@ android_trans_bonus = _table(
 )
 
 
-def race_current_form(ch: Character) -> transform_bonus:
+def race_current_form(ch: Character) -> TransformBonus:
     """The form ch is in: its bonus, multiplier and drain."""
     if _plr_flagged(ch, PlayerFlag.OOZARU):
         return oozaru_form
@@ -321,12 +320,12 @@ def race_flag_to_tier(flag: PlayerFlag | None) -> int:
     return _TRANS_FLAGS.index(flag) + 1
 
 
-def race_find_form(ch: Character, arg: str) -> transform_bonus | None:
+def race_find_form(ch: Character, arg: str) -> TransformBonus | None:
     """The form of ch's race named arg (all zeroes for a race with names but no table), or None."""
     table = ch.race.trans_table(ch)
     for name, tier in ch.race.form_names(ch):
         if name.lower() == arg.lower():
-            return table[tier] if table else transform_bonus()
+            return table[tier] if table else TransformBonus()
     return None
 
 

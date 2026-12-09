@@ -48,7 +48,7 @@ from dbat.systems.class_ import level_exp
 from dbat.systems.guild import handle_ingest_learn
 from dbat.systems.local_limits import gain_exp
 from dbat.systems.races import get_size
-from dbat.systems.search import generic_find, get_char_vis, get_obj_in_list_vis, search_target
+from dbat.systems.search import SearchTarget, generic_find, get_char_vis, get_obj_in_list_vis
 from dbat.systems.spec_procs import shop_keeper
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.systems.spells import roll_skill
@@ -104,7 +104,7 @@ def _concentration_discount(ch: Character) -> float:
 
 
 @dataclass(slots=True)
-class _form_request:
+class _FormRequest:
     what: str  # the creation's name
     arg2: str
     arg3: str  # the rest of the line
@@ -112,7 +112,7 @@ class _form_request:
     discount: float
 
 
-def _has_ki_for(ch: Character, req: _form_request, cost: int) -> bool:
+def _has_ki_for(ch: Character, req: _FormRequest, cost: int) -> bool:
     if ch.current_ki() >= cost:
         return True
     ch.send("You do not have enough ki to create {}\r\n", req.what)
@@ -165,8 +165,8 @@ class _creation:
     cooldown: bool = True
 
 
-def _make(c: _creation) -> Callable[[Character, _form_request], None]:
-    def make(ch: Character, req: _form_request) -> None:
+def _make(c: _creation) -> Callable[[Character, _FormRequest], None]:
+    def make(ch: Character, req: _FormRequest) -> None:
         g = ch.world
         cost = c.cost(ch.maximum_ki(), req.skill)
         cost = int(cost * req.discount)
@@ -227,7 +227,7 @@ _WEAPONS = (
 )
 
 
-def _weapon(ch: Character, req: _form_request) -> None:
+def _weapon(ch: Character, req: _FormRequest) -> None:
     g = ch.world
     cost = ch.maximum_ki() // 5
     cost = int(cost * req.discount)
@@ -250,7 +250,7 @@ def _weapon(ch: Character, req: _form_request) -> None:
     _created(ch, obj, cost)
 
 
-def _clothesbeam(ch: Character, req: _form_request) -> None:
+def _clothesbeam(ch: Character, req: _FormRequest) -> None:
     """A full set of clothes, put on a follower"""
     g = ch.world
     cost = ch.maximum_ki() // 2
@@ -262,7 +262,7 @@ def _clothesbeam(ch: Character, req: _form_request) -> None:
         ch.send("Who do you want to hit with clothesbeam?\r\nSyntax: create clothesbeam (target)\r\n")
         return
 
-    vict = get_char_vis(ch, search_target(req.arg2), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, SearchTarget(req.arg2), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("Clothesbeam who?\r\nSyntax: create clothesbeam (target)\r\n")
         return
@@ -280,7 +280,7 @@ def _clothesbeam(ch: Character, req: _form_request) -> None:
     _created(ch, nn(obj), cost)
 
 
-def _elixir(ch: Character, req: _form_request) -> None:
+def _elixir(ch: Character, req: _FormRequest) -> None:
     g = ch.world
     cost = ch.maximum_ki() - 1
     cost = int(cost * req.discount)
@@ -302,7 +302,7 @@ def _elixir(ch: Character, req: _form_request) -> None:
     ch.practice_points = ch.practice_points - 10
 
 
-def _senzu(ch: Character, req: _form_request) -> None:
+def _senzu(ch: Character, req: _FormRequest) -> None:
     """Costs everything, and no less with concentration"""
     g = ch.world
     cost = ch.maximum_ki()
@@ -330,30 +330,30 @@ def _senzu(ch: Character, req: _form_request) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _form_kind:
+class _FormKind:
     name: str
     skill: int  # the creation skill it takes
     menu: str
-    make: Callable[[Character, _form_request], None]
+    make: Callable[[Character, _FormRequest], None]
 
 
 # In the menu's order. Names match exactly.
 _FORMS = (
-    _form_kind("food", 0, "create food\r\n", _make(_FOOD)),
-    _form_kind("water", 0, "create water\r\n", _make(_WATER)),
-    _form_kind("light", 20, "create light\r\n", _make(_LIGHT)),
-    _form_kind("bag", 30, "create bag\r\n", _make(_BAG)),
-    _form_kind("mattress", 40, "create mattress\r\n", _make(_MATTRESS)),
-    _form_kind("weapon", 50, "create weapon (sword | club | dagger | spear | gun )\r\n", _weapon),
-    _form_kind("pants", 50, "create pants\r\n", _make(_PANTS)),
-    _form_kind("gi", 50, "create gi\r\n", _make(_GI)),
-    _form_kind("wristband", 50, "create wristband\r\n", _make(_WRIST)),
-    _form_kind("boots", 50, "create boots\r\n", _make(_BOOTS)),
-    _form_kind("clothesbeam", 60, "create clothesbeam (target)\r\n", _clothesbeam),
-    _form_kind("shuriken", 70, "create shuriken\r\n", _make(_SHURIKEN)),
-    _form_kind("senzu", 80, "create senzu\r\n", _senzu),
-    _form_kind("kachin", 90, "create kachin\r\n", _make(_KACHIN)),
-    _form_kind("elixir", 100, "create elixir\r\n", _elixir),
+    _FormKind("food", 0, "create food\r\n", _make(_FOOD)),
+    _FormKind("water", 0, "create water\r\n", _make(_WATER)),
+    _FormKind("light", 20, "create light\r\n", _make(_LIGHT)),
+    _FormKind("bag", 30, "create bag\r\n", _make(_BAG)),
+    _FormKind("mattress", 40, "create mattress\r\n", _make(_MATTRESS)),
+    _FormKind("weapon", 50, "create weapon (sword | club | dagger | spear | gun )\r\n", _weapon),
+    _FormKind("pants", 50, "create pants\r\n", _make(_PANTS)),
+    _FormKind("gi", 50, "create gi\r\n", _make(_GI)),
+    _FormKind("wristband", 50, "create wristband\r\n", _make(_WRIST)),
+    _FormKind("boots", 50, "create boots\r\n", _make(_BOOTS)),
+    _FormKind("clothesbeam", 60, "create clothesbeam (target)\r\n", _clothesbeam),
+    _FormKind("shuriken", 70, "create shuriken\r\n", _make(_SHURIKEN)),
+    _FormKind("senzu", 80, "create senzu\r\n", _senzu),
+    _FormKind("kachin", 90, "create kachin\r\n", _make(_KACHIN)),
+    _FormKind("elixir", 100, "create elixir\r\n", _elixir),
 )
 
 
@@ -387,7 +387,7 @@ class CmdCreate(Command):
             ch.send("What do you want to create?\r\n")
             return
 
-        kind.make(ch, _form_request(kind.name, arg2, arg3, skill, _concentration_discount(ch)))
+        kind.make(ch, _FormRequest(kind.name, arg2, arg3, skill, _concentration_discount(ch)))
 
 
 class CmdRecharge(Command):
@@ -511,7 +511,7 @@ def _augment(ch: Character, what: str) -> None:
     if ch.total_level() < 80:
         ch.send("You need to be at least level 80 to use these kits.\r\n")
         return
-    kit = get_obj_in_list_vis(ch, search_target("Augmentation"), ch.carrying)
+    kit = get_obj_in_list_vis(ch, SearchTarget("Augmentation"), ch.carrying)
     if kit is None:
         ch.send("You don't have a Circuit Augmentation Kit.\r\n")
         return
@@ -650,7 +650,7 @@ class CmdIngest(Command):
         if not arg:
             ch.send("Who do you want to ingest?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Ingest who?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Ingest who?\r\n")
         if self.reject(vict):
             return
         if not ch.can_kill(vict, None, 0):
@@ -742,7 +742,7 @@ class CmdPlant(Command):
         obj_name, rest = take_arg(argument)
         vict_name, rest = take_arg(rest)
 
-        vict = self.find_char(search_target(vict_name), FindFlag.CHAR_ROOM, "Plant what on who?\r\n")
+        vict = self.find_char(SearchTarget(vict_name), FindFlag.CHAR_ROOM, "Plant what on who?\r\n")
         if self.reject(vict):
             return
         if vict is ch:
@@ -761,7 +761,7 @@ class CmdPlant(Command):
         ) and ch.admlevel < AdminLevel.GREATER_GOD:
             roll = -10
 
-        obj = self.find_carried(search_target(obj_name), "You don't have that to plant on them.\r\n")
+        obj = self.find_carried(SearchTarget(obj_name), "You don't have that to plant on them.\r\n")
         if self.reject(obj):
             return
         tries_on_you, tries_on_them = "@C$n@w tries to plant $p@w on you!@n", "@C$n@w tries to plant $p@w on @c$N@w!@n"
@@ -846,7 +846,7 @@ class CmdForgery(Command):
         if not arg:
             ch.send("Okay, make a forgery of what?\r\n")
             return
-        original = self.find_carried(search_target(arg), "You want to make a fake copy of what?\r\n")
+        original = self.find_carried(SearchTarget(arg), "You want to make a fake copy of what?\r\n")
         if self.reject(original):
             return
         kit = _usable_kit(ch, obj_vnum(19))
@@ -963,7 +963,7 @@ class CmdAppraise(Command):
         if not arg:
             ch.send("Okay, appraise what?\r\n")
             return
-        obj = self.find_carried(search_target(arg), "You want to appraise what?\r\n")
+        obj = self.find_carried(SearchTarget(arg), "You want to appraise what?\r\n")
         if self.reject(obj):
             return
 
@@ -1123,7 +1123,7 @@ class UseBase(Command):
         if not arg:
             ch.send("What do you want to {}?\r\n", self.name)
             return
-        t = search_target(arg)
+        t = SearchTarget(arg)
         mag_item = get_obj_in_list_vis(ch, t, ch.carrying)
         arg = t.name  # the finder took off any "2."
         if mag_item is None:

@@ -10,18 +10,18 @@ from dbat.consts import AdminLevel
 from dbat.flags import flag_letters
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, ascii_flags, scanf
-from dbat.structs import player_index_element
+from dbat.structs import PlayerIndexEntry
 
 __all__ = ["dumps", "loads"]
 
 
-def loads(reader: TextReader) -> list[player_index_element]:
+def loads(reader: TextReader) -> list[PlayerIndexEntry]:
     """The index's players, up to its first "~" line; a field a line doesn't have is the default."""
-    table: list[player_index_element] = []
+    table: list[PlayerIndexEntry] = []
     for line in reader.lines():
         if line.startswith("~"):
             break
-        p = player_index_element()
+        p = PlayerIndexEntry()
         table.append(p)
         p.admlevel = AdminLevel.MORTAL  # in case they're not in the index yet
         s = scanf(line, "%lld %79s %d %63s %lld %d %d %d %lld")
@@ -36,7 +36,7 @@ def loads(reader: TextReader) -> list[player_index_element]:
     return table
 
 
-def dumps(table: list[player_index_element]) -> str:
+def dumps(table: list[PlayerIndexEntry]) -> str:
     """The index: every player with a name, then "~"."""
     lines = [
         f"{p.id:d} {p.name} {p.level:d} {flag_letters(p.flags.word(0))} {p.last:d} {p.admlevel:d} {p.ship:d} "

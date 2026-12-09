@@ -24,15 +24,15 @@ from dbat.consts import (
     PrefFlag,
 )
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.net.messages import To, act
 from dbat.olc.improved_edit import send_editor_help
 from dbat.storage.players import intro_known
 from dbat.storage.text import news_entry, news_list, next_news_number
-from dbat.structs import player_special_data
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import printf_width, str_format
@@ -132,7 +132,7 @@ class CmdNews(Command):
             # (the file is opened, and so its absence logged, whatever the argument, as it was)
             buf = news_entry(lookup) if lookup > 0 else None
             entries, listing = news_list() if lookup <= 0 else (0, "")
-        except load_error:
+        except LoadError:
             mud_log("SYSERR: opening news file for reading")
             return
 
@@ -179,7 +179,7 @@ class CmdNewsedit(Command):
 
         try:
             lookup = next_news_number()
-        except load_error:
+        except LoadError:
             mud_log("SYSERR: Couldn't open news file for reading")
             return
         if not lookup:
@@ -285,7 +285,7 @@ class CmdSend(Command):
         if not arg:
             ch.send("Send what to who?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_WORLD, g.config_info.play.NOPERSON)
         if self.reject(vict):
             return
         vict.send("{}\r\n", buf)
@@ -340,7 +340,7 @@ class PoofSet(Command):
 
     priority = 10
 
-    def set_to(self, specials: player_special_data, text: str) -> None:
+    def set_to(self, specials: PlayerSpecials, text: str) -> None:
         raise NotImplementedError
 
     def execute(self) -> None:
@@ -354,7 +354,7 @@ class CmdPoofin(PoofSet):
     names = (Name("poofin", "poofi"),)
     min_admin = AdminLevel.IMMORTAL
 
-    def set_to(self, specials: player_special_data, text: str) -> None:
+    def set_to(self, specials: PlayerSpecials, text: str) -> None:
         specials.poofin = text
 
 
@@ -362,7 +362,7 @@ class CmdPoofout(PoofSet):
     names = (Name("poofout", "poofo"),)
     min_admin = AdminLevel.IMMORTAL
 
-    def set_to(self, specials: player_special_data, text: str) -> None:
+    def set_to(self, specials: PlayerSpecials, text: str) -> None:
         specials.poofout = text
 
 

@@ -9,7 +9,7 @@ the fields after its last line as they were.
 from __future__ import annotations
 
 from dbat.legacy.text import TextReader, scanf
-from dbat.structs import Account
+from dbat.net.accounts import Account
 
 __all__ = ["ACCOUNT_FIELDS", "customs", "customs_with", "dumps", "intro_name", "loads", "locked_out", "lockout_names"]
 

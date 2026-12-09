@@ -371,10 +371,14 @@ def apply_record(obj: Any, record: Any, where: str) -> None:
 
 
 def _field_types(cls: type) -> dict[str, Any]:
-    from dbat import structs
+    """The types of cls's fields, its annotations read where cls is defined (and in dbat.structs and dbat.consts, for
+    names a module imports only for the checker)."""
+    import sys
+
+    from dbat import consts, structs
 
     hints: dict[str, Any] = {}
-    ns = vars(structs)
+    ns = {**vars(consts), **vars(structs), **vars(sys.modules[cls.__module__])}
     for f in dataclasses.fields(cls):
         t = f.type
         if isinstance(t, str):

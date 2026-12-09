@@ -1,8 +1,8 @@
 """The game's entity containers, as libs/dbat/include/dbat/registry.hpp.
 
-  vnum_table  entities numbered by vnum (shops, guilds, zones, rooms, prototypes), visited in vnum order
-  id_table    entities that come and go, numbered by id (characters, objects, connections, triggers), newest first
-  id_list     the members of one container (a room's people or contents, an inventory), by id, newest first
+  VnumTable  entities numbered by vnum (shops, guilds, zones, rooms, prototypes), visited in vnum order
+  IdTable    entities that come and go, numbered by id (characters, objects, connections, triggers), newest first
+  IdList     the members of one container (a room's people or contents, an inventory), by id, newest first
 
 The orders matter: they reach the save files and what players see. A C++ owned<T> is a field of type T | None.
 """
@@ -14,10 +14,10 @@ from collections.abc import Callable, Iterator
 
 from dbat.vnum import vnum
 
-__all__ = ["id_list", "id_table", "vnum_table"]
+__all__ = ["IdList", "IdTable", "VnumTable"]
 
 
-class vnum_table[V: vnum, T]:
+class VnumTable[V: vnum, T]:
     """Entities numbered by vnum. all() takes a snapshot of the vnums when the loop starts, then passes over any
     erased before their turn, as the C++'s does."""
 
@@ -111,7 +111,7 @@ class vnum_table[V: vnum, T]:
         return list(self._order)
 
 
-class id_table[T]:
+class IdTable[T]:
     """Entities numbered by id, which the table doesn't own: kept in the order they were added, visited newest
     first."""
 
@@ -163,8 +163,8 @@ class id_table[T]:
         self._items.clear()
 
 
-class id_list:
-    """The members of one container, by id, newest first. A member that isn't registered in an id_table can't be
+class IdList:
+    """The members of one container, by id, newest first. A member that isn't registered in an IdTable can't be
     found from its id, so whatever goes into a container must be."""
 
     __slots__ = ("_ids",)
@@ -233,7 +233,7 @@ class id_list:
     def clear(self) -> None:
         self._ids.clear()
 
-    def copy(self) -> id_list:
-        out = id_list()
+    def copy(self) -> IdList:
+        out = IdList()
         out._ids = list(self._ids)
         return out

@@ -30,6 +30,7 @@ from dbat.boot import boot_db
 from dbat.consts import CONFIG_FILE
 from dbat.dg import interpreter as dg_run
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char
 from dbat.entities.game_world import game_world_create
 from dbat.harness import cases as cases_module
@@ -63,7 +64,7 @@ from dbat.storage.players import (
 from dbat.storage.rent import load_rent
 from dbat.storage.text import save_help, save_socials
 from dbat.storage.world import save_guilds, save_mobiles, save_objects, save_rooms, save_shops, save_triggers, save_zone
-from dbat.structs import GameWorld, player_special_data
+from dbat.structs import GameWorld
 from dbat.systems.rent import save_belongings
 from dbat.util.log import set_logfile
 from dbat.util.rng import circle_srandom
@@ -130,7 +131,7 @@ def roundtrip(g: GameWorld) -> None:
     for i in range(g.top_of_p_table + 1):  # every player, with their script variables and aliases
         pc = Character(g)
         clear_char(pc)
-        pc.player_specials = player_special_data()
+        pc.player_specials = PlayerSpecials()
         pos = load_player(g.player_table[i].name, pc)
         if pos < 0:
             continue

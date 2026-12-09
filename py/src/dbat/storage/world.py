@@ -31,7 +31,7 @@ from dbat.consts import (
 from dbat.entities import Zone
 from dbat.legacy import guilds, help, mobiles, objects, rooms, shops, triggers, zones
 from dbat.legacy.text import TextReader, count_hash_records, index_entries, index_with
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.structs import SIZEOF, GameWorld
 from dbat.util.formatting import str_format
@@ -96,18 +96,18 @@ def _kinds() -> list[_kind]:
 
 
 def read_index(path: str) -> list[str]:
-    """The entries an index file names, up to its "$"; load_error if it can't be read."""
+    """The entries an index file names, up to its "$"; LoadError if it can't be read."""
     try:
         return index_entries(files.read(path))
     except OSError:
-        raise load_error(path, 0, "can't be opened") from None
+        raise LoadError(path, 0, "can't be opened") from None
 
 
 def boot_index(g: GameWorld, mode: BootMode) -> None:
-    """Loads every file of kind mode that its index names; load_error if the kind can't be booted."""
+    """Loads every file of kind mode that its index names; LoadError if the kind can't be booted."""
     kind = next((k for k in _kinds() if k.mode == mode), None)
     if kind is None:
-        raise load_error("", 0, f"there is no kind of world file {mode:d}")
+        raise LoadError("", 0, f"there is no kind of world file {mode:d}")
 
     index = f"{kind.prefix}{MINDEX_FILE if g.mini_mud else INDEX_FILE}"
     names = read_index(index)
@@ -115,20 +115,20 @@ def boot_index(g: GameWorld, mode: BootMode) -> None:
     # A file that can't be read is passed over in the count, so that a kind that may be empty still boots when its
     # index names only missing files; when there are records to load, it stops the boot.
     readers: list[TextReader] = []
-    missing: load_error | None = None
+    missing: LoadError | None = None
     for name in names:
         try:
             readers.append(files.open_text(f"{kind.prefix}{name}"))
-        except load_error as e:
+        except LoadError as e:
             mud_log("SYSERR: {}: can't be opened, and {} lists it", e.path, index)
             if missing is None:
-                missing = load_error(e.path, 0, f"can't be opened, and {index} lists it")
+                missing = LoadError(e.path, 0, f"can't be opened, and {index} lists it")
     count = sum(kind.count(r) for r in readers)
 
     if count == 0:
         if kind.may_be_empty:
             return
-        raise load_error(index, 0, "the files it lists hold no records")
+        raise LoadError(index, 0, "the files it lists hold no records")
     if kind.report is not None:
         kind.report(count)
     if missing is not None:
@@ -143,7 +143,7 @@ def index_boot(g: GameWorld, mode: BootMode) -> None:
     """boot_index(), stopping the game if it fails."""
     try:
         boot_index(g, mode)
-    except load_error as e:
+    except LoadError as e:
         mud_log("SYSERR: {}", e.text())
         sys.exit(1)
 
@@ -162,7 +162,7 @@ def update_index(g: GameWorld, znum: zone_vnum, type_: str) -> None:
     path = f"{prefix}/index"
     try:
         old = files.open_text(path)
-    except load_error:
+    except LoadError:
         mudlog(g, LogLevel.BRIEF, AdminLevel.IMPLEMENTOR, True, "SYSERR: OLC: Failed to open {}.", path)
         return
     files.replace(path, index_with(old, f"{znum.value:d}.{type_}", znum.value))

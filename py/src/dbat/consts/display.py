@@ -8,6 +8,7 @@ from dbat.game_enum import GameEnum
 
 __all__ = ["HIST_LENGTH", "MAX_PORTAL_TYPES", "ObjectDisplay", "default_color_choices"]
 
+
 MAX_PORTAL_TYPES: Final = 6
 HIST_LENGTH: Final = 100
 default_color_choices: Final = (

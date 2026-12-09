@@ -34,9 +34,8 @@ from dbat.dg.owners import ObjectOwner
 from dbat.entities.components import ContainerInventory, object_leave
 from dbat.entities.entity import Entity
 from dbat.entities.refs import character_ref, object_ref
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.skills import Skill
-from dbat.structs import obj_affected_type, obj_spellbook_spell
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
@@ -54,21 +53,46 @@ lazy from dbat.entities.flags import set_flag
 lazy from dbat.entities.object_utils import WEARABLE
 lazy from dbat.entities.objects import (
     NUM_OBJ_UNIQUE_POOLS,
+    UniqueHashEntry,
     init_obj_unique_hash,
-    obj_unique_hash_elem,
     remove_unique_id,
     unique_hash_pools,
 )
+lazy from dbat.entities.room import Exit
 lazy from dbat.entities.room_utils import room_get_dir_option
-lazy from dbat.structs import room_direction_data
 lazy from dbat.util.log import mud_log
 lazy from dbat.util.rng import circle_random, rand_number
 
 if TYPE_CHECKING:
+    from dbat.dg.scripts import ScriptData
     from dbat.entities import Character, Room
-    from dbat.structs import extra_descr_data, script_data
+    from dbat.structs import ExtraDescription
 
-__all__ = ["Object", "ObjectPrototype", "ObjectTemplate"]
+__all__ = ["Object", "ObjectAffect", "ObjectPrototype", "ObjectTemplate", "SpellbookSpell"]
+
+
+@dataclass(slots=True, eq=False)
+class ObjectAffect:
+    """dbat/affected.hpp"""
+
+    location: Apply = Apply.NONE
+    specific: int = 0
+    modifier: int = 0
+
+    def is_blank(self) -> bool:
+        return self.location is Apply.NONE and self.modifier == 0 and self.specific == 0
+
+
+@dataclass(slots=True, eq=False)
+class SpellbookSpell:
+    """dbat/objects.hpp"""
+
+    spellname: int = 0
+    pages: int = 0
+
+    def is_blank(self) -> bool:
+        return self.spellname == 0 and self.pages == 0
+
 
 # the stats a mob's equipment can be given
 _STATS = (Apply.STRENGTH, Apply.AGILITY, Apply.INTELLIGENCE, Apply.WISDOM, Apply.CONSTITUTION, Apply.SPEED)
@@ -89,24 +113,24 @@ class ObjectTemplate(Entity, ObjectOwner):
     timer: int = 0
     bitvector: AffFlag = field(default_factory=lambda: AffFlag(0))
     size: Size = Size.FINE
-    affected: list[obj_affected_type] = field(default_factory=lambda: [])  # by place: see affect_at() and set_affect()
+    affected: list[ObjectAffect] = field(default_factory=lambda: [])  # by place: see affect_at() and set_affect()
     name: str = ""
     description: str = ""
     short_description: str = ""
     action_description: str = ""
-    ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
+    ex_description: list[ExtraDescription] = field(default_factory=lambda: [])
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     cost_per_day: int = 0
-    spellbook: list[obj_spellbook_spell] = field(default_factory=lambda: [])  # by place: see set_spell()
+    spellbook: list[SpellbookSpell] = field(default_factory=lambda: [])  # by place: see set_spell()
 
     def copy_template(self, frm: ObjectTemplate) -> None:
         """self's template fields given frm's by value (its lists, flags, affects, extra descriptions and spellbook
         are self's own); the rest of self as it was."""
         assign(self, frm, only=ObjectTemplate)
 
-    def affect_at(self, i: int) -> obj_affected_type:
+    def affect_at(self, i: int) -> ObjectAffect:
         """Its affect at place i, of MAX_OBJ_AFFECT, to look at: a blank one if there's none there."""
-        return self.affected[i] if i < len(self.affected) else obj_affected_type()
+        return self.affected[i] if i < len(self.affected) else ObjectAffect()
 
     def set_affect(self, i: int, location: Apply, modifier: int, specific: int | None = None) -> None:
         """Its affect at place i set (its specific kept if none is given). The places before it are blank if they were
@@ -114,7 +138,7 @@ class ObjectTemplate(Entity, ObjectOwner):
         if not 0 <= i < MAX_OBJ_AFFECT:
             raise IndexError(i)
         while len(self.affected) <= i:
-            self.affected.append(obj_affected_type())
+            self.affected.append(ObjectAffect())
         af = self.affected[i]
         af.location = location
         af.modifier = modifier
@@ -123,17 +147,17 @@ class ObjectTemplate(Entity, ObjectOwner):
         while self.affected and self.affected[-1].is_blank():
             self.affected.pop()
 
-    def spell_at(self, i: int) -> obj_spellbook_spell:
+    def spell_at(self, i: int) -> SpellbookSpell:
         """Its spell at place i, of SPELLBOOK_SIZE, to look at: a blank one if there's none there."""
-        return self.spellbook[i] if i < len(self.spellbook) else obj_spellbook_spell()
+        return self.spellbook[i] if i < len(self.spellbook) else SpellbookSpell()
 
     def set_spell(self, i: int, spellname: int, pages: int) -> None:
         """Its spell at place i set, as set_affect() does."""
         if not 0 <= i < SPELLBOOK_SIZE:
             raise IndexError(i)
         while len(self.spellbook) <= i:
-            self.spellbook.append(obj_spellbook_spell())
-        self.spellbook[i] = obj_spellbook_spell(spellname, pages)
+            self.spellbook.append(SpellbookSpell())
+        self.spellbook[i] = SpellbookSpell(spellname, pages)
         while self.spellbook and self.spellbook[-1].is_blank():
             self.spellbook.pop()
 
@@ -189,11 +213,11 @@ class Object(ObjectTemplate):
     worn_by: Character | None = None
     worn_on: WearSlot | None = WearSlot.LIGHT  # (until it's first worn or cleared; quirk)
     in_obj: Object | None = None
-    contains: id_list = field(default_factory=lambda: id_list())
+    contains: IdList = field(default_factory=lambda: IdList())
     id: int = 0
     generation: int = 0
     unique_id: int = 0
-    script: script_data | None = None
+    script: ScriptData | None = None
     sitting_uid: int | None = None
     scoutfreq: int = 0
     lload: int = 0
@@ -377,7 +401,7 @@ class Object(ObjectTemplate):
             set_flag(self, ExtraFlag.UNIQUE_SAVE, True)
         pools = unique_hash_pools(g)
         i = self.unique_id % NUM_OBJ_UNIQUE_POOLS
-        pools[i] = obj_unique_hash_elem(generation=self.generation, unique_id=self.unique_id, obj=self, next_e=pools[i])
+        pools[i] = UniqueHashEntry(generation=self.generation, unique_id=self.unique_id, obj=self, next_e=pools[i])
 
     def extract(self) -> None:
         """obj, and what it holds, out of the game: gone from where it was and from the lists, and kept (in
@@ -432,7 +456,7 @@ class Object(ObjectTemplate):
         self.scripts.extract()
         unregister_object(self)
 
-    def exit(self, door: Direction) -> room_direction_data | None:
+    def exit(self, door: Direction) -> Exit | None:
         """(object_utils.cpp)"""
         g = self.world
         return room_get_dir_option(g, self.in_room, door)

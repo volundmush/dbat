@@ -1,15 +1,15 @@
-"""Why a file couldn't be loaded, as libs/dbat/include/dbat/io/load_error.hpp (raised by dbat.legacy and dbat.storage).
+"""Why a file couldn't be loaded, as libs/dbat/include/dbat/io/LoadError.hpp (raised by dbat.legacy and dbat.storage).
 
-The C++ loaders return std::expected<T, load_error>; the Python ones return T or raise load_error, and whoever
+The C++ loaders return std::expected<T, LoadError>; the Python ones return T or raise LoadError, and whoever
 calls them decides what happens (the boot stops, a player's file is refused, and so on).
 """
 
 from __future__ import annotations
 
-__all__ = ["load_error"]
+__all__ = ["LoadError"]
 
 
-class load_error(Exception):
+class LoadError(Exception):
     def __init__(self, path: str, line: int, message: str) -> None:
         super().__init__(path, line, message)
         self.path = path  # the file, as it was opened

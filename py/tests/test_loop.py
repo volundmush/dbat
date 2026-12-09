@@ -62,7 +62,7 @@ def test_signals(monkeypatch: pytest.MonkeyPatch) -> None:
     g.circle_restrict = 101
     g.invalid_list.append("bad")
     loop = game_loop.GameLoop(g)
-    heard = platform.signal_flags()
+    heard = platform.SignalFlags()
     loop.handle_signals(heard)
     assert done == []
     heard.reread_wizlist = heard.emergency_unban = True

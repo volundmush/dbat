@@ -48,18 +48,18 @@ NUM_OBJ_UNIQUE_POOLS = 5000
 
 
 @dataclasses.dataclass(slots=True, eq=False)
-class obj_unique_hash_elem:
+class UniqueHashEntry:
     generation: int = 0
     unique_id: int = 0
     obj: Object | None = None
-    next_e: obj_unique_hash_elem | None = None
+    next_e: UniqueHashEntry | None = None
 
 
 def init_obj_unique_hash(g: GameWorld) -> None:
     g.obj_unique_hash_pools = [None] * NUM_OBJ_UNIQUE_POOLS
 
 
-def unique_hash_pools(g: GameWorld) -> list[obj_unique_hash_elem | None]:
+def unique_hash_pools(g: GameWorld) -> list[UniqueHashEntry | None]:
     pools = g.obj_unique_hash_pools
     assert isinstance(pools, list)
     return pools  # pyright: ignore[reportUnknownVariableType]
@@ -81,7 +81,7 @@ def remove_unique_id(obj: Object | None) -> None:
     g = obj.world
     pools = unique_hash_pools(g)
     i = obj.unique_id % NUM_OBJ_UNIQUE_POOLS
-    prev: obj_unique_hash_elem | None = None
+    prev: UniqueHashEntry | None = None
     elem = pools[i]
     while elem is not None:
         tmp = elem.next_e

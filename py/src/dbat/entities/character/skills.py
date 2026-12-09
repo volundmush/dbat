@@ -7,6 +7,7 @@ with reportGeneralTypeIssues off here."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 lazy import copy
 
 from dbat.consts import BonusTrait
@@ -16,11 +17,19 @@ lazy from dbat.entities.character_utils import HOSHIJIN_SKILLS, MAJIN_SKILLS, NP
 lazy from dbat.entities.flags import has_flag
 lazy from dbat.races import Race
 lazy from dbat.skills import Skill
-lazy from dbat.structs import skill_data
 lazy from dbat.util.formatting import str_format
 lazy from dbat.util.rng import rand_number
 
-__all__ = ["Skills", "SkillsTemplate"]
+__all__ = ["SkillLevel", "Skills", "SkillsTemplate"]
+
+
+@dataclass(slots=True, eq=False)
+class SkillLevel:
+    """dbat/characters.hpp"""
+
+    base: int = 0
+    mod: int = 0
+    perf: int = 0
 
 
 class Skills:
@@ -29,13 +38,13 @@ class Skills:
     def _has_skills(self: Character) -> bool:
         return not self.is_npc() and self.player_specials is not None
 
-    def _skill_of(self: Character, skill: Skill) -> skill_data:
+    def _skill_of(self: Character, skill: Skill) -> SkillLevel:
         """The skill's values (a copy, as the C++ returns one), all 0 for one not set or an NPC."""
         if not self._has_skills():
-            return skill_data()
+            return SkillLevel()
         assert self.player_specials is not None
         found = self.player_specials.skills.get(skill)
-        return copy.copy(found) if found is not None else skill_data()
+        return copy.copy(found) if found is not None else SkillLevel()
 
     def _change_skill(self: Character, skill: Skill, field: str, v: int) -> None:
         """Changes the skill's field, dropping the skill once nothing is set."""
@@ -46,7 +55,7 @@ class Skills:
         key = skill
         s = skills.get(key)
         if s is None:
-            s = skills[key] = skill_data()
+            s = skills[key] = SkillLevel()
         setattr(s, field, v)
         if not s.base and not s.mod and not s.perf:
             del skills[key]

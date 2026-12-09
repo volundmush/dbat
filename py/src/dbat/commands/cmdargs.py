@@ -6,20 +6,20 @@ holding the message that tells the player why not.
         return
     ... vict ...
 
-The word is a search_target, as the game's finders take it, since they may strip a "2." off its front."""
+The word is a SearchTarget, as the game's finders take it, since they may strip a "2." off its front."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, TypeIs
 
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.systems.search import get_char_vis, get_obj_in_list_vis, get_player_vis
 
 if TYPE_CHECKING:
     from dbat.consts import FindFlag
     from dbat.entities import Character, Object
-    from dbat.systems.search import search_target
+    from dbat.systems.search import SearchTarget
 
 __all__ = ["Rejected", "find_carried", "find_char", "find_in_room", "find_inside", "find_player", "reject"]
 
@@ -44,27 +44,27 @@ def _found[T](it: T | None, why: str) -> T | Rejected:
     return Rejected(why) if it is None else it
 
 
-def find_carried(ch: Character, word: search_target, why: str) -> Object | Rejected:
+def find_carried(ch: Character, word: SearchTarget, why: str) -> Object | Rejected:
     """Something ch carries."""
     return _found(get_obj_in_list_vis(ch, word, ch.carrying), why)
 
 
-def find_in_room(ch: Character, word: search_target, why: str) -> Object | Rejected:
+def find_in_room(ch: Character, word: SearchTarget, why: str) -> Object | Rejected:
     """Something ch sees in the room."""
     g = ch.world
-    return _found(get_obj_in_list_vis(ch, word, g.room_contents_slot(ch.in_room) or id_list()), why)
+    return _found(get_obj_in_list_vis(ch, word, g.room_contents_slot(ch.in_room) or IdList()), why)
 
 
-def find_inside(ch: Character, word: search_target, container: Object, why: str) -> Object | Rejected:
+def find_inside(ch: Character, word: SearchTarget, container: Object, why: str) -> Object | Rejected:
     """Something ch sees inside the container."""
     return _found(get_obj_in_list_vis(ch, word, container.contains), why)
 
 
-def find_char(ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
+def find_char(ch: Character, word: SearchTarget, where: FindFlag, why: str) -> Character | Rejected:
     """Someone ch can see, where find_flag.char_room or find_flag.char_world says."""
     return _found(get_char_vis(ch, word, where), why)
 
 
-def find_player(ch: Character, word: search_target, where: FindFlag, why: str) -> Character | Rejected:
+def find_player(ch: Character, word: SearchTarget, where: FindFlag, why: str) -> Character | Rejected:
     """A player ch can see, where find_flag.char_room or find_flag.char_world says."""
     return _found(get_player_vis(ch, word, where), why)

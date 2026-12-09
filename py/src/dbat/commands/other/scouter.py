@@ -40,7 +40,7 @@ from dbat.skills import Skill
 from dbat.storage.players import intro_known, save_player
 from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import str_format
 from dbat.util.rng import axion_dice, rand_number
@@ -64,7 +64,7 @@ def _telepathy_far(ch: Character, target: str) -> None:
     """telepathy far: looking at the room vict is in through their eyes"""
     if ch.is_npc():
         return
-    vict = find_char(ch, search_target(target), FindFlag.CHAR_WORLD, "Look through who's eyes?\r\n")
+    vict = find_char(ch, SearchTarget(target), FindFlag.CHAR_WORLD, "Look through who's eyes?\r\n")
     if reject(vict, ch):
         return
     refusal = ""
@@ -118,7 +118,7 @@ def _telepathy_link(ch: Character, target: str) -> None:
         ch.mindlink = None
         ch.linker = False
         return
-    vict = find_char(ch, search_target(target), FindFlag.CHAR_WORLD, "Link with the mind of who?\r\n")
+    vict = find_char(ch, SearchTarget(target), FindFlag.CHAR_WORLD, "Link with the mind of who?\r\n")
     if reject(vict, ch):
         return
     refusal = ""
@@ -174,7 +174,7 @@ _ALIGNMENTS: tuple[tuple[int, str], ...] = (
 def _telepathy_read(ch: Character, target: str) -> None:
     """telepathy read: what vict, in the room, is"""
     g = ch.world
-    vict = find_char(ch, search_target(target), FindFlag.CHAR_ROOM, "Read the mind of who?\r\n")
+    vict = find_char(ch, SearchTarget(target), FindFlag.CHAR_ROOM, "Read the mind of who?\r\n")
     if reject(vict, ch):
         return
     if vict is ch:
@@ -230,7 +230,7 @@ def _telepathy_send(ch: Character, target: str, message: str, argument: str) -> 
     g = ch.world
     vict = ch.mindlink
     if vict is None:
-        found = find_char(ch, search_target(target), FindFlag.CHAR_WORLD, "Send your thoughts to who?\r\n")
+        found = find_char(ch, SearchTarget(target), FindFlag.CHAR_WORLD, "Send your thoughts to who?\r\n")
         if reject(found, ch):
             return
         vict = found
@@ -658,7 +658,7 @@ class CmdScouter(Command):
         if arg.lower() == "scan":
             _scouter_scan(ch, obj)
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "They don't seem to be here.\r\n")
         if self.reject(vict):
             return
 

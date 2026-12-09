@@ -24,13 +24,16 @@ from dbat.consts import (
     PlayerFlag,
     WearSlot,
 )
+from dbat.dg.scripts import ScriptData
 from dbat.entities import Character, Object
+from dbat.entities.affect import Affect
 from dbat.entities.flags import has_flag
 from dbat.legacy import accounts, aliases, intros, pfile, player_index, script_vars, senses
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
+from dbat.net.accounts import Account
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
-from dbat.structs import Account, GameWorld, affected_type, script_data
+from dbat.structs import GameWorld
 from dbat.util.log import mud_log, mudlog
 from dbat.vnum import raw_or_none
 lazy from dbat.net.session import GameSession
@@ -78,7 +81,7 @@ def load_index(g: GameWorld) -> None:
     """plrfiles/index, into g.player_table."""
     try:
         reader = files.open_text(_INDEX)
-    except load_error:
+    except LoadError:
         g.top_of_p_table = -1
         mud_log("No player index file!  First new char will be IMP!")
         return
@@ -116,13 +119,13 @@ def load_player(name: str, ch: Character) -> int:
         return -1
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: Couldn't open player file {}", path)
         return -1
     pfile.reset(ch)
     try:
         pfile.loads(ch, reader)
-    except load_error as e:
+    except LoadError as e:
         mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, "SYSERR: {}", e.text())
         return -1
     pfile.after_load(ch)
@@ -157,8 +160,8 @@ def save_player(ch: Character) -> None:
     char_eq: list[tuple[WearSlot, Object]] = [
         (slot, ch.equipment.unequip(slot)) for slot in WearSlot if ch.equipment[slot] is not None
     ]
-    tmp_aff: list[affected_type] = [
-        copy.copy(ch.affected[i]) if i < len(ch.affected) else affected_type(bitvector=AffFlag.DONTUSE)  # type 0: none
+    tmp_aff: list[Affect] = [
+        copy.copy(ch.affected[i]) if i < len(ch.affected) else Affect(bitvector=AffFlag.DONTUSE)  # type 0: none
         for i in range(MAX_AFFECT)
     ]
 
@@ -249,13 +252,13 @@ def read_variables(ch: Character) -> None:
     """Loads a character's saved variables."""
     if ch.script is not None:  # from inside the game, the vars aren't removed: don't make them again
         return
-    ch.script = script_data()  # the script, which holds the vars, comes first: later calls to "remote" need one
+    ch.script = ScriptData()  # the script, which holds the vars, comes first: later calls to "remote" need one
     path = player_file(PlayerFile.VARIABLES, ch.display_name())
     try:
         if path is None:
-            raise load_error("", 0, "")
+            raise LoadError("", 0, "")
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         mud_log("{} had no variable file", ch.display_name())
         return
     for name, value, context in script_vars.loads(reader):
@@ -302,7 +305,7 @@ def intro_known(ch: Character, vict: Character | None) -> int:
         return 2
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         return 2
     if vict is ch:
         return 0
@@ -317,7 +320,7 @@ def write_intro(ch: Character, vict: Character, name: str) -> None:
         return
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         return
     if not files.replace(path, intros.dumps(intros.entries(reader), vict.display_name(), name), True):
         mud_log("ERROR: could not save intro file, {}, to filename, {}.", ch.display_name(), path)
@@ -330,7 +333,7 @@ def introduced_name(ch: Character, vict: Character) -> str | None:
         return None
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         return None
     return intros.called(reader, vict.display_name())
 
@@ -385,7 +388,7 @@ def sensed(ch: Character, vict: Character | None) -> int:
         return 2
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         return 2
     if vict is ch:
         return 0
@@ -400,7 +403,7 @@ def remember_sensed(ch: Character, vict: Character) -> None:
         return
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         return
     if not files.replace(path, senses.dumps(senses.remembered(reader), _sense_id(vict)), True):
         mud_log("ERROR: could not save sense memory file, {}, to filename, {}.", ch.display_name(), path)
@@ -480,7 +483,7 @@ def append_custom(user: str, short_description: str) -> None:
         return
     try:
         reader: object = files.open_text(path)
-    except load_error:
+    except LoadError:
         reader = None
     files.replace(path, accounts.customs_with(reader, short_description), True)  # type: ignore[arg-type]
 
@@ -493,7 +496,7 @@ def read_customs(name: str, for_another: bool) -> str | None:
         return None
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         mud_log("ERROR: Custom file unable to be read!")
         return None
     return accounts.customs(reader, for_another)
@@ -507,7 +510,7 @@ def lockout_names() -> list[str] | None:
     """The names in the lockout file (see dbat.legacy.accounts.lockout_names()); None if there's no file."""
     try:
         return accounts.lockout_names(files.open_text(lockout_path() or ""))
-    except load_error:
+    except LoadError:
         return None
 
 

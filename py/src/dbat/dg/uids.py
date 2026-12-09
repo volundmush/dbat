@@ -25,9 +25,9 @@ from dbat.consts import (
 from dbat.dg.diagnostics import context_text, obj_room
 from dbat.dg.dispatch import Gods, is_valid_target
 from dbat.entities import Character, Object, Room
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.structs import GameWorld
-from dbat.systems.search import get_number, isname, search_target
+from dbat.systems.search import SearchTarget, get_number, isname
 from dbat.util.log import mud_log
 from dbat.util.stringutils import is_number, parse_int
 from dbat.vnum import obj_vnum, raw_or_none, room_vnum
@@ -181,7 +181,7 @@ def players_in_room(g: GameWorld, vnum: room_vnum) -> int:
     return len(room.people)
 
 
-def _objs(g: GameWorld, list_: id_list) -> list[Object]:
+def _objs(g: GameWorld, list_: IdList) -> list[Object]:
     """The objects of the list, newest first, as they are now (whatever goes meanwhile is passed over)."""
     out: list[Object] = []
     for id_ in list_.ids():
@@ -202,7 +202,7 @@ def _people(g: GameWorld, room: Room | None) -> list[Character]:
     return out
 
 
-def count_items(g: GameWorld, item: str, list_: id_list) -> int:
+def count_items(g: GameWorld, item: str, list_: IdList) -> int:
     """How many objects in list, and in the containers in it, item names: by UID, by vnum or by name. (Jamie
     Nelson; by vnum, and the count, Welcor)"""
     count = 0
@@ -222,7 +222,7 @@ def count_items(g: GameWorld, item: str, list_: id_list) -> int:
     return count
 
 
-def find_in_list(g: GameWorld, name: str, list_: id_list) -> Object | None:
+def find_in_list(g: GameWorld, name: str, list_: IdList) -> Object | None:
     if (uid := Uid.parse(name)) is not None:
         return next((i for i in _objs(g, list_) if _is_object(uid, i)), None)
     return next((i for i in _objs(g, list_) if isname(name, i.name)), None)
@@ -234,7 +234,7 @@ def get_object_in_equip(ch: Character, name: str) -> Object | None:
     if is_number(name):
         ovnum = obj_vnum(parse_int(name))
         return next((o for o in ch.equipment if o.item_number == ovnum), None)
-    t = search_target(name)
+    t = SearchTarget(name)
     number = get_number(t)
     if not number:
         return None

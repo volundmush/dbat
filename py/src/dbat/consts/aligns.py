@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import Final
 
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 __all__ = ["alignments"]
 
-alignments: Final = name_table(
+alignments: Final = NameTable(
     (
         "Saintly",
         "Valiant",

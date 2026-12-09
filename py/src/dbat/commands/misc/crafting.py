@@ -93,7 +93,7 @@ from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
 from dbat.systems.fishing import fish_apply, fish_cast, fish_hook, fish_stop
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.systems.songs import grouped_with
 from dbat.systems.spell_parser import mag_objectmagic
 from dbat.util.args import take_arg, take_word
@@ -126,12 +126,12 @@ __all__ = [
 
 def _combine_ink(ch: Character, first: str, second: str) -> None:
     obj = find_carried(
-        ch, search_target(first), "You do not have the first bottle that you were wanting to combine.\r\n"
+        ch, SearchTarget(first), "You do not have the first bottle that you were wanting to combine.\r\n"
     )
     if reject(obj, ch):
         return
     obj2 = find_carried(
-        ch, search_target(second), "You do not have the second bottle that you were wanting to combine.\r\n"
+        ch, SearchTarget(second), "You do not have the second bottle that you were wanting to combine.\r\n"
     )
     if reject(obj2, ch):
         return
@@ -229,7 +229,7 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _rune_effect:
+class _RuneEffect:
     """What a rune does to whoever wears it"""
 
     name: str
@@ -239,21 +239,21 @@ class _rune_effect:
     gained: str
 
 
-_KENAZ = _rune_effect("Kenaz", 0.16, AffFlag.INFRAVISION, Skill.RUNIC, "@GYou can now see in the dark!")
-_ALGIZ = _rune_effect("Algiz", 0.05, AffFlag.EARMOR, Skill.PUNCH, "@GYou now have Ethereal Armor!")
-_OAGAZ = _rune_effect("Oagaz", 0.04, AffFlag.ECHAINS, Skill.KNEE, "@GYou now are protected by Ethereal Chains!")
-_LAGUZ = _rune_effect("Laguz", 0.04, AffFlag.WATERBREATH, Skill.SPECIAL_BEAM_CANNON, "@GYou now have water breathing!")
-_WUNJO = _rune_effect(
+_KENAZ = _RuneEffect("Kenaz", 0.16, AffFlag.INFRAVISION, Skill.RUNIC, "@GYou can now see in the dark!")
+_ALGIZ = _RuneEffect("Algiz", 0.05, AffFlag.EARMOR, Skill.PUNCH, "@GYou now have Ethereal Armor!")
+_OAGAZ = _RuneEffect("Oagaz", 0.04, AffFlag.ECHAINS, Skill.KNEE, "@GYou now are protected by Ethereal Chains!")
+_LAGUZ = _RuneEffect("Laguz", 0.04, AffFlag.WATERBREATH, Skill.SPECIAL_BEAM_CANNON, "@GYou now have water breathing!")
+_WUNJO = _RuneEffect(
     "Wunjo",
     0.08,
     AffFlag.WUNJO,
     Skill.SLAM,
     "@GYou are now blessed with a deeper understanding of things you experience!",
 )
-_PURISAZ = _rune_effect(
+_PURISAZ = _RuneEffect(
     "Purisaz", 0.06, AffFlag.POTENT, Skill.HEELDROP, "@GYou feel as if your inner energy is more potent!"
 )
-_GEBO = _rune_effect("Gebo", 0, AffFlag.DONTUSE, None, "")
+_GEBO = _RuneEffect("Gebo", 0, AffFlag.DONTUSE, None, "")
 
 
 @dataclass(frozen=True, slots=True)
@@ -261,8 +261,8 @@ class _rune:
     word: str
     ink: int
     ink_checked: bool  # quirk: Kenaz is written without checking the ink
-    on_self: _rune_effect
-    on_other: _rune_effect | None  # quirk: Laguz writes Oagaz on others; None: Oagaz does nothing to others
+    on_self: _RuneEffect
+    on_other: _RuneEffect | None  # quirk: Laguz writes Oagaz on others; None: Oagaz does nothing to others
     practised: bool  # quirk: Oagaz neither improves the skill nor takes time
     room_name: str  # quirk: what the room sees written on someone else, if not the name
     shows_unclamped: bool  # quirk: Purisaz on others shows the duration before it's raised to 1
@@ -283,7 +283,7 @@ def _write_rune(
     ch: Character,
     vict: Character,
     r: _rune,
-    effect: _rune_effect,
+    effect: _RuneEffect,
     bottle: Object,
     inkcost: int,
     skill: int,
@@ -353,7 +353,7 @@ def _write_rune(
 
 
 @dataclass(frozen=True, slots=True)
-class _silk_grade:
+class _SilkGrade:
     """What each bundle of silk weaves into; any other gives the plain piece"""
 
     bundle: int
@@ -365,13 +365,13 @@ class _silk_grade:
 
 
 _SILK_GRADES = (
-    _silk_grade(16708, 20, 4, 4, 4, 80),
-    _silk_grade(16700, 15, 3, 3, 4, 75),
-    _silk_grade(16701, 10, 3, 3, 3, 50),
-    _silk_grade(16702, 6, 2, 2, 2, 25),
-    _silk_grade(16703, 4, 1, 1, 1.5, 5),
+    _SilkGrade(16708, 20, 4, 4, 4, 80),
+    _SilkGrade(16700, 15, 3, 3, 4, 75),
+    _SilkGrade(16701, 10, 3, 3, 3, 50),
+    _SilkGrade(16702, 6, 2, 2, 2, 25),
+    _SilkGrade(16703, 4, 1, 1, 1.5, 5),
 )
-_PLAIN_SILK = _silk_grade(0, 1, 0, 0, 1, 0)
+_PLAIN_SILK = _SilkGrade(0, 1, 0, 0, 1, 0)
 
 # What can be woven, and the word that picks it up
 _SILK_PIECES = (("head", 16705, "headsash"), ("wrist", 16706, "wristband"), ("belt", 16707, "belt"))
@@ -612,7 +612,7 @@ class CmdRestring(Command):
             ch.send("You need at least 5,000 zenni to initiate an equipment restring.\r\n")
             return
         obj = self.find_carried(
-            search_target(arg),
+            SearchTarget(arg),
             "You don't have a that equipment to restring in your inventory.\r\nSyntax: restring (obj name)\r\n",
         )
         if self.reject(obj):
@@ -670,7 +670,7 @@ class CmdExtract(Command):
             _combine_ink(ch, arg2, arg3)
             return
 
-        obj = self.find_carried(search_target(arg), "You do not have that item.\r\n")
+        obj = self.find_carried(SearchTarget(arg), "You do not have that item.\r\n")
         if self.reject(obj):
             return
         if obj.item_number != obj_vnum(3425):
@@ -715,7 +715,7 @@ class CmdRunic(Command):
         else:
             inkcost += 2
 
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "You can't seem to find that person.\r\n")
         if self.reject(vict):
             return
         if ch.current_ki() < cost:
@@ -822,7 +822,7 @@ class CmdResize(Command):
         if not arg or not arg2:
             ch.send("Syntax: resize (obj) (small | medium)\r\n")
             return
-        obj = self.find_carried(search_target(arg), "You don't have that object!\r\n")
+        obj = self.find_carried(SearchTarget(arg), "You don't have that object!\r\n")
         if self.reject(obj):
             return
         if not obj.is_wearable():
@@ -890,7 +890,7 @@ class CmdDig(Command):
             if not arg2:
                 ch.send("Bury what?\r\n")
                 return
-            obj = self.find_carried(search_target(arg2), "You don't have that object to bury.\r\n")
+            obj = self.find_carried(SearchTarget(arg2), "You don't have that object to bury.\r\n")
             if self.reject(obj):
                 return
             if fobj is not None:
@@ -1083,13 +1083,13 @@ class CmdFeed(Command):
         if not arg:
             ch.send("Feed a senzu to whom?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
             return
         if vict.race is Race.ANDROID:
             ch.send("They are unaffected by senzu beans.\r\n")
             return
-        obj = self.find_carried(search_target(arg2), "You need to give them a senzu.\r\n")
+        obj = self.find_carried(SearchTarget(arg2), "You need to give them a senzu.\r\n")
         if self.reject(obj):
             return
         if obj.type_flag != ItemType.SENSU:
@@ -1136,7 +1136,7 @@ class CmdDecapitate(Command):
         if not arg:
             ch.send("What corpse do you want to decapitate?\r\n")
             return
-        obj = self.find_in_room(search_target(arg), "No corpse around here by that name.\r\n")
+        obj = self.find_in_room(SearchTarget(arg), "No corpse around here by that name.\r\n")
         if self.reject(obj):
             return
         if obj.value[VAL_CORPSE_HEAD] == 0:

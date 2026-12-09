@@ -16,9 +16,10 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.dg.program import Program
+from dbat.dg.scripts import ScriptData
 from dbat.flags import FLAG_WORDS, GameFlag
 from dbat.legacy.hcontrol import house_flags_number
-from dbat.structs import GameWorld, extra_descr_data, script_data
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int16
 from dbat.util.encoding import encode
 from dbat.util.formatting import str_format
@@ -78,7 +79,7 @@ def zones(g: GameWorld, out: TextIO) -> None:
             )
 
 
-def ex_descs(descs: list[extra_descr_data], out: TextIO) -> None:
+def ex_descs(descs: list[ExtraDescription], out: TextIO) -> None:
     for e in descs:
         out.write(f"  extra {text(e.keyword)} {text(e.description)}\n")
 
@@ -381,7 +382,7 @@ def _ids(ids: list[int]) -> str:
     return "".join(str_format(" {:d}", i) for i in ids)
 
 
-def _script_of(g: GameWorld, sc: script_data | None, out: TextIO) -> None:
+def _script_of(g: GameWorld, sc: ScriptData | None, out: TextIO) -> None:
     """What a script attached to an instance holds: its triggers' vnums and its global variables, newest first."""
     if sc is None:
         return

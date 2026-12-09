@@ -1,5 +1,5 @@
-"""dbat.structs (generated) and dbat.registry: every struct builds with the C++'s defaults, no two share a mutable
-default, and the containers keep the C++'s orders."""
+"""dbat.structs, the records its structs moved to, and dbat.registry: every struct builds with the C++'s defaults,
+no two share a mutable default, and the containers keep the C++'s orders."""
 
 from __future__ import annotations
 
@@ -12,15 +12,29 @@ import pytest
 import dbat.entities as entities
 import dbat.structs as structs
 from dbat.consts import ExitFlag
+from dbat.dg.scripts import ScriptData, ScriptMemory
 from dbat.dg.triggers import Trigger, TriggerPrototype, TriggerTemplate
+from dbat.entities.affect import Affect
+from dbat.entities.character import AbilityScores, MobSpecials, PlayerSpecials, PlayerTimes
+from dbat.entities.character.skills import SkillLevel
 from dbat.entities.game_world import game_world_create
-from dbat.net.session import CommandQueue, GameSession, History, OutputBuffer, QueuedLine
-from dbat.registry import id_list, id_table, vnum_table
+from dbat.entities.object import ObjectAffect, SpellbookSpell
+from dbat.entities.room import Exit
+from dbat.entities.shop import ShopBuyType
+from dbat.entities.zone import ResetCommand
+from dbat.net.accounts import Account
+from dbat.net.session import ChargenDraft, CommandQueue, GameSession, History, OutputBuffer, QueuedLine
+from dbat.registry import IdList, IdTable, VnumTable
+from dbat.storage.etc import HouseFile
+from dbat.systems.aliases import Alias
+from dbat.systems.transformations import TransformBonus
 from dbat.vnum import obj_vnum, room_vnum
 
 ALL = (
     [c for n in structs.__all__ if isinstance(c := getattr(structs, n), type)]
     + [getattr(entities, n) for n in entities.__all__]
+    + [Exit, ResetCommand, ObjectAffect, SpellbookSpell, Affect, ShopBuyType, ScriptData, ScriptMemory, SkillLevel]
+    + [PlayerSpecials, PlayerTimes, AbilityScores, MobSpecials, Alias, TransformBonus, Account, ChargenDraft, HouseFile]
     + [TriggerTemplate, TriggerPrototype, Trigger]
     + [GameSession, CommandQueue, QueuedLine, History, OutputBuffer]
 )
@@ -28,7 +42,7 @@ ALL = (
 
 def mutable(x: object) -> bool:
     """Whether x can be changed in place (a vnum or a Char, frozen dataclasses, can't: sharing one is fine)."""
-    if isinstance(x, (list, dict, deque, id_list, id_table, vnum_table)):
+    if isinstance(x, (list, dict, deque, IdList, IdTable, VnumTable)):
         return True
     return dataclasses.is_dataclass(x) and not isinstance(x, type) and not type(x).__dataclass_params__.frozen  # pyright: ignore[reportAttributeAccessIssue, reportUnknownMemberType]
 
@@ -50,12 +64,12 @@ def test_builds_with_nothing_shared(cls: type) -> None:
 
 
 def test_defaults_are_the_cplusplus() -> None:
-    exit_ = structs.room_direction_data()
+    exit_ = Exit()
     assert exit_.key == obj_vnum(0) and exit_.to_room == room_vnum(0) and exit_.failroom == room_vnum(0)
     assert type(exit_.exit_info) is ExitFlag and not exit_.exit_info
     obj = entities.Object(game_world_create())
     assert obj.value == [0] * 16 and obj.affected == []
-    assert structs.Account().password == ""
+    assert Account().password == ""
 
 
 def test_game_world_create() -> None:
@@ -67,7 +81,7 @@ def test_game_world_create() -> None:
 
 def test_vnum_table_order() -> None:
     world = game_world_create()
-    t = vnum_table[room_vnum, entities.Room](lambda: entities.Room(world))
+    t = VnumTable[room_vnum, entities.Room](lambda: entities.Room(world))
     for n in (3001, 5, 900):
         t.emplace(room_vnum(n)).number = room_vnum(n)
     assert [r.number for r in t.all()] == [room_vnum(5), room_vnum(900), room_vnum(3001)]
@@ -83,11 +97,11 @@ def test_vnum_table_order() -> None:
 
 
 def test_id_table_and_list_newest_first() -> None:
-    t = id_table[str]()
+    t = IdTable[str]()
     assert t.add(1, "a") and t.add(2, "b") and not t.add(2, "c") and not t.add(0, "z")
     assert t.ids() == [2, 1] and t.newest() == "b"
     assert t.remove(2, "b") and not t.remove(1, "x")
-    members = id_list()
+    members = IdList()
     for i in (1, 2, 3):
         members.add(i)
     assert members.ids() == [3, 2, 1] and members.after(2) == 1 and members.newest() == 3

@@ -1,4 +1,4 @@
-"""A table of names read by number, as libs/dbat/include/dbat/name_table.hpp.
+"""A table of names read by number, as libs/dbat/include/dbat/NameTable.hpp.
 
 The C++ tables were arrays of C strings ended by a "\\n", and the game indexes them with numbers it doesn't always
 check: one at the end read the "\\n", one past it whatever memory followed. So a name past the end is "\\n" (quirk),
@@ -9,10 +9,10 @@ from __future__ import annotations
 
 from collections.abc import Iterator, Sequence
 
-__all__ = ["name_table", "type_name"]
+__all__ = ["NameTable", "type_name"]
 
 
-class name_table(Sequence[str]):
+class NameTable(Sequence[str]):
     __slots__ = ("_names",)
 
     def __init__(self, names: Sequence[str]) -> None:
@@ -40,6 +40,6 @@ def type_name(names: Sequence[str], type_: int) -> str:
     """names[type_] as a description shows a type (a sector, an item type, an apply): UNDEFINED past the end, and for
     a negative type the first name (quirk)."""
     nr = 0 if type_ < 0 else type_
-    if isinstance(names, name_table):
+    if isinstance(names, NameTable):
         names = names.names
     return names[nr] if nr < len(names) else "UNDEFINED"

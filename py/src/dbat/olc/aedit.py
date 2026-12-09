@@ -16,7 +16,7 @@ from dbat.consts import (
 from dbat.olc.editor import Editor
 from dbat.olc.fields import REFUSED, Field, FieldKind, fields
 from dbat.storage.text import save_socials
-from dbat.structs import GameWorld, social_messg
+from dbat.structs import GameWorld, SocialMessages
 from dbat.util.formatting import str_format
 from dbat.util.log import mudlog
 from dbat.util.stringutils import delete_doubledollar, is_abbrev
@@ -25,7 +25,7 @@ lazy from dbat.net.session import GameSession
 
 __all__ = ["SocialEditor", "start_social_editor"]
 
-# A social's messages, in the order the menu and astat list them: (key, label, prompt, the social_messg field)
+# A social's messages, in the order the menu and astat list them: (key, label, prompt, the SocialMessages field)
 _MESSAGES = (
     ("a", "Char    [NO ARG]", "Enter social shown to the Character when there is no argument supplied.", "char_no_arg"),
     ("b", "Others  [NO ARG]", "Enter social shown to Others when there is no argument supplied.", "others_no_arg"),
@@ -63,7 +63,7 @@ _MESSAGES = (
 )
 
 _COMMAND, _SORT_AS, _MIN_CHAR_POS, _MIN_VICT_POS, _MIN_LEVEL, _HIDE, *_MESSAGE_FIELDS = fields(
-    social_messg,
+    SocialMessages,
     Field("command", FieldKind.TEXT, "Command", one_word=True),
     Field("sort_as", FieldKind.TEXT, "Sort as Command", one_word=True),
     Field("min_char_position", FieldKind.CHOICE, "Min Position[CH]", choices=Position),
@@ -99,7 +99,7 @@ class SocialEditor(Editor):
         super().__init__(d)
         self.keyword = asked  # what the builder asked to edit
         self.index = 0  # the social in g.soc_mess_list, or past its end for a new one
-        self.action = social_messg()  # the social as it's being edited
+        self.action = SocialMessages()  # the social as it's being edited
         self.changed = False
 
     def log_leave(self) -> None:
@@ -146,7 +146,7 @@ class SocialEditor(Editor):
         else:
             self.ask(self.confirm_edit, str_format("Do you wish to edit the '{}' action? ", self.found().command))
 
-    def found(self) -> social_messg:
+    def found(self) -> SocialMessages:
         return self.world.soc_mess_list[self.index]
 
     def confirm_edit(self, line: str) -> None:
@@ -205,7 +205,7 @@ class SocialEditor(Editor):
         else:
             self.action.act_nr = self.found().act_nr
             g.soc_mess_list[self.index] = self.action
-        self.action = social_messg()  # the table's now
+        self.action = SocialMessages()  # the table's now
         create_command_list(g)
         g.mark_unsaved(AEDIT_PERMISSION, SaveKind.ACT)
         _save_to_disk(g)  # autosave by Rumble

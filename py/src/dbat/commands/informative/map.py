@@ -281,7 +281,7 @@ def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) 
     g = ch.world
     from dbat.commands.informative.show import list_char_to_char, list_obj_to_char
     from dbat.entities.room_utils import room_get_name
-    from dbat.registry import id_list
+    from dbat.registry import IdList
     from dbat.util.screen import C_NRM, CCCYN, CCNRM
 
     ch.send("@w-----------------------------------------@n\r\n")
@@ -289,8 +289,8 @@ def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) 
     ch.send("          {}{}{}: {} {}\n\r", CCCYN(ch, C_NRM), far, direction, name, CCNRM(ch, C_NRM))
     ch.send("@W          -----------------          @n\r\n")
     r = g.room(room)
-    list_obj_to_char(r.contents if r is not None else id_list(), ch, ObjectDisplay.LONG, False)
-    list_char_to_char(r.people if r is not None else id_list(), ch)
+    list_obj_to_char(r.contents if r is not None else IdList(), ch, ObjectDisplay.LONG, False)
+    list_char_to_char(r.people if r is not None else IdList(), ch)
     geffect = r.geffect if r is not None else 0
     if 1 <= geffect <= 5:
         ch.send("@rLava@w is pooling in someplaces here...@n\r\n")

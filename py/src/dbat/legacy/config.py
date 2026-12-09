@@ -20,6 +20,6 @@ def _split_option(line: str) -> tuple[str, str]:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """The file's settings, over g.config_info; load_error if one can't be read."""
+    """The file's settings, over g.config_info; LoadError if one can't be read."""
     for line in reader.lines():
         config_load_option(g, *_split_option(line), reader.tilde_string)

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 from dbat.consts import (
     ROOM_ID_BASE,
     Direction,
+    ExitFlag,
     ItemType,
     RoomFlag,
     Sector,
@@ -17,15 +18,36 @@ from dbat.consts import (
 from dbat.dg.owners import RoomOwner
 from dbat.entities.components import Occupants, RoomInventory
 from dbat.entities.entity import Entity
-from dbat.registry import id_list
+from dbat.registry import IdList
+from dbat.skills import Skill
 from dbat.sparse import set_or_drop
 from dbat.vnum import obj_vnum, room_vnum, trig_vnum
 
 if TYPE_CHECKING:
+    from dbat.dg.scripts import ScriptData
     from dbat.entities import Zone
-    from dbat.structs import extra_descr_data, room_direction_data, script_data
+    from dbat.structs import ExtraDescription
 
-__all__ = ["Room"]
+__all__ = ["Exit", "Room"]
+
+
+@dataclass(slots=True, eq=False)
+class Exit:
+    """dbat/rooms.hpp"""
+
+    general_description: str = ""
+    keyword: str = ""
+    exit_info: ExitFlag = field(default_factory=lambda: ExitFlag(0))
+    key: obj_vnum | None = obj_vnum(0)
+    to_room: room_vnum | None = room_vnum(0)
+    dclock: int = 0
+    dchide: int = 0
+    dcskill: Skill | None = None  # the skill a move that way is checked against
+    dcmove: int = 0
+    failsavetype: int = 0
+    dcfailsave: int = 0
+    failroom: room_vnum | None = room_vnum(0)
+    totalfailroom: room_vnum | None = room_vnum(0)
 
 
 @dataclass(slots=True, eq=False)
@@ -37,15 +59,15 @@ class Room(Entity, RoomOwner):
     sector_type: Sector = Sector.INSIDE
     name: str = ""
     description: str = ""
-    ex_description: list[extra_descr_data] = field(default_factory=lambda: [])
-    exits: dict[Direction, room_direction_data] = field(default_factory=lambda: {})  # through exit()
+    ex_description: list[ExtraDescription] = field(default_factory=lambda: [])
+    exits: dict[Direction, Exit] = field(default_factory=lambda: {})  # through exit()
     room_flags: RoomFlag = field(default_factory=lambda: RoomFlag(0))
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
-    script: script_data | None = None
+    script: ScriptData | None = None
     light: int = 0
     func: object | None = None
-    contents: id_list = field(default_factory=lambda: id_list())
-    people: id_list = field(default_factory=lambda: id_list())
+    contents: IdList = field(default_factory=lambda: IdList())
+    people: IdList = field(default_factory=lambda: IdList())
     timed: int = 0
     dmg: int = 0
     gravity: int = 0
@@ -69,10 +91,10 @@ class Room(Entity, RoomOwner):
             people=self.people.copy(),
         )
 
-    def exit(self, d: Direction) -> room_direction_data | None:
+    def exit(self, d: Direction) -> Exit | None:
         return self.exits.get(d)
 
-    def set_exit(self, d: Direction, exit_: room_direction_data | None) -> None:
+    def set_exit(self, d: Direction, exit_: Exit | None) -> None:
         set_or_drop(self.exits, d, exit_)
 
     @property

@@ -220,13 +220,13 @@ class Driver:
         """sit is a situation, or None for the grid's plain setup."""
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA
-        from dbat.systems.search import get_char_room_vis, search_target
+        from dbat.systems.search import SearchTarget, get_char_room_vis
         from dbat.util.formatting import str_format
         from dbat.util.rng import circle_srandom
         from dbat.vnum import mob_vnum
 
         g, victim, attack = self.g, self.victim, self.grid.attacks[a]
-        dummy = get_char_room_vis(att, search_target("dummy"))
+        dummy = get_char_room_vis(att, SearchTarget("dummy"))
         beast = None
         if attack.beast:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
             beast = att = g.read_mobile(mob_vnum(310))  # type: ignore[assignment]
@@ -272,12 +272,12 @@ class Driver:
     def play_scene(self, out: list[str], part: str, att: Character, sc: Scene, seed: int) -> None:
         from dbat.entities.relocate import char_to_room
         from dbat.harness.scene_kit import ARENA, cast
-        from dbat.systems.search import get_char_room_vis, search_target
+        from dbat.systems.search import SearchTarget, get_char_room_vis
         from dbat.util.rng import circle_srandom
         from dbat.vnum import mob_vnum
 
         g, victim = self.g, self.victim
-        dummy = get_char_room_vis(att, search_target("dummy"))
+        dummy = get_char_room_vis(att, SearchTarget("dummy"))
         chars: list[Character | None] = [att, victim, cast.helper]
         if sc.by_mob:  # with no descriptor, it sees nothing and saves nothing: the rooms' record has it
             mob = g.read_mobile(mob_vnum(310))

@@ -8,7 +8,7 @@ from enum import Enum, auto
 
 from dbat.consts import MAX_INPUT_LENGTH, MAX_QUEUED_INPUT, MAX_RAW_INPUT_LENGTH, AdminLevel, LogLevel
 from dbat.net.output import send_now
-from dbat.net.platform import io_status
+from dbat.net.platform import IoStatus
 from dbat.util.args import skip_spaces
 from dbat.util.log import mud_log, mudlog
 lazy from dbat.net.session import GameSession
@@ -44,9 +44,9 @@ def receive(t: GameSession) -> ReadResult:
             return ReadResult.LOST
         start = len(t.raw_input)
         got = t.transport.receive(room)
-        if got.status == io_status.would_block:
+        if got.status == IoStatus.would_block:
             return ReadResult.WAITING
-        if got.status != io_status.done:
+        if got.status != IoStatus.done:
             return ReadResult.LOST
         t.raw_input += got.data.decode("latin-1")
         if _find_newline(t.raw_input, start) is not None:  # only what just came is searched

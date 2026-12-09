@@ -31,7 +31,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, time_info_data
+from dbat.structs import GameWorld, TimeInfo
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
 from dbat.util.rng import dice
@@ -64,7 +64,7 @@ _DAYLIGHT = {
 _FULL_MOON_DAYS = (19, 20, 21)
 
 
-def _hour_strikes(g: GameWorld, t: time_info_data) -> None:
+def _hour_strikes(g: GameWorld, t: TimeInfo) -> None:
     """What a lived hour tells: the full moon setting (at 4, on its days and the day after) and rising (at 21), the
     sun's comings and goings; and, at sunrise, the Star's phase for the day."""
     if t.hours == 4:
@@ -79,7 +79,7 @@ def _hour_strikes(g: GameWorld, t: time_info_data) -> None:
         g.send_to_moon("The full moon has risen.\r\n")
 
 
-def _turn_calendar(t: time_info_data) -> None:
+def _turn_calendar(t: TimeInfo) -> None:
     """Past the 23rd hour: the next day, of 30 to a month, of 12 to a year."""
     if t.hours <= 23:
         return

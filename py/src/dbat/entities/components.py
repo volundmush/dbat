@@ -41,7 +41,7 @@ from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room
-    from dbat.registry import id_list
+    from dbat.registry import IdList
     from dbat.structs import GameWorld
 
 __all__ = [
@@ -83,7 +83,7 @@ class EntityList[T]:
 
     __slots__ = ("_ids", "_world")
 
-    def __init__(self, world: GameWorld, ids: id_list) -> None:
+    def __init__(self, world: GameWorld, ids: IdList) -> None:
         self._world = world
         self._ids = ids
 

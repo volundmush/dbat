@@ -6,17 +6,17 @@ from __future__ import annotations
 from dbat.commands.table import CommandTable
 from dbat.consts import END_MARKER
 from dbat.legacy.text import TextReader, scanf
-from dbat.structs import disabled_data
+from dbat.structs import DisabledCommand
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 
 __all__ = ["dumps", "loads"]
 
 
-def loads(reader: TextReader, commands: CommandTable) -> tuple[list[disabled_data], list[str]]:
+def loads(reader: TextReader, commands: CommandTable) -> tuple[list[DisabledCommand], list[str]]:
     """The disabled commands, in the file's order (newest first), and the lines of those the game doesn't have (logged,
     and kept to be saved again). A line short of a field is logged and passed over."""
-    disabled: list[disabled_data] = []
+    disabled: list[DisabledCommand] = []
     unknown: list[str] = []
     for line in reader.lines():
         if line.lower() == END_MARKER.lower():
@@ -31,11 +31,11 @@ def loads(reader: TextReader, commands: CommandTable) -> tuple[list[disabled_dat
             mud_log("WARNING: load_disabled(): Keeping unknown disabled command - '{}'!", name)
             unknown.append(line)
         else:
-            disabled.append(disabled_data(command=entry, disabled_by=by, level=level, subcmd=subcmd))
+            disabled.append(DisabledCommand(command=entry, disabled_by=by, level=level, subcmd=subcmd))
     return disabled, unknown
 
 
-def dumps(disabled: list[disabled_data], unknown: list[str]) -> str:
+def dumps(disabled: list[DisabledCommand], unknown: list[str]) -> str:
     """The file: the disabled commands, newest first, then the lines of those the game doesn't have, as they were."""
     lines = [f"{nn(p.command).name} {p.subcmd:d} {p.level:d} {p.disabled_by}\n" for p in disabled]
     return "".join(lines) + "".join(f"{u}\n" for u in unknown) + f"{END_MARKER}\n"

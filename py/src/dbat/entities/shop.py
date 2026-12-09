@@ -3,17 +3,21 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
 
-from dbat.consts import ShopFlag, TradeFlag
+from dbat.consts import ItemType, ShopFlag, TradeFlag
 from dbat.entities.entity import Entity
 from dbat.value_semantics import assign
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum, shop_vnum
 
-if TYPE_CHECKING:
-    from dbat.structs import shop_buy_data
+__all__ = ["Shop", "ShopBuyType"]
 
-__all__ = ["Shop"]
+
+@dataclass(slots=True, eq=False)
+class ShopBuyType:
+    """dbat/shop.hpp"""
+
+    type: ItemType = ItemType.UNDEFINED
+    keywords: str = ""
 
 
 @dataclass(slots=True, eq=False)
@@ -24,7 +28,7 @@ class Shop(Entity):
     producing: list[obj_vnum] = field(default_factory=lambda: [])
     profit_buy: float = 0.0
     profit_sell: float = 0.0
-    type: list[shop_buy_data] = field(default_factory=lambda: [])
+    type: list[ShopBuyType] = field(default_factory=lambda: [])
     no_such_item1: str = ""
     no_such_item2: str = ""
     missing_cash1: str = ""

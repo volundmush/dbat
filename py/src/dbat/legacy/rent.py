@@ -10,7 +10,7 @@ from dbat.consts import Rent, WearSlot
 from dbat.entities import Character, Object
 from dbat.legacy import object_records
 from dbat.legacy.text import scanf
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.structs import GameWorld
 
 __all__ = ["Header", "dumps", "read_header"]
@@ -51,7 +51,7 @@ def _save(g: GameWorld, obj: Object | None, out: list[str], location: int) -> No
         tmp = tmp.in_obj
 
 
-def _save_list(g: GameWorld, list_: id_list, out: list[str], location: int) -> None:
+def _save_list(g: GameWorld, list_: IdList, out: list[str], location: int) -> None:
     """The objects of list_, oldest first, as the files have always had them."""
     for id_ in list_.ids_oldest_first():
         _save(g, g.objects.find(id_), out, location)
@@ -65,7 +65,7 @@ def _restore_weight(g: GameWorld, obj: Object | None) -> None:
             outer.weight = outer.weight + obj.weight
 
 
-def _restore_weight_list(g: GameWorld, list_: id_list) -> None:
+def _restore_weight_list(g: GameWorld, list_: IdList) -> None:
     for id_ in list_.ids():
         _restore_weight(g, g.objects.find(id_))
 

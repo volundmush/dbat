@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Self
 
 from dbat.game_enum import GameEnum
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 
 if TYPE_CHECKING:
     from dbat.structs import GameWorld
@@ -45,7 +45,7 @@ class Direction(GameEnum):
         if found is None and abbreviations:
             from dbat.util.stringutils import search_block
 
-            at = search_block(word, name_table([d.abbr for d in cls]).names, False)
+            at = search_block(word, NameTable([d.abbr for d in cls]).names, False)
             found = list(cls)[at] if at >= 0 else None
         return found
 

@@ -34,7 +34,7 @@ from dbat.races import Race
 from dbat.skills import Skill
 from dbat.structs import obj_vnum
 from dbat.systems.guild import slot_count
-from dbat.systems.search import get_char_vis, get_obj_in_list_vis, isname, search_target
+from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis, isname
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -62,14 +62,14 @@ def _speed_modifier(ch: Character, vict: Character) -> int:
 
 
 @dataclass(frozen=True, slots=True)
-class _zanzoken_msgs:
+class _ZanzokenMsgs:
     """What's said when vict zanzokens away from something, and when ch's own zanzoken catches them anyway"""
 
     dodged: ActMessages
     caught: ActMessages
 
 
-def _zanzoken_escape(ch: Character, vict: Character, msgs: _zanzoken_msgs, cost: int) -> bool:
+def _zanzoken_escape(ch: Character, vict: Character, msgs: _ZanzokenMsgs, cost: int) -> bool:
     """An icer (sometimes) or anyone prepared with zanzoken slips away unless ch's own zanzoken is faster, which
     costs both theirs. Returns True if vict got away, having charged ch for trying."""
     g = ch.world
@@ -97,7 +97,7 @@ def _release_absorb(holder: Character, held: Character) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _grapple_hold:
+class _GrappleHold:
     """The holds grapple takes, by name"""
 
     hold: Hold
@@ -106,7 +106,7 @@ class _grapple_hold:
 
 
 _GRAPPLE_HOLDS = (
-    _grapple_hold(
+    _GrappleHold(
         Hold.HOLD,
         ActMessages(
             "@RYou rush at @r$N@R and manage to get $M in a hold from behind!@n",
@@ -116,7 +116,7 @@ _GRAPPLE_HOLDS = (
         ),
         True,
     ),
-    _grapple_hold(
+    _GrappleHold(
         Hold.CHOKE,
         ActMessages(
             "@RYou rush at @r$N@R and manage to grab $S throat with both hands!@n",
@@ -126,7 +126,7 @@ _GRAPPLE_HOLDS = (
         ),
         True,
     ),
-    _grapple_hold(
+    _GrappleHold(
         Hold.WRAP,
         ActMessages(
             "@MMoving quickly you stretch your body out and wrap it around the length of @c$N's@M body! You tighten your body until you begin crushing @c$N@M!",
@@ -136,7 +136,7 @@ _GRAPPLE_HOLDS = (
         ),
         False,
     ),
-    _grapple_hold(
+    _GrappleHold(
         Hold.GRAB,
         ActMessages(
             "@RYou rush at @r$N@R and manage to lock your arm onto $S!@n",
@@ -160,7 +160,7 @@ _AVOIDED = ActMessages(
     "@r$n@R tries to grapple with @r$N@R, but $E manages to avoid it!@n",
     True,
 )
-_GRAPPLE_ZANZOKEN = _zanzoken_msgs(
+_GRAPPLE_ZANZOKEN = _ZanzokenMsgs(
     ActMessages(
         "@C$N@c disappears, avoiding your grapple attempt before reappearing!@n",
         "@cYou disappear, avoiding @C$n's@c grapple attempt before reappearing!@n",
@@ -237,7 +237,7 @@ class CmdGrapple(Command):
         if not arg or not arg2:
             ch.send("Syntax: grapple (target) (hold | choke | grab)\r\n")
             return
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM)
         if vict is None:
             vict = ch.fighting
             if vict is None:
@@ -288,7 +288,7 @@ class CmdGrapple(Command):
         _grapple_tried(ch, cost)
 
 
-_TRIP_ZANZOKEN = _zanzoken_msgs(
+_TRIP_ZANZOKEN = _ZanzokenMsgs(
     ActMessages(
         "@C$N@c disappears, avoiding your trip before reappearing!@n",
         "@cYou disappear, avoiding @C$n's@c trip before reappearing!@n",
@@ -320,7 +320,7 @@ class CmdTrip(Command):
         if perc == 0:
             perc = ch.total_level() + rand_number(g, 1, 10)
 
-        vict = get_char_vis(ch, search_target(arg), FindFlag.CHAR_ROOM) if arg else None
+        vict = get_char_vis(ch, SearchTarget(arg), FindFlag.CHAR_ROOM) if arg else None
         if vict is None:
             foe = ch.fighting
             if foe is None or foe.in_room != ch.in_room:
@@ -397,7 +397,7 @@ class CmdRip(Command):
         if not arg:
             ch.send("Rip the tail off who?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "That target isn't here.\r\n")
         if self.reject(vict):
             return
         if not has_flag(vict, PlayerFlag.TAIL) and not has_flag(vict, PlayerFlag.STAIL):
@@ -500,7 +500,7 @@ class CmdDrag(Command):
         if refusal:
             ch.send(refusal)
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "Drag who?\r\n")
         if self.reject(vict):
             return
         if vict is ch:
@@ -710,7 +710,7 @@ class CmdBlock(Command):
             else:
                 ch.send("You want to block who?\r\n")
             return
-        vict = self.find_char(search_target(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
+        vict = self.find_char(SearchTarget(arg), FindFlag.CHAR_ROOM, "You do not see the target here.\r\n")
         if self.reject(vict):
             return
         refusal = ""
@@ -945,7 +945,7 @@ class CmdSteal(Command):
         if not arg:
             ch.send("An important basic of theft is actually having a victim!\r\n")
             return
-        vict = self.find_char(search_target(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
+        vict = self.find_char(SearchTarget(arg2), FindFlag.CHAR_ROOM, "Steal what from who?\r\n")
         if self.reject(vict):
             return
         if vict is ch:
@@ -1017,7 +1017,7 @@ class CmdSteal(Command):
         if arg.lower() == "zenni":
             _steal_zenni(ch, vict, prob, perc)
             return
-        t = search_target(arg)
+        t = SearchTarget(arg)
         obj = get_obj_in_list_vis(ch, t, vict.carrying)
         if obj is not None:
             _steal_carried(ch, vict, obj, prob, perc)

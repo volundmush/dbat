@@ -22,6 +22,7 @@ lazy from dbat.consts import (
 )
 lazy from dbat.dg.registry import unregister_character
 lazy from dbat.entities import Character
+lazy from dbat.entities.character import PlayerSpecials
 lazy from dbat.entities.characters import desc_is_playing
 lazy from dbat.entities.flags import has_flag, set_flag
 lazy from dbat.entities.relocate import obj_to_room
@@ -30,7 +31,6 @@ lazy from dbat.races import Race
 lazy from dbat.skills import Skill
 lazy from dbat.storage.players import save_player
 lazy from dbat.storage.rent import delete_if_crash
-lazy from dbat.structs import player_special_data
 lazy from dbat.systems.class_ import max_age
 lazy from dbat.systems.races import set_height_and_weight_by_race
 lazy from dbat.util.asserts import nn
@@ -289,7 +289,7 @@ class Lifecycle:
 
         # create a player_special structure
         if self.player_specials is None:
-            self.player_specials = player_special_data()
+            self.player_specials = PlayerSpecials()
 
         self.admlevel = AdminLevel.MORTAL
         self.absorbs = 0

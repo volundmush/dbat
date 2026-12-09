@@ -9,10 +9,10 @@ import time
 
 from dbat.consts import BOARD_DIRECTORY, CURRENT_BOARD_VER, VAL_BOARD_ERASE, VAL_BOARD_READ, VAL_BOARD_WRITE
 from dbat.legacy import boards
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import ensure_directory, list_directory
-from dbat.structs import GameWorld, board_info
+from dbat.structs import Board, GameWorld
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
 from dbat.vnum import obj_vnum
@@ -25,20 +25,20 @@ def board_path(vnum: obj_vnum) -> str:
     return f"{BOARD_DIRECTORY}{vnum.value}"
 
 
-def load_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
-    """A board's file, or None if it can't be loaded; load_error if a message is broken. A board with no object whose
+def load_board(g: GameWorld, board_vnum: obj_vnum) -> Board | None:
+    """A board's file, or None if it can't be loaded; LoadError if a message is broken. A board with no object whose
     file is a week old is deleted. The file is saved again, which also repairs anything corrected."""
     path = board_path(board_vnum)
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         mud_log("Request to open board [vnum {:d}] failed - unable to open file '{}'.", board_vnum, path)
         return None
     t = boards.read_head(g, reader, board_vnum)
     if t is None:
         return None
 
-    board = board_info(vnum=board_vnum)
+    board = Board(vnum=board_vnum)
     # if the object exists, the object trumps the board file settings
     obj = g.board_proto(board_vnum)
     if obj is None:
@@ -87,7 +87,7 @@ def init_boards(g: GameWorld) -> None:
             continue
         try:
             board = load_board(g, obj_vnum(parse_int(name)))
-        except load_error as e:
+        except LoadError as e:
             mud_log("SYSERR: {}", e.text())
             raise SystemExit(1) from None
         if board is not None:
@@ -97,7 +97,7 @@ def init_boards(g: GameWorld) -> None:
     mud_log("There are {:d} boards located; {:d} messages", len(g.bboards), messages)
 
 
-def create_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
+def create_board(g: GameWorld, board_vnum: obj_vnum) -> Board | None:
     """Creates an empty board for an object that has no board file yet, and adds it to g.bboards."""
     path = board_path(board_vnum)
     if os.path.exists(path):
@@ -106,7 +106,7 @@ def create_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
         with contextlib.suppress(OSError):
             os.remove(path)
 
-    board = board_info()
+    board = Board()
     obj = g.board_proto(board_vnum)
     if obj is None:
         mud_log("Creating board [vnum: {:d}] though no associated object with that vnum can be found. Using defaults.",
@@ -126,7 +126,7 @@ def create_board(g: GameWorld, board_vnum: obj_vnum) -> board_info | None:
     return board
 
 
-def save_board(g: GameWorld, board: board_info | None) -> bool:
+def save_board(g: GameWorld, board: Board | None) -> bool:
     if board is None:
         return False
     path = board_path(board.vnum)

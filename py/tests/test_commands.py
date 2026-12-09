@@ -12,7 +12,7 @@ from pathlib import Path
 
 from dbat.commands.base import Command, all_commands
 from dbat.commands.table import CommandTable
-from dbat.structs import social_messg
+from dbat.structs import SocialMessages
 
 WINNERS = Path(__file__).parent / "reference" / "command_winners.txt.zst"
 LEVELS = [(level, admin) for level in (-1, 0, 1, 2) for admin in range(7)]
@@ -55,8 +55,8 @@ def test_each_class_names_itself_and_priorities_step_by_five() -> None:
 
 
 def test_socials_follow_the_commands_in_their_order() -> None:
-    a = social_messg(command="zzhug", sort_as="zzhug")
-    b = social_messg(command="aahug", sort_as="aahug")
+    a = SocialMessages(command="zzhug", sort_as="zzhug")
+    b = SocialMessages(command="aahug", sort_as="aahug")
     table = CommandTable(all_commands(), [a, b], Command)
     assert [e.data for e in table.entries[-2:]] == [a, b]
     assert table.find(_Someone(0, 0), "aah").data is b  # type: ignore[arg-type, union-attr]

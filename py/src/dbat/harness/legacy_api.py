@@ -65,11 +65,13 @@ from dbat.consts import (
     WieldEase,
 )
 from dbat.entities import Character, MobPrototype, MobTemplate, Object, ObjectPrototype, ObjectTemplate, Room, Zone
+from dbat.entities.affect import Affect
+from dbat.entities.character import PlayerSpecials
 from dbat.game_enum import GameEnum
 from dbat.races import Race, genome_by_id
 from dbat.senseis import Sensei
 from dbat.skills import Ability, Skill
-from dbat.structs import GameWorld, affected_type, extra_descr_data, player_special_data
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.log import mud_log
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 lazy from dbat.net.session import GameSession
@@ -513,7 +515,7 @@ def admin_set(ch: Character, value: AdminLevel) -> None:
     ch.set_admin_level(value)
 
 
-def affect_to_char(ch: Character, af: affected_type) -> None:
+def affect_to_char(ch: Character, af: Affect) -> None:
     ch.add_affect(af)
 
 
@@ -544,12 +546,12 @@ def each_desc(g: GameWorld) -> Iterator[GameSession]:
     return g.each_connection()
 
 
-def obj_ex_description_slot(obj: Object) -> list[extra_descr_data]:
+def obj_ex_description_slot(obj: Object) -> list[ExtraDescription]:
     """The object's extra descriptions, the list itself (obj.ex_description)."""
     return obj.ex_description
 
 
-def room_ex_description_slot(room: Room) -> list[extra_descr_data]:
+def room_ex_description_slot(room: Room) -> list[ExtraDescription]:
     """The room's extra descriptions, the list itself (room.ex_description)."""
     return room.ex_description
 
@@ -558,7 +560,7 @@ def obj_set_posted_to(obj: Object, v: Object | None) -> None:
     obj.posted_to = v
 
 
-def char_get_player_specials(ch: Character) -> player_special_data | None:
+def char_get_player_specials(ch: Character) -> PlayerSpecials | None:
     return ch.player_specials
 
 
@@ -1183,7 +1185,7 @@ def save_char(ch: Character) -> None:
 def player_path(mode: int, name: str, quiet: bool = False) -> str | None:
     """The file of kind mode (the C++'s numbers: PLR_FILE and the rest) for the player called name, or None (logged,
     for an empty name)."""
-    from dbat.consts.other.fileop import (
+    from dbat.consts.paths import (
         ALIAS_FILE,
         CRASH_FILE,
         CUSTOME_FILE,

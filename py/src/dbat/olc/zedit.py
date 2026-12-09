@@ -19,29 +19,19 @@ from dbat.consts import (
 )
 from dbat.entities import Character, Zone
 from dbat.entities.flags import toggle_flag
+from dbat.entities.zone import ResetCommand
 from dbat.olc.editor import Answer, Editor, wiznet_text, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.limits import MAX_DUPLICATES, MAX_FROM_ROOM
 from dbat.olc.text_editor import smash_tilde
 from dbat.olc.widgets import FlagMenu
 from dbat.storage.world import save_zone
-from dbat.structs import (
-    Char,
-    GameWorld,
-    guild_vnum,
-    mob_vnum,
-    obj_vnum,
-    reset_com,
-    room_vnum,
-    shop_vnum,
-    trig_vnum,
-    zone_vnum,
-)
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
-from dbat.util.formatting import str_format
+from dbat.util.formatting import Char, str_format
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int
-from dbat.vnum import raw_or_none
+from dbat.vnum import guild_vnum, mob_vnum, obj_vnum, raw_or_none, room_vnum, shop_vnum, trig_vnum, zone_vnum
 lazy from dbat.commands.wizard.comm import CmdWiznet
 lazy from dbat.net.session import GameSession
 
@@ -167,11 +157,11 @@ def _attached_to(type_: int) -> str:
     )
 
 
-def _letter(c: reset_com) -> str:
+def _letter(c: ResetCommand) -> str:
     return chr(c.command.code)
 
 
-def _describe(g: GameWorld, c: reset_com) -> str:
+def _describe(g: GameWorld, c: ResetCommand) -> str:
     """One of the room's reset commands, as the menu lists it"""
     then = " then " if c.if_flag else ""
 
@@ -211,7 +201,7 @@ def _describe(g: GameWorld, c: reset_com) -> str:
             return "<Unknown Command>"
 
 
-def _command_room(c: reset_com, before: room_vnum | None) -> room_vnum | None:
+def _command_room(c: ResetCommand, before: room_vnum | None) -> room_vnum | None:
     """The room a zone command acts on, or before (G, E, P) the one of the command before it"""
     k = _letter(c)
     if k in "MOTV":
@@ -261,7 +251,7 @@ class ZoneEditor(Editor):
     def log_leave(self) -> None:
         self.log_stops_editing(nn(self.zone).number)
 
-    def command(self) -> reset_com:
+    def command(self) -> ResetCommand:
         return self.edit.cmd[self.editing]
 
     def setup(self) -> None:

@@ -5,15 +5,15 @@ that tag)."""
 from __future__ import annotations
 
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.field_paths import get_path, set_path
 from dbat.entities.game_world import game_world_create
 from dbat.legacy.pfile import PFILE_TAGS
-from dbat.structs import player_special_data
 
 
 def test_every_named_field_exists() -> None:
     ch = Character(game_world_create())
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     named = [t for t in PFILE_TAGS if t.path is not None]
     assert len(named) > 90
     for t in named:
@@ -31,7 +31,7 @@ def test_every_path_in_the_code_exists() -> None:
     import dbat
 
     ch = Character(game_world_create())
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     paths: list[tuple[str, str]] = []
     for p in Path(dbat.__file__).parent.rglob("*.py"):
         for n in ast.walk(ast.parse(p.read_text())):

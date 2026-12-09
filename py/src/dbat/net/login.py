@@ -31,11 +31,13 @@ from dbat.consts import (
 from dbat.dg.registry import register_character
 from dbat.dg.scripts import delete_saved
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.characters import clear_char, desc_is_playing
 from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import char_to_room
 from dbat.net.menus import find_menu, menu
 from dbat.net.messages import act
+from dbat.net.session import ChargenDraft
 from dbat.olc.improved_edit import send_editor_help
 from dbat.races import Race
 from dbat.skills import Skill
@@ -55,7 +57,7 @@ from dbat.storage.players import (
     sensed,
 )
 from dbat.storage.rent import delete_backup, delete_rent_file, load_rent
-from dbat.structs import ChargenDraft, GameWorld, player_special_data
+from dbat.structs import GameWorld
 from dbat.systems.bans import Valid_Name, isbanned
 from dbat.systems.boards import board_login_notices
 from dbat.systems.broadcast import send_to_scouter, send_to_sense
@@ -516,7 +518,7 @@ def _new_character(d: GameSession) -> Character:
     g = d.world
     ch = Character(g)
     clear_char(ch)
-    ch.player_specials = player_special_data()
+    ch.player_specials = PlayerSpecials()
     ch.desc = d
     d.character = ch
     return ch

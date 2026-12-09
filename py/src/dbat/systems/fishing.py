@@ -19,7 +19,7 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import To, act
 from dbat.structs import GameWorld, obj_vnum
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 
@@ -248,7 +248,7 @@ def fish_apply(ch: Character, what: str) -> None:
     if not what:
         ch.send("Syntax: fish apply (bait)\r\n")
         return
-    bait = find_carried(ch, search_target(what), "You don't have that bait.\r\n")
+    bait = find_carried(ch, SearchTarget(what), "You don't have that bait.\r\n")
     if reject(bait, ch):
         return
     if bait.type_flag != ItemType.FISH_BAIT:

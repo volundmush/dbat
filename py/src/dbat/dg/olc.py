@@ -21,7 +21,7 @@ from dbat.dg.program import lex
 from dbat.dg.triggers import Trigger, TriggerPrototype
 from dbat.dg.wizard import type_names
 from dbat.entities import Zone
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.olc.editor import Editor, text_or_undefined, wiznet_text
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import TextEditor, TextSlot, smash_tilde
@@ -44,7 +44,7 @@ def _limit(n: int, lo: int, hi: int) -> int:
     return lo if n < lo else hi if n > hi else n
 
 
-def _types_for(attach_type: ScriptType) -> name_table:
+def _types_for(attach_type: ScriptType) -> NameTable:
     """The trigger types of what it is meant for"""
     if attach_type == ScriptType.ROOM:
         return WldTrig.labels()

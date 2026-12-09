@@ -26,9 +26,10 @@ from dbat.consts import (
     WearSlot,
 )
 from dbat.entities import Object
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.flags import has_flag, set_flag
 from dbat.races import Race
-from dbat.structs import id_list, mob_vnum, obj_vnum, player_special_data, room_vnum
+from dbat.structs import IdList, mob_vnum, obj_vnum, room_vnum
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -46,7 +47,7 @@ lazy from dbat.net.messages import To, act
 lazy from dbat.storage.etc import save_auction
 lazy from dbat.storage.players import intro_name, load_player, save_player
 lazy from dbat.systems.local_limits import gain_exp
-lazy from dbat.systems.search import get_char_room, get_obj_in_list_vis, get_player_vis, search_target
+lazy from dbat.systems.search import SearchTarget, get_char_room, get_obj_in_list_vis, get_player_vis
 
 if TYPE_CHECKING:
     from dbat.entities import Character
@@ -77,7 +78,7 @@ type SPECIAL = Callable[[Character, object, Match | None, str], bool]
 
 def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     g = ch.world
-    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or id_list())) is not None:
+    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or IdList())) is not None:
         act("$p vanishes in a puff of smoke!", None, k, hide_invisible=False)
         k.extract()
 
@@ -87,7 +88,7 @@ def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
     CmdDrop.run(ch, argument, cmd)
 
     value = 0
-    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or id_list())) is not None:
+    while (k := g.first_obj(g.room_contents_slot(ch.in_room) or IdList())) is not None:
         act("$p vanishes in a puff of smoke!", None, k, hide_invisible=False)
         value += max(1, min(50, k.cost // 10))
         k.extract()
@@ -130,7 +131,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         which, rest = take_arg(argument)
         pet_name, rest = take_arg(rest)
 
-        pet = get_char_room(g, search_target(which), pet_room)
+        pet = get_char_room(g, SearchTarget(which), pet_room)
         if pet is None or not pet.is_npc():
             ch.send("There is no such pet!\r\n")
             return True
@@ -275,7 +276,7 @@ def _auction_pickup(ch: Character) -> None:
         if not founded:
             vict = Character(g)
             clear_char(vict)
-            vict.player_specials = player_special_data()
+            vict.player_specials = PlayerSpecials()
             player_i = load_player(obj.auctname, vict)
             if player_i <= -1:
                 vict.free()
@@ -302,7 +303,7 @@ def _auction_place(ch: Character, argument: str) -> None:
 
     value = parse_int(arg2)
 
-    obj2 = get_obj_in_list_vis(ch, search_target(arg), ch.carrying)
+    obj2 = get_obj_in_list_vis(ch, SearchTarget(arg), ch.carrying)
     if obj2 is None:
         ch.send("You don't have that item to auction.\r\n")
         return
@@ -595,11 +596,11 @@ def _bank_wire(ch: Character, argument: str) -> None:
     if not arg2:
         ch.send("You want to transfer it to who?!\r\n")
         return
-    vict = get_player_vis(ch, search_target(arg2), FindFlag.CHAR_WORLD)
+    vict = get_player_vis(ch, SearchTarget(arg2), FindFlag.CHAR_WORLD)
     if vict is None:
         vict = Character(g)
         clear_char(vict)
-        vict.player_specials = player_special_data()
+        vict.player_specials = PlayerSpecials()
         name = intro_name(ch, arg2)
         player_i = load_player(name, vict)
         if player_i <= -1:

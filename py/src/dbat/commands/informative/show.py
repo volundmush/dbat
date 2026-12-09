@@ -53,7 +53,7 @@ from dbat.entities.iterate import char_list_from, obj_list_from
 from dbat.entities.room_utils import room_is_dark, room_sect
 from dbat.net.messages import To, act
 from dbat.races import Race
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.players import intro_known
 from dbat.structs import obj_vnum, room_vnum
@@ -467,7 +467,7 @@ def show_obj_modifiers(obj: Object, ch: Character) -> bool:
     return found
 
 
-def list_obj_to_char(list_: id_list, ch: Character, mode: ObjectDisplay, show: bool) -> None:
+def list_obj_to_char(list_: IdList, ch: Character, mode: ObjectDisplay, show: bool) -> None:
     g = ch.world
     found = False
     # Loop through all objects in the list
@@ -1156,7 +1156,7 @@ def _list_power_surroundings(i: Character, ch: Character) -> None:
         act("@w...$e has energy crackling around $s @rgreat ape@w body!", i, vict=ch, to=To.VICT)
 
 
-def list_char_to_char(list_: id_list, ch: Character) -> None:
+def list_char_to_char(list_: IdList, ch: Character) -> None:
     g = ch.world
     hidden: list[Character] = []
     for i in g.characters_in(list_):

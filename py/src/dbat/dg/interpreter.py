@@ -19,8 +19,9 @@ from dbat.dg.program import (
     block,
     node,
 )
+from dbat.dg.scripts import ScriptData
 from dbat.dg.triggers import Trigger, owner_ptr
-from dbat.structs import GameWorld, script_data
+from dbat.structs import GameWorld
 from dbat.util.log import mud_log
 
 __all__ = ["BlockRole", "Frame", "RunResult", "RunState", "run", "trigger_ready"]
@@ -124,7 +125,7 @@ class _runner:
     def __init__(self, g: GameWorld, go: owner_ptr, trig: Trigger, gone: list[bool]) -> None:
         self.g = g
         self.go = go
-        self.sc: script_data | None = go.script
+        self.sc: ScriptData | None = go.script
         self.trig = trig
         run = _run_of(trig)
         assert run.prog is not None

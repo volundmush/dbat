@@ -34,20 +34,15 @@ from dbat.consts import (
     ZoneFlag,
 )
 from dbat.entities import Character, Object, Zone
+from dbat.entities.affect import Affect
 from dbat.entities.field_paths import setter
 from dbat.entities.flags import set_flag
+from dbat.entities.object import ObjectAffect
+from dbat.entities.room import Exit
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, Spell
-from dbat.structs import (
-    GameWorld,
-    affected_type,
-    extra_descr_data,
-    help_index_element,
-    obj_affected_type,
-    player_index_element,
-    room_direction_data,
-)
+from dbat.structs import ExtraDescription, GameWorld, HelpEntry, PlayerIndexEntry
 from dbat.vnum import mob_vnum, obj_vnum, room_vnum
 lazy from dbat.net.session import GameSession
 
@@ -278,7 +273,7 @@ def exit_to(g: GameWorld, dir_: Direction, to: room_vnum | None, description: st
     """... with an exit from room 301 in `dir` to `to`."""
     from dbat.entities.room_utils import room_set_dir_option
 
-    exit_ = room_direction_data()
+    exit_ = Exit()
     exit_.to_room = to
     exit_.general_description = description
     room_set_dir_option(g, ARENA, dir_, exit_)
@@ -403,16 +398,16 @@ def at_duel_table(att: Character, cards: int) -> Object:
 
 def restricted_help_table(g: GameWorld) -> None:
     """... with a help table of five entries, the first "fixture" one for level 5."""
-    g.help_table = [help_index_element("QQQ", "q\n", 0, 5)]
+    g.help_table = [HelpEntry("QQQ", "q\n", 0, 5)]
 
 
 def longer_help_table(g: GameWorld) -> None:
     g.help_table = [
-        help_index_element("AAA", "a\n", 0, 0),
-        help_index_element("FIXTURE", "f\n", 0, 5),
-        help_index_element("FIXTUREB", "fb\n", 0, 0),
-        help_index_element("FIXTUREC", "fc\n", 0, 0),
-        help_index_element("ZZZ", "z\n", 0, 0),
+        HelpEntry("AAA", "a\n", 0, 0),
+        HelpEntry("FIXTURE", "f\n", 0, 5),
+        HelpEntry("FIXTUREB", "fb\n", 0, 0),
+        HelpEntry("FIXTUREC", "fc\n", 0, 0),
+        HelpEntry("ZZZ", "z\n", 0, 0),
     ]
 
 
@@ -442,7 +437,7 @@ def surrounded(g: GameWorld, sect: Sector, geffect: int = 0, exit_info: ExitFlag
             r.sector_type = sect
         room_set_geffect(g, around, geffect)
         # and onward, for scanning
-        far = room_direction_data()
+        far = Exit()
         far.to_room = room_vnum(300)
         room_set_dir_option(g, around, dir_, far)
 
@@ -460,8 +455,8 @@ def thing_here(g: GameWorld, name: str, type_: ItemType, values: list[tuple[int,
     return obj
 
 
-def described(list_: list[extra_descr_data], keyword: str) -> None:
-    list_.append(extra_descr_data(keyword, "You see it closely.\r\n"))
+def described(list_: list[ExtraDescription], keyword: str) -> None:
+    list_.append(ExtraDescription(keyword, "You see it closely.\r\n"))
 
 
 def scouter_on(ch: Character, flag: ExtraFlag | None = None, freq: int = 0) -> Object:
@@ -694,13 +689,13 @@ def room_described(g: GameWorld, room: room_vnum, keyword: str) -> None:
     described(r.ex_description, keyword)
 
 
-def player_index(g: GameWorld, i: int) -> player_index_element:
+def player_index(g: GameWorld, i: int) -> PlayerIndexEntry:
     return g.player_table[i]
 
 
-def fresh_affect() -> affected_type:
-    """An affected_type of the scene's own, cleared, for its fields to be set and then given to affect_to_char()."""
-    return affected_type()
+def fresh_affect() -> Affect:
+    """An Affect of the scene's own, cleared, for its fields to be set and then given to affect_to_char()."""
+    return Affect()
 
 
 def first_obj_in(g: GameWorld, room: room_vnum) -> Object | None:
@@ -714,9 +709,9 @@ def first_carried(ch: Character) -> Object | None:
     return ch.inventory.first()
 
 
-def affect_of(obj: Object, i: int) -> obj_affected_type:
+def affect_of(obj: Object, i: int) -> ObjectAffect:
     while len(obj.affected) <= i:  # for the scene to change
-        obj.affected.append(obj_affected_type())
+        obj.affected.append(ObjectAffect())
     return obj.affected[i]
 
 
@@ -744,10 +739,10 @@ def range_(a: int, b: int) -> list[int]:
 
 def get_char_room_vis(ch: Character, name: str, number: int | None = None) -> Character | None:
     """The game's get_char_room_vis() as the C++ binds it: the name, and the count or nullptr."""
+    from dbat.systems.search import SearchTarget
     from dbat.systems.search import get_char_room_vis as find
-    from dbat.systems.search import search_target
 
-    return find(ch, search_target(name, number))
+    return find(ch, SearchTarget(name, number))
 
 
 def remove(path: str) -> int:

@@ -39,13 +39,13 @@ from dbat.consts import (
 from dbat.entities import Character, Object, ObjectPrototype, ObjectTemplate, Shop
 from dbat.entities.flags import has_flag
 from dbat.entities.room_utils import room_get_name
-from dbat.name_table import name_table
+from dbat.name_table import NameTable
 from dbat.net.messages import To, act
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill, label_of
-from dbat.structs import GameWorld, id_list, room_vnum
-from dbat.systems.search import get_number, get_obj_in_list_num, get_obj_in_list_vis, isname, search_target
+from dbat.structs import GameWorld, IdList, room_vnum
+from dbat.systems.search import SearchTarget, get_number, get_obj_in_list_num, get_obj_in_list_vis, isname
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import is_space
@@ -81,7 +81,7 @@ __all__ = [
 _OPERATOR_STR = ("[({", "])}", "|+", "&*", "^'")
 
 # Constant list for printing out who we sell to
-trade_letters = name_table(
+trade_letters = NameTable(
     (
         "No Good", "No Evil", "No Neutral",  # First, the alignment based ones
         "No Roshi", "No Piccolo", "No Krane", "No Nail",  # Then the class based ones
@@ -374,10 +374,10 @@ def _times_message(obj: Object | None, name: str, num: int) -> str:
     return buf
 
 
-def _get_slide_obj_vis(ch: Character, name: str, list_: id_list) -> Object | None:
+def _get_slide_obj_vis(ch: Character, name: str, list_: IdList) -> Object | None:
     g = ch.world
     last_match: Object | None = None
-    t = search_target(name)
+    t = SearchTarget(name)
     number = get_number(t)
     if not number:
         return None
@@ -393,7 +393,7 @@ def _get_slide_obj_vis(ch: Character, name: str, list_: id_list) -> Object | Non
     return None
 
 
-def _get_hash_obj_vis(ch: Character, name: str, list_: id_list) -> Object | None:
+def _get_hash_obj_vis(ch: Character, name: str, list_: IdList) -> Object | None:
     g = ch.world
     if is_number(name):
         qindex = parse_int(name)
@@ -650,7 +650,7 @@ def _shopping_buy(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
         keeper.gold = MAX_OUTSIDE_BANK
 
 
-def _get_selling_obj(ch: Character, t: search_target, keeper: Character, shop: Shop, msg: bool) -> Object | None:
+def _get_selling_obj(ch: Character, t: SearchTarget, keeper: Character, shop: Shop, msg: bool) -> Object | None:
     t.number = None  # the C++ hands no count, so the name's "2." is read (once) each time
     obj = get_obj_in_list_vis(ch, t, ch.carrying)
     if obj is None:
@@ -724,7 +724,7 @@ def _shopping_sell(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
         _tell(keeper, str_format("{} What do you want to sell??", ch.display_name()))
         return
     name, _ = take_arg(arg)
-    t = search_target(name)
+    t = SearchTarget(name)
     obj = _get_selling_obj(ch, t, keeper, shop, True)
     if obj is None:
         return
@@ -779,7 +779,7 @@ def _shopping_value(arg: str, ch: Character, keeper: Character, shop: Shop) -> N
         _tell(keeper, str_format("{} What do you want me to evaluate??", ch.display_name()))
         return
     name, _ = take_arg(arg)
-    obj = _get_selling_obj(ch, search_target(name), keeper, shop, True)
+    obj = _get_selling_obj(ch, SearchTarget(name), keeper, shop, True)
     if obj is None:
         return
     if not _is_ok_obj(keeper, ch, obj, shop):

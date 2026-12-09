@@ -7,7 +7,7 @@ from __future__ import annotations
 from dbat.commands.base import Entry
 from dbat.consts import AdminLevel, LogLevel
 from dbat.entities import Character
-from dbat.structs import GameWorld, disabled_data
+from dbat.structs import DisabledCommand, GameWorld
 from dbat.util.args import skip_spaces
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
@@ -62,7 +62,7 @@ def do_disable(ch: Character, argument: str) -> None:
         return
 
     # Disable the command
-    p = disabled_data()
+    p = DisabledCommand()
     p.command = found.entry
     p.disabled_by = ch.display_name()  # save name of disabler
     p.level = ch.admlevel  # save level of disabler

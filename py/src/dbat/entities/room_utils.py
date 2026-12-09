@@ -8,7 +8,8 @@ from dbat.consts import (
     Sector,
 )
 from dbat.entities import Room, Zone
-from dbat.structs import GameWorld, extra_descr_data, room_direction_data
+from dbat.entities.room import Exit
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.vnum import raw_or_none, room_vnum
 
 __all__ = [
@@ -54,7 +55,7 @@ def room_set_light(g: GameWorld, room: room_vnum | None, v: int) -> None:
         r.light = v
 
 
-def room_get_dir_option(g: GameWorld, room: room_vnum | None, d: Direction) -> room_direction_data | None:
+def room_get_dir_option(g: GameWorld, room: room_vnum | None, d: Direction) -> Exit | None:
     r = g.room(room)
     return r.exit(d) if r is not None else None
 
@@ -92,7 +93,7 @@ def room_set_gravity(g: GameWorld, room: room_vnum | None, v: int) -> None:
         r.gravity = v
 
 
-def room_set_dir_option(g: GameWorld, room: room_vnum | None, d: Direction, v: room_direction_data | None) -> None:
+def room_set_dir_option(g: GameWorld, room: room_vnum | None, d: Direction, v: Exit | None) -> None:
     """The exit, which the room now owns (in place of any it had)."""
     r = g.room(room)
     if r is not None:
@@ -154,7 +155,7 @@ def room_get_gravity(g: GameWorld, room: room_vnum | None) -> int:
     return r.gravity if r is not None else 0
 
 
-def room_ex_description(g: GameWorld, room: room_vnum | None) -> list[extra_descr_data]:
+def room_ex_description(g: GameWorld, room: room_vnum | None) -> list[ExtraDescription]:
     """(room_get_ex_description(g, room)) The room's extra descriptions; none for no room."""
     r = g.room(room)
     return r.ex_description if r is not None else []

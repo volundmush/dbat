@@ -17,7 +17,7 @@ from collections.abc import Callable, Iterable
 
 from dbat.consts import BOARD_MEMORY_SLOTS, CURRENT_BOARD_VER
 from dbat.legacy.text import TextReader, line_text, scanf
-from dbat.structs import GameWorld, board_info, board_memory, board_msg
+from dbat.structs import Board, BoardMemory, BoardMessage, GameWorld
 from dbat.util.log import mud_log
 from dbat.vnum import obj_vnum
 
@@ -61,7 +61,7 @@ def read_head(g: GameWorld, reader: TextReader, vnum: obj_vnum) -> list[int] | N
     return t
 
 
-def _memory_line(board: board_info, line: str, slot_of: Callable[[board_msg], int]) -> None:
+def _memory_line(board: Board, line: str, slot_of: Callable[[BoardMessage], int]) -> None:
     """ "S<slot> <reader> <timestamp>": a read record. Kept only if it still matches a loaded message, so messages
     must be loaded first. Records are dropped silently: deleted messages are normal."""
     s = scanf(line[1:], "%d %127s %d")
@@ -71,10 +71,10 @@ def _memory_line(board: board_info, line: str, slot_of: Callable[[board_msg], in
     if slot < 0 or slot >= BOARD_MEMORY_SLOTS:
         return
     if any(msg.timestamp == timestamp and slot_of(msg) == slot for msg in board.messages):
-        board.memory.setdefault(slot, []).insert(0, board_memory(name=reader, timestamp=timestamp))
+        board.memory.setdefault(slot, []).insert(0, BoardMemory(name=reader, timestamp=timestamp))
 
 
-def _message(reader: TextReader, board: board_info) -> bool:
+def _message(reader: TextReader, board: Board) -> bool:
     """After a "#<n>" line: poster, timestamp, subject (the rest of its line, as it is), then the text up to '~'."""
     rest = reader.text[reader.position :]
     s = scanf(rest, "%127s %lld")
@@ -85,12 +85,12 @@ def _message(reader: TextReader, board: board_info) -> bool:
     reader.raw_line()  # the rest of the timestamp's line
     subject = line_text(reader.raw_line() or "")
     data = reader.tilde_string(f"board {board.vnum.value}'s message")
-    board.messages.append(board_msg(name=s[0], timestamp=s[1], subject=subject, data=data))
+    board.messages.append(BoardMessage(name=s[0], timestamp=s[1], subject=subject, data=data))
     return True
 
 
-def read_body(reader: TextReader, board: board_info, count: int, slot_of: Callable[[board_msg], int]) -> None:
-    """The messages and read records after the head, into board (slot_of gives a message's memory slot); load_error
+def read_body(reader: TextReader, board: Board, count: int, slot_of: Callable[[BoardMessage], int]) -> None:
+    """The messages and read records after the head, into board (slot_of gives a message's memory slot); LoadError
     if a message is broken."""
     for line in reader.lines():
         if line.startswith("S"):
@@ -102,7 +102,7 @@ def read_body(reader: TextReader, board: board_info, count: int, slot_of: Callab
                 board.vnum, count, len(board.messages))  # fmt: skip
 
 
-def dumps(board: board_info, saved: Iterable[board_msg]) -> str:
+def dumps(board: Board, saved: Iterable[BoardMessage]) -> str:
     """The board's file, with the messages saved (those finished)."""
     messages = list(saved)
     out = [

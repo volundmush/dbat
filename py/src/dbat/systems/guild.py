@@ -37,7 +37,7 @@ from dbat.structs import GameWorld, guild_vnum
 from dbat.systems.class_ import highest_skill_value, level_exp
 from dbat.systems.feats import feat_is_available
 from dbat.systems.local_limits import gain_exp, gain_level
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.systems.shop import npc_message
 from dbat.systems.spec_procs import guild
 from dbat.util.args import skip_spaces, take_arg
@@ -218,7 +218,7 @@ def do_teach(ch: Character, argument: str) -> None:
         ch.send("@wWho are you wanting to teach @C{}@w to?@n\r\n", skill.label)
         ch.send("@wSyntax: teach (skill) (target)@n\r\n")
         return
-    vict = get_char_vis(ch, search_target(arg2), FindFlag.CHAR_ROOM)
+    vict = get_char_vis(ch, SearchTarget(arg2), FindFlag.CHAR_ROOM)
     if vict is None:
         ch.send("@wTeach who?@n\r\n")
         ch.send("@wSyntax: teach (skill) (target)@n\r\n")

@@ -31,11 +31,11 @@ from dbat.entities.room_utils import (
     room_set_dmg,
 )
 from dbat.net.messages import To, act
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.structs import GameWorld, obj_vnum, room_vnum
 from dbat.systems.class_ import invalid_class
 from dbat.systems.races import invalid_race
-from dbat.systems.search import get_obj_in_list_vis, search_target
+from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.formatting import str_format
@@ -47,7 +47,7 @@ from dbat.vnum import raw_or_none
 __all__ = ["do_drive", "do_warp", "drive_in_direction", "find_control"]
 
 
-def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: id_list) -> Object | None:
+def _get_obj_in_list_type(g: GameWorld, type_: ItemType, list_: IdList) -> Object | None:
     return next((i for i in g.objects_in(list_) if i.type_flag == type_), None)
 
 
@@ -55,7 +55,7 @@ def find_control(ch: Character) -> Object | None:
     """The controls ch can reach: in the room, carried, or worn."""
     g = ch.world
     room = g.room(ch.in_room)
-    controls = _get_obj_in_list_type(g, ItemType.CONTROL, room.contents if room is not None else id_list())
+    controls = _get_obj_in_list_type(g, ItemType.CONTROL, room.contents if room is not None else IdList())
     if controls is None:
         for item in ch.inventory:
             if controls is not None:
@@ -441,8 +441,8 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
     if not arg:
         ch.send("@wDrive into what?\r\n")
         return
-    vehicle_in_out = get_obj_in_list_vis(ch, search_target(arg),
-                                         g.room_contents_slot(vehicle.in_room) or id_list())  # fmt: skip
+    vehicle_in_out = get_obj_in_list_vis(ch, SearchTarget(arg),
+                                         g.room_contents_slot(vehicle.in_room) or IdList())  # fmt: skip
     if vehicle_in_out is None:
         ch.send("@wNothing here by that name!\r\n")
     elif vehicle_in_out.type_flag != ItemType.VEHICLE:
@@ -469,7 +469,7 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
 def _drive_outof_vehicle(ch: Character, vehicle: Object) -> None:
     """Drive our vehicle out of another vehicle."""
     g = ch.world
-    hatch = _get_obj_in_list_type(g, ItemType.HATCH, g.room_contents_slot(vehicle.in_room) or id_list())
+    hatch = _get_obj_in_list_type(g, ItemType.HATCH, g.room_contents_slot(vehicle.in_room) or IdList())
     if hatch is None:
         ch.send("@wNowhere to pilot out of.\r\n")
         return

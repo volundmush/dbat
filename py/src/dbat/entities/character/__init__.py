@@ -21,6 +21,7 @@ from dbat.consts import (
     AuraColor,
     BodyPart,
     BonusTrait,
+    Condition,
     DeathType,
     Direction,
     DistinguishingFeature,
@@ -30,15 +31,19 @@ from dbat.consts import (
     HairColor,
     HairLength,
     HairStyle,
+    History,
     Limb,
     MobFlag,
     Mutation,
     NewsBoard,
+    PlayerFlag,
     Position,
+    PrefFlag,
     Sex,
     Size,
     SkinColor,
     Song,
+    Stat,
     WearSlot,
 )
 from dbat.dg.owners import CharacterOwner
@@ -52,26 +57,95 @@ from dbat.entities.character.forms import Forms
 from dbat.entities.character.lifecycle import Lifecycle
 from dbat.entities.character.places import Places
 from dbat.entities.character.senses import Senses
-from dbat.entities.character.skills import Skills, SkillsTemplate
+from dbat.entities.character.skills import SkillLevel, Skills, SkillsTemplate
 from dbat.entities.character.status import Status, StatusTemplate
 from dbat.entities.character.vitals import Vitals, VitalsTemplate
 from dbat.entities.components import CarriedInventory, Equipment, Followers, character_leave
 from dbat.entities.entity import Entity
 from dbat.entities.refs import character_ref, object_ref
 from dbat.races import Race
-from dbat.registry import id_list
+from dbat.registry import IdList
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import abil_data, mob_special_data, time_data
 from dbat.util.asserts import nn
 from dbat.value_semantics import assign, reset
 from dbat.vnum import mob_vnum, room_vnum, trig_vnum, zone_vnum
+lazy from dbat.systems.aliases import Alias
 
 if TYPE_CHECKING:
+    from dbat.dg.scripts import ScriptData, ScriptMemory
     from dbat.entities import Object, Room
-    from dbat.structs import GameSession, affected_type, player_special_data, script_data, script_memory
+    from dbat.entities.affect import Affect
+    from dbat.structs import GameSession
 
-__all__ = ["Character", "MobPrototype", "MobTemplate"]
+__all__ = ["AbilityScores", "Character", "MobPrototype", "MobSpecials", "MobTemplate", "PlayerSpecials", "PlayerTimes"]
+
+
+@dataclass(slots=True, eq=False)
+class PlayerSpecials:
+    """dbat/characters.hpp"""
+
+    poofin: str = ""
+    poofout: str = ""
+    aliases: list[Alias] = field(default_factory=lambda: [])
+    last_tell: int = 0
+    host: str = ""
+    wimp_level: int = 0
+    freeze_level: int = 0
+    invis_level: int = 0
+    load_room: room_vnum | None = room_vnum(0)
+    skills: dict[Skill, SkillLevel] = field(default_factory=lambda: {})
+    pref: PrefFlag = field(default_factory=lambda: PrefFlag(0))
+    player_flags: PlayerFlag = field(default_factory=lambda: PlayerFlag(0))
+    bad_pws: int = 0
+    conditions: dict[Condition, int] = field(default_factory=lambda: {})  # through Character.condition()
+    practice_points: int = 0
+    comm_hist: dict[History, list[str]] = field(default_factory=lambda: {})
+    olc_zone: zone_vnum | None = zone_vnum(0)
+    speaking: int = 0
+    color_choices: dict[int, str] = field(default_factory=lambda: {})  # those that aren't the default
+    training: dict[Stat, int] = field(default_factory=lambda: {})  # through Character.training()
+    carrying_uid: int | None = None
+    carried_by_uid: int | None = None
+    racial_pref: int = 0
+    gauntlet: int = 0
+    tlevel: int = 0
+    ability_trains: int = 0
+    feat_points: int = 0
+
+
+@dataclass(slots=True, eq=False)
+class PlayerTimes:
+    """dbat/characters.hpp"""
+
+    birth: int = 0
+    created: int = 0
+    maxage: int = 0
+    logon: int = 0
+    played: int = 0
+
+
+@dataclass(slots=True, eq=False)
+class AbilityScores:
+    """dbat/characters.hpp"""
+
+    str: int = 0
+    intel: int = 0
+    wis: int = 0
+    dex: int = 0
+    con: int = 0
+    cha: int = 0
+
+
+@dataclass(slots=True, eq=False)
+class MobSpecials:
+    """dbat/characters.hpp"""
+
+    memory: IdList = field(default_factory=lambda: IdList())
+    attack_type: int = 0
+    default_pos: Position = Position.DEAD
+    damnodice: int = 0
+    damsizedice: int = 0
 
 
 @dataclass(slots=True, eq=False)
@@ -92,9 +166,9 @@ class MobTemplate(
     weight: int = 0
     height: int = 0
     alignment: int = 0
-    real_abils: abil_data = field(default_factory=lambda: abil_data())
-    aff_abils: abil_data = field(default_factory=lambda: abil_data())
-    mob_specials: mob_special_data = field(default_factory=lambda: mob_special_data())
+    real_abils: AbilityScores = field(default_factory=lambda: AbilityScores())
+    aff_abils: AbilityScores = field(default_factory=lambda: AbilityScores())
+    mob_specials: MobSpecials = field(default_factory=lambda: MobSpecials())
     proto_script: list[trig_vnum] = field(default_factory=lambda: [])
     position: Position = Position.DEAD
     mob_flags: MobFlag = field(default_factory=lambda: MobFlag(0))
@@ -117,7 +191,7 @@ class MobTemplate(
     max_hit: int = 0
     max_mana: int = 0
     max_move: int = 0
-    affected: list[affected_type] = field(default_factory=lambda: [])
+    affected: list[Affect] = field(default_factory=lambda: [])
 
     def copy_template(self, frm: MobTemplate) -> None:
         """self's template fields given frm's by value; the rest of self as it was."""
@@ -173,7 +247,7 @@ class Character(
     admlevel: AdminLevel = AdminLevel.MORTAL
     admflags: AdminFlag = field(default_factory=lambda: AdminFlag(0))
     hometown: room_vnum | None = room_vnum(0)
-    time: time_data = field(default_factory=lambda: time_data())
+    time: PlayerTimes = field(default_factory=lambda: PlayerTimes())
     hairl: HairLength = HairLength.BALD
     hairs: HairStyle = HairStyle.NONE
     hairc: HairColor = HairColor.NONE
@@ -184,16 +258,16 @@ class Character(
     feature: str = ""
     rdisplay: str = ""
     voice: str = ""
-    player_specials: player_special_data | None = None
+    player_specials: PlayerSpecials | None = None
     worn: dict[WearSlot, Object] = field(default_factory=lambda: {})  # through equipment
-    carrying: id_list = field(default_factory=lambda: id_list())
+    carrying: IdList = field(default_factory=lambda: IdList())
     carry_weight: int = 0
     carry_items: int = 0
     desc: GameSession | None = None
     loguser: str = ""
-    script: script_data | None = None
-    memory: list[script_memory] = field(default_factory=lambda: [])  # oldest first
-    follower_ids: id_list = field(default_factory=lambda: id_list())
+    script: ScriptData | None = None
+    memory: list[ScriptMemory] = field(default_factory=lambda: [])  # oldest first
+    follower_ids: IdList = field(default_factory=lambda: IdList())
     master_uid: int | None = None
     master_id: int = 0
     fighting_uid: int | None = None

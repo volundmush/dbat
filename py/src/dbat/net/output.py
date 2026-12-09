@@ -9,7 +9,7 @@ from dbat.consts import LARGE_BUFSIZE, MAX_SOCK_BUF, ConnectionState, PrefFlag
 from dbat.entities import Character
 from dbat.entities.flags import has_flag
 from dbat.net.colour import Colourized, colourize
-from dbat.net.platform import io_status, report_error
+from dbat.net.platform import IoStatus, report_error
 from dbat.net.session import OVERFLOW
 from dbat.util.asserts import nn
 from dbat.util.encoding import encode
@@ -113,9 +113,9 @@ def send_now(transport: Transport, text: str) -> int | None:
     total = 0
     while total < len(data):
         sent = transport.send(data[total:])
-        if sent.status == io_status.would_block:  # the system's buffer is full
+        if sent.status == IoStatus.would_block:  # the system's buffer is full
             break
-        if sent.status != io_status.done:
+        if sent.status != IoStatus.done:
             report_error("SYSERR: Write to socket")
             return None
         total += sent.bytes

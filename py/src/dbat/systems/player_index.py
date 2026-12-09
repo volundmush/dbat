@@ -10,7 +10,7 @@ from __future__ import annotations
 import time
 
 from dbat.consts import SECS_PER_REAL_DAY, AdminLevel, PindexFlag
-from dbat.structs import GameWorld, player_index_element
+from dbat.structs import GameWorld, PlayerIndexEntry
 from dbat.util.ctype import lower
 from dbat.util.log import mud_log
 lazy from dbat.storage.players import delete_player_files, save_index
@@ -31,15 +31,15 @@ PCLEAN_CRITERIA = ((0, 0), (1, 30), (4, 90), (10, 180), (50, 360), (100, 360), (
 def create_entry(g: GameWorld, name: str) -> int:
     """An index entry for name, a new one or a deleted character's of the same name; its place."""
     if g.top_of_p_table == -1:  # no table
-        g.player_table = [player_index_element()]
+        g.player_table = [PlayerIndexEntry()]
         pos = g.top_of_p_table = 0
     else:
         pos = g.player_index(name)
         if pos == -1:  # new name
             g.top_of_p_table += 1
-            g.player_table.append(player_index_element())
+            g.player_table.append(PlayerIndexEntry())
             pos = g.top_of_p_table
-    g.player_table[pos] = player_index_element(name=lower(name))  # a reused slot still held the old character's
+    g.player_table[pos] = PlayerIndexEntry(name=lower(name))  # a reused slot still held the old character's
     return pos
 
 
@@ -74,5 +74,5 @@ def clean_pfiles(g: GameWorld) -> None:
                 break
 
 
-def pindex_set_flag(entry: player_index_element, flag: PindexFlag, on: bool) -> None:
+def pindex_set_flag(entry: PlayerIndexEntry, flag: PindexFlag, on: bool) -> None:
     entry.flags = entry.flags.with_flag(flag, on)

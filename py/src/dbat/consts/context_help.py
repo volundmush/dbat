@@ -8,6 +8,7 @@ from dbat.game_enum import GameEnum
 
 __all__ = ["CONTEXT_HELP_STRING", "ContextHelp"]
 
+
 CONTEXT_HELP_STRING: Final = "help"
 
 

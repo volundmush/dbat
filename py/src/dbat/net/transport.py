@@ -2,7 +2,7 @@
 buffers and prompt) and what carries it. A socket carries it now; Step 2's portal and WebSocket connections (§6) will
 be transports of their own beside it.
 
-A transport sends and receives bytes, says how it went (platform.io_result), and is closed; its handle is what the
+A transport sends and receives bytes, says how it went (platform.IoResult), and is closed; its handle is what the
 server polls and a copyover hands across, or None when there's no socket (the test harness's sessions)."""
 
 from __future__ import annotations
@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Protocol
 
 from dbat.net import platform
-from dbat.net.platform import io_result, io_status
+from dbat.net.platform import IoResult, IoStatus
 
 __all__ = ["NO_TRANSPORT", "NoTransport", "SocketTransport", "Transport"]
 
@@ -22,11 +22,11 @@ class Transport(Protocol):
         """The socket's descriptor, for poll() and copyover; None if there's no socket."""
         ...
 
-    def send(self, data: bytes) -> io_result:
+    def send(self, data: bytes) -> IoResult:
         """Sends what it can of data: done (with how many bytes), would_block, or failed."""
         ...
 
-    def receive(self, most: int) -> io_result:
+    def receive(self, most: int) -> IoResult:
         """Reads up to most bytes: done (with the data), would_block, closed (the other end hung up), or failed."""
         ...
 
@@ -43,10 +43,10 @@ class SocketTransport:
     def handle(self) -> int | None:
         return self.fd
 
-    def send(self, data: bytes) -> io_result:
+    def send(self, data: bytes) -> IoResult:
         return platform.send_some(self.fd, data)
 
-    def receive(self, most: int) -> io_result:
+    def receive(self, most: int) -> IoResult:
         return platform.receive_some(self.fd, most)
 
     def close(self) -> None:
@@ -62,11 +62,11 @@ class NoTransport:
     def handle(self) -> int | None:
         return None
 
-    def send(self, data: bytes) -> io_result:
-        return io_result(io_status.failed)
+    def send(self, data: bytes) -> IoResult:
+        return IoResult(IoStatus.failed)
 
-    def receive(self, most: int) -> io_result:
-        return io_result(io_status.failed)
+    def receive(self, most: int) -> IoResult:
+        return IoResult(IoStatus.failed)
 
     def close(self) -> None:
         pass

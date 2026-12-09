@@ -4,7 +4,7 @@ method of the Runner (how it logs, where it is, how it finds who a command names
 differ by kind are chosen with Runner.choose(), each difference kept as the C++ had it.
 
 The C++ finders take the name by reference and change it (search.py's docstring): each name given to a mob's finders
-is one search_target here, its count reset before each search (the C++ passes no count), and what is logged
+is one SearchTarget here, its count reset before each search (the C++ passes no count), and what is logged
 afterwards is the name as the searches left it."""
 
 from __future__ import annotations
@@ -30,7 +30,7 @@ from dbat.util.ctype import is_digit
 from dbat.util.stringutils import parse_int
 from dbat.vnum import raw_or_none, room_vnum
 lazy from dbat.net.messages import To
-lazy from dbat.systems.search import get_char_room_vis, get_char_vis, get_obj_vis, search_target
+lazy from dbat.systems.search import SearchTarget, get_char_room_vis, get_char_vis, get_obj_vis
 
 if TYPE_CHECKING:
     from dbat.entities import Character, Object, Room
@@ -107,7 +107,7 @@ def mob_cmd_allowed(ch: Character, check_charm: bool) -> bool:
     return not (check_charm and has_flag(ch, AffFlag.CHARM))
 
 
-def search_again(t: search_target) -> search_target:
+def search_again(t: SearchTarget) -> SearchTarget:
     """t for a search the C++ gives no count: the count worked out from the name again."""
     t.number = None
     return t
@@ -140,7 +140,7 @@ class MobRunner(Runner["Character"]):
     def room(self) -> room_vnum | None:
         return self.owner.in_room
 
-    def victim(self, t: search_target, where: FindFlag | None = None) -> Character | None:
+    def victim(self, t: SearchTarget, where: FindFlag | None = None) -> Character | None:
         """By UID, or as the mob sees them in its room (or where)."""
         if first_char(t.name) == _UID:
             return self.g.find_character(t.name)
@@ -149,14 +149,14 @@ class MobRunner(Runner["Character"]):
         return get_char_vis(self.owner, search_again(t), where)
 
     def target(self, name: str) -> tuple[Character | None, str]:
-        t = search_target(name)
+        t = SearchTarget(name)
         return self.victim(t), t.name
 
     def nearby(self, name: str) -> Character | Object | None:
         """By UID anywhere, or someone the mob sees in its room, then something it sees (the second search reads the
         name as the first left it)."""
         g, ch = self.g, self.owner
-        t = search_target(name)
+        t = SearchTarget(name)
         uid = first_char(t.name) == _UID
         who = g.find_character(t.name) if uid else get_char_room_vis(ch, search_again(t))
         if who is not None:

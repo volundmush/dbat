@@ -15,7 +15,7 @@ from dbat.consts import AdminLevel
 
 if TYPE_CHECKING:
     from dbat.entities import Character
-    from dbat.structs import social_messg
+    from dbat.structs import SocialMessages
 
 __all__ = ["CommandTable", "Entry", "commands_table"]
 
@@ -28,7 +28,7 @@ class CommandTable:
     def __init__(
         self,
         commands: Iterable[type[Command]],
-        socials: Sequence[social_messg] = (),
+        socials: Sequence[SocialMessages] = (),
         social: type[Command] | None = None,
     ) -> None:
         entries = [

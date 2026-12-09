@@ -24,6 +24,7 @@ from dbat.consts import (
     RoomFlag,
 )
 from dbat.entities import Character
+from dbat.entities.character import PlayerSpecials
 from dbat.entities.character_utils import (
     room_planet_zenith,
 )
@@ -33,7 +34,6 @@ from dbat.entities.room_utils import room_get_name, room_get_zone
 from dbat.net.accounts import finger_account
 from dbat.storage.etc import read_toplist_names
 from dbat.storage.players import account_exists, load_player
-from dbat.structs import player_special_data
 from dbat.systems.search import isname
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
@@ -570,7 +570,7 @@ class CmdWhois(Command):
 
         victim = Character(g)
         clear_char(victim)
-        victim.player_specials = player_special_data()
+        victim.player_specials = PlayerSpecials()
         if load_player(argument, victim) < 0:
             ch.send("There is no such player.\r\n")
             victim.free()

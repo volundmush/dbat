@@ -146,7 +146,7 @@ def _read_guild(g: GameWorld, reader: TextReader, vnum: guild_vnum) -> str:
 
 
 def loads(g: GameWorld, reader: TextReader) -> None:
-    """A guild file's guilds, into g.guilds; load_error if it can't be read."""
+    """A guild file's guilds, into g.guilds; LoadError if it can't be read."""
     context = f"beginning of GM file {reader.name}"
     following = reader.tilde_string(context)
     while True:

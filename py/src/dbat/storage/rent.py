@@ -9,10 +9,10 @@ import os
 from dbat.consts import SECS_PER_REAL_DAY, AdminLevel, LogLevel, Rent
 from dbat.entities import Character, Object
 from dbat.legacy import rent
-from dbat.legacy.object_records import bag_rows, record_kind
+from dbat.legacy.object_records import BagRows, RecordKind
 from dbat.legacy.object_records import loads as load_records
 from dbat.legacy.text import LineCursor, TextReader
-from dbat.load_error import load_error
+from dbat.load_error import LoadError
 from dbat.storage import files
 from dbat.storage.paths import PlayerFile, player_file, why_unreadable
 from dbat.structs import GameWorld
@@ -44,7 +44,7 @@ def _open(name: str, doing: str, number: int) -> tuple[TextReader | None, str | 
         return None, None
     try:
         return files.open_text(path), path
-    except load_error:
+    except LoadError:
         if doing and os.path.exists(path):
             mud_log("SYSERR: {} {} ({:d}): {}", doing, path, number, why_unreadable(path))
         return None, path
@@ -141,7 +141,7 @@ def load_rent(ch: Character) -> int:
 
     try:
         reader = files.open_text(path)
-    except load_error:
+    except LoadError:
         pass
     else:
         return _load_file(ch, reader)
@@ -157,7 +157,7 @@ def load_rent(ch: Character) -> int:
 
     try:
         reader = files.open_text(backup)
-    except load_error:
+    except LoadError:
         pass
     else:
         mudlog(g, LogLevel.NORMAL, max(AdminLevel.IMMORTAL, ch.invis_level), True, "{} loading backup object file {}.",
@@ -199,7 +199,7 @@ def _load_file(ch: Character, reader: TextReader) -> int:
     if not in_.eof:
         in_.next()
 
-    rows = bag_rows(g, ch, None)
+    rows = BagRows(g, ch, None)
     num_objs = 0
 
     def loaded(temp: Object, locate: int) -> None:
@@ -209,8 +209,8 @@ def _load_file(ch: Character, reader: TextReader) -> int:
         rows.place(temp, locate)
 
     try:
-        load_records(g, in_, record_kind.rent, loaded)
-    except load_error as e:
+        load_records(g, in_, RecordKind.rent, loaded)
+    except LoadError as e:
         mud_log("SYSERR: {}", e.text())
         return False
     rows.spill_all()  # those whose container never came, to the inventory
@@ -259,7 +259,7 @@ def list_rent(ch: Character, name: str) -> None:
         try:
             for _ in range(4):
                 strings.append(lines.string("a listed rent file's object"))
-        except load_error as e:
+        except LoadError as e:
             mud_log("SYSERR: {}", e.text())
             break
         lines.next()

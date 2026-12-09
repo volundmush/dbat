@@ -8,18 +8,29 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from dbat.consts import HISTORY_SIZE, LARGE_BUFSIZE, MAX_INPUT_LENGTH, SMALL_BUFSIZE, ConnectionState
+from dbat.net.accounts import Account
 from dbat.net.transport import NO_TRANSPORT, Transport
-from dbat.structs import Account, ChargenDraft
 lazy from dbat.entities import Character
 lazy from dbat.net.input import ReadResult
 lazy from dbat.net.output import FlushResult
-lazy from dbat.net.platform import readiness
+lazy from dbat.net.platform import Readiness
 lazy from dbat.olc.obj_edit import EquipmentOrder
 lazy from dbat.olc.text_editor import TextEditor
 lazy from dbat.structs import GameWorld
 lazy from dbat.util.formatting import Formattable
 
-__all__ = ["OVERFLOW", "CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
+__all__ = ["OVERFLOW", "ChargenDraft", "CommandQueue", "GameSession", "History", "OutputBuffer", "QueuedLine"]
+
+
+@dataclass(slots=True, eq=False)
+class ChargenDraft:
+    """What character creation has chosen so far that isn't on the character yet (dbat/chargen_draft.hpp)."""
+
+    size: int = -1
+    answers: list[int] = field(default_factory=lambda: [0] * 9)
+    age: int = -1
+    alignment: int = 0
+    forget: bool = False
 
 
 @dataclass(slots=True, eq=False)
@@ -152,7 +163,7 @@ class GameSession:
     text_editor: TextEditor | None = None  # while a text is being written
     draft: str = ""  # the letter being written
     has_prompt: bool = False
-    ready: readiness | None = None  # what the server's poll found of the transport
+    ready: Readiness | None = None  # what the server's poll found of the transport
     raw_input: str = ""  # what has come of a line not yet ended
     history: History = field(default_factory=lambda: History())
     output: OutputBuffer = field(default_factory=lambda: OutputBuffer())

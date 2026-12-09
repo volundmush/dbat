@@ -19,11 +19,12 @@ from dbat.consts import (
     shop_default_msgs,
 )
 from dbat.entities import Shop, Zone
+from dbat.entities.shop import ShopBuyType
 from dbat.olc.editor import Editor, yes_or_no
 from dbat.olc.fields import Field, FieldKind, fields
 from dbat.olc.text_editor import smash_tilde
 from dbat.storage.world import save_shops
-from dbat.structs import mob_vnum, obj_vnum, room_vnum, shop_buy_data, shop_vnum
+from dbat.structs import mob_vnum, obj_vnum, room_vnum, shop_vnum
 from dbat.systems.spec_procs import shop_keeper
 from dbat.util.asserts import nn
 from dbat.util.cscan import scan_float
@@ -395,7 +396,7 @@ class ShopEditor(Editor):
         self.ask(self.add_namelist, "Enter namelist (return for none) :-\r\n] ", ContextHelp.SEDIT_NAMELIST)
 
     def add_namelist(self, line: str) -> None:
-        self.shop.type.append(shop_buy_data(type=self.new_type, keywords=smash_tilde(line)))
+        self.shop.type.append(ShopBuyType(type=self.new_type, keywords=smash_tilde(line)))
         self.namelist_menu()
 
     def delete_type(self, line: str) -> None:

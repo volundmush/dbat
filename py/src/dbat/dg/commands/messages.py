@@ -8,7 +8,7 @@ from __future__ import annotations
 from dbat.consts import Direction
 from dbat.dg.commands.runner import AnyRunner, MobRunner, ObjectRunner, RoomRunner, echo_around, mob_cmd_allowed
 from dbat.entities import Character
-from dbat.systems.search import search_target
+from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.formatting import str_format
 from dbat.util.stringutils import is_number, parse_int
@@ -148,7 +148,7 @@ def _named(ch: Character, argument: str, command: str) -> tuple[Character | None
     if not arg:
         r.log(str_format("{} called with no argument", command))
         return None, msg
-    t = search_target(arg)
+    t = SearchTarget(arg)
     victim = r.victim(t)
     if victim is None:
         r.log(str_format("{}: victim ({}) does not exist", command, t.name))

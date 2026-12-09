@@ -45,7 +45,7 @@ from dbat.systems.auction import auction_seller, stop_auction
 from dbat.systems.guild import list_skills
 from dbat.systems.local_limits import set_title
 from dbat.systems.rent import rent_out, save_belongings
-from dbat.systems.search import get_char_vis, search_target
+from dbat.systems.search import SearchTarget, get_char_vis
 from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.ctype import lower
@@ -380,7 +380,7 @@ class CmdGroup(Command):
             if not found:
                 ch.send("Everyone following you is already in your group.\r\n")
             return
-        vict = get_char_vis(ch, search_target(buf), FindFlag.CHAR_ROOM)
+        vict = get_char_vis(ch, SearchTarget(buf), FindFlag.CHAR_ROOM)
         if vict is None:
             ch.send(g.config_info.play.NOPERSON)
         elif vict.master is not ch and vict is not ch:
@@ -418,7 +418,7 @@ class CmdUngroup(Command):
             ch.combatexpertise = 0
             ch.send("You disband the group.\r\n")
             return
-        tch = self.find_char(search_target(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
+        tch = self.find_char(SearchTarget(buf), FindFlag.CHAR_ROOM, "There is no such person!\r\n")
         if self.reject(tch):
             return
         if tch.master is not ch:

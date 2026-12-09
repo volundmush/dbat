@@ -18,8 +18,8 @@ from __future__ import annotations
 from dbat.consts import MAX_INPUT_LENGTH, Position
 from dbat.game_enum import member_or
 from dbat.legacy.text import TextReader, scanf, split_lines
-from dbat.load_error import load_error
-from dbat.structs import GameWorld, social_messg
+from dbat.load_error import LoadError
+from dbat.structs import GameWorld, SocialMessages
 from dbat.util.log import mud_log
 
 __all__ = ["dumps", "loads"]
@@ -50,7 +50,7 @@ def _count_socials(text: str, new_form: bool) -> int:
     return sum(line[:1] in ("", "\r") for line in split_lines(text))
 
 
-class _social_reader:
+class _SocialReader:
     """The socials file, read a word or a line at a time."""
 
     def __init__(self, reader: TextReader) -> None:
@@ -81,7 +81,7 @@ class _social_reader:
         return s.read, s[0] if with_sort_as else ""
 
     def message(self, social: int) -> str | None:
-        """A message: the next line, or None for "#"; load_error at the end of the file."""
+        """A message: the next line, or None for "#"; LoadError at the end of the file."""
         if self.at >= len(self.text):
             raise self.fail(f"the file ends in social #{social:d}'s messages")
         end = self.text.find("\n", self.at)
@@ -90,20 +90,20 @@ class _social_reader:
         self.at = end
         return None if line.startswith("#") else line
 
-    def fail(self, message: str) -> load_error:
+    def fail(self, message: str) -> LoadError:
         line = 1 + self.text.count("\n", 0, min(self.at, len(self.text)))
-        return load_error(self.reader.name, line, message)
+        return LoadError(self.reader.name, line, message)
 
 
 def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
-    """The socials, into g.soc_mess_list; load_error if the file is damaged."""
+    """The socials, into g.soc_mess_list; LoadError if the file is damaged."""
     g.top_of_socialt += _count_socials(reader.text, new_form)
     mud_log("Social table contains {:d} socials.", g.top_of_socialt)
     if g.top_of_socialt < 0:  # a game with no socials can still run
         return
-    g.soc_mess_list = [social_messg() for _ in range(g.top_of_socialt + 1)]
+    g.soc_mess_list = [SocialMessages() for _ in range(g.top_of_socialt + 1)]
 
-    r = _social_reader(reader)
+    r = _SocialReader(reader)
     curr_soc = -1
     while True:
         word = r.word()
@@ -114,7 +114,7 @@ def loads(g: GameWorld, reader: TextReader, new_form: bool) -> None:
             break
         if curr_soc >= g.top_of_socialt:
             raise r.fail(f"more socials than were counted in the file, near '{word}'")
-        social = social_messg()
+        social = SocialMessages()
         if new_form:
             numbers = [0, Position.RESTING.id, 0, 0]  # hide, min_char_pos, min_pos, min_lvl
             read, sort_as = r.fields(True, numbers)
