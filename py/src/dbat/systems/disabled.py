@@ -1,7 +1,5 @@
 """Disabled commands, disabled.cmds, as libs/dbat/src/db/disabled.cpp: so far loading them."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.commands.base import Entry
@@ -32,7 +30,10 @@ def do_disable(ch: Character, argument: str) -> None:
         if not g.disabled:  # Any disabled at all ?
             ch.send("There are no disabled commands.\r\n")
         else:
-            ch.send("Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   --------------  -------\r\n")  # fmt: skip
+            ch.send(
+                "Commands that are currently disabled:\r\n\r\n Command       Disabled by     Level\r\n-----------   "
+                "--------------  -------\r\n"
+            )
             for p in g.disabled:
                 ch.send(f" {nn(p.command).name:<12}   {p.disabled_by:<12}    {p.level:>3}\r\n")
         return

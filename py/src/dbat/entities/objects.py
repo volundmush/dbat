@@ -178,7 +178,7 @@ def _vnum_listing(ch: Character, matches: Callable[[ObjectPrototype], bool]) -> 
         if matches(proto):
             found += 1
             ch.send(
-                f"{found:>3}. [{raw_or_none(nn(g.obj_proto(nr)).vnum):>5}] {proto.short_description:<40} "
+                f"{found:>3}. [{nn(g.obj_proto(nr)).vnum:>5}] {proto.short_description:<40} "
                 f"{'[TRIG]' if proto.proto_script else ''}\r\n"
             )
     return found

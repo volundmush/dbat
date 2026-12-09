@@ -2,8 +2,6 @@
 targeting, burns, the scenery an impact wrecks, fireshields, an android's absorbing, being knocked down, broken arms.
 The C++'s out-parameters come back as a tuple."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.consts import (
@@ -45,9 +43,13 @@ def tech_handle_zanzoken(ch: Character, vict: Character, name: str) -> bool:
     """Whether the attack goes on: False when vict's zanzoken avoids it."""
     g = ch.world
     if (
-        ((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-        and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING
-    ):  # fmt: skip
+        (
+            (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
+            or has_flag(vict, AffFlag.ZANZOKEN)
+        )
+        and vict.current_stamina() >= 1
+        and vict.position != Position.SLEEPING
+    ):
         if not has_flag(ch, AffFlag.ZANZOKEN) or (
             has_flag(ch, AffFlag.ZANZOKEN) and ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5)
         ):
@@ -94,7 +96,8 @@ def tech_handle_charge(ch: Character, arg: str, minimum: float, attperc: float) 
         adjust = float(parse_int(arg)) * 0.01
         if adjust < 0.01 or adjust > 1.00:
             ch.send(
-                "If you are going to supply a percentage of your charge to use then use an acceptable number (1-100)\r\n"
+                "If you are going to supply a percentage of your charge to use then use an acceptable number "
+                "(1-100)\r\n"
             )
             return False, attperc
         if minimum <= adjust < attperc:
@@ -145,27 +148,33 @@ def tech_handle_burn(ch: Character, vict: Character, face: int) -> None:
 _OUTDOORS = (
     ("Debris is thrown into the air and showers down thunderously!", ""),
     ("Lava spews up through cracks in the ground, roaring into the sky as a large column of molten rock!", ""),
-    ("A cloud of dust envelopes the entire area!", ""), ("The surrounding area roars and shudders from the impact!", ""),
+    ("A cloud of dust envelopes the entire area!", ""),
+    ("The surrounding area roars and shudders from the impact!", ""),
     ("The ground shatters apart from the stress of the impact!", ""),
     ("The explosion continues to burn spreading out and devouring some more of the ground before dying out.", ""),
-    ("", ""), ("", ""),
-)  # fmt: skip
+    ("", ""),
+    ("", ""),
+)
 _UNDERWATER = (
-    ("The water churns violently!", ""), ("Large bubbles rise from the movement!", ""),
+    ("The water churns violently!", ""),
+    ("Large bubbles rise from the movement!", ""),
     ("The water collapses in on the hole created!", "The water collapses in on the hole create!"),
-)  # fmt: skip
+)
 _WATER = (
-    ("A huge column of water erupts from the impact!", ""), ("The impact briefly causes a swirling vortex of water!", ""),
+    ("A huge column of water erupts from the impact!", ""),
+    ("The impact briefly causes a swirling vortex of water!", ""),
     ("A huge depression forms in the water and erupts into a wave from the impact!", ""),
-)  # fmt: skip
+)
 _INSIDE = (
     ("Debris is thrown into the air and showers down thunderously!", ""),
     ("The structure of the surrounding room cracks and quakes from the blast!", ""),
     ("Parts of the ceiling collapse, crushing into the floor!", ""),
     ("The surrounding area roars and shudders from the impact!", ""),
     ("The ground shatters apart from the stress of the impact!", ""),
-    ("The walls of the surrounding room crack in the same instant!", ""), ("", ""), ("", ""),
-)  # fmt: skip
+    ("The walls of the surrounding room crack in the same instant!", ""),
+    ("", ""),
+    ("", ""),
+)
 
 
 def tech_impact_scenery(

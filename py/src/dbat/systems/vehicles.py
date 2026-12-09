@@ -1,7 +1,5 @@
 """Vehicles, as libs/dbat/src/systems/vehicles.cpp: so far finding a ship's controls."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.commands.informative.look import look_at_room
@@ -94,10 +92,10 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
         controls = find_control(ch)
         if controls is not None:
             if controls.value[3] < 5:
-                controls.value[3] = controls.value[3] + 1
+                controls.value[3] += 1
             else:
                 controls.value[3] = 0
-                controls.value[2] = controls.value[2] - 1
+                controls.value[2] -= 1
                 if controls.value[2] < 0:
                     controls.value[2] = 0
 
@@ -128,54 +126,76 @@ def drive_in_direction(ch: Character, vehicle: Object, dir_: Direction) -> None:
 
 # What a ship sees from each planet's low orbit: (the room it orbits, the lines)
 _SHIP_LOCATIONS = {
-    50: ("@D------------------[ @GEarth@D ]------------------@c\n",
-         "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n",
-         "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n",
-         "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n",
-         "@D---------------------------------------------@n\n"),
-    51: ("@D------------------[ @CFrigid@D ]------------------@c\n",
-         "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n",
-         "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n",
-         "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n",
-         "@D---------------------------------------------@n\n"),
-    52: ("@D------------------[ @MKonack@D ]------------------@c\n",
-         "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n",
-         "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n",
-         "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n",
-         "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n",
-         "@D---------------------------------------------@n\n"),
-    53: ("@D------------------[ @YVegeta@D ]------------------@c\n",
-         "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n",
-         "Pride Forest, Pride tower, Ruby Cave.\n",
-         "@D---------------------------------------------@n\n"),
-    198: ("@D------------------[ @MCerria@D ]------------------@c\n",
-          "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n",
-          "@D---------------------------------------------@n\n"),
-    54: ("@D------------------[ @gNamek@D ]------------------@c\n",
-         "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n",
-         "Frieza's Ship, Kakureta Village.\n",
-         "@D---------------------------------------------@n\n"),
-    55: ("@D------------------[ @BAether@D ]-----------------@c\n",  # quirk: shown twice
-         "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
-         "Silent Glade.\n",
-         "@D--------------------------------------------@n\n",
-         "@D------------------[ @BAether@D ]-----------------@c\n",
-         "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
-         "Silent Glade.\n",
-         "@D--------------------------------------------@n\n"),
-    56: ("@D-----------------[ @mYardrat@D ]-----------------@c\n",
-         "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n",
-         "@D-------------------------------------------@n\n"),
-    57: ("@D-----------------[ @CZennith@D ]-----------------@c\n",
-         "Utatlan City, Zenith Jungle, Ancient Castle.\n",
-         "@D-------------------------------------------@n\n"),
-    58: ("@D-----------------[ @CKanassa@D ]-----------------@c\n",
-         "Aquis City, Yunkai Pirate Base.\n",
-         "@D-------------------------------------------@n\n"),
-    59: ("@D------------------[ @MArlia@D ]------------------@c\n",
-         "Janacre, Arlian Wasteland, Arlia Mine, Kemabra Wastes.\n",
-         "@D---------------------------------------------@n\n"),
-}  # fmt: skip
+    50: (
+        "@D------------------[ @GEarth@D ]------------------@c\n",
+        "Nexus City, South Ocean, Nexus field, Cherry Blossom Mountain,\n",
+        "Sandy Desert, Northern Plains, Korin's Tower, Kami's Lookout,\n",
+        "Shadow Forest, Decrepit Area, West City, Hercule Beach, Satan City.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+    51: (
+        "@D------------------[ @CFrigid@D ]------------------@c\n",
+        "Ice Crown City, Ice Highway, Topica Snowfield, Glug's Volcano,\n",
+        "Platonic Sea, Slave City, Acturian Woods, Desolate Demesne,\n",
+        "Chateau Ishran, Wyrm Spine Mountain, Cloud Ruler Temple, Koltoan mine.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+    52: (
+        "@D------------------[ @MKonack@D ]------------------@c\n",
+        "Great Oroist Temple, Elzthuan Forest, Mazori Farm, Dres,\n",
+        "Colvian Farm, St Alucia, Meridius Memorial, Desert of Illusion,\n",
+        "Plains of Confusion, Turlon Fair, Wetlands, Kerberos,\n",
+        "Shaeras Mansion, Slavinus Ravine, Furian Citadel.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+    53: (
+        "@D------------------[ @YVegeta@D ]------------------@c\n",
+        "Vegetos City, Blood Dunes, Ancestral Mountains, Destopa Swamp,\n",
+        "Pride Forest, Pride tower, Ruby Cave.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+    198: (
+        "@D------------------[ @MCerria@D ]------------------@c\n",
+        "Cerria Colony, Fistarl Volcano, Crystalline Forest.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+    54: (
+        "@D------------------[ @gNamek@D ]------------------@c\n",
+        "Senzu Village, Guru's House, Crystalline Cave, Elder Village,\n",
+        "Frieza's Ship, Kakureta Village.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+    55: (
+        "@D------------------[ @BAether@D ]-----------------@c\n",  # quirk: shown twice
+        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
+        "Silent Glade.\n",
+        "@D--------------------------------------------@n\n",
+        "@D------------------[ @BAether@D ]-----------------@c\n",
+        "Haven City, Serenity Lake, Kaiju Forest, Ortusian Temple,\n",
+        "Silent Glade.\n",
+        "@D--------------------------------------------@n\n",
+    ),
+    56: (
+        "@D-----------------[ @mYardrat@D ]-----------------@c\n",
+        "Yardra City, Jade Forest, Jade Cliffs, Mount Valaria.\n",
+        "@D-------------------------------------------@n\n",
+    ),
+    57: (
+        "@D-----------------[ @CZennith@D ]-----------------@c\n",
+        "Utatlan City, Zenith Jungle, Ancient Castle.\n",
+        "@D-------------------------------------------@n\n",
+    ),
+    58: (
+        "@D-----------------[ @CKanassa@D ]-----------------@c\n",
+        "Aquis City, Yunkai Pirate Base.\n",
+        "@D-------------------------------------------@n\n",
+    ),
+    59: (
+        "@D------------------[ @MArlia@D ]------------------@c\n",
+        "Janacre, Arlian Wasteland, Arlia Mine, Kemabra Wastes.\n",
+        "@D---------------------------------------------@n\n",
+    ),
+}
 
 
 def _disp_ship_locations(ch: Character, vehicle: Object) -> None:
@@ -440,8 +460,7 @@ def _drive_into_vehicle(ch: Character, vehicle: Object, arg: str) -> None:
     if not arg:
         ch.send("@wDrive into what?\r\n")
         return
-    vehicle_in_out = get_obj_in_list_vis(ch, SearchTarget(arg),
-                                         g.room_contents_slot(vehicle.in_room) or IdList())  # fmt: skip
+    vehicle_in_out = get_obj_in_list_vis(ch, SearchTarget(arg), g.room_contents_slot(vehicle.in_room) or IdList())
     if vehicle_in_out is None:
         ch.send("@wNothing here by that name!\r\n")
     elif vehicle_in_out.type_flag != ItemType.VEHICLE:
@@ -510,12 +529,14 @@ _WARP_SYNTAX = "Syntax: shipwarp [ earth | vegeta | namek | konack | aether | fr
 def _warp_to(ch: Character, vehicle: Object, to: room_vnum | None) -> None:
     g = ch.world
     act(
-        "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find your ship in a new location!@n",
+        "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light "
+        "disappears and you find your ship in a new location!@n",
         ch,
         to=To.ACTOR,
     )
     act(
-        "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light disappears and you find the ship in a new location!@n",
+        "@BA glow of blue light floods in through the window for an instant. You feel a strange shift as the light "
+        "disappears and you find the ship in a new location!@n",
         ch,
     )
     g.send_to_room(
@@ -719,7 +740,7 @@ def _land(ch: Character, vehicle: Object, arg2: str) -> None:
     if not arg2:
         if obj_vnum(46000) <= nn(vehicle.item_number) <= obj_vnum(46099):
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
-            ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")  # fmt: skip
+            ch.send("@CSpecial Ship Ability@D: @wpilot land (area name)\n@GExample@D: @wpilot land Nexus City\r\n")
             _disp_ship_locations(ch, vehicle)
         else:
             ch.send("@wLand on which pad? 1, 2, 3 or 4?\r\n")
@@ -794,10 +815,10 @@ def _launch(ch: Character, controls: Object, vehicle: Object) -> None:
     act("@wThe ship has reached low orbit.@n", ch, hide_invisible=False)
     g.send_to_room(vehicle.in_room, f"@R{vehicle.short_description} @Rshudders before blasting off into the sky!@n")
     if controls.value[3] < 5:
-        controls.value[3] = controls.value[3] + 1
+        controls.value[3] += 1
     else:
         controls.value[3] = 0
-        controls.value[2] = controls.value[2] - 1
+        controls.value[2] -= 1
         if controls.value[2] < 0:
             controls.value[2] = 0
     vehicle.leave()

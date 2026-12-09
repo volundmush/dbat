@@ -823,7 +823,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
     g = ch.world
     zone = g.zone(vnum)
     if zone is None:
-        ch.send(f"Zone #{raw_or_none(vnum)} does not exist in the database.\r\n")
+        ch.send(f"Zone #{vnum} does not exist in the database.\r\n")
         return
 
     bottom, top = zone.bot, zone.top
@@ -834,7 +834,7 @@ def print_zone(ch: Character, vnum: zone_vnum) -> None:
     triggers = sum(1 for trig in g.trigger_prototypes.all() if in_zone.holds(trig.vnum))
 
     ch.send(
-        f"@gVirtual Number = @c{raw_or_none(zone.number)}\r\n"
+        f"@gVirtual Number = @c{zone.number}\r\n"
         f"@gName of zone   = @c{zone.name}\r\n"
         f"@gBuilders       = @c{zone.builders}\r\n"
         f"@gLifespan       = @c{zone.lifespan}\r\n"
@@ -936,10 +936,7 @@ def do_oasis_links(ch: Character, argument: str) -> None:
                 to_room = exit_.to_room
                 if to_room is not None and zrnum is not room_utils.room_get_zone(g, to_room):
                     other = nn(room_utils.room_get_zone(g, to_room))
-                    ch.send(
-                        f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> "
-                        f"{raw_or_none(to_room):>5}\r\n"
-                    )
+                    ch.send(f"{other.number:>3} {other.name:<30} at {nr:>5} ({j.label:<5}) ---> {to_room:>5}\r\n")
 
 
 def list_rooms(ch: Character, range_: _Listing) -> None:
@@ -962,7 +959,7 @@ def list_rooms(ch: Character, range_: _Listing) -> None:
                 and exit_.to_room is not None
                 and room_utils.room_get_zone(g, exit_.to_room) is not room_utils.room_get_zone(g, i)
             ):
-                ch.send(f"(@y{raw_or_none(exit_.to_room)}@n)")
+                ch.send(f"(@y{exit_.to_room}@n)")
         ch.send("\r\n")
     if counter == 0:
         ch.send("No rooms found for zone/range specified.\r\n")
@@ -1107,7 +1104,7 @@ def buildwalk(ch: Character, dir_: Direction) -> bool:
             room_set_dir_option(g, vnum, dir_.reverse(), Exit())
             nn(room_get_dir_option(g, vnum, dir_.reverse())).to_room = ch.in_room
             # Report room creation to user
-            ch.send(f"@yRoom #{raw_or_none(vnum)} created by BuildWalk.@n\r\n")
+            ch.send(f"@yRoom #{vnum} created by BuildWalk.@n\r\n")
             update_space(g)
             return True
     return False
@@ -1175,7 +1172,7 @@ def do_dig(ch: Character, argument: str) -> None:
         room.name = new_room_name or "An unfinished room"
         room.description = "You are in an unfinished room.\r\n"
         redit_save_internally(room, nn(rvnum), zone, [])  # a number was given
-        ch.send(f"New room ({raw_or_none(rvnum)}) created.\r\n")
+        ch.send(f"New room ({rvnum}) created.\r\n")
         update_space(g)
         rrnum = rvnum  # update rrnum to the correct room rnum after adding the room
 
@@ -1187,12 +1184,12 @@ def do_dig(ch: Character, argument: str) -> None:
     exit_.to_room = rrnum
     g.mark_unsaved(nn(room_get_zone(g, here)).number, SaveKind.WLD)
     save_rooms(g, room_get_zone(g, rrnum))
-    ch.send(f"You make an exit {dir_.label} to room {raw_or_none(rvnum)} ({room_get_name(g, rrnum)}).\r\n")
+    ch.send(f"You make an exit {dir_.label} to room {rvnum} ({room_get_name(g, rrnum)}).\r\n")
 
     # check if we can dig from there to here.
     if room_get_dir_option(g, rrnum, dir_.reverse()) is not None:
         ch.send(
-            f"You cannot dig from {raw_or_none(rvnum)} to here. The target room already has an exit to the "
+            f"You cannot dig from {rvnum} to here. The target room already has an exit to the "
             f"{dir_.reverse().label}.\r\n"
         )
     else:

@@ -740,11 +740,11 @@ class CmdZpurge(Command):
                 for obj in g.room_contents(room_vnum(room)):
                     obj.extract()
             room += 1
-        ch.send(f"All mobiles and objects in zone {raw_or_none(zone)} purged.\r\n")
+        ch.send(f"All mobiles and objects in zone {zone} purged.\r\n")
         mudlog(
             g,
             LogLevel.NORMAL,
             max(AdminLevel.GOD, ch.invis_level),
             True,
-            f"(GC) {ch.display_name()} has purged zone {raw_or_none(zone)}.",
+            f"(GC) {ch.display_name()} has purged zone {zone}.",
         )

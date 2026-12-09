@@ -1,8 +1,6 @@
 """The spells' routines, as libs/dbat/src/systems/magic.cpp: affect_update() wearing spells off, and each routine
 call_magic() runs (mag_affects(), mag_points() and the rest)."""
 
-# ruff: noqa: SIM102 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -84,10 +82,11 @@ def _new_affects(spellnum: Spell) -> list[Affect]:
 
 
 def _saved(level: int, ch: Character, victim: Character, spellnum: Spell) -> bool:
-    if mag_newsaves(ch, victim, spellnum, level, ch.aff_abils.intel):
-        if bool(spellnum.save_flags & MagSave.PARTIAL | MagSave.NONE):
-            victim.send("@g*save*@y You avoid any lasting affects.@n\r\n")
-            return True
+    if mag_newsaves(ch, victim, spellnum, level, ch.aff_abils.intel) and bool(
+        spellnum.save_flags & MagSave.PARTIAL | MagSave.NONE
+    ):
+        victim.send("@g*save*@y You avoid any lasting affects.@n\r\n")
+        return True
     return False
 
 
@@ -449,10 +448,13 @@ def mag_alter_objs(level: int, ch: Character | None, obj: Object | None, spellnu
             if obj.type_flag == ItemType.WEAPON:
                 obj.value[VAL_WEAPON_DAMSIZE] = obj.value[VAL_WEAPON_DAMSIZE] + 1
             to_char = "$p briefly glows blue."
-    elif spellnum == Spell.NEUTRALIZE_POISON:
-        if obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN, ItemType.FOOD) and obj.value[VAL_FOOD_POISON]:
-            obj.value[VAL_FOOD_POISON] = 0
-            to_char = "$p steams briefly."
+    elif (
+        spellnum == Spell.NEUTRALIZE_POISON
+        and obj.type_flag in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN, ItemType.FOOD)
+        and obj.value[VAL_FOOD_POISON]
+    ):
+        obj.value[VAL_FOOD_POISON] = 0
+        to_char = "$p steams briefly."
 
     if not to_char:
         nn(ch).send(g.config_info.play.NOEFFECT)

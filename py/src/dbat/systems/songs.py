@@ -44,7 +44,7 @@ UNSKILLED = "You do not posess the skill to play such a song!\r\n"
 
 
 @dataclass(frozen=True, slots=True)
-class _destination:
+class _Destination:
     """Where each Teleportation Melody takes its listeners"""
 
     song: Song
@@ -53,18 +53,18 @@ class _destination:
 
 
 DESTINATIONS = (
-    _destination(Song.TELEPORT_EARTH, "Earth", 300),
-    _destination(Song.TELEPORT_FRIGID, "Frigid", 4047),
-    _destination(Song.TELEPORT_VEGETA, "Vegeta", 2234),
-    _destination(Song.TELEPORT_NAMEK, "Namek", 10182),
-    _destination(Song.TELEPORT_ARLIA, "Arlia", 16087),
-    _destination(Song.TELEPORT_KANASSA, "Kanassa", 14910),
-    _destination(Song.TELEPORT_KONACK, "Konack", 8003),
-    _destination(Song.TELEPORT_AETHER, "Aether", 12025),
+    _Destination(Song.TELEPORT_EARTH, "Earth", 300),
+    _Destination(Song.TELEPORT_FRIGID, "Frigid", 4047),
+    _Destination(Song.TELEPORT_VEGETA, "Vegeta", 2234),
+    _Destination(Song.TELEPORT_NAMEK, "Namek", 10182),
+    _Destination(Song.TELEPORT_ARLIA, "Arlia", 16087),
+    _Destination(Song.TELEPORT_KANASSA, "Kanassa", 14910),
+    _Destination(Song.TELEPORT_KONACK, "Konack", 8003),
+    _Destination(Song.TELEPORT_AETHER, "Aether", 12025),
 )
 
 
-def _destination_of(song: Song | None) -> _destination | None:
+def _destination_of(song: Song | None) -> _Destination | None:
     return next((d for d in DESTINATIONS if d.song == song), None)
 
 
@@ -178,7 +178,7 @@ def _play_shielding(ch: Character, vict: Character, skill: int) -> None:
     ch.lose_ki(ch.percent_of_maximum_ki(0.02) + skill, 0)
 
 
-def _teleport_listener(ch: Character, vict: Character, to: _destination) -> None:
+def _teleport_listener(ch: Character, vict: Character, to: _Destination) -> None:
     act_triple(
         ActMessages(
             f"@CYour Teleportation Melody has transported @c$N@C to {to.planet} in a flash!@n",
@@ -254,7 +254,7 @@ def _resolve_song(ch: Character) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _tune:
+class _Tune:
     """What song NAME plays"""
 
     name: str
@@ -266,7 +266,7 @@ class _tune:
 
 
 TUNES = (
-    _tune(
+    _Tune(
         "shielding",
         20,
         99,
@@ -276,7 +276,7 @@ TUNES = (
         "@c$n@C begins to play a song on $s ocarina. A triumphant song full of soaring sounds "
         "from the ocarina as it is played.@n",
     ),
-    _tune(
+    _Tune(
         "teleport",
         50,
         80,
@@ -286,7 +286,7 @@ TUNES = (
         "@c$n@C begins to play a song on $s ocarina. A light hearted melody can be heard "
         "sounding from the ocarina as it is played.@n",
     ),
-    _tune(
+    _Tune(
         "shadow",
         8,
         50,
@@ -295,7 +295,7 @@ TUNES = (
         "ocarina and as you blow into it forboding low toned music issues forth.@n",
         "@c$n@C begins to play a song on $s ocarina. Depressing low toned music issues forth from the ocarina.@n",
     ),
-    _tune(
+    _Tune(
         "safety",
         3,
         -(2**31),

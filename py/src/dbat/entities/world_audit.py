@@ -52,9 +52,7 @@ def _audit_rooms(g: GameWorld, a: _audit) -> None:
         for dir_ in Direction:
             exit_ = room.exit(dir_)
             if exit_ is not None and exit_.to_room is not None and not _valid_room(g, exit_.to_room):
-                a.problem(
-                    f"room {vnum.value}: exit {dir_.id} leads to room {raw_or_none(exit_.to_room)}, which doesn't exist"
-                )
+                a.problem(f"room {vnum.value}: exit {dir_.id} leads to room {exit_.to_room}, which doesn't exist")
 
         missing = False
         if room.people.has_duplicates():
@@ -176,12 +174,12 @@ def _audit_character(a: _audit, ch: Character) -> None:
     name = ch.display_name()
     room = ch.in_room
     if room is not None and not _valid_room(g, room):
-        a.problem(f"{name}: in room index {raw_or_none(room)}, which doesn't exist")
+        a.problem(f"{name}: in room index {room}, which doesn't exist")
     elif room is not None:
         r = g.room(room)
         assert r is not None
         if not r.people.contains(ch.id):
-            a.problem(f"{name}: says room {raw_or_none(room)}, but isn't listed there")
+            a.problem(f"{name}: says room {room}, but isn't listed there")
 
     missing = False
     if ch.carrying.has_duplicates():
@@ -237,7 +235,7 @@ def _audit_object_is_listed(a: _audit, obj: Object) -> None:
         r = g.room(room)
         assert r is not None
         if not _list_has_object(r.contents, obj):
-            a.problem(f"object {vnum}: says room {raw_or_none(room)}, but isn't listed there")
+            a.problem(f"object {vnum}: says room {room}, but isn't listed there")
     if owner is not None and a.has_char(owner) and not _list_has_object(owner.carrying, obj):
         a.problem(f"object {vnum}: says {owner.display_name()} carries it, but isn't in the inventory")
     if wearer is not None and a.has_char(wearer) and (obj.worn_on is None or wearer.equipment[obj.worn_on] is not obj):
@@ -254,7 +252,7 @@ def _audit_object(a: _audit, obj: Object) -> None:
     if places > 1:
         a.problem(f"object {vnum}: is in {places} places at once")
     if obj.in_room is not None and not _valid_room(g, obj.in_room):
-        a.problem(f"object {vnum}: in room index {raw_or_none(obj.in_room)}, which doesn't exist")
+        a.problem(f"object {vnum}: in room index {obj.in_room}, which doesn't exist")
     if obj.carried_by is not None and not a.has_char(obj.carried_by):
         a.problem(f"object {vnum}: carried by someone who isn't in the game")
     if obj.worn_by is not None and not a.has_char(obj.worn_by):

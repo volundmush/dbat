@@ -17,7 +17,7 @@ from dbat.consts import AssemblyType
 from dbat.entities import Character, Object
 from dbat.structs import Assembly, AssemblyComponent, GameWorld
 from dbat.util.log import mud_log
-from dbat.vnum import obj_vnum, raw_or_none
+from dbat.vnum import obj_vnum
 
 __all__ = [
     "assemblyAddComponent",
@@ -67,7 +67,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
         return False
     assembly = g.assembly(lVnum)
     if assembly is None:
-        mud_log(f"SYSERR: NULL assemblyCheckComponents(): Invalid 'lVnum' #{raw_or_none(lVnum)}.")
+        mud_log(f"SYSERR: NULL assemblyCheckComponents(): Invalid 'lVnum' #{lVnum}.")
         return False
     if not assembly.components:
         return False
@@ -110,7 +110,7 @@ def assemblyCheckComponents(g: GameWorld, lVnum: obj_vnum, pCharacter: Character
 def assemblyGetType(g: GameWorld, lVnum: obj_vnum) -> AssemblyType | None:
     assembly = g.assembly(lVnum)
     if assembly is None:
-        mud_log(f"SYSERR: assemblyGetType(): Invalid 'lVnum' #{raw_or_none(lVnum)}.")
+        mud_log(f"SYSERR: assemblyGetType(): Invalid 'lVnum' #{lVnum}.")
         return None
     return assembly.uchAssemblyType
 
@@ -130,20 +130,19 @@ def assemblyListToChar(g: GameWorld, pCharacter: Character | None) -> None:
         proto = g.obj_proto(a.lVnum)
         if proto is None:
             pCharacter.send("[-----] ***RESERVED***\r\n")
-            mud_log(f"SYSERR: assemblyListToChar(): Invalid vnum #{raw_or_none(a.lVnum)} in assembly table.")
+            mud_log(f"SYSERR: assemblyListToChar(): Invalid vnum #{a.lVnum} in assembly table.")
             continue
-        pCharacter.send(f"[{raw_or_none(a.lVnum):>5}] {proto.short_description} ({a.uchAssemblyType.label})\r\n")
+        pCharacter.send(f"[{a.lVnum:>5}] {proto.short_description} ({a.uchAssemblyType.label})\r\n")
         for c in a.components:
             part = g.obj_proto(c.lVnum)
             if part is None:
                 pCharacter.send(" -----: ***RESERVED***\r\n")
                 mud_log(
-                    f"SYSERR: assemblyListToChar(): Invalid component vnum #{raw_or_none(c.lVnum)} in assembly for "
-                    f"vnum #{raw_or_none(a.lVnum)}."
+                    f"SYSERR: assemblyListToChar(): Invalid component vnum #{c.lVnum} in assembly for vnum #{a.lVnum}."
                 )
             else:
                 pCharacter.send(
-                    f" {raw_or_none(c.lVnum):>5}: {part.short_description:<20.20} "
+                    f" {c.lVnum:>5}: {part.short_description:<20.20} "
                     f"Extract={'Yes' if c.bExtract else 'No':<3.3} InRoom={'Yes' if c.bInRoom else 'No':<3.3}\r\n"
                 )
 

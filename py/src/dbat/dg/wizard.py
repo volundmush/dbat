@@ -173,7 +173,7 @@ def do_attach(ch: Character, argument: str) -> None:
         trig = _attach_new(ch, room, tn, loc)
         if trig is None:
             return
-        ch.send(f"Trigger {tn} ({trig.name}) attached to room {raw_or_none(rnum)}.\r\n")
+        ch.send(f"Trigger {tn} ({trig.name}) attached to room {rnum}.\r\n")
 
     else:
         ch.send("Please specify 'mob', 'obj', or 'room'.\r\n")
@@ -311,7 +311,7 @@ def _script_stat(ch: Character, sc: ScriptData) -> None:
 
     for t in sc.triggers:
         ch.send(
-            f"\r\n  Trigger: @y{t.name}@n, VNum: [@y{raw_or_none(t.vnum()):>5}@n], RNum: [{g.trigger_prototypes.place(nn(t.vnum())):>5}]\r\n"
+            f"\r\n  Trigger: @y{t.name}@n, VNum: [@y{t.vnum():>5}@n], RNum: [{g.trigger_prototypes.place(nn(t.vnum())):>5}]\r\n"
         )
         if t.attach_type == ScriptType.OBJECT:
             ch.send("  Trigger Intended Assignment: Objects\r\n")

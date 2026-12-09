@@ -1,8 +1,6 @@
 """Graph searches, as libs/dbat/src/systems/graph.cpp: so far find_first_step(), the first step of the shortest way
 between two rooms. (The commands that use it, track and sradar, are ported with theirs.)"""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections import deque
@@ -70,7 +68,8 @@ def find_first_step(g: GameWorld, src: room_vnum | None, target: room_vnum | Non
     skill for PCs. (The rooms it passes through keep their bfs_mark, as the C++'s do.)"""
     if g.room(src) is None or g.room(target) is None:
         mud_log(
-            f"SYSERR: Illegal value {raw_or_none(src)} or {raw_or_none(target)} passed to find_first_step. ({'graph.cpp'})"
+            f"SYSERR: Illegal value {raw_or_none(src)} or {raw_or_none(target)} passed to find_first_step. "
+            f"({'graph.cpp'})"
         )
         return SearchResult.ERROR
     if src == target:
@@ -348,7 +347,7 @@ def do_track(ch: Character, argument: str) -> None:
         ch.send("You have no idea how.\r\n")
         return
     if 0 < ch.suppression <= 20:
-        ch.send("You are concentrating too hard on suppressing your powerlevel at this level of suppression.\r\n")  # fmt: skip
+        ch.send("You are concentrating too hard on suppressing your powerlevel at this level of suppression.\r\n")
         return
 
     arg, _ = take_arg(argument)
@@ -374,7 +373,10 @@ def do_track(ch: Character, argument: str) -> None:
 
     if float(vict.current_power_level()) < (ch.current_power_level() * 0.001) + 1:
         if ch.in_room == vict.in_room and not sensed(ch, vict):
-            ch.send("Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from now on.\r\n")  # fmt: skip
+            ch.send(
+                "Their powerlevel is too weak for you to sense properly, but you will recognise their ki signal from "
+                "now on.\r\n"
+            )
             remember_sensed(ch, vict)
         else:
             ch.send("Their powerlevel is too weak for you to sense properly.\r\n")

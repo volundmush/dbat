@@ -822,7 +822,7 @@ class GameWorld(WorldEdits):
         for a in self.assemblies:
             proto = self.obj_proto(a.lVnum)
             if proto is None:
-                mud_log(f"SYSERR: assemblyFindAssembly(): Invalid vnum #{raw_or_none(a.lVnum)} in assembly table.")
+                mud_log(f"SYSERR: assemblyFindAssembly(): Invalid vnum #{a.lVnum} in assembly table.")
             elif isname(pszAssemblyName, proto.name):
                 return a.lVnum
         return None

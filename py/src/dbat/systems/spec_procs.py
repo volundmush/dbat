@@ -5,8 +5,6 @@ The boot assigns them to rooms, mobs and objects (spec_assign); each takes (g, c
 whether it took the command.
 """
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -98,7 +96,7 @@ def dump(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
         if ch.total_level() < 3:
             gain_exp(ch, value)
         else:
-            ch.gold = ch.gold + value
+            ch.gold += value
     return True
 
 
@@ -137,7 +135,7 @@ def pet_shops(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
         if ch.gold < _pet_price(pet):
             ch.send("You don't have enough zenni!\r\n")
             return True
-        ch.gold = ch.gold - _pet_price(pet)
+        ch.gold -= _pet_price(pet)
 
         nr = pet.nr
         pet = nn(g.read_mobile(nr if nr is not None else mob_vnum(-1)))  # none reads no mob, as -1 did
@@ -211,13 +209,14 @@ def _auction_cancel(ch: Character) -> None:
         found = True
 
         if obj.curBidder != -1 and obj.aucTime + 518400 > g.now():
-            ch.send("Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")  # fmt: skip
+            ch.send("Unable to cancel. Someone has already bid on it and their bid license hasn't expired.\r\n")
             remain = (obj.aucTime + 518400) - g.now()
             day = remain % 604800 // 86400
             hour = remain % 86400 // 3600
             minu = remain % 3600 // 60
             ch.send(
-                f"Time Till License Expiration: {day} day{_plural(day)}, {hour} hour{_plural(hour)}, {minu} minute{_plural(minu)}.\r\n"
+                f"Time Till License Expiration: {day} day{_plural(day)}, {hour} hour{_plural(hour)}, {minu} "
+                f"minute{_plural(minu)}.\r\n"
             )
             continue
 
@@ -254,11 +253,12 @@ def _auction_pickup(ch: Character) -> None:
             hour = remain % 86400 // 3600
             minu = remain % 3600 // 60
             ch.send(
-                f"Unable to purchase {obj.short_description}, minimum time to bid is 24 hours. {hour} hour{_plural(hour)} and {minu} minute{_plural(minu)} remain.\r\n"
+                f"Unable to purchase {obj.short_description}, minimum time to bid is 24 hours. {hour} "
+                f"hour{_plural(hour)} and {minu} minute{_plural(minu)} remain.\r\n"
             )
             continue
 
-        ch.gold = ch.gold - obj.bid
+        ch.gold -= obj.bid
         obj.leave()
         ch.inventory.add(obj)
         ch.send(f"You pay {add_commas(obj.bid)} zenni and receive the item.\r\n")
@@ -272,14 +272,16 @@ def _auction_pickup(ch: Character) -> None:
                 continue
             if other.idnum == obj.aucter:
                 founded = True
-                other.bank_gold = other.bank_gold + obj.bid
+                other.bank_gold += obj.bid
                 if other.equipment[WearSlot.EYE] is not None:
                     other.send(
-                        f"@RScouter Auction News@D: @GSomeone has purchased your @w{obj.short_description}@G and you had the money put in your bank account.\r\n"
+                        f"@RScouter Auction News@D: @GSomeone has purchased your @w{obj.short_description}@G and you "
+                        "had the money put in your bank account.\r\n"
                     )
             elif other.equipment[WearSlot.EYE] is not None:
                 other.send(
-                    f"@RScouter Auction News@D: @GSomeone has purchased the @w{obj.short_description}@G that was on auction.\r\n"
+                    f"@RScouter Auction News@D: @GSomeone has purchased the @w{obj.short_description}@G that was on "
+                    "auction.\r\n"
                 )
 
         if not founded:
@@ -290,7 +292,7 @@ def _auction_pickup(ch: Character) -> None:
             if player_i <= -1:
                 vict.free()
                 continue
-            vict.bank_gold = vict.bank_gold + obj.bid
+            vict.bank_gold += obj.bid
             vict.pfilepos = player_i
             save_player(vict)
             vict.free()
@@ -344,7 +346,8 @@ def _auction_place(ch: Character, argument: str) -> None:
     mud_log(f"AUCTION: {ch.display_name()} places {obj2.short_description} on auction for {add_commas(obj2.bid)}")
     _scouter_news(
         ch,
-        f"@RScouter Auction News@D: @GThe item, @w{obj2.short_description}@G, has been placed on auction for @Y{add_commas(obj2.bid)}@G zenni.@n\r\n",
+        f"@RScouter Auction News@D: @GThe item, @w{obj2.short_description}@G, has been placed on auction for "
+        f"@Y{add_commas(obj2.bid)}@G zenni.@n\r\n",
     )
 
 
@@ -393,7 +396,7 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
             ch.send("That healing tank needs to recharge, wait a while.\r\n")
             return True
         if has_flag(htank, ExtraFlag.BROKEN):
-            ch.send("It is broken! You will need to fix it yourself or wait for someone else to fix it.\r\n")  # fmt: skip
+            ch.send("It is broken! You will need to fix it yourself or wait for someone else to fix it.\r\n")
             return True
         if ch.sits is not None:
             ch.send("You are already on something.\r\n")
@@ -406,12 +409,14 @@ def healtank(ch: Character, me: object, cmd: Match | None, argument: str) -> boo
         ch.chargeto = 0
         ch.barrier = 0
         act(
-            "@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your body until the tank is full.@n",
+            "@wYou step inside the healing tank and put on its breathing mask. A water like solution pours over your "
+            "body until the tank is full.@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s body until the tank is full.@n",
+            "@C$n@w steps inside the healing tank and puts on its breathing mask. A water like solution pours over $s "
+            "body until the tank is full.@n",
             ch,
         )
         set_flag(ch, PlayerFlag.HEALT, True)
@@ -448,9 +453,8 @@ _AUGMENTS = (
     (("constitution", "con"), "con", "Your constitution is already as high as it can possibly go.\r\n"),
     (("speed", "spe"), "cha", "Your speed is already as high as it can possibly go.\r\n"),
     (("agility", "agi"), "dex", "Your agility is already as high as it can possibly go.\r\n"),
-    (("wisdom", "wis"), "wis",
-     "Your wisdom how somehow been measured is already as high as it can possibly go.\r\n"),
-)  # fmt: skip
+    (("wisdom", "wis"), "wis", "Your wisdom how somehow been measured is already as high as it can possibly go.\r\n"),
+)
 
 
 def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bool:
@@ -463,8 +467,14 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
     r = ch.real_abils
     if not arg:
         ch.send("@D                        -----@WBody Augmentations@D-----@n\r\n")
-        for label, field in (("@RStrength    ", "str"), ("@BIntelligence", "intel"), ("@CWisdom      ", "wis"),
-                             ("@GConstitution", "con"), ("@mAgility     ", "dex"), ("@YSpeed       ", "cha")):  # fmt: skip
+        for label, field in (
+            ("@RStrength    ", "str"),
+            ("@BIntelligence", "intel"),
+            ("@CWisdom      ", "wis"),
+            ("@GConstitution", "con"),
+            ("@mAgility     ", "dex"),
+            ("@YSpeed       ", "cha"),
+        ):
             stat = getattr(r, field)
             ch.send(
                 f"{label}@y: @WCurrently measured at @w{stat}@W, cost to augment @Y{add_commas(stat * 1200)}@W.@n\r\n"
@@ -489,20 +499,34 @@ def augmenter(ch: Character, me: object, cmd: Match | None, argument: str) -> bo
             )
             act("@WThe Augmenter 9001 moves its arm over to @C$n@W and quickly operates on $s body.@n", ch)
             setattr(r, field, getattr(r, field) + 1)
-            ch.gold = ch.gold - cost
+            ch.gold -= cost
             save_player(ch)
         return True
     ch.send("Syntax: augment [str | con | int | wis | agi | spe]\r\n")
     return True
 
 
-_GRAVITY_HELP = ("@WGravity Commands:@n\r\n",
-                 "@Wgravity [ 0 | N | 10 | 20 | 30 | 40 | 50 | 100 | 200 ]\r\n          [  300 | 400 | 500 | 1,000 | 5,000 | 10,000  ]@n\r\n")  # fmt: skip
+_GRAVITY_HELP = (
+    "@WGravity Commands:@n\r\n",
+    "@Wgravity [ 0 | N | 10 | 20 | 30 | 40 | 50 | 100 | 200 ]\r\n          [  300 | 400 | 500 | 1,000 | 5,000 | 10,000 "
+    " ]@n\r\n",
+)
 
 # the settings past ten times, and how each is said
-_GRAVITIES = ((20, "twenty"), (30, "thirty"), (40, "fourty"), (50, "fifty"), (100, "one hundred"),
-              (200, "two hundred"), (300, "three hundred"), (400, "four hundred"), (500, "five hundred"),
-              (1000, "one thousand"), (5000, "five thousand"), (10000, "ten thousand"))  # fmt: skip
+_GRAVITIES = (
+    (20, "twenty"),
+    (30, "thirty"),
+    (40, "fourty"),
+    (50, "fifty"),
+    (100, "one hundred"),
+    (200, "two hundred"),
+    (300, "three hundred"),
+    (400, "four hundred"),
+    (500, "five hundred"),
+    (1000, "one thousand"),
+    (5000, "five thousand"),
+    (10000, "ten thousand"),
+)
 
 _GRAVITY_HUM = "It hums for a moment\r\nbefore you feel the pressure on your body change.\r\n"
 _GRAVITY_ROOM = "@W$n@w pushes some buttons on the gravity generator, and you feel a change in pressure on your body.@n"
@@ -626,8 +650,8 @@ def _bank_wire(ch: Character, argument: str) -> None:
             ch.send("You can not transfer money to your own offline characters...")
             vict.free()
             return
-        vict.bank_gold = vict.bank_gold + amount
-        ch.bank_gold = ch.bank_gold - fee
+        vict.bank_gold += amount
+        ch.bank_gold -= fee
         vict.pfilepos = player_i
         mudlog(
             g,
@@ -639,8 +663,8 @@ def _bank_wire(ch: Character, argument: str) -> None:
         save_player(vict)
         vict.free()
     else:
-        vict.bank_gold = vict.bank_gold + amount
-        ch.bank_gold = ch.bank_gold - fee
+        vict.bank_gold += amount
+        ch.bank_gold -= fee
         vict.send(f"@WYou have just had @Y{add_commas(amount)}@W zenni wired into your bank account.@n\r\n")
     ch.send(f"You transfer {add_commas(amount)} zenni to them.\r\n")
     act("$n makes a bank transaction.", ch)
@@ -655,8 +679,8 @@ def _bank_deposit(ch: Character, argument: str) -> None:
     if ch.gold < amount:
         ch.send("You don't have that much zenni!\r\n")
         return
-    ch.gold = ch.gold - amount
-    ch.bank_gold = ch.bank_gold + amount
+    ch.gold -= amount
+    ch.bank_gold += amount
     ch.send(f"You deposit {amount} zenni.\r\n")
     act("$n makes a bank transaction.", ch)
 
@@ -682,18 +706,18 @@ def _bank_withdraw(ch: Character, argument: str) -> None:
         amount -= diff
         if amount >= 100:
             num = amount // 100
-            ch.bank_gold = ch.bank_gold - (amount + num)
+            ch.bank_gold -= amount + num
         else:
-            ch.bank_gold = ch.bank_gold - (amount + 1)
+            ch.bank_gold -= amount + 1
         ch.send(f"You withdraw {add_commas(amount)} zenni,  and pay {add_commas(num)} in withdraw fees.\r\n.\r\n")
         act("$n makes a bank transaction.", ch)
         return
-    ch.gold = ch.gold + amount
+    ch.gold += amount
     if amount >= 100:
         num = amount // 100
-        ch.bank_gold = ch.bank_gold - (amount + num)
+        ch.bank_gold -= amount + num
     else:
-        ch.bank_gold = ch.bank_gold - (amount + 1)
+        ch.bank_gold -= amount + 1
     ch.send(f"You withdraw {add_commas(amount)} zenni, and pay {add_commas(num)} in withdraw fees.\r\n")
     act("$n makes a bank transaction.", ch)
 
@@ -777,5 +801,5 @@ def npc_steal(ch: Character, victim: Character) -> None:
         # Steal some gold coins
         gold = victim.gold * rand_number(g, 1, 10) // 100
         if gold > 0:
-            ch.gold = ch.gold + gold
-            victim.gold = victim.gold - gold
+            ch.gold += gold
+            victim.gold -= gold

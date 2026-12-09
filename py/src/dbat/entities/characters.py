@@ -23,7 +23,7 @@ from dbat.systems.races import racial_body_parts
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 from dbat.value_semantics import assign, reset
-from dbat.vnum import mob_vnum, raw_or_none
+from dbat.vnum import mob_vnum
 lazy from dbat.net.session import GameSession
 
 __all__ = ["char_assign", "clear_char", "vnum_mobile"]
@@ -319,7 +319,7 @@ def vnum_mobile(searchname: str, ch: Character) -> int:
         if isname(searchname, proto.name):
             found += 1
             ch.send(
-                f"{found:>3}. [{raw_or_none(nn(g.mob_proto(nr)).vnum):>5}] {proto.short_descr:<40} "
+                f"{found:>3}. [{nn(g.mob_proto(nr)).vnum:>5}] {proto.short_descr:<40} "
                 f"{'[TRIG]' if proto.proto_script else ''}\r\n"
             )
     return found

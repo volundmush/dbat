@@ -378,7 +378,7 @@ def _do_stat_room(ch: Character) -> None:
         if ex is None:
             continue
 
-        buf1 = " @cNONE@n" if ex.to_room is None else f"@c{raw_or_none(ex.to_room):>5}@n"
+        buf1 = " @cNONE@n" if ex.to_room is None else f"@c{ex.to_room:>5}@n"
 
         buf2 = ex.exit_info.mask_label_list() or "None "
 
@@ -1702,7 +1702,7 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> tuple[list[str], b
         for off_limits in _OFFLIMIT_ZONES:
             if room_get_zone(g, ex.to_room) is g.zone(zone_vnum(off_limits)):
                 found = True
-                problems.append(f"- Exit {j.label} cannot connect to {raw_or_none(ex.to_room)} (zone off limits).\r\n")
+                problems.append(f"- Exit {j.label} cannot connect to {ex.to_room} (zone off limits).\r\n")
     rm = nn(g.room(i))
     # quirk: reads room_flag::bfs_mark alone, meant any of the five: the flags' numbers were or-ed as if they were
     # bits, and 11 | 12 | 13 | 14 | 15 is 15

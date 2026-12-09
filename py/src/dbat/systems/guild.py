@@ -1,8 +1,6 @@
 """Guilds, as libs/dbat/src/systems/guild.cpp: assigning the guildmasters, and the training they give for guild()
 (practice, gain, forget, study, grand); teach, the skill lists, and the guild listings immortals look at."""
 
-# ruff: noqa: E501, SIM102 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -44,7 +42,7 @@ from dbat.util.args import skip_spaces, take_arg
 from dbat.util.asserts import nn
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import add_commas, is_number, parse_int
-from dbat.vnum import raw_or_none, vnum_range
+from dbat.vnum import vnum_range
 lazy from dbat.commands.communication import CmdSay, CmdTell
 
 __all__ = [
@@ -88,9 +86,21 @@ def rpp_to_level(ch: Character) -> int:
 
 
 # What a majin learns from ingesting someone who knows it (the C++'s 481-489, 517 and 535)
-_INGESTIBLE = frozenset((Skill.KIENZAN, Skill.TRIBEAM, Skill.SPECIAL_BEAM_CANNON, Skill.FINAL_FLASH, Skill.CRUSHER_BALL,
-                         Skill.DARKNESS_DRAGON_SLASH, Skill.PSYCHIC_BARRAGE, Skill.HELL_FLASH, Skill.HELL_SPEAR_BLAST,
-                         Skill.WATER_RAZOR, Skill.ZEN_BLADE_STRIKE))  # fmt: skip
+_INGESTIBLE = frozenset(
+    (
+        Skill.KIENZAN,
+        Skill.TRIBEAM,
+        Skill.SPECIAL_BEAM_CANNON,
+        Skill.FINAL_FLASH,
+        Skill.CRUSHER_BALL,
+        Skill.DARKNESS_DRAGON_SLASH,
+        Skill.PSYCHIC_BARRAGE,
+        Skill.HELL_FLASH,
+        Skill.HELL_SPEAR_BLAST,
+        Skill.WATER_RAZOR,
+        Skill.ZEN_BLADE_STRIKE,
+    )
+)
 
 # The skills each counted once as a set: punches and kicks, and ki attacks
 _BODY_SET = (Skill.PUNCH, Skill.KICK, Skill.ELBOW, Skill.KNEE)
@@ -190,7 +200,7 @@ def handle_ingest_learn(ch: Character, vict: Character) -> None:
         if i in _INGESTIBLE and ch.skill_base(i) <= 0 and vict.skill_base(i) > 0:
             ch.set_skill_base(i, ch.skill_base(i) + rand_number(g, 10, 25))
             ch.send(f"@YYou learned @y{i.label}@Y from ingesting your target!@n\r\n")
-            ch.skill_slots = ch.skill_slots + 1
+            ch.skill_slots += 1
             ch.ingestLearned = 1
 
 
@@ -257,7 +267,7 @@ def do_teach(ch: Character, argument: str) -> None:
     act(f"@y$n@Y instructs @y$N@Y in the finer points of @C{name}@Y.@n\r\n", ch, vict=vict, to=To.NOT_VICT)
     vict.set_skill_base(skill, vict.skill_base(skill) + 1)
     if not free:
-        vict.practice_points = vict.practice_points - cost
+        vict.practice_points -= cost
     else:
         ch.send("@GYou teach your lesson so well that it cost them nothing to learn from you!@n\r\n")
         vict.send("@GYour teacher taught you the lesson so well that it cost you nothing!@n\r\n")
@@ -271,9 +281,8 @@ def print_skills_by_type(ch: Character, sktype: SkillKind, argument: str) -> str
     arg, _ = take_arg(argument)
     for i in Skill if sktype == SkillKind.SKILL else ():
         known = ch.skill(i)
-        if arg:
-            if (parse_int(arg) <= 0 and arg not in i.label) or parse_int(arg) > ch.skill(i):
-                known = 0
+        if arg and ((parse_int(arg) <= 0 and arg not in i.label) or parse_int(arg) > ch.skill(i)):
+            known = 0
         if known == 0:
             continue
         mod = ch.skill_mod(i)
@@ -281,7 +290,11 @@ def print_skills_by_type(ch: Character, sktype: SkillKind, argument: str) -> str
         count += 1
         canknow = highest_skill_value(ch.total_level(), ch.skill(i))
         perf = ch.skill_perfection(i)
-        buf += f"@y(@Y{count:>2}@y) @W{i.label:<30}  @y(@Y{count:>2}@y) @C{ch.skill(i):>3}@D/@c{canknow:>3}   {('@ROver Charge' if perf == 1 else '@BAccurate' if perf == 2 else '@GEfficient') if perf > 0 else ''}@n{' @D(@YGrand Master@D)@n' if ch.skill_base(i) > 100 else ''}{buf2}\r\n"
+        buf += (
+            f"@y(@Y{count:>2}@y) @W{i.label:<30}  @y(@Y{count:>2}@y) @C{ch.skill(i):>3}@D/@c{canknow:>3}   "
+            f"{('@ROver Charge' if perf == 1 else '@BAccurate' if perf == 2 else '@GEfficient') if perf > 0 else ''}"
+            f"@n{' @D(@YGrand Master@D)@n' if ch.skill_base(i) > 100 else ''}{buf2}\r\n"
+        )
     return buf
 
 
@@ -289,7 +302,10 @@ def list_skills(ch: Character, arg: str) -> None:
     """What ch knows, as practice shows it away from a guild."""
     points = ch.practice_points
     buf2 = f"You have {points} practice session{'' if points == 1 else 's'} remaining.\r\n"
-    buf2 += "\r\nYou know the following skills:     @CKnown@D/@cPrac. Max@n\r\n@w-------------------------------------------------------@n\r\n"
+    buf2 += (
+        "\r\nYou know the following skills:     @CKnown@D/@cPrac. Max@n\r\n"
+        "@w-------------------------------------------------------@n\r\n"
+    )
     buf2 += print_skills_by_type(ch, SkillKind.SKILL, arg)
     buf2 += f"\r\n@DSkill Slots@W: @M{slot_count(ch)}@W/@m{ch.skill_slots}"
     ch.send(buf2)
@@ -312,6 +328,90 @@ def _is_guild_open(keeper: Character, guild: Guild, msg: bool) -> bool:
     return False
 
 
+# The classes a guild can refuse, the classes it can be only for, and the races it can refuse: by trade flag.
+_CLASS_REFUSALS = (
+    (Sensei.ROSHI.matches, TradeFlag.NOWIZARD),
+    (Sensei.PICCOLO.matches, TradeFlag.NOCLERIC),
+    (Sensei.KRANE.matches, TradeFlag.NOROGUE),
+    (Sensei.NAIL.matches, TradeFlag.NOFIGHTER),
+    (Sensei.GINYU.matches, TradeFlag.NOPALADIN),
+    (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER),
+    (Sensei.TAPION.matches, TradeFlag.NODRUID),
+    (Sensei.ANDSIX.matches, TradeFlag.NOBARD),
+    (Sensei.DABURA.matches, TradeFlag.NORANGER),
+    (Sensei.BARDOCK.matches, TradeFlag.NOMONK),
+    (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN),
+    (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
+    (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER),
+    (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
+    (Character.is_assassin, TradeFlag.NOASSASSIN),
+    (Character.has_class_ranks, TradeFlag.NOBLACKGUARD),
+    (Character.has_class_ranks, TradeFlag.NODRAGON_DISCIPLE),
+    (Character.has_class_ranks, TradeFlag.NODUELIST),
+    (Character.has_class_ranks, TradeFlag.NODWARVEN_DEFENDER),
+    (Character.has_class_ranks, TradeFlag.NOELDRITCH_KNIGHT),
+    (Character.has_class_ranks, TradeFlag.NOHIEROPHANT),
+    (Character.has_class_ranks, TradeFlag.NOHORIZON_WALKER),
+    (Character.has_class_ranks, TradeFlag.NOLOREMASTER),
+    (Character.has_class_ranks, TradeFlag.NOMYSTIC_THEURGE),
+    (Character.has_class_ranks, TradeFlag.NOSHADOWDANCER),
+    (Character.has_class_ranks, TradeFlag.NOTHAUMATURGIST),
+)
+
+_CLASS_ONLIES = (
+    (Sensei.ROSHI.matches, TradeFlag.ONLYWIZARD),
+    (Sensei.PICCOLO.matches, TradeFlag.ONLYCLERIC),
+    (Sensei.KRANE.matches, TradeFlag.ONLYROGUE),
+    (Sensei.BARDOCK.matches, TradeFlag.ONLYMONK),
+    (Sensei.GINYU.matches, TradeFlag.ONLYPALADIN),
+    (Sensei.NAIL.matches, TradeFlag.ONLYFIGHTER),
+    (Sensei.FRIEZA.matches, TradeFlag.ONLYSORCERER),
+    (Sensei.TAPION.matches, TradeFlag.ONLYDRUID),
+    (Sensei.ANDSIX.matches, TradeFlag.ONLYBARD),
+    (Sensei.DABURA.matches, TradeFlag.ONLYRANGER),
+    (Sensei.KABITO.matches, TradeFlag.ONLYBARBARIAN),
+    (Sensei.JINTO.matches, TradeFlag.ONLYARCANE_ARCHER),
+    (Sensei.TSUNA.matches, TradeFlag.ONLYARCANE_TRICKSTER),
+    (Sensei.KURZAK.matches, TradeFlag.ONLYARCHMAGE),
+    (Character.is_assassin, TradeFlag.ONLYASSASSIN),
+    (Character.has_class_ranks, TradeFlag.ONLYBLACKGUARD),
+    (Character.has_class_ranks, TradeFlag.ONLYDRAGON_DISCIPLE),
+    (Character.has_class_ranks, TradeFlag.ONLYDUELIST),
+    (Character.has_class_ranks, TradeFlag.ONLYDWARVEN_DEFENDER),
+    (Character.has_class_ranks, TradeFlag.ONLYELDRITCH_KNIGHT),
+    (Character.has_class_ranks, TradeFlag.ONLYHIEROPHANT),
+    (Character.has_class_ranks, TradeFlag.ONLYHORIZON_WALKER),
+    (Character.has_class_ranks, TradeFlag.ONLYLOREMASTER),
+    (Character.has_class_ranks, TradeFlag.ONLYMYSTIC_THEURGE),
+    (Character.has_class_ranks, TradeFlag.ONLYSHADOWDANCER),
+    (Character.has_class_ranks, TradeFlag.ONLYTHAUMATURGIST),
+)
+
+_RACE_REFUSALS = (
+    (Race.HUMAN.matches, TradeFlag.NOHUMAN),
+    (Race.SAIYAN.matches, TradeFlag.NOSAIYAN),
+    (Race.ICER.matches, TradeFlag.NOICER),
+    (Race.KONATSU.matches, TradeFlag.NOKONATSU),
+    (Race.NAMEK.matches, TradeFlag.NONAMEK),
+    (Race.MUTANT.matches, TradeFlag.NOMUTANT),
+    (Race.KANASSAN.matches, TradeFlag.NOKANASSAN),
+    (Race.ANDROID.matches, TradeFlag.NOANDROID),
+    (Race.BIO.matches, TradeFlag.NOBIO),
+    (Race.DEMON.matches, TradeFlag.NODEMON),
+    (Race.MAJIN.matches, TradeFlag.NOMAJIN),
+    (Race.KAI.matches, TradeFlag.NOKAI),
+    (Race.TRUFFLE.matches, TradeFlag.NOTRUFFLE),
+    (Race.HOSHIJIN.matches, TradeFlag.NOGOBLIN),
+    (Race.ANIMAL.matches, TradeFlag.NOANIMAL),
+    (Race.SAIBA.matches, TradeFlag.NOORC),
+    (Race.SERPENT.matches, TradeFlag.NOSNAKE),
+    (Race.OGRE.matches, TradeFlag.NOTROLL),
+    (Race.HALFBREED.matches, TradeFlag.NOHALFBREED),
+    (Race.YARDRATIAN.matches, TradeFlag.NOMINOTAUR),
+    (Race.ARLIAN.matches, TradeFlag.NOKOBOLD),
+)
+
+
 def _is_guild_ok_char(keeper: Character, ch: Character, guild: Guild) -> bool:
     if not keeper.can_see(ch):
         CmdSay.run(keeper, MSG_TRAINER_NO_SEE_CH)
@@ -329,48 +429,12 @@ def _is_guild_ok_char(keeper: Character, ch: Character, guild: Guild) -> bool:
     if ch.is_npc():
         return False
 
-    noes = (
-        (Sensei.ROSHI.matches, TradeFlag.NOWIZARD), (Sensei.PICCOLO.matches, TradeFlag.NOCLERIC), (Sensei.KRANE.matches, TradeFlag.NOROGUE),
-        (Sensei.NAIL.matches, TradeFlag.NOFIGHTER), (Sensei.GINYU.matches, TradeFlag.NOPALADIN), (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER),
-        (Sensei.TAPION.matches, TradeFlag.NODRUID), (Sensei.ANDSIX.matches, TradeFlag.NOBARD), (Sensei.DABURA.matches, TradeFlag.NORANGER),
-        (Sensei.BARDOCK.matches, TradeFlag.NOMONK), (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN), (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
-        (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER), (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
-        (Character.is_assassin, TradeFlag.NOASSASSIN), (Character.has_class_ranks, TradeFlag.NOBLACKGUARD),
-        (Character.has_class_ranks, TradeFlag.NODRAGON_DISCIPLE), (Character.has_class_ranks, TradeFlag.NODUELIST),
-        (Character.has_class_ranks, TradeFlag.NODWARVEN_DEFENDER), (Character.has_class_ranks, TradeFlag.NOELDRITCH_KNIGHT),
-        (Character.has_class_ranks, TradeFlag.NOHIEROPHANT), (Character.has_class_ranks, TradeFlag.NOHORIZON_WALKER),
-        (Character.has_class_ranks, TradeFlag.NOLOREMASTER), (Character.has_class_ranks, TradeFlag.NOMYSTIC_THEURGE),
-        (Character.has_class_ranks, TradeFlag.NOSHADOWDANCER), (Character.has_class_ranks, TradeFlag.NOTHAUMATURGIST),
-    )  # fmt: skip
-    onlies = (
-        (Sensei.ROSHI.matches, TradeFlag.ONLYWIZARD), (Sensei.PICCOLO.matches, TradeFlag.ONLYCLERIC), (Sensei.KRANE.matches, TradeFlag.ONLYROGUE),
-        (Sensei.BARDOCK.matches, TradeFlag.ONLYMONK), (Sensei.GINYU.matches, TradeFlag.ONLYPALADIN), (Sensei.NAIL.matches, TradeFlag.ONLYFIGHTER),
-        (Sensei.FRIEZA.matches, TradeFlag.ONLYSORCERER), (Sensei.TAPION.matches, TradeFlag.ONLYDRUID), (Sensei.ANDSIX.matches, TradeFlag.ONLYBARD),
-        (Sensei.DABURA.matches, TradeFlag.ONLYRANGER), (Sensei.KABITO.matches, TradeFlag.ONLYBARBARIAN),
-        (Sensei.JINTO.matches, TradeFlag.ONLYARCANE_ARCHER), (Sensei.TSUNA.matches, TradeFlag.ONLYARCANE_TRICKSTER),
-        (Sensei.KURZAK.matches, TradeFlag.ONLYARCHMAGE), (Character.is_assassin, TradeFlag.ONLYASSASSIN),
-        (Character.has_class_ranks, TradeFlag.ONLYBLACKGUARD), (Character.has_class_ranks, TradeFlag.ONLYDRAGON_DISCIPLE),
-        (Character.has_class_ranks, TradeFlag.ONLYDUELIST), (Character.has_class_ranks, TradeFlag.ONLYDWARVEN_DEFENDER),
-        (Character.has_class_ranks, TradeFlag.ONLYELDRITCH_KNIGHT), (Character.has_class_ranks, TradeFlag.ONLYHIEROPHANT),
-        (Character.has_class_ranks, TradeFlag.ONLYHORIZON_WALKER), (Character.has_class_ranks, TradeFlag.ONLYLOREMASTER),
-        (Character.has_class_ranks, TradeFlag.ONLYMYSTIC_THEURGE), (Character.has_class_ranks, TradeFlag.ONLYSHADOWDANCER),
-        (Character.has_class_ranks, TradeFlag.ONLYTHAUMATURGIST),
-    )  # fmt: skip
-    if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in noes) or any(
-        not is_(ch) and _trade_flagged(guild, flag) for is_, flag in onlies
+    if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in _CLASS_REFUSALS) or any(
+        not is_(ch) and _trade_flagged(guild, flag) for is_, flag in _CLASS_ONLIES
     ):
         _tell(keeper, f"{ch.display_name()} {MSG_TRAINER_DISLIKE_CLASS}")
         return False
-    races = (
-        (Race.HUMAN.matches, TradeFlag.NOHUMAN), (Race.SAIYAN.matches, TradeFlag.NOSAIYAN), (Race.ICER.matches, TradeFlag.NOICER),
-        (Race.KONATSU.matches, TradeFlag.NOKONATSU), (Race.NAMEK.matches, TradeFlag.NONAMEK), (Race.MUTANT.matches, TradeFlag.NOMUTANT),
-        (Race.KANASSAN.matches, TradeFlag.NOKANASSAN), (Race.ANDROID.matches, TradeFlag.NOANDROID), (Race.BIO.matches, TradeFlag.NOBIO),
-        (Race.DEMON.matches, TradeFlag.NODEMON), (Race.MAJIN.matches, TradeFlag.NOMAJIN), (Race.KAI.matches, TradeFlag.NOKAI),
-        (Race.TRUFFLE.matches, TradeFlag.NOTRUFFLE), (Race.HOSHIJIN.matches, TradeFlag.NOGOBLIN), (Race.ANIMAL.matches, TradeFlag.NOANIMAL),
-        (Race.SAIBA.matches, TradeFlag.NOORC), (Race.SERPENT.matches, TradeFlag.NOSNAKE), (Race.OGRE.matches, TradeFlag.NOTROLL),
-        (Race.HALFBREED.matches, TradeFlag.NOHALFBREED), (Race.YARDRATIAN.matches, TradeFlag.NOMINOTAUR), (Race.ARLIAN.matches, TradeFlag.NOKOBOLD),
-    )  # fmt: skip
-    if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in races):
+    if any(is_(ch) and _trade_flagged(guild, flag) for is_, flag in _RACE_REFUSALS):
         _tell(keeper, f"{ch.display_name()} {MSG_TRAINER_DISLIKE_RACE}")
         return False
     return True
@@ -392,7 +456,10 @@ def _what_does_guild_know(guild: Guild, ch: Character) -> None:
     g = guild.world
     points = ch.practice_points
     buf2 = f"You have {points} practice session{'' if points == 1 else 's'} remaining.\r\n"
-    buf2 += "You can practice these skills:     @CKnown@D/@cPrac. Max    @GPS Cost@n\r\n@w-------------------------------------------------------------@n\r\n"
+    buf2 += (
+        "You can practice these skills:     @CKnown@D/@cPrac. Max    @GPS Cost@n\r\n"
+        "@w-------------------------------------------------------------@n\r\n"
+    )
 
     count = 0
     for i in Skill:  # not spell_sort_info[]
@@ -402,7 +469,10 @@ def _what_does_guild_know(guild: Guild, ch: Character) -> None:
             canknow = highest_skill_value(ch.total_level(), k)
             count += 1
             cost = _calculate_skill_cost(ch, i)
-            buf2 += f"@y(@Y{count:>2}@y) @W{i.label:<30} @y(@Y{count:>2}@y) @C{ch.skill_base(i)}@D/@c{canknow:>3}        @g{cost}{'  @D(@YGrand Master@D)@n' if ch.skill_base(i) > 100 else ''}@n\r\n"
+            buf2 += (
+                f"@y(@Y{count:>2}@y) @W{i.label:<30} @y(@Y{count:>2}@y) @C{ch.skill_base(i)}@D/@c{canknow:>3}      "
+                f"  @g{cost}{'  @D(@YGrand Master@D)@n' if ch.skill_base(i) > 100 else ''}@n\r\n"
+            )
 
     for sortpos in range(1, NUM_FEATS_DEFINED + 1):
         i = g.feat_sort_info[sortpos]
@@ -449,12 +519,14 @@ def _prereq_pass(ch: Character, snum: Skill) -> bool:
     if snum in (Skill.KOUSENGAN, Skill.TSUIHIDAN, Skill.RENZOKOU_ENERGY_DAN, Skill.SHOGEKIHA):
         if below((Skill.KIBALL, 40), (Skill.KIBLAST, 40), (Skill.BEAM, 40)):
             return refuse(
-                "You can not train that skill until you at least have trained Kiball, Kiblast, and Beam to Skill LVL 40."
+                "You can not train that skill until you at least have trained Kiball, Kiblast, and Beam to Skill LVL "
+                "40."
             )
     elif snum == Skill.INSTANT_TRANSMISSION:
         if below((Skill.FOCUS, 90), (Skill.CONCENTRATION, 90), (Skill.ZANZOKEN, 90)):
             return refuse(
-                "You can not train instant transmission until you have Focus, Concentration, and Zanzoken up to Skill LVL 90."
+                "You can not train instant transmission until you have Focus, Concentration, and Zanzoken up to Skill "
+                "LVL 90."
             )
     elif snum == Skill.SLAM:
         if below((Skill.UPPERCUT, 50)):
@@ -476,17 +548,18 @@ def _prereq_pass(ch: Character, snum: Skill) -> bool:
             (Skill.TSUIHIDAN, 40), (Skill.RENZOKOU_ENERGY_DAN, 40), (Skill.SHOGEKIHA, 40)
         ):
             return refuse(
-                "You can not train that skill until you at least have trained Tsuihidan, Renzokou Energy Dan, and Shogekiha to Skill LVL 40."
+                "You can not train that skill until you at least have trained Tsuihidan, Renzokou Energy Dan, and "
+                "Shogekiha to Skill LVL 40."
             )
     elif SkillFlag.TIER4 in flags:
         for is_, skills, names in _TIER4_NEEDS:
             if is_(ch) and below(*((s, 40) for s in skills)):
                 return refuse(f"You can not train that skill until you at least have trained {names} to Skill LVL 40.")
-    elif SkillFlag.TIER5 in flags:
-        if below((Skill.FOCUS, 60), (Skill.CONCENTRATION, 80)):
-            return refuse(
-                "You can not train that skill until you at least have trained focus to Skill LVL 60 and concentration to Skill LVL 80."
-            )
+    elif SkillFlag.TIER5 in flags and below((Skill.FOCUS, 60), (Skill.CONCENTRATION, 80)):
+        return refuse(
+            "You can not train that skill until you at least have trained focus to Skill LVL 60 and concentration "
+            "to Skill LVL 80."
+        )
     return True
 
 
@@ -555,19 +628,26 @@ def _handle_grand(keeper: Character, guild: Guild, ch: Character, argument: str)
     else:
         ch.send(f"@YYou have ranked up in your Grand Mastery of the skill, @C{skill_num.label}@Y.\r\n")
     ch.set_skill_base(skill_num, base + 1)
-    ch.practice_points = ch.practice_points - 1000
+    ch.practice_points -= 1000
 
 
 # The most of sense some senseis can practice: the test and the limit
 _SENSE_LIMITS: tuple[tuple[Callable[[Character], bool], int], ...] = (
-    (Sensei.TAPION.matches, 75), (Sensei.DABURA.matches, 75), (Sensei.JINTO.matches, 75), (Sensei.TSUNA.matches, 75),
-    (Sensei.FRIEZA.matches, 50), (Sensei.ANDSIX.matches, 50), (Sensei.KURZAK.matches, 50), (Sensei.GINYU.matches, 50), (Sensei.BARDOCK.matches, 50),
-)  # fmt: skip
+    (Sensei.TAPION.matches, 75),
+    (Sensei.DABURA.matches, 75),
+    (Sensei.JINTO.matches, 75),
+    (Sensei.TSUNA.matches, 75),
+    (Sensei.FRIEZA.matches, 50),
+    (Sensei.ANDSIX.matches, 50),
+    (Sensei.KURZAK.matches, 50),
+    (Sensei.GINYU.matches, 50),
+    (Sensei.BARDOCK.matches, 50),
+)
 
 
 def _forgetting_along(ch: Character) -> None:
     """A step more forgotten of what ch is trying to forget, and it gone at the fifth."""
-    ch.forgetcount = ch.forgetcount + 1
+    ch.forgetcount += 1
     forgetting = ch.forgeting
     if ch.forgetcount >= 5 and forgetting is not None:
         ch.set_skill_base(forgetting, 0)
@@ -637,7 +717,7 @@ def _handle_practice(keeper: Character, guild: Guild, ch: Character, argument: s
         else:
             ch.send(f"You practice the basics of {ch.sensei.style}\r\n")
         ch.set_skill_base(skill_num, base + rand_number(g, 10, 25))
-        ch.practice_points = ch.practice_points - pointcost
+        ch.practice_points -= pointcost
         forgetting = ch.forgeting
         # (the C++ also "stopped" forgetting skill 0 when it forgot nothing: no change)
         if forgetting is not None and ch.skill_base(forgetting) < 30:
@@ -648,7 +728,7 @@ def _handle_practice(keeper: Character, guild: Guild, ch: Character, argument: s
     else:
         ch.send(f"You practice the basics of {ch.sensei.style}. ({base + 1})\r\n")
     ch.set_skill_base(skill_num, base + 1)
-    ch.practice_points = ch.practice_points - pointcost
+    ch.practice_points -= pointcost
     if ch.skill_base(skill_num) >= 100:
         ch.send("You learned a lot by mastering that skill.\r\n")
         if ch.race is Race.KONATSU and skill_num == Skill.PARRY:
@@ -665,7 +745,7 @@ def _handle_gain(keeper: Character, guild: Guild, ch: Character, argument: str) 
         if ch.rp < rpp_cost:
             ch.send(f"You need at least {rpp_cost} RPP to gain the next level.\r\n")
         else:
-            ch.rp = ch.rp - rpp_cost
+            ch.rp -= rpp_cost
             account = nn(ch.desc).account
             account.rpp = ch.rp
             account.save()
@@ -710,13 +790,14 @@ def _handle_study(keeper: Character, guild: Guild, ch: Character, argument: str)
     if fail:
         return
 
-    ch.exp = ch.exp - expcost
-    ch.gold = ch.gold - goldcost
-    ch.practice_points = ch.practice_points + 25
+    ch.exp -= expcost
+    ch.gold -= goldcost
+    ch.practice_points += 25
     act("@c$N@W spends time lecturing you on various subjects.@n", ch, vict=keeper, to=To.ACTOR)
     act("@c$N@W spends time lecturing @C$n@W on various subjects.@n", ch, vict=keeper)
     ch.send(
-        f"@wYou have gained {reward} practice sessions in exchange for {add_commas(expcost)} EXP and {add_commas(goldcost)} zenni.\r\n"
+        f"@wYou have gained {reward} practice sessions in exchange for {add_commas(expcost)} EXP and "
+        f"{add_commas(goldcost)} zenni.\r\n"
     )
 
 
@@ -755,12 +836,13 @@ def _guild_customer_string(guild: Guild, detailed: bool) -> str:
 
 def _list_all_guilds(ch: Character) -> None:
     g = ch.world
-    buf = "Virtual   G.Master\tCharge   Members\r\n----------------------------------------------------------------------\r\n"
+    buf = (
+        "Virtual   G.Master\tCharge   Members\r\n"
+        "----------------------------------------------------------------------\r\n"
+    )
     for gm_nr in g.guilds.all():
-        buf1 = "<NONE>" if gm_nr.gm is None else f"{raw_or_none(nn(g.mob_proto(gm_nr.gm)).vnum):>6}"
-        buf += (
-            f"{raw_or_none(gm_nr.vnum):>6}\t{buf1}\t\t{gm_nr.charge:>5.2f}\t{_guild_customer_string(gm_nr, False)}\r\n"
-        )
+        buf1 = "<NONE>" if gm_nr.gm is None else f"{nn(g.mob_proto(gm_nr.gm)).vnum:>6}"
+        buf += f"{gm_nr.vnum:>6}\t{buf1}\t\t{gm_nr.charge:>5.2f}\t{_guild_customer_string(gm_nr, False)}\r\n"
     ch.send(buf)
 
 
@@ -768,7 +850,7 @@ def _list_detailed_guild(ch: Character, gm_nr: Guild) -> None:
     g = ch.world
     master = g.mob_proto(gm_nr.gm)
     buf1 = (
-        f"{raw_or_none(master.vnum):>6}   " if master is not None else "<NONE>"
+        f"{master.vnum:>6}   " if master is not None else "<NONE>"
     )  # a guild with no master, which this once dereferenced
     buf = f" Guild Master: {buf1}\r\n"
     buf += f" Hours: {gm_nr.open:>4} to {gm_nr.close:>4},  Surcharge: {gm_nr.charge:>5.2f}\r\n"
@@ -806,9 +888,10 @@ def list_guilds(ch: Character, rnum: Zone | None, asked: vnum_range) -> None:
     for i in g.guilds.all():
         if range_.holds(i.vnum):
             counter += 1
-            ch.send(f"@g{counter:>4}@n) [@c{raw_or_none(i.vnum):<5}@n]")
+            ch.send(f"@g{counter:>4}@n) [@c{i.vnum:<5}@n]")
             ch.send(
-                f" @c[@y{-1 if i.gm is None else raw_or_none(nn(g.mob_proto(i.gm)).vnum)}@c]@y {'' if i.gm is None else nn(g.mob_proto(i.gm)).short_descr}@n"
+                f" @c[@y{-1 if i.gm is None else nn(g.mob_proto(i.gm)).vnum.value}@c]@y "
+                f"{'' if i.gm is None else nn(g.mob_proto(i.gm)).short_descr}@n"
             )
             ch.send("\r\n")
     if counter == 0:

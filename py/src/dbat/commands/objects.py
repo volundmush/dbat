@@ -411,7 +411,7 @@ def _harvest_plant(ch: Character, plant: Object) -> None:
         fruit = g.read_object(h.fruit)
         if fruit is None:
             g.send_to_imm(
-                f"ERROR: Harvest plant {raw_or_none(h.plant)} yields missing object {raw_or_none(h.fruit)}.",
+                f"ERROR: Harvest plant {h.plant} yields missing object {h.fruit}.",
             )
             return
         ch.inventory.add(fruit)

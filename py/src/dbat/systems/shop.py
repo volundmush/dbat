@@ -1,9 +1,9 @@
 """Shops, as libs/dbat/src/systems/shop.cpp: assigning the shopkeepers, and the shopping they do for shop_keeper()
 (buying, selling, valuing, listing and appraising), and the shop listings immortals look at."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
+
+import re
 
 from dbat.commands.base import Match
 from dbat.consts import (
@@ -48,7 +48,6 @@ from dbat.structs import GameWorld, IdList, room_vnum
 from dbat.systems.search import SearchTarget, get_number, get_obj_in_list_num, get_obj_in_list_vis, isname
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
-from dbat.util.ctype import is_space
 from dbat.util.log import mud_log
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import (
@@ -61,7 +60,6 @@ from dbat.util.stringutils import (
     parse_int,
     search_replace,
 )
-from dbat.vnum import raw_or_none
 lazy from dbat.commands.communication import CmdSay, CmdTell
 lazy from dbat.commands.other.items import CmdAppraise
 lazy from dbat.commands.socials import Social
@@ -78,49 +76,111 @@ __all__ = [
 ]
 
 _OPERATOR_STR = ("[({", "])}", "|+", "&*", "^'")
+_OPERATOR_CHARS = re.escape("".join(_OPERATOR_STR))
+# A shop expression's tokens: an operator, or a word up to a space (as isspace()) or an operator.
+_TOKEN = re.compile(rf"(?P<op>[{_OPERATOR_CHARS}])|(?P<word>[^ \t\n\v\f\r{_OPERATOR_CHARS}]+)")
+_PERCENT = re.compile(r"%(.?)", re.DOTALL)
 
 # Constant list for printing out who we sell to
 trade_letters = NameTable(
     (
-        "No Good", "No Evil", "No Neutral",  # First, the alignment based ones
-        "No Roshi", "No Piccolo", "No Krane", "No Nail",  # Then the class based ones
-        "No Human", "No Icer", "No Saiyan", "No Konatsu", "No Namek", "No Mutant", "No Kanassan", "No Bio",  # And finally the race based ones
-        "No Android", "No Demon", "No Majin", "No Kai", "No Truffle", "No Goblin", "No Animal", "No Orc", "No Snake",
-        "No Halfbreed", "No Minotaur", "No Kobold", "No Lizardfolk", "No Bardock", "No Ginyu", "UNUSED",
-        "Must be Roshi", "Must be Piccolo", "Must be Krane", "Must be Nail", "Must be Bardock", "Must be Ginyu",
-        "No Frieza", "No Tapion", "No Android 16", "No Dabura", "No Kabito",
-        "Must be Frieza", "Must be Tapion", "Must be Android 16", "Must be Dabura", "Must be Kabito", "Must be Jinto",
-        "Must be Tsuna", "Must be Kurzak", "Must be Assassin", "Must be Blackguard", "Must be Dragon Disciple",
-        "Must be Duelist", "Must be Dwarven Defender", "Must be Eldritch Knight", "Must be Hierophant",
-        "Must be Horizon Walker", "Must be Loremaster", "Must be Mystic Theurge", "Must be Shadowdancer",
-        "Must be Thaumaturgist", "No Jinto", "No Tsuna", "No Kurzak", "No Assassin", "No Blackguard",
-        "No Dragon Disciple", "No Duelist", "No Dwarven Defender", "No Eldritch Knight", "No Hierophant",
-        "No Horizon Walker", "No Loremaster", "No Mystic Theurge", "No Shadowdancer", "No Thaumaturgist",
+        "No Good",
+        "No Evil",
+        "No Neutral",  # First, the alignment based ones
+        "No Roshi",
+        "No Piccolo",
+        "No Krane",
+        "No Nail",  # Then the class based ones
+        "No Human",
+        "No Icer",
+        "No Saiyan",
+        "No Konatsu",
+        "No Namek",
+        "No Mutant",
+        "No Kanassan",
+        "No Bio",  # And finally the race based ones
+        "No Android",
+        "No Demon",
+        "No Majin",
+        "No Kai",
+        "No Truffle",
+        "No Goblin",
+        "No Animal",
+        "No Orc",
+        "No Snake",
+        "No Halfbreed",
+        "No Minotaur",
+        "No Kobold",
+        "No Lizardfolk",
+        "No Bardock",
+        "No Ginyu",
+        "UNUSED",
+        "Must be Roshi",
+        "Must be Piccolo",
+        "Must be Krane",
+        "Must be Nail",
+        "Must be Bardock",
+        "Must be Ginyu",
+        "No Frieza",
+        "No Tapion",
+        "No Android 16",
+        "No Dabura",
+        "No Kabito",
+        "Must be Frieza",
+        "Must be Tapion",
+        "Must be Android 16",
+        "Must be Dabura",
+        "Must be Kabito",
+        "Must be Jinto",
+        "Must be Tsuna",
+        "Must be Kurzak",
+        "Must be Assassin",
+        "Must be Blackguard",
+        "Must be Dragon Disciple",
+        "Must be Duelist",
+        "Must be Dwarven Defender",
+        "Must be Eldritch Knight",
+        "Must be Hierophant",
+        "Must be Horizon Walker",
+        "Must be Loremaster",
+        "Must be Mystic Theurge",
+        "Must be Shadowdancer",
+        "Must be Thaumaturgist",
+        "No Jinto",
+        "No Tsuna",
+        "No Kurzak",
+        "No Assassin",
+        "No Blackguard",
+        "No Dragon Disciple",
+        "No Duelist",
+        "No Dwarven Defender",
+        "No Eldritch Knight",
+        "No Hierophant",
+        "No Horizon Walker",
+        "No Loremaster",
+        "No Mystic Theurge",
+        "No Shadowdancer",
+        "No Thaumaturgist",
     )
-)  # fmt: skip
+)
 
 
 def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
     """What's wrong with msg as a format for npc_message(): one %s, and (if allow_int) one %d after it, and %%; None
     if nothing is."""
     ss = ds = 0
-    i = 0
-    while i < len(msg):
-        if msg[i] != "%":
-            i += 1
-            continue
-        i += 1
-        if i == len(msg):
+    for m in _PERCENT.finditer(msg):
+        code = m[1]
+        if not code:
             return "a '%' at the very end"
-        if msg[i] == "s":
+        if code == "s":
             ss += 1
-        elif msg[i] == "d" and allow_int:
+        elif code == "d" and allow_int:
             if ss == 0:
                 return "%d before %s"
             ds += 1
-        elif msg[i] != "%":
-            return f"invalid format '%{msg[i]}'"
-        i += 1
+        elif code != "%":
+            return f"invalid format '%{code}'"
     if ss > 1:
         return "more than one %s"
     if ds > 1:
@@ -130,16 +190,11 @@ def npc_msg_format_problem(msg: str, allow_int: bool) -> str | None:
 
 def npc_message(msg: str, name: str, amount: int = 0) -> str:
     """(genolc.cpp) A shop's message, its %s the name and its %d the amount; %% and anything else as itself."""
-    out: list[str] = []
-    i = 0
-    while i < len(msg):
-        if msg[i] != "%" or i + 1 == len(msg):
-            out.append(msg[i])
-        else:
-            i += 1
-            out.append(name if msg[i] == "s" else str(amount) if msg[i] == "d" else msg[i])
-        i += 1
-    return "".join(out)
+
+    def code(m: re.Match[str]) -> str:
+        return name if m[1] == "s" else str(amount) if m[1] == "d" else m[1] or "%"
+
+    return _PERCENT.sub(code, msg)
 
 
 def _trade_flagged(shop: Shop, flag: TradeFlag) -> bool:
@@ -148,6 +203,44 @@ def _trade_flagged(shop: Shop, flag: TradeFlag) -> bool:
 
 def _tell(keeper: Character, text: str) -> None:
     CmdTell.run(keeper, text)
+
+
+# The classes and races a shop can refuse, by trade flag.
+_CLASS_REFUSALS = (
+    (Sensei.ROSHI.matches, TradeFlag.NOWIZARD),
+    (Sensei.PICCOLO.matches, TradeFlag.NOCLERIC),
+    (Sensei.KRANE.matches, TradeFlag.NOROGUE),
+    (Sensei.BARDOCK.matches, TradeFlag.NOMONK),
+    (Sensei.GINYU.matches, TradeFlag.NOPALADIN),
+    (Sensei.NAIL.matches, TradeFlag.NOFIGHTER),
+    (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN),
+    (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER),
+    (Sensei.ANDSIX.matches, TradeFlag.NOBARD),
+    (Sensei.DABURA.matches, TradeFlag.NORANGER),
+    (Sensei.TAPION.matches, TradeFlag.NODRUID),
+    (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
+    (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER),
+    (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
+    (Character.is_assassin, TradeFlag.NOASSASSIN),
+    (Character.has_class_ranks, TradeFlag.NOBLACKGUARD),
+    (Character.has_class_ranks, TradeFlag.NODRAGON_DISCIPLE),
+    (Character.has_class_ranks, TradeFlag.NODUELIST),
+    (Character.has_class_ranks, TradeFlag.NODWARVEN_DEFENDER),
+    (Character.has_class_ranks, TradeFlag.NOELDRITCH_KNIGHT),
+    (Character.has_class_ranks, TradeFlag.NOHIEROPHANT),
+    (Character.has_class_ranks, TradeFlag.NOHORIZON_WALKER),
+    (Character.has_class_ranks, TradeFlag.NOLOREMASTER),
+    (Character.has_class_ranks, TradeFlag.NOMYSTIC_THEURGE),
+    (Character.has_class_ranks, TradeFlag.NOSHADOWDANCER),
+    (Character.has_class_ranks, TradeFlag.NOTHAUMATURGIST),
+)
+
+_RACE_REFUSALS = (
+    (Race.HUMAN.matches, TradeFlag.NOHUMAN),
+    (Race.ICER.matches, TradeFlag.NOICER),
+    (Race.SAIYAN.matches, TradeFlag.NOSAIYAN),
+    (Race.KONATSU.matches, TradeFlag.NOKONATSU),
+)
 
 
 def _is_ok_char(keeper: Character, ch: Character, shop: Shop) -> bool:
@@ -168,29 +261,10 @@ def _is_ok_char(keeper: Character, ch: Character, shop: Shop) -> bool:
     if ch.is_npc():
         return True
 
-    classes = (
-        (Sensei.ROSHI.matches, TradeFlag.NOWIZARD), (Sensei.PICCOLO.matches, TradeFlag.NOCLERIC), (Sensei.KRANE.matches, TradeFlag.NOROGUE),
-        (Sensei.BARDOCK.matches, TradeFlag.NOMONK), (Sensei.GINYU.matches, TradeFlag.NOPALADIN), (Sensei.NAIL.matches, TradeFlag.NOFIGHTER),
-        (Sensei.KABITO.matches, TradeFlag.NOBARBARIAN), (Sensei.FRIEZA.matches, TradeFlag.NOSORCERER), (Sensei.ANDSIX.matches, TradeFlag.NOBARD),
-        (Sensei.DABURA.matches, TradeFlag.NORANGER), (Sensei.TAPION.matches, TradeFlag.NODRUID), (Sensei.JINTO.matches, TradeFlag.NOARCANE_ARCHER),
-        (Sensei.TSUNA.matches, TradeFlag.NOARCANE_TRICKSTER), (Sensei.KURZAK.matches, TradeFlag.NOARCHMAGE),
-        (Character.is_assassin, TradeFlag.NOASSASSIN), (Character.has_class_ranks, TradeFlag.NOBLACKGUARD),
-        (Character.has_class_ranks, TradeFlag.NODRAGON_DISCIPLE), (Character.has_class_ranks, TradeFlag.NODUELIST),
-        (Character.has_class_ranks, TradeFlag.NODWARVEN_DEFENDER), (Character.has_class_ranks, TradeFlag.NOELDRITCH_KNIGHT),
-        (Character.has_class_ranks, TradeFlag.NOHIEROPHANT), (Character.has_class_ranks, TradeFlag.NOHORIZON_WALKER),
-        (Character.has_class_ranks, TradeFlag.NOLOREMASTER), (Character.has_class_ranks, TradeFlag.NOMYSTIC_THEURGE),
-        (Character.has_class_ranks, TradeFlag.NOSHADOWDANCER), (Character.has_class_ranks, TradeFlag.NOTHAUMATURGIST),
-    )  # fmt: skip
-    if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in classes):
+    if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in _CLASS_REFUSALS):
         _tell(keeper, f"{ch.display_name()} {MSG_NO_SELL_CLASS}")
         return False
-    races = (
-        (Race.HUMAN.matches, TradeFlag.NOHUMAN),
-        (Race.ICER.matches, TradeFlag.NOICER),
-        (Race.SAIYAN.matches, TradeFlag.NOSAIYAN),
-        (Race.KONATSU.matches, TradeFlag.NOKONATSU),
-    )
-    if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in races):
+    if any(is_(ch) and _trade_flagged(shop, flag) for is_, flag in _RACE_REFUSALS):
         _tell(keeper, f"{ch.display_name()} {MSG_NO_SELL_RACE}")
         return False
     return True
@@ -228,7 +302,7 @@ def _is_ok(keeper: Character, ch: Character, shop: Shop) -> bool:
     return _is_open(keeper, shop, True) and _is_ok_char(keeper, ch, shop)
 
 
-class _stack[T]:
+class _Stack[T]:
     """A shop expression's operators, or its values."""
 
     def __init__(self, none: T) -> None:
@@ -248,7 +322,7 @@ class _stack[T]:
         return self.none
 
 
-def _evaluate_operation(ops: _stack[ShopOperator], vals: _stack[int]) -> None:
+def _evaluate_operation(ops: _Stack[ShopOperator], vals: _Stack[int]) -> None:
     oper = ops.pop()
     if oper == ShopOperator.NOT:
         vals.push(int(not vals.pop()))
@@ -269,22 +343,14 @@ def _find_oper_num(token: str) -> ShopOperator | None:
 
 def _evaluate_expression(obj: Object, expr: str) -> bool:
     """Whether obj fits a shop's keyword expression: extra flags or names, with ( ) | & and ^ for not."""
-    expr = expr  # where the C string it was ended
     if not expr:  # Allows opening ( first.
         return True
 
-    ops, vals = _stack(ShopOperator.OPEN_PAREN), _stack(0)
-    at = 0
-    while at < len(expr):
-        if is_space(expr[at]):
-            at += 1
-            continue
-        oper = _find_oper_num(expr[at])
+    ops, vals = _Stack(ShopOperator.OPEN_PAREN), _Stack(0)
+    for token in _TOKEN.finditer(expr):
+        oper = _find_oper_num(token["op"]) if token["op"] else None
         if oper is None:
-            start = at
-            while at < len(expr) and not is_space(expr[at]) and _find_oper_num(expr[at]) is None:
-                at += 1
-            name = expr[start:at]
+            name = token["word"]
             index = next((i for i in range(ExtraFlag.count()) if name.lower() == ExtraFlag.labels()[i].lower()), None)
             if index is not None:
                 vals.push(int(has_flag(obj, nn(ExtraFlag.from_bit(index)))))
@@ -301,7 +367,6 @@ def _evaluate_expression(obj: Object, expr: str) -> bool:
                     return False
             else:
                 ops.push(temp)
-            at += 1
     while ops.top() is not None:
         _evaluate_operation(ops, vals)
     value = vals.pop()
@@ -609,7 +674,7 @@ def _shopping_buy(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
         charged = _buy_price(obj, shop, keeper, ch)
         goldamt += charged
         if not money:
-            ch.gold = ch.gold - charged
+            ch.gold -= charged
         else:
             text = f"IMM PURCHASE: {ch.display_name()} has purchased {obj.short_description} for free."
             g.send_to_imm(text)
@@ -633,7 +698,7 @@ def _shopping_buy(arg: str, ch: Character, keeper: Character, shop: Shop) -> Non
             buf = f"{ch.display_name()} Something screwy only gave you {bought}."
         _tell(keeper, buf)
     if not money:
-        keeper.gold = keeper.gold + goldamt
+        keeper.gold += goldamt
 
     tempstr = _times_message(ch.inventory.first(), "", bought)
     act(f"$n buys {tempstr}.", ch, obj, hide_invisible=False)
@@ -735,7 +800,7 @@ def _shopping_sell(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
     while obj is not None and keeper.gold + shop.bankAccount >= _sell_price(obj, shop, keeper, ch) and sold < sellnum:
         charged = _sell_price(obj, shop, keeper, ch)
         goldamt += charged
-        keeper.gold = keeper.gold - charged
+        keeper.gold -= charged
         sold += 1
         obj.leave()
         _slide_obj(obj, keeper, shop)  # Seems we don't use return value.
@@ -756,15 +821,15 @@ def _shopping_sell(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
     if ch.gold + goldamt > ch.maximum_gold():
         goldamt = (ch.gold + goldamt) - ch.maximum_gold()
         ch.gold = ch.maximum_gold()
-        ch.bank_gold = ch.bank_gold + goldamt
+        ch.bank_gold += goldamt
         ch.send("You couldn't hold all of the money. The rest was deposited for you.\r\n")
     else:
-        ch.gold = ch.gold + goldamt
+        ch.gold += goldamt
 
     if keeper.gold < MIN_OUTSIDE_BANK:
         goldamt = min(MAX_OUTSIDE_BANK - keeper.gold, shop.bankAccount)
         shop.bankAccount -= goldamt
-        keeper.gold = keeper.gold + goldamt
+        keeper.gold += goldamt
 
 
 def _shopping_value(arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
@@ -788,7 +853,10 @@ def _shopping_value(arg: str, ch: Character, keeper: Character, shop: Shop) -> N
 def _list_object(obj: Object, cnt: int, aindex: int, shop: Shop, keeper: Character, ch: Character) -> str:
     quantity = "Unlimited" if shop_producing(obj, shop) else f"{cnt}"
     if obj.type_flag in (ItemType.WAND, ItemType.STAFF):
-        itemname = f"{obj.short_description}{' (partially used)' if obj.value[VAL_WAND_CHARGES] < obj.value[VAL_WAND_MAXCHARGES] else ''}"
+        itemname = (
+            f"{obj.short_description}"
+            f"{' (partially used)' if obj.value[VAL_WAND_CHARGES] < obj.value[VAL_WAND_MAXCHARGES] else ''}"
+        )
     else:
         itemname = obj.short_description
     if has_flag(obj, ExtraFlag.BROKEN):
@@ -798,7 +866,10 @@ def _list_object(obj: Object, cnt: int, aindex: int, shop: Shop, keeper: Charact
     displevel = obj.level
     if obj.type_flag == ItemType.WEAPON and has_flag(obj, ExtraFlag.CUSTOM):
         displevel = 20
-    return f" {aindex:>2})  {quantity:>9} {pad_coloured(itemname, 36)} {displevel:>3} {add_commas(_buy_price(obj, shop, keeper, ch)):>13}\r\n"
+    return (
+        f" {aindex:>2})  {quantity:>9} {pad_coloured(itemname, 36)} {displevel:>3} "
+        f"{add_commas(_buy_price(obj, shop, keeper, ch)):>13}\r\n"
+    )
 
 
 def _shopping_list(arg: str, ch: Character, keeper: Character, shop: Shop) -> None:
@@ -812,7 +883,10 @@ def _shopping_list(arg: str, ch: Character, keeper: Character, shop: Shop) -> No
         _sort_keeper_objs(keeper, shop)
 
     name, _ = take_arg(arg)
-    buf = " ##   Available   Item                             Min. Lvl       Cost\r\n----------------------------------------------------------------------\r\n"
+    buf = (
+        " ##   Available   Item                             Min. Lvl       Cost\r\n"
+        "----------------------------------------------------------------------\r\n"
+    )
     for obj in keeper.inventory:
         if not ch.can_see_object(obj) or obj.cost <= 0:
             continue
@@ -899,10 +973,16 @@ def _customer_string(shop: Shop, detailed: bool) -> str:
 
 def _list_all_shops(ch: Character) -> None:
     g = ch.world
-    buf = " ##   Virtual   Where    Keeper    Buy   Sell   Customers\r\n---------------------------------------------------------\r\n"
+    buf = (
+        " ##   Virtual   Where    Keeper    Buy   Sell   Customers\r\n"
+        "---------------------------------------------------------\r\n"
+    )
     for number, shop in enumerate(g.shops.all(), 1):
-        buf1 = "<NONE>" if shop.keeper is None else f"{raw_or_none(nn(g.mob_proto(shop.keeper)).vnum):>6}"
-        buf += f"{number:>3}   {raw_or_none(shop.vnum):>6}   {shop.in_room[0].value if shop.in_room else -1:>6}    {buf1}   {shop.profit_sell:>3.2f}   {shop.profit_buy:>3.2f}    {_customer_string(shop, False)}\r\n"
+        buf1 = "<NONE>" if shop.keeper is None else f"{nn(g.mob_proto(shop.keeper)).vnum:>6}"
+        buf += (
+            f"{number:>3}   {shop.vnum:>6}   {shop.in_room[0].value if shop.in_room else -1:>6}    {buf1}   "
+            f"{shop.profit_sell:>3.2f}   {shop.profit_buy:>3.2f}    {_customer_string(shop, False)}\r\n"
+        )
     ch.send(buf)
 
 
@@ -930,13 +1010,11 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
         place += 1
         if other is shop:
             break
-    ch.send(f"Vnum:       [{raw_or_none(shop.vnum):>5}], Rnum: [{place:>5}]\r\n")
+    ch.send(f"Vnum:       [{shop.vnum:>5}], Rnum: [{place:>5}]\r\n")
 
     ch.send("Rooms:      ")
     rooms = [
-        f"{room_get_name(g, temp)} (#{raw_or_none(temp)})"
-        if g.room(temp) is not None
-        else f"<UNKNOWN> (#{raw_or_none(temp)})"
+        f"{room_get_name(g, temp)} (#{temp})" if g.room(temp) is not None else f"<UNKNOWN> (#{temp})"
         for temp in shop.in_room
     ]
     if not _wrapped(ch, rooms, 12):
@@ -947,7 +1025,8 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
     ch.send("\r\nShopkeeper: ")
     if shop.keeper is not None:
         ch.send(
-            f"{nn(g.mob_proto(shop.keeper)).display_name()} (#{raw_or_none(nn(g.mob_proto(shop.keeper)).vnum)}), Special Function: {'YES' if shop.func is not None else 'NO'}\r\n"
+            f"{nn(g.mob_proto(shop.keeper)).display_name()} (#{nn(g.mob_proto(shop.keeper)).vnum}), Special Function: "
+            f"{'YES' if shop.func is not None else 'NO'}\r\n"
         )
         k = next((i for i in g.each_character() if i.nr == shop.keeper), None)  # get_char_num()
         if k is not None:
@@ -961,9 +1040,7 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
     ch.send(f"Customers:  {customers or 'None'}\r\n")
 
     ch.send("Produces:   ")
-    products = [
-        f"{nn(g.obj_proto(p)).short_description} (#{raw_or_none(nn(g.obj_proto(p)).vnum)})" for p in shop.producing
-    ]
+    products = [f"{nn(g.obj_proto(p)).short_description} (#{nn(g.obj_proto(p)).vnum})" for p in shop.producing]
     if not _wrapped(ch, products, 12):
         return
     if not products:
@@ -977,7 +1054,8 @@ def _list_detailed_shop(ch: Character, shop: Shop) -> None:
         ch.send("Buys:       Nothing!")
 
     ch.send(
-        f"\r\nBuy at:     [{shop.profit_sell:>4.2f}], Sell at: [{shop.profit_buy:>4.2f}], Open: [{shop.open1}-{shop.close1}, {shop.open2}-{shop.close2}]\r\n"
+        f"\r\nBuy at:     [{shop.profit_sell:>4.2f}], Sell at: [{shop.profit_buy:>4.2f}], Open: "
+        f"[{shop.open1}-{shop.close1}, {shop.open2}-{shop.close2}]\r\n"
     )
     ch.send(f"Bits:       {shop.bitvector.mask_label_list() or 'None '}\r\n")
 

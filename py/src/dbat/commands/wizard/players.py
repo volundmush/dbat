@@ -63,7 +63,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import raw_or_none, room_vnum, vnum_or_none, zone_vnum
+from dbat.vnum import room_vnum, vnum_or_none, zone_vnum
 lazy from dbat.systems.guild import print_skills_by_type
 
 __all__ = [
@@ -837,7 +837,7 @@ def _set_loadroom(s: _Setting) -> bool:
         return s.says("That room does not exist!\r\n", False)
     set_flag(s.vict, PlayerFlag.LOADROOM, True)
     s.vict.load_room = room
-    s.ch.send(f"{s.vict.display_name()} will enter at room #{raw_or_none(s.vict.load_room)}.\r\n")
+    s.ch.send(f"{s.vict.display_name()} will enter at room #{s.vict.load_room}.\r\n")
     return True
 
 

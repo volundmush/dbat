@@ -1,8 +1,6 @@
 """ASCII maps, as libs/dbat/src/systems/maputils.cpp (Kyle Goodwin, 1998; Paolo Libardi): the space radar (printmap)
 and the ships it pings."""
 
-# ruff: noqa: E501, SIM102 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.consts import MAP_COLS, MAP_ROWS, Direction, ItemType, RoomFlag
@@ -39,14 +37,14 @@ def _ping_ship(g: GameWorld, vnum: obj_vnum | None, vnum2: obj_vnum | None) -> N
 
 
 def _checkship(g: GameWorld, rnum: room_vnum | None, vnum: obj_vnum | None) -> bool:
-
-    there = False
-    for item in g.room_contents(rnum):
-        if not has_flag(g.room(rnum), RoomFlag.NEBULA):
-            if item.type_flag == ItemType.VEHICLE and not there:
-                there = True
-                _ping_ship(g, item.item_number, vnum)
-    return there
+    """Whether a ship is in rnum (none is seen in a nebula), pinging the first one's controls."""
+    if has_flag(g.room(rnum), RoomFlag.NEBULA):
+        return False
+    ship = next((item for item in g.room_contents(rnum) if item.type_flag == ItemType.VEHICLE), None)
+    if ship is None:
+        return False
+    _ping_ship(g, ship.item_number, vnum)
+    return True
 
 
 def _marks(letter: str, there: bool, enemy: bool, tail: str = "") -> str:
@@ -64,14 +62,25 @@ def _getmapchar(rnum: room_vnum | None, ch: Character, start: room_vnum | None, 
     enemy = _checkship(g, rnum, vnum)
     if rnum in (ch.buoy(1), ch.buoy(2), ch.buoy(3)):
         return _marks("@WB", there, enemy)  # Buoy
-    for flag, letter in ((RoomFlag.EORBIT, "@GE"), (RoomFlag.CORBIT, "@MC"), (RoomFlag.FORBIT, "@CF"),
-                         (RoomFlag.KORBIT, "@mK"), (RoomFlag.NORBIT, "@gN")):  # fmt: skip
+    for flag, letter in (
+        (RoomFlag.EORBIT, "@GE"),
+        (RoomFlag.CORBIT, "@MC"),
+        (RoomFlag.FORBIT, "@CF"),
+        (RoomFlag.KORBIT, "@mK"),
+        (RoomFlag.NORBIT, "@gN"),
+    ):
         if has_flag(g.room(rnum), flag):
             return _marks(letter, there, enemy)
     if rnum == room_vnum(50772):
         return _marks("@cZ", there, enemy)  # Zenith
-    for flag, letter in ((RoomFlag.VORBIT, "@YV"), (RoomFlag.AORBIT, "@BA"), (RoomFlag.YORBIT, "@MY"),
-                         (RoomFlag.KANORB, "@CK"), (RoomFlag.ARLORB, "@mA"), (RoomFlag.NEBULA, "@m&")):  # fmt: skip
+    for flag, letter in (
+        (RoomFlag.VORBIT, "@YV"),
+        (RoomFlag.AORBIT, "@BA"),
+        (RoomFlag.YORBIT, "@MY"),
+        (RoomFlag.KANORB, "@CK"),
+        (RoomFlag.ARLORB, "@mA"),
+        (RoomFlag.NEBULA, "@m&"),
+    ):
         if has_flag(g.room(rnum), flag):
             return _marks(letter, there, enemy)
     if rnum == room_vnum(38028):
@@ -107,13 +116,28 @@ def _findcoord(g: GameWorld, rnum: room_vnum | None) -> tuple[int, int]:
     return 0, 0
 
 
-_KEY = ("@b     [@CR. Key@b]     | ", "@GEE@D:@w Earth@b         | ", "@gNN@D:@w Namek@b         | ",
-        "@YVV@D:@w Vegeta@b        | ", "@CFF@D:@w Frigid@b        | ", "@mKK@D:@w Konack@b        | ",
-        "@BAA@D:@w Aether@b        | ", "@MYY@D:@w Yardrat@b       | ", "@CKK@D:@w Kanassa@b       | ",
-        "@mAA@D:@w Arlia@b         | ", "@cZZ@D:@w Zenith@b        | ", "@MCC@D:@w Cerria@b        | ",
-        "@WBB@D:@w Buoy@b          | ", "@m&&@D:@w Nebula@b        | ", "@yQQ@D:@w Asteroid@b      | ",
-        "@y::@D:@w Asteroid Field@b| ", "@b@1**@n@D:@w Wormhole@b      | ", "@DSS@D:@w S. Station@b    | ",
-        " @r#@D:@w Unknown Ship@b  | ", "@6  @n@D:@w Star@b          | ")  # fmt: skip
+_KEY = (
+    "@b     [@CR. Key@b]     | ",
+    "@GEE@D:@w Earth@b         | ",
+    "@gNN@D:@w Namek@b         | ",
+    "@YVV@D:@w Vegeta@b        | ",
+    "@CFF@D:@w Frigid@b        | ",
+    "@mKK@D:@w Konack@b        | ",
+    "@BAA@D:@w Aether@b        | ",
+    "@MYY@D:@w Yardrat@b       | ",
+    "@CKK@D:@w Kanassa@b       | ",
+    "@mAA@D:@w Arlia@b         | ",
+    "@cZZ@D:@w Zenith@b        | ",
+    "@MCC@D:@w Cerria@b        | ",
+    "@WBB@D:@w Buoy@b          | ",
+    "@m&&@D:@w Nebula@b        | ",
+    "@yQQ@D:@w Asteroid@b      | ",
+    "@y::@D:@w Asteroid Field@b| ",
+    "@b@1**@n@D:@w Wormhole@b      | ",
+    "@DSS@D:@w S. Station@b    | ",
+    " @r#@D:@w Unknown Ship@b  | ",
+    "@6  @n@D:@w Star@b          | ",
+)
 
 
 def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum | None) -> None:
@@ -141,11 +165,23 @@ def printmap(rnum: room_vnum | None, ch: Character, type_: int, vnum: obj_vnum |
             elif count == 2:
                 buf += f"@w       @w|{' @CN ' if has(Direction.NORTH) else '   '}@w|            "
             elif count == 3:
-                buf += f"@w @w|{' @CNW' if has(Direction.NORTHWEST) else '   '}@w| |{' @YU ' if has(Direction.UP) else '   '}@w| |{'@CNE ' if has(Direction.NORTHEAST) else '   '}@w|      "
+                buf += (
+                    f"@w @w|{' @CNW' if has(Direction.NORTHWEST) else '   '}@w| "
+                    f"|{' @YU ' if has(Direction.UP) else '   '}@w| "
+                    f"|{'@CNE ' if has(Direction.NORTHEAST) else '   '}@w|      "
+                )
             elif count == 4:
-                buf += f"@w @w|{'  @CW' if has(Direction.WEST) else '   '}@w| |{'@m I ' if has(Direction.INSIDE) else ('@mOUT' if has(Direction.OUTSIDE) else '   ')}@w| |{'@CE  ' if has(Direction.EAST) else '   '}@w|      "
+                buf += (
+                    f"@w @w|{'  @CW' if has(Direction.WEST) else '   '}@w| "
+                    f"|{'@m I ' if has(Direction.INSIDE) else ('@mOUT' if has(Direction.OUTSIDE) else '   ')}@w| "
+                    f"|{'@CE  ' if has(Direction.EAST) else '   '}@w|      "
+                )
             elif count == 5:
-                buf += f"@w @w|{' @CSW' if has(Direction.SOUTHWEST) else '   '}@w| |{' @YD ' if has(Direction.DOWN) else '   '}@w| |{'@CSE ' if has(Direction.SOUTHEAST) else '   '}@w|      "
+                buf += (
+                    f"@w @w|{' @CSW' if has(Direction.SOUTHWEST) else '   '}@w| "
+                    f"|{' @YD ' if has(Direction.DOWN) else '   '}@w| "
+                    f"|{'@CSE ' if has(Direction.SOUTHEAST) else '   '}@w|      "
+                )
             elif count == 6:
                 buf += f"@w       @w|{' @CS ' if has(Direction.SOUTH) else '   '}@w|            "
             else:

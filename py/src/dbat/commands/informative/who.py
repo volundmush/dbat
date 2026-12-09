@@ -376,7 +376,7 @@ def _print_object_location(num: int, obj: Object, ch: Character, recur: bool) ->
     worn_by = obj.worn_by
     in_obj = obj.in_obj
     if obj.in_room is not None:
-        ch.send(f"[{raw_or_none(obj.in_room):>5}] {room_get_name(g, obj.in_room)}\r\n")
+        ch.send(f"[{obj.in_room:>5}] {room_get_name(g, obj.in_room)}\r\n")
     elif carried_by is not None:
         ch.send(f"carried by {carried_by.name_seen_by(ch)} in room [{raw_or_none(carried_by.in_room)}]\r\n")
     elif worn_by is not None:
@@ -440,7 +440,7 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
                 )
             else:
                 ch.send(
-                    f"{i.display_name():<20} - [{raw_or_none(i.in_room):>5}]   {_planet_name(g, i.in_room):<14} "
+                    f"{i.display_name():<20} - [{i.in_room:>5}]   {_planet_name(g, i.in_room):<14} "
                     f"{room_get_name(g, i.in_room)}\r\n"
                 )
         return
@@ -457,9 +457,7 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
         if not ch.can_see(tch) or tch.in_room is None or not isname(arg, tch.name):
             continue
         num += 1
-        ch.send(
-            f"M{num:>3}. {tch.display_name():<25} - [{raw_or_none(tch.in_room):>5}] {room_get_name(g, tch.in_room):<25}"
-        )
+        ch.send(f"M{num:>3}. {tch.display_name():<25} - [{tch.in_room:>5}] {room_get_name(g, tch.in_room):<25}")
         script = tch.script
         if tch.is_npc() and script is not None:
             first = nn(script.triggers[0] if script.triggers else None)  # (a mob with an empty script: the C++ crashes)
