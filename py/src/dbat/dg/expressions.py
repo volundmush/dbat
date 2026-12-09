@@ -10,7 +10,7 @@ from dataclasses import field as dc_field  # var_ref has a field called field
 from enum import Enum
 from typing import TYPE_CHECKING
 
-from dbat.util.ctype import is_alpha, is_digit, is_space
+from dbat.util.ctype import SPACES, is_alpha, is_digit, is_space
 from dbat.util.stringutils import parse_int
 
 __all__ = [
@@ -225,10 +225,7 @@ def _next_token(text: str, p: int) -> int:
 
 def _compile(text: str, depth_left: int) -> Expression:
     e = Expression()
-    i = 0
-    while i < len(text) and is_space(text[i]):
-        i += 1
-    text = text[i:]
+    text = text.lstrip(SPACES)
     if depth_left <= 0:
         return e  # never read: the evaluator stops before it
 
@@ -294,12 +291,7 @@ def _div(a: int, b: int) -> int:
 
 def _operand(text: str) -> str:
     """An operand, without the spaces at either end."""
-    i, j = 0, len(text)
-    while i < j and is_space(text[i]):
-        i += 1
-    while j > i and is_space(text[j - 1]):
-        j -= 1
-    return text[i:j]
+    return text.strip(SPACES)
 
 
 def _bool(b: bool) -> str:
@@ -388,10 +380,8 @@ def evaluate_text(g: GameWorld, text: str, go: owner_ptr, sc: ScriptData | None,
 
 def is_true(value: str) -> bool:
     """Whether a condition's value counts as true: anything but nothing or a leading 0."""
-    i = 0
-    while i < len(value) and is_space(value[i]):
-        i += 1
-    return i < len(value) and value[i] != "0"
+    value = value.lstrip(SPACES)
+    return value != "" and not value.startswith("0")
 
 
 def case_matches(subject: str, value: str) -> bool:

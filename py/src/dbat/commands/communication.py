@@ -689,7 +689,7 @@ class CmdPage(Command):
 
 
 @dataclass(frozen=True, slots=True)
-class _channel:
+class _Channel:
     """A channel: the preference that keeps it from being heard, its history, the messages for
     one who can't use it, its name and for one not on it, and its colour."""
 
@@ -701,7 +701,7 @@ class _channel:
     colour: str
 
 
-_MUSIC = _channel(
+_MUSIC = _Channel(
     PrefFlag.NOMUSIC,
     History.HOLLER,
     "You cannot music!!\r\n",
@@ -709,10 +709,10 @@ _MUSIC = _channel(
     "You aren't even on the channel!\r\n",
     "@[10]",
 )
-_SHOUT = _channel(
+_SHOUT = _Channel(
     PrefFlag.DEAF, History.SHOUT, "You cannot shout!!\r\n", "shout", "Turn off your noshout flag first!\r\n", "@[9]"
 )
-_GOSSIP = _channel(
+_GOSSIP = _Channel(
     PrefFlag.NOGOSS,
     History.GOSSIP,
     "You cannot ooc!!\r\n",
@@ -720,7 +720,7 @@ _GOSSIP = _channel(
     "You aren't even on the channel!\r\n",
     "@[10]",
 )
-_NEWBIE = _channel(
+_NEWBIE = _Channel(
     PrefFlag.NOAUCT,
     History.AUCTION,
     "You cannot newbie!!\r\n",
@@ -728,7 +728,7 @@ _NEWBIE = _channel(
     "You aren't even on the channel!\r\n",
     "@[11]",
 )
-_GRATS = _channel(
+_GRATS = _Channel(
     PrefFlag.NOGRATZ,
     History.GRATS,
     "You cannot congratulate!\r\n",
@@ -737,12 +737,12 @@ _GRATS = _channel(
     "@[12]",
 )
 # quirk: reads pref_flag::brief (0), meant as no flag
-_GEMOTE = _channel(
+_GEMOTE = _Channel(
     PrefFlag.BRIEF, None, "You cannot gemote!!\r\n", "gemote", "You aren't even on the channel!\r\n", "@[10]"
 )
 
 
-def _hears(ch: Character, i: GameSession, c: _channel) -> bool:
+def _hears(ch: Character, i: GameSession, c: _Channel) -> bool:
     """Whether whoever is at i hears ch on the channel."""
     g = ch.world
     who = i.character
@@ -756,7 +756,7 @@ def _hears(ch: Character, i: GameSession, c: _channel) -> bool:
     return c is not _SHOUT or (room_get_zone(g, ch.in_room) is room_get_zone(g, who.in_room) and who.is_awake())
 
 
-def _heard_as(ch: Character, who: Character, c: _channel, text: list[str]) -> str:
+def _heard_as(ch: Character, who: Character, c: _Channel, text: list[str]) -> str:
     """What `who` hears of ch on the channel, as act() takes it."""
     g = ch.world
     if g.config_info.play.enable_languages:
@@ -799,7 +799,7 @@ def _count_spam(ch: Character) -> None:
 class Channel(Command):
     """A line said on a channel, to everyone who hears it."""
 
-    channel: ClassVar[_channel]
+    channel: ClassVar[_Channel]
 
     def execute(self) -> None:
         g, ch, argument = self.g, self.ch, self.args

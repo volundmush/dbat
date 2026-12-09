@@ -54,7 +54,6 @@ from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis,
 from dbat.systems.weather import star_phase
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.asserts import nn
-from dbat.util.ctype import is_digit, is_space
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import (
     CAP,
@@ -1111,21 +1110,7 @@ def _find_set_field(field: str) -> _SetField:
 
 def _strtoll(s: str) -> int:
     """strtoll(s, nullptr, 10): leading spaces, a sign and digits, held to a long long's range; 0 for none."""
-    i = 0
-    while i < len(s) and is_space(s[i]):
-        i += 1
-    negative = False
-    if i < len(s) and s[i] in "+-":
-        negative = s[i] == "-"
-        i += 1
-    start = i
-    while i < len(s) and is_digit(s[i]):
-        i += 1
-    if i == start:
-        return 0
-    v = int(s[start:i])
-    v = -v if negative else v
-    return max(-(2**63), min(2**63 - 1, v))
+    return max(-(2**63), min(2**63 - 1, parse_int(s)))
 
 
 def _perform_set(ch: Character, vict: Character, f: _SetField, val_arg: str) -> bool:

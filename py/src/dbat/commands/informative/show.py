@@ -540,20 +540,16 @@ _OBJ_DIAGNOSIS = (
     (30, "has some big nasty scrapes and scratches."),
     (15, "looks pretty damaged."),
     (0, "is in awful condition."),
-    (-1, "is in need of repair."),
 )
+_OBJ_NEEDS_REPAIR = "is in need of repair."  # under 0
 
 
 def diag_obj_to_char(obj: Object, ch: Character) -> None:
     objs = obj.short_description_for(ch)
     max_health = obj.value[VAL_ALL_MAXHEALTH]
     percent = 100 * obj.value[VAL_ALL_HEALTH] // max_health if max_health > 0 else 0  # How could MAX_HIT be < 1??
-    ar_index = 0
-    while _OBJ_DIAGNOSIS[ar_index][0] >= 0:
-        if percent >= _OBJ_DIAGNOSIS[ar_index][0]:
-            break
-        ar_index += 1
-    ch.send(f"\r\n{upper_first(objs)} {_OBJ_DIAGNOSIS[ar_index][1]}\r\n")
+    diagnosis = next((text for least, text in _OBJ_DIAGNOSIS if percent >= least), _OBJ_NEEDS_REPAIR)
+    ch.send(f"\r\n{upper_first(objs)} {diagnosis}\r\n")
 
 
 _CHAR_DIAGNOSIS = (
@@ -568,18 +564,15 @@ _CHAR_DIAGNOSIS = (
     (20, "@wis @rstruggling@w to @msurvive@w."),
     (10, "@wis in @mawful condition@w."),
     (0, "@Ris barely alive.@w"),
-    (-1, "@ris nearly dead.@w"),
 )
+_CHAR_NEARLY_DEAD = "@ris nearly dead.@w"  # quirk: meant for under 0, but nothing is said there
 
 
 def diag_char_to_char(i: Character, ch: Character) -> None:
     percent = int(clampHealth(i.health) * 100.0)
-    ar_index = 0
-    while _CHAR_DIAGNOSIS[ar_index][0] >= 0:
-        if percent >= _CHAR_DIAGNOSIS[ar_index][0]:
-            ch.send(f"{_CHAR_DIAGNOSIS[ar_index][1]}\r\n")
-            return
-        ar_index += 1
+    diagnosis = next((text for least, text in _CHAR_DIAGNOSIS if percent >= least), None)
+    if diagnosis is not None:
+        ch.send(f"{diagnosis}\r\n")
 
 
 # A player's limbs as they're looked at: (limb, its label, the flag that keeps it from looking whole (quirk: the

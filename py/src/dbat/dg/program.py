@@ -13,7 +13,7 @@ from enum import Enum
 
 from dbat.dg.expressions import Expression, Template, compile_expression, compile_template, max_expression_depth
 from dbat.util.args import skip_spaces
-from dbat.util.ctype import is_alpha, is_digit, is_space, lower
+from dbat.util.ctype import SPACES, is_alpha, is_digit, is_space, lower
 
 __all__ = [
     "BreakNode",
@@ -191,9 +191,7 @@ class Program:
 def _classify(ln: Line) -> None:
     """Sorts a line into its kind, and finds a keyword's argument."""
     s = ln.text
-    ln.indent = 0
-    while ln.indent < len(s) and is_space(s[ln.indent]):
-        ln.indent += 1
+    ln.indent = len(s) - len(s.lstrip(SPACES))
     ln.arg = len(s)
     if ln.indent == len(s):
         ln.kw = Keyword.blank
@@ -262,7 +260,7 @@ def readable_wait(arg: str) -> bool:
     return _starts_with_number(arg)
 
 
-class _parser:
+class _Parser:
     def __init__(self, p: Program) -> None:
         self.p = p
         self.at = 0  # the line being read
@@ -417,4 +415,4 @@ class _parser:
 
 def parse(p: Program) -> None:
     """Parses p's lines into its body, or its errors."""
-    _parser(p).run()
+    _Parser(p).run()

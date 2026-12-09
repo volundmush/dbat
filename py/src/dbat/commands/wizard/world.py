@@ -731,15 +731,13 @@ class CmdZpurge(Command):
         if stored is None or not ch.can_edit_zone(stored):
             ch.send(f"You cannot purge that zone. Try {raw_or_none(ch.olc_zone)}.\r\n")
             return
-        room = stored.bot
-        while room <= stored.top:
-            if g.room(room_vnum(room)) is not None:
-                for mob in g.room_people(room_vnum(room)):
+        for room in map(room_vnum, range(stored.bot, stored.top + 1)):
+            if g.room(room) is not None:
+                for mob in g.room_people(room):
                     if mob.is_npc():
                         mob.extract()
-                for obj in g.room_contents(room_vnum(room)):
+                for obj in g.room_contents(room):
                     obj.extract()
-            room += 1
         ch.send(f"All mobiles and objects in zone {zone} purged.\r\n")
         mudlog(
             g,

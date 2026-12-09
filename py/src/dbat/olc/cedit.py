@@ -32,9 +32,9 @@ from dbat.systems.spec_assign import assign_rooms
 from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
 from dbat.util.cscan import c_strtod, strtof_prefix
-from dbat.util.ctype import is_digit, is_space
+from dbat.util.ctype import is_space
 from dbat.util.log import mud_log, mudlog
-from dbat.util.stringutils import parse_int
+from dbat.util.stringutils import parse_int, take_int
 from dbat.value_semantics import assign
 from dbat.vnum import raw_or_none, room_vnum, vnum_or_none
 lazy from dbat.net.session import GameSession
@@ -985,19 +985,10 @@ def _reassign_rooms(g: GameWorld) -> None:
 
 def _whole_number(typed: str) -> int | None:
     """An integer, with trailing spaces only"""
-    text = typed  # as strtol() read it
-    at = 0
-    while at < len(text) and is_space(text[at]):
-        at += 1
-    start = at
-    if at < len(text) and text[at] in "+-":
-        at += 1
-    digits = at
-    while at < len(text) and is_digit(text[at]):
-        at += 1
-    if at == digits or not all(is_space(c) for c in text[at:]):
+    taken = take_int(typed)  # as strtol() read it
+    if taken is None or not all(is_space(c) for c in taken[1]):
         return None
-    read = parse_int(text[start:at])  # held to a long long's range, so past an int
+    read = taken[0]  # held to a long long's range, so past an int
     if read < -(2**31) or read > INT_MAX:
         return None
     return read

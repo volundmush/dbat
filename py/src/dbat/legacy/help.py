@@ -40,13 +40,13 @@ class _HelpLines:
 
 
 @dataclass(slots=True)
-class _entry:
+class _Entry:
     key: str  # its keywords line, with "\r\n" after it
     text: str
     min_level: int = 0
 
 
-def _read_entry(lines: _HelpLines, loading: bool) -> _entry | None:
+def _read_entry(lines: _HelpLines, loading: bool) -> _Entry | None:
     """The next entry, or None at the "$" that ends the file. With loading set, what is cut short or missing is
     logged."""
 
@@ -65,7 +65,7 @@ def _read_entry(lines: _HelpLines, loading: bool) -> _entry | None:
         if size < _ENTRY_ROOM:  # (the rest is cut off below)
             parts.append(f"{line}\r\n")
             size += len(line) + 2
-    entry = _entry(key=parts[0], text="".join(parts))
+    entry = _Entry(key=parts[0], text="".join(parts))
     if len(entry.text) >= _ENTRY_ROOM:
         entry.text = entry.text[: _ENTRY_ROOM - len(_TRUNCATED)] + _TRUNCATED
         if loading:
@@ -90,7 +90,7 @@ def _each_keyword(key: str, fn: Callable[[str, int], None]) -> None:
             n += 1
 
 
-def _read_entries(reader: TextReader, loading: bool, fn: Callable[[_entry], None]) -> None:
+def _read_entries(reader: TextReader, loading: bool, fn: Callable[[_Entry], None]) -> None:
     lines = _HelpLines(reader)
     while True:
         entry = _read_entry(lines, loading)
@@ -103,7 +103,7 @@ def count(reader: TextReader) -> int:
     """How many keywords the file's entries have, read as far as it can be (the boot's count)."""
     count = [0]
 
-    def count_one(entry: _entry) -> None:
+    def count_one(entry: _Entry) -> None:
         def add(_word: str, _n: int) -> None:
             count[0] += 1
 
@@ -117,7 +117,7 @@ def count(reader: TextReader) -> int:
 def loads(g: GameWorld, reader: TextReader) -> None:
     """A help file's entries, into g.help_table: once for each keyword."""
 
-    def add_entry(entry: _entry) -> None:
+    def add_entry(entry: _Entry) -> None:
         def add(keyword: str, n: int) -> None:
             g.help_table.append(HelpEntry(keywords=keyword, entry=entry.text, duplicate=n, min_level=entry.min_level))
 

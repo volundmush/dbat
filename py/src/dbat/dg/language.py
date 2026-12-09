@@ -18,7 +18,7 @@ lazy from dbat.dg.triggers import Trigger
 lazy from dbat.dg.uids import Uid
 
 if TYPE_CHECKING:
-    from dbat.dg.interpreter import _runner  # pyright: ignore[reportPrivateUsage]
+    from dbat.dg.interpreter import _Runner  # pyright: ignore[reportPrivateUsage]
     from dbat.dg.scripts import ScriptData
     from dbat.dg.triggers import owner_ptr
     from dbat.entities import Character, Object, Room
@@ -53,7 +53,7 @@ class CommandCall:
     trig: Trigger
     cmd: str  # the line, substituted
     at: int  # its line, in trig.run's program
-    runner: _runner
+    runner: _Runner
 
 
 # ---- the pulses' checks ------------------------------------------------------------------------------------------

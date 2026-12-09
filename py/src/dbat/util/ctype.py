@@ -4,9 +4,10 @@ code uses these instead (PYTHON_PORT.md §0, "Character classes")."""
 
 from __future__ import annotations
 
-__all__ = ["is_alpha", "is_digit", "is_punct", "is_space", "lower", "to_lower", "to_upper", "upper"]
+__all__ = ["SPACES", "is_alpha", "is_digit", "is_punct", "is_space", "lower", "to_lower", "to_upper", "upper"]
 
-_SPACES = frozenset(" \t\n\v\f\r")
+SPACES = " \t\n\v\f\r"  # for str.strip(): what isspace() calls a space
+_SPACES = frozenset(SPACES)
 _LOWER = str.maketrans("ABCDEFGHIJKLMNOPQRSTUVWXYZ", "abcdefghijklmnopqrstuvwxyz")
 _UPPER = str.maketrans("abcdefghijklmnopqrstuvwxyz", "ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 

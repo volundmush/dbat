@@ -88,7 +88,7 @@ def _str_add(mob: Character, value: str, number: int) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _espec:
+class _ESpec:
     """An E mob's "<keyword>: <value>" line. read is given the value and the number it starts with (as atoi() reads
     it), and is None for a keyword accepted and ignored; write gives the value to save, or None to leave the line
     out, and is None for a keyword never written."""
@@ -128,23 +128,23 @@ _IGNORED = ("Hit", "Mana", "Moves", "AffectV", "Feat", "Skill", "SkillMod", "Cla
 
 _ESPECS = (
     # written, in this order
-    _espec("Size", _set_size, lambda m: get_size(m).id if get_size(m) is not m.race.size else None),
-    _espec("BareHandAttack", _set_attack, lambda m: _unless_zero(m.mob_specials.attack_type)),
-    _espec("Str", _set_abil("str"), _get_abil("str")),
-    _espec("Dex", _set_abil("dex"), _get_abil("dex")),
-    _espec("Int", _set_abil("intel"), _get_abil("intel")),
-    _espec("Wis", _set_abil("wis"), _get_abil("wis")),
-    _espec("Con", _set_abil("con"), _get_abil("con")),
-    _espec("Cha", _set_abil("cha"), _get_abil("cha")),
+    _ESpec("Size", _set_size, lambda m: get_size(m).id if get_size(m) is not m.race.size else None),
+    _ESpec("BareHandAttack", _set_attack, lambda m: _unless_zero(m.mob_specials.attack_type)),
+    _ESpec("Str", _set_abil("str"), _get_abil("str")),
+    _ESpec("Dex", _set_abil("dex"), _get_abil("dex")),
+    _ESpec("Int", _set_abil("intel"), _get_abil("intel")),
+    _ESpec("Wis", _set_abil("wis"), _get_abil("wis")),
+    _ESpec("Con", _set_abil("con"), _get_abil("con")),
+    _ESpec("Cha", _set_abil("cha"), _get_abil("cha")),
     # read only
-    _espec("MaxHit", _set_max("max_hit"), None),
-    _espec("MaxMana", _set_max("max_mana"), None),
-    _espec("MaxMoves", _set_max("max_move"), None),
-    _espec("StrAdd", _str_add, None),
-    _espec("Affect", _affect, None),
+    _ESpec("MaxHit", _set_max("max_hit"), None),
+    _ESpec("MaxMana", _set_max("max_mana"), None),
+    _ESpec("MaxMoves", _set_max("max_move"), None),
+    _ESpec("StrAdd", _str_add, None),
+    _ESpec("Affect", _affect, None),
     # accepted and ignored: an instance's points, and what NPCs no longer have
     *(
-        _espec(k, None, None)
+        _ESpec(k, None, None)
         for k in ("Hit", "Mana", "Moves", "AffectV", "Feat", "Skill", "SkillMod", "Class", "EpicClass")
     ),
 )

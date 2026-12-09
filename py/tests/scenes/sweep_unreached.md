@@ -94,4 +94,6 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
                    goes into their channel history
  S6  messages.py   a social with a body part puts the part's text in act()'s object slot, and it reaches the mobs' act
                    triggers as if it were an object (setting %object% from a string would crash)
+ S7  show.py       a character under 0% health shows no diagnosis: "is nearly dead." is in the table, but the loop
+                   stopped at its row before testing it (_CHAR_NEARLY_DEAD keeps the text)
 ```

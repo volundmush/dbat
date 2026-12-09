@@ -116,12 +116,12 @@ class RunResult:
     owner_gone: bool = False
 
 
-class _outcome(Enum):
+class _Outcome(Enum):
     end = 0  # the run is over
     pause = 1  # it keeps its place: it waits, or its owner was purged
 
 
-class _runner:
+class _Runner:
     def __init__(self, g: GameWorld, go: owner_ptr, trig: Trigger, gone: list[bool]) -> None:
         self.g = g
         self.go = go
@@ -134,7 +134,7 @@ class _runner:
         self.ret_val = 1
         self.passes = 0  # loop passes since this call began, or since a while last found its condition false
 
-    def run(self) -> _outcome:
+    def run(self) -> _Outcome:
         frames = _run_of(self.trig).frames
         while not self.trig.extracted and frames:
             f = frames[-1]
@@ -148,7 +148,7 @@ class _runner:
             o = self._step(n)
             if o is not None:
                 return o
-        return _outcome.end
+        return _Outcome.end
 
     def _line(self, at: int) -> Line:
         return self.prog.lines[at]
@@ -166,7 +166,7 @@ class _runner:
     def _enter(self, role: BlockRole, body: block, nxt: int, of: node) -> None:
         _run_of(self.trig).frames.append(Frame(role, body, nxt, of))
 
-    def _close_block(self) -> _outcome | None:
+    def _close_block(self) -> _Outcome | None:
         """The innermost block has run to its end."""
         from dbat.dg.diagnostics import script_log
         from dbat.dg.language import schedule_wait
@@ -175,7 +175,7 @@ class _runner:
         frames = run.frames
         f = frames[-1]
         if f.role == BlockRole.script:
-            return _outcome.end
+            return _Outcome.end
         if f.role in (BlockRole.branch, BlockRole.cases):
             assert f.of is not None
             self._at(_closing_line(f.of))
@@ -193,13 +193,13 @@ class _runner:
         run.passes += 1
         if self.passes == PASSES_BEFORE_A_REST:
             schedule_wait(self.g, self.go, self.trig, 1)
-            return _outcome.pause
+            return _Outcome.pause
         if run.passes >= MOST_PASSES:
             script_log(self.g, f"Trigger VNum {self.trig.vnum()} has looped 5,000 times!!!")
-            return _outcome.end
+            return _Outcome.end
         return None
 
-    def _step(self, n: node) -> _outcome | None:
+    def _step(self, n: node) -> _Outcome | None:
         from dbat.dg.expressions import case_matches, evaluate
         from dbat.dg.language import CommandCall, CommandResult, run_command
         from dbat.dg.variables import render
@@ -210,9 +210,9 @@ class _runner:
             call = CommandCall(self.g, self.go, self.sc, self.trig, cmd, n.line, self)
             result = run_command(call)
             if result == CommandResult.halt:
-                return _outcome.end
+                return _Outcome.end
             if result == CommandResult.stop:
-                return _outcome.pause
+                return _Outcome.pause
             return None
         if isinstance(n, BreakNode):
             frames = _run_of(self.trig).frames
@@ -275,9 +275,9 @@ def _run_trigger(g: GameWorld, go: owner_ptr, trig: Trigger, mode: int, gone: li
         sc.context = 0
 
     g.dg_owner_purged = False
-    r = _runner(g, go, trig, gone)
+    r = _Runner(g, go, trig, gone)
     # Once extracted, what the trigger belonged to may be gone, and free_trigger() has the rest.
-    if r.run() == _outcome.end and not trig.extracted:
+    if r.run() == _Outcome.end and not trig.extracted:
         trig.var_list.clear()
         _run_of(trig).stop()
     g.script_depth -= 1

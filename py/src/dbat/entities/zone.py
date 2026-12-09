@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import dataclasses
+from collections.abc import Iterator
 from dataclasses import dataclass, field
+from itertools import takewhile
 
 from dbat.consts import ZoneFlag
 from dbat.entities.entity import Entity
@@ -54,12 +56,13 @@ class Zone(Entity):
         """A command list with none in it: only the closing 'S'"""
         return [ResetCommand(command="S")]
 
+    def commands(self) -> Iterator[ResetCommand]:
+        """The commands before the closing 'S' (each checked as it's reached)."""
+        return takewhile(lambda c: c.command != "S", self.cmd)
+
     def command_count(self) -> int:
         """The commands before the closing 'S'."""
-        count = 0
-        while self.cmd[count].command != "S":
-            count += 1
-        return count
+        return sum(1 for _ in self.commands())
 
     def insert_command(self, command: ResetCommand, pos: int) -> None:
         """A copy of command (which may be in the list) put at pos."""

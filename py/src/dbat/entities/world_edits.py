@@ -194,8 +194,8 @@ class WorldEdits:
 
         # Cancel the zone commands that used this room.
         for zone in self.zones.all():
-            j = 0
-            while (c := (cmd := zone.cmd[j]).command) != "S":
+            for cmd in zone.commands():
+                c = cmd.command
                 if c in "MOTV":
                     if room_vnum(cmd.arg3) == vnum:
                         cmd.command = "*"  # Cancel command.
@@ -205,7 +205,6 @@ class WorldEdits:
                 elif c not in "GPE*":
                     mudlog(self, LogLevel.BRIEF, AdminLevel.GOD, True,
                            "SYSERR: GenOLC: delete_room: Unknown zone entry found!")  # fmt: skip
-                j += 1
 
         # Remove this room from all shop lists.
         for shop in self.shops.all():
@@ -314,8 +313,8 @@ class WorldEdits:
         star = "*"
         for zone in self.zones.all():
             changed = False
-            cmd_no = 0
-            while (c := (cmd := zone.cmd[cmd_no]).command) != "S":
+            for cmd in zone.commands():
+                c = cmd.command
                 if c == "P" and (obj_vnum(cmd.arg1) == rnum or obj_vnum(cmd.arg3) == rnum):
                     # the object put, or what it's put in
                     cmd.command = star
@@ -334,7 +333,6 @@ class WorldEdits:
                     changed = True
                 if changed:
                     self.mark_unsaved(zone.number, SaveKind.ZON)
-                cmd_no += 1
         self.object_prototypes.take(rnum)
         return rnum
 
@@ -379,13 +377,11 @@ class WorldEdits:
         star = "*"
         for zone in self.zones.all():
             changed = False
-            cmd_no = 0
-            while (cmd := zone.cmd[cmd_no]).command != "S":
+            for cmd in zone.commands():
                 if cmd.command == "M" and mob_vnum(cmd.arg1) == vnum:
                     cmd.command = star
                     cmd.arg1 = NO_ARG
                     changed = True
-                cmd_no += 1
             if changed:
                 self.mark_unsaved(zone.number, SaveKind.ZON)
 

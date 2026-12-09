@@ -280,9 +280,7 @@ def renum_zone_table(g: GameWorld) -> None:
         return n if g.rooms.find(room_vnum(n)) is not None else NO_ARG
 
     for zone in g.zones.all():
-        cmd_no = 0
-        while zone.cmd[cmd_no].command != "S":
-            c = zone.cmd[cmd_no]
+        for cmd_no, c in enumerate(zone.commands()):
             a = b = cc = 0
             olda, oldb, oldc = c.arg1, c.arg2, c.arg3
             match c.command:
@@ -315,4 +313,3 @@ def renum_zone_table(g: GameWorld) -> None:
                     bad = olda if a == NO_ARG else oldb if b == NO_ARG else oldc
                     log_zone_error(zone, cmd_no, f"Invalid vnum {bad:d}, cmd disabled")
                 c.command = "*"
-            cmd_no += 1

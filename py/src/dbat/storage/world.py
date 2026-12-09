@@ -63,7 +63,7 @@ def _report(text: str, *sizes: str) -> Callable[[int], None]:
 
 
 @dataclass(frozen=True, slots=True)
-class _kind:
+class _Kind:
     mode: BootMode
     prefix: str
     count: Callable[[TextReader], int]
@@ -73,23 +73,23 @@ class _kind:
     finish: Callable[[GameWorld], None] | None  # after every file has loaded
 
 
-def _kinds() -> list[_kind]:
+def _kinds() -> list[_Kind]:
     # a function, so that the lazy imports load only when a kind is booted
     return [
-        _kind(BootMode.ZON, ZON_PREFIX, _count_one, _report("   {:d} zones, {:d} bytes.", "Zone"), False, zones.loads,
+        _Kind(BootMode.ZON, ZON_PREFIX, _count_one, _report("   {:d} zones, {:d} bytes.", "Zone"), False, zones.loads,
               None),
-        _kind(BootMode.TRG, TRG_PREFIX, count_hash_records, None, False, triggers.loads, None),
-        _kind(BootMode.WLD, WLD_PREFIX, count_hash_records, _report("   {:d} rooms, {:d} bytes.", "Room"), False,
+        _Kind(BootMode.TRG, TRG_PREFIX, count_hash_records, None, False, triggers.loads, None),
+        _Kind(BootMode.WLD, WLD_PREFIX, count_hash_records, _report("   {:d} rooms, {:d} bytes.", "Room"), False,
               rooms.loads, None),
-        _kind(BootMode.MOB, MOB_PREFIX, count_hash_records,
+        _Kind(BootMode.MOB, MOB_PREFIX, count_hash_records,
               _report("   {:d} mobs, {:d} bytes in index, {:d} bytes in prototypes.", "mob_index_data", "Character"),
               False, mobiles.loads, None),
-        _kind(BootMode.OBJ, OBJ_PREFIX, count_hash_records,
+        _Kind(BootMode.OBJ, OBJ_PREFIX, count_hash_records,
               _report("   {:d} objs, {:d} bytes in index, {:d} bytes in prototypes.", "obj_index_data", "Object"),
               False, objects.loads, None),
-        _kind(BootMode.SHP, SHP_PREFIX, count_hash_records, None, True, shops.loads, None),
-        _kind(BootMode.GLD, GLD_PREFIX, count_hash_records, None, True, guilds.loads, None),
-        _kind(BootMode.HLP, HLP_PREFIX, help.count,
+        _Kind(BootMode.SHP, SHP_PREFIX, count_hash_records, None, True, shops.loads, None),
+        _Kind(BootMode.GLD, GLD_PREFIX, count_hash_records, None, True, guilds.loads, None),
+        _Kind(BootMode.HLP, HLP_PREFIX, help.count,
               _report("   {:d} entries, {:d} bytes.", "help_index_element"), False, help.loads, help.sort),
     ]  # fmt: skip
 

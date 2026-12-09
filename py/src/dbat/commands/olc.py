@@ -617,14 +617,12 @@ def do_astat(ch: Character, argument: str) -> None:
         ch.send("Astat which social?\r\n")
         return
 
-    i = 0
-    while i <= g.top_of_socialt and not is_abbrev(arg, g.soc_mess_list[i].command):
-        i += 1
-    if i > g.top_of_socialt:
+    socials = g.soc_mess_list[: g.top_of_socialt + 1]
+    social = next((s for s in socials if is_abbrev(arg, s.command)), None)
+    if social is None:
         ch.send("No such social.\r\n")
         return
 
-    social = g.soc_mess_list[i]
     messages = ""
     for key, label, field in _MESSAGES:
         text: str | None = getattr(social, field)

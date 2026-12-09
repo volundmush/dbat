@@ -256,8 +256,7 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
         return
 
     ch.send("Zone commands in this room:@y\r\n")
-    subcmd = 0
-    while (z := zrnum.cmd[subcmd]).command != "S":
+    for z in zrnum.commands():
         c = z.command
         if c in ("M", "O", "T", "V"):
             cmd_room = room_vnum(z.arg3)
@@ -268,7 +267,6 @@ def _list_zone_commands_room(ch: Character, rvnum: room_vnum) -> None:
             then = " then " if z.if_flag else ""
             line = _zone_command_line(g, z)
             ch.send("<Unknown Command>\r\n" if line is None else then + line)
-        subcmd += 1
     ch.send("@n")
     if not count:
         ch.send("None!\r\n")

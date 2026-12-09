@@ -4,7 +4,8 @@ and the number of them returned."""
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from bisect import bisect_left, bisect_right
+from collections.abc import Callable, Iterable
 
 from dbat.consts import ConnectionState, Direction, WearSlot
 from dbat.entities import Character, Object
@@ -18,7 +19,7 @@ __all__ = ["world_audit"]
 MAX_REPORTED = 50
 
 
-class _audit:
+class _Audit:
     __slots__ = ("characters", "g", "objects", "problems", "report")
 
     def __init__(self, g: GameWorld, report: Callable[[str], None]) -> None:
@@ -47,7 +48,7 @@ def _valid_room(g: GameWorld, room: room_vnum | None) -> bool:
     return room is not None and g.rooms.find(room) is not None
 
 
-def _audit_rooms(g: GameWorld, a: _audit) -> None:
+def _audit_rooms(g: GameWorld, a: _Audit) -> None:
     for vnum, room in g.rooms.visit():
         for dir_ in Direction:
             exit_ = room.exit(dir_)
@@ -101,7 +102,7 @@ _PAIRS: tuple[tuple[str, str, str, _get, _get], ...] = (
 )
 
 
-def _pair(a: _audit, ch: Character, name: str, uid: int | None, mine: str, theirs: str, get_mine: _get,
+def _pair(a: _Audit, ch: Character, name: str, uid: int | None, mine: str, theirs: str, get_mine: _get,
           get_theirs: _get) -> None:  # fmt: skip
     g = ch.world
     if uid is not None:
@@ -112,7 +113,7 @@ def _pair(a: _audit, ch: Character, name: str, uid: int | None, mine: str, their
             a.problem(f"{name}: {mine} {partner.display_name()}, whose {theirs} says otherwise")
 
 
-def _audit_character_links(a: _audit, ch: Character) -> None:
+def _audit_character_links(a: _Audit, ch: Character) -> None:
     name = ch.display_name()
     ps = ch.player_specials
     for field, mine, theirs, get_mine, get_theirs in _PAIRS:
@@ -145,7 +146,7 @@ def _audit_character_links(a: _audit, ch: Character) -> None:
             a.problem(f"{name}: sits on object {raw_or_none(seat.item_number)}, which says otherwise")
 
 
-def _audit_character_values(a: _audit, ch: Character) -> None:
+def _audit_character_values(a: _Audit, ch: Character) -> None:
 
     g = ch.world
     name = ch.display_name()
@@ -168,7 +169,7 @@ def _audit_character_values(a: _audit, ch: Character) -> None:
         a.problem(f"{name}: carries a weight of {weight}, but counts {ch.carry_weight}")
 
 
-def _audit_character(a: _audit, ch: Character) -> None:
+def _audit_character(a: _Audit, ch: Character) -> None:
     g = ch.world
 
     name = ch.display_name()
@@ -224,7 +225,7 @@ def _list_has_object(list_: IdList, obj: Object) -> bool:
     return list_.contains(obj.id)
 
 
-def _audit_object_is_listed(a: _audit, obj: Object) -> None:
+def _audit_object_is_listed(a: _Audit, obj: Object) -> None:
     """The other direction from the room and character checks: an object must be listed where it says it is."""
     g = obj.world
 
@@ -244,7 +245,7 @@ def _audit_object_is_listed(a: _audit, obj: Object) -> None:
         a.problem(f"object {vnum}: says it's inside object {raw_or_none(outer.item_number)}, but isn't listed there")
 
 
-def _audit_object(a: _audit, obj: Object) -> None:
+def _audit_object(a: _Audit, obj: Object) -> None:
     g = obj.world
     vnum = raw_or_none(obj.item_number)  # for the messages: -1 for one with no prototype
     places = ((obj.in_room is not None) + (obj.carried_by is not None) + (obj.worn_by is not None)
@@ -296,7 +297,7 @@ def _is_open(d: GameSession) -> bool:
     return any(other is d for _, other in g.descriptors.visit())
 
 
-def _audit_connections(g: GameWorld, a: _audit) -> None:
+def _audit_connections(g: GameWorld, a: _Audit) -> None:
     for _, d in g.descriptors.visit():
         if d.snooping is not None and not _is_open(d.snooping):
             a.problem("a connection is snooping one that has closed")
@@ -306,39 +307,28 @@ def _audit_connections(g: GameWorld, a: _audit) -> None:
             a.problem("a connection is snooped on by one that has closed")
 
 
-def _audit_index_counts(g: GameWorld, a: _audit) -> None:
+def _audit_index_counts(g: GameWorld, a: _Audit) -> None:
     """The index counts how many of each thing exist, and zone resets and limits go by it."""
-    vnums = sorted(obj.item_number.value for _, obj in g.objects.visit() if obj.item_number is not None)
-    i = 0
-    for r, index in g.object_prototypes.visit():
-        found = 0
-        while i < len(vnums) and vnums[i] < r.value:
-            a.problem(f"object: prototype {vnums[i]} doesn't exist")
-            i += 1
-        while i < len(vnums) and vnums[i] == r.value:
-            found += 1
-            i += 1
-        if found != index.number:
-            a.problem(f"object {r.value}: {found} exist, but the index counts {index.number}")
-    while i < len(vnums):
-        a.problem(f"object: prototype {vnums[i]} doesn't exist")
-        i += 1
+    objects = [obj.item_number.value for _, obj in g.objects.visit() if obj.item_number is not None]
+    _audit_counts(a, "object", objects, ((r.value, index.number) for r, index in g.object_prototypes.visit()))
+    mobs = [ch.nr.value for _, ch in g.characters.visit() if ch.is_npc() and ch.nr is not None]
+    _audit_counts(a, "mob", mobs, ((r.value, index.number) for r, index in g.mob_prototypes.visit()))
 
-    mobs = sorted(ch.nr.value for _, ch in g.characters.visit() if ch.is_npc() and ch.nr is not None)
-    i = 0
-    for r, mindex in g.mob_prototypes.visit():
-        found = 0
-        while i < len(mobs) and mobs[i] < r.value:
-            a.problem(f"mob: prototype {mobs[i]} doesn't exist")
-            i += 1
-        while i < len(mobs) and mobs[i] == r.value:
-            found += 1
-            i += 1
-        if found != mindex.number:
-            a.problem(f"mob {r.value}: {found} exist, but the index counts {mindex.number}")
-    while i < len(mobs):
-        a.problem(f"mob: prototype {mobs[i]} doesn't exist")
-        i += 1
+
+def _audit_counts(a: _Audit, kind: str, existing: list[int], counted: Iterable[tuple[int, int]]) -> None:
+    """Each prototype's count (in vnum order) against how many exist, and each thing of no prototype, in vnum order."""
+    vnums = sorted(existing)
+    done = 0
+    for vnum, number in counted:
+        first = bisect_left(vnums, vnum, done)
+        past = bisect_right(vnums, vnum, first)
+        for orphan in vnums[done:first]:
+            a.problem(f"{kind}: prototype {orphan} doesn't exist")
+        if past - first != number:
+            a.problem(f"{kind} {vnum}: {past - first} exist, but the index counts {number}")
+        done = past
+    for orphan in vnums[done:]:
+        a.problem(f"{kind}: prototype {orphan} doesn't exist")
 
 
 def _held_by_a_connection(ch: Character) -> bool:
@@ -347,7 +337,7 @@ def _held_by_a_connection(ch: Character) -> bool:
 
 
 def world_audit(g: GameWorld, report: Callable[[str], None]) -> int:
-    a = _audit(g, report)
+    a = _Audit(g, report)
     a.characters = {id(ch) for _, ch in g.characters.visit()}
     a.objects = {id(obj) for _, obj in g.objects.visit()}
     _audit_rooms(g, a)

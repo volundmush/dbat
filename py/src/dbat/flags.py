@@ -177,12 +177,6 @@ class GameFlag(Flag, boundary=KEEP):
         (A family with an empty label, AffFlag's bit 0, can give "" with a bit set: where that can show, say "None "
         only when word(0) is 0.)"""
         labels = type(self).labels()
-        out: list[str] = []
         w = self.word(0)
-        nr = 0
-        while w:
-            if w & 1:
-                out.append(labels[nr] if nr < len(labels) else "UNDEFINED")
-            w >>= 1
-            nr += 1
-        return sep.join(out)
+        bits = (nr for nr in range(w.bit_length()) if w >> nr & 1)
+        return sep.join(labels[nr] if nr < len(labels) else "UNDEFINED" for nr in bits)

@@ -131,12 +131,10 @@ class SocialEditor(Editor):
     def find_from(self, first: int) -> bool:
         """Finds the first social from `first` on that the keyword abbreviates: True if there is one"""
         g = self.world
-        self.index = first
-        while self.index <= g.top_of_socialt:
-            if is_abbrev(self.keyword, g.soc_mess_list[self.index].command):
-                return True
-            self.index += 1
-        return False
+        past = max(first, g.top_of_socialt + 1)  # the index when there's none
+        found = (i for i in range(first, past) if is_abbrev(self.keyword, g.soc_mess_list[i].command))
+        self.index = next(found, past)
+        return self.index < past
 
     def adding(self) -> bool:
         return self.index > self.world.top_of_socialt
