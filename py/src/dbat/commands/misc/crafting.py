@@ -137,17 +137,17 @@ def _combine_ink(ch: Character, first: str, second: str) -> None:
     if obj.item_number != obj_vnum(3424) or obj2.item_number != obj_vnum(3424):
         ch.send("That is not an ink bottle!\r\n")
         return
-    if obj.value[(6)] <= 0:
+    if obj.value[6] <= 0:
         ch.send("There isn't any ink in the first bottle!\r\n")
         return
-    if obj2.value[(6)] <= 0:
+    if obj2.value[6] <= 0:
         ch.send("There isn't any ink in the second bottle!\r\n")
         return
     # The fuller bottle takes the other's ink, up to 24
     into, from_ = obj, obj2
-    if obj2.value[(6)] > obj.value[(6)]:
+    if obj2.value[6] > obj.value[6]:
         into, from_ = from_, into
-    into.value[(6)] = min(into.value[(6)] + from_.value[(6)], 24)
+    into.value[6] = min(into.value[6] + from_.value[6], 24)
     ch.send("You combine the ink of the two bottles into one bottle, and discard the leftovers.\r\n")
     from_.extract()
 
@@ -165,7 +165,7 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
     if bottle is None:
         ch.send("You do not have an empty bottle to put the extracted ink in.\r\n")
         return
-    if bottle.value[(6)] + 4 >= 24:
+    if bottle.value[6] + 4 >= 24:
         cost += int(ch.maximum_ki() * 0.5)
     if ch.current_ki() < cost:
         ch.send(f"You do not have enough ki! @D[@rNeeded@D: @R{add_commas(cost)}@D]@n\r\n")
@@ -200,11 +200,11 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
         obj,
     )
     obj.extract()
-    bottle.value[(6)] = bottle.value[(6)] + rand_number(g, 4, 6)
-    if bottle.value[(6)] >= 24:  # A full bottle is sealed with ki
+    bottle.value[6] = bottle.value[6] + rand_number(g, 4, 6)
+    if bottle.value[6] >= 24:  # A full bottle is sealed with ki
         filled = nn(g.read_object(obj_vnum(3424)))
         bottle.extract()
-        filled.value[(6)] = 24
+        filled.value[6] = 24
         ch.inventory.add(filled)
         ch.lose_ki(0, 0)
         act(
@@ -322,8 +322,8 @@ def _write_rune(
             vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
         vict.assign_affect(effect.affect, effect.spell, duration, 0, 0, 0, 0, 0, 0)
 
-    bottle.value[(6)] = bottle.value[(6)] - inkcost
-    if bottle.value[(6)] <= 0:  # The bottle is left empty
+    bottle.value[6] = bottle.value[6] - inkcost
+    if bottle.value[6] <= 0:  # The bottle is left empty
         bottle.extract()
         ch.inventory.add(nn(g.read_object(obj_vnum(3423))))
 
@@ -403,7 +403,7 @@ def _weave_silk(ch: Character, what: str, prob: int, perc: int) -> None:
     grade = next((s for s in _SILK_GRADES if bundle == obj_vnum(s.bundle)), _PLAIN_SILK)
     weaved.set_affect(0, Apply.ARMOR, 500 * grade.armor_mult)
     weaved.cost = int(weaved.cost * grade.price)
-    weaved.value[(0)] = grade.level
+    weaved.value[0] = grade.level
     weaved.level = grade.level
     if grade.str_ > 0:
         weaved.set_affect(1, Apply.STRENGTH, grade.str_)
@@ -734,9 +734,9 @@ def _fullest_ink(ch: Character) -> tuple[Object | None, int]:
     bottle: Object | None = None
     amount = 0
     for obj in ch.inventory:
-        if obj.item_number == obj_vnum(3424) and obj.value[(6)] > amount:
+        if obj.item_number == obj_vnum(3424) and obj.value[6] > amount:
             bottle = obj
-            amount = obj.value[(6)]
+            amount = obj.value[6]
     return bottle, amount
 
 
@@ -770,7 +770,7 @@ def _ink_mishap(ch: Character, bottle: Object, skill: int, cost: int) -> bool:
             ch,
         )
         ch.improve_skill(Skill.RUNIC, 1)
-        bottle.value[(6)] = max(bottle.value[(6)] - rand_number(g, 1, 3), 0)
+        bottle.value[6] = max(bottle.value[6] - rand_number(g, 1, 3), 0)
         ch.wait = PULSE_3SEC
         return True
     return False
@@ -1145,12 +1145,12 @@ class CmdDecapitate(Command):
         head.type_flag = ItemType.OTHER
         set_flag(head, WearFlag.TAKE, True)
         set_flag(head, ExtraFlag.UNIQUE_SAVE, True)
-        head.value[(0)] = 0
-        head.value[(1)] = 0
-        head.value[(2)] = 0
-        head.value[(3)] = 0
-        head.value[(4)] = 1
-        head.value[(5)] = 1
+        head.value[0] = 0
+        head.value[1] = 0
+        head.value[2] = 0
+        head.value[3] = 0
+        head.value[4] = 1
+        head.value[5] = 1
         head.weight = rand_number(g, 4, 10)
         head.cost_per_day = 0
         head.add_unique_id()

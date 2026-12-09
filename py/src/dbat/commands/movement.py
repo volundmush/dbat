@@ -1045,20 +1045,20 @@ def _pilot(ch: Character, dir_: Direction) -> None:
     if controls is None and ch.admlevel < AdminLevel.IMMORTAL:
         noship = True
     else:
-        vehicle = g.vehicle(obj_vnum(nn(controls).value[(0)]))
+        vehicle = g.vehicle(obj_vnum(nn(controls).value[0]))
         if vehicle is None:
             noship = True
     if noship:
         ch.send("Your ship controls are not here or your ship was not found, report to Iovan!\r\n")
         return
     if controls is not None and vehicle is not None:
-        if controls.value[(2)] <= 0:
+        if controls.value[2] <= 0:
             ch.send("The ship is out of fuel!\r\n")
             return
         drive_in_direction(ch, vehicle, dir_)
-        if controls.value[(1)] == 1:
+        if controls.value[1] == 1:
             ch.wait = PULSE_2SEC
-        elif controls.value[(1)] == 2:
+        elif controls.value[1] == 2:
             ch.wait = PULSE_1SEC
 
 

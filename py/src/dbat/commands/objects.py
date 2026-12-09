@@ -1,11 +1,10 @@
-"""Item commands, as libs/dbat/src/commands/act.item.cpp: getting, putting, dropping, giving, eating and drinking, wearing,
-auctions and the rest; the naming of drink containers, and counting what a house room holds."""
-
-# ruff: noqa: E501 - made from the C++ one for one
+"""Item commands, as libs/dbat/src/commands/act.item.cpp: getting, putting, dropping, giving, eating and drinking,
+wearing, auctions and the rest; the naming of drink containers, and counting what a house room holds."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from enum import Enum
 from typing import ClassVar
 
@@ -88,7 +87,7 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.etc import save_auction
-from dbat.structs import ExtraDescription, GameWorld, IdList, obj_vnum, room_vnum
+from dbat.structs import ExtraDescription, GameWorld, IdList
 from dbat.systems.auction import auc_stat, auction_obj, auction_seller, start_auction, stop_auction
 from dbat.systems.boards import board_vnum_of, remove_board_msg
 from dbat.systems.class_ import invalid_class, level_exp
@@ -125,7 +124,7 @@ from dbat.util.stringutils import (
     search_block,
     search_replace,
 )
-from dbat.vnum import dataclass, raw_or_none, vnum_range
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum, vnum_range
 lazy from dbat.commands.communication import CmdSay
 lazy from dbat.commands.other.player import CmdSplit
 lazy from dbat.dg import events
@@ -190,6 +189,9 @@ def check_insidebag(cont: Object, mult: float) -> int:
     return count + containers
 
 
+SAVE_ROOM_MAX = 150  # the things a house room may hold, counted as check_saveroom_count() counts
+
+
 def check_saveroom_count(ch: Character, cont: Object | None) -> int:
     """How many things ch's house room holds (and cont, if it is to go there too)."""
     g = ch.world
@@ -210,8 +212,9 @@ def check_saveroom_count(ch: Character, cont: Object | None) -> int:
 
 # The words for the places a thing can be worn, as wear names them: by WearSlot
 _WEAR_KEYWORDS = (
-    "!RESERVED!", "finger", "!RESERVED!", "neck", "!RESERVED!", "body", "head", "legs", "feet", "hands", "arms", "shield",
-    "about", "waist", "wrist", "!RESERVED!", "!RESERVED!", "!RESERVED!", "back", "ear", "\r!RESERVED!", "shoulders", "scouter",
+    "!RESERVED!", "finger", "!RESERVED!", "neck", "!RESERVED!", "body", "head", "legs", "feet", "hands", "arms",
+    "shield", "about", "waist", "wrist", "!RESERVED!", "!RESERVED!", "!RESERVED!", "back", "ear", "\r!RESERVED!",
+    "shoulders", "scouter",
 )  # fmt: skip
 
 # Where a thing goes when no place is named: the first of these its wear flags and the body allow
@@ -306,13 +309,14 @@ class CmdRefuel(Command):
             ch.send("You do not have any fuel canisters on you.\r\n")
             return
         max_ = _fuel_capacity(controls.item_number)
-        if controls.value[(2)] == max_:
+        if controls.value[2] == max_:
             ch.send("The ship is full on fuel!\r\n")
             return
-        controls.value[(2)] = min(controls.value[(2)] + fuel.weight * 4, max_)
+        controls.value[2] = min(controls.value[2] + fuel.weight * 4, max_)
         fuel.extract()
         ch.send(
-            "You place the fuel canister into the ship. Within seconds the fuel has been extracted from the canister into the ships' internal tanks.\r\n"
+            "You place the fuel canister into the ship. Within seconds the fuel has been extracted from the canister "
+            "into the ships' internal tanks.\r\n"
         )
 
 
@@ -320,7 +324,7 @@ class CmdRefuel(Command):
 
 
 @dataclass(frozen=True, slots=True)
-class _harvest:
+class _Harvest:
     """A plant that can be harvested: what it yields, and how the yield is adjusted."""
 
     plant: obj_vnum
@@ -330,22 +334,22 @@ class _harvest:
 
 
 _HARVESTS = (
-    _harvest(obj_vnum(250), obj_vnum(1), 0, False),  # at most 2
-    _harvest(obj_vnum(1129), obj_vnum(1131), 0, True),
-    _harvest(obj_vnum(17210), obj_vnum(17212), 2, True),
-    _harvest(obj_vnum(17211), obj_vnum(17213), 2, True),
-    _harvest(obj_vnum(17214), obj_vnum(17215), 1, True),
-    _harvest(obj_vnum(17216), obj_vnum(17217), 0, True),
-    _harvest(obj_vnum(17218), obj_vnum(17219), 14, True),
-    _harvest(obj_vnum(17220), obj_vnum(17221), 0, True),  # a quarter
-    _harvest(obj_vnum(17222), obj_vnum(17223), 0, True),  # plus 1 to 3
-    _harvest(obj_vnum(17224), obj_vnum(17225), 10, True),
-    _harvest(obj_vnum(17226), obj_vnum(17227), -8, True),
-    _harvest(obj_vnum(3702), obj_vnum(3703), -2, True),
+    _Harvest(obj_vnum(250), obj_vnum(1), 0, False),  # at most 2
+    _Harvest(obj_vnum(1129), obj_vnum(1131), 0, True),
+    _Harvest(obj_vnum(17210), obj_vnum(17212), 2, True),
+    _Harvest(obj_vnum(17211), obj_vnum(17213), 2, True),
+    _Harvest(obj_vnum(17214), obj_vnum(17215), 1, True),
+    _Harvest(obj_vnum(17216), obj_vnum(17217), 0, True),
+    _Harvest(obj_vnum(17218), obj_vnum(17219), 14, True),
+    _Harvest(obj_vnum(17220), obj_vnum(17221), 0, True),  # a quarter
+    _Harvest(obj_vnum(17222), obj_vnum(17223), 0, True),  # plus 1 to 3
+    _Harvest(obj_vnum(17224), obj_vnum(17225), 10, True),
+    _Harvest(obj_vnum(17226), obj_vnum(17227), -8, True),
+    _Harvest(obj_vnum(3702), obj_vnum(3703), -2, True),
 )
 
 
-def _find_harvest(plant: Object) -> _harvest | None:
+def _find_harvest(plant: Object) -> _Harvest | None:
     return next((h for h in _HARVESTS if h.plant == plant.item_number), None)
 
 
@@ -367,8 +371,8 @@ _SKILL_BOUNTY: tuple[tuple[int, int, str], ...] = (
     (50, 3, " and your decent skill has also helped the plant be more bountiful yet!@n\r\n"),
     (40, 2, " and your mastery of the basics of gardening has also helped the plant be more bountiful yet!@n\r\n"),
     (30, 1, " and you somehow managed to make the plant slightly more bountiful with what little you know!@n\r\n"),
-    (-2147483648, 0, ".@n\r\n"),
 )
+_NO_SKILL_BOUNTY = (0, 0, ".@n\r\n")
 
 
 def _bounty_of(table: tuple[tuple[int, int, str], ...], measure: int) -> tuple[int, int, str] | None:
@@ -383,7 +387,7 @@ def _harvest_plant(ch: Character, plant: Object) -> None:
     if soil is not None:
         reward += soil[1]
         ch.send(soil[2])
-    skill = nn(_bounty_of(_SKILL_BOUNTY, ch.skill(Skill.GARDENING)))
+    skill = _bounty_of(_SKILL_BOUNTY, ch.skill(Skill.GARDENING)) or _NO_SKILL_BOUNTY
     reward += skill[1]
     ch.send(skill[2])
 
@@ -483,7 +487,7 @@ def _collect_soil(ch: Character) -> None:
         to=To.ACTOR,
     )
     act(f"@w$n@y sinks $s shovel into the soft ground and manages to dig up a pile of {kind}!@n", ch)
-    soil.value[(0)] = lo if lo == hi else rand_number(g, lo, hi)
+    soil.value[0] = lo if lo == hi else rand_number(g, lo, hi)
     ch.wait = PULSE_4SEC
 
 
@@ -494,7 +498,7 @@ def _worked(ch: Character) -> None:
 
 
 @dataclass(slots=True)
-class _tending:
+class _Tending:
     """One way of tending a plant: what to do with it, the stamina it costs and the gardener's skill."""
 
     g: GameWorld
@@ -510,15 +514,15 @@ class _tending:
         _tell_both(self.ch, self.plant, to_char, to_room)
 
 
-def _add_water(t: _tending, amount: int, full_at: int) -> None:
+def _add_water(t: _Tending, amount: int, full_at: int) -> None:
     """quirk: a careless watering only says the plant is full above 500, a careful one at 500 too"""
-    t.plant.value[VAL_WATERLEVEL] = t.plant.value[VAL_WATERLEVEL] + amount
+    t.plant.value[VAL_WATERLEVEL] += amount
     if t.plant.value[VAL_WATERLEVEL] >= full_at:
         t.plant.value[VAL_WATERLEVEL] = 500
         t.ch.send("@YThe plant is now at full water level.@n\r\n")
 
 
-def _water(t: _tending) -> None:
+def _water(t: _Tending) -> None:
     water = _carried(t.ch, _GROW_WATER, False)
     if water is None:
         t.ch.send("You do not have any grow water!\r\n")
@@ -547,7 +551,7 @@ def _water(t: _tending) -> None:
     _worked(t.ch)
 
 
-def _harvest_it(t: _tending) -> None:
+def _harvest_it(t: _Tending) -> None:
     clippers = _carried(t.ch, _CLIPPERS, True)
     if clippers is None:
         t.ch.send("You do not have any working gardening clippers!\r\n")
@@ -572,7 +576,7 @@ def _harvest_it(t: _tending) -> None:
         return
     t.tell("@GYou calmly and expertly harvest @g$p@G.@n", "@g$n@G calmly and expertly harvests @g$p@G.@n")
     t.tire()
-    clippers.value[VAL_ALL_HEALTH] = clippers.value[VAL_ALL_HEALTH] - 1
+    clippers.value[VAL_ALL_HEALTH] -= 1
     if clippers.value[VAL_ALL_HEALTH] <= 0:
         # quirk: the clippers dull before the harvest, which is lost
         t.ch.send("The clippers are now too dull to use.\r\n")
@@ -581,14 +585,14 @@ def _harvest_it(t: _tending) -> None:
     _worked(t.ch)
 
 
-def _has_shovel(t: _tending) -> bool:
+def _has_shovel(t: _Tending) -> bool:
     if _carried(t.ch, _SHOVEL, True) is not None:
         return True
     t.ch.send("You do not have any working gardening shovels!\r\n")
     return False
 
 
-def _dig(t: _tending) -> None:
+def _dig(t: _Tending) -> None:
     if not _has_shovel(t):
         return
     t.tell("@GYou calmly dig up @g$p@G.@n", "@g$n@G calmly digs up @g$p@G.@n")
@@ -610,7 +614,7 @@ def _planters_full(ch: Character) -> bool:
     )
 
 
-def _plant(t: _tending) -> None:
+def _plant(t: _Tending) -> None:
     if not _has_shovel(t):
         return
     soil = _carried(t.ch, _SOIL, False)
@@ -636,7 +640,7 @@ def _plant(t: _tending) -> None:
     obj_to_room(t.plant, t.ch.in_room)
     t.tire()
     t.plant.value[VAL_MAXMATURE] = 6
-    t.plant.value[VAL_SOILQ] = soil.value[(0)]
+    t.plant.value[VAL_SOILQ] = soil.value[0]
     quality = t.plant.value[VAL_SOILQ]
     # quirk: soil of quality 0 does as well as the best
     t.plant.value[VAL_MATGOAL] = 200 - (_SOIL_HASTE[quality - 1] if 1 <= quality <= 7 else 80)
@@ -644,7 +648,7 @@ def _plant(t: _tending) -> None:
     _worked(t.ch)
 
 
-def _pick(t: _tending) -> None:
+def _pick(t: _Tending) -> None:
     if not has_flag(t.plant, ExtraFlag.MATURE):
         t.ch.send("You can't pick that type of plant. Syntax: garden (plant) harvest\r\n")
         return
@@ -668,7 +672,7 @@ def _pick(t: _tending) -> None:
     _worked(t.ch)
 
 
-_GARDEN_ACTIONS: tuple[tuple[str, Callable[[_tending], None]], ...] = (
+_GARDEN_ACTIONS: tuple[tuple[str, Callable[[_Tending], None]], ...] = (
     ("water", _water),
     ("harvest", _harvest_it),
     ("dig", _dig),
@@ -711,7 +715,7 @@ class CmdGarden(Command):
                 ch.send("That plant doesn't seem to be here.\r\n")
                 return
 
-        t = _tending(
+        t = _Tending(
             g, ch, obj, int((ch.maximum_stamina() * 0.005) + rand_number(g, 50, 150)), ch.skill(Skill.GARDENING)
         )
         if ch.current_stamina() < t.cost:
@@ -755,8 +759,10 @@ def _pack_furniture(ch: Character, obj: Object) -> None:
     _tell_both(
         ch,
         obj,
-        "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
-        "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a small capsule can be seen on the ground.@n",
+        "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a small "
+        "capsule can be seen on the ground.@n",
+        "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a small "
+        "capsule can be seen on the ground.@n",
     )
     if obj.item_number == obj_vnum(11):
         obj.extract()
@@ -772,8 +778,10 @@ def _sell_house(ch: Character, house: Object) -> None:
     _tell_both(
         ch,
         house,
-        "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
-        "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a pile of money can be seen on the ground!@n",
+        "@CYou push a hidden button on $p@C and a cloud of smoke erupts and covers it. As the smoke clears a pile of "
+        "money can be seen on the ground!@n",
+        "@c$n@C pushes a hidden button on $p@C and a cloud of smokes erupts and covers it. As the smoke clears a pile "
+        "of money can be seen on the ground!@n",
     )
     vnum = house.item_number
     key = _house_key(house)
@@ -819,7 +827,8 @@ class CmdPack(Command):
             return
         if arg2.lower() != "yes":
             ch.send(
-                "This will sell off your house and delete everything inside. Are you sure? If you are then enter the command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
+                "This will sell off your house and delete everything inside. Are you sure? If you are then enter the "
+                "command again with a yes at the end.\nSyntax: pack (house) yes\r\n"
             )
             return
         if not _has_housekey(ch, obj):
@@ -864,8 +873,10 @@ def _deploy_furniture(ch: Character, capsule: Object) -> None:
     _tell_both(
         ch,
         furniture,
-        "@CYou click the capsule's button and toss it to the floor. A puff of smoke erupts immediately and quickly dissipates to reveal, $p@C.@n",
-        "@c$n@C clicks a capsule's button and tosses it to the floor. A puff of smoke erupts immediately and quickly dissipates to reveal, $p@C.@n",
+        "@CYou click the capsule's button and toss it to the floor. A puff of smoke erupts immediately and quickly "
+        "dissipates to reveal, $p@C.@n",
+        "@c$n@C clicks a capsule's button and tosses it to the floor. A puff of smoke erupts immediately and quickly "
+        "dissipates to reveal, $p@C.@n",
     )
     obj_to_room(furniture, ch.in_room)
     capsule.extract()
@@ -879,16 +890,18 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
         if any(obj.item_number == _HOUSE_DOOR for obj in g.room_contents(room)):
             continue
         door = nn(g.read_object(_HOUSE_DOOR))
-        door.value[(6)] = raw_or_none(ch.in_room)
-        door.value[(0)] = raw + 1 if room != room_vnum(18800) else 18802
-        door.value[(2)] = raw
+        door.value[6] = raw_or_none(ch.in_room)
+        door.value[0] = raw + 1 if room != room_vnum(18800) else 18802
+        door.value[2] = raw
         obj_to_room(door, room)
         ch.inventory.add(g.read_object(obj_vnum(raw)))  # its key; quirk: the object numbered as its first room
         act_triple(
             ActMessages(
-                "@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n",
+                "@WYou click the capsule and toss it to the ground. A large cloud of smoke erupts from the capsule and "
+                "after it clears a house is visible in its place!@n",
                 "",
-                "@C$n@W clicks a capsule and then tosses it to the ground. A large cloud of smoke erupts from the capsule and after it clears a house is visible in its place!@n",
+                "@C$n@W clicks a capsule and then tosses it to the ground. A large cloud of smoke erupts from the "
+                "capsule and after it clears a house is visible in its place!@n",
                 True,
             ),
             ch,
@@ -899,7 +912,8 @@ def _deploy_house(ch: Character, capsule: Object) -> None:
         capsule.extract()
         return
     ch.send(
-        "@ROOC@D: @wSorry for the inconvenience, but it appears there are no houses available. Please contact Iovan.@n\r\n"
+        "@ROOC@D: @wSorry for the inconvenience, but it appears there are no houses available. Please contact "
+        "Iovan.@n\r\n"
     )
 
 
@@ -1021,7 +1035,8 @@ def do_auction(ch: Character, argument: str) -> None:
     if g.aucstat != AuctionState.NULL_STATE:
         # quirk: tells of the bid asked for, not the one standing
         ch.send(
-            f"Sorry, but {nn(auction_seller(g)).display_name()} is already auctioning {nn(auction_obj(g)).short_description} at @Y{bid}@W zenni!\r\n"
+            f"Sorry, but {nn(auction_seller(g)).display_name()} is already auctioning "
+            f"{nn(auction_obj(g)).short_description} at @Y{bid}@W zenni!\r\n"
         )
         return
     if has_flag(obj, ExtraFlag.NOSELL) or obj.value[VAL_CONTAINER_CORPSE] == 1:
@@ -1191,11 +1206,13 @@ def _place_bid(ch: Character, lot: Object, amount: int) -> None:
             continue
         if tch is ch:
             ch.send(
-                f"@RScouter Auction News@D: @GYou have bid @Y{add_commas(lot.bid)}@G on @w{lot.short_description}@G@n\r\n"
+                f"@RScouter Auction News@D: @GYou have bid @Y{add_commas(lot.bid)}@G on "
+                f"@w{lot.short_description}@G@n\r\n"
             )
         else:
             tch.send(
-                f"@RScouter Auction News@D: @GThe bid on, @w{lot.short_description}@G, has been raised to @Y{add_commas(lot.bid)}@n\r\n"
+                f"@RScouter Auction News@D: @GThe bid on, @w{lot.short_description}@G, has been raised to "
+                f"@Y{add_commas(lot.bid)}@n\r\n"
             )
 
 
@@ -1261,7 +1278,7 @@ _CAMPFIRE = obj_vnum(1611)
 
 
 @dataclass(slots=True)
-class _making:
+class _Making:
     """What ch is making, and how it's said."""
 
     g: GameWorld
@@ -1356,7 +1373,7 @@ class CmdBuild(Command):
         if not text:
             ch.send(f"What would you like to {verb}?\r\n")
             return
-        m = _making(g, ch, verb, text)
+        m = _Making(g, ch, verb, text)
         assembly = g.find_assembly(text)
         if assembly is None or assemblyGetType(g, assembly) != AssemblyType.BREW:
             m.cant()
@@ -1402,7 +1419,7 @@ class CmdBuild(Command):
                 if not m.botch("but mess up royally!"):
                     return
                 if tool is not None and rand_number(g, 1, 3) == 3 and tool.value[VAL_ALL_HEALTH] > 0:
-                    tool.value[VAL_ALL_HEALTH] = tool.value[VAL_ALL_HEALTH] - rand_number(g, 1, 5)
+                    tool.value[VAL_ALL_HEALTH] -= rand_number(g, 1, 5)
                     act("@RYour toolset is looking a bit more worn.@n", ch, to=To.ACTOR)
                     if tool.value[VAL_ALL_HEALTH] <= 0:
                         tool.value[VAL_ALL_HEALTH] = 0
@@ -1498,7 +1515,7 @@ def _can_put(ch: Character, obj: Object, cont: Object) -> bool:
     if has_flag(obj, ExtraFlag.NORENT):
         ch.send("That isn't worth bagging. Better keep that close if you wanna keep it at all.\r\n")
         return False
-    if cont.carried_by is None and check_saveroom_count(ch, obj) > 150:
+    if cont.carried_by is None and check_saveroom_count(ch, obj) > SAVE_ROOM_MAX:
         ch.send("The save room can not hold anymore items. (150 max, count of items in containers is halved)\r\n")
         return False
     return True
@@ -1676,7 +1693,7 @@ def _get_check_money(ch: Character, obj: Object) -> None:
         obj_to_room(g.create_money((ch.gold + value) - ch.maximum_gold()), ch.in_room)
         ch.gold = ch.maximum_gold()
         return
-    ch.gold = ch.gold + value
+    ch.gold += value
     obj.extract()
     if value == 1:
         ch.send("There was 1 zenni.\r\n")
@@ -1972,7 +1989,7 @@ def _perform_drop_gold(ch: Character, amount: int, mode: DropMode, rdr: room_vnu
             ch.send("You drop some zenni.\r\n")
             obj_to_room(obj, ch.in_room)
             _log_imm_drop(ch, obj)
-    ch.gold = ch.gold - amount
+    ch.gold -= amount
 
 
 def _can_drop_dragon_ball(ch: Character, obj: Object, mode: DropMode, sname: str) -> bool:
@@ -2076,7 +2093,10 @@ def _donating(ch: Character, mode: DropMode, rdr: room_vnum | None) -> tuple[boo
     return False, mode, rdr
 
 
-_SAVE_ROOM_FULL = "Some of the items couldn't be dropped into this save room. It is too full. (150 max, containers half the count inside)\r\n"
+_SAVE_ROOM_FULL = (
+    "Some of the items couldn't be dropped into this save room. It is too full. (150 max, containers "
+    "half the count inside)\r\n"
+)
 
 
 class DropBase(Command):
@@ -2126,9 +2146,10 @@ class DropBase(Command):
             if obj is None:
                 ch.send(f"You don't seem to have any {arg}s.\r\n")
                 return
-            if check_saveroom_count(ch, obj) > 150:
+            if check_saveroom_count(ch, obj) > SAVE_ROOM_MAX:
                 ch.send(
-                    "The save room you are in can not hold anymore items! (150 max, count of items in containers is halved)\r\n"
+                    "The save room you are in can not hold anymore items! (150 max, count of items in containers is "
+                    "halved)\r\n"
                 )
                 return
             for match in ch.inventory.starting_at(obj):
@@ -2155,7 +2176,7 @@ class DropBase(Command):
 
         def drop_or_note(thing: Object) -> None:
             nonlocal full
-            if check_saveroom_count(ch, thing) > 150:
+            if check_saveroom_count(ch, thing) > SAVE_ROOM_MAX:
                 full = True
             else:
                 _perform_drop(ch, thing, mode, sname, rdr)
@@ -2191,9 +2212,10 @@ class DropBase(Command):
         arg = t.name
         if obj is None:
             ch.send(f"You don't seem to have {AN(arg)} {arg}.\r\n")
-        elif check_saveroom_count(ch, obj) > 150:
+        elif check_saveroom_count(ch, obj) > SAVE_ROOM_MAX:
             ch.send(
-                "The item couldn't be dropped into this save room. It is too full. (150 max, containers half the count inside)\r\n"
+                "The item couldn't be dropped into this save room. It is too full. (150 max, containers half the count "
+                "inside)\r\n"
             )
         else:
             _perform_drop(ch, obj, mode, sname, rdr)
@@ -2330,8 +2352,8 @@ def _perform_give_gold(ch: Character, vict: Character, amount: int) -> None:
     act(f"$n gives you {amount} zenni.", ch, vict=vict, to=To.VICT)
     act(f"$n gives {money_desc(amount)} to $N.", ch, vict=vict, to=To.NOT_VICT)
     if pays:
-        ch.gold = ch.gold - amount
-    vict.gold = vict.gold + amount
+        ch.gold -= amount
+    vict.gold += amount
     events.bribe(vict, ch, amount)
 
 
@@ -2417,14 +2439,14 @@ def weight_change_object(obj: Object, weight: int) -> None:
     carrier = obj.carried_by
     holder = obj.in_obj
     if obj.in_room is not None:
-        obj.weight = obj.weight + weight
+        obj.weight += weight
     elif carrier is not None:
         obj.leave()
-        obj.weight = obj.weight + weight
+        obj.weight += weight
         carrier.inventory.add(obj)
     elif holder is not None:
         obj.leave()
-        obj.weight = obj.weight + weight
+        obj.weight += weight
         holder.inventory.add(obj)
     else:
         mud_log("SYSERR: Unknown attempt to subtract weight from an object.")
@@ -2481,7 +2503,8 @@ def _drinkable(ch: Character, temp: Object, on_ground: bool) -> bool:
         if temp.item_number == obj_vnum(86) and not on_ground:  # a ki potion
             act_triple(
                 ActMessages(
-                    "@wYou uncork the $p and tip it to your lips. Drinking it down you feel a warmth flow through your body and your ki returns to full strength .@n",
+                    "@wYou uncork the $p and tip it to your lips. Drinking it down you feel a warmth flow through your "
+                    "body and your ki returns to full strength .@n",
                     "",
                     "@C$n@w uncorks the $p and tips it to $s lips. Drinking it down and then smiling.@n",
                     True,
@@ -2610,7 +2633,7 @@ class DrinkBase(Command):
             _poison(ch, amount * 3)
         # What's eternal doesn't empty, nor is it unpoisoned
         if temp.value[VAL_DRINKCON_CAPACITY] > 0:
-            temp.value[VAL_DRINKCON_HOWFULL] = temp.value[VAL_DRINKCON_HOWFULL] - amount
+            temp.value[VAL_DRINKCON_HOWFULL] -= amount
             if not temp.value[VAL_DRINKCON_HOWFULL]:  # The last bit
                 name_from_drinkcon(temp)
                 temp.value[VAL_DRINKCON_POISON] = 0
@@ -2626,7 +2649,7 @@ class CmdSip(DrinkBase):
 
 
 @dataclass(frozen=True, slots=True)
-class _candy:
+class _Candy:
     """A candy a majin grows by: the stamina restored, and the most each of their powers can grow, at a share of it."""
 
     vnum: obj_vnum
@@ -2636,14 +2659,14 @@ class _candy:
 
 
 _CANDIES = (
-    _candy(obj_vnum(53), 0.033, 300000, 1200),
-    _candy(obj_vnum(93), 0.05, 500000, 1200),
-    _candy(obj_vnum(94), 0.1, 1200000, 1000),
-    _candy(obj_vnum(95), 0.1, 1500000, 900),
+    _Candy(obj_vnum(53), 0.033, 300000, 1200),
+    _Candy(obj_vnum(93), 0.05, 500000, 1200),
+    _Candy(obj_vnum(94), 0.1, 1200000, 1000),
+    _Candy(obj_vnum(95), 0.1, 1500000, 900),
 )
 
 
-def _majin_gain(ch: Character, c: _candy) -> None:
+def _majin_gain(ch: Character, c: _Candy) -> None:
     g = ch.world
     if ch.race is not Race.MAJIN or ch.is_npc():
         return
@@ -2665,7 +2688,8 @@ def _majin_gain(ch: Character, c: _candy) -> None:
     ch.gain_base_ki(ki, True)
     ch.gain_base_stamina(st, True)
     ch.send(
-        f"@mYou feel stronger after consuming the candy @D[@RPL@W: @r{add_commas(pl)} @CKi@D: @c{add_commas(ki)} @GSt@D: @g{add_commas(st)}@D]@m!@n\r\n"
+        f"@mYou feel stronger after consuming the candy @D[@RPL@W: @r{add_commas(pl)} @CKi@D: @c{add_commas(ki)} "
+        f"@GSt@D: @g{add_commas(st)}@D]@m!@n\r\n"
     )
 
 
@@ -2679,7 +2703,7 @@ def _nourished(ch: Character, food: Object, percent_eaten: float) -> None:
     psbonus = int(float(maxfval + food.value[VAL_FOOD_PSBONUS]) * percent_eaten)
     expbonus = int(float(food.value[VAL_FOOD_EXPBONUS]) * ((ch.total_level() * 0.4) + 1) * percent_eaten)
     gain_exp(ch, expbonus)
-    ch.practice_points = ch.practice_points + psbonus
+    ch.practice_points += psbonus
     ch.send(
         f"That was exceptionally delicious! @D[@mPS@D: @C+{psbonus}@D] [@gEXP@D: @G+{add_commas(expbonus)}@D]@n\r\n"
     )
@@ -2783,7 +2807,7 @@ class EatBase(Command):
             ch.send("Oops, that tasted rather strange!\r\n")
             act("$n coughs and utters some strange sounds.", ch, hide_invisible=False)
             _poison(ch, amount * 2)
-        food.value[VAL_FOOD_FOODVAL] = food.value[VAL_FOOD_FOODVAL] - amount
+        food.value[VAL_FOOD_FOODVAL] -= amount
         if food.value[VAL_FOOD_FOODVAL] <= 0:
             ch.send("You finish the last bite.\r\n")
             food.extract()
@@ -2875,19 +2899,16 @@ class PourBase(Command):
         ch, argument = self.ch, self.args
         arg1, rest = take_arg(argument)
         arg2, rest = take_arg(rest)
-        from_obj: Object | None = None
         to_obj: Object | None = None
-
-        if not self.filling:
-            from_obj = _pour_from(ch, arg1)
-            if from_obj is None:
-                return
         if self.filling:
             filling = _fill_from(ch, arg1, arg2)
             if filling is None:
                 return
             to_obj, from_obj = filling
-        from_obj = nn(from_obj)
+        else:
+            from_obj = _pour_from(ch, arg1)
+            if from_obj is None:
+                return
         if from_obj.value[VAL_DRINKCON_HOWFULL] == 0:
             act("The $p is empty.", ch, from_obj, to=To.ACTOR)
             return
@@ -2907,7 +2928,7 @@ class PourBase(Command):
             if to_obj.type_flag not in (ItemType.DRINK_CONTAINER, ItemType.FOUNTAIN):
                 ch.send("You can't pour anything into that.\r\n")
                 return
-        to_obj = nn(to_obj)
+        assert to_obj is not None  # found above, whether filling or pouring
         if to_obj is from_obj:
             ch.send("A most unproductive effort.\r\n")
             return
@@ -2925,7 +2946,7 @@ class PourBase(Command):
             return
         if not self.filling:  # quirk: with no newline
             ch.send(f"You pour the {Liquid.label_of(from_obj.value[VAL_DRINKCON_LIQUID])} into the {arg2}.")
-        if self.filling:
+        else:
             act("You gently fill $p from $P.", ch, to_obj, from_obj, to=To.ACTOR)
             act("$n gently fills $p from $P.", ch, to_obj, from_obj)
 
@@ -2938,12 +2959,10 @@ class PourBase(Command):
         amount = 0
         if from_obj.value[VAL_DRINKCON_CAPACITY] > 0:
             amount = to_obj.value[VAL_DRINKCON_CAPACITY] - to_obj.value[VAL_DRINKCON_HOWFULL]
-            from_obj.value[VAL_DRINKCON_HOWFULL] = from_obj.value[VAL_DRINKCON_HOWFULL] - amount
+            from_obj.value[VAL_DRINKCON_HOWFULL] -= amount
             to_obj.value[VAL_DRINKCON_HOWFULL] = to_obj.value[VAL_DRINKCON_CAPACITY]
             if from_obj.value[VAL_DRINKCON_HOWFULL] < 0:  # There was too little
-                to_obj.value[VAL_DRINKCON_HOWFULL] = (
-                    to_obj.value[VAL_DRINKCON_HOWFULL] + from_obj.value[VAL_DRINKCON_HOWFULL]
-                )
+                to_obj.value[VAL_DRINKCON_HOWFULL] += from_obj.value[VAL_DRINKCON_HOWFULL]
                 amount += from_obj.value[VAL_DRINKCON_HOWFULL]
                 _emptied(from_obj)
         else:
@@ -3069,7 +3088,8 @@ def _wear_warned(ch: Character, obj: Object, where: WearSlot) -> None:
     """Worn where it goes, with a warning for armor ch isn't used to."""
     if not is_proficient_with_armor(ch, obj.value[VAL_ARMOR_SKILL]) and obj.type_flag == ItemType.ARMOR:
         ch.send(
-            "You have no proficiency with this type of armor.\r\nYour fighting and physical skills will be greatly impeded.\r\n"
+            "You have no proficiency with this type of armor.\r\nYour fighting and physical skills will be greatly "
+            "impeded.\r\n"
         )
     perform_wear(ch, obj, where)
 
@@ -3324,7 +3344,8 @@ def perform_remove(ch: Character, pos: WearSlot) -> None:
     _tell_both(ch, obj, "You stop using $p.", "$n stops using $p.")
     if previous > ch.current_power_level():
         act(
-            f"@RYour powerlevel has dropped from removing $p@R! @D[@r-{add_commas(previous - ch.current_power_level())}@D]\r\n",
+            "@RYour powerlevel has dropped from removing $p@R! "
+            f"@D[@r-{add_commas(previous - ch.current_power_level())}@D]\r\n",
             ch,
             obj,
             to=To.ACTOR,

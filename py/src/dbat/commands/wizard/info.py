@@ -413,7 +413,7 @@ def _do_stat_object(ch: Character, j: Object) -> None:
 
     ch.send(f"Object loaded in room: @y{raw_or_none(j.room_loaded)}@n\r\n")
 
-    ch.send(f"Object Material: @y{Material.label_of(j.value[(7)])}@n\r\n")
+    ch.send(f"Object Material: @y{Material.label_of(j.value[7])}@n\r\n")
 
     sitter = j.sitting
     if sitter is not None:
@@ -476,7 +476,7 @@ def _stat_object_values(ch: Character, j: Object) -> None:
             ch.send(
                 f"Average damage per round {((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE]:.1f}\r\n"
             )
-            ch.send(f"Crit type: {crit_type[j.value[(6)]]}, Crit range: {20 - j.value[(8)]}-20\r\n")
+            ch.send(f"Crit type: {crit_type[j.value[6]]}, Crit range: {20 - j.value[8]}-20\r\n")
         case ItemType.ARMOR:
             ch.send(f"Armor Type: {armor_type[j.value[VAL_ARMOR_SKILL]]}, AC-apply: [{j.value[VAL_ARMOR_APPLYAC]}]\r\n")
             ch.send(
@@ -1367,7 +1367,7 @@ def _max_exp_allowed(mob: MobTemplate) -> int:
 
 
 def _obj_avg_dam(obj: ObjectTemplate) -> float:
-    return ((obj.value[(2)] + 1) / 2.0) * obj.value[(1)]
+    return ((obj.value[2] + 1) / 2.0) * obj.value[1]
 
 
 # Armor class limits: the wear flag, the max. AC allowed for this body part, and a phrase for the error message
@@ -1507,17 +1507,17 @@ def _obj_kind_problems(obj: ObjectPrototype, last_mob: MobPrototype | None) -> l
     problems: list[str] = []
     match obj.type_flag:
         case ItemType.MONEY:
-            value = obj.value[(1)]
+            value = obj.value[1]
             # quirk: the last mob checked's limit (none crashes the C++)
             if value > _max_gold_allowed(nn(last_mob)):
                 problems.append(f"- Is worth {value} (money limit {_max_gold_allowed(nn(last_mob))} coins).\r\n")
         case ItemType.WEAPON:
-            if obj.value[(3)] >= len(AttackType.of_weapons()):
-                problems.append(f"- has out of range attack type {obj.value[(3)]}.\r\n")
+            if obj.value[3] >= len(AttackType.of_weapons()):
+                problems.append(f"- has out of range attack type {obj.value[3]}.\r\n")
             if _obj_avg_dam(obj) > _MAX_DAM_ALLOWED:
                 problems.append(f"- Damroll is {_obj_avg_dam(obj):>2.1f} (limit {_MAX_DAM_ALLOWED})\r\n")
         case ItemType.ARMOR:
-            ac = obj.value[(0)]
+            ac = obj.value[0]
             for bit, ac_allowed, message in _ZARMOR[:_TOTAL_WEAR_CHECKS]:
                 if has_flag(obj, bit) and ac > ac_allowed:
                     problems.append(f"- Has AC {ac} ({message} limit is {ac_allowed})\r\n")

@@ -1483,7 +1483,7 @@ def _hatch_follows_its_ship(j: Object) -> bool:
     if j.type_flag == ItemType.HATCH:
         vehicle = j.world.vehicle(obj_vnum(j.value[VAL_HATCH_DEST]))
         if vehicle is not None:
-            j.value[(3)] = raw_or_none(vehicle.in_room)
+            j.value[3] = raw_or_none(vehicle.in_room)
     return False
 
 

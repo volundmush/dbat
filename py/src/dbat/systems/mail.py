@@ -193,7 +193,7 @@ def _postmaster_receive_mail(ch: Character, mailman: Character | None, cmd: Matc
         obj.name = "mail paper letter"
         set_flag(obj, ExtraFlag.UNIQUE_SAVE, True)
         obj.add_unique_id()
-        obj.value[(7)] = Material.PAPER.id
+        obj.value[7] = Material.PAPER.id
         obj.value[VAL_NOTE_HEALTH] = 100
         obj.value[VAL_NOTE_MAXHEALTH] = 100
 

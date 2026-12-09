@@ -16,7 +16,7 @@
 1 py/src/dbat/commands/misc/songs.py
 2 py/src/dbat/commands/misc/techniques.py
 3 py/src/dbat/commands/movement.py
-13 py/src/dbat/commands/objects.py
+8 py/src/dbat/commands/objects.py
 1 py/src/dbat/commands/offense/texts/areas.py
 1 py/src/dbat/commands/offense/texts/barrages.py
 1 py/src/dbat/commands/offense/texts/beams.py

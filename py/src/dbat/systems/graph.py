@@ -134,7 +134,7 @@ def do_sradar(ch: Character, argument: str) -> None:
     if not has_flag(ch, PlayerFlag.PILOTING) and ch.admlevel >= AdminLevel.IMMORTAL:
         noship = True
     else:
-        vehicle = g.vehicle(obj_vnum(nn(controls).value[(0)]))
+        vehicle = g.vehicle(obj_vnum(nn(controls).value[0]))
         if vehicle is None:
             ch.send("@wYou can't find anything to pilot.\r\n")
             return

@@ -153,9 +153,9 @@ def spawn_object(proto: ObjectPrototype) -> Object:
     if obj.item_number == obj_vnum(65):
         obj.healcharge = 20
     if obj.type_flag == ItemType.FOOD:
-        if obj.value[(1)] == 0:
-            obj.value[(1)] = obj.value[VAL_FOOD_FOODVAL]
-        obj.foob = obj.value[(1)]
+        if obj.value[1] == 0:
+            obj.value[1] = obj.value[VAL_FOOD_FOODVAL]
+        obj.foob = obj.value[1]
     return obj
 
 
