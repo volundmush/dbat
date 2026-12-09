@@ -96,11 +96,6 @@ class Zone(Entity):
             else:
                 subcmd += 1
 
-    def place(self) -> int:
-        """The zone's place among all the zones, as when zones were an array; -1 for none."""
-        g = self.world
-        return next((place for place, z in enumerate(g.zones.all()) if z is self), -1)
-
     def reset(self) -> None:
         """Runs the zone's reset commands, then resets its rooms (systems/zone_reset.py)."""
         reset_zone(self)

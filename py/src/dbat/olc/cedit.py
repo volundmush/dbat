@@ -32,7 +32,7 @@ from dbat.systems.spec_assign import assign_rooms
 from dbat.util.asserts import nn
 from dbat.util.cint import INT32_MAX
 from dbat.util.cscan import c_strtod, strtof_prefix
-from dbat.util.ctype import is_space
+from dbat.util.ctype import SPACES, is_space
 from dbat.util.log import mud_log, mudlog
 from dbat.util.stringutils import parse_int, take_int
 from dbat.value_semantics import assign
@@ -996,17 +996,9 @@ def _whole_number(typed: str) -> int | None:
 
 def _real_number(text: str) -> float | None:
     """A float, with trailing spaces only"""
-    text = text
-    at = 0
-    while at < len(text) and is_space(text[at]):
-        at += 1
-    read, used = strtof_prefix(text[at:])
-    if used == 0:
-        return None
-    end = at + used
-    while end < len(text) and is_space(text[end]):
-        end += 1
-    if end < len(text):
+    text = text.lstrip(SPACES)
+    read, used = strtof_prefix(text)
+    if used == 0 or text[used:].lstrip(SPACES):
         return None
     return read
 

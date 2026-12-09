@@ -8,7 +8,7 @@ from bisect import bisect_left
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum, auto
-from typing import Final, cast
+from typing import Final
 
 from dbat.consts import (
     MAX_STRING_LENGTH,
@@ -157,9 +157,9 @@ def _capitalise_last_word(text: str) -> str:
 
 
 def _perform_act(text: str, ch: Character | None, obj: Object | str | None, vict: Character | Object | str | None,
-                 to: Character) -> None:  # fmt: skip
-    """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers. A code
-    act() doesn't know sends nothing."""
+                 to: Character) -> str | None:  # fmt: skip
+    """The message as to sees it, with its $ codes worked out, sent to to's connection and to its act triggers, and
+    handed back; a code act() doesn't know sends nothing (None)."""
     from dbat.util.stringutils import CAP
 
     seen = _Seen(ch, obj, vict, to)
@@ -175,7 +175,7 @@ def _perform_act(text: str, ch: Character | None, obj: Object | str | None, vict
                 continue
             said = seen.code(piece)
             if said is None:
-                return
+                return None
             piece = said
         if capitalise_next and (first := _NOT_SPACE.search(piece)) is not None:
             at = first.start()
@@ -184,13 +184,13 @@ def _perform_act(text: str, ch: Character | None, obj: Object | str | None, vict
         out.append(piece)
     message = "".join(out)[:_ROOM] + "\r\n"
 
-    # capitalised only if it goes to a connection, though the trigger and last_act_message see it too (quirk)
+    # capitalised only if it goes to a connection, though the trigger and act()'s caller see it too (quirk)
     if to.desc is not None:
         to.desc.send(CAP(message))
     if to.is_npc() and to is not ch:
-        # quirk S6: a social's body part, text in obj's slot, reaches the trigger as if it were an object
-        events.act(to, message, ch, seen.victim, cast(Object | None, obj), seen.target)
-    to.world.last_act_message = message
+        # (a social's body part is text in obj's slot: the trigger gets no object for it)
+        events.act(to, message, ch, seen.victim, obj if isinstance(obj, Object) else None, seen.target)
+    return message
 
 
 def _roll_skill(ch: Character, snum: Skill) -> int:
@@ -229,8 +229,7 @@ def act(
 
     A room's message is hidden from those who can't see ch, unless hide_invisible is off; even_asleep reaches those
     asleep; sneaking hides it from those who fail to spot ch, if ch sneaks. The world is ch's, obj's or vict's: with
-    none of them there is nobody to tell. Returns the message the last act() made, or None if there has been none
-    (quirk S5: even one an earlier act() made, when this one sent nothing)."""
+    none of them there is nobody to tell. Returns the last message this act() sent, or None if it sent none."""
     from dbat.entities.entity import Entity
 
     holder = ch if ch is not None else obj if isinstance(obj, Entity) else vict if isinstance(vict, Entity) else None
@@ -246,33 +245,28 @@ def act(
         case To.ACTOR:
             if ch is None or not receives(ch, even_asleep) or not _spots(ch, difficulty):
                 return None
-            _perform_act(text, ch, obj, vict, ch)
+            return _perform_act(text, ch, obj, vict, ch)
         case To.VICT:
             if vict is None:
                 return None
             assert isinstance(vict, Character)
             if not receives(vict, even_asleep) or not _spots(vict, difficulty):
                 return None
-            _perform_act(text, ch, obj, vict, vict)
+            return _perform_act(text, ch, obj, vict, vict)
         case To.GMOTE:
-            _act_to_game(g, text, ch, obj, vict)
+            return _act_to_game(g, text, ch, obj, vict)
         case To.ROOM | To.NOT_VICT:
-            if not _act_to_room(g, text, ch, obj, vict, to, hide_invisible, even_asleep, difficulty):
-                return None
-    return _last_act_message(g)
-
-
-def _last_act_message(g: GameWorld) -> str | None:
-    return g.last_act_message or None
+            return _act_to_room(g, text, ch, obj, vict, to, hide_invisible, even_asleep, difficulty)
 
 
 def _act_to_game(g: GameWorld, text: str, ch: Character | None, obj: Object | str | None,
-                 vict: Character | Object | str | None) -> None:  # fmt: skip
+                 vict: Character | Object | str | None) -> str | None:  # fmt: skip
     """To.GMOTE: the message, in yellow, to everyone playing who hears gossip and isn't writing or soundproofed, and
-    into their gossip history (as it was written, its codes and all)."""
+    into their gossip history (as it was written, its codes and all); the last one sent."""
     from dbat.commands.informative.help import add_history
 
     coloured = f"@y{text}@n"
+    last = None
     for i in g.each_connection():
         c = i.character
         if (
@@ -282,22 +276,23 @@ def _act_to_game(g: GameWorld, text: str, ch: Character | None, obj: Object | st
             and not (c.player_specials is not None and PlayerFlag.WRITING in c.player_specials.player_flags)
             and not has_flag(g.room(c.in_room), RoomFlag.SOUNDPROOF)
         ):
-            _perform_act(coloured, ch, obj, vict, c)
+            last = _perform_act(coloured, ch, obj, vict, c) or last
             add_history(c, f"{coloured}\r\n", History.GOSSIP)
+    return last
 
 
 def _act_to_room(g: GameWorld, text: str, ch: Character | None, obj: Object | str | None,
                  vict: Character | Object | str | None, to: To, hide_invisible: bool, even_asleep: bool,
-                 difficulty: int | None) -> bool:  # fmt: skip
-    """To.ROOM and To.NOT_VICT: the message to those watching or overhearing the room, then to the others in it; False
-    if neither ch nor obj is in a room."""
+                 difficulty: int | None) -> str | None:  # fmt: skip
+    """To.ROOM and To.NOT_VICT: the message to those watching or overhearing the room, then to the others in it; the
+    last one sent (None if neither ch nor obj is in a room)."""
     if ch is not None and ch.in_room is not None:
         room = ch.in_room
     elif isinstance(obj, Object) and obj.in_room is not None:
         room = obj.in_room
     else:
-        return False
-    _act_from_afar(g, text, ch, obj, vict, difficulty)
+        return None
+    last = _act_from_afar(g, text, ch, obj, vict, difficulty)
     for other in g.room_people(room):
         if not receives(other, even_asleep) or other is ch:
             continue
@@ -307,20 +302,23 @@ def _act_to_room(g: GameWorld, text: str, ch: Character | None, obj: Object | st
             continue
         if not _spots(other, difficulty):
             continue
-        _perform_act(text, ch, obj, vict, other)
-    return True
+        last = _perform_act(text, ch, obj, vict, other) or last
+    return last
 
 
 def _act_from_afar(g: GameWorld, text: str, ch: Character | None, obj: Object | str | None,
-                   vict: Character | Object | str | None, difficulty: int | None) -> None:  # fmt: skip
-    """A room's message to those watching ch fight in the arena, and to those eavesdropping on the room who hear it."""
+                   vict: Character | Object | str | None, difficulty: int | None) -> str | None:  # fmt: skip
+    """A room's message to those watching ch fight in the arena, and to those eavesdropping on the room who hear it;
+    the last one sent."""
+    last = None
     for d in g.each_connection():
         if d.state != ConnectionState.PLAYING:
             continue
         dc = d.character
         assert dc is not None
         if ch is not None and ch.in_arena() and has_flag(dc, PrefFlag.ARENAWATCH) and arena_watch(dc) == ch.in_room:
-            _perform_act(f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n", ch, obj, vict, dc)
+            arena = f"@c-----@CArena@c-----@n\r\n{text}\r\n@c-----@CArena@c-----@n\r\n"
+            last = _perform_act(arena, ch, obj, vict, dc) or last
         if dc.listenroom is not None and dc.listenroom > room_vnum(0):
             roll = rand_number(g, 1, 101)
             if not _spots(dc, difficulty):
@@ -329,7 +327,9 @@ def _act_from_afar(g: GameWorld, text: str, ch: Character | None, obj: Object | 
                 isinstance(obj, Object) and dc.listenroom == obj.in_room
             )
             if near and dc.skill(Skill.EAVESDROP) > roll:
-                _perform_act(f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n", ch, obj, vict, dc)
+                overheard = f"-----Eavesdrop-----\r\n{text}\r\n-----Eavesdrop-----\r\n"
+                last = _perform_act(overheard, ch, obj, vict, dc) or last
+    return last
 
 
 @dataclass(frozen=True, slots=True)

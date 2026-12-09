@@ -103,11 +103,9 @@ class HelpEditor(Editor):
     def next_match(self) -> None:
         """The next entry the keyword abbreviates, if any, to offer instead; otherwise adding one"""
         g = self.world
-        following = nn(self.index) + 1  # from the entry the builder chose not to edit
-        keyword = self.keyword
-        while following < len(g.help_table) and not is_abbrev(keyword, g.help_table[following].keywords):
-            following += 1
-        self.index = following if following < len(g.help_table) else None  # None: a new entry
+        following = range(nn(self.index) + 1, len(g.help_table))  # after the entry the builder chose not to edit
+        # None: a new entry
+        self.index = next((i for i in following if is_abbrev(self.keyword, g.help_table[i].keywords)), None)
         self.offer()
 
     def save(self) -> None:

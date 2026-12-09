@@ -8,6 +8,8 @@ number (f"{v:>5}" pads the int); repr() names its family.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import overload
+from warnings import deprecated
 
 __all__ = [
     "guild_vnum",
@@ -87,5 +89,11 @@ def vnum_or_none[V: vnum](family: type[V], raw: int) -> V | None:
     return None if raw == -1 else family(raw)
 
 
+@overload
+@deprecated("this vnum can't be None: format it as it is, or use .value")
+def raw_or_none(v: vnum) -> int: ...
+@overload
+def raw_or_none(v: vnum | None) -> int: ...
 def raw_or_none(v: vnum | None) -> int:
+    """The files' number for v: -1 for None. (Pyright flags a call whose vnum can't be None.)"""
     return -1 if v is None else v.value

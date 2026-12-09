@@ -86,7 +86,7 @@ class Senses:
         zone = g.zone_holding(room)
         if zone is None or room is None:
             return "Unknown."
-        ranges = _PLACE_NAMES.get(zone.place())  # by the zone's place among the zones, not its vnum (quirk S1)
+        ranges = _PLACE_NAMES.get(zone.number.value)
         if ranges is None:
             return "Unknown."
         return next(name for below, name in ranges if below is None or room.value < below)
@@ -237,8 +237,9 @@ class Senses:
             set_flag(self, AffFlag.HIDE, False)
 
 
-# What a sense or a scouter calls each place: by the zone's place among the zones, the names of its rooms as
-# (below, name) ranges, the first whose `below` is past the room's vnum (None: the rest)
+# What a sense or a scouter calls each place: by the zone's vnum, the names of its rooms as (below, name) ranges,
+# the first whose `below` is past the room's vnum (None: the rest). (The C++ went by the zone's place among the
+# zones, which was its vnum in the shipped world for all of these: S1.)
 type _Ranges = tuple[tuple[int | None, str], ...]
 
 

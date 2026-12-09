@@ -78,7 +78,11 @@ At X0 (2026-12-08), across every check: 8,750 of 84,443 executable lines (10.4%)
          did (g.SHENRON, fixed in the scene). Unreached lines with such a value would show it
 ```
 
-## Quirks found (kept byte-identical until X8)
+## Quirks found (decided at X8, 2026-12-09: all fixed as proposed; B1 and B2 kept, B3 kept with g.SHENRON a bool)
+
+Re-recorded: 28 techniques cases (S1 16: 12 scanner channels and 4 senses; S2 4, the scene now looking at TRANS3;
+S3 4; S4 4) and the bot's seed1044-40 (S3), each traced to its one fix by reverting it. S5, S6, S7 and B3 change
+no recorded case.
 
 ```
  S1  senses.py     sense_location names a place by the zone's position among all the zones (as when zones were an

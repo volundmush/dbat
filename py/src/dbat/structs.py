@@ -542,7 +542,6 @@ class GameWorld(WorldEdits):
     boot_time: int = 0
     pulse: int = 0
     mins_since_crashsave: int = 0
-    last_act_message: str = ""
     mini_mud: int = 0
     no_mail: int = 0
     no_rent_check: int = 0
@@ -595,7 +594,7 @@ class GameWorld(WorldEdits):
     ban_list: list[BanEntry] = field(default_factory=lambda: [])  # newest first
     invalid_list: list[str] = field(default_factory=lambda: [])
     assemblies: list[Assembly] = field(default_factory=lambda: [])  # in vnum order
-    SHENRON: int = 0
+    SHENRON: bool = False
     DRAGONC: int = 0
     dballtime: int = 0
     WISHTIME: int = 0

@@ -4,7 +4,7 @@ the front of a string_view it's given)."""
 
 from __future__ import annotations
 
-from dbat.util.ctype import is_space, lower
+from dbat.util.ctype import SPACES, is_space, lower
 
 __all__ = ["is_fill_word", "is_reserved_word", "skip_spaces", "take_arg", "take_quoted", "take_word"]
 
@@ -14,10 +14,7 @@ _RESERVED = ("a", "an", "self", "me", "all", "room", "someone", "something")
 
 def skip_spaces(args: str) -> str:
     """args without its leading whitespace."""
-    i = 0
-    while i < len(args) and is_space(args[i]):
-        i += 1
-    return args[i:]
+    return args.lstrip(SPACES)
 
 
 def is_fill_word(word: str) -> bool:

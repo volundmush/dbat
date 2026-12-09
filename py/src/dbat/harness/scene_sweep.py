@@ -449,7 +449,7 @@ def _player_bodies(att: Character, helper: Character, show: Callable[[str, Chara
                 show(f"a {race.name} {'with' if on else 'without'} {flag.name}", helper)
             set_flag(helper, flag, was if flag is PlayerFlag.STAIL else False)
     helper.race = Race.ICER
-    for form in (PlayerFlag.TRANS4,):  # (TRANS3 crashes: its height is a float shown with {:d}, quirk S2)
+    for form in (PlayerFlag.TRANS4, PlayerFlag.TRANS3):  # (TRANS3 last: it crashed until S2 was fixed)
         set_flag(helper, form, True)
         show(f"an icer in {form.name}", helper)
         set_flag(helper, form, False)

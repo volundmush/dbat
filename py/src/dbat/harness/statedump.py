@@ -24,7 +24,7 @@ from dbat.legacy.hcontrol import house_flags_number
 from dbat.structs import ExtraDescription, GameWorld
 from dbat.util.cint import int16
 from dbat.util.encoding import encode
-from dbat.vnum import raw_or_none, trig_vnum
+from dbat.vnum import raw_or_none, room_vnum, trig_vnum
 
 __all__ = ["SECTIONS", "section_of", "state_dump"]
 
@@ -235,10 +235,8 @@ def tables(g: GameWorld, out: TextIO) -> None:
         if g.topname[i]:  # none before the toplist loads, which is after the dump
             out.write(f"top {i:d} {text(g.topname[i])} {g.toppoint[i]:d}\n")
     t = g.time_info
-    dragons = " ".join(
-        f"{raw_or_none(getattr(g, f'SHADOW_DRAGON{n}')):d}"
-        for n in range(1, 8)  # pyright: ignore[reportUnknownArgumentType]
-    )
+    shadow_dragons: list[room_vnum | None] = [getattr(g, f"SHADOW_DRAGON{n}") for n in range(1, 8)]
+    dragons = " ".join(f"{raw_or_none(v):d}" for v in shadow_dragons)
     out.write(
         f"time {t.hours:d} {t.day:d} {t.month:d} {t.year:d} era {g.ERAPLAYERS:d} selfish {g.SELFISHMETER:d} "
         f"dballs {g.dballtime:d} dragons {dragons}\n"

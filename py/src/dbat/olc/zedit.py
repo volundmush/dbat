@@ -156,10 +156,6 @@ def _attached_to(type_: int) -> str:
     )
 
 
-def _letter(c: ResetCommand) -> str:
-    return c.command
-
-
 def _describe(g: GameWorld, c: ResetCommand) -> str:
     """One of the room's reset commands, as the menu lists it"""
     then = " then " if c.if_flag else ""
@@ -169,7 +165,7 @@ def _describe(g: GameWorld, c: ResetCommand) -> str:
         proto = nn(g.obj_proto(obj_vnum(n)))
         return f"{proto.short_description}@y [@c{proto.vnum}"
 
-    match _letter(c):
+    match c.command:
         case "M":
             mob = nn(g.mob_proto(mob_vnum(c.arg1)))
             return f"{then}Load {mob.short_descr}@y [@c{mob.vnum}@y], Max : {c.arg2}, MaxR {c.arg4}, Chance {c.arg5}"
@@ -199,7 +195,7 @@ def _describe(g: GameWorld, c: ResetCommand) -> str:
 
 def _command_room(c: ResetCommand, before: room_vnum | None) -> room_vnum | None:
     """The room a zone command acts on, or before (G, E, P) the one of the command before it"""
-    k = _letter(c)
+    k = c.command
     if k in "MOTV":
         return room_vnum(c.arg3)
     if k in "DR":
@@ -265,13 +261,11 @@ class ZoneEditor(Editor):
         edit.cmd = Zone.no_commands()
         at: room_vnum | None = None
         count = 0
-        subcmd = 0
-        while _letter(c := zone.cmd[subcmd]) != "S":
+        for c in zone.commands():
             at = _command_room(c, at)
             if at == self.room:
                 edit.insert_command(c, count)
                 count += 1
-            subcmd += 1
 
     def menu(self) -> None:
         edit, zone = self.edit, nn(self.zone)
@@ -292,7 +286,7 @@ class ZoneEditor(Editor):
         )
         counter = 0
         for c in edit.cmd:
-            if _letter(c) == "S":
+            if c.command == "S":
                 break
             self.send(f"@n{counter} - @y")
             counter += 1
@@ -420,8 +414,8 @@ class ZoneEditor(Editor):
         zone.remove_room_commands(self.room)
         mob_loaded = obj_loaded = False
         kept = 0  # the commands put in so far
-        subcmd = 0
-        while (k := _letter(c := edit.cmd[subcmd])) != "S":
+        for c in edit.commands():  # (into zone, not edit)
+            k = c.command
             skip = False
             if k in "GE":
                 if not mob_loaded:
@@ -440,7 +434,6 @@ class ZoneEditor(Editor):
             if not skip:
                 zone.insert_command(c, kept)
                 kept += 1
-            subcmd += 1
         if self.settings_changed:
             zone.name = edit.name
             zone.builders = edit.builders
@@ -489,7 +482,7 @@ class ZoneEditor(Editor):
                     self.leave()
             case "n":
                 # the first command
-                if _letter(self.edit.cmd[0]) == "S" and self.edit.new_command(0) and self.start_change(0):
+                if self.edit.cmd[0].command == "S" and self.edit.new_command(0) and self.start_change(0):
                     self.command_types()
                     return
                 self.ask(self.new_entry, "What number in the list should the new command be? : ",
@@ -569,7 +562,7 @@ class ZoneEditor(Editor):
     def change_entry(self, line: str) -> None:
         if line[:1].upper() == "A":  # Abort edit - idea from Mark Garringer zizazat@hotmail.com
             # the command last edited, if it's still there: deleting can have shortened the list since
-            if self.editing < self.edit.command_count() and _letter(self.command()) == "N":
+            if self.editing < self.edit.command_count() and self.command().command == "N":
                 self.command().command = "*"
             self.menu()
         elif line[:1].isdigit() and self.start_change(parse_int(line)):

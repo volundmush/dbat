@@ -353,24 +353,21 @@ def _door_syntax(ch: Character, door: str, last: str) -> None:
 
 
 def _show_food_condition(obj: Object, ch: Character) -> None:
-    """How much of a food is left (quirk S3: some lines lack their line ending)."""
-    left = obj.value[VAL_FOOD_FOODVAL]
-    if obj.foob >= 4:
-        if left < obj.foob / 4:
-            ch.send("Condition of the food: Almost gone.\r\n")
-        elif left < obj.foob / 2:
-            ch.send("Condition of the food: Half Eaten.")
-        elif left < obj.foob:
-            ch.send("Condition of the food: Partially Eaten.")
-        elif left == obj.foob:
-            ch.send("Condition of the food: Whole.")
-    elif obj.foob > 0:
-        if left < obj.foob:
-            ch.send("Condition of the food: Almost gone.")
-        elif left == obj.foob:
-            ch.send("Condition of the food: Whole.")
+    """How much of a food is left."""
+    left, whole = obj.value[VAL_FOOD_FOODVAL], obj.foob
+    if whole <= 0:
+        condition = "Insignificant."
+    elif whole >= 4 and left < whole / 4:
+        condition = "Almost gone."
+    elif whole >= 4 and left < whole / 2:
+        condition = "Half Eaten."
+    elif left < whole:
+        condition = "Partially Eaten." if whole >= 4 else "Almost gone."
+    elif left == whole:
+        condition = "Whole."
     else:
-        ch.send("Condition of the food: Insignificant.")
+        return
+    ch.send(f"Condition of the food: {condition}\r\n")
 
 
 def _show_corpse_condition(obj: Object, ch: Character) -> None:
@@ -565,14 +562,13 @@ _CHAR_DIAGNOSIS = (
     (10, "@wis in @mawful condition@w."),
     (0, "@Ris barely alive.@w"),
 )
-_CHAR_NEARLY_DEAD = "@ris nearly dead.@w"  # quirk: meant for under 0, but nothing is said there
+_CHAR_NEARLY_DEAD = "@ris nearly dead.@w"  # under 0
 
 
 def diag_char_to_char(i: Character, ch: Character) -> None:
     percent = int(clampHealth(i.health) * 100.0)
-    diagnosis = next((text for least, text in _CHAR_DIAGNOSIS if percent >= least), None)
-    if diagnosis is not None:
-        ch.send(f"{diagnosis}\r\n")
+    diagnosis = next((text for least, text in _CHAR_DIAGNOSIS if percent >= least), _CHAR_NEARLY_DEAD)
+    ch.send(f"{diagnosis}\r\n")
 
 
 # A player's limbs as they're looked at: (limb, its label, the flag that keeps it from looking whole (quirk: the
@@ -686,7 +682,7 @@ def _look_size(i: Character, ch: Character) -> None:
     elif icer and (has_flag(i, PlayerFlag.TRANS1) or has_flag(i, PlayerFlag.TRANS2)):
         factors = (3, 4)
     elif icer and has_flag(i, PlayerFlag.TRANS3):
-        factors = (1.5, 2)  # (a float height: quirk S2)
+        factors = (1.5, 2)
     elif icer and has_flag(i, PlayerFlag.TRANS4):
         factors = (2, 3)
     elif has_flag(i, PlayerFlag.OOZARU) or i.is_giant():
@@ -694,10 +690,9 @@ def _look_size(i: Character, ch: Character) -> None:
     else:
         return
     tall, heavy = factors
-    # quirk S2: a float height can't take ":d", and raises
     ch.send(
-        f"is {get_size(i).label} sized, about {i.pc_height() * tall:d}cm tall,\r\nabout {i.pc_weight() * heavy:d}kg "
-        "heavy,"
+        f"is {get_size(i).label} sized, about {int(i.pc_height() * tall)}cm tall,\r\n"
+        f"about {i.pc_weight() * heavy}kg heavy,"
     )
 
 

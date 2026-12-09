@@ -9,10 +9,13 @@
 - a translator's temporary (`_sw1`, `_roll2`: a C++ switch or roll copied as a variable);
 - the C library's ways, outside legacy/ where the file formats need some: `str_format(` (std::format), `scanf(`,
   `until_nul(` (a C string's NUL), `c_atol(`/`c_atoll(`, C integer widths and division (`int32(`, `cdiv(`...),
-  `opt_lt(`/`opt_gt(`/... (comparing optional vnums), `raw_or_none(`;
+  `opt_lt(`/`opt_gt(`/... (comparing optional vnums);
 - a class named in snake_case, a `c_enum`, and an import from dbat.consts.other (constants grouped by C++ header);
 - act() called the C++'s way, with its `act_target(...)` last;
 - an index `while` loop (one whose body ends with `i += 1`), outside legacy/.
+
+What stays C-shaped on purpose is in ON_PURPOSE, each file with its reason. raw_or_none() isn't counted: its calls
+turn a None into the files' -1, and pyright flags one whose vnum can't be None (a deprecated overload in vnum.py).
 
 The port uses `lazy from`, so run it with the port's own Python: `py/.venv/bin/python -P tools/check-pythonic.py`.
 check-pythonic.baseline holds each file's count, and this fails if a file has more than its baseline (or any, if it
@@ -45,7 +48,6 @@ C_CALLS = {
     'until_nul': 'until_nul()',
     'c_atol': 'c_atol()',
     'c_atoll': 'c_atoll()',
-    'raw_or_none': 'raw_or_none()',
     'opt_lt': 'opt_lt()', 'opt_le': 'opt_le()', 'opt_gt': 'opt_gt()', 'opt_ge': 'opt_ge()', 'opt_eq': 'opt_eq()',
     'int8': 'C integer', 'int16': 'C integer', 'int32': 'C integer', 'int64': 'C integer',
     'uint8': 'C integer', 'uint16': 'C integer', 'uint32': 'C integer', 'uint64': 'C integer',
@@ -53,6 +55,30 @@ C_CALLS = {
 }
 LONG = 120
 CHAIN = 8
+
+# What a file keeps C-shaped on purpose: (the kinds it may hold, why)
+_SCANNER = ({'index while loop'}, 'reads text a character at a time, as a scanner does')
+ON_PURPOSE = {
+    'util/rng.py': ({'C integer'}, "the C++'s random numbers, wraparound and all: the same seed gives the same game"),
+    'util/cint.py': ({'C integer', 'C division'}, 'C integer arithmetic itself, for the files and the RNG'),
+    'util/cscan.py': ({'index while loop', 'C integer', 'c_atol()'}, "the legacy readers' scanf"),
+    'dg/effects.py': ({'C integer'}, "an exit's flags were 16 bits wide in the C++ (a quirk the scripts may count on)"),
+    'dg/expressions.py': _SCANNER,
+    'dg/dispatch.py': _SCANNER,
+    'dg/messages.py': _SCANNER,
+    'dg/program.py': _SCANNER,
+    'net/colour.py': _SCANNER,
+    'net/input.py': _SCANNER,
+    'net/server.py': ({'index while loop'}, 'reads the command line an option at a time, taking values as it goes'),
+    'commands/informative/help.py': ({'index while loop'}, 'the help search: a binary search, quirks and all'),
+    'commands/interpreter.py': _SCANNER,
+    'olc/improved_edit.py': _SCANNER,
+    'olc/script_editor.py': _SCANNER,
+    'systems/aliases.py': _SCANNER,
+    'systems/search.py': _SCANNER,
+    'util/args.py': _SCANNER,
+    'util/stringutils.py': _SCANNER,
+}
 
 
 def _call_name(n):
@@ -81,6 +107,7 @@ def find(rel, text, tree):
     """(file, line, what) for each C-shaped thing"""
     f = os.path.join('py', 'src', 'dbat', rel)
     formats = rel.startswith(FORMATS)
+    allowed = ON_PURPOSE.get(rel.replace(os.sep, '/'), (set(), ''))[0]
     out = []
     for i, line in enumerate(text.split('\n'), 1):
         if MARKER.search(line):
@@ -119,7 +146,7 @@ def find(rel, text, tree):
             if isinstance(last, ast.AugAssign) and isinstance(last.op, ast.Add) \
                     and isinstance(last.value, ast.Constant) and last.value.value == 1:
                 out.append((f, line, 'index while loop'))
-    return out
+    return [(f, line, what) for f, line, what in out if what not in allowed]
 
 
 def _kind(what):

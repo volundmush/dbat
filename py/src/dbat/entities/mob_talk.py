@@ -121,7 +121,7 @@ def _mob_respond(ch: Character, mob: Character, speech: str) -> bool:
 def _hello(ch: Character, mob: Character) -> None:
     lines = _HELLOS.get(mob.race)
     if lines is None:
-        act("Hmph, yeah hi.", mob, vict=ch)  # (said by no one: quirk S4)
+        _say(mob, ch, "Hmph, yeah hi.")
         return
     line = lines[0] if len(lines) == 1 else lines[rand_number(mob.world, 1, len(lines)) - 1]
     if mob.race is Race.TRUFFLE and ch.race is Race.SAIYAN:

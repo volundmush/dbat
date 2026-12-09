@@ -1,5 +1,14 @@
 # 2.9.4 (latest)
 - ???
+- Sensing or scanning someone names their place by their zone's number, rather than by where the zone falls among all the zones, so adding or removing a zone no longer renames every place after it. Every place keeps its name in the game's own world. [Volund]
+- Looking at an icer in their third form shows their height, rather than crashing the game. [Volund]
+- A food's condition ("Half Eaten.", "Partially Eaten.", "Whole.", "Almost gone.", "Insignificant.") ends its line, rather than running into what follows. [Volund]
+- A mob with no greetings of its own says "Hmph, yeah hi." when greeted, rather than the line appearing as if no one spoke. [Volund]
+- A channel message that a listener isn't sent no longer puts the previous message into their channel history. [Volund]
+- A social aimed at a body part no longer hands the part's name to mobs' act triggers as if it were an object, which could crash a script that used it. [Volund]
+- A character's health below nothing reads "is nearly dead." (health is held at nothing or more, so this isn't seen today). [Volund]
+- Names, keywords and commands are matched without regard to case for every letter, not only the English ones: "É" matches "é". [Volund]
+- Padded columns (who, OLC lists, shops, bans, the party prompt) count each character as one column, so a wide character such as an East Asian one or an emoji takes one column rather than two. [Volund]
 - A charged ball whose target or user is gone when it comes down dissipates harmlessly, rather than stopping every charged ball still in the air, and one whose target dies as it lands no longer stops the others either. [Volund]
 - Fleeing while being absorbed rolls against the absorber's absorb skill, rather than crashing the game. [Volund]
 - A mob's ethereal chains hold the mob, as they do a player, rather than the one it has just killed. [Volund]
