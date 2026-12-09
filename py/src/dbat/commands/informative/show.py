@@ -2,8 +2,6 @@
 act.informative.c): an object as it lies, is carried or is examined, a list of them, a character as looked at, and
 the people in a room."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -56,7 +54,6 @@ from dbat.races import Race
 from dbat.registry import IdList
 from dbat.skills import Skill, Spell, label_of
 from dbat.storage.players import intro_known
-from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.boards import board_vnum_of, show_board
 from dbat.systems.races import get_size, wield_type
 from dbat.systems.spell_parser import skill_name
@@ -66,7 +63,7 @@ from dbat.util.formatting import as_pointer
 from dbat.util.log import mud_log
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import AN, add_commas, upper_first
-from dbat.vnum import raw_or_none
+from dbat.vnum import obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
     "diag_char_to_char",
@@ -203,7 +200,8 @@ def _show_obj_long(obj: Object, ch: Character, spotted: bool) -> bool:
         ch.send(f"@wA gravity generator, set to {add_commas(obj.weight)}x gravity, is built here")
     elif obj.item_number == obj_vnum(79):
         ch.send(
-            f"@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{add_commas(obj.weight)}@D]@w is blocking access to the @G{Direction.label_of(obj.cost)}@w direction"
+            f"@wA @cG@Cl@wa@cc@Ci@wa@cl @wW@ca@Cl@wl @D[@C{add_commas(obj.weight)}@D]@w is blocking access to the "
+            f"@G{Direction.label_of(obj.cost)}@w direction"
         )
     else:
         return _show_obj_lying(obj, ch)
@@ -457,7 +455,8 @@ def show_obj_modifiers(obj: Object, ch: Character) -> bool:
                 dvnum = ""
                 dvnum = f"@D[@G{raw_or_none(obj2.item_number)}@D] @w"
                 ch.send(
-                    f"\n...{dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else ''}{nn(obj2).short_description} has been posted to it."
+                    f"\n...{dvnum if has_flag(ch, PrefFlag.ROOMFLAGS) else ''}{nn(obj2).short_description} has been "
+                    "posted to it."
                 )
         found = True
     return found
@@ -478,25 +477,37 @@ def list_obj_to_char(list_: IdList, ch: Character, mode: ObjectDisplay, show: bo
 
             def stacks(j: Object, i: Object = i) -> bool:
                 return (
-                    (j.short_description.lower() == i.short_description.lower()
-                     and j.description.lower() == i.description.lower())
+                    (
+                        j.short_description.lower() == i.short_description.lower()
+                        and j.description.lower() == i.description.lower()
+                    )
                     and j.item_number == i.item_number
-                    and ((has_flag(j, ExtraFlag.BROKEN) and has_flag(i, ExtraFlag.BROKEN))
-                         or (not has_flag(j, ExtraFlag.BROKEN) and not has_flag(i, ExtraFlag.BROKEN)))
+                    and (
+                        (has_flag(j, ExtraFlag.BROKEN) and has_flag(i, ExtraFlag.BROKEN))
+                        or (not has_flag(j, ExtraFlag.BROKEN) and not has_flag(i, ExtraFlag.BROKEN))
+                    )
                     and (j.sitting is None and i.sitting is None)
                     and j.value[6] == i.value[6]
-                    and ((j.type_flag != ItemType.PLANT and i.type_flag != ItemType.PLANT)
-                         or (j.type_flag == ItemType.PLANT and i.type_flag == ItemType.PLANT
-                             and j.value[VAL_MATURITY] == i.value[VAL_MATURITY]
-                             and j.value[VAL_WATERLEVEL] == i.value[VAL_WATERLEVEL]))
-                    and ((not has_flag(j, ExtraFlag.DUPLICATE) and not has_flag(i, ExtraFlag.DUPLICATE))
-                         or (has_flag(j, ExtraFlag.DUPLICATE) and has_flag(i, ExtraFlag.DUPLICATE)))
+                    and (
+                        (j.type_flag != ItemType.PLANT and i.type_flag != ItemType.PLANT)
+                        or (
+                            j.type_flag == ItemType.PLANT
+                            and i.type_flag == ItemType.PLANT
+                            and j.value[VAL_MATURITY] == i.value[VAL_MATURITY]
+                            and j.value[VAL_WATERLEVEL] == i.value[VAL_WATERLEVEL]
+                        )
+                    )
+                    and (
+                        (not has_flag(j, ExtraFlag.DUPLICATE) and not has_flag(i, ExtraFlag.DUPLICATE))
+                        or (has_flag(j, ExtraFlag.DUPLICATE) and has_flag(i, ExtraFlag.DUPLICATE))
+                    )
                     and (j.posttype == 0 and i.posttype == 0)
                     and (j.fellow_wall is None and i.fellow_wall is None)
-                    and ((j.value[0] == i.value[0] and j.item_number == obj_vnum(255)
-                          and i.item_number == obj_vnum(255))
-                         or (j.item_number != obj_vnum(255) and i.item_number != obj_vnum(255)))
-                )  # fmt: skip
+                    and (
+                        (j.value[0] == i.value[0] and j.item_number == obj_vnum(255) and i.item_number == obj_vnum(255))
+                        or (j.item_number != obj_vnum(255) and i.item_number != obj_vnum(255))
+                    )
+                )
 
             # an earlier copy has already been shown, with the count
             if next((j for j in g.objects_in(list_) if j is i or stacks(j)), None) is not i:
@@ -506,9 +517,13 @@ def list_obj_to_char(list_: IdList, ch: Character, mode: ObjectDisplay, show: bo
                     num += 1
                     if d is i and not ch.can_see_object(d):
                         d = j
-        if (ch.can_see_object(d) and ((not d.description.startswith(".")
-                                             and not d.short_description.startswith("."))
-                                            or has_flag(ch, PrefFlag.HOLYLIGHT))) or d.type_flag == ItemType.LIGHT:  # fmt: skip
+        if (
+            ch.can_see_object(d)
+            and (
+                (not d.description.startswith(".") and not d.short_description.startswith("."))
+                or has_flag(ch, PrefFlag.HOLYLIGHT)
+            )
+        ) or d.type_flag == ItemType.LIGHT:
             if num > 1:
                 ch.send(f"@D(@Rx@Y{num:>2}@D)@n ")
             show_obj_to_char(d, ch, mode)
@@ -688,7 +703,8 @@ def _look_size(i: Character, ch: Character) -> None:
     tall, heavy = factors
     # quirk S2: a float height can't take ":d", and raises
     ch.send(
-        f"is {get_size(i).label} sized, about {i.pc_height() * tall:d}cm tall,\r\nabout {i.pc_weight() * heavy:d}kg heavy,"
+        f"is {get_size(i).label} sized, about {i.pc_height() * tall:d}cm tall,\r\nabout {i.pc_weight() * heavy:d}kg "
+        "heavy,"
     )
 
 
@@ -956,7 +972,8 @@ def _list_player_hair(i: Character, ch: Character) -> None:
     else:
         hair = f"{i.hairl.label} {i.hairc.label} hair {i.hairs.label}"
         ch.send(
-            f"@wA {i.male_female()} {i.apparent_race_name(False)}, with {'a bald head' if i.hairl is HairLength.BALD else hair}"
+            f"@wA {i.male_female()} {i.apparent_race_name(False)}, with "
+            f"{'a bald head' if i.hairl is HairLength.BALD else hair}"
         )
 
 
@@ -1157,8 +1174,9 @@ def list_char_to_char(list_: IdList, ch: Character) -> None:
 
     for i in g.characters_in(list_):
         # hide npcs whose description starts with a '.' from non-holylighted people - Idea from Elaseth of TBA
-        if ch is i or (not ch.is_npc() and not has_flag(ch, PrefFlag.HOLYLIGHT) and i.is_npc()
-                       and i.long_descr.startswith(".")):  # fmt: skip
+        if ch is i or (
+            not ch.is_npc() and not has_flag(ch, PrefFlag.HOLYLIGHT) and i.is_npc() and i.long_descr.startswith(".")
+        ):
             continue
         if is_hidden(i):
             continue

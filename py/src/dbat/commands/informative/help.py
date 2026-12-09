@@ -1,8 +1,6 @@
 """Help, commands, toggles, colour, history, time and weather, as libs/dbat/src/commands/informative/help.cpp (split
 from act.informative.c)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 import time
@@ -78,7 +76,8 @@ class CmdTime(Command):
         weekday = day % 6  # 30 days in a month, 6 days a week
 
         ch.send(
-            f"It is {12 if t.hours % 12 == 0 else t.hours % 12} o'clock {'PM' if t.hours >= 12 else 'AM'}, on {weekdays[weekday]}.\r\n"
+            f"It is {12 if t.hours % 12 == 0 else t.hours % 12} o'clock {'PM' if t.hours >= 12 else 'AM'}, on "
+            f"{weekdays[weekday]}.\r\n"
         )
         ch.send(f"The {day}{_ordinal_suffix(day)} Day of the {month_name[t.month]}, Year {t.year}.\r\n")
 
@@ -92,7 +91,9 @@ class CmdWeather(Command):
         w = g.weather_info
         if ch.is_outside():
             ch.send(
-                f"The sky is {w.sky.look} and {'you feel a warm wind from south' if w.change >= 0 else 'your foot tells you bad weather is due'}.\r\n"
+                f"The sky is {w.sky.look} and "
+                f"{'you feel a warm wind from south' if w.change >= 0 else 'your foot tells you bad weather is due'}"
+                ".\r\n"
             )
             if has_flag(ch, AdminFlag.KNOWWEATHER):
                 ch.send(f"Pressure: {w.pressure} (change: {w.change}), Sky: {w.sky.id} ({w.sky.look})\r\n")
@@ -290,14 +291,29 @@ class CmdToggle(Command):
 
         if ch.admlevel:
             ch.send(
-                f"      Buildwalk: {_onoff(on(PrefFlag.BUILDWALK)):<3}    Clear Screen in OLC: {_onoff(on(PrefFlag.CLS)):<3}\r\n"
+                f"      Buildwalk: {_onoff(on(PrefFlag.BUILDWALK)):<3}    Clear Screen in OLC: "
+                f"{_onoff(on(PrefFlag.CLS)):<3}\r\n"
             )
             ch.send(
-                f"      No Hassle: {_onoff(on(PrefFlag.NOHASSLE)):<3}          Holylight: {_onoff(on(PrefFlag.HOLYLIGHT)):<3}         Room Flags: {_onoff(on(PrefFlag.ROOMFLAGS)):<3}\r\n"
+                f"      No Hassle: {_onoff(on(PrefFlag.NOHASSLE)):<3}          Holylight: "
+                f"{_onoff(on(PrefFlag.HOLYLIGHT)):<3}         Room Flags: {_onoff(on(PrefFlag.ROOMFLAGS)):<3}\r\n"
             )
 
         ch.send(
-            f"Hit Pnt Display: {_onoff(on(PrefFlag.DISPHP)):<3}         Brief Mode: {_onoff(on(PrefFlag.BRIEF)):<3}     Summon Protect: {_onoff(not on(PrefFlag.SUMMONABLE)):<3}\r\n   Move Display: {_onoff(on(PrefFlag.DISPMOVE)):<3}       Compact Mode: {_onoff(on(PrefFlag.COMPACT)):<3}           On Quest: {_yesno(on(PrefFlag.QUEST)):<3}\r\n    Exp Display: {_onoff(on(PrefFlag.DISPEXP)):<3}             NoTell: {_onoff(on(PrefFlag.NOTELL)):<3}       Repeat Comm.: {_yesno(not on(PrefFlag.NOREPEAT)):<3}\r\n     Ki Display: {_onoff(on(PrefFlag.DISPKI)):<3}               Deaf: {_yesno(on(PrefFlag.DEAF)):<3}         Wimp Level: {wimp:<3}\r\n Gossip Channel: {_onoff(not on(PrefFlag.NOGOSS)):<3}    Auction Channel: {_onoff(not on(PrefFlag.NOAUCT)):<3}      Grats Channel: {_onoff(not on(PrefFlag.NOGRATZ)):<3}\r\n      Auto Loot: {_onoff(on(PrefFlag.AUTOLOOT)):<3}          Auto Gold: {_onoff(on(PrefFlag.AUTOGOLD)):<3}        Color Level: {_CTYPES[COLOR_LEV(ch)]}\r\n     Auto Split: {_onoff(on(PrefFlag.AUTOSPLIT)):<3}           Auto Sac: {_onoff(on(PrefFlag.AUTOSAC)):<3}           Auto Mem: {_onoff(on(PrefFlag.AUTOMEM)):<3}\r\n     View Order: {_onoff(on(PrefFlag.VIEWORDER)):<3}        Auto Assist: {_onoff(on(PrefFlag.AUTOASSIST)):<3}     Auto Show Exit: {_onoff(on(PrefFlag.AUTOEXIT)):<3}\r\n    TNL Display: {_onoff(on(PrefFlag.DISPTNL)):<3}    "
+            f"Hit Pnt Display: {_onoff(on(PrefFlag.DISPHP)):<3}         Brief Mode: {_onoff(on(PrefFlag.BRIEF)):<3}    "
+            f" Summon Protect: {_onoff(not on(PrefFlag.SUMMONABLE)):<3}\r\n   Move Display: "
+            f"{_onoff(on(PrefFlag.DISPMOVE)):<3}       Compact Mode: {_onoff(on(PrefFlag.COMPACT)):<3}           On "
+            f"Quest: {_yesno(on(PrefFlag.QUEST)):<3}\r\n    Exp Display: {_onoff(on(PrefFlag.DISPEXP)):<3}             "
+            f"NoTell: {_onoff(on(PrefFlag.NOTELL)):<3}       Repeat Comm.: {_yesno(not on(PrefFlag.NOREPEAT)):<3}\r\n  "
+            f"   Ki Display: {_onoff(on(PrefFlag.DISPKI)):<3}               Deaf: {_yesno(on(PrefFlag.DEAF)):<3}       "
+            f"  Wimp Level: {wimp:<3}\r\n Gossip Channel: {_onoff(not on(PrefFlag.NOGOSS)):<3}    Auction Channel: "
+            f"{_onoff(not on(PrefFlag.NOAUCT)):<3}      Grats Channel: {_onoff(not on(PrefFlag.NOGRATZ)):<3}\r\n      "
+            f"Auto Loot: {_onoff(on(PrefFlag.AUTOLOOT)):<3}          Auto Gold: {_onoff(on(PrefFlag.AUTOGOLD)):<3}     "
+            f"   Color Level: {_CTYPES[COLOR_LEV(ch)]}\r\n     Auto Split: {_onoff(on(PrefFlag.AUTOSPLIT)):<3}         "
+            f"  Auto Sac: {_onoff(on(PrefFlag.AUTOSAC)):<3}           Auto Mem: {_onoff(on(PrefFlag.AUTOMEM)):<3}\r\n  "
+            f"   View Order: {_onoff(on(PrefFlag.VIEWORDER)):<3}        Auto Assist: "
+            f"{_onoff(on(PrefFlag.AUTOASSIST)):<3}     Auto Show Exit: {_onoff(on(PrefFlag.AUTOEXIT)):<3}\r\n    TNL "
+            f"Display: {_onoff(on(PrefFlag.DISPTNL)):<3}    "
         )
 
         if g.config_info.play.enable_compression:
@@ -330,7 +346,8 @@ class CommandList(Command):
         wizhelp = self.wizhelp
 
         ch.send(
-            f"The following {'privileged ' if wizhelp else ''}{'socials' if socials else 'commands'} are available to {'you' if vict is ch else vict.display_name()}:\r\n"
+            f"The following {'privileged ' if wizhelp else ''}{'socials' if socials else 'commands'} are available to "
+            f"{'you' if vict is ch else vict.display_name()}:\r\n"
         )
 
         no = 1

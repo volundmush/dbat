@@ -4,8 +4,6 @@ display, mimic, kyodaika, nickname, showoff, posting notes, and the card games.
 Where the C++ capitalises a word in place (CAP), the word is replaced by its capitalised self here, so that later uses
 see it so too."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.commands.base import Command, Name
@@ -121,20 +119,27 @@ class CmdMimic(Command):
         if prob < perc:
             ch.lose_ki(cost, 0)
             act(
-                "@mYou concentrate and attempt to create an illusion to obscure your racial features. However you frown as you realize you have failed.@n",
+                "@mYou concentrate and attempt to create an illusion to obscure your racial features. However you "
+                "frown as you realize you have failed.@n",
                 ch,
                 to=To.ACTOR,
             )
             act(
-                "@M$n@m concentrates and the light around them seems to shift and blur. It stops a moment later and $e frowns.@n",
+                "@M$n@m concentrates and the light around them seems to shift and blur. It stops a moment later and $e "
+                "frowns.@n",
                 ch,
             )
             return
         ch.mimic = race
         ch.lose_ki(cost, 0)
-        buf = f"@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e appears to be {AN(ch.apparent_race_name(True))} @M{ch.apparent_race_name(False)}!@n"
+        buf = (
+            "@M$n@m concentrates for a moment and $s features start to blur as light bends around $m. Now $e "
+            f"appears to be {AN(ch.apparent_race_name(True))} @M{ch.apparent_race_name(False)}!@n"
+        )
         ch.send(
-            f"@mYou concentrate for a moment and your features start to blur as you use your ki to bend the light around your body. You now appear to be {AN(ch.apparent_race_name(True))} {ch.apparent_race_name(False)}.@n\r\n"
+            "@mYou concentrate for a moment and your features start to blur as you use your ki to bend the light "
+            f"around your body. You now appear to be {AN(ch.apparent_race_name(True))} "
+            f"{ch.apparent_race_name(False)}.@n\r\n"
         )
         act(buf, ch)
 
@@ -587,13 +592,13 @@ class CmdExchange(Command):
         if vict is None:
             reward_offline_user(g, arg, amt)
         else:
-            vict.rp = vict.rp + amt
+            vict.rp += amt
             nn(vict.desc).account.rpp += amt
             nn(vict.desc).account.save()
-            vict.trp = vict.trp + amt
+            vict.trp += amt
             save_player(vict)
             vict.send(f"@W{ch.display_name()} gives @C{amt}@W of their RPP to you. How nice!\r\n")
-        ch.rp = ch.rp - amt
+        ch.rp -= amt
         nn(ch.desc).account.rpp -= amt
         nn(ch.desc).account.save()
         arg = CAP(arg)

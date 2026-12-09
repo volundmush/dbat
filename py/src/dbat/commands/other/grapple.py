@@ -1,7 +1,5 @@
 """Grappling and other physical actions: grapple, trip, rip, drag, stop, escape, block and steal."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -32,7 +30,6 @@ from dbat.entities.room_utils import room_sect
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
-from dbat.structs import obj_vnum
 from dbat.systems.guild import slot_count
 from dbat.systems.search import SearchTarget, get_char_vis, get_obj_in_list_vis, isname
 from dbat.util.args import take_arg
@@ -40,7 +37,7 @@ from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
-from dbat.vnum import vnum_range
+from dbat.vnum import obj_vnum, vnum_range
 lazy from dbat.dg import events
 
 __all__ = ["CmdBlock", "CmdDrag", "CmdEscape", "CmdGrapple", "CmdRip", "CmdSteal", "CmdStop", "CmdTrip"]
@@ -72,8 +69,14 @@ def _zanzoken_escape(ch: Character, vict: Character, msgs: _ZanzokenMsgs, cost: 
     """An icer (sometimes) or anyone prepared with zanzoken slips away unless ch's own zanzoken is faster, which
     costs both theirs. Returns True if vict got away, having charged ch for trying."""
     g = ch.world
-    if not (((not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28) or has_flag(vict, AffFlag.ZANZOKEN))
-             and vict.current_stamina() >= 1 and vict.position != Position.SLEEPING):  # fmt: skip
+    if not (
+        (
+            (not vict.is_npc() and vict.race is Race.ICER and rand_number(g, 1, 30) >= 28)
+            or has_flag(vict, AffFlag.ZANZOKEN)
+        )
+        and vict.current_stamina() >= 1
+        and vict.position != Position.SLEEPING
+    ):
         return False
     if not has_flag(ch, AffFlag.ZANZOKEN) or ch.speed() + rand_number(g, 1, 5) < vict.speed() + rand_number(g, 1, 5):
         ch.reveal_hiding(0)
@@ -128,9 +131,12 @@ _GRAPPLE_HOLDS = (
     _GrappleHold(
         Hold.WRAP,
         ActMessages(
-            "@MMoving quickly you stretch your body out and wrap it around the length of @c$N's@M body! You tighten your body until you begin crushing @c$N@M!",
-            "@C$n@M quickly stretches out $s body and wraps it around @RYOU@M! You feel $s body begin to crush your own!@n",
-            "@C$n@M quickly stretches out $s body and wraps it around @c$N@M! It appears that @c$N's@M body is being crushed slowly!@n",
+            "@MMoving quickly you stretch your body out and wrap it around the length of @c$N's@M body! You tighten "
+            "your body until you begin crushing @c$N@M!",
+            "@C$n@M quickly stretches out $s body and wraps it around @RYOU@M! You feel $s body begin to crush your "
+            "own!@n",
+            "@C$n@M quickly stretches out $s body and wraps it around @c$N@M! It appears that @c$N's@M body is being "
+            "crushed slowly!@n",
             True,
         ),
         False,
@@ -267,8 +273,14 @@ class CmdGrapple(Command):
         if _zanzoken_escape(ch, vict, _GRAPPLE_ZANZOKEN, cost):
             return
         perc += _speed_modifier(ch, vict)
-        if (ch.current_power_level() * 0.02 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str
-                or (ch.current_power_level() * 0.01 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str and rand_number(g, 1, 4) == 1)):  # fmt: skip
+        if (
+            ch.current_power_level() * 0.02 * ch.aff_abils.str < vict.current_power_level() * 0.01 * vict.aff_abils.str
+            or (
+                ch.current_power_level() * 0.01 * ch.aff_abils.str
+                < vict.current_power_level() * 0.01 * vict.aff_abils.str
+                and rand_number(g, 1, 4) == 1
+            )
+        ):
             _grapple_fails(ch, vict, _OVERPOWERED, cost)
             return
         if perc < prob:
@@ -663,8 +675,10 @@ class CmdEscape(Command):
                 act_triple(
                     ActMessages(
                         "@c$N@M flexes with all $S might and causes your body to explode outward into gooey chunks!@n",
-                        "@MYou flex with all your might and cause @C$n's@M body to explode outward into gooey chunks!@n",
-                        "@c$N@M flexes with all $S might and causes @C$n's@M body to explode outward into gooey chunks!@n",
+                        "@MYou flex with all your might and cause @C$n's@M body to explode outward into gooey "
+                        "chunks!@n",
+                        "@c$N@M flexes with all $S might and causes @C$n's@M body to explode outward into gooey "
+                        "chunks!@n",
                         True,
                     ),
                     grappler,
@@ -822,8 +836,8 @@ def _steal_zenni(ch: Character, vict: Character, prob: int, perc: int) -> None:
     if gold + ch.gold > ch.maximum_gold():
         ch.send("You can't hold that much more zenni on your person!\r\n")
         return
-    vict.gold = vict.gold - gold
-    ch.gold = ch.gold + gold
+    vict.gold -= gold
+    ch.gold += gold
     _theft_logged(ch, vict, f"{add_commas(gold)} zenni")
     if gold > 1:
         ch.send(f"Bingo!  You got {gold} zenni.\r\n")
@@ -860,7 +874,8 @@ def _steal_worn(ch: Character, vict: Character, arg: str, prob: int, perc: int) 
         act_triple(
             ActMessages(
                 "@rYou are caught trying to steal $p@r from @R$N@r!@n",
-                "@rYou feel your body being shifted while you sleep and wake up to find @R$n@r trying to steal $p@r from you!@n",
+                "@rYou feel your body being shifted while you sleep and wake up to find @R$n@r trying to steal $p@r "
+                "from you!@n",
                 "@R$N@r catches @R$n's@r trying to $p@r from $M during $S sleep!@n",
                 True,
             ),
@@ -951,7 +966,10 @@ class CmdSteal(Command):
             return
         refusal = ""
         if ch.total_level() <= 8:
-            refusal = "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and better than you. Awww...\r\n"
+            refusal = (
+                "You are trapped inside the newbie shield until level 9 and can't piss off those bigger and "
+                "better than you. Awww...\r\n"
+            )
         elif has_flag(vict, MobFlag.NOKILL) and ch.admlevel == AdminLevel.MORTAL:
             refusal = "That isn't such a good idea...\r\n"
         elif ch.current_stamina() < ch.maximum_stamina() // 40 + ch.carry_weight:

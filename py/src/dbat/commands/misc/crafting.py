@@ -4,8 +4,6 @@ heartbeat's fishing), extract (ink), runic, resize, bury (dig), silk, cook, feed
 Restringing opens the custom object editor, which raises until the OLC menus are ported (P6); feeding a senzu casts
 its spell, which raises until the spells are (P5h)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -91,7 +89,6 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
-from dbat.structs import obj_vnum
 from dbat.systems.fishing import fish_apply, fish_cast, fish_hook, fish_stop
 from dbat.systems.search import SearchTarget
 from dbat.systems.songs import grouped_with
@@ -100,7 +97,7 @@ from dbat.util.args import take_arg, take_word
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas, parse_int, search_replace, trim
-from dbat.vnum import vnum_range
+from dbat.vnum import obj_vnum, vnum_range
 lazy from dbat.olc.obj_edit import start_restring
 
 __all__ = [
@@ -174,13 +171,17 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
     ch.lose_ki(cost, 0)
     if skill < chance:
         act(
-            "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, but unfortunately the ink explodes into a mess instead!@n",
+            "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of "
+            "its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the "
+            "bottle, but unfortunately the ink explodes into a mess instead!@n",
             ch,
             obj,
             to=To.ACTOR,
         )
         act(
-            "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles up the leaves in $s hands and begins to squeeze. A nasty explosion of a mess is all that follows!@n",
+            "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e "
+            "bundles up the leaves in $s hands and begins to squeeze. A nasty explosion of a mess is all that "
+            "follows!@n",
             ch,
             obj,
         )
@@ -189,18 +190,21 @@ def _extract_ink(ch: Character, obj: Object, skill: int, chance: int) -> None:
         ch.wait = PULSE_3SEC
         return
     act(
-        "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, and manage to get every last drop of ink into it.@n",
+        "@WWith your ki flowing carefully into your hands you take a hold of the @G$p@W and begin to strip it of its "
+        "leaves. Once it has been stripped you go to squeeze the ink carefully from the leaves into the bottle, and "
+        "manage to get every last drop of ink into it.@n",
         ch,
         obj,
         to=To.ACTOR,
     )
     act(
-        "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles up the leaves in $s hands and begins to squeeze ink carefully from the leaves into a bottle.@n",
+        "@C$n@W takes a hold of the @G$p@W and begins to strip it of its leaves. Once it has been stripped $e bundles "
+        "up the leaves in $s hands and begins to squeeze ink carefully from the leaves into a bottle.@n",
         ch,
         obj,
     )
     obj.extract()
-    bottle.value[6] = bottle.value[6] + rand_number(g, 4, 6)
+    bottle.value[6] += rand_number(g, 4, 6)
     if bottle.value[6] >= 24:  # A full bottle is sealed with ki
         filled = nn(g.read_object(obj_vnum(3424)))
         bottle.extract()
@@ -256,7 +260,7 @@ _GEBO = _RuneEffect("Gebo", 0, AffFlag.DONTUSE, None, "")
 
 
 @dataclass(frozen=True, slots=True)
-class _rune:
+class _Rune:
     word: str
     ink: int
     ink_checked: bool  # quirk: Kenaz is written without checking the ink
@@ -268,20 +272,20 @@ class _rune:
 
 
 _RUNES = (
-    _rune("kenaz", 1, False, _KENAZ, _KENAZ, True, "", False),
-    _rune("algiz", 2, True, _ALGIZ, _ALGIZ, True, "", False),
-    _rune("oagaz", 3, True, _OAGAZ, None, False, "", False),
-    _rune("laguz", 4, True, _LAGUZ, _OAGAZ, True, "", False),
-    _rune("wunjo", 4, True, _WUNJO, _WUNJO, True, "", False),
-    _rune("purisaz", 4, True, _PURISAZ, _PURISAZ, True, "PUrisaz", True),
-    _rune("gebo", 10, True, _GEBO, _GEBO, True, "", False),
+    _Rune("kenaz", 1, False, _KENAZ, _KENAZ, True, "", False),
+    _Rune("algiz", 2, True, _ALGIZ, _ALGIZ, True, "", False),
+    _Rune("oagaz", 3, True, _OAGAZ, None, False, "", False),
+    _Rune("laguz", 4, True, _LAGUZ, _OAGAZ, True, "", False),
+    _Rune("wunjo", 4, True, _WUNJO, _WUNJO, True, "", False),
+    _Rune("purisaz", 4, True, _PURISAZ, _PURISAZ, True, "PUrisaz", True),
+    _Rune("gebo", 10, True, _GEBO, _GEBO, True, "", False),
 )
 
 
 def _write_rune(
     ch: Character,
     vict: Character,
-    r: _rune,
+    r: _Rune,
     effect: _RuneEffect,
     bottle: Object,
     inkcost: int,
@@ -293,25 +297,37 @@ def _write_rune(
     ch.lose_ki(cost, 0)
     if vict is ch:
         act(
-            f"@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{effect.name}@D'@B rune on your skin!{flash}@n",
+            "@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and "
+            f"paint the @D'@C{effect.name}@D'@B rune on your skin!{flash}@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            f"@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{effect.name}@D'@B rune on $s skin.{flash}@n",
+            "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e "
+            f"then writes the @D'@C{effect.name}@D'@B rune on $s skin.{flash}@n",
             ch,
         )
     else:
-        to_char = f"@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out and paint the @D'@C{effect.name}@D'@B rune on @b$N's@B skin!{flash}@n"
-        to_vict = f"@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{effect.name}@D'@B rune on @RYOUR@B skin.{flash}@n"
-        to_room = f"@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully $e then writes the @D'@C{r.room_name or effect.name}@D'@B rune on @b$N's@B skin.{flash}@n"
+        to_char = (
+            "@BYou dip your brush into the ink and infuse your ki skillfully into it. You pull the brush out "
+            f"and paint the @D'@C{effect.name}@D'@B rune on @b$N's@B skin!{flash}@n"
+        )
+        to_vict = (
+            "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully "
+            f"$e then writes the @D'@C{effect.name}@D'@B rune on @RYOUR@B skin.{flash}@n"
+        )
+        to_room = (
+            "@b$n@B dips $s brush into a bottle of ink and at the same time the ink starts to glow. Skillfully "
+            f"$e then writes the @D'@C{r.room_name or effect.name}@D'@B rune on @b$N's@B skin.{flash}@n"
+        )
         act_triple(ActMessages(to_char, to_vict, to_room, True), ch, None, vict)
     ch.send(f"@D[@B{inkcost}@b ink used.@D]@n\r\n")
 
     if effect.affect == AffFlag.DONTUSE:
-        vict.practice_points = vict.practice_points + 125
+        vict.practice_points += 125
         vict.send(
-            "@GYou feel like you've just gained a lot of knowledge. Now if only you could apply it. @D[@m+125 PS@D]@n\r\n"
+            "@GYou feel like you've just gained a lot of knowledge. Now if only you could apply it. @D[@m+125 "
+            "PS@D]@n\r\n"
         )
     else:
         duration = int(skill * effect.per_skill)
@@ -322,7 +338,7 @@ def _write_rune(
             vict.send(f"{effect.gained} @D(@WLasts@D: @w{duration}@D)@n\r\n")
         vict.assign_affect(effect.affect, effect.spell, duration, 0, 0, 0, 0, 0, 0)
 
-    bottle.value[6] = bottle.value[6] - inkcost
+    bottle.value[6] -= inkcost
     if bottle.value[6] <= 0:  # The bottle is left empty
         bottle.extract()
         ch.inventory.add(nn(g.read_object(obj_vnum(3423))))
@@ -433,14 +449,16 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         obj = nn(g.read_object(obj_vnum(16708)))
         obj_to_room(obj, ch.in_room)
         act(
-            "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@Y piled at your feet!@n",
+            "@YYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave "
+            "the silk and in no time at all you have a $p@Y piled at your feet!@n",
             ch,
             obj,
             to=To.ACTOR,
         )
         ch.send("@YIt's SUPER grand!@n\r\n")
         act(
-            "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
+            "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently "
+            "$e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
             ch,
             obj,
         )
@@ -448,7 +466,8 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
         return
     if prob <= perc:
         act(
-            "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You end up making a poorly formed puddle of goo...@n",
+            "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You end up making "
+            "a poorly formed puddle of goo...@n",
             ch,
             to=To.ACTOR,
         )
@@ -460,13 +479,15 @@ def _spin_silk(ch: Character, prob: int, perc: int) -> None:
     obj = nn(g.read_object(obj_vnum(vnum)))
     obj_to_room(obj, ch.in_room)
     act(
-        "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the silk and in no time at all you have a $p@W piled at your feet!@n",
+        "@WYou concentrate your ki into your silk sacs and begin to spit silk out of your mouth. You gently weave the "
+        "silk and in no time at all you have a $p@W piled at your feet!@n",
         ch,
         obj,
         to=To.ACTOR,
     )
     act(
-        "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
+        "@C$n@W seems to concentrate for a moment before spitting out a golden colored silk from $s mouth. Gently $e "
+        "weaves the silk and in no time at all $e has a $p@W piled at $s feet!@n",
         ch,
         obj,
     )
@@ -503,12 +524,31 @@ _INGREDIENT_KINDS: tuple[tuple[tuple[obj_vnum, ...], str, str, str], ...] = (
     ((RCP_STRIPEDBASS, RCP_COBIA, RCP_GUSBLAT, RCP_SHADOWFISH), "striped bass, cobia, gusblat, or shadowfish", "", ""),
     ((RCP_BLUECATFISH, RCP_TAMBOR, RCP_REPEEIL, RCP_SHADEEEL), "blue catfish, tambor, repeeil, or shadeeel", "", ""),
 )
-(_TOMATO, _POTATO, _ONION, _APPLEPLUM, _FBERRY, _CARAMBOLA, _LETTUCE, _FLOUR, _RICE, _GARLIC, _CARROT, _CUCUMBER, _GREENBEAN,
- _NORMMEAT, _REDPEP, _NORMFISH, _GOODFISH, _GREATFISH, _BESTFISH) = range(len(_INGREDIENT_KINDS))  # fmt: skip
+(
+    _TOMATO,
+    _POTATO,
+    _ONION,
+    _APPLEPLUM,
+    _FBERRY,
+    _CARAMBOLA,
+    _LETTUCE,
+    _FLOUR,
+    _RICE,
+    _GARLIC,
+    _CARROT,
+    _CUCUMBER,
+    _GREENBEAN,
+    _NORMMEAT,
+    _REDPEP,
+    _NORMFISH,
+    _GOODFISH,
+    _GREATFISH,
+    _BESTFISH,
+) = range(len(_INGREDIENT_KINDS))
 
 
 @dataclass(frozen=True, slots=True)
-class _dish:
+class _Dish:
     """The dishes, by the number a cook asks for"""
 
     portions: tuple[tuple[int, int], ...]  # (ingredient, count)
@@ -520,25 +560,25 @@ class _dish:
 
 
 _DISHES = (
-    _dish(((_NORMMEAT, 1),), 8, True, MEAL_STEAK, 1, 5),
-    _dish(((_TOMATO, 2),), 0, False, MEAL_TOMATO_SOUP, 2, 15),
-    _dish(((_POTATO, 2),), 0, False, MEAL_POTATO_SOUP, 1, 20),
-    _dish(
+    _Dish(((_NORMMEAT, 1),), 8, True, MEAL_STEAK, 1, 5),
+    _Dish(((_TOMATO, 2),), 0, False, MEAL_TOMATO_SOUP, 2, 15),
+    _Dish(((_POTATO, 2),), 0, False, MEAL_POTATO_SOUP, 1, 20),
+    _Dish(
         ((_POTATO, 1), (_TOMATO, 1), (_CARROT, 1), (_GREENBEAN, 1), (_ONION, 1)), 0, False, MEAL_VEGETABLE_SOUP, 3, 45
     ),
-    _dish(((_NORMMEAT, 1), (_POTATO, 1), (_TOMATO, 1), (_GARLIC, 1)), 0, False, MEAL_MEAT_STEW, 2, 50),
-    _dish(((_NORMMEAT, 1), (_REDPEP, 4), (_TOMATO, 2)), 0, False, MEAL_CHILI_SOUP, 0, 100),
-    _dish(((_NORMFISH, 1),), 6, True, MEAL_NORM_FISH, 2, 12),
-    _dish(((_GOODFISH, 1),), 10, True, MEAL_GOOD_FISH, 3, 40),
-    _dish(((_GREATFISH, 1),), 12, True, MEAL_GREAT_FISH, 5, 80),
-    _dish(((_BESTFISH, 1),), 16, True, MEAL_BEST_FISH, 7, 125),
-    _dish(((_RICE, 1),), 0, False, MEAL_COOKED_RICE, 1, 8),
-    _dish(((_RICE, 1), (_NORMFISH, 1)), 0, False, MEAL_SUSHI, 2, 20),
-    _dish(((_FLOUR, 1),), 0, False, MEAL_BREAD, 1, 8),
-    _dish(((_TOMATO, 1), (_CUCUMBER, 1), (_CARROT, 1), (_LETTUCE, 1)), 0, False, MEAL_SALAD, 5, 8),
-    _dish(((_FLOUR, 1), (_APPLEPLUM, 1)), 0, False, MEAL_APPLEPLUM, 1, 9),
-    _dish(((_FLOUR, 1), (_FBERRY, 1)), 0, False, MEAL_FBERRY_MUFFIN, 3, 12),
-    _dish(((_FLOUR, 1), (_CARAMBOLA, 1)), 0, False, MEAL_CARAMBOLA_BREAD, 1, 9),
+    _Dish(((_NORMMEAT, 1), (_POTATO, 1), (_TOMATO, 1), (_GARLIC, 1)), 0, False, MEAL_MEAT_STEW, 2, 50),
+    _Dish(((_NORMMEAT, 1), (_REDPEP, 4), (_TOMATO, 2)), 0, False, MEAL_CHILI_SOUP, 0, 100),
+    _Dish(((_NORMFISH, 1),), 6, True, MEAL_NORM_FISH, 2, 12),
+    _Dish(((_GOODFISH, 1),), 10, True, MEAL_GOOD_FISH, 3, 40),
+    _Dish(((_GREATFISH, 1),), 12, True, MEAL_GREAT_FISH, 5, 80),
+    _Dish(((_BESTFISH, 1),), 16, True, MEAL_BEST_FISH, 7, 125),
+    _Dish(((_RICE, 1),), 0, False, MEAL_COOKED_RICE, 1, 8),
+    _Dish(((_RICE, 1), (_NORMFISH, 1)), 0, False, MEAL_SUSHI, 2, 20),
+    _Dish(((_FLOUR, 1),), 0, False, MEAL_BREAD, 1, 8),
+    _Dish(((_TOMATO, 1), (_CUCUMBER, 1), (_CARROT, 1), (_LETTUCE, 1)), 0, False, MEAL_SALAD, 5, 8),
+    _Dish(((_FLOUR, 1), (_APPLEPLUM, 1)), 0, False, MEAL_APPLEPLUM, 1, 9),
+    _Dish(((_FLOUR, 1), (_FBERRY, 1)), 0, False, MEAL_FBERRY_MUFFIN, 3, 12),
+    _Dish(((_FLOUR, 1), (_CARAMBOLA, 1)), 0, False, MEAL_CARAMBOLA_BREAD, 1, 9),
 )
 
 
@@ -546,7 +586,7 @@ def _ingredient_of(vnum: obj_vnum) -> int:
     return next((k for k, kind in enumerate(_INGREDIENT_KINDS) if vnum in kind[0]), -1)
 
 
-def _gather_ingredients(ch: Character, d: _dish, use_up: bool) -> bool:
+def _gather_ingredients(ch: Character, d: _Dish, use_up: bool) -> bool:
     """Goes through what ch carries for the dish's ingredients, using them up if use_up. Returns whether ch has them
     all; if not, ch is told what's missing."""
     needed = [0] * len(_INGREDIENT_KINDS)
@@ -745,12 +785,14 @@ def _ink_mishap(ch: Character, bottle: Object, skill: int, cost: int) -> bool:
     g = ch.world
     if skill < axion_dice(g, 0) and rand_number(g, 1, 5) == 5:
         act(
-            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up destroying the ink bottle!@n",
+            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up "
+            "destroying the ink bottle!@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
+            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a "
+            "moment before a look of panic dons $s face. Just at that moment the bottle of ink explodes! Strange...@n",
             ch,
         )
         bottle.extract()
@@ -761,12 +803,14 @@ def _ink_mishap(ch: Character, bottle: Object, skill: int, cost: int) -> bool:
     if skill < axion_dice(g, 0):
         ch.lose_ki(cost, 0)
         act(
-            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up evaporating some ink!@n",
+            "@BYou dip your brush into the ink, but as you infuse your ki you balance the flow wrong and end up "
+            "evaporating some ink!@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a moment before some ink evaporates. Strange...@n",
+            "@b$n@B dips $s runic brush into a bottle filled with shimmering ink. @b$n@B appears to concentrate for a "
+            "moment before some ink evaporates. Strange...@n",
             ch,
         )
         ch.improve_skill(Skill.RUNIC, 1)
@@ -852,7 +896,7 @@ class CmdDig(Command):
         if sect not in (Sector.FIELD, Sector.HILLS, Sector.FOREST, Sector.DESERT, Sector.MOUNTAIN):
             ch.send("You are not in a room with enough available dirt or sand to dig.\r\n")
             return
-        sand = sect == Sector.DESERT
+        ground, tint = ("sand", "@Y") if sect == Sector.DESERT else ("dirt", "@y")
 
         fobj: Object | None = None  # the last buried here
         for buried in g.room_contents(ch.in_room):
@@ -869,30 +913,19 @@ class CmdDig(Command):
             if fobj is not None:
                 ch.send("There is already something buried near here.\r\n")
                 return
-            if not sand:
-                act(
-                    "@yYou start digging in a spot of soft dirt. Once you have an appropriately sized hole you drop @G$p@y in and then cover it.@n",
-                    ch,
-                    obj,
-                    to=To.ACTOR,
-                )
-                act(
-                    "@C$n@y starts digging in a spot of soft dirt. Once $e has an appropriately sized hole $e drops @G$p@y in and then covers it.@n",
-                    ch,
-                    obj,
-                )
-            else:
-                act(
-                    "@YYou start digging in a spot of soft sand. Once you have an appropriately sized hole you drop @G$p@Y in and then cover it.@n",
-                    ch,
-                    obj,
-                    to=To.ACTOR,
-                )
-                act(
-                    "@C$n@Y starts digging in a spot of soft sand. Once $e has an appropriately sized hole $e drops @G$p@Y in and then covers it.@n",
-                    ch,
-                    obj,
-                )
+            act(
+                f"{tint}You start digging in a spot of soft {ground}. Once you have an appropriately sized hole you "
+                f"drop @G$p{tint} in and then cover it.@n",
+                ch,
+                obj,
+                to=To.ACTOR,
+            )
+            act(
+                f"@C$n{tint} starts digging in a spot of soft {ground}. Once $e has an appropriately sized hole $e "
+                f"drops @G$p{tint} in and then covers it.@n",
+                ch,
+                obj,
+            )
             obj.leave()
             obj_to_room(obj, ch.in_room)
             set_flag(obj, ExtraFlag.BURIED, True)
@@ -903,30 +936,19 @@ class CmdDig(Command):
         if fobj is None:
             ch.send("There is nothing buried here.\r\n")
             return
-        if not sand:
-            act(
-                "@yYou slowly dig and reveal @G$p@y buried in the dirt! You pull it out and set it on the ground before covering the hole back up.@n",
-                ch,
-                fobj,
-                to=To.ACTOR,
-            )
-            act(
-                "@C$n@y starts digging and shortly reveals @G$p@y buried in the dirt! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
-                ch,
-                fobj,
-            )
-        else:
-            act(
-                "@YYou slowly dig and reveal @G$p@Y buried in the sand! You pull it out and set it on the ground before covering the hole back up.@n",
-                ch,
-                fobj,
-                to=To.ACTOR,
-            )
-            act(
-                "@C$n@Y starts digging and shortly reveals @G$p@Y buried in the sand! Quickly $e pulls it out and sets it on the ground before covering the hole back up.@n",
-                ch,
-                fobj,
-            )
+        act(
+            f"{tint}You slowly dig and reveal @G$p{tint} buried in the {ground}! You pull it out and set it on the "
+            "ground before covering the hole back up.@n",
+            ch,
+            fobj,
+            to=To.ACTOR,
+        )
+        act(
+            f"@C$n{tint} starts digging and shortly reveals @G$p{tint} buried in the {ground}! Quickly $e pulls it out "
+            "and sets it on the ground before covering the hole back up.@n",
+            ch,
+            fobj,
+        )
         set_flag(fobj, ExtraFlag.BURIED, False)
 
 
@@ -1018,13 +1040,15 @@ class CmdCook(Command):
             psbonus += 1
             expbonus += 3
         act(
-            "@wYou carefully prepare the ingredients and then start cooking them. After a while of patience  and skillful care you successfully make @D'@C$p@D'@w!@n",
+            "@wYou carefully prepare the ingredients and then start cooking them. After a while of patience  and "
+            "skillful care you successfully make @D'@C$p@D'@w!@n",
             ch,
             meal,
             to=To.ACTOR,
         )
         act(
-            "@C$n@w carefully prepares some ingredients and starts cooking them. After a while of patience and skillful care $e succeeds in making @D'@C$p@D'@w!@n",
+            "@C$n@w carefully prepares some ingredients and starts cooking them. After a while of patience and "
+            "skillful care $e succeeds in making @D'@C$p@D'@w!@n",
             ch,
             meal,
         )

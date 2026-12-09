@@ -1,8 +1,6 @@
 """The status commands, as libs/dbat/src/commands/informative/status.cpp: evolve, perfect, gold, score, status,
 inventory, equipment, levels, consider and diagnose, and trans_check() for look and show."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
@@ -34,7 +32,6 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.name_table import NameTable
 from dbat.races import Race, genome_name
 from dbat.skills import Ability, Skill, Spell
-from dbat.structs import room_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import rpp_to_level
 from dbat.systems.mail import has_mail
@@ -44,6 +41,7 @@ from dbat.systems.spell_parser import skill_name
 from dbat.util.args import take_arg
 from dbat.util.rng import rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int
+from dbat.vnum import room_vnum
 
 if TYPE_CHECKING:
     pass
@@ -65,7 +63,7 @@ __all__ = [
 
 
 @dataclass(frozen=True, slots=True)
-class _evolution:
+class _Evolution:
     """What an arlian's evolution points can be spent on, and its cost: the level, then shares of the molt threshold and
     of the base."""
 
@@ -81,7 +79,7 @@ class _evolution:
 
 
 _EVOLUTIONS = (
-    _evolution(
+    _Evolution(
         "powerlevel",
         "pl",
         "powerlevel",
@@ -92,10 +90,10 @@ _EVOLUTIONS = (
         "your body has strengthened.",
         "@RPL",
     ),
-    _evolution(
+    _Evolution(
         "ki", "", "ki", 0.50, 0.22, Character.base_ki, Character.gain_base_ki, "your spirit has strengthened.", "@CKi"
     ),
-    _evolution(
+    _Evolution(
         "stamina",
         "st",
         "stamina",
@@ -109,7 +107,7 @@ _EVOLUTIONS = (
 )
 
 
-def _evolution_cost(ch: Character, e: _evolution) -> int:
+def _evolution_cost(ch: Character, e: _Evolution) -> int:
     cost = ch.total_level()
     return int(cost + ((ch.molt_threshold() * e.of_threshold) + (e.base(ch) * e.of_base)))
 
@@ -151,9 +149,10 @@ class CmdEvolve(Command):
         gain = int(it.base(ch) * 0.01)
         gain = rand_number(g, 1, 5) if gain <= 0 else rand_number(g, gain, int(gain * 0.5))
         it.gain(ch, gain, False)
-        ch.moltexp = ch.moltexp - cost
+        ch.moltexp -= cost
         ch.send(
-            f"Your body evolves to make better use of the way it is now, and you feel that {it.felt} @D[{it.label}@D: @Y+{add_commas(gain)}@D]@n\r\n"
+            f"Your body evolves to make better use of the way it is now, and you feel that {it.felt} @D[{it.label}@D: "
+            f"@Y+{add_commas(gain)}@D]@n\r\n"
         )
 
 
@@ -292,18 +291,22 @@ def _score_personal(ch: Character) -> None:
     ch.send(f"  @D|  @CName@D: @W{ch.display_name():>15}@D,   @CTitle@D: @W{ch.display_title():<38}@D|@n\n")
     if ch.race is Race.ANDROID:
         ch.send(
-            f"  @D| @CModel@D: {_first_flagged(ch, _ANDROID_MODELS):>15}@D,    @CUGP@D: @G{add_commas(ch.upgrade):>15}@D,  @CVersion@D: @r{_first_flagged(ch, _ANDROID_VERSIONS):<12}@D|@n\n"
+            f"  @D| @CModel@D: {_first_flagged(ch, _ANDROID_MODELS):>15}@D,    @CUGP@D: "
+            f"@G{add_commas(ch.upgrade):>15}@D,  @CVersion@D: @r{_first_flagged(ch, _ANDROID_VERSIONS):<12}@D|@n\n"
         )
     ch.send(
-        f"  @D|  @CRace@D: @W{ch.true_race_name():>10}@D,  @CSensei@D: @W{ch.sensei_name():>15}@D,     @CArt@D: @W{ch.sensei.style:<17}@D|@n\n"
+        f"  @D|  @CRace@D: @W{ch.true_race_name():>10}@D,  @CSensei@D: @W{ch.sensei_name():>15}@D,     @CArt@D: "
+        f"@W{ch.sensei.style:<17}@D|@n\n"
     )
     hei = f"{ch.measure(ch.pc_height(), 0)}cm"
     wei = f"{ch.measure(0, ch.pc_weight())}kg"
     ch.send(
-        f"  @D|   @CAge@D: @W{add_commas(ch.age_years()):>10}@D,  @CHeight@D: @W{hei:>15}@D,  @CWeight@D: @W{wei:<17}@D|@n\n"
+        f"  @D|   @CAge@D: @W{add_commas(ch.age_years()):>10}@D,  @CHeight@D: @W{hei:>15}@D,  @CWeight@D: "
+        f"@W{wei:<17}@D|@n\n"
     )
     ch.send(
-        f"  @D|@CGender@D: @W{ch.sex.label:>10}@D,  @C  Size@D: @W{get_size(ch).label:>15}@D,  @C Align@D: @W{ch.alignment_name():<17}@D|@n\n"
+        f"  @D|@CGender@D: @W{ch.sex.label:>10}@D,  @C  Size@D: @W{get_size(ch).label:>15}@D,  @C Align@D: "
+        f"@W{ch.alignment_name():<17}@D|@n\n"
     )
 
 
@@ -312,17 +315,25 @@ def _score_health(ch: Character) -> None:
     ch.send("  @cO@D-----------------------------@D[   @cHealth   @D]-----------------------------@cO@n\n")
     ch.send("                 @D<@rPowerlevel@D>          <@BKi@D>             <@GStamina@D>@n\n")
     ch.send(
-        f"    @wCurrent   @D-[@R{add_commas(ch.current_power_level()):<16}@D]-[@R{add_commas(ch.current_ki()):<16}@D]-[@R{add_commas(ch.current_stamina()):<16}@D]@n\n"
+        "    @wCurrent   "
+        f"@D-[@R{add_commas(ch.current_power_level()):<16}@D]-[@R{add_commas(ch.current_ki()):<16}"
+        f"@D]-[@R{add_commas(ch.current_stamina()):<16}@D]@n\n"
     )
     ch.send(
-        f"    @wMaximum   @D-[@r{add_commas(ch.effective_maximum_power_level()):<16}@D]-[@r{add_commas(ch.maximum_ki()):<16}@D]-[@r{add_commas(ch.maximum_stamina()):<16}@D]@n\n"
+        "    @wMaximum   "
+        f"@D-[@r{add_commas(ch.effective_maximum_power_level()):<16}@D]-[@r{add_commas(ch.maximum_ki()):<16}"
+        f"@D]-[@r{add_commas(ch.maximum_stamina()):<16}@D]@n\n"
     )
     ch.send(
-        f"    @wBase      @D-[@m{add_commas(ch.effective_base_power_level()):<16}@D]-[@m{add_commas(ch.effective_base_ki()):<16}@D]-[@m{add_commas(ch.effective_base_stamina()):<16}@D]@n\n"
+        "    @wBase      "
+        f"@D-[@m{add_commas(ch.effective_base_power_level()):<16}@D]-[@m{add_commas(ch.effective_base_ki()):<16}"
+        f"@D]-[@m{add_commas(ch.effective_base_stamina()):<16}@D]@n\n"
     )
     if ch.race is not Race.ANDROID:
         ch.send(
-            f"    @wLife Force@D-[@C{add_commas(ch.current_life_force() if ch.current_life_force() > 0 else 0):>16}@D{'/'}@c{add_commas(ch.maximum_life_force()):>16}@D]- @wLife Percent@D-[@Y{ch.lifeperc:>3}{'%'}@D]@n\n"
+            "    @wLife "
+            f"Force@D-[@C{add_commas(ch.current_life_force() if ch.current_life_force() > 0 else 0):>16}@D{'/'}"
+            f"@c{add_commas(ch.maximum_life_force()):>16}@D]- @wLife Percent@D-[@Y{ch.lifeperc:>3}{'%'}@D]@n\n"
         )
 
 
@@ -330,16 +341,22 @@ def _score_statistics(ch: Character) -> None:
     """score's statistics view: level, RPP, speed, armor and abilities."""
     ch.send("  @cO@D-----------------------------@D[ @cStatistics @D]-----------------------------@cO@n\n")
     ch.send(
-        f"      @D<@wCharacter Level@D: @w{ch.total_level():<3}@D> <@wRPP@D: @w{ch.rp:<3}@D> <@wRPP Bank@D: @w{ch.rbank:<3}@D>@n\n"
+        f"      @D<@wCharacter Level@D: @w{ch.total_level():<3}@D> <@wRPP@D: @w{ch.rp:<3}@D> <@wRPP Bank@D: "
+        f"@w{ch.rbank:<3}@D>@n\n"
     )
     ch.send(
-        f"      @D<@wSpeed Index@D: @w{add_commas(int(ch.speed())):<15}@D> <@wArmor Index@D: @w{add_commas(ch.armor):<15}@D>@n\n"
+        f"      @D<@wSpeed Index@D: @w{add_commas(int(ch.speed())):<15}@D> <@wArmor Index@D: "
+        f"@w{add_commas(ch.armor):<15}@D>@n\n"
     )
     ch.send(
-        f"    @D[    @RStrength@D|@G{ch.real_abils.str:>2} ({ch.aff_abils.str:>3})@D] [     @YAgility@D|@G{ch.real_abils.dex:>2} ({ch.aff_abils.dex:>3})@D] [      @BSpeed@D|@G{ch.real_abils.cha:>2} ({ch.aff_abils.cha:>3})@D]@n\n"
+        f"    @D[    @RStrength@D|@G{ch.real_abils.str:>2} ({ch.aff_abils.str:>3})@D] [     "
+        f"@YAgility@D|@G{ch.real_abils.dex:>2} ({ch.aff_abils.dex:>3})@D] [      @BSpeed@D|@G{ch.real_abils.cha:>2} "
+        f"({ch.aff_abils.cha:>3})@D]@n\n"
     )
     ch.send(
-        f"    @D[@gConstitution@D|@G{ch.real_abils.con:>2} ({ch.aff_abils.con:>3})@D] [@CIntelligence@D|@G{ch.real_abils.intel:>2} ({ch.aff_abils.intel:>3})@D] [     @MWisdom@D|@G{ch.real_abils.wis:>2} ({ch.aff_abils.wis:>3})@D]@n\n"
+        f"    @D[@gConstitution@D|@G{ch.real_abils.con:>2} ({ch.aff_abils.con:>3})@D] "
+        f"[@CIntelligence@D|@G{ch.real_abils.intel:>2} ({ch.aff_abils.intel:>3})@D] [     "
+        f"@MWisdom@D|@G{ch.real_abils.wis:>2} ({ch.aff_abils.wis:>3})@D]@n\n"
     )
 
 
@@ -348,10 +365,12 @@ def _score_other(ch: Character) -> None:
     ch.send("  @cO@D-----------------------------@D[   @cOther    @D]-----------------------------@cO@n\n")
     ch.send("                @D<@YZenni@D>                 <@rInventory Weight@D>@n\n")
     ch.send(
-        f"      @D[   @CCarried@D| @W{add_commas(ch.gold):<15}@D] [   @CCarried@D| @W{add_commas(ch.carried_weight()):<15}@D]@n\n"
+        f"      @D[   @CCarried@D| @W{add_commas(ch.gold):<15}@D] [   @CCarried@D| "
+        f"@W{add_commas(ch.carried_weight()):<15}@D]@n\n"
     )
     ch.send(
-        f"      @D[      @CBank@D| @W{add_commas(ch.bank_gold):<15}@D] [ @CMax Carry@D| @W{add_commas(ch.maximum_carry_weight()):<15}@D]@n\n"
+        f"      @D[      @CBank@D| @W{add_commas(ch.bank_gold):<15}@D] [ @CMax Carry@D| "
+        f"@W{add_commas(ch.maximum_carry_weight()):<15}@D]@n\n"
     )
     ch.send(f"      @D[ @CMax Carry@D| @W{add_commas(ch.maximum_gold()):<15}@D]@n\n")
     ch.send(f"      @D[  @CInterest@D| @W{add_commas(ch.bank_interest()):<15}@D]\n")
@@ -364,12 +383,15 @@ def _score_other(ch: Character) -> None:
     if ch.total_level() < 100:
         ch.send("                             @D<@gAdvancement@D>@n\n")
         ch.send(
-            f"      @D[@CExperience@D| @W{add_commas(ch.exp):<15}@D] [@CNext Level@D| @W{add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp):<15}@D]@n\n"
+            f"      @D[@CExperience@D| @W{add_commas(ch.exp):<15}@D] [@CNext Level@D| "
+            f"@W{add_commas(level_exp(ch, ch.total_level() + 1) - ch.exp):<15}@D]@n\n"
         )
         ch.send(f"      @D[  @CRpp Cost@D| @W{rpp_to_level(ch):<15}@D]@n\n")
     played = ch.time.played
     ch.send(
-        f"\n     @D<@wPlayed@D: @yYears @D(@W{played // 31536000:>2}@D) @yWeeks @D(@W{played % 31536000 // 604800:>2}@D) @yDays @D(@W{played % 604800 // 86400:>2}@D) @yHours @D(@W{played % 86400 // 3600:>2}@D) @yMinutes @D(@W{played % 3600 // 60:>2}@D)>@n\n"
+        f"\n     @D<@wPlayed@D: @yYears @D(@W{played // 31536000:>2}@D) @yWeeks "
+        f"@D(@W{played % 31536000 // 604800:>2}@D) @yDays @D(@W{played % 604800 // 86400:>2}@D) @yHours "
+        f"@D(@W{played % 86400 // 3600:>2}@D) @yMinutes @D(@W{played % 3600 // 60:>2}@D)>@n\n"
     )
 
 
@@ -880,7 +902,8 @@ def _condition_status(ch: Character) -> None:
 
     if ch.mimic is not None:
         ch.send(
-            f"You are mimicing the general appearance of {AN(ch.apparent_race_name(False))} {ch.apparent_race_name(False)}\r\n"
+            f"You are mimicing the general appearance of {AN(ch.apparent_race_name(False))} "
+            f"{ch.apparent_race_name(False)}\r\n"
         )
     if ch.race is Race.MUTANT:
         ch.send("Your Mutations:\r\n")
@@ -944,7 +967,8 @@ _TRAITS = (
     "Evasive     - +15% to dodge rolls                                 ",
     "The Wall    - +20% chance to block                                ",
     "Accurate    - +20% chance to hit physical, +10% to hit with ki     ",
-    "Energy Leech- -2% ki damage received for every 5 character levels,\n                  @cas long as you can take that ki to your charge pool.@D        ",
+    "Energy Leech- -2% ki damage received for every 5 character levels,\n                  @cas long as you can take "
+    "that ki to your charge pool.@D        ",
     "Good Memory - +2 Skill Slots initially, +1 every 20 levels after  ",
     # the negatives
     "Soft Touch  - Half damage for all hit locations                   ",
@@ -956,7 +980,8 @@ _TRAITS = (
     "Poor D. Perc- -20% chance to hit with physical, -10% with ki       ",
     "Thin Skin   - +20% physical and +10% ki damage received           ",
     "Fireprone   - +50% Fire Dmg taken, +10% ki, always burned         ",
-    "Energy Int. - +2% ki damage received for every 5 character levels,\n                  @rif you have ki charged you have 10% chance to lose   \n                  it and to take 1/4th damage equal to it.@D                    ",
+    "Energy Int. - +2% ki damage received for every 5 character levels,\n                  @rif you have ki charged "
+    "you have 10% chance to lose   \n                  it and to take 1/4th damage equal to it.@D                    ",
     "Coward      - Can't Attack Enemy With 150% Your Powerlevel        ",
     "Arrogant    - Cannot Suppress                                     ",
     "Unfocused   - Charge concentration randomly breaks                ",
@@ -1006,7 +1031,8 @@ class CmdStatus(Command):
                 _bonus_status(ch)
             else:
                 ch.send(
-                    "The only argument status takes is 'traits'. If you just want your status do not use an argument.\r\n"
+                    "The only argument status takes is 'traits'. If you just want your status do not use an "
+                    "argument.\r\n"
                 )
             return
 

@@ -4,8 +4,6 @@ recharge, srepair, upgrade, ingest, plant, forgery, appraise, disguise, use, val
 A majin's ingesting ends in a death, and magic items cast spells: both raise until fighting and the spells are
 ported (P5h)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -43,7 +41,7 @@ from dbat.entities.relocate import obj_to_room
 from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill, label_of
-from dbat.structs import GameWorld, obj_vnum
+from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import handle_ingest_learn
 from dbat.systems.local_limits import gain_exp
@@ -57,7 +55,7 @@ from dbat.util.asserts import nn
 from dbat.util.ctype import is_digit
 from dbat.util.rng import axion_dice, large_rand, rand_number
 from dbat.util.stringutils import AN, add_commas, parse_int
-from dbat.vnum import raw_or_none, vnum_range
+from dbat.vnum import obj_vnum, raw_or_none, vnum_range
 
 __all__ = [
     "CmdAppraise",
@@ -142,7 +140,8 @@ _WEAPON_GRADES = (("mid", 30), ("high", 50), ("higher", 75), ("highest", 100))
 def _pick_grade(ch: Character, word: str, skill: int, grades: tuple[tuple[str, int], ...], syntax: str) -> int:
     if not word:
         ch.send(
-            f"Making lowest quality version of object. To make a higher quality use, Syntax: create (type) ({syntax})\r\n"
+            "Making lowest quality version of object. To make a higher quality use, Syntax: create (type) "
+            f"({syntax})\r\n"
         )
         ch.send("If you are capable you will make it. If not you will make a low quality version.\r\n")
         return 0
@@ -150,7 +149,7 @@ def _pick_grade(ch: Character, word: str, skill: int, grades: tuple[tuple[str, i
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
-class _creation:
+class _Creation:
     """Most creations differ only in these."""
 
     cost: Callable[[int, int], int]  # of max ki and skill
@@ -163,7 +162,7 @@ class _creation:
     cooldown: bool = True
 
 
-def _make(c: _creation) -> Callable[[Character, _FormRequest], None]:
+def _make(c: _Creation) -> Callable[[Character, _FormRequest], None]:
     def make(ch: Character, req: _FormRequest) -> None:
         g = ch.world
         cost = c.cost(ch.maximum_ki(), req.skill)
@@ -203,17 +202,17 @@ def _nearly_all(max_ki: int, skill: int) -> int:
     return max_ki - 1
 
 
-_FOOD = _creation(cost=lambda max_ki, skill: max_ki // max(skill // 2, 1), vnums=(70, 1510, 1511, 1512), graded=True)
-_WATER = _creation(cost=_cheap, vnums=(71, 1513, 1514, 1515), graded=True)
-_LIGHT = _creation(cost=_cheap, vnums=(72,), sized=True)
-_BAG = _creation(cost=_cheap, vnums=(319,))
-_MATTRESS = _creation(cost=lambda max_ki, skill: max_ki // skill, vnums=(16,), cooldown=False)
-_PANTS = _creation(cost=_fifth, vnums=(91,), boosted=True, sized=True)
-_GI = _creation(cost=_fifth, vnums=(92,), boosted=True, sized=True)
-_WRIST = _creation(cost=_fifth, vnums=(1528,), boosted=True, sized=True)
-_BOOTS = _creation(cost=_fifth, vnums=(1532,), boosted=True, sized=True)
-_SHURIKEN = _creation(cost=lambda max_ki, skill: max_ki // 4, vnums=(19053,), no_rent=True, sized=True)
-_KACHIN = _creation(cost=_nearly_all, vnums=(87,), on_floor=True, sized=True)
+_FOOD = _Creation(cost=lambda max_ki, skill: max_ki // max(skill // 2, 1), vnums=(70, 1510, 1511, 1512), graded=True)
+_WATER = _Creation(cost=_cheap, vnums=(71, 1513, 1514, 1515), graded=True)
+_LIGHT = _Creation(cost=_cheap, vnums=(72,), sized=True)
+_BAG = _Creation(cost=_cheap, vnums=(319,))
+_MATTRESS = _Creation(cost=lambda max_ki, skill: max_ki // skill, vnums=(16,), cooldown=False)
+_PANTS = _Creation(cost=_fifth, vnums=(91,), boosted=True, sized=True)
+_GI = _Creation(cost=_fifth, vnums=(92,), boosted=True, sized=True)
+_WRIST = _Creation(cost=_fifth, vnums=(1528,), boosted=True, sized=True)
+_BOOTS = _Creation(cost=_fifth, vnums=(1532,), boosted=True, sized=True)
+_SHURIKEN = _Creation(cost=lambda max_ki, skill: max_ki // 4, vnums=(19053,), no_rent=True, sized=True)
+_KACHIN = _Creation(cost=_nearly_all, vnums=(87,), on_floor=True, sized=True)
 
 # By grade
 _WEAPONS = (
@@ -297,7 +296,7 @@ def _elixir(ch: Character, req: _FormRequest) -> None:
     obj.size = get_size(ch)
     _created(ch, obj, cost)
     ch.lose_health_percent(1, 1)
-    ch.practice_points = ch.practice_points - 10
+    ch.practice_points -= 10
 
 
 def _senzu(ch: Character, req: _FormRequest) -> None:
@@ -324,7 +323,7 @@ def _senzu(ch: Character, req: _FormRequest) -> None:
     _created(ch, obj, cost)
     ch.lose_health(cost2, 0)
     ch.lose_stamina_percent(1, 1)
-    ch.practice_points = ch.practice_points - 50
+    ch.practice_points -= 50
 
 
 @dataclass(frozen=True, slots=True)
@@ -449,7 +448,8 @@ class CmdRepair(Command):
         ch.reveal_hiding(0)
         ch.con_cooldown = 10
         act(
-            "You repair some of your outer casings and internal systems, with the small nano-robots contained in your body.",
+            "You repair some of your outer casings and internal systems, with the small nano-robots contained in your "
+            "body.",
             ch,
             to=To.ACTOR,
         )
@@ -482,7 +482,7 @@ class CmdRepair(Command):
 
 
 @dataclass(frozen=True, slots=True)
-class _upgradable:
+class _Upgradable:
     """What upgrade and augment can raise"""
 
     name: str
@@ -494,13 +494,13 @@ class _upgradable:
 # The levels each bonus starts at
 _UPGRADE_TIERS = (90, 80, 70, 60, 50, 25, 0)
 _UPGRADABLE = (
-    _upgradable("powerlevel", 75, (5000, 2500, 2000, 1300, 500, 250, 150), Character.gain_base_power_level),
-    _upgradable("ki", 40, (3650, 2450, 1800, 1250, 400, 200, 120), Character.gain_base_ki),
-    _upgradable("stamina", 50, (3650, 2450, 1800, 1250, 500, 200, 120), Character.gain_base_stamina),
+    _Upgradable("powerlevel", 75, (5000, 2500, 2000, 1300, 500, 250, 150), Character.gain_base_power_level),
+    _Upgradable("ki", 40, (3650, 2450, 1800, 1250, 400, 200, 120), Character.gain_base_ki),
+    _Upgradable("stamina", 50, (3650, 2450, 1800, 1250, 500, 200, 120), Character.gain_base_stamina),
 )
 
 
-def _upgradable_named(name: str) -> _upgradable | None:
+def _upgradable_named(name: str) -> _Upgradable | None:
     return next((u for u in _UPGRADABLE if u.name.lower() == name.lower()), None)
 
 
@@ -545,10 +545,13 @@ class CmdUpgrade(Command):
         if not arg:
             if not has_flag(ch, PlayerFlag.ABSORB):
                 ch.send(
-                    "@c--------@D[@rUpgrade Menu@D]@c--------\r\n@cUpgrade @RPowerlevel@D: @Y75 @WPoints\r\n@cUpgrade @CKi        @D: @Y40 @WPoints\r\n@cUpgrade @GStamina   @D: @Y50 @WPoints\r\n@D            -----------\r\n"
+                    "@c--------@D[@rUpgrade Menu@D]@c--------\r\n@cUpgrade @RPowerlevel@D: @Y75 @WPoints\r\n@cUpgrade "
+                    "@CKi        @D: @Y40 @WPoints\r\n@cUpgrade @GStamina   @D: @Y50 @WPoints\r\n@D            "
+                    "-----------\r\n"
                 )
             ch.send(
-                f"@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points @D[@y{add_commas(ch.upgrade)}@D]@n\r\n"
+                "@cAugment @RPowerlevel\r\n@cAugment @CKi\r\n@cAugment @GStamina\r\n@WCurrent Upgrade Points "
+                f"@D[@y{add_commas(ch.upgrade)}@D]@n\r\n"
             )
             return
         if arg.lower() == "augment":
@@ -580,7 +583,7 @@ class CmdUpgrade(Command):
         if ch.at_soft_cap(bonus, 1.0):
             ch.send("@mYou can't spend that much UGP on it as it will go over your softcap.@n\r\n")
             return
-        ch.upgrade = ch.upgrade - cost
+        ch.upgrade -= cost
         ch.send(f"You upgrade your system and gain {add_commas(bonus)} {arg}!")
         u.gain(ch, bonus, True)
 
@@ -615,18 +618,18 @@ def _takes_after(ch: Character, vict: Character) -> None:
         ch.send(f"{vict.display_name()} changes your height.\r\n")
         mine, theirs = ch.pc_height(), vict.pc_height()
         if mine > theirs:
-            ch.height = ch.height - (mine - theirs) // 2
+            ch.height -= (mine - theirs) // 2
         elif mine < theirs:
-            ch.height = ch.height + (theirs - mine) // 2
+            ch.height += (theirs - mine) // 2
         else:
             ch.height = theirs
     elif rand_number(g, 1, 3) == 3:
         ch.send(f"{vict.display_name()} changes your weight.\r\n")
         mine, theirs = ch.pc_weight(), vict.pc_weight()
         if mine > theirs:
-            ch.weight = ch.weight - (mine - theirs) // 2
+            ch.weight -= (mine - theirs) // 2
         elif mine < theirs:
-            ch.weight = ch.weight + (theirs - mine) // 2
+            ch.weight += (theirs - mine) // 2
         else:
             ch.weight = theirs
     else:
@@ -679,7 +682,8 @@ class CmdIngest(Command):
         if ch.speed() + rand_number(g, 1, 5) < ch.speed() + rand_number(g, 1, 5):
             act_triple(
                 ActMessages(
-                    "@WYou fling a piece of goo at @c$N@W, and try to ingest $M! $E manages to avoid your blob of goo though!@n",
+                    "@WYou fling a piece of goo at @c$N@W, and try to ingest $M! $E manages to avoid your blob of goo "
+                    "though!@n",
                     "@C$n@W flings a piece of goo at you, you manage to avoid it though!@n",
                     "@C$n@w flings a piece of goo at @c$N@W, but the goo misses $M@W!@n",
                     True,
@@ -701,7 +705,7 @@ class CmdIngest(Command):
             None,
             vict,
         )
-        ch.absorbs = ch.absorbs + 1
+        ch.absorbs += 1
         pl, stam, ki = vict.basepl // 6, vict.basest // 6, vict.baseki // 6
         ch.gain_base_power_level(pl, True)
         ch.gain_base_stamina(stam, True)
@@ -712,7 +716,8 @@ class CmdIngest(Command):
             )
             set_flag(vict, PlayerFlag.ABSORBED, True)
         ch.send(
-            f"@D[@mINGEST@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: @D(@y{add_commas(stam)}@D)@n\r\n"
+            f"@D[@mINGEST@D] @rPL@W: @D(@y{add_commas(pl)}@D) @cKi@W: @D(@y{add_commas(ki)}@D) @gSt@W: "
+            f"@D(@y{add_commas(stam)}@D)@n\r\n"
         )
         _takes_after(ch, vict)
         handle_ingest_learn(ch, vict)
@@ -772,7 +777,8 @@ class CmdPlant(Command):
             act(tries_on_you, ch, obj, vict, to=To.VICT)
             act(tries_on_them, ch, obj, vict, to=To.NOT_VICT)
             act(
-                "@wYou try and fail to plant $p@w on @c$N@w because $E can't carry the weight. It seems $E noticed the attempt!@n",
+                "@wYou try and fail to plant $p@w on @c$N@w because $E can't carry the weight. It seems $E noticed the "
+                "attempt!@n",
                 ch,
                 obj,
                 vict,
@@ -846,9 +852,12 @@ class CmdForgery(Command):
             ch.send("You can't duplicate a forgery kit.\r\n")
             return
         if has_flag(original, ExtraFlag.FORGED) or has_flag(original, ExtraFlag.BROKEN):
-            ch.send(
-                f"{original.short_description} is {'forgery, there is no reason to make a fake of a fake!' if has_flag(original, ExtraFlag.FORGED) else 'broken, there is no reason to make a fake of this mess!'}\r\n"
+            why = (
+                "forgery, there is no reason to make a fake of a fake!"
+                if has_flag(original, ExtraFlag.FORGED)
+                else "broken, there is no reason to make a fake of this mess!"
             )
+            ch.send(f"{original.short_description} is {why}\r\n")
             ch.wait = PULSE_2SEC
             return
         why = _unforgeable(original)
@@ -862,13 +871,16 @@ class CmdForgery(Command):
         if ch.skill(Skill.FORGERY) < axion_dice(g, 0):
             if rand_number(g, 1, 10) >= 9:  # Uh oh
                 ch.send(
-                    f"In the middle of creating a forgery of {original.short_description} you screw up. The fabrication unit built into the forgery kit melts and bonds with the original. You clumsy mistake with the Estex Titanium drill has broken both.\r\n"
+                    f"In the middle of creating a forgery of {original.short_description} you screw up. The "
+                    "fabrication unit built into the forgery kit melts and bonds with the original. You clumsy "
+                    "mistake with the Estex Titanium drill has broken both.\r\n"
                 )
                 kit.extract()
                 original.extract()
                 return
             ch.send(
-                f"You start to make a forgery of {original.short_description} but screw up and waste your forgery kit..\r\n"
+                f"You start to make a forgery of {original.short_description} but screw up and waste your forgery "
+                "kit..\r\n"
             )
             act("@c$n@w tried to duplicate $p but screws up somehow.@n", ch, original)
             kit.leave()
@@ -1022,7 +1034,8 @@ def _use_supply(ch: Character, item: Object) -> None:
                 ch.send("Your stamina is full.\r\n")
                 return
             act(
-                "@WYou place the $p@W against your chest and feel a rush of stamina as it automatically administers the dose.@n",
+                "@WYou place the $p@W against your chest and feel a rush of stamina as it automatically administers "
+                "the dose.@n",
                 ch,
                 item,
                 to=To.ACTOR,
@@ -1030,7 +1043,8 @@ def _use_supply(ch: Character, item: Object) -> None:
             act("@C$n@W places an $p@W against $s chest and a loud click is heard.@n", ch, item)
             if ch.skill(Skill.FIRST_AID) > 0:
                 ch.send(
-                    "@CYour skill in First Aid has helped increase the use of the injector. You gain more stamina as a result.@n\r\n"
+                    "@CYour skill in First Aid has helped increase the use of the injector. You gain more stamina as a "
+                    "result.@n\r\n"
                 )
                 ch.gain_stamina(int(ch.maximum_stamina() * 0.25), True)
             else:
@@ -1049,7 +1063,8 @@ def _use_supply(ch: Character, item: Object) -> None:
                 ch.send("You are not poisoned.\r\n")
                 return
             act(
-                "@WYou place the $p@W against your neck and feel a rush of relief as the antitoxiin enters your bloodstream.@n",
+                "@WYou place the $p@W against your neck and feel a rush of relief as the antitoxiin enters your "
+                "bloodstream.@n",
                 ch,
                 item,
                 to=To.ACTOR,
@@ -1270,7 +1285,7 @@ def _fix_thing(ch: Character, obj: Object, kit: Object) -> None:
     if obj.value[VAL_ALL_HEALTH] + ch.skill(Skill.FIX) < 100:
         ch.send(f"You repair {obj.short_description} a bit.\r\n")
         act("$n repairs $p a bit.", ch, obj, hide_invisible=False)
-        obj.value[VAL_ALL_HEALTH] = obj.value[VAL_ALL_HEALTH] + ch.skill(Skill.FIX)
+        obj.value[VAL_ALL_HEALTH] += ch.skill(Skill.FIX)
     else:
         ch.send(f"You repair {obj.short_description} completely.\r\n")
         act("$n repairs $p completely.", ch, obj, hide_invisible=False)

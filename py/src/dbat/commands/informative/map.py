@@ -1,8 +1,6 @@
 """The map, scan and search, as libs/dbat/src/commands/informative/map.cpp (split from act.informative.c): the small
 map beside the exits (gen_map), the area map, scan, and searching a room or a direction."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.commands.base import Command, Name
@@ -49,8 +47,12 @@ def _terrain_bonus(ch: Character) -> float:
     return bonus
 
 
-_FOUND_HIDING = ActMessages("@YYou find @y$N@Y hiding nearby!@n", "@y$n@Y has found your hiding spot!@n",
-                         "@y$n@Y has found @y$N's@Y hiding spot!@n", True)  # fmt: skip
+_FOUND_HIDING = ActMessages(
+    "@YYou find @y$N@Y hiding nearby!@n",
+    "@y$n@Y has found your hiding spot!@n",
+    "@y$n@Y has found @y$N's@Y hiding spot!@n",
+    True,
+)
 
 
 def search_room(ch: Character) -> None:
@@ -61,8 +63,7 @@ def search_room(ch: Character) -> None:
     from dbat.net.messages import act_triple
     from dbat.util.rng import rand_number
 
-    perc = int(ch.aff_abils.intel * 0.6 + ch.skill(Skill.SPOT) + ch.skill(Skill.SEARCH)
-               + ch.skill(Skill.LISTEN))  # fmt: skip
+    perc = int(ch.aff_abils.intel * 0.6 + ch.skill(Skill.SPOT) + ch.skill(Skill.SEARCH) + ch.skill(Skill.LISTEN))
     found = 0
     bonus = 1.0
     terrain = 1.0
@@ -79,8 +80,12 @@ def search_room(ch: Character) -> None:
         if has_flag(vict, c.AffFlag.HIDE) and vict is not ch:
             if vict.suppression >= 1:
                 perc = int(perc * (vict.suppression * 0.01))
-            prob = int(vict.aff_abils.dex + vict.aff_abils.intel * 0.6 + vict.skill(Skill.HIDE)
-                       + vict.skill(Skill.MOVE_SILENTLY))  # fmt: skip
+            prob = int(
+                vict.aff_abils.dex
+                + vict.aff_abils.intel * 0.6
+                + vict.skill(Skill.HIDE)
+                + vict.skill(Skill.MOVE_SILENTLY)
+            )
             if has_flag(vict, c.AffFlag.LIQUEFIED):
                 prob = int(prob * 1.5)
             if ch.has_mutation(Mutation.INFRAVISION):
@@ -106,9 +111,19 @@ def search_room(ch: Character) -> None:
 
 # Where each of the eight flat directions is on the map, from the room drawn; up, down, in and out aren't drawn.
 _MAP_STEPS: tuple[tuple[int, int] | None, ...] = (
-    (0, -1), (1, 0), (0, 1), (-1, 0), None, None,
-    (-1, -1), (1, -1), (1, 1), (-1, 1), None, None,
-)  # fmt: skip
+    (0, -1),
+    (1, 0),
+    (0, 1),
+    (-1, 0),
+    None,
+    None,
+    (-1, -1),
+    (1, -1),
+    (1, 1),
+    (-1, 1),
+    None,
+    None,
+)
 
 # A room's glyph by its sector; lava (any ground effect) marks some as their lava glyph. Failing all, '-'.
 _SECTOR_GLYPHS = (
@@ -167,13 +182,31 @@ class CmdMap(Command):
 
 # The map's glyphs as they are shown, in the order they are replaced.
 _GLYPH_COLOURS = (
-    ("x", "@RX"), ("&", "@m$"), ("*", "@m#"), ("+", "@c~"), ("s", "@CS"), ("i", "@wI"), ("(", "@WC"), ("^", "@DM"),
-    ("h", "@yH"), ("`", "@BW"), ("=", "@bU"), ("p", "@GP"), ("f", "@gF"), ("!", "@YD"), ("-", "@w:"),
+    ("x", "@RX"),
+    ("&", "@m$"),
+    ("*", "@m#"),
+    ("+", "@c~"),
+    ("s", "@CS"),
+    ("i", "@wI"),
+    ("(", "@WC"),
+    ("^", "@DM"),
+    ("h", "@yH"),
+    ("`", "@BW"),
+    ("=", "@bU"),
+    ("p", "@GP"),
+    ("f", "@gF"),
+    ("!", "@YD"),
+    ("-", "@w:"),
     # lava
-    ("1", "@4@YC@n"), ("2", "@4@YP@n"), ("3", "@4@YH@n"), ("7", "@4@YD@n"), ("5", "@4@YM@n"), ("6", "@4@YF@n"),
+    ("1", "@4@YC@n"),
+    ("2", "@4@YP@n"),
+    ("3", "@4@YH@n"),
+    ("7", "@4@YD@n"),
+    ("5", "@4@YM@n"),
+    ("6", "@4@YF@n"),
     # closed doors
     ("8", "@1 @n"),
-)  # fmt: skip
+)
 
 # The key beside each line of the small map
 _MAP_KEY = (
@@ -204,7 +237,11 @@ def _exits_beside(ch: Character, i: int, line: str) -> str:
     if i == 2:
         return f"@w       @w|{_exit_mark(ch, Direction.NORTH, ' @rN ', ' @CN ')}@w|           {line}"
     if i == 3:  # quirk: northeast is never shown shut
-        return f"@w @w|{_exit_mark(ch, Direction.NORTHWEST, ' @rNW', ' @CNW')}@w| |{_exit_mark(ch, Direction.UP, ' @yU ', ' @YU ')}@w| |{_exit_mark(ch, Direction.NORTHEAST, '@rNE ', '@CNE ', ExitFlag.SECRET)}@w|     {line}"
+        return (
+            f"@w @w|{_exit_mark(ch, Direction.NORTHWEST, ' @rNW', ' @CNW')}@w| "
+            f"|{_exit_mark(ch, Direction.UP, ' @yU ', ' @YU ')}@w| "
+            f"|{_exit_mark(ch, Direction.NORTHEAST, '@rNE ', '@CNE ', ExitFlag.SECRET)}@w|     {line}"
+        )
     if i == 4:
         if _exit_visible(ch, Direction.INSIDE):
             inside = _exit_mark(ch, Direction.INSIDE, " @rI ", " @mI ")
@@ -212,9 +249,16 @@ def _exits_beside(ch: Character, i: int, line: str) -> str:
             inside = _exit_mark(ch, Direction.OUTSIDE, "@rOUT", "@mOUT")
         else:
             inside = "@r{ }"
-        return f"@w @w|{_exit_mark(ch, Direction.WEST, '  @rW', '  @CW')}@w| |{inside}@w| |{_exit_mark(ch, Direction.EAST, '@rE  ', '@CE  ')}@w|     {line}"
+        return (
+            f"@w @w|{_exit_mark(ch, Direction.WEST, '  @rW', '  @CW')}@w| |{inside}@w| "
+            f"|{_exit_mark(ch, Direction.EAST, '@rE  ', '@CE  ')}@w|     {line}"
+        )
     if i == 5:  # quirk: southeast is never shown shut
-        return f"@w @w|{_exit_mark(ch, Direction.SOUTHWEST, ' @rSW', ' @CSW')}@w| |{_exit_mark(ch, Direction.DOWN, ' @yD ', ' @YD ')}@w| |{_exit_mark(ch, Direction.SOUTHEAST, '@rSE ', '@CSE ', ExitFlag.SECRET)}@w|     {line}"
+        return (
+            f"@w @w|{_exit_mark(ch, Direction.SOUTHWEST, ' @rSW', ' @CSW')}@w| "
+            f"|{_exit_mark(ch, Direction.DOWN, ' @yD ', ' @YD ')}@w| "
+            f"|{_exit_mark(ch, Direction.SOUTHEAST, '@rSE ', '@CSE ', ExitFlag.SECRET)}@w|     {line}"
+        )
     return f"@w       @w|{_exit_mark(ch, Direction.SOUTH, ' @rS ', ' @CS ')}@w|           {line}"
 
 
@@ -292,8 +336,20 @@ def _scan_room(ch: Character, room: room_vnum | None, far: str, direction: str) 
         ch.send("@RLava@r covers pretty much the entire area!@n\r\n")
 
 
-_DIRNAMES = ("North", "East", "South", "West", "Up", "Down", "Northwest", "Northeast", "Southeast", "Southwest",
-             "Inside", "Outside")  # fmt: skip
+_DIRNAMES = (
+    "North",
+    "East",
+    "South",
+    "West",
+    "Up",
+    "Down",
+    "Northwest",
+    "Northeast",
+    "Southeast",
+    "Southwest",
+    "Inside",
+    "Outside",
+)
 
 
 class CmdScan(Command):
@@ -339,7 +395,8 @@ class CmdScan(Command):
                 continue
             if room_is_dark(g, far.to_room):
                 ch.send(
-                    f"{CCMAG(ch, C_BRI)}<-> {CCCYN(ch, C_BRI)}Far {_DIRNAMES[way.id]}: Too dark to tell! {CCMAG(ch, C_BRI)}<->{CCNRM(ch, C_BRI)}\r\n"
+                    f"{CCMAG(ch, C_BRI)}<-> {CCCYN(ch, C_BRI)}Far {_DIRNAMES[way.id]}: Too dark to tell! "
+                    f"{CCMAG(ch, C_BRI)}<->{CCNRM(ch, C_BRI)}\r\n"
                 )
             else:
                 _scan_room(ch, far.to_room, "Far ", _DIRNAMES[way.id])
@@ -354,9 +411,9 @@ def search_in_direction(ch: Character, dir_: Direction) -> None:
     # SEARCHING is allowed untrained
     skill_lvl = ch.skill(Skill.SEARCH)
     if ch.race is Race.TRUFFLE or ch.race is Race.HUMAN:
-        skill_lvl = skill_lvl + 2
+        skill_lvl += 2
     if ch.race is Race.HALFBREED:
-        skill_lvl = skill_lvl + 1
+        skill_lvl += 1
     exit_ = ch.exit(dir_)
     check = skill_lvl > (exit_.dchide if exit_ is not None else 20)
     if exit_ is None:
@@ -367,7 +424,8 @@ def search_in_direction(ch: Character, dir_: Direction) -> None:
         ch.send("There is a normal exit there.\r\n")
     elif ExitFlag.ISDOOR in exit_.exit_info and exit_.keyword and check:
         ch.send(
-            f"There is a hidden door keyword: '{fname(exit_.keyword)}' {'' if ExitFlag.CLOSED in exit_.exit_info else 'open '}there.\r\n"
+            f"There is a hidden door keyword: '{fname(exit_.keyword)}' "
+            f"{'' if ExitFlag.CLOSED in exit_.exit_info else 'open '}there.\r\n"
         )
     else:
         ch.send("There is no exit there.\r\n")

@@ -1,8 +1,6 @@
 """Who's about, as libs/dbat/src/commands/informative/who.cpp (split from act.informative.c): who, users, where,
 finger, whois and toplist."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -126,10 +124,13 @@ def _char_is_spoiled(ch: Character) -> bool:
 
 def _who_line(ch: Character, d: GameSession, tch: Character) -> None:
     line_color = "@w"
-    usr = f"@W(@R{tch.account_name()}@W){'' if has_flag(tch, PlayerFlag.BIOGR) else (' @R*@n' if _char_is_spoiled(tch) else '')}"
-    ch.send(
-        f"{line_color}               @D<@C{tch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL or tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name():<12}@D> {usr if ch.admlevel >= AdminLevel.IMMORTAL else ''}@w{line_color}"
+    usr = (
+        f"@W(@R{tch.account_name()}"
+        f"@W){'' if has_flag(tch, PlayerFlag.BIOGR) else (' @R*@n' if _char_is_spoiled(tch) else '')}"
     )
+    immortal_eyes = ch.admlevel >= AdminLevel.IMMORTAL
+    shown = tch.display_name() if immortal_eyes or tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name()
+    ch.send(f"{line_color}               @D<@C{shown:<12}@D> {usr if immortal_eyes else ''}@w{line_color}")
 
     if tch.admlevel:
         ch.send(f" ({tch.admlevel.label})")
@@ -176,7 +177,8 @@ class CmdWho(Command):
             return has_flag(tch, PrefFlag.HIDE) and tch is not ch and ch.admlevel < AdminLevel.IMMORTAL
 
         ch.send(
-            "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt @DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n"
+            "\r\n      @r{@b===============  @D[  @DD@wr@ca@Cg@Y(@R*@Y)@Wn@cB@Da@cl@Cl @DA@wd@cv@Ce@Wnt "
+            "@DT@wr@cu@Ct@Wh@n  @D]  @b===============@r}      @n\r\n"
         )
 
         # how many each rank has to show, and how many hide from mortals
@@ -270,7 +272,8 @@ class CmdUsers(Command):
                     ch.send(f"{_USERS_FORMAT}")
                     return
         ch.send(
-            "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- -------------------- -------------- --- -------- -\r\n"
+            "Num Name                 User-name            State          Idl Login    C\r\n--- -------------------- "
+            "-------------------- -------------- --- -------- -\r\n"
         )
 
         num_can_see = 0
@@ -420,7 +423,8 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             f"GODCMD: {ch.display_name()} has checked where to check player locations",
         )
         ch.send(
-            "Players                  Vnum    Planet        Location\r\n-------                 ------   ----------    ----------------\r\n"
+            "Players                  Vnum    Planet        Location\r\n-------                 ------   ----------    "
+            "----------------\r\n"
         )
         for d in g.each_connection():
             if not desc_is_playing(d):
@@ -431,11 +435,13 @@ def _perform_immort_where(ch: Character, arg: str) -> None:
             if d.original is not None:
                 body = nn(d.character)
                 ch.send(
-                    f"{i.display_name():<20} - [{raw_or_none(body.in_room):>5}]   {room_get_name(g, body.in_room)} (in {body.display_name()})\r\n"
+                    f"{i.display_name():<20} - [{raw_or_none(body.in_room):>5}]   {room_get_name(g, body.in_room)} (in "
+                    f"{body.display_name()})\r\n"
                 )
             else:
                 ch.send(
-                    f"{i.display_name():<20} - [{raw_or_none(i.in_room):>5}]   {_planet_name(g, i.in_room):<14} {room_get_name(g, i.in_room)}\r\n"
+                    f"{i.display_name():<20} - [{raw_or_none(i.in_room):>5}]   {_planet_name(g, i.in_room):<14} "
+                    f"{room_get_name(g, i.in_room)}\r\n"
                 )
         return
 
@@ -552,7 +558,9 @@ class CmdWhois(Command):
             ch.send(f"@cTitle    @D: @G{victim.display_title()}\r\n")
         else:
             ch.send(
-                f"@cName  @D: @w{victim.display_name()}\r\n@cSensei@D: @w{victim.sensei_name()}\r\n@cRace  @D: @w{victim.true_race_name()}\r\n@cTitle @D: @w{victim.display_title()}@n\r\n@cClan  @D: @w{'None.'}@n\r\n"
+                f"@cName  @D: @w{victim.display_name()}\r\n@cSensei@D: @w{victim.sensei_name()}\r\n@cRace  @D: "
+                f"@w{victim.true_race_name()}\r\n@cTitle @D: @w{victim.display_title()}@n\r\n@cClan  @D: "
+                f"@w{'None.'}@n\r\n"
             )
         ch.send("@D~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~@n\r\n")
         victim.free()

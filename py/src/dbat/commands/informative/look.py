@@ -2,10 +2,10 @@
 (bringdesc), the exits, a room, what lies in a direction, in an object or on a target, out of a window; look, examine,
 exits and autoexit."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
+from collections.abc import Callable
+from itertools import islice
 from typing import ClassVar
 
 from dbat.commands.base import Command, Name
@@ -24,6 +24,7 @@ from dbat.consts import (
     ObjectDisplay,
     PlayerFlag,
     Position,
+    RoomFlag,
     Sector,
     SkinColor,
     WeaponType,
@@ -35,51 +36,112 @@ from dbat.entities.room_utils import room_is_dark
 from dbat.game_enum import GameEnum
 from dbat.name_table import NameTable
 from dbat.races import Race
-from dbat.structs import ExtraDescription
+from dbat.structs import ExtraDescription, GameWorld
 from dbat.systems.boards import board_display_msg, board_vnum_of, show_board
 from dbat.util.log import mud_log
 from dbat.util.stringutils import fname
 from dbat.vnum import raw_or_none, room_vnum
 
 # Portal appearance types
-_portal_appearance = NameTable((
-    "All you can see is the glow of the portal.",
-    "You see an image of yourself in the room - my, you are looking attractive today.",
-    "All you can see is a swirling grey mist.",
-    "The scene is of the surrounding countryside, but somehow blurry and lacking focus.",
-    "The blackness appears to stretch on forever.",
-    "Suddenly, out of the blackness a flaming red eye appears and fixes its gaze upon you.",
-))  # fmt: skip
+_portal_appearance = NameTable(
+    (
+        "All you can see is the glow of the portal.",
+        "You see an image of yourself in the room - my, you are looking attractive today.",
+        "All you can see is a swirling grey mist.",
+        "The scene is of the surrounding countryside, but somehow blurry and lacking focus.",
+        "The blackness appears to stretch on forever.",
+        "Suddenly, out of the blackness a flaming red eye appears and fixes its gaze upon you.",
+    )
+)
 
 # A feature's word for each of its values, padded as it's shown.
 type _feature_words = tuple[tuple[GameEnum, str], ...]
 
-_HAIR_LENGTHS: _feature_words = ((HairLength.LONG, "Long.         "), (HairLength.BALD, "Bald.         "), (HairLength.SHORT, "Short.        "),
-                                 (HairLength.MEDIUM, "Medium.       "), (HairLength.REALLY_LONG, "Really Long.  "))  # fmt: skip
-_HAIR_STYLES: _feature_words = ((HairStyle.PLAIN, "Plain.        "), (HairStyle.MOHAWK, "Mohawk.       "), (HairStyle.SPIKY, "Spiky.        "),
-                                (HairStyle.CURLY, "Curly.        "), (HairStyle.UNEVEN, "Uneven.       "), (HairStyle.PONYTAIL, "Pony Tail.    "),
-                                (HairStyle.AFRO, "Afro.         "), (HairStyle.FADE, "Fade.         "), (HairStyle.CREW_CUT, "Crew Cut.     "),
-                                (HairStyle.FEATHERED, "Feathered.    "), (HairStyle.DREADLOCKS, "Dread Locks.  "))  # fmt: skip
-_HAIR_COLORS: _feature_words = ((HairColor.BLACK, "Black.        "), (HairColor.BROWN, "Brown.        "), (HairColor.BLONDE, "Blonde.       "),
-                                (HairColor.GREY, "Grey.         "), (HairColor.RED, "Red.          "), (HairColor.ORANGE, "Orange.       "),
-                                (HairColor.GREEN, "Green.        "), (HairColor.BLUE, "Blue.         "), (HairColor.PINK, "Pink.         "),
-                                (HairColor.PURPLE, "Purple.       "), (HairColor.SILVER, "Silver.       "), (HairColor.CRIMSON, "Crimson.      "),
-                                (HairColor.WHITE, "White.        "))  # fmt: skip
-_EYE_COLORS: _feature_words = ((EyeColor.BLUE, "Blue.         "), (EyeColor.BLACK, "Black.        "), (EyeColor.GREEN, "Green.        "),
-                               (EyeColor.BROWN, "Brown.        "), (EyeColor.RED, "Red.          "), (EyeColor.AQUA, "Aqua.         "),
-                               (EyeColor.PINK, "Pink.         "), (EyeColor.PURPLE, "Purple.       "), (EyeColor.CRIMSON, "Crimson.      "),
-                               (EyeColor.GOLD, "Gold.         "), (EyeColor.AMBER, "Amber.        "), (EyeColor.EMERALD, "Emerald.      "))  # fmt: skip
-_SKIN_COLORS: _feature_words = ((SkinColor.WHITE, "White.        "), (SkinColor.TAN, "Tan.          "), (SkinColor.BLACK, "Black.        "),
-                                (SkinColor.GREEN, "Green.        "), (SkinColor.ORANGE, "Orange.       "), (SkinColor.YELLOW, "Yellow.       "),
-                                (SkinColor.RED, "Red.          "), (SkinColor.GREY, "Grey.         "), (SkinColor.BLUE, "Blue.         "),
-                                (SkinColor.AQUA, "Aqua.         "), (SkinColor.PINK, "Pink.         "), (SkinColor.PURPLE, "Purple.       "))  # fmt: skip
+_HAIR_LENGTHS: _feature_words = (
+    (HairLength.LONG, "Long.         "),
+    (HairLength.BALD, "Bald.         "),
+    (HairLength.SHORT, "Short.        "),
+    (HairLength.MEDIUM, "Medium.       "),
+    (HairLength.REALLY_LONG, "Really Long.  "),
+)
+_HAIR_STYLES: _feature_words = (
+    (HairStyle.PLAIN, "Plain.        "),
+    (HairStyle.MOHAWK, "Mohawk.       "),
+    (HairStyle.SPIKY, "Spiky.        "),
+    (HairStyle.CURLY, "Curly.        "),
+    (HairStyle.UNEVEN, "Uneven.       "),
+    (HairStyle.PONYTAIL, "Pony Tail.    "),
+    (HairStyle.AFRO, "Afro.         "),
+    (HairStyle.FADE, "Fade.         "),
+    (HairStyle.CREW_CUT, "Crew Cut.     "),
+    (HairStyle.FEATHERED, "Feathered.    "),
+    (HairStyle.DREADLOCKS, "Dread Locks.  "),
+)
+_HAIR_COLORS: _feature_words = (
+    (HairColor.BLACK, "Black.        "),
+    (HairColor.BROWN, "Brown.        "),
+    (HairColor.BLONDE, "Blonde.       "),
+    (HairColor.GREY, "Grey.         "),
+    (HairColor.RED, "Red.          "),
+    (HairColor.ORANGE, "Orange.       "),
+    (HairColor.GREEN, "Green.        "),
+    (HairColor.BLUE, "Blue.         "),
+    (HairColor.PINK, "Pink.         "),
+    (HairColor.PURPLE, "Purple.       "),
+    (HairColor.SILVER, "Silver.       "),
+    (HairColor.CRIMSON, "Crimson.      "),
+    (HairColor.WHITE, "White.        "),
+)
+_EYE_COLORS: _feature_words = (
+    (EyeColor.BLUE, "Blue.         "),
+    (EyeColor.BLACK, "Black.        "),
+    (EyeColor.GREEN, "Green.        "),
+    (EyeColor.BROWN, "Brown.        "),
+    (EyeColor.RED, "Red.          "),
+    (EyeColor.AQUA, "Aqua.         "),
+    (EyeColor.PINK, "Pink.         "),
+    (EyeColor.PURPLE, "Purple.       "),
+    (EyeColor.CRIMSON, "Crimson.      "),
+    (EyeColor.GOLD, "Gold.         "),
+    (EyeColor.AMBER, "Amber.        "),
+    (EyeColor.EMERALD, "Emerald.      "),
+)
+_SKIN_COLORS: _feature_words = (
+    (SkinColor.WHITE, "White.        "),
+    (SkinColor.TAN, "Tan.          "),
+    (SkinColor.BLACK, "Black.        "),
+    (SkinColor.GREEN, "Green.        "),
+    (SkinColor.ORANGE, "Orange.       "),
+    (SkinColor.YELLOW, "Yellow.       "),
+    (SkinColor.RED, "Red.          "),
+    (SkinColor.GREY, "Grey.         "),
+    (SkinColor.BLUE, "Blue.         "),
+    (SkinColor.AQUA, "Aqua.         "),
+    (SkinColor.PINK, "Pink.         "),
+    (SkinColor.PURPLE, "Purple.       "),
+)
 # horns, antennae and a majin's forelock go by hair length
-_HORN_LENGTHS: _feature_words = ((HairLength.BALD, "None.         "), (HairLength.SHORT, "Short.        "), (HairLength.MEDIUM, "Medium.       "),
-                                 (HairLength.LONG, "Long.         "), (HairLength.REALLY_LONG, "Really Long.  "))  # fmt: skip
-_ANTENNA_LENGTHS: _feature_words = ((HairLength.BALD, "Tiny.        "), (HairLength.SHORT, "Short.       "), (HairLength.MEDIUM, "Medium.      "),
-                                    (HairLength.LONG, "Long.        "), (HairLength.REALLY_LONG, "R. Long.     "))  # fmt: skip
-_FORELOCK_LENGTHS: _feature_words = ((HairLength.BALD, "Tiny.         "), (HairLength.SHORT, "Short.        "), (HairLength.MEDIUM, "Medium.       "),
-                                     (HairLength.LONG, "Long.         "), (HairLength.REALLY_LONG, "R. Long.      "))  # fmt: skip
+_HORN_LENGTHS: _feature_words = (
+    (HairLength.BALD, "None.         "),
+    (HairLength.SHORT, "Short.        "),
+    (HairLength.MEDIUM, "Medium.       "),
+    (HairLength.LONG, "Long.         "),
+    (HairLength.REALLY_LONG, "Really Long.  "),
+)
+_ANTENNA_LENGTHS: _feature_words = (
+    (HairLength.BALD, "Tiny.        "),
+    (HairLength.SHORT, "Short.       "),
+    (HairLength.MEDIUM, "Medium.      "),
+    (HairLength.LONG, "Long.        "),
+    (HairLength.REALLY_LONG, "R. Long.     "),
+)
+_FORELOCK_LENGTHS: _feature_words = (
+    (HairLength.BALD, "Tiny.         "),
+    (HairLength.SHORT, "Short.        "),
+    (HairLength.MEDIUM, "Medium.       "),
+    (HairLength.LONG, "Long.         "),
+    (HairLength.REALLY_LONG, "R. Long.      "),
+)
 
 
 def _feature_line(ch: Character, label: str, word: str) -> None:
@@ -127,9 +189,17 @@ def bringdesc(ch: Character, tch: Character) -> None:
 
     saiyan_like = tch.race is Race.SAIYAN or tch.race is Race.HALFBREED
     super_ = saiyan_like and tch.is_transformed()
-    hairy = (tch.race is Race.HUMAN or tch.race is Race.SAIYAN or tch.race is Race.KONATSU or tch.race is Race.MUTANT
-             or tch.race is Race.ANDROID or tch.race is Race.KAI or tch.race is Race.HALFBREED or tch.race is Race.TRUFFLE
-             or tch.race is Race.HOSHIJIN)  # fmt: skip
+    hairy = (
+        tch.race is Race.HUMAN
+        or tch.race is Race.SAIYAN
+        or tch.race is Race.KONATSU
+        or tch.race is Race.MUTANT
+        or tch.race is Race.ANDROID
+        or tch.race is Race.KAI
+        or tch.race is Race.HALFBREED
+        or tch.race is Race.TRUFFLE
+        or tch.race is Race.HOSHIJIN
+    )
     if hairy and super_:
         _super_saiyan_looks(ch, tch)
     elif hairy:
@@ -175,8 +245,7 @@ def _exit_keyword(exit_: Exit) -> str:
     return exit_.keyword
 
 
-def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Direction,
-                           line: list[str]) -> bool:  # fmt: skip
+def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Direction, line: list[str]) -> bool:
     """What an immortal is told of an exit: where it goes, and of its door if it has one. False if its door has no
     keyword to name it by."""
     g = ch.world
@@ -194,7 +263,12 @@ def _exit_seen_by_immortal(ch: Character, exit_: Exit, dir_: str, door: Directio
     named = fname(kw) if fname(kw).lower() != "undefined" else "opening"
     argh = f"{named} "
     line[0] += (
-        f"                    The {'@rsecret@w ' if ExitFlag.SECRET in exit_.exit_info else ''}{fname(kw) if kw and fname(kw).lower() != 'undefined' else 'opening'} {'are' if 's ' in argh else 'is'} {'closed' if ExitFlag.CLOSED in exit_.exit_info else 'open'} {'and locked' if ExitFlag.LOCKED in exit_.exit_info else 'and unlocked'}{' (pickproof)' if ExitFlag.PICKPROOF in exit_.exit_info else ''}.\r\n"
+        "                    The "
+        f"{'@rsecret@w ' if ExitFlag.SECRET in exit_.exit_info else ''}"
+        f"{fname(kw) if kw and fname(kw).lower() != 'undefined' else 'opening'} {'are' if 's ' in argh else 'is'} "
+        f"{'closed' if ExitFlag.CLOSED in exit_.exit_info else 'open'} "
+        f"{'and locked' if ExitFlag.LOCKED in exit_.exit_info else 'and unlocked'}"
+        f"{' (pickproof)' if ExitFlag.PICKPROOF in exit_.exit_info else ''}.\r\n"
     )
     return True
 
@@ -365,24 +439,47 @@ class CmdAutoexit(Command):
         ch.send(f"Your @rautoexit level@n is now {ch.exit_display_level().label}.\r\n")
 
 
-def _places() -> tuple[tuple[object, str], ...]:
+def _places() -> tuple[tuple[RoomFlag | Callable[[GameWorld, room_vnum | None], bool], str], ...]:
     """Where a room is, the first that it's in: a room flag, or a test."""
     from dbat.consts import RoomFlag as rf
     from dbat.entities.character_utils import room_planet_zenith
 
     return (
-        (rf.EARTH, "Planet: @GEarth"), (rf.CERRIA, "Planet: @RCerria"), (room_planet_zenith, "Planet: @BZenith"),
-        (rf.AETHER, "Planet: @MAether"), (rf.FRIGID, "Planet: @CFrigid"), (rf.SPACE, "Planet: @DNone"),
-        (rf.VEGETA, "Planet: @YVegeta"), (rf.NAMEK, "Planet: @gNamek"), (rf.KONACK, "Planet: @MKonack"),
-        (rf.NEO, "Planet: @WNeo Nirvana"), (rf.AL, "Dimension: @yA@Yf@yt@Ye@yr@Yl@yi@Yf@ye"),
-        (rf.HELL, "Dimension: @RPunishment Hell"), (rf.RHELL, "Dimension: @RH@re@Dl@Rl"),
-        (rf.YARDRAT, "Planet: @mYardrat"), (rf.KANASSA, "Planet: @BKanassa"), (rf.ARLIA, "Planet: @GArlia"),
-    )  # fmt: skip
+        (rf.EARTH, "Planet: @GEarth"),
+        (rf.CERRIA, "Planet: @RCerria"),
+        (room_planet_zenith, "Planet: @BZenith"),
+        (rf.AETHER, "Planet: @MAether"),
+        (rf.FRIGID, "Planet: @CFrigid"),
+        (rf.SPACE, "Planet: @DNone"),
+        (rf.VEGETA, "Planet: @YVegeta"),
+        (rf.NAMEK, "Planet: @gNamek"),
+        (rf.KONACK, "Planet: @MKonack"),
+        (rf.NEO, "Planet: @WNeo Nirvana"),
+        (rf.AL, "Dimension: @yA@Yf@yt@Ye@yr@Yl@yi@Yf@ye"),
+        (rf.HELL, "Dimension: @RPunishment Hell"),
+        (rf.RHELL, "Dimension: @RH@re@Dl@Rl"),
+        (rf.YARDRAT, "Planet: @mYardrat"),
+        (rf.KANASSA, "Planet: @BKanassa"),
+        (rf.ARLIA, "Planet: @GArlia"),
+    )
 
 
 # The gravities a room is told to have; any other says nothing
-_GRAVITIES = ((10, "10x"), (20, "20x"), (30, "30x"), (40, "40x"), (50, "50x"), (100, "100x"), (200, "200x"),
-              (300, "300x"), (400, "400x"), (500, "500x"), (1000, "1,000x"), (5000, "5,000x"), (10000, "10,000x"))  # fmt: skip
+_GRAVITIES = (
+    (10, "10x"),
+    (20, "20x"),
+    (30, "30x"),
+    (40, "40x"),
+    (50, "50x"),
+    (100, "100x"),
+    (200, "200x"),
+    (300, "300x"),
+    (400, "400x"),
+    (500, "500x"),
+    (1000, "1,000x"),
+    (5000, "5,000x"),
+    (10000, "10,000x"),
+)
 
 # How a room's damage shows, by its terrain: at most 2, 4, 6, 10, 20, 30, 50, 75 and 99, then anything more
 _DAMAGE_STEPS = (2, 4, 6, 10, 20, 30, 50, 75, 99)
@@ -395,8 +492,11 @@ _FLOOR_DAMAGE = (
     "@wThe floor is severely damaged with many large holes.@n",
     "@wBattle damage covers the entire area. Displayed as a tribute to the battles that have\r\nbeen waged here.@n",
     "@wThis entire area is falling apart, it has been damaged so badly.@n",
-    "@wThis area can not withstand much more damage. Everything has been damaged so badly it\r\nis hard to recognise any particular details about their former quality.@n",
-    "@wThis area is completely destroyed. Nothing is recognisable. Chunks of debris\r\nlitter the ground, filling up holes, and overflowing onto what is left of the\r\nfloor. A haze of smoke is wafting through the air, creating a chilling atmosphere..@n",
+    "@wThis area can not withstand much more damage. Everything has been damaged so badly it\r\nis hard to recognise "
+    "any particular details about their former quality.@n",
+    "@wThis area is completely destroyed. Nothing is recognisable. Chunks of debris\r\nlitter the ground, filling up "
+    "holes, and overflowing onto what is left of the\r\nfloor. A haze of smoke is wafting through the air, creating a "
+    "chilling atmosphere..@n",
 )
 _GROUND_DAMAGE = (
     "@wA small hole with chunks of debris that can be seen scarring the ground.@n",
@@ -407,8 +507,11 @@ _GROUND_DAMAGE = (
     "@wThe ground is severely damaged with many large craters.@n",
     "@wBattle damage covers the entire area. Displayed as a tribute to the battles that have\r\nbeen waged here.@n",
     "@wThis entire area is falling apart, it has been damaged so badly.@n",
-    "@wThis area can not withstand much more damage. Everything has been damaged so badly it\r\nis hard to recognise any particular details about their former quality.@n",
-    "@wThis area is completely destroyed. Nothing is recognisable. Chunks of debris\r\nlitter the ground, filling up craters, and overflowing onto what is left of the\r\nground. A haze of smoke is wafting through the air, creating a chilling atmosphere..@n",
+    "@wThis area can not withstand much more damage. Everything has been damaged so badly it\r\nis hard to recognise "
+    "any particular details about their former quality.@n",
+    "@wThis area is completely destroyed. Nothing is recognisable. Chunks of debris\r\nlitter the ground, filling up "
+    "craters, and overflowing onto what is left of the\r\nground. A haze of smoke is wafting through the air, creating "
+    "a chilling atmosphere..@n",
 )
 _FOREST_DAMAGE = (
     "@wA small tree sits in a little crater here.@n",
@@ -416,11 +519,15 @@ _FOREST_DAMAGE = (
     "@wSeveral trees have been reduced to chunks of debris and are\r\nlaying in a few craters here. @n",
     "@wA large patch of trees have been destroyed and are laying in craters here.@n",
     "@wSeveral craters have merged into one large crater in one part of this forest.@n",
-    "@wThe open sky can easily be seen through a hole of trees destroyed\r\nand resting at the bottom of several craters here.@n",
+    "@wThe open sky can easily be seen through a hole of trees destroyed\r\nand resting at the bottom of several "
+    "craters here.@n",
     "@wA good deal of burning tree pieces can be found strewn across the cratered ground here.@n",
     "@wVery few trees are left standing in this area, replaced instead by large craters.@n",
-    "@wSingle solitary trees can be found still standing here or there in the area.\r\nThe rest have been almost completely obliterated in recent conflicts.@n",
-    "@w  One massive crater fills this area. This desolate crater leaves no\r\nevidence of what used to be found in the area. Smoke slowly wafts into\r\nthe sky from the central point of the crater, creating an oppressive\r\natmosphere.@n",
+    "@wSingle solitary trees can be found still standing here or there in the area.\r\nThe rest have been almost "
+    "completely obliterated in recent conflicts.@n",
+    "@w  One massive crater fills this area. This desolate crater leaves no\r\nevidence of what used to be found in "
+    "the area. Smoke slowly wafts into\r\nthe sky from the central point of the crater, creating an oppressive\r\n"
+    "atmosphere.@n",
 )
 _MOUNTAIN_DAMAGE = (
     "@wA small crater has been burned into the side of this mountain.@n",
@@ -432,7 +539,8 @@ _MOUNTAIN_DAMAGE = (
     "@wThe mountain side has partially collapsed, shedding rubble down towards its base.@n",
     "@wA peak of the mountain has been blown off, leaving behind a smoldering tip.@n",
     "@wThe mountain side here has completely collapsed, shedding dangerous rubble down to its base.@n",
-    "@w  Half the mountain has been blown away, leaving a scarred and jagged\r\nrock in its place. Billowing smoke wafts up from several parts of the\r\nmountain, filling the nearby skies and blotting out the sun.@n",
+    "@w  Half the mountain has been blown away, leaving a scarred and jagged\r\nrock in its place. Billowing smoke "
+    "wafts up from several parts of the\r\nmountain, filling the nearby skies and blotting out the sun.@n",
 )
 
 
@@ -470,7 +578,9 @@ def _room_header(ch: Character, target_room: room_vnum | None) -> None:
                 ch.send(f" {t.vnum()}")
             ch.send("@D] ")
         ch.send(
-            f"@wFlags: {f'@D[ @G{flags}@D] @wSector: @D[ @G{sector} @D] @wVnum: @D[@G{raw_or_none(target_room):>5}@D]@n':<70}@w\r\n"
+            "@wFlags: "
+            f"{f'@D[ @G{flags}@D] @wSector: @D[ @G{sector} @D] @wVnum: @D[@G{raw_or_none(target_room):>5}@D]@n':<70}"
+            "@w\r\n"
         )
         if decorated:
             ch.send("@wO----------------------------------------------------------------------O@n\r\n")
@@ -479,8 +589,14 @@ def _room_header(ch: Character, target_room: room_vnum | None) -> None:
     if decorated:
         ch.send("@wO----------------------------------------------------------------------O@n\r\n")
     ch.send(f"@wLocation: {room_get_name(g, target_room):<70}@n\r\n")
-    place = next((says for is_, says in _places()
-                  if (has_flag(g.room(target_room), is_) if isinstance(is_, RoomFlag) else is_(g, target_room))), None)  # type: ignore[operator]  # fmt: skip
+    place = next(
+        (
+            says
+            for is_, says in _places()
+            if (has_flag(g.room(target_room), is_) if isinstance(is_, RoomFlag) else is_(g, target_room))
+        ),
+        None,
+    )
     ch.send(f"@w{'Planet: @WUNKNOWN' if place is None else place}@n\r\n")
     r = g.room(target_room)
     gravity = r.gravity if r is not None else 0
@@ -510,8 +626,13 @@ def _room_description(ch: Character, target_room: room_vnum | None) -> None:
     description = r.description if r is not None else ""
     if dmg <= 99:
         ch.send(f"@w{description}@n")
-    if dmg == 100 and (sect == Sector.SHALLOWS or room_sunken(g, target_room) or sect == Sector.FLYING
-                       or sect == Sector.SHOP or sect == Sector.IMPORTANT):  # fmt: skip
+    if dmg == 100 and (
+        sect == Sector.SHALLOWS
+        or room_sunken(g, target_room)
+        or sect == Sector.FLYING
+        or sect == Sector.SHOP
+        or sect == Sector.IMPORTANT
+    ):
         ch.send(f"@w{description}@n")
     shown = _damage_shown(sect)
     if shown and dmg > 0:
@@ -600,13 +721,13 @@ def _look_through_portal(ch: Character, obj: Object) -> None:
     appear = obj.value[VAL_PORTAL_APPEAR]
     if appear >= 0:
         # the appearance it has, or a default we shouldn't really get
-        ch.send(
-            f"{_portal_appearance[appear] if appear < MAX_PORTAL_TYPES else 'All you can see is the glow of the portal.'}\r\n"
-        )
+        seen = _portal_appearance[appear] if appear < MAX_PORTAL_TYPES else "All you can see is the glow of the portal."
+        ch.send(f"{seen}\r\n")
         return
     portal_dest = room_vnum(obj.value[VAL_PORTAL_DEST])
-    if g.room(portal_dest) is None or (room_is_dark(g, portal_dest) and not ch.can_see_in_dark()
-                                           and not has_flag(ch, PlayerFlag.AURALIGHT)):  # fmt: skip
+    if g.room(portal_dest) is None or (
+        room_is_dark(g, portal_dest) and not ch.can_see_in_dark() and not has_flag(ch, PlayerFlag.AURALIGHT)
+    ):
         ch.send("You see nothing but infinite darkness...\r\n")
     else:
         ch.send(f"After seconds of concentration you see the image of {room_get_name(g, portal_dest)}.\r\n")
@@ -766,7 +887,8 @@ def _tell_of_thing(ch: Character, thing: Object) -> None:
         ch.send(f"@RFUEL@D: {'@G' if fuel >= 200 else '@Y' if fuel >= 100 else '@r'}{add_commas(fuel)}@n\r\n")
     if thing.type_flag == ItemType.WEAPON:
         ch.send(
-            f"The weapon type of {thing.short_description} is a {WeaponType.label_of(thing.value[c.VAL_WEAPON_SKILL])}.\r\n"
+            f"The weapon type of {thing.short_description} is a "
+            f"{WeaponType.label_of(thing.value[c.VAL_WEAPON_SKILL])}.\r\n"
         )
     diag_obj_to_char(thing, ch)
     ch.send(f"It appears to be made of {Material.label_of(thing.value[7])}, and weights {add_commas(thing.weight)}")
@@ -845,57 +967,25 @@ def _look_at_target(ch: Character, arg: str, cmread: bool) -> None:
             ch.send(f"{desc}")
             return
 
-    found = False
-    for eq in ch.equipment:
-        if found:
-            break
-        if not ch.can_see_object(eq):
-            continue
-        desc = find_exdesc(arg, eq.ex_description)
-        if desc is None:
-            continue
-        i += 1
-        if i != fnum:
-            continue
-        ch.send(f"{desc}")
-        if isname(arg, eq.name):
-            _tell_of_item(ch, eq, False)
-        found = True
-    for item in ch.inventory:
-        if found:
-            break
-        if not ch.can_see_object(item):
-            continue
-        desc = find_exdesc(arg, item.ex_description)
-        if desc is None:
-            continue
-        i += 1
-        if i != fnum:
-            continue
-        if item.type_flag == ItemType.BOARD:
-            show_board(board_vnum_of(item), ch)
-        else:
-            ch.send(f"{desc}")
-            if isname(arg, item.name):
-                _tell_of_item(ch, item, True)
-        found = True
-    for thing in g.room_contents(ch.in_room):
-        if found:
-            break
-        if not ch.can_see_object(thing):
-            continue
-        desc = find_exdesc(arg, thing.ex_description)
-        if desc is None:
-            continue
-        i += 1
-        if i != fnum:
-            continue
-        if thing.type_flag == ItemType.BOARD:
+    # then the (fnum - i)th thing seen with one: worn, carried, then in the room
+    seen = (
+        (place, thing, desc)
+        for place, things in (("worn", ch.equipment), ("carried", ch.inventory), ("room", g.room_contents(ch.in_room)))
+        for thing in things
+        if ch.can_see_object(thing) and (desc := find_exdesc(arg, thing.ex_description)) is not None
+    )
+    hit = next(islice(seen, fnum - i - 1, None), None) if fnum - i - 1 >= 0 else None
+    found = hit is not None
+    if hit is not None:
+        place, thing, desc = hit
+        if place != "worn" and thing.type_flag == ItemType.BOARD:
             show_board(board_vnum_of(thing), ch)
         else:
             ch.send(f"{desc}")
-            _tell_of_thing(ch, thing)
-        found = True
+            if place == "room":
+                _tell_of_thing(ch, thing)
+            elif isname(arg, thing.name):
+                _tell_of_item(ch, thing, place == "carried")
 
     # If an object was found back in generic_find
     if bits is not None:
