@@ -1,8 +1,6 @@
 """Songs and their effects, as libs/dbat/src/commands/misc/songs.cpp: song (the ocarina's mystic music), and
 handle_songs, the heartbeat's verse of each song being played; grouped_with."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.commands.base import Command, Name
@@ -13,9 +11,9 @@ from dbat.consts import (
 from dbat.entities.flags import has_flag
 from dbat.net.messages import To, act
 from dbat.skills import Skill
-from dbat.structs import obj_vnum
 from dbat.systems.songs import DESTINATIONS, NO_KI, TUNES, UNSKILLED, held_instrument
 from dbat.util.args import take_arg
+from dbat.vnum import obj_vnum
 
 __all__ = ["CmdSong"]
 
@@ -47,7 +45,8 @@ class CmdSong(Command):
         if not arg:
             ch.send("@YSongs Known\n@c-------------------@n\r\n")
             ch.send(
-                f"@W{'Song of Shielding\n' if skill > 99 else ''}{'Melody of Teleportation\n' if skill > 80 else ''}{'Shadow Stitch Minuet\n' if skill > 50 else ''}Song of Safety\r\n"
+                f"@W{'Song of Shielding\n' if skill > 99 else ''}{'Melody of Teleportation\n' if skill > 80 else ''}"
+                f"{'Shadow Stitch Minuet\n' if skill > 50 else ''}Song of Safety\r\n"
             )
             ch.send("@wSyntax: song (shielding | safety | teleport | shadow )\r\n")
             return
@@ -70,7 +69,8 @@ class CmdSong(Command):
         if t.song is None:
             if not arg2:
                 ch.send(
-                    "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | aether | namek | konack| frigid)\r\n"
+                    "Where would you like to teleport to?\nSyntax: song teleport (earth | vegeta | kanassa | arlia | "
+                    "aether | namek | konack| frigid)\r\n"
                 )
                 return
             if has_flag(ch, AffFlag.SPIRIT):

@@ -1,8 +1,6 @@
 """RPP rewards, store and preferences, as libs/dbat/src/commands/misc/rpp.cpp ("practically an act.other.c part
 two"): preference, instill, arena, and the RPP store and extra feature that rpp offers."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -24,13 +22,13 @@ from dbat.entities.flags import has_flag, set_flag
 from dbat.net.messages import To, act, arena_watch
 from dbat.skills import Skill
 from dbat.storage.players import save_player
-from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.races import get_size
 from dbat.systems.search import SearchTarget
 from dbat.util.args import take_arg
 from dbat.util.asserts import nn
 from dbat.util.log import mud_log
 from dbat.util.stringutils import parse_int
+from dbat.vnum import obj_vnum, room_vnum
 
 __all__ = ["CmdArena", "CmdInstill", "CmdPreference", "disp_rpp_store", "handle_rpp_store", "rpp_feature"]
 
@@ -38,7 +36,7 @@ _INSTILL_SYNTAX = "Syntax: instill (token) (target)\r\n"
 
 
 @dataclass(frozen=True, slots=True)
-class _specialization:
+class _Specialization:
     """The specializations a player may choose, once"""
 
     name: str
@@ -47,22 +45,23 @@ class _specialization:
 
 
 _SPECIALIZATIONS = (
-    _specialization(
+    _Specialization(
         "throw",
         FightPreference.THROWING,
         "You will now favor throwing weapons as fighting specialization. You're sure to nail it.\r\n",
     ),
-    _specialization(
+    _Specialization(
         "hand",
         FightPreference.HAND_TO_HAND,
         "You will now favor your body as your fighting specialization. Your body is ready.\r\n",
     ),
-    _specialization(
+    _Specialization(
         "ki",
         FightPreference.KI,
-        "You will now favor your ki energy as your fighting specialization. I expect more than a few smoldering craters.\r\n",
+        "You will now favor your ki energy as your fighting specialization. I expect more than a few smoldering "
+        "craters.\r\n",
     ),
-    _specialization(
+    _Specialization(
         "weapon",
         FightPreference.WEAPON,
         "You will now favor your weapons as your fighting specialization. Let the blood fly!\r\n",
@@ -153,7 +152,8 @@ def rpp_feature(ch: Character, arg: str) -> None:
 
     if not arg:
         ch.send(
-            "Syntax: rpp 13 (description)\nExample: rpp 13 a large red scar on his face\nDisplayed to others: He has a large red scar on his face.\r\n"
+            "Syntax: rpp 13 (description)\nExample: rpp 13 a large red scar on his face\nDisplayed to others: He has a "
+            "large red scar on his face.\r\n"
         )
         return
     if len(arg) > 60:
@@ -166,13 +166,14 @@ def rpp_feature(ch: Character, arg: str) -> None:
     change = bool(ch.feature)
     sex = "She" if ch.sex == Sex.FEMALE else "He" if ch.sex == Sex.MALE else "It"
     line = f"...{sex} has {arg}."
-    ch.rbank = ch.rbank - cost
+    ch.rbank -= cost
     ch.send(f"@R{cost}@W RPP paid for your selection. Enjoy!@n\r\n")
     ch.send(f"You now have the following line underneath you when someone sees you in a room as:\n@C{line}@n\r\n")
     ch.feature = line
     if change:
         g.send_to_imm(
-            f"{ch.account_name()} has altered their extra description. Make sure the reason is legit! If it is then reimb them 2 RPP.\r\n",
+            f"{ch.account_name()} has altered their extra description. Make sure the reason is legit! If it is then "
+            "reimb them 2 RPP.\r\n",
         )
         ch.send("The immortals have been notified about this change. It had better have been for a good reason.\r\n")
     mud_log(f"{ch.account_name()} RPP Feature: '{line}' Check for rule compliance.")
@@ -224,13 +225,15 @@ class CmdInstill(Command):
             return
 
         act(
-            "@GYou instill the token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
+            "@GYou instill the token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The "
+            "token disappears with the glow.@n",
             ch,
             obj,
             to=To.ACTOR,
         )
         act(
-            "@g$n@G instills a token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The token disappears with the glow.@n",
+            "@g$n@G instills a token into @g$p@G. It glows @ggreen@G for a moment before returning to normal. The "
+            "token disappears with the glow.@n",
             ch,
             obj,
         )
@@ -265,7 +268,8 @@ class CmdArena(Command):
             return
         if not arg:
             ch.send(
-                "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        arena stop\r\n"
+                "Syntax: arena (fighter number of participant)\r\n        arena look\r\n        arena scan\r\n        "
+                "arena stop\r\n"
             )
             return
         if arg.lower() == "stop":
@@ -368,7 +372,7 @@ def handle_rpp_store(ch: Character, choice: int) -> None:
         _hand_over(ch, obj_vnum(v), item.heavy)
         if item.doubled is not None and v >= item.doubled:
             _hand_over(ch, obj_vnum(v), item.heavy)
-    ch.rp = ch.rp - item.cost
+    ch.rp -= item.cost
     d = ch.desc
     assert d is not None
     d.account.rpp = ch.rp

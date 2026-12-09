@@ -1,8 +1,6 @@
 """Scouters, SNET, telepathy and eavesdropping, as libs/dbat/src/commands/other/scouter.cpp (split from act.other.c):
 telepathy, eavesdrop, snet, scouter, and check_eq (the training commands' check for what ch can still wear)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -38,13 +36,12 @@ from dbat.net.messages import ActMessages, To, act, act_triple
 from dbat.races import Race
 from dbat.skills import Skill
 from dbat.storage.players import intro_known, save_player
-from dbat.structs import obj_vnum, room_vnum
 from dbat.systems.graph import find_first_step
 from dbat.systems.search import SearchTarget
 from dbat.util.args import skip_spaces, take_arg, take_word
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import CAP, add_commas, fname, parse_int
-from dbat.vnum import vnum_range
+from dbat.vnum import obj_vnum, room_vnum, vnum_range
 lazy from dbat.net.session import GameSession
 
 __all__ = ["CmdEavesdrop", "CmdScouter", "CmdSnet", "CmdTelepathy", "check_eq"]
@@ -164,10 +161,18 @@ def _telepathy_link(ch: Character, target: str) -> None:
 
 # The word for an alignment: the first whose bound it is above
 _ALIGNMENTS: tuple[tuple[int, str], ...] = (
-    (999, "Saint         "), (750, "Extremely Good"), (500, "Really Good   "), (250, "Good          "),
-    (100, "Pretty Good   "), (50, "Sorta Good    "), (-50, "Neutral       "), (-100, "Sorta Evil    "),
-    (-500, "Pretty Evil   "), (-751, "Evil          "), (-(2**31), "Extremely Evil"),  # INT_MIN
-)  # fmt: skip
+    (999, "Saint         "),
+    (750, "Extremely Good"),
+    (500, "Really Good   "),
+    (250, "Good          "),
+    (100, "Pretty Good   "),
+    (50, "Sorta Good    "),
+    (-50, "Neutral       "),
+    (-100, "Sorta Evil    "),
+    (-500, "Pretty Evil   "),
+    (-751, "Evil          "),
+    (-(2**31), "Extremely Evil"),  # INT_MIN
+)
 
 
 def _telepathy_read(ch: Character, target: str) -> None:
@@ -244,7 +249,9 @@ def _telepathy_send(ch: Character, target: str, message: str, argument: str) -> 
     ch.send(f"@WYou tell @c{vict.display_name()}@W telepathically, @w'@C{message}@w'@n\r\n")
     vict.send(f"@c{ch.display_name()}@W talks to you telepathically, @w'@C{message}@w'@n\r\n")
     g.send_to_imm(
-        f"@GTELEPATHY: @C{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}@G telepaths @c{vict.display_name() if vict.admlevel >= AdminLevel.IMMORTAL else vict.account_name()}, @W'@w{message}@W'@n",
+        f"@GTELEPATHY: @C{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}@G telepaths "
+        f"@c{vict.display_name() if vict.admlevel >= AdminLevel.IMMORTAL else vict.account_name()}, "
+        f"@W'@w{message}@W'@n",
     )
     _telepathy_cost(ch)
 
@@ -264,7 +271,8 @@ class CmdTelepathy(Command):
             return
         if not arg:
             ch.send(
-                "Syntax: telepathy [ read ] (target)\r\n        telepathy [ link ] (target)\r\n        telepathy [  far ] (target)\r\n        telepathy (target) (message)\r\n"
+                "Syntax: telepathy [ read ] (target)\r\n        telepathy [ link ] (target)\r\n        telepathy [  "
+                "far ] (target)\r\n        telepathy (target) (message)\r\n"
             )
             return
         if ch.current_ki() < ch.maximum_ki() // 40:
@@ -496,7 +504,10 @@ def _transmit(ch: Character, t: _Transmission) -> bool:
             reached = True
         else:
             continue
-        hist = f"@C{t.voice} is heard @W(@c{who.introduced_name(ch) if intro_known(who, ch) == 1 else 'Unknown'}@W), {tag} @G{t.said()}@n\r\n"
+        hist = (
+            f"@C{t.voice} is heard @W(@c{who.introduced_name(ch) if intro_known(who, ch) == 1 else 'Unknown'}@W), "
+            f"{tag} @G{t.said()}@n\r\n"
+        )
         who.send(f"{hist}")
         add_history(who, hist, History.SNET)
         if _has_scanner(who):
@@ -610,7 +621,8 @@ def _scouter_scan(ch: Character, obj: Object) -> None:
             ch.send(f"@D<@GPowerlevel Detected@D:@w ?????????@D> @w---> @C{pathway if same_zone else where}@n\r\n")
         else:
             ch.send(
-                f"@D<@GPowerlevel Detected@D: [@Y{add_commas(who.current_power_level())}@D]@w ---> @C{pathway if same_zone else where}@n\r\n"
+                f"@D<@GPowerlevel Detected@D: [@Y{add_commas(who.current_power_level())}@D]@w ---> "
+                f"@C{pathway if same_zone else where}@n\r\n"
             )
         count += 1
     if count == 0:

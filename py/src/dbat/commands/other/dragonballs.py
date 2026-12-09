@@ -1,8 +1,6 @@
 """The dragon balls, as libs/dbat/src/commands/other/dragonballs.cpp: putting the shadow dragons back at boot,
 summoning Shenron (his coming and going each second is systems/shenron.py's), and the wishes he grants."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -30,11 +28,11 @@ from dbat.entities.room_utils import room_sect
 from dbat.net.messages import To, act
 from dbat.storage.etc import save_time
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, obj_vnum, room_vnum
+from dbat.structs import GameWorld
 from dbat.util.asserts import nn
 from dbat.util.log import mudlog
 from dbat.util.rng import rand_number
-from dbat.vnum import mob_vnum, raw_or_none
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum
 
 __all__ = [
     "CmdSummon",
@@ -82,12 +80,14 @@ class CmdSummon(Command):
 
         ch.reveal_hiding(0)
         act(
-            "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise Eternal Dragon Shenron!@W'@n",
+            "@WYou place the dragon balls on the ground and with both hands outstretched towards them you say '@CArise "
+            "Eternal Dragon Shenron!@W'@n",
             ch,
             to=To.ACTOR,
         )
         act(
-            "@W$n places the dragon balls on the ground and with both hands outstretched towards them $e says '@CArise Eternal Dragon Shenron!@W'@n",
+            "@W$n places the dragon balls on the ground and with both hands outstretched towards them $e says '@CArise "
+            "Eternal Dragon Shenron!@W'@n",
             ch,
         )
         g.SHENRON = True
@@ -124,7 +124,7 @@ def dball_count(ch: Character) -> bool:
 
 
 @dataclass(slots=True)
-class _wisher:
+class _Wisher:
     """Who a wish names: at most three players, in the order they connected."""
 
     g: GameWorld
@@ -145,7 +145,8 @@ def _second_wish(g: GameWorld) -> str:
 def _shenron_says_no(g: GameWorld) -> None:
     g.send_to_room(
         g.DRAGONR,
-        "@wShenron says, '@CYour wish cannot be granted, You might want to try something else instead, mortal!@w'@n\r\n",
+        "@wShenron says, '@CYour wish cannot be granted, You might want to try something else instead, "
+        "mortal!@w'@n\r\n",
     )
 
 
@@ -162,22 +163,22 @@ def _raise_by_10(
 
 def _more_practice(wch: Character) -> None:
     g = wch.world
-    wch.practice_points = wch.practice_points + rand_number(g, 2000, 5000)
+    wch.practice_points += rand_number(g, 2000, 5000)
 
 
 def _more_armor(wch: Character) -> None:
-    wch.armor = wch.armor + 5000
+    wch.armor += 5000
 
 
 def _more_skill_slots(wch: Character) -> None:
     g = wch.world
     roll = rand_number(g, 1, 3)
     wch.send(f"@GYou suddenly feel like you could learn {roll} more skills!@n\r\n")
-    wch.skill_slots = wch.skill_slots + roll
+    wch.skill_slots += roll
 
 
 def _more_money(wch: Character) -> None:
-    wch.bank_gold = wch.bank_gold + 1000000
+    wch.bank_gold += 1000000
 
 
 def _immunity(wch: Character) -> None:
@@ -185,7 +186,7 @@ def _immunity(wch: Character) -> None:
 
 
 @dataclass(frozen=True, slots=True)
-class _boon:
+class _Boon:
     """A boon: one named player gains something, and the wish is granted."""
 
     granted: str  # "{name} ..."
@@ -194,13 +195,14 @@ class _boon:
     saves: bool
 
 
-def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
-    def grant(w: _wisher) -> bool:
+def _grant_boon(b: _Boon) -> Callable[[_Wisher], bool]:
+    def grant(w: _Wisher) -> bool:
         g = w.g
         wch = w.first()
         g.send_to_room(
             g.DRAGONR,
-            f"@wShenron says, '@CYour wish has been granted, {wch.display_name()} {b.granted}!{_second_wish(g)}@w'@n\r\n",
+            f"@wShenron says, '@CYour wish has been granted, {wch.display_name()} "
+            f"{b.granted}!{_second_wish(g)}@w'@n\r\n",
         )
         b.bestow(wch)
         if b.saves:
@@ -219,7 +221,7 @@ def _grant_boon(b: _boon) -> Callable[[_wisher], bool]:
     return grant
 
 
-def _refuse(w: _wisher) -> bool:
+def _refuse(w: _Wisher) -> bool:
     """Power and vitality were wishes once."""
     _shenron_says_no(w.g)
     w.ch.wait = PULSE_4SEC
@@ -245,13 +247,14 @@ def _return_to_life(wch: Character, zero_is_300: bool) -> None:
     char_to_room(wch, room_vnum(300) if zero_is_300 and (wch.droom is None or wch.droom <= room_vnum(0)) else wch.droom)
     look_at_room(wch.in_room, wch, 0)
     wch.send(
-        "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last died!@n\r\n"
+        "@wYou smile as the golden halo above your head disappears! You have returned to life where you had last "
+        "died!@n\r\n"
     )
     set_flag(wch, AffFlag.SPIRIT, False)
     set_flag(wch, AffFlag.ETHEREAL, False)
 
 
-def _revive(w: _wisher) -> bool:
+def _revive(w: _Wisher) -> bool:
     g = w.g
     named = [c for c in w.named if c is not None]
     count = len(named)
@@ -265,7 +268,8 @@ def _revive(w: _wisher) -> bool:
             return False
         g.send_to_room(
             g.DRAGONR,
-            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} has returned to life!{_second_wish(g)}@w'@n\r\n",
+            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} has returned to "
+            f"life!{_second_wish(g)}@w'@n\r\n",
         )
         _return_to_life(named[0], True)
         g.SELFISHMETER -= 2
@@ -291,12 +295,14 @@ def _revive(w: _wisher) -> bool:
     if count == 2:
         g.send_to_room(
             g.DRAGONR,
-            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} and {named[1].display_name()} have returned to life!{_second_wish(g)}@w'@n\r\n",
+            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()} and {named[1].display_name()} "
+            f"have returned to life!{_second_wish(g)}@w'@n\r\n",
         )
     else:
         g.send_to_room(
             g.DRAGONR,
-            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()}, {named[1].display_name()}, and {named[2].display_name()} have returned to life!!{_second_wish(g)}@w'@n\r\n",
+            f"@wShenron says, '@CYour wish has been granted, {named[0].display_name()}, {named[1].display_name()}, and "
+            f"{named[2].display_name()} have returned to life!!{_second_wish(g)}@w'@n\r\n",
         )
     for c in named:
         _return_to_life(c, False)
@@ -316,13 +322,14 @@ def _revive(w: _wisher) -> bool:
             LogLevel.NORMAL,
             AdminLevel.GOD,
             True,
-            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[1].display_name()} and {named[2].display_name()}.",
+            f"Shenron: {w.ch.display_name()} has made a revive wish on {named[1].display_name()} and "
+            f"{named[2].display_name()}.",
         )
     w.ch.wait = PULSE_4SEC
     return True
 
 
-def _immortality(w: _wisher) -> bool:
+def _immortality(w: _Wisher) -> bool:
     """Takes both wishes."""
     g = w.g
     if g.WISH[0] != 0:
@@ -346,20 +353,22 @@ def _immortality(w: _wisher) -> bool:
     return True
 
 
-def _immortality_spent(w: _wisher) -> bool:
+def _immortality_spent(w: _Wisher) -> bool:
     if w.g.WISH[0] == 1:
         w.g.send_to_room(
             w.g.DRAGONR,
-            "@wShenron says, '@CI can not grant that wish, there is not enough remaining power in this summoning!@w'@n\r\n",
+            "@wShenron says, '@CI can not grant that wish, there is not enough remaining power in this "
+            "summoning!@w'@n\r\n",
         )
     return False
 
 
-def _mortality(w: _wisher) -> bool:
+def _mortality(w: _Wisher) -> bool:
     g = w.g
     g.send_to_room(
         g.DRAGONR,
-        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} is now mortal!{_second_wish(g)}@w'@n\r\n",
+        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} is now "
+        f"mortal!{_second_wish(g)}@w'@n\r\n",
     )
     set_flag(w.first(), PlayerFlag.IMMORTAL, False)
     g.SELFISHMETER += 4
@@ -374,21 +383,22 @@ def _mortality(w: _wisher) -> bool:
     return True
 
 
-def _senzus(w: _wisher) -> bool:
+def _senzus(w: _Wisher) -> bool:
     """quirk: the one wishing gets the senzus, and has no wait"""
     g = w.g
     for _ in range(10):
         w.ch.inventory.add(g.read_object(obj_vnum(1)))
     g.send_to_room(
         g.DRAGONR,
-        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} now possesses 10 senzus!{_second_wish(g)}@w'@n\r\n",
+        f"@wShenron says, '@CYour wish has been granted, {w.first().display_name()} now possesses 10 "
+        f"senzus!{_second_wish(g)}@w'@n\r\n",
     )
     g.SELFISHMETER += 1
     mudlog(g, LogLevel.NORMAL, AdminLevel.GOD, True, f"Shenron: {w.ch.display_name()} has made a senzu wish.")
     return True
 
 
-def _roleplay(w: _wisher) -> bool:
+def _roleplay(w: _Wisher) -> bool:
     g = w.g
     g.send_to_room(
         g.DRAGONR,
@@ -400,21 +410,21 @@ def _roleplay(w: _wisher) -> bool:
 
 
 # Tried in order until one is granted: the word, and what grants it (True if granted)
-_WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
-    ("knowledge", _grant_boon(_boon("now has more knowledge", "a knowledge wish", _more_practice, False))),
+_WISHES: tuple[tuple[str, Callable[[_Wisher], bool]], ...] = (
+    ("knowledge", _grant_boon(_Boon("now has more knowledge", "a knowledge wish", _more_practice, False))),
     (
         "speed",
         _grant_boon(
-            _boon(
+            _Boon(
                 "is now faster", "a speed wish", _raise_by_10(getter("real_abils.cha"), setter("real_abils.cha")), True
             )
         ),
     ),
-    ("tough", _grant_boon(_boon("is now tougher", "a tough wish", _more_armor, False))),
+    ("tough", _grant_boon(_Boon("is now tougher", "a tough wish", _more_armor, False))),
     (
         "strength",
         _grant_boon(
-            _boon(
+            _Boon(
                 "has more strength",
                 "a strength wish",
                 _raise_by_10(getter("real_abils.str"), setter("real_abils.str")),
@@ -425,7 +435,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
     (
         "intelligence",
         _grant_boon(
-            _boon(
+            _Boon(
                 "is now smarter",
                 "a intelligence wish",
                 _raise_by_10(getter("real_abils.intel"), setter("real_abils.intel")),
@@ -436,7 +446,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
     (
         "wisdom",
         _grant_boon(
-            _boon(
+            _Boon(
                 "is now wiser", "a wisdom wish", _raise_by_10(getter("real_abils.wis"), setter("real_abils.wis")), False
             )
         ),
@@ -444,7 +454,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
     (
         "agility",
         _grant_boon(
-            _boon(
+            _Boon(
                 "is now more agile",
                 "a agility wish",
                 _raise_by_10(getter("real_abils.dex"), setter("real_abils.dex")),
@@ -455,7 +465,7 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
     (
         "constitution",
         _grant_boon(
-            _boon(
+            _Boon(
                 "has more guts",
                 "a constitutionwish",
                 _raise_by_10(getter("real_abils.con"), setter("real_abils.con")),
@@ -463,13 +473,13 @@ _WISHES: tuple[tuple[str, Callable[[_wisher], bool]], ...] = (
             )
         ),
     ),  # quirk
-    ("skill", _grant_boon(_boon("has more skill", "a skill wish", _more_skill_slots, True))),
+    ("skill", _grant_boon(_Boon("has more skill", "a skill wish", _more_skill_slots, True))),
     ("power", _refuse),
-    ("money", _grant_boon(_boon("now has become richer", "a money wish", _more_money, False))),
+    ("money", _grant_boon(_Boon("now has become richer", "a money wish", _more_money, False))),
     (
         "immunity",
         _grant_boon(
-            _boon(
+            _Boon(
                 "now has immunity to Burn, Freezing, Mind Break, Poison, Blindness, Yoikominminken, and Paralysis",
                 "a immunity wish",
                 _immunity,
@@ -497,7 +507,7 @@ def shenron_hears(ch: Character, text: str) -> bool:
     if dragon is None or dragon.in_room != g.DRAGONR or "wish" not in text:
         return True
 
-    w = _wisher(g, ch)
+    w = _Wisher(g, ch)
     for d in g.each_connection():
         if d.state != ConnectionState.PLAYING or d.character is None or d.character.display_name() not in text:
             continue

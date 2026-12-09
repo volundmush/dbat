@@ -4,8 +4,6 @@ wizlock, saveall and wizupdate.
 Running a copyover (which hands the connections to a new process) and saving the world's OLC files raise until the
 networking and OLC parts they need are ported (P6)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from dbat.commands.base import Command, Name
@@ -124,7 +122,8 @@ class CmdCopyover(Command):
         elif is_abbrev(arg, "help"):
             ch.send("COPYOVER\r\n\r\n")
             ch.send(
-                "Usage: @ycopyover@n           - Perform an immediate copyover\r\n       @ycopyover <seconds>@n - Start a timed copyover\r\n       @ycopyover cancel@n    - Stop a timed copyover\r\n\r\n"
+                "Usage: @ycopyover@n           - Perform an immediate copyover\r\n       @ycopyover <seconds>@n - "
+                "Start a timed copyover\r\n       @ycopyover cancel@n    - Stop a timed copyover\r\n\r\n"
             )
             ch.send("A timed copyover will produce an automatic warning when it starts, and then\r\n")
             ch.send("every minute.  During the last minute, there will be more frequent warnings.\r\n")
@@ -139,12 +138,14 @@ class CmdCopyover(Command):
                     if secs % 60:
                         game_info(
                             g,
-                            f"A copyover will be performed in {g.copyover_timer // 60} minutes and {g.copyover_timer % 60} seconds.",
+                            f"A copyover will be performed in {g.copyover_timer // 60} minutes and "
+                            f"{g.copyover_timer % 60} seconds.",
                         )
                     else:
                         game_info(
                             g,
-                            f"A copyover will be performed in {g.copyover_timer // 60} minute{'s' if g.copyover_timer // 60 > 1 else ''}.",
+                            f"A copyover will be performed in {g.copyover_timer // 60} "
+                            f"minute{'s' if g.copyover_timer // 60 > 1 else ''}.",
                         )
                 else:
                     game_info(g, f"A copyover will be performed in {g.copyover_timer} seconds.")
@@ -172,8 +173,8 @@ class CmdDc(Command):
                 ch.send("Umm.. maybe that's not such a good idea...\r\n")
             return
 
-        # CON_DISCONNECT closes an in-game socket, CON_CLOSE one out of the game; someone disconnected by two immortals in
-        # the same 1/10th of a second is caught here. -gg
+        # CON_DISCONNECT closes an in-game socket, CON_CLOSE one out of the game; someone disconnected by two immortals
+        # in the same 1/10th of a second is caught here. -gg
         if d.state in (ConnectionState.DISCONNECT, ConnectionState.CLOSE):
             ch.send("They're already being disconnected.\r\n")
         else:

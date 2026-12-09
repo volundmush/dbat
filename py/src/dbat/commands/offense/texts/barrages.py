@@ -1,7 +1,5 @@
 """The texts of barrages."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, Landing
@@ -33,45 +31,75 @@ PSYCHIC_BARRAGE = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic energy slam into $S body!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic energy slam into YOUR body!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic energy slam into @c$N@W's body!@n",
+                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into $S body!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic "
+                "energy slam into YOUR body!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic energy slam into $S head!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic energy slam into YOUR head!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic energy slam into @c$N@W's head!@n",
+                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into $S head!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic "
+                "energy slam into YOUR head!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into @c$N@W's head!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic energy slam into $S gut!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic energy slam into YOUR gut!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic energy slam into @c$N@W's gut!@n",
+                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into $S gut!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic "
+                "energy slam into YOUR gut!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic energy slam into $S arm!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic energy slam into YOUR arm!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic energy slam into @c$N@W's arm!@n",
+                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into $S arm!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic "
+                "energy slam into YOUR arm!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic energy slam into $S leg!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic energy slam into YOUR leg!@n",
-                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic energy slam into @c$N@W's leg!@n",
+                "@WYou close your eyes for a moment as your charged ki is pooled into your brain. Your eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and look at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into $S leg!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at YOU intensely. Invisible waves of psychic "
+                "energy slam into YOUR leg!@n",
+                "@C$n@W closes $s eyes for a moment as $s charged ki is pooled into $s brain. @C$n@W's eyes snap open, "
+                "flashing with @bb@Bl@Wu@we @yl@Yi@Wg@wht@W, and looks at @c$N@W intensely. Invisible waves of psychic "
+                "energy slam into @c$N@W's leg!@n",
                 True,
             ),
         ),
@@ -99,45 +127,90 @@ SCATTER_SHOT = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's body!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR body!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's body!@n",
+                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your "
+                "hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's body!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The "
+                "kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against YOUR body!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's head!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR head!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's head!@n",
+                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your "
+                "hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's head!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The "
+                "kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against YOUR head!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's head!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's gut!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR gut!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's gut!@n",
+                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your "
+                "hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's gut!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The "
+                "kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against YOUR gut!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's arm!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR arm!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's arm!@n",
+                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your "
+                "hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's arm!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The "
+                "kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against YOUR arm!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's leg!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against YOUR leg!@n",
-                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and explode against @C$N@W's leg!@n",
+                "@WYou bring your charged ki to your palms and furiously begin to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! You hold out your "
+                "hand and clench it dramatically as your @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's leg!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at YOU! The "
+                "kiballs surround you from every direction in a sphere, preventing your escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against YOUR leg!@n",
+                "@C$n@W brings $s charged ki to $s palms and furiously begins to throw hundreds of kiballs at @C$N@W! "
+                "The kiballs surround $M from every direction in a sphere, preventing $S escape! @C$n@W holds out $s "
+                "hand and clenches it dramatically as $s @yS@Yc@ra@Rt@yt@Yer @yS@Yh@ro@Rt@W kiballs close in and "
+                "explode against @C$N@W's leg!@n",
                 True,
             ),
         ),
@@ -180,45 +253,72 @@ RENZOKOU = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! All of the shots hit!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! All of the shots hit!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! All of the shots hit!",
+                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your "
+                "hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! All of the shots hit!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at you! All of the shots hit!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! All of the shots hit!",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Most of the shots hit, but some of them are avoided by $M!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Most of the shots hit, but some of them you manage to avoid!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Most of the shots hit, but some of them are avoided by $M!",
+                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your "
+                "hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Most of the shots hit, "
+                "but some of them are avoided by $M!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Most of the shots hit, but some "
+                "of them you manage to avoid!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Most of the shots hit, but some "
+                "of them are avoided by $M!",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! About half of the shots hit, the rest are avoided by $M!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! About half of the shots hit, the rest you manage to avoid!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! About half of the shots hit, the rest are avoided by $M!",
+                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your "
+                "hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! About half of the shots "
+                "hit, the rest are avoided by $M!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at you! About half of the shots hit, the "
+                "rest you manage to avoid!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! About half of the shots hit, "
+                "the rest are avoided by $M!",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Few of the shots hit, the rest are avoided by $M!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Few of the shots hit, the rest you manage to avoid!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Few of the shots hit, the rest are avoided by $M!",
+                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your "
+                "hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Few of the shots hit, the "
+                "rest are avoided by $M!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Few of the shots hit, the rest "
+                "you manage to avoid!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Few of the shots hit, the rest "
+                "are avoided by $M!",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Very few of the shots hit, the rest are avoided by $M!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Very few of the shots hit, the rest you manage to avoid!",
-                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Very few of the shots hit, the rest are avoided by $M!",
+                "@WYou gather your charged energy into your hands as a golden glow appears around each. You slam your "
+                "hands forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Very few of the shots "
+                "hit, the rest are avoided by $M!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at you! Very few of the shots hit, the "
+                "rest you manage to avoid!",
+                "@w$n gathers charged energy into $s hands as a golden glow appears around each. $e slams $s hands "
+                "forward rapidly firing hundreds of Renzokou Energy Dan shots at $N@W! Very few of the shots hit, the "
+                "rest are avoided by $M!",
                 True,
             ),
         ),
@@ -265,45 +365,60 @@ TSUIHIDAN = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s chest!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your chest!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's chest!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large tsuihidan that slams into $s chest!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into your chest!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into $N@W's chest!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s face!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your face!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's face!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large tsuihidan that slams into $s face!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into your face!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into $N@W's face!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s gut!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your gut!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's gut!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large tsuihidan that slams into $s gut!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into your gut!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into $N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s arm!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your arm!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's arm!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large tsuihidan that slams into $s arm!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into your arm!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into $N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large tsuihidan that slams into $s leg!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into your leg!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large tsuihidan that slams into $N@W's leg!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large tsuihidan that slams into $s leg!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into your leg!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large tsuihidan that slams into $N@W's leg!@n",
                 True,
             ),
         ),

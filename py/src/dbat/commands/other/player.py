@@ -3,8 +3,6 @@ practice and skills, visible, title, group, ungroup, split, display (prompt), bu
 
 Dying on quitting while unconscious raises until fighting is ported (P5h)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 import sys
@@ -39,7 +37,6 @@ from dbat.storage.files import append as append_file
 from dbat.storage.paths import file_size
 from dbat.storage.players import save_player, write_aliases
 from dbat.storage.text import last_lines
-from dbat.structs import room_vnum
 from dbat.systems.aliases import do_alias
 from dbat.systems.auction import auction_seller, stop_auction
 from dbat.systems.guild import list_skills
@@ -57,7 +54,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import raw_or_none, vnum_range
+from dbat.vnum import raw_or_none, room_vnum, vnum_range
 
 __all__ = [
     "CmdBug",
@@ -313,7 +310,11 @@ def _kicked_out(ch: Character, vict: Character) -> None:
 
 def _group_line(k: Character, role: str, low: bool) -> str:
     """A member's line in the group list: L for the leader, F for a follower; red powerlevel when they're low."""
-    return f"@g{role}@D: @w$N @W- @D[@RPL@Y: @{'r' if low else 'c'}{add_commas(k.current_power_level())} @CKi@Y: @c{add_commas(k.current_ki())} @GST@Y: @c{add_commas(k.current_stamina())}@D] [@w{k.total_level():>2} {k.sensei_abbreviation()} {k.race_abbreviation()}@D]{'@n' if role == 'L' else ''}"
+    return (
+        f"@g{role}@D: @w$N @W- @D[@RPL@Y: @{'r' if low else 'c'}{add_commas(k.current_power_level())} @CKi@Y: "
+        f"@c{add_commas(k.current_ki())} @GST@Y: @c{add_commas(k.current_stamina())}@D] [@w{k.total_level():>2} "
+        f"{k.sensei_abbreviation()} {k.race_abbreviation()}@D]{'@n' if role == 'L' else ''}"
+    )
 
 
 def _print_group(ch: Character) -> None:
@@ -442,9 +443,10 @@ class CmdSplit(Command):
         if amount > ch.gold:
             ch.send("You don't seem to have that much gold to split.\r\n")
             return
-        ch.gold = ch.gold - amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
+        ch.gold -= amount  # quirk: before knowing there's anyone to share it with, so it's lost if not
 
-        # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the leader)
+        # Everyone in the group here shares: the leader, and the players following them (but ch, counted with the
+        # leader)
         k = ch.master or ch
 
         def shares_here(fol: Character) -> bool:
@@ -457,23 +459,26 @@ class CmdSplit(Command):
             ch.send("With whom do you wish to share your gold?\r\n")
             return
         share, rest = amount // num, amount % num
-        ch.gold = ch.gold + share
+        ch.gold += share
 
         msg = f"{ch.display_name()} splits {amount} zenni; you receive {share}.\r\n"
         if rest:
-            msg += f"{rest} zenni {'was' if rest == 1 else 'were'} not splitable, so {ch.display_name()} keeps the money.\r\n"
+            msg += (
+                f"{rest} zenni {'was' if rest == 1 else 'were'} not splitable, so {ch.display_name()} keeps the "
+                "money.\r\n"
+            )
         if has_flag(k, AffFlag.GROUP) and k.in_room == ch.in_room and not k.is_npc() and k is not ch:
-            k.gold = k.gold + share
+            k.gold += share
             k.send(f"{msg}")
         for foll in k.followers:
             if not shares_here(foll):
                 continue
-            foll.gold = foll.gold + share
+            foll.gold += share
             foll.send(f"{msg}")
         ch.send(f"You split {amount} zenni among {num} members -- {share} zenni each.\r\n")
         if rest:
             ch.send(f"{rest} zenni {'was' if rest == 1 else 'were'} not splitable, so you keep the money.\r\n")
-            ch.gold = ch.gold + rest
+            ch.gold += rest
 
 
 # What each letter of prompt shows, in the order all/on and none/off set them
@@ -544,7 +549,11 @@ class Report(Command):
         if size >= g.config_info.operation.max_filesize:
             ch.send("Sorry, the file is full right now.. try again later.\r\n")
             return
-        entry = f"@D[@WUser: @c{ch.account_name():<10}@D] [@WChar: @C{ch.display_name():<10}@D] [@WRoom: @G{raw_or_none(ch.in_room):<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n@D-------------------------------@n\n"
+        entry = (
+            f"@D[@WUser: @c{ch.account_name():<10}@D] [@WChar: @C{ch.display_name():<10}@D] [@WRoom: "
+            f"@G{raw_or_none(ch.in_room):<4}@D] [@WDate: @Y{tmp[4:]:>6.6}@D]@b \n-----------@w\n{text}\n"
+            "@D-------------------------------@n\n"
+        )
         if not append_file(self.filename, entry):
             print("SYSERR: do_gen_write", file=sys.stderr)
             ch.send("Could not open the file.  Sorry.\r\n")

@@ -1,7 +1,5 @@
 """The texts of beams."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, Landing
@@ -33,45 +31,75 @@ GALIKGUN = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S body!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your body!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's body!@n",
+                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing "
+                "your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the "
+                "energy around your body forms into a beam and crashes into $S body!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into your body!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S face!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your face!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's face!@n",
+                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing "
+                "your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the "
+                "energy around your body forms into a beam and crashes into $S face!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into your face!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into @c$N@W's face!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S gut!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your gut!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's gut!@n",
+                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing "
+                "your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the "
+                "energy around your body forms into a beam and crashes into $S gut!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into your gut!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S arm!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your arm!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's arm!@n",
+                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing "
+                "your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the "
+                "energy around your body forms into a beam and crashes into $S arm!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into your arm!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around your body forms into a beam and crashes into $S leg!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into your leg!@n",
-                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy around $s body forms into a beam and crashes into @c$N@W's leg!@n",
+                "@WYou take your charged ki and form a sparkling purple shroud of energy around your body! You swing "
+                "your arms towards @c$N@W with your palms flatly facing $M and shout '@mG@Mal@wik @mG@Mu@wn@W!' as the "
+                "energy around your body forms into a beam and crashes into $S leg!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards you with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into your leg!@n",
+                "@C$n@W takes $s charged ki and forms a sparkling purple shroud of energy around $mself! $e swings $s "
+                "arms towards @c$N@W with palms facing out flatly and shouts '@mG@Mal@wik @mG@Mu@wn@W!' as the energy "
+                "around $s body forms into a beam and crashes into @c$N@W's leg!@n",
                 True,
             ),
         ),
@@ -104,45 +132,90 @@ FINAL_FLASH = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's body!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR body!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's body!@n",
+                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there "
+                "as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your "
+                "wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' "
+                "as a massive wave of energy erupts all over @c$N@W's body!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR body!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's face!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR face!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's face!@n",
+                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there "
+                "as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your "
+                "wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' "
+                "as a massive wave of energy erupts all over @c$N@W's face!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR face!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's face!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's gut!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR gut!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's gut!@n",
+                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there "
+                "as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your "
+                "wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' "
+                "as a massive wave of energy erupts all over @c$N@W's gut!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR gut!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's arm!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR arm!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's arm!@n",
+                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there "
+                "as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your "
+                "wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' "
+                "as a massive wave of energy erupts all over @c$N@W's arm!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR arm!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's leg!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR leg!@n",
-                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming $s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's leg!@n",
+                "@WYou grin as you bring either hand to the sides of your body. Your charged ki begins to pool there "
+                "as @bblue@W orbs of energy form in your palms. You quickly bring both hands forward slamming your "
+                "wrists together with the palms flat out facing @c$N@W! You shout '@DF@ci@Cn@Da@cl @CF@Dl@ca@Cs@Dh@W!' "
+                "as a massive wave of energy erupts all over @c$N@W's leg!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing YOU! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over YOUR leg!@n",
+                "@C$n@W grins as $e brings either hand to the sides of $s body. @C$n@W's charged ki begins to pool "
+                "there as @bblue@W orbs of energy form in $s palms. @C$n@W quickly brings both hands forward slamming "
+                "$s wrists together with the palms flat out facing @c$N@W! @C$n@W shouts '@DF@ci@Cn@Da@cl "
+                "@CF@Dl@ca@Cs@Dh@W!' as a massive wave of energy erupts all over @c$N@W's leg!@n",
                 True,
             ),
         ),
@@ -175,45 +248,75 @@ TRIBEAM = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S body!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR body!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's body!@n",
+                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your "
+                "hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your "
+                "hands and slams into $S body!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands "
+                "and slams into YOUR body!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s "
+                "hands and slams into @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S head!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR head!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's head!@n",
+                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your "
+                "hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your "
+                "hands and slams into $S head!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands "
+                "and slams into YOUR head!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s "
+                "hands and slams into @c$N@W's head!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S gut!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR gut!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's gut!@n",
+                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your "
+                "hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your "
+                "hands and slams into $S gut!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands "
+                "and slams into YOUR gut!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s "
+                "hands and slams into @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S arm!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR arm!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's arm!@n",
+                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your "
+                "hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your "
+                "hands and slams into $S arm!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands "
+                "and slams into YOUR arm!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s "
+                "hands and slams into @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your hands and slams into $S leg!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into YOUR leg!@n",
-                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands and slams into @c$N@W's leg!@n",
+                "@WYou gather your charged ki as you form a triangle with your hands. You aim the gap between your "
+                "hands at @c$N@W and shout '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from your "
+                "hands and slams into $S leg!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at YOU and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s hands "
+                "and slams into YOUR leg!@n",
+                "@C$n@W gathers $s charged ki as $e forms a triangle with $s hands. @C$n@W aims the gap between $s "
+                "hands at @c$N@W and shouts '@rT@RR@YI@rB@RE@YA@rM@W!'. A bright blast of energy explodes from $s "
+                "hands and slams into @c$N@W's leg!@n",
                 True,
             ),
         ),
@@ -246,45 +349,75 @@ DODONPA = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S body and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your body and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's body and explodes!@n",
+                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms "
+                "around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden "
+                "beam! The beam slams into $S body and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around "
+                "the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The "
+                "beam slams into your body and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms "
+                "around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden "
+                "beam! The beam slams into @c$N@W's body and explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S face and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your face and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's face and explodes!@n",
+                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms "
+                "around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden "
+                "beam! The beam slams into $S face and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around "
+                "the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The "
+                "beam slams into your face and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms "
+                "around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden "
+                "beam! The beam slams into @c$N@W's face and explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S gut and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your gut and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's gut and explodes!@n",
+                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms "
+                "around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden "
+                "beam! The beam slams into $S gut and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around "
+                "the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The "
+                "beam slams into your gut and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms "
+                "around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden "
+                "beam! The beam slams into @c$N@W's gut and explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S arm and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your arm and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's arm and explodes!@n",
+                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms "
+                "around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden "
+                "beam! The beam slams into $S arm and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around "
+                "the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The "
+                "beam slams into your arm and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms "
+                "around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden "
+                "beam! The beam slams into @c$N@W's arm and explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden beam! The beam slams into $S leg and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into your leg and explodes!@n",
-                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The beam slams into @c$N@W's leg and explodes!@n",
+                "@WYou gather your charged ki into your index finger and point at @c$N@W. A @Ygolden@W glow forms "
+                "around your finger tip right before you shout '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fire a large golden "
+                "beam! The beam slams into $S leg and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at you. A @Ygolden@W glow forms around "
+                "the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden beam! The "
+                "beam slams into your leg and explodes!@n",
+                "@C$n@W gathers $s charged ki into $s index finger and points at @c$N@W. A @Ygolden@W glow forms "
+                "around the finger tip right before $e shouts '@YD@yo@Yd@yo@Yn@yp@Ya@W!' and fires a large golden "
+                "beam! The beam slams into @c$N@W's leg and explodes!@n",
                 True,
             ),
         ),
@@ -317,45 +450,85 @@ MASENKO = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S body!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR body!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's body!@n",
+                "@WYou place your hands on top of each other and raise them over your head. Energy that you have "
+                "charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream "
+                "'@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and "
+                "slams into $S body!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as "
+                "$e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR body!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' "
+                "as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's "
+                "body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S face!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR face!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's face!@n",
+                "@WYou place your hands on top of each other and raise them over your head. Energy that you have "
+                "charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream "
+                "'@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and "
+                "slams into $S face!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as "
+                "$e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR face!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' "
+                "as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's "
+                "face!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S gut!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR gut!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's gut!@n",
+                "@WYou place your hands on top of each other and raise them over your head. Energy that you have "
+                "charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream "
+                "'@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and "
+                "slams into $S gut!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as "
+                "$e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR gut!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' "
+                "as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's "
+                "gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S arm!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR arm!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's arm!@n",
+                "@WYou place your hands on top of each other and raise them over your head. Energy that you have "
+                "charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream "
+                "'@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and "
+                "slams into $S arm!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as "
+                "$e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR arm!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' "
+                "as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's "
+                "arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou place your hands on top of each other and raise them over your head. Energy that you have charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream '@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and slams into $S leg!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR leg!@n",
-                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's leg!@n",
+                "@WYou place your hands on top of each other and raise them over your head. Energy that you have "
+                "charged gathers into your palms just before you bring them down aimed at @c$N@W! You scream "
+                "'@RMasenko @rHa!@W' as you release your attack. A bright red wave of energy flows from your hands and "
+                "slams into $S leg!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at you! $e screams '@RMasenko @rHa!@W' as "
+                "$e releases $s attack. A bright red wave of energy flows from $s hands and slams into YOUR leg!@n",
+                "@C$n@W places $s hands on top of each other and raises them over $s head. Energy that $e had charged "
+                "gathers into $s palms just before $e brings them down aimed at @c$N@W! $e screams '@RMasenko @rHa!@W' "
+                "as $e releases $s attack. A bright red wave of energy flows from $s hands and slams into @c$N@W's "
+                "leg!@n",
                 True,
             ),
         ),
@@ -388,45 +561,90 @@ KAMEHAMEHA = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S body and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your body and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S body and explodes!@n",
+                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you "
+                "begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing "
+                "@c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S body "
+                "and explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and "
+                "shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your body and "
+                "explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W "
+                "and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S body and "
+                "explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S face and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your face and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S face and explodes!@n",
+                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you "
+                "begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing "
+                "@c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S face "
+                "and explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and "
+                "shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your face and "
+                "explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W "
+                "and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S face and "
+                "explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S gut and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your gut and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S gut and explodes!@n",
+                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you "
+                "begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing "
+                "@c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S gut "
+                "and explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and "
+                "shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your gut and "
+                "explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W "
+                "and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S gut and "
+                "explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S arm and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your arm and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S arm and explodes!@n",
+                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you "
+                "begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing "
+                "@c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S arm "
+                "and explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and "
+                "shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your arm and "
+                "explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W "
+                "and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S arm and "
+                "explodes!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing @c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S leg and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your leg and explodes!@n",
-                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S leg and explodes!@n",
+                "@WYou cup your hands at your side and begin to pool your charged ki there. As the ki pools there you "
+                "begin to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly you bring your hands forward facing "
+                "@c$N@W and shout '@BHAAAA!!!@W' while releasing a bright blue kamehameha at $M! It slams into $S leg "
+                "and explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing you and "
+                "shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into your leg and "
+                "explodes!@n",
+                "@C$n@W cups $s hands at $s side and begins to pool charged ki there. As the ki pools there $e begins "
+                "to chant, '@BKaaaaa@bmeeee@Bhaaaaaaa@bmeeeee@W'. Suddenly $e brings $s hands forward facing @c$N@W "
+                "and shouts '@BHAAAA!!!@W' while releasing a bright blue kamehameha! It slams into $S leg and "
+                "explodes!@n",
                 True,
             ),
         ),
@@ -459,45 +677,75 @@ DUALBEAM = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S body in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR body in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S body in that instant!@n",
+                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears "
+                "around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "body in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR body "
+                "in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "body in that instant!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S face in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR face in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S face in that instant!@n",
+                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears "
+                "around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "face in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR face "
+                "in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "face in that instant!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S gut in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR gut in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S gut in that instant!@n",
+                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears "
+                "around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "gut in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR gut "
+                "in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S gut "
+                "in that instant!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S arm in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR arm in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S arm in that instant!@n",
+                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears "
+                "around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "arm in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR arm "
+                "in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S arm "
+                "in that instant!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S leg in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR leg in that instant!@n",
-                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S leg in that instant!@n",
+                "@WYou gather your charged energy up through the circuits in your arms. A @gg@Gr@We@wen @Wglow appears "
+                "around your hand right as you aim it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S "
+                "leg in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at YOU. A @gg@Gr@We@wen @Wbeam blasts out and slams into YOUR leg "
+                "in that instant!@n",
+                "@C$n@W gathers $s charged energy up through the circuits in $s arms. A @gg@Gr@We@wen @Wglow appears "
+                "around $s hand right as $e aims it at @c$N@W. A @gg@Gr@We@wen @Wbeam blasts out and slams into $S leg "
+                "in that instant!@n",
                 True,
             ),
         ),
@@ -540,45 +788,60 @@ BEAM = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S chest!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your chest!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's chest!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large beam that slams into $S chest!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into your chest!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into $N@W's chest!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S face!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your face!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's face!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large beam that slams into $S face!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into your face!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into $N@W's face!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S gut!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your gut!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's gut!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large beam that slams into $S gut!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into your gut!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into $N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S arm!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your arm!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's arm!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large beam that slams into $S arm!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into your arm!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into $N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash a large beam that slams into $S leg!@n",
-                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into your leg!@n",
-                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes a large beam that slams into $N@W's leg!@n",
+                "@WYou aim your hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly you unleash "
+                "a large beam that slams into $S leg!@n",
+                "@W$n@W aims $s hand at you, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into your leg!@n",
+                "@W$n@W aims $s hand at $N@W, and bright @Yyellow@W energy begins to pool there. Suddenly $e unleashes "
+                "a large beam that slams into $N@W's leg!@n",
                 True,
             ),
         ),

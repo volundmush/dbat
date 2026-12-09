@@ -1,7 +1,5 @@
 """The texts of balls in flight."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from typing import NamedTuple
@@ -132,24 +130,33 @@ REGENERATES = ActMessages(
 # A charged one, coming down
 GENKI_DAMA = Falling(
     (
-        "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on YOU! It eclipses everything above you as it crushes down into you! You struggle against it with all your might!@n",
-        "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on @C$n@W! It completely obscures $m from view as it crushes into $s body! It appears to be facing some resistance from $m!@n",
+        "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on YOU! It eclipses everything above you as it crushes "
+        "down into you! You struggle against it with all your might!@n",
+        "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on @C$n@W! It completely obscures $m from view as it "
+        "crushes into $s body! It appears to be facing some resistance from $m!@n",
     ),
-    "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on the area! It slowly burns into the ground before exploding magnificently!@n\r\n",
+    "@WThe large @cS@Cp@wi@cr@Ci@wt @cB@Co@wm@cb@W descends on the area! It slowly burns into the ground before "
+    "exploding magnificently!@n\r\n",
 )
 GENOCIDE = Falling(
     (
-        "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on YOU! It eclipses everything above you as it crushes down into you! You struggle against it with all your might!@n",
-        "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on @C$n@W! It completely obscures $m from view as it crushes into $s body! It appears to be facing some resistance from $m!@n",
+        "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on YOU! It eclipses everything above you as it crushes down "
+        "into you! You struggle against it with all your might!@n",
+        "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on @C$n@W! It completely obscures $m from view as it crushes "
+        "into $s body! It appears to be facing some resistance from $m!@n",
     ),
-    "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on the area! It slowly burns into the ground before exploding magnificently!@n\r\n",
+    "@WThe large @mG@Me@wn@mo@Mc@wi@md@Me@W descends on the area! It slowly burns into the ground before exploding "
+    "magnificently!@n\r\n",
 )
 NO_MATCH = (
-    "@WYour strength is no match for the power of the attack! It slowly grinds into you before exploding into a massive blast!@n",
-    "@C$n@W's strength is no match for the power of the attack! It slowly grinds into $m before exploding into a massive blast!@n",
+    "@WYour strength is no match for the power of the attack! It slowly grinds into you before exploding into a "
+    "massive blast!@n",
+    "@C$n@W's strength is no match for the power of the attack! It slowly grinds into $m before exploding into a "
+    "massive blast!@n",
 )
 OVERPOWERED = (
-    "@WYou manage to overpower the attack! You lift up into the sky slowly with it and toss it up and away out of sight!@n",
+    "@WYou manage to overpower the attack! You lift up into the sky slowly with it and toss it up and away out of "
+    "sight!@n",
     "@C$n@W manages to unbelievably overpower the attack! It is lifted up into the sky and tossed away dramatically!@n",
 )
 VANISHES = ActMessages(

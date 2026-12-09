@@ -2,8 +2,6 @@
 potential, situp, pushup and meditate. (bring_to_cap is in dbat.systems.races; base_update, the heartbeat's player
 upkeep, is systems/player_tick.py's tick_players.)"""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -35,14 +33,14 @@ from dbat.races import Race
 from dbat.senseis import Sensei
 from dbat.skills import Skill
 from dbat.storage.players import save_player
-from dbat.structs import GameWorld, IdList, obj_vnum
+from dbat.structs import GameWorld, IdList
 from dbat.systems.class_ import level_exp
 from dbat.systems.guild import do_teach
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
 from dbat.util.args import take_arg
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import add_commas
-from dbat.vnum import vnum_range
+from dbat.vnum import obj_vnum, vnum_range
 
 __all__ = ["CmdMeditate", "CmdPotential", "CmdPushup", "CmdSitup", "CmdTrain"]
 
@@ -62,31 +60,142 @@ class _TrainedStat:
 
 
 _STATS = (
-    _TrainedStat("str", "strength", "Strength Progress    ", Stat.STRENGTH, BonusTrait.BRAWNY, BonusTrait.WIMP, False,
-                  (("@WYou throw a flurry of punches into the air at an invisible opponent.@n", "@W$n throws a flurry of punches into the air.@n"),
-                   ("@WYou leap into the air and throw a wild kick at an invisible opponent@n", "@W$n leaps into the air and throws a wild kick at nothing.@n"),
-                   ("@WYou leap high into the air and unleash a flurry of punches and kicks at an invisible opponent@n", "@W$n leaps high into the air and unleashes a flurry of punches and kicks at nothing.@n"))),
-    _TrainedStat("spd", "speed", "Speed Progress       ", Stat.SPEED, BonusTrait.QUICK, BonusTrait.SLOW, False,
-                  (("@WYou dash quickly around the surrounding area as fast as you can!@n", "@W$n dashes quickly around the surrounding area as fast as $e can!@n"),
-                   ("@WYou dodge to the side as fast as you can!@n", "@W$n dodges to the side as fast as $e can!@n"),
-                   ("@WYou dash backwards as fast as you can!@n", "@W$n dashes backwards as fast as $e can!@n"))),
-    _TrainedStat("con", "constitution", "Constitution Progress", Stat.CONSTITUTION, BonusTrait.STURDY, BonusTrait.FRAIL, False,
-                  (("@WYou leap into the air and then slam into the ground with your feet outstretched!@n", "@W$n leaps into the air and then slams into the ground with $s feet outstretched!?@n"),
-                   ("@WYou leap into the air and then slam into the ground with your fists!@n", "@W$n leaps into the air and then slams into the ground with $s fists!?@n"),
-                   ("@WYou leap into the air and then slam into the ground with your body!@n", "@W$n leaps into the air and then slams into the ground with $s body!?@n"))),
-    _TrainedStat("int", "intelligence", "Intelligence Progress", Stat.INTELLIGENCE, BonusTrait.SCHOLARLY, BonusTrait.DULL, True,
-                  (("@WConcentrating you fly high into the air as fast as you can before settling slowly back to the ground.@n", "@W$n flies high into the air as fast as $e can before settling slowly back to the ground.@n"),
-                   ("@WYou focus your ki at your outstretched hand and send a mild shockwave in that direction!@n", "@W$n focuses $s ki at $s outstretched hand and sends a mild shockwave in that direction!@n"),
-                   ("@WYou concentrate on your ki and force torrents of it to rush out from your body randomly!@n", "@W$n seems to concentrate before torrents of ki randomly blasts out from $s body!@n"))),
-    _TrainedStat("wis", "wisdom", "Wisdom Progress      ", Stat.WISDOM, BonusTrait.SAGE, BonusTrait.FOOLISH, True,
-                  (("@WYou close your eyes and wage a mental battle against an imaginary opponent.@n", "@W$n closes $s eyes for a moment and an expression of intensity forms on it.@n"),
-                   ("@WYou look around and contemplate battle tactics for an imaginary scenario.@n", "@W$n looks around and appears to be imagining things that aren't there.@n"),
-                   ("@WYou invent a battle plan for a battle that doesn't exist!@n", "@W$n seems to have thought of something.@n"))),
-    _TrainedStat("agl", "agility", "Agility Progress     ", Stat.AGILITY, BonusTrait.AGILE, BonusTrait.CLUMSY, False,
-                  (("@WYou do a series of backflips through the air, landing gracefully on one foot a moment later.@n", "@W$n does a series of backflips through the air, landing gracefully on one foot a moment later.@n"),
-                   ("@WYou flip forward and launch off your hands into the air. You land gracefully on one foot a moment later.@n", "@W$n flips forward and launches off $s hands into the air. Then $e lands gracefully on one foot a moment later.@n"),
-                   ("@WYou flip to the side off one hand and then land on your feet.@n", "@W$n flips to the side off one hand and then lands on $s feet.@n"))),
-)  # fmt: skip
+    _TrainedStat(
+        "str",
+        "strength",
+        "Strength Progress    ",
+        Stat.STRENGTH,
+        BonusTrait.BRAWNY,
+        BonusTrait.WIMP,
+        False,
+        (
+            (
+                "@WYou throw a flurry of punches into the air at an invisible opponent.@n",
+                "@W$n throws a flurry of punches into the air.@n",
+            ),
+            (
+                "@WYou leap into the air and throw a wild kick at an invisible opponent@n",
+                "@W$n leaps into the air and throws a wild kick at nothing.@n",
+            ),
+            (
+                "@WYou leap high into the air and unleash a flurry of punches and kicks at an invisible opponent@n",
+                "@W$n leaps high into the air and unleashes a flurry of punches and kicks at nothing.@n",
+            ),
+        ),
+    ),
+    _TrainedStat(
+        "spd",
+        "speed",
+        "Speed Progress       ",
+        Stat.SPEED,
+        BonusTrait.QUICK,
+        BonusTrait.SLOW,
+        False,
+        (
+            (
+                "@WYou dash quickly around the surrounding area as fast as you can!@n",
+                "@W$n dashes quickly around the surrounding area as fast as $e can!@n",
+            ),
+            ("@WYou dodge to the side as fast as you can!@n", "@W$n dodges to the side as fast as $e can!@n"),
+            ("@WYou dash backwards as fast as you can!@n", "@W$n dashes backwards as fast as $e can!@n"),
+        ),
+    ),
+    _TrainedStat(
+        "con",
+        "constitution",
+        "Constitution Progress",
+        Stat.CONSTITUTION,
+        BonusTrait.STURDY,
+        BonusTrait.FRAIL,
+        False,
+        (
+            (
+                "@WYou leap into the air and then slam into the ground with your feet outstretched!@n",
+                "@W$n leaps into the air and then slams into the ground with $s feet outstretched!?@n",
+            ),
+            (
+                "@WYou leap into the air and then slam into the ground with your fists!@n",
+                "@W$n leaps into the air and then slams into the ground with $s fists!?@n",
+            ),
+            (
+                "@WYou leap into the air and then slam into the ground with your body!@n",
+                "@W$n leaps into the air and then slams into the ground with $s body!?@n",
+            ),
+        ),
+    ),
+    _TrainedStat(
+        "int",
+        "intelligence",
+        "Intelligence Progress",
+        Stat.INTELLIGENCE,
+        BonusTrait.SCHOLARLY,
+        BonusTrait.DULL,
+        True,
+        (
+            (
+                "@WConcentrating you fly high into the air as fast as you can before settling slowly back to the "
+                "ground.@n",
+                "@W$n flies high into the air as fast as $e can before settling slowly back to the ground.@n",
+            ),
+            (
+                "@WYou focus your ki at your outstretched hand and send a mild shockwave in that direction!@n",
+                "@W$n focuses $s ki at $s outstretched hand and sends a mild shockwave in that direction!@n",
+            ),
+            (
+                "@WYou concentrate on your ki and force torrents of it to rush out from your body randomly!@n",
+                "@W$n seems to concentrate before torrents of ki randomly blasts out from $s body!@n",
+            ),
+        ),
+    ),
+    _TrainedStat(
+        "wis",
+        "wisdom",
+        "Wisdom Progress      ",
+        Stat.WISDOM,
+        BonusTrait.SAGE,
+        BonusTrait.FOOLISH,
+        True,
+        (
+            (
+                "@WYou close your eyes and wage a mental battle against an imaginary opponent.@n",
+                "@W$n closes $s eyes for a moment and an expression of intensity forms on it.@n",
+            ),
+            (
+                "@WYou look around and contemplate battle tactics for an imaginary scenario.@n",
+                "@W$n looks around and appears to be imagining things that aren't there.@n",
+            ),
+            (
+                "@WYou invent a battle plan for a battle that doesn't exist!@n",
+                "@W$n seems to have thought of something.@n",
+            ),
+        ),
+    ),
+    _TrainedStat(
+        "agl",
+        "agility",
+        "Agility Progress     ",
+        Stat.AGILITY,
+        BonusTrait.AGILE,
+        BonusTrait.CLUMSY,
+        False,
+        (
+            (
+                "@WYou do a series of backflips through the air, landing gracefully on one foot a moment later.@n",
+                "@W$n does a series of backflips through the air, landing gracefully on one foot a moment later.@n",
+            ),
+            (
+                "@WYou flip forward and launch off your hands into the air. You land gracefully on one foot a moment "
+                "later.@n",
+                "@W$n flips forward and launches off $s hands into the air. Then $e lands gracefully on one foot a "
+                "moment later.@n",
+            ),
+            (
+                "@WYou flip to the side off one hand and then land on your feet.@n",
+                "@W$n flips to the side off one hand and then lands on $s feet.@n",
+            ),
+        ),
+    ),
+)
 
 # Some races need more (or less) training for some stats: shares of the usual, in _STATS' order
 _RACE_SHARES: tuple[tuple[Callable[[Character], bool], tuple[float, ...]], ...] = (
@@ -110,7 +219,9 @@ def _training_status(ch: Character, weight: int) -> None:
     ch.send("@D-------------[ @GTraining Status @D]-------------@n\r\n")
     for i, s in enumerate(_STATS):
         ch.send(
-            f"  @m{s.label}@D: @R{add_commas(ch.training(s.stat)):>6}/{'@rCAPPED' if s.stat.of(ch.real_abils) >= 80 else add_commas(_training_needed(ch, i)):>6}@n\r\n"
+            f"  @m{s.label}@D: "
+            f"@R{add_commas(ch.training(s.stat)):>6}"
+            f"/{'@rCAPPED' if s.stat.of(ch.real_abils) >= 80 else add_commas(_training_needed(ch, i)):>6}@n\r\n"
         )
     ch.send("@D  -----------------------------------------  @n\r\n")
     ch.send(f"  @CCurrent Weight Held  @D: @c{add_commas(weight)}@n\r\n")
@@ -183,7 +294,7 @@ class CmdTrain(Command):
             total = int(total + total * 0.85)
             mult = next((m for least, m in _SENSEI_MULTS if ch.total_level() >= least), None)
             if mult is not None:
-                total = total * mult
+                total *= mult
             ch.send(f"@G{ch.sensei_name()} begins to instruct you in training technique.@n\r\n")
 
         bonus = _training_difficulty(ch, total)
@@ -233,9 +344,9 @@ class CmdTrain(Command):
 
         plus = (plus + 75) * 2
         if _in_rooms(ch, 19800, 19899):
-            plus = plus * 4
+            plus *= 4
         if has_flag(g.room(ch.in_room), RoomFlag.HBTC):
-            plus = plus * 3
+            plus *= 3
         if ch.has_bonus(BonusTrait.HARD_WORKER):
             plus = int(plus + plus * 0.25)
         if ch.has_bonus(stat.bonus_trait):
@@ -256,8 +367,8 @@ class CmdTrain(Command):
             ch.wait = wait
 
         if sensei:
-            ch.gold = ch.gold - 8
-            ch.practice_points = ch.practice_points - 1
+            ch.gold -= 8
+            ch.practice_points -= 1
 
         needed = _training_needed(ch, index)
         if ch.training(stat.stat) >= needed:
@@ -317,8 +428,10 @@ class CmdPotential(Command):
         ch.reveal_hiding(0)
         act_triple(
             ActMessages(
-                "You place your hand on top of $N's head. After a moment of concentrating you release their hidden potential.",
-                "$n places $s hand on top of your head. After a moment you feel a rush of power as your hidden potential is released!",
+                "You place your hand on top of $N's head. After a moment of concentrating you release their hidden "
+                "potential.",
+                "$n places $s hand on top of your head. After a moment you feel a rush of power as your hidden "
+                "potential is released!",
                 "$n places $s hand on $N's head. After a moment a rush of power explodes off of $N's body!",
                 True,
             ),
@@ -328,7 +441,7 @@ class CmdPotential(Command):
         )
         for _ in range(4):  # quirk: four times over
             ch.improve_skill(Skill.POTENTIAL_RELEASE, 0)
-        ch.boosts = ch.boosts - 1
+        ch.boosts -= 1
 
 
 # Situps, pushups and meditation: in gravity, each costs (stamina, or ki to meditate) and gains (stamina, power level
@@ -342,11 +455,11 @@ def _exercise_cost(ch: Character, gravity: int, weight: int = 0) -> int:
     """What exercising costs in this gravity, with this weight lifted (by the mind)."""
     cost = 1
     if ch.sensei is not Sensei.BARDOCK or gravity != 10:
-        cost = cost + gravity * ((gravity * 2) + ch.total_level())
+        cost += gravity * ((gravity * 2) + ch.total_level())
     else:
-        cost = cost + gravity * ch.total_level()
-    cost = cost + weight * ((gravity + 1) // 5)
-    cost = cost + _HEAVY_GRAVITY.get(gravity, 0)
+        cost += gravity * ch.total_level()
+    cost += weight * ((gravity + 1) // 5)
+    cost += _HEAVY_GRAVITY.get(gravity, 0)
     if cost < weight:
         cost = weight
 
@@ -358,11 +471,11 @@ def _exercise_cost(ch: Character, gravity: int, weight: int = 0) -> int:
         cost = int(cost + cost * 0.25)
 
     if ch.relax_count >= 464:
-        cost = cost * 50
+        cost *= 50
     elif ch.relax_count >= 232:
-        cost = cost * 15
+        cost *= 15
     elif ch.relax_count >= 116:
-        cost = cost * 4
+        cost *= 4
     return cost
 
 
@@ -463,12 +576,12 @@ def _place_bonus(ch: Character, bonus: int, workout_least: int) -> int:
     room = ch.in_room
     if has_flag(g.room(room), RoomFlag.HBTC):
         ch.send("@rThis place feels like it operates on a different time frame, it feels great...@n\r\n")
-        bonus = bonus * 10
+        bonus *= 10
     elif has_flag(g.room(room), RoomFlag.WORKOUT):
-        bonus = bonus * (10 if _in_rooms(ch, 19100, 19199) else 5)
+        bonus *= 10 if _in_rooms(ch, 19100, 19199) else 5
     elif _in_rooms(ch, 19800, 19899):
         ch.send("@rThis place feels like... Magic.@n\r\n")
-        bonus = bonus * 20
+        bonus *= 20
     if bonus <= 0:
         bonus = 15 if has_flag(g.room(room), RoomFlag.HBTC) else 1
     if bonus <= workout_least and has_flag(g.room(room), RoomFlag.WORKOUT):
@@ -622,10 +735,11 @@ def _expand_mind(ch: Character) -> None:
         ch.send("You can not have any more slots through this process.\r\n")
     else:
         ch.send(
-            "During your meditation you manage to expand your mind and get the feeling you could learn some new skills.\r\n"
+            "During your meditation you manage to expand your mind and get the feeling you could learn some new "
+            "skills.\r\n"
         )
-        ch.skill_slots = ch.skill_slots + 1
-        ch.practice_points = ch.practice_points - slot_cost
+        ch.skill_slots += 1
+        ch.practice_points -= slot_cost
 
 
 def _break_mind_link(ch: Character) -> None:

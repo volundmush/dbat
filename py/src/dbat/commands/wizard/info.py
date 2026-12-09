@@ -1,8 +1,6 @@
 """The god commands that inspect the world, as libs/dbat/src/commands/wizard/info.cpp: finddoor, vnum, stat, varstat,
 vstat, date, last, show, plist, zcheck, checkload, findkey, spells and audit."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -103,7 +101,7 @@ from dbat.name_table import type_name
 from dbat.skills import UNUSED_LABEL, label_of
 from dbat.storage.players import load_player
 from dbat.storage.rent import list_rent
-from dbat.structs import ExtraDescription, GameWorld, IdList, mob_vnum, obj_vnum, room_vnum, trig_vnum, zone_vnum
+from dbat.structs import ExtraDescription, GameWorld, IdList
 from dbat.systems.class_ import ability_mod_value, class_desc_str
 from dbat.systems.guild import show_guild
 from dbat.systems.houses import hcontrol_list_houses
@@ -136,7 +134,7 @@ from dbat.util.stringutils import (
     pad_coloured,
     parse_int,
 )
-from dbat.vnum import raw_or_none, vnum_range
+from dbat.vnum import mob_vnum, obj_vnum, raw_or_none, room_vnum, trig_vnum, vnum_range, zone_vnum
 lazy from dbat.commands.olc import print_zone
 
 
@@ -320,7 +318,8 @@ def _do_stat_room(ch: Character) -> None:
 
     buf2 = rm.sector_type.label
     ch.send(
-        f"Zone: [{nn(rm.zone).number.value:>3}], VNum: [@g{rm.number.value:>5}@n], RNum: [{raw_or_none(ch.in_room):>5}], IDNum: [{rm.number.value + ROOM_ID_BASE:>5}], Type: {buf2}\r\n"
+        f"Zone: [{nn(rm.zone).number.value:>3}], VNum: [@g{rm.number.value:>5}@n], RNum: "
+        f"[{raw_or_none(ch.in_room):>5}], IDNum: [{rm.number.value + ROOM_ID_BASE:>5}], Type: {buf2}\r\n"
     )
 
     buf2 = rm.room_flags.label_list() or "None "
@@ -344,7 +343,8 @@ def _do_stat_room(ch: Character) -> None:
 
         column += _send_counted(
             ch,
-            f"{',' if found else ''} @y{k.display_name()}@n({'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')})",
+            f"{',' if found else ''} "
+            f"@y{k.display_name()}@n({'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')})",
         )
         found += 1
         if column >= 62:
@@ -383,7 +383,10 @@ def _do_stat_room(ch: Character) -> None:
         buf2 = ex.exit_info.mask_label_list() or "None "
 
         ch.send(
-            f"Exit @c{i.label:<5}@n:  To: [{buf1}], Key: [{raw_or_none(ex.key):>5}], Keywrd: {ex.keyword or 'None'}, Type: {buf2}\r\n  DC Lock: [{ex.dclock:>2}], DC Hide: [{ex.dchide:>2}], DC Skill: [{'None' if ex.dcskill is None else ex.dcskill.label:>4}], DC Move: [{ex.dcmove:>2}]\r\n{ex.general_description or '  No exit description.\r\n'}"
+            f"Exit @c{i.label:<5}@n:  To: [{buf1}], Key: [{raw_or_none(ex.key):>5}], Keywrd: {ex.keyword or 'None'}, "
+            f"Type: {buf2}\r\n  DC Lock: [{ex.dclock:>2}], DC Hide: [{ex.dchide:>2}], DC Skill: "
+            f"[{'None' if ex.dcskill is None else ex.dcskill.label:>4}], DC Move: [{ex.dcmove:>2}]\r\n"
+            f"{ex.general_description or '  No exit description.\r\n'}"
         )
 
     # check the room for a script
@@ -403,7 +406,8 @@ def _do_stat_object(ch: Character, j: Object) -> None:
 
     buf = j.type_flag.label
     ch.send(
-        f"VNum: [@g{vnum:>5}@n], RNum: [{raw_or_none(j.item_number):>5}], Idnum: [{j.id:>5}], Type: {buf}, SpecProc: {'Exists' if j.special_procedure() else 'None'}\r\n"
+        f"VNum: [@g{vnum:>5}@n], RNum: [{raw_or_none(j.item_number):>5}], Idnum: [{j.id:>5}], Type: {buf}, SpecProc: "
+        f"{'Exists' if j.special_procedure() else 'None'}\r\n"
     )
 
     generation = j.generation
@@ -463,36 +467,44 @@ def _stat_object_values(ch: Character, j: Object) -> None:
             ch.send(f"Spell: (Level {j.value[VAL_SCROLL_LEVEL]}) {skill_name(j.value[VAL_SCROLL_SPELL1])}\r\n")
         case ItemType.SENSU:
             ch.send(
-                f"Spells: (Level {j.value[VAL_POTION_LEVEL]}) {skill_name(j.value[VAL_POTION_SPELL1])}, {skill_name(j.value[VAL_POTION_SPELL2])}, {skill_name(j.value[VAL_POTION_SPELL3])}\r\n"
+                f"Spells: (Level {j.value[VAL_POTION_LEVEL]}) {skill_name(j.value[VAL_POTION_SPELL1])}, "
+                f"{skill_name(j.value[VAL_POTION_SPELL2])}, {skill_name(j.value[VAL_POTION_SPELL3])}\r\n"
             )
         case ItemType.WAND | ItemType.STAFF:
             ch.send(
-                f"Spell: {skill_name(j.value[VAL_STAFF_SPELL])} at level {j.value[VAL_STAFF_LEVEL]}, {j.value[VAL_STAFF_CHARGES]} (of {j.value[VAL_STAFF_MAXCHARGES]}) charges remaining\r\n"
+                f"Spell: {skill_name(j.value[VAL_STAFF_SPELL])} at level {j.value[VAL_STAFF_LEVEL]}, "
+                f"{j.value[VAL_STAFF_CHARGES]} (of {j.value[VAL_STAFF_MAXCHARGES]}) charges remaining\r\n"
             )
         case ItemType.WEAPON:
             ch.send(
-                f"Weapon Type: {WeaponType.label_of(j.value[VAL_WEAPON_SKILL])}, Todam: {j.value[VAL_WEAPON_DAMDICE]}d{j.value[VAL_WEAPON_DAMSIZE]}, Message type: {j.value[VAL_WEAPON_DAMTYPE]}\r\n"
+                f"Weapon Type: {WeaponType.label_of(j.value[VAL_WEAPON_SKILL])}, Todam: "
+                f"{j.value[VAL_WEAPON_DAMDICE]}d{j.value[VAL_WEAPON_DAMSIZE]}, Message type: "
+                f"{j.value[VAL_WEAPON_DAMTYPE]}\r\n"
             )
             ch.send(
-                f"Average damage per round {((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE]:.1f}\r\n"
+                "Average damage per round "
+                f"{((j.value[VAL_WEAPON_DAMSIZE] + 1) / 2.0) * j.value[VAL_WEAPON_DAMDICE]:.1f}\r\n"
             )
             ch.send(f"Crit type: {crit_type[j.value[6]]}, Crit range: {20 - j.value[8]}-20\r\n")
         case ItemType.ARMOR:
             ch.send(f"Armor Type: {armor_type[j.value[VAL_ARMOR_SKILL]]}, AC-apply: [{j.value[VAL_ARMOR_APPLYAC]}]\r\n")
             ch.send(
-                f"Max dex bonus: {j.value[VAL_ARMOR_MAXDEXMOD]}, Armor penalty: {j.value[VAL_ARMOR_CHECK]}, Spell failure: {j.value[VAL_ARMOR_SPELLFAIL]}\r\n"
+                f"Max dex bonus: {j.value[VAL_ARMOR_MAXDEXMOD]}, Armor penalty: {j.value[VAL_ARMOR_CHECK]}, Spell "
+                f"failure: {j.value[VAL_ARMOR_SPELLFAIL]}\r\n"
             )
         case ItemType.TRAP:
             ch.send(f"Spell: {j.value[VAL_TRAP_SPELL]}, - Hitpoints: {j.value[VAL_TRAP_HITPOINTS]}\r\n")
         case ItemType.CONTAINER:
             buf = j.container_flags().mask_label_list() or "None "
             ch.send(
-                f"Weight capacity: {j.value[VAL_CONTAINER_CAPACITY]}, Lock Type: {buf}, Key Num: {j.value[VAL_CONTAINER_KEY]}, Corpse: {_yesno(j.value[VAL_CONTAINER_CORPSE])}\r\n"
+                f"Weight capacity: {j.value[VAL_CONTAINER_CAPACITY]}, Lock Type: {buf}, Key Num: "
+                f"{j.value[VAL_CONTAINER_KEY]}, Corpse: {_yesno(j.value[VAL_CONTAINER_CORPSE])}\r\n"
             )
         case ItemType.DRINK_CONTAINER | ItemType.FOUNTAIN:
             buf = type_name(Liquid.labels(), j.value[VAL_DRINKCON_LIQUID])
             ch.send(
-                f"Capacity: {j.value[VAL_DRINKCON_CAPACITY]}, Contains: {j.value[VAL_DRINKCON_HOWFULL]}, Poisoned: {_yesno(j.value[VAL_DRINKCON_POISON])}, Liquid: {buf}\r\n"
+                f"Capacity: {j.value[VAL_DRINKCON_CAPACITY]}, Contains: {j.value[VAL_DRINKCON_HOWFULL]}, Poisoned: "
+                f"{_yesno(j.value[VAL_DRINKCON_POISON])}, Liquid: {buf}\r\n"
             )
         case ItemType.NOTE:
             ch.send(f"Tongue: {j.value[VAL_NOTE_LANGUAGE]}\r\n")
@@ -555,7 +567,9 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         ch.send(f"LOADED AT: [{asctime_text(k.lastpl)}]\r\n")
     buf = k.sex.label
     ch.send(
-        f"{buf} {'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')} '{k.display_name()}'  IDNum: [{k.id if k.is_npc() else k.idnum:>5}], In room [{raw_or_none(k.in_room):>5}], Loadroom : [{raw_or_none(k.hometown) if k.is_npc() else raw_or_none(k.load_room):>5}]\r\n"
+        f"{buf} {'PC' if not k.is_npc() else ('NPC' if not k.is_mob() else 'MOB')} '{k.display_name()}'  IDNum: "
+        f"[{k.id if k.is_npc() else k.idnum:>5}], In room [{raw_or_none(k.in_room):>5}], Loadroom : "
+        f"[{raw_or_none(k.hometown) if k.is_npc() else raw_or_none(k.load_room):>5}]\r\n"
     )
 
     ch.send(f"DROOM: [{raw_or_none(k.droom):>5}]\r\n")
@@ -570,7 +584,8 @@ def _do_stat_character(ch: Character, k: Character) -> None:
     buf = class_desc_str(k, 1, False) if g.config_info.advance.allow_multiclass else f"{k.sensei_name()}"
     buf2 = f"{k.true_race_name()}"
     ch.send(
-        f"Class: {buf}, Race: {buf2}, Lev: [@y{k.total_level():>2}({k.race_level}HD+{k.level}cl+{k.level_adj})@n], XP: [@y{k.exp}@n]\r\n"
+        f"Class: {buf}, Race: {buf2}, Lev: [@y{k.total_level():>2}({k.race_level}HD+{k.level}cl+{k.level_adj})@n], XP: "
+        f"[@y{k.exp}@n]\r\n"
     )
 
     if not k.is_npc():
@@ -578,7 +593,8 @@ def _do_stat_character(ch: Character, k: Character) -> None:
         logon = asctime_text(k.time.logon)[:10]
 
         ch.send(
-            f"Created: [{created}], Last Logon: [{logon}], Played [{k.time.played // 3600}h {k.time.played % 3600 // 60}m], Age [{k.age().year}]\r\n"
+            f"Created: [{created}], Last Logon: [{logon}], Played [{k.time.played // 3600}h "
+            f"{k.time.played % 3600 // 60}m], Age [{k.age().year}]\r\n"
         )
 
         if k.desc is not None:
@@ -612,20 +628,25 @@ def _do_stat_character(ch: Character, k: Character) -> None:
 def _stat_char_points(ch: Character, k: Character) -> None:
     """k's abilities, points, admin level, money and armor."""
     ch.send(
-        f"Str: [@c{k.aff_abils.str}@n]  Int: [@c{k.aff_abils.intel}@n]  Wis: [@c{k.aff_abils.wis}@n]  Dex: [@c{k.aff_abils.dex}@n]  Con: [@c{k.aff_abils.con}@n]  Cha: [@c{k.aff_abils.cha}@n]\r\n"
+        f"Str: [@c{k.aff_abils.str}@n]  Int: [@c{k.aff_abils.intel}@n]  Wis: [@c{k.aff_abils.wis}@n]  Dex: "
+        f"[@c{k.aff_abils.dex}@n]  Con: [@c{k.aff_abils.con}@n]  Cha: [@c{k.aff_abils.cha}@n]\r\n"
     )
 
     ch.send(
-        f"PL :[@g{add_commas(k.current_power_level()):>12}@n]  KI :[@g{add_commas(k.current_ki()):>12}@n]  ST :[@g{add_commas(k.current_stamina()):>12}@n]\r\n"
+        f"PL :[@g{add_commas(k.current_power_level()):>12}@n]  KI :[@g{add_commas(k.current_ki()):>12}@n]  ST "
+        f":[@g{add_commas(k.current_stamina()):>12}@n]\r\n"
     )
     ch.send(
-        f"MPL:[@g{add_commas(k.effective_maximum_power_level()):>12}@n]  MKI:[@g{add_commas(k.maximum_ki()):>12}@n]  MST:[@g{add_commas(k.maximum_stamina()):>12}@n]\r\n"
+        f"MPL:[@g{add_commas(k.effective_maximum_power_level()):>12}@n]  MKI:[@g{add_commas(k.maximum_ki()):>12}@n]  "
+        f"MST:[@g{add_commas(k.maximum_stamina()):>12}@n]\r\n"
     )
     ch.send(
-        f"BPL:[@g{add_commas(k.basepl):>12}@n]  BKI:[@g{add_commas(k.baseki):>12}@n]  BST:[@g{add_commas(k.basest):>12}@n]\r\n"
+        f"BPL:[@g{add_commas(k.basepl):>12}@n]  BKI:[@g{add_commas(k.baseki):>12}@n]  "
+        f"BST:[@g{add_commas(k.basest):>12}@n]\r\n"
     )
     ch.send(
-        f"LF :[@g{add_commas(k.current_life_force()):>12}@n]  MLF:[@g{add_commas(k.maximum_life_force()):>12}@n]  LFP:[@g{k.lifeperc:>3}@n]\r\n"
+        f"LF :[@g{add_commas(k.current_life_force()):>12}@n]  MLF:[@g{add_commas(k.maximum_life_force()):>12}@n]  "
+        f"LFP:[@g{k.lifeperc:>3}@n]\r\n"
     )
 
     if k.admlevel:
@@ -666,10 +687,12 @@ def _stat_char_state(ch: Character, k: Character) -> None:
         damsize = k.mob_specials.damsizedice
         damno = k.mob_specials.damnodice
         ch.send(
-            f"Mob Spec-Proc: {'Exists' if nn(g.mob_proto(k.nr)).func else 'None'}, NPC Bare Hand Dam: {damno}d{damsize}\r\n"
+            f"Mob Spec-Proc: {'Exists' if nn(g.mob_proto(k.nr)).func else 'None'}, NPC Bare Hand Dam: "
+            f"{damno}d{damsize}\r\n"
         )
         ch.send(
-            f"Average damage per round {((damsize + 1) / 2.0) * damno + ability_mod_value(k.aff_abils.str):.1f} ({((damsize + 1) / 2.0) * damno:.1f} [BHD] + {ability_mod_value(k.aff_abils.str)} [STR MOD])\r\n"
+            f"Average damage per round {((damsize + 1) / 2.0) * damno + ability_mod_value(k.aff_abils.str):.1f} "
+            f"({((damsize + 1) / 2.0) * damno:.1f} [BHD] + {ability_mod_value(k.aff_abils.str)} [STR MOD])\r\n"
         )
 
 
@@ -694,7 +717,8 @@ def _stat_char_belongings(ch: Character, k: Character) -> None:
 
     if not k.is_npc():
         ch.send(
-            f"Hunger: {k.condition(Condition.HUNGER)}, Thirst: {k.condition(Condition.THIRST)}, Drunk: {k.condition(Condition.DRUNK)}\r\n"
+            f"Hunger: {k.condition(Condition.HUNGER)}, Thirst: {k.condition(Condition.THIRST)}, Drunk: "
+            f"{k.condition(Condition.DRUNK)}\r\n"
         )
 
     master = k.master
@@ -792,8 +816,8 @@ class CmdVarstat(Command):
         if sc is not None and not sc.global_vars.empty():
             ch.send(f"{vict.display_name()}'s Global Variables:\r\n")
 
-            # currently, variable context for players is always 0, so it is not displayed here. in the future, this might
-            # change
+            # currently, variable context for players is always 0, so it is not displayed here. in the future, this
+            # might change
             for tv in sc.global_vars:
                 if tv.value[:1] == chr(UID_CHAR):
                     ch.send(f"    {tv.name:>10}:  [UID]: {name_of_uid(g, tv.value)}\r\n")
@@ -897,9 +921,13 @@ def _stat_anything(ch: Character, name: str) -> None:
 
 
 _STAT_KINDS: tuple[tuple[str, Callable[[Character, str], None]], ...] = (
-    ("room", _stat_room), ("mob", _stat_mob), ("player", _stat_player), ("file", _stat_file), ("object", _stat_object),
+    ("room", _stat_room),
+    ("mob", _stat_mob),
+    ("player", _stat_player),
+    ("file", _stat_file),
+    ("object", _stat_object),
     ("zone", _stat_zone),
-)  # fmt: skip
+)
 
 
 class CmdStat(Command):
@@ -999,7 +1027,8 @@ class CmdLast(Command):
             logon = vict.time.logon
             host = nn(vict.player_specials).host
             ch.send(
-                f"[{vict.idnum:>5}] [{vict.total_level():>2} {vict.race_abbreviation()} {vict.sensei_abbreviation()}] {vict.display_name():<12} : {host if host else '(NOHOST)':<18} : {asctime_text(logon) + '\n':<20}\r\n"
+                f"[{vict.idnum:>5}] [{vict.total_level():>2} {vict.race_abbreviation()} {vict.sensei_abbreviation()}] "
+                f"{vict.display_name():<12} : {host if host else '(NOHOST)':<18} : {asctime_text(logon) + '\n':<20}\r\n"
             )
         vict.free()  # refused or not
 
@@ -1008,7 +1037,10 @@ def _zone_summary(zone: Zone, listall: bool) -> str:
     """single zone printing fn used by "show zone" so it's not repeated in the code 3 times ... -je, 4/6/93"""
     g = zone.world
     if listall:
-        text = f"{zone.number.value:>3} {zone.name:<30.30} By: {zone.builders:<10.10} Age: {zone.age:>3}; Reset: {zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {zone.bot:>5}-{zone.top:>5}\r\n"
+        text = (
+            f"{zone.number.value:>3} {zone.name:<30.30} By: {zone.builders:<10.10} Age: {zone.age:>3}; Reset: "
+            f"{zone.lifespan:>3} ({zone.reset_mode:>1}); Range: {zone.bot:>5}-{zone.top:>5}\r\n"
+        )
 
         j = len(g.rooms.vnums_in(room_vnum(zone.bot), room_vnum(zone.top)))
         k = len(g.object_prototypes.vnums_in(obj_vnum(zone.bot), obj_vnum(zone.top)))
@@ -1020,10 +1052,15 @@ def _zone_summary(zone: Zone, listall: bool) -> str:
 
         o = g.guild_count(vnum_range(zone.bot, zone.top))
 
-        text += f"       Zone stats:\r\n       ---------------\r\n         Rooms:    {j:>2}\r\n         Objects:  {k:>2}\r\n         Mobiles:  {l:>2}\r\n         Shops:    {m:>2}\r\n         Triggers: {n:>2}\r\n         Guilds:   {o:>2}\r\n"
+        counts = (("Rooms:", j), ("Objects:", k), ("Mobiles:", l), ("Shops:", m), ("Triggers:", n), ("Guilds:", o))
+        text += "       Zone stats:\r\n       ---------------\r\n"
+        text += "".join(f"         {label:<10}{count:>2}\r\n" for label, count in counts)
         return text
 
-    return f"{zone.number.value:>3} {pad_coloured(zone.name, 30)} By: {zone.builders:<10.10} Range: {zone.bot:>5}-{zone.top:>5}\r\n"
+    return (
+        f"{zone.number.value:>3} {pad_coloured(zone.name, 30)} By: {zone.builders:<10.10} Range: "
+        f"{zone.bot:>5}-{zone.top:>5}\r\n"
+    )
 
 
 def _show_zones(ch: Character, value: str) -> None:
@@ -1054,7 +1091,8 @@ def _show_player(ch: Character, value: str) -> None:
         vict.free()
         return
     ch.send(
-        f"Player: {vict.display_name():<12} ({vict.sex.label}) [{vict.total_level():>2} {vict.sensei_abbreviation()} {vict.race_abbreviation()}]\r\n"
+        f"Player: {vict.display_name():<12} ({vict.sex.label}) [{vict.total_level():>2} {vict.sensei_abbreviation()} "
+        f"{vict.race_abbreviation()}]\r\n"
     )
     ch.send(f"Au: {vict.gold:<8}  Bal: {vict.bank_gold:<8}  Exp: {vict.exp}  Align: {vict.alignment:<5}\r\n")
     if g.config_info.advance.allow_multiclass:
@@ -1062,7 +1100,8 @@ def _show_player(ch: Character, value: str) -> None:
 
     ch.send(f"Started: {asctime_text(vict.time.created):<20.16}  ")
     ch.send(
-        f"Last: {asctime_text(vict.time.logon):<20.16}  Played: {vict.time.played // 3600:>3}h {vict.time.played // 60 % 60:>2}m\r\n"
+        f"Last: {asctime_text(vict.time.logon):<20.16}  Played: {vict.time.played // 3600:>3}h "
+        f"{vict.time.played // 60 % 60:>2}m\r\n"
     )
     vict.free()
 
@@ -1086,7 +1125,15 @@ def _show_stats(ch: Character, value: str) -> None:
                 connected += 1
     objects = sum(1 for _ in g.each_object())
     ch.send(
-        f"             @D---   @CCore Stats   @D---\r\n  @Y{players:>5}@W players in game  @y{connected:>5}@W connected\r\n  @Y{g.top_of_p_table + 1:>5}@W registered\r\n  @Y{mobiles:>5}@W mobiles          @y{len(g.mob_prototypes):>5}@W prototypes\r\n  @Y{objects:>5}@W objects          @y{len(g.object_prototypes):>5}@W prototypes\r\n  @Y{len(g.rooms):>5}@W rooms            @y{len(g.zones):>5}@W zones\r\n  @Y{len(g.trigger_prototypes):>5}@W triggers\r\n  @Y{g.buf_largecount:>5}@W large bufs\r\n  @Y{g.buf_switches:>5}@W buf switches     @y{g.buf_overflows:>5}@W overflows\r\n             @D--- @CMiscellaneous  @D---\r\n  @Y{add_commas(g.mob_specials_used):>5}@W Mob ki attacks this boot\r\n  @Y{add_commas(g.number_of_assassins):>5}@W Asssassins Generated@n\r\n  @Y{g.SELFISHMETER:>5}@W Wish Selfishness Meter@n\r\n"
+        f"             @D---   @CCore Stats   @D---\r\n  @Y{players:>5}@W players in game  @y{connected:>5}@W "
+        f"connected\r\n  @Y{g.top_of_p_table + 1:>5}@W registered\r\n  @Y{mobiles:>5}@W mobiles          "
+        f"@y{len(g.mob_prototypes):>5}@W prototypes\r\n  @Y{objects:>5}@W objects          "
+        f"@y{len(g.object_prototypes):>5}@W prototypes\r\n  @Y{len(g.rooms):>5}@W rooms            "
+        f"@y{len(g.zones):>5}@W zones\r\n  @Y{len(g.trigger_prototypes):>5}@W triggers\r\n  @Y{g.buf_largecount:>5}@W "
+        f"large bufs\r\n  @Y{g.buf_switches:>5}@W buf switches     @y{g.buf_overflows:>5}@W overflows\r\n             "
+        f"@D--- @CMiscellaneous  @D---\r\n  @Y{add_commas(g.mob_specials_used):>5}@W Mob ki attacks this boot\r\n  "
+        f"@Y{add_commas(g.number_of_assassins):>5}@W Asssassins Generated@n\r\n  @Y{g.SELFISHMETER:>5}@W Wish "
+        "Selfishness Meter@n\r\n"
     )
 
 
@@ -1314,7 +1361,10 @@ class CmdPlayers(Command):
                 ch.send(f"{_PLIST_FORMAT}\r\n")
                 return
 
-        buf = f"@W[ Id] (Lv) Name         Last@n\r\n{CCCYN(ch, C_NRM)}-----------------------------------------------{CCNRM(ch, C_NRM)}\r\n"
+        buf = (
+            "@W[ Id] (Lv) Name         Last@n\r\n"
+            f"{CCCYN(ch, C_NRM)}-----------------------------------------------{CCNRM(ch, C_NRM)}\r\n"
+        )
 
         for i in range(g.top_of_p_table + 1):
             p = g.player_table[i]
@@ -1339,7 +1389,10 @@ class CmdPlayers(Command):
 
             buf += f"[{p.id:>3}] ({p.level:>2}) {CAP(p.name):<12} {time_str}\r\n"
             count += 1
-        buf += f"{CCCYN(ch, C_NRM)}-----------------------------------------------{CCNRM(ch, C_NRM)}\r\n{count} players listed.\r\n"
+        buf += (
+            f"{CCCYN(ch, C_NRM)}-----------------------------------------------{CCNRM(ch, C_NRM)}\r\n{count} "
+            "players listed.\r\n"
+        )
         ch.send(buf)
 
 
@@ -1373,28 +1426,75 @@ def _obj_avg_dam(obj: ObjectTemplate) -> float:
 # Armor class limits: the wear flag, the max. AC allowed for this body part, and a phrase for the error message
 _TOTAL_WEAR_CHECKS = WearFlag.count() - 2  # minus Wield and Take
 _ZARMOR = (
-    (WearFlag.FINGER, 10, "Ring"), (WearFlag.NECK, 10, "Necklace"), (WearFlag.BODY, 10, "Body armor"),
-    (WearFlag.HEAD, 10, "Head gear"), (WearFlag.LEGS, 10, "Legwear"), (WearFlag.FEET, 10, "Footwear"),
-    (WearFlag.HANDS, 10, "Glove"), (WearFlag.ARMS, 10, "Armwear"), (WearFlag.SHIELD, 10, "Shield"),
-    (WearFlag.ABOUT, 10, "Cloak"), (WearFlag.WAIST, 10, "Belt"), (WearFlag.WRIST, 10, "Wristwear"),
-    (WearFlag.HOLD, 10, "Held item"), (WearFlag.PACK, 10, "Backpack item"), (WearFlag.EAR, 10, "Earring item"),
-    (WearFlag.SH, 10, "Shoulder item"), (WearFlag.EYE, 10, "Eye item"),
-)  # fmt: skip
+    (WearFlag.FINGER, 10, "Ring"),
+    (WearFlag.NECK, 10, "Necklace"),
+    (WearFlag.BODY, 10, "Body armor"),
+    (WearFlag.HEAD, 10, "Head gear"),
+    (WearFlag.LEGS, 10, "Legwear"),
+    (WearFlag.FEET, 10, "Footwear"),
+    (WearFlag.HANDS, 10, "Glove"),
+    (WearFlag.ARMS, 10, "Armwear"),
+    (WearFlag.SHIELD, 10, "Shield"),
+    (WearFlag.ABOUT, 10, "Cloak"),
+    (WearFlag.WAIST, 10, "Belt"),
+    (WearFlag.WRIST, 10, "Wristwear"),
+    (WearFlag.HOLD, 10, "Held item"),
+    (WearFlag.PACK, 10, "Backpack item"),
+    (WearFlag.EAR, 10, "Earring item"),
+    (WearFlag.SH, 10, "Shoulder item"),
+    (WearFlag.EYE, 10, "Eye item"),
+)
 
 # Applies limits, by apply (in their order): min. allowed value, max. allowed value (-99 to ignore it), and a phrase
 # for the error message
 _ZAFFS = (
-    (0, -99, "unused0"), (-6, 6, "strength"), (-6, 6, "dexterity"), (-6, 6, "intelligence"), (-6, 6, "wisdom"),
-    (-6, 6, "constitution"), (-6, 6, "charisma"), (0, 0, "class"), (0, 0, "level"), (-10, 10, "age"),
-    (-50, 50, "character weight"), (-50, 50, "character height"), (-50, 50, "mana"), (-50, 50, "hit points"),
-    (-50, 50, "movement"), (0, 0, "gold"), (0, 0, "experience"), (-10, 10, "magical AC"), (0, -99, "accuracy"),
-    (0, -99, "damage"), (0, 0, "regen"), (0, 0, "train"), (0, 0, "lifemax"), (0, 0, "unused"), (0, 0, "unused"),
-    (0, 0, "race"), (-6, 6, "turn level"), (0, 0, "spell level 0"), (0, 0, "spell level 1"), (0, 0, "spell level 2"),
-    (0, 0, "spell level 3"), (0, 0, "spell level 4"), (0, 0, "spell level 5"), (0, 0, "spell level 6"),
-    (0, 0, "spell level 7"), (0, 0, "spell level 8"), (0, 0, "spell level 9"), (0, 0, "ki"), (-4, 4, "fortitude"),
-    (-4, 4, "reflex"), (-4, 4, "will"), (-10, 10, "skill"), (-10, 10, "feat"), (-4, 4, "all 3 save types"),
-    (-4, 4, "resistance"), (-6, 6, "all stats"),
-)  # fmt: skip
+    (0, -99, "unused0"),
+    (-6, 6, "strength"),
+    (-6, 6, "dexterity"),
+    (-6, 6, "intelligence"),
+    (-6, 6, "wisdom"),
+    (-6, 6, "constitution"),
+    (-6, 6, "charisma"),
+    (0, 0, "class"),
+    (0, 0, "level"),
+    (-10, 10, "age"),
+    (-50, 50, "character weight"),
+    (-50, 50, "character height"),
+    (-50, 50, "mana"),
+    (-50, 50, "hit points"),
+    (-50, 50, "movement"),
+    (0, 0, "gold"),
+    (0, 0, "experience"),
+    (-10, 10, "magical AC"),
+    (0, -99, "accuracy"),
+    (0, -99, "damage"),
+    (0, 0, "regen"),
+    (0, 0, "train"),
+    (0, 0, "lifemax"),
+    (0, 0, "unused"),
+    (0, 0, "unused"),
+    (0, 0, "race"),
+    (-6, 6, "turn level"),
+    (0, 0, "spell level 0"),
+    (0, 0, "spell level 1"),
+    (0, 0, "spell level 2"),
+    (0, 0, "spell level 3"),
+    (0, 0, "spell level 4"),
+    (0, 0, "spell level 5"),
+    (0, 0, "spell level 6"),
+    (0, 0, "spell level 7"),
+    (0, 0, "spell level 8"),
+    (0, 0, "spell level 9"),
+    (0, 0, "ki"),
+    (-4, 4, "fortitude"),
+    (-4, 4, "reflex"),
+    (-4, 4, "will"),
+    (-10, 10, "skill"),
+    (-10, 10, "feat"),
+    (-4, 4, "all 3 save types"),
+    (-4, 4, "resistance"),
+    (-6, 6, "all stats"),
+)
 
 # These are ABS() values.
 _MAX_APPLY_ACCURCY_MOD_TOTAL = 5
@@ -1446,7 +1546,8 @@ def _zcheck_mobs(ch: Character, zone: Zone) -> MobPrototype | None:
         problems = _mob_problems(ch, mob)
         if problems:
             ch.send(
-                f"{CCCYN(ch, C_NRM)}[{raw_or_none(mob.mob_vnum()):>5}]{CCYEL(ch, C_NRM)} {mob.display_name():<30}: {CCNRM(ch, C_NRM)}\r\n{''.join(problems)}"
+                f"{CCCYN(ch, C_NRM)}[{raw_or_none(mob.mob_vnum()):>5}]{CCYEL(ch, C_NRM)} {mob.display_name():<30}: "
+                f"{CCNRM(ch, C_NRM)}\r\n{''.join(problems)}"
             )
     return mob
 
@@ -1483,7 +1584,9 @@ def _mob_problems(ch: Character, mob: MobPrototype) -> list[str]:
     # or-ed as bits, 9 | 22 | 12 is 31
     if has_flag(mob, AffFlag.TAMED):
         problems.append(
-            f"- Has illegal affection bits set ({'GROUP' if has_flag(mob, AffFlag.GROUP) else ''} {'CHARM' if has_flag(mob, AffFlag.CHARM) else ''} {'POISON' if has_flag(mob, AffFlag.POISON) else ''})\r\n"
+            f"- Has illegal affection bits set ({'GROUP' if has_flag(mob, AffFlag.GROUP) else ''} "
+            f"{'CHARM' if has_flag(mob, AffFlag.CHARM) else ''} "
+            f"{'POISON' if has_flag(mob, AffFlag.POISON) else ''})\r\n"
         )
     if has_flag(mob, MobFlag.SPEC):
         problems.append("- SPEC flag needs to be removed.\r\n")
@@ -1605,13 +1708,17 @@ def _room_problems(g: GameWorld, i: room_vnum, zone: Zone) -> tuple[list[str], b
     # bits, and 11 | 12 | 13 | 14 | 15 is 15
     if has_flag(rm, RoomFlag.BFS_MARK):
         problems.append(
-            f"- Has illegal affection bits set ({'ATRIUM' if has_flag(rm, RoomFlag.ATRIUM) else ''} {'HOUSE' if has_flag(rm, RoomFlag.HOUSE) else ''} {'HCRSH' if has_flag(rm, RoomFlag.HOUSE_CRASH) else ''} {'OLC' if has_flag(rm, RoomFlag.OLC) else ''} {'*' if has_flag(rm, RoomFlag.BFS_MARK) else ''})\r\n"
+            f"- Has illegal affection bits set ({'ATRIUM' if has_flag(rm, RoomFlag.ATRIUM) else ''} "
+            f"{'HOUSE' if has_flag(rm, RoomFlag.HOUSE) else ''} "
+            f"{'HCRSH' if has_flag(rm, RoomFlag.HOUSE_CRASH) else ''} {'OLC' if has_flag(rm, RoomFlag.OLC) else ''} "
+            f"{'*' if has_flag(rm, RoomFlag.BFS_MARK) else ''})\r\n"
         )
     description = rm.description
     if len(description) < _MIN_ROOM_DESC_LENGTH:
         found = True
         problems.append(
-            f"- Room description is too short. ({printf_digits(len(description), 4):>4} of min. {_MIN_ROOM_DESC_LENGTH} characters).\r\n"
+            f"- Room description is too short. ({printf_digits(len(description), 4):>4} of min. "
+            f"{_MIN_ROOM_DESC_LENGTH} characters).\r\n"
         )
     if not description.startswith("   "):
         found = True
@@ -1684,19 +1791,24 @@ def _obj_checkload(ch: Character, ovnum: obj_vnum) -> None:
             elif c == "P":  # object to object
                 if obj_vnum(z.arg1) == ornum:
                     ch.send(
-                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Put in another object [{z.arg2} Max])\r\n"
+                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Put in another object [{z.arg2} "
+                        "Max])\r\n"
                     )
                     count += 1
             elif c == "G":  # obj_to_char
                 if obj_vnum(z.arg1) == ornum:
                     ch.send(
-                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Given to {nn(g.mob_proto(lastmob_r)).short_descr} [{nn(g.mob_proto(lastmob_r)).vnum.value}][{z.arg2} Max])\r\n"
+                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Given to "
+                        f"{nn(g.mob_proto(lastmob_r)).short_descr} [{nn(g.mob_proto(lastmob_r)).vnum.value}][{z.arg2} "
+                        "Max])\r\n"
                     )
                     count += 1
             elif c == "E":  # object to equipment list
                 if obj_vnum(z.arg1) == ornum:
                     ch.send(
-                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Equipped to {nn(g.mob_proto(lastmob_r)).short_descr} [{nn(g.mob_proto(lastmob_r)).vnum.value}][{z.arg2} Max])\r\n"
+                        f"  [{lastroom_v.value:>5}] {room_get_name(g, lastroom_r)} (Equipped to "
+                        f"{nn(g.mob_proto(lastmob_r)).short_descr} [{nn(g.mob_proto(lastmob_r)).vnum.value}][{z.arg2} "
+                        "Max])\r\n"
                     )
                     count += 1
             elif c == "R":  # rem obj from room
@@ -1724,9 +1836,8 @@ def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
         return
 
     proto = trnum
-    ch.send(
-        f"Checking load info for the {'mobile' if proto.attach_type == ScriptType.MOB else ('object' if proto.attach_type == ScriptType.OBJECT else 'room')} trigger [{tvnum.value}] '{proto.name}':\r\n"
-    )
+    kind = {ScriptType.MOB: "mobile", ScriptType.OBJECT: "object"}.get(proto.attach_type, "room")
+    ch.send(f"Checking load info for the {kind} trigger [{tvnum.value}] '{proto.name}':\r\n")
 
     for zone in g.zones.all():
         cmd_no = 0
@@ -1753,12 +1864,14 @@ def _trg_checkload(ch: Character, tvnum: trig_vnum) -> None:
                     continue
                 if z.arg1 == ScriptType.MOB.id:
                     ch.send(
-                        f"mob [{nn(g.mob_proto(lastmob_r)).vnum.value:>5}] {nn(g.mob_proto(lastmob_r)).short_descr:<60} (zedit room {lastroom_v.value:>5})\r\n"
+                        f"mob [{nn(g.mob_proto(lastmob_r)).vnum.value:>5}] "
+                        f"{nn(g.mob_proto(lastmob_r)).short_descr:<60} (zedit room {lastroom_v.value:>5})\r\n"
                     )
                     found = True
                 elif z.arg1 == ScriptType.OBJECT.id:
                     ch.send(
-                        f"obj [{nn(g.obj_proto(lastobj_r)).vnum.value:>5}] {nn(g.obj_proto(lastobj_r)).short_description:<60}  (zedit room {lastroom_v.value})\r\n"
+                        f"obj [{nn(g.obj_proto(lastobj_r)).vnum.value:>5}] "
+                        f"{nn(g.obj_proto(lastobj_r)).short_description:<60}  (zedit room {lastroom_v.value})\r\n"
                     )
                     found = True
                 elif z.arg1 == ScriptType.ROOM.id:

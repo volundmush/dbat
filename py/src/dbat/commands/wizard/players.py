@@ -4,8 +4,6 @@ unaffect), set and chown; perform_immort_vis().
 
 Advancing a player gains them levels, which raises until levelling is ported (P5i)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from collections.abc import Callable
@@ -47,7 +45,7 @@ from dbat.net.accounts import reward_offline_user
 from dbat.net.messages import To, act
 from dbat.skills import UNUSED_LABEL, Skill, label_of
 from dbat.storage.players import account_exists, load_player, lockout_names, lockout_path, save_player, write_lockout
-from dbat.structs import GameWorld, room_vnum, zone_vnum
+from dbat.structs import GameWorld
 from dbat.systems.class_ import level_exp, sensei_find
 from dbat.systems.local_limits import gain_exp_regardless, set_title
 from dbat.systems.races import race_find, racial_body_parts
@@ -65,7 +63,7 @@ from dbat.util.stringutils import (
     is_number,
     parse_int,
 )
-from dbat.vnum import raw_or_none, vnum_or_none
+from dbat.vnum import raw_or_none, room_vnum, vnum_or_none, zone_vnum
 lazy from dbat.systems.guild import print_skills_by_type
 
 __all__ = [
@@ -258,9 +256,9 @@ class CmdReward(Command):
             g.log_imm_action(
                 f"ROLEPLAY: {vict.display_name()} has had {amt} RP points deducted by {ch.display_name()}.",
             )
-        vict.rp = vict.rp + amt
+        vict.rp += amt
         if 0 < amt <= 29:
-            vict.trp = vict.trp + amt
+            vict.trp += amt
         d = nn(vict.desc)
         d.account.rpp += amt
         d.account.save()
@@ -436,7 +434,7 @@ class CmdHandout(Command):
                 and who.admlevel < AdminLevel.IMMORTAL
                 and not who.is_npc()
             ):
-                who.practice_points = who.practice_points + 10
+                who.practice_points += 10
 
         g.send_to_all(f"@g{ch.display_name()}@G hands out 10 practice sessions to everyone!@n\r\n")
         mud_log(f"{ch.display_name()} gave a handout of 10 PS to everyone.")
@@ -544,7 +542,8 @@ class CmdReroll(WizUtil):
         ch.send("Rerolling is not possible at this time, bug Iovan about it...\r\n")
         mud_log(f"(GC) {ch.display_name()} has rerolled {vict.display_name()}.")
         ch.send(
-            f"New stats: Str {vict.aff_abils.str}, Int {vict.aff_abils.intel}, Wis {vict.aff_abils.wis}, Dex {vict.aff_abils.dex}, Con {vict.aff_abils.con}, Cha {vict.aff_abils.cha}\r\n"
+            f"New stats: Str {vict.aff_abils.str}, Int {vict.aff_abils.intel}, Wis {vict.aff_abils.wis}, Dex "
+            f"{vict.aff_abils.dex}, Con {vict.aff_abils.con}, Cha {vict.aff_abils.cha}\r\n"
         )
         return True
 
@@ -583,7 +582,8 @@ class CmdMute(WizUtil):
         )
         ch.send(f"(GC) Mute turned {_onoff(result)} for {vict.display_name()} by {ch.display_name()}.\r\n")
         g.send_to_all(
-            f"@D[@RMUTE@D] @C{vict.display_name()}@W has had mute turned @r{_onoff(result)}@W by @C{ch.display_name()}@W.\r\n",
+            f"@D[@RMUTE@D] @C{vict.display_name()}@W has had mute turned @r{_onoff(result)}@W by "
+            f"@C{ch.display_name()}@W.\r\n",
         )
         return True
 
@@ -626,7 +626,8 @@ class CmdThaw(WizUtil):
             return False
         if vict.freeze_level > ch.admlevel:
             ch.send(
-                f"Sorry, a level {vict.freeze_level} God froze {vict.display_name()}... you can't unfreeze {vict.him_her()}.\r\n"
+                f"Sorry, a level {vict.freeze_level} God froze {vict.display_name()}... you can't unfreeze "
+                f"{vict.him_her()}.\r\n"
             )
             return False
         mudlog(
@@ -661,7 +662,7 @@ _MISC, _BINARY, _NUMBER = 0, 1, 2
 
 
 @dataclass(slots=True)
-class _setting:
+class _Setting:
     """One set being done: who to whom, and the value as each kind of field reads it."""
 
     g: GameWorld
@@ -702,30 +703,30 @@ class _setting:
         return True
 
 
-def _pref(flag: PrefFlag) -> Callable[[_setting], bool]:
-    def apply(s: _setting) -> bool:
+def _pref(flag: PrefFlag) -> Callable[[_Setting], bool]:
+    def apply(s: _Setting) -> bool:
         set_flag(s.vict, flag, s.on)
         return True
 
     return apply
 
 
-def _act_flag(flag: PlayerFlag) -> Callable[[_setting], bool]:
-    def apply(s: _setting) -> bool:
+def _act_flag(flag: PlayerFlag) -> Callable[[_Setting], bool]:
+    def apply(s: _Setting) -> bool:
         s.vict.set_player_flag(flag, s.on)
         return True
 
     return apply
 
 
-def _does_nothing(s: _setting) -> bool:
+def _does_nothing(s: _Setting) -> bool:
     return s.says("This does nothing at the moment.\r\n", True)
 
 
-def _condition(condition: Condition) -> Callable[[_setting], bool]:
+def _condition(condition: Condition) -> Callable[[_Setting], bool]:
     """Drunk, hunger and thirst: off, or 0 to 48."""
 
-    def apply(s: _setting) -> bool:
+    def apply(s: _Setting) -> bool:
         if s.val.lower() == "off":
             s.vict.set_condition(condition, -1)
             s.ch.send(f"{s.vict.display_name()}'s {s.field} now off.\r\n")
@@ -740,10 +741,10 @@ def _condition(condition: Condition) -> Callable[[_setting], bool]:
     return apply
 
 
-def _look[L: GameEnum](family: type[L], set_: Callable[[Character, L], None]) -> Callable[[_setting], bool]:
+def _look[L: GameEnum](family: type[L], set_: Callable[[Character, L], None]) -> Callable[[_Setting], bool]:
     """A look, by its number. (The C++ took one past the last of most: a look with no word.)"""
 
-    def apply(s: _setting) -> bool:
+    def apply(s: _Setting) -> bool:
         look = family.by_id(s.value)
         if look is None:
             return s.says("You can't set it to that.\r\n", False)
@@ -753,60 +754,60 @@ def _look[L: GameEnum](family: type[L], set_: Callable[[Character, L], None]) ->
     return apply
 
 
-def _aura(s: _setting) -> bool:
+def _aura(s: _Setting) -> bool:
     s.vict.aura = nn(AuraColor.by_id(s.clamp(0, len(AuraColor) - 1)))
     return s.logged("aura")
 
 
-def _affects_again(s: _setting) -> bool:
+def _affects_again(s: _Setting) -> bool:
     s.vict.affect_total()
     return True
 
 
-def _cant_set(s: _setting) -> bool:
+def _cant_set(s: _Setting) -> bool:
     return s.says("Can't set that!\r\n", False)
 
 
-def _practices(s: _setting) -> bool:
+def _practices(s: _Setting) -> bool:
     if not s.vict.level:
         return _does_nothing(s)  # race practices (skill_points) no longer exist
     s.vict.practice_points = s.clamp(0, 10000)
     return s.logged("PS")
 
 
-def _set_title(s: _setting) -> bool:
+def _set_title(s: _Setting) -> bool:
     set_title(s.vict, s.val)
     s.ch.send(f"{s.vict.display_name()}'s title is now: {s.vict.display_title()}\r\n")
     return True
 
 
-def _set_nosummon(s: _setting) -> bool:
+def _set_nosummon(s: _Setting) -> bool:
     _pref(PrefFlag.SUMMONABLE)(s)
     s.ch.send(f"Nosummon {_onoff(not s.on)} for {s.vict.display_name()}.\r\n")
     return True
 
 
-def _set_invis(s: _setting) -> bool:
+def _set_invis(s: _Setting) -> bool:
     if s.not_godly_enough():
         return False
     s.vict.invis_level = s.clamp(0, s.vict.admlevel)
     return True
 
 
-def _set_frozen(s: _setting) -> bool:
+def _set_frozen(s: _Setting) -> bool:
     if s.ch is s.vict and s.on:
         return s.says("Better not -- could be a long winter!\r\n", False)
     return _act_flag(PlayerFlag.FROZEN)(s)
 
 
-def _set_level(s: _setting) -> bool:
+def _set_level(s: _Setting) -> bool:
     if not s.vict.is_npc() and s.value > 100:
         return s.says("You can't do that.\r\n", False)
     s.vict.level = max(0, s.value)
     return True
 
 
-def _set_room(s: _setting) -> bool:
+def _set_room(s: _Setting) -> bool:
     rnum = room_vnum(s.value)
     if s.g.room(rnum) is None:
         return s.says("No room exists with that number.\r\n", False)
@@ -816,7 +817,7 @@ def _set_room(s: _setting) -> bool:
     return True
 
 
-def _set_class(s: _setting) -> bool:
+def _set_class(s: _Setting) -> bool:
     sensei = sensei_find(s.val)
     if sensei is None:
         return s.says("That is not a class.\r\n", False)
@@ -824,7 +825,7 @@ def _set_class(s: _setting) -> bool:
     return True
 
 
-def _set_loadroom(s: _setting) -> bool:
+def _set_loadroom(s: _Setting) -> bool:
     if s.val.lower() == "off":
         set_flag(s.vict, PlayerFlag.LOADROOM, False)
         s.vict.load_room = None
@@ -840,14 +841,14 @@ def _set_loadroom(s: _setting) -> bool:
     return True
 
 
-def _set_idnum(s: _setting) -> bool:
+def _set_idnum(s: _Setting) -> bool:
     if s.ch.idnum == 0 or s.vict.is_npc():
         return False
     s.vict.idnum = s.value
     return True
 
 
-def _set_passwd(s: _setting) -> bool:
+def _set_passwd(s: _Setting) -> bool:
     if s.ch.idnum > 1:
         return s.says("Please don't use this command, yet.\r\n", False)
     if s.ch.admlevel < 10:
@@ -855,7 +856,7 @@ def _set_passwd(s: _setting) -> bool:
     return True
 
 
-def _set_sex(s: _setting) -> bool:
+def _set_sex(s: _Setting) -> bool:
     sex = Sex.find(s.val)
     if sex is None:
         return s.says("Must be 'male', 'female', or 'neutral'.\r\n", False)
@@ -863,7 +864,7 @@ def _set_sex(s: _setting) -> bool:
     return True
 
 
-def _set_age(s: _setting) -> bool:
+def _set_age(s: _Setting) -> bool:
     if s.value < 2 or s.value > 20000:  # Arbitrary limits.
         return s.says("Ages 2 to 20000 accepted.\r\n", False)
     # May not display the exact age specified, due to the integer division used elsewhere. -gg 5/27/98
@@ -871,17 +872,17 @@ def _set_age(s: _setting) -> bool:
     return True
 
 
-def _set_height(s: _setting) -> bool:
+def _set_height(s: _Setting) -> bool:
     s.vict.height = s.value
     return _affects_again(s)
 
 
-def _set_weight(s: _setting) -> bool:
+def _set_weight(s: _Setting) -> bool:
     s.vict.weight = s.value
     return _affects_again(s)
 
 
-def _set_olc(s: _setting) -> bool:
+def _set_olc(s: _Setting) -> bool:
     if is_abbrev(s.val, "socials") or is_abbrev(s.val, "actions"):
         s.vict.olc_zone = AEDIT_PERMISSION
     elif is_abbrev(s.val, "hedit"):
@@ -895,7 +896,7 @@ def _set_olc(s: _setting) -> bool:
     return True
 
 
-def _set_race(s: _setting) -> bool:
+def _set_race(s: _Setting) -> bool:
     # quirk: by the setter's sex, not the victim's
     race = race_find(s.val, s.ch.sex, not s.vict.is_npc())
     if race is None:
@@ -905,7 +906,7 @@ def _set_race(s: _setting) -> bool:
     return True
 
 
-def _set_adminlevel(s: _setting) -> bool:
+def _set_adminlevel(s: _Setting) -> bool:
     if s.vict.admlevel >= s.ch.admlevel and s.vict is not s.ch:
         return s.says("Permission denied.\r\n", False)
     if s.value < AdminLevel.MORTAL or s.value > s.ch.admlevel:
@@ -914,7 +915,7 @@ def _set_adminlevel(s: _setting) -> bool:
     return True
 
 
-def _set_phase(s: _setting) -> bool:
+def _set_phase(s: _Setting) -> bool:
     if s.vict.desc is None:
         return s.says("They aren't even in the game!\r\n", True)
     star_phase(s.g, s.vict, s.clamp(0, 2))
@@ -927,26 +928,26 @@ def _logged_set(
     lo: int | None = None,
     hi: int | None = None,
     totals: bool = False,
-) -> Callable[[_setting], bool]:
+) -> Callable[[_Setting], bool]:
     """A number set (clamped, if bounds are given) and logged."""
 
-    def apply(s: _setting) -> bool:
+    def apply(s: _Setting) -> bool:
         set_(s.vict, s.clamp(lo, hi) if lo is not None and hi is not None else s.value)
         return s.logged(what, totals)
 
     return apply
 
 
-def _quiet_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Callable[[_setting], bool]:
-    def apply(s: _setting) -> bool:
+def _quiet_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Callable[[_Setting], bool]:
+    def apply(s: _Setting) -> bool:
         set_(s.vict, s.clamp(lo, hi))
         return True
 
     return apply
 
 
-def _done_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Callable[[_setting], bool]:
-    def apply(s: _setting) -> bool:
+def _done_set(set_: Callable[[Character, int], None], lo: int, hi: int) -> Callable[[_Setting], bool]:
+    def apply(s: _Setting) -> bool:
         set_(s.vict, s.clamp(lo, hi))
         return s.says("Done.\r\n", True)
 
@@ -959,7 +960,7 @@ class _SetField:
     level: int
     pcnpc: int
     type: int
-    apply: Callable[[_setting], bool]  # True if something changed, to be saved
+    apply: Callable[[_Setting], bool]  # True if something changed, to be saved
 
 
 # Matched exactly, then by prefix, in this order.
@@ -1145,7 +1146,7 @@ def _perform_set(ch: Character, vict: Character, f: _SetField, val_arg: str) -> 
         ch.send("That can only be done to a beast!\r\n")
         return False
 
-    s = _setting(g, ch, vict, val_arg, f.name, 0, False)
+    s = _Setting(g, ch, vict, val_arg, f.name, 0, False)
     if f.type == _BINARY:
         off = val_arg in ("off", "no")
         s.on = val_arg in ("on", "yes")

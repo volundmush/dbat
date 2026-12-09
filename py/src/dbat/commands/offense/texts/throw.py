@@ -1,7 +1,5 @@
 """The texts of throwing."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from dbat.net.messages import ActMessages
@@ -45,9 +43,12 @@ GUN = ActMessages(
 )
 NOTHING = ActMessages()  # (quirk: any other weapon)
 ENERGIZED = ActMessages(
-    "You charge $p with the energy in your fingertips! As it begins to @Yglow a bright hot @Rred@n you throw $p at $N@n full speed, and watch it smash into $M!",
-    "$n@n charges $p with the energy in $s fingertips! As it begins to @Yglow a bright hot @Rred@n $e throws $p at YOU@n full speed, and watches it smash into YOU!!",
-    "$n@n charges $p with the energy in $s fingertips! As it begins to @Yglow a bright hot @Rred@n $e throws $p at $N@n full speed, and watches it smash into $M!",
+    "You charge $p with the energy in your fingertips! As it begins to @Yglow a bright hot @Rred@n you throw $p at "
+    "$N@n full speed, and watch it smash into $M!",
+    "$n@n charges $p with the energy in $s fingertips! As it begins to @Yglow a bright hot @Rred@n $e throws $p at "
+    "YOU@n full speed, and watches it smash into YOU!!",
+    "$n@n charges $p with the energy in $s fingertips! As it begins to @Yglow a bright hot @Rred@n $e throws $p at "
+    "$N@n full speed, and watches it smash into $M!",
     True,
 )
 MELTS = ActMessages(
@@ -110,15 +111,21 @@ GRABS = ActMessages(
     True,
 )
 FLUNG_DODGED = ActMessages(
-    "@WThrown through the air, YOU fly at @c$N@W, but $E manages to dodge and you manage recover your bearings a moment later!@n",
-    "@WThrown through the air, @C$n@W flies at YOU, but you manage to dodge and @C$n@W recovers $s bearings a moment later!@n",
-    "@WThrown through the air, @C$n@W flies at @c$N@W, but $E manages to dodge and @C$n@W recovers $s bearings a moment later!@n",
+    "@WThrown through the air, YOU fly at @c$N@W, but $E manages to dodge and you manage recover your bearings a "
+    "moment later!@n",
+    "@WThrown through the air, @C$n@W flies at YOU, but you manage to dodge and @C$n@W recovers $s bearings a moment "
+    "later!@n",
+    "@WThrown through the air, @C$n@W flies at @c$N@W, but $E manages to dodge and @C$n@W recovers $s bearings a "
+    "moment later!@n",
     True,
 )
 FLUNG_MISSES = ActMessages(
-    "@WThrown through the air, YOU fly at @c$N@W, but the throw is a miss! You manage recover your bearings a moment later!@n",
-    "@WThrown through the air, @C$n@W flies at YOU, but the throw is a miss! @C$n@W recovers $s bearings a moment later!@n",
-    "@WThrown through the air, @C$n@W flies at @c$N@W, but the throw is a miss! @C$n@W recovers $s bearings a moment later!@n",
+    "@WThrown through the air, YOU fly at @c$N@W, but the throw is a miss! You manage recover your bearings a moment "
+    "later!@n",
+    "@WThrown through the air, @C$n@W flies at YOU, but the throw is a miss! @C$n@W recovers $s bearings a moment "
+    "later!@n",
+    "@WThrown through the air, @C$n@W flies at @c$N@W, but the throw is a miss! @C$n@W recovers $s bearings a moment "
+    "later!@n",
     True,
 )
 FLUNG_HITS = ActMessages(

@@ -1,7 +1,5 @@
 """The texts of slashes."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, CutText, Landing, SeverText
@@ -33,45 +31,75 @@ TWIN_SLASH = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with @c$N@W's body as you fly past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR body as $e flies past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with @c$N@W's body as $e flies past, leaving a green after-image behind!@n",
+                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W "
+                "energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's body as you fly past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR "
+                "body as $e flies past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's body as $e flies past, leaving a green after-image behind!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with @c$N@W's face as you fly past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR face as $e flies past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with @c$N@W's face as $e flies past, leaving a green after-image behind!@n",
+                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W "
+                "energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's face as you fly past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR "
+                "face as $e flies past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's face as $e flies past, leaving a green after-image behind!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with @c$N@W's gut as you fly past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR gut as $e flies past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with @c$N@W's gut as $e flies past, leaving a green after-image behind!@n",
+                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W "
+                "energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's gut as you fly past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR "
+                "gut as $e flies past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's gut as $e flies past, leaving a green after-image behind!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with @c$N@W's arm as you fly past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR arm as $e flies past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with @c$N@W's arm as $e flies past, leaving a green after-image behind!@n",
+                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W "
+                "energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's arm as you fly past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR "
+                "arm as $e flies past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's arm as $e flies past, leaving a green after-image behind!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with @c$N@W's leg as you fly past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR leg as $e flies past, leaving a green after-image behind!@n",
-                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with @c$N@W's leg as $e flies past, leaving a green after-image behind!@n",
+                "@WYou channel your charged ki into the blade of your sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W "
+                "energy burns around the blade as you draw it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's leg as you fly past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with YOUR "
+                "leg as $e flies past, leaving a green after-image behind!@n",
+                "@C$n @Wchannels $s charged ki into the blade of $s sword. @rF@Rl@Ya@rm@Ri@Yn@rg @gg@Gre@wen@W energy "
+                "burns around the blade as $e draws it up to attack. Two blindingly quick slashes connect with "
+                "@c$N@W's leg as $e flies past, leaving a green after-image behind!@n",
                 True,
             ),
         ),
@@ -104,45 +132,105 @@ PHOENIX_SLASH = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the entire sword in the same instant that you pull the blade back and extend it behind your body. Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S body in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR body in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's body in flames a moment later!@n",
+                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the "
+                "entire sword in the same instant that you pull the blade back and extend it behind your body. "
+                "Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames "
+                "take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S body in flames "
+                "a moment later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape "
+                "of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR body in flames a moment "
+                "later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the "
+                "shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's body in flames a "
+                "moment later!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the entire sword in the same instant that you pull the blade back and extend it behind your body. Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S head in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR head in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's head in flames a moment later!@n",
+                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the "
+                "entire sword in the same instant that you pull the blade back and extend it behind your body. "
+                "Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames "
+                "take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S head in flames "
+                "a moment later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape "
+                "of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR head in flames a moment "
+                "later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the "
+                "shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's head in flames a "
+                "moment later!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the entire sword in the same instant that you pull the blade back and extend it behind your body. Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S gut in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR gut in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's gut in flames a moment later!@n",
+                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the "
+                "entire sword in the same instant that you pull the blade back and extend it behind your body. "
+                "Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames "
+                "take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S gut in flames "
+                "a moment later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape "
+                "of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR gut in flames a moment "
+                "later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the "
+                "shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's gut in flames a "
+                "moment later!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the entire sword in the same instant that you pull the blade back and extend it behind your body. Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S arm in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR arm in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's arm in flames a moment later!@n",
+                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the "
+                "entire sword in the same instant that you pull the blade back and extend it behind your body. "
+                "Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames "
+                "take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S arm in flames "
+                "a moment later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape "
+                "of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR arm in flames a moment "
+                "later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the "
+                "shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's arm in flames a "
+                "moment later!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the entire sword in the same instant that you pull the blade back and extend it behind your body. Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S leg in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR leg in flames a moment later!@n",
-                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly $e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's leg in flames a moment later!@n",
+                "@WYou pour your charged ki into your sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surround the "
+                "entire sword in the same instant that you pull the blade back and extend it behind your body. "
+                "Suddenly you swing the blade forward toward @c$N@W, unleashing a large wave of flames! The flames "
+                "take the shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs $S leg in flames "
+                "a moment later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward YOU, unleashing a large wave of flames! The flames take the shape "
+                "of a large phoenix soaring towards YOU! The Phoenix Slash engulfs YOUR leg in flames a moment "
+                "later!@n",
+                "@C$n@W pours $s charged ki into $s sword's blade. @YF@ri@Re@Yr@ry @Rf@Yl@ra@Rm@Ye@rs@W surrounds the "
+                "entire sword in the same instant that $e pulls the blade back and extends it behind $s body. Suddenly "
+                "$e swings the blade forward toward @c$N@W, unleashing a large wave of flames! The flames take the "
+                "shape of a large phoenix soaring towards @c$N@W! The Phoenix Slash engulfs @c$N@W's leg in flames a "
+                "moment later!@n",
                 True,
             ),
         ),
@@ -175,45 +263,80 @@ DARKNESS_DRAGON_SLASH = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's body!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR body!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's body!@n",
+                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of "
+                "@md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W "
+                "you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into "
+                "@c$N@W's body!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR body!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's head!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR head!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's head!@n",
+                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of "
+                "@md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W "
+                "you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into "
+                "@c$N@W's head!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR head!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's head!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's gut!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR gut!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's gut!@n",
+                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of "
+                "@md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W "
+                "you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into "
+                "@c$N@W's gut!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR gut!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's arm!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR arm!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's arm!@n",
+                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of "
+                "@md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W "
+                "you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into "
+                "@c$N@W's arm!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR arm!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's leg!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR leg!@n",
-                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's leg!@n",
+                "@WYou channel your charged ki into the blade of your sword. The energy takes the form of "
+                "@md@Ma@Wr@wk@W @mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging your sword at @c$N@W "
+                "you unleash a serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into "
+                "@c$N@W's leg!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at YOU $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into YOUR leg!@n",
+                "@C$n@W channels $s charged ki into the blade of $s sword. The energy takes the form of @md@Ma@Wr@wk@W "
+                "@mf@Ml@Wa@wmes@W burning along the very blade's edge. Swinging $s sword at @c$N@W $e unleashes a "
+                "serpentine dragon of @md@Ma@Wr@wk @mf@Ml@Wa@wmes@W! The fiery dragon slams into @c$N@W's leg!@n",
                 True,
             ),
         ),
@@ -241,45 +364,75 @@ KIENZAN = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete you shout '@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's body!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR body!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's body!@n",
+                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a "
+                "golden spinning disk of energy grows from the ki. With the attack complete you shout "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's body!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR body!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete you shout '@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's neck!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR neck!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's neck!@n",
+                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a "
+                "golden spinning disk of energy grows from the ki. With the attack complete you shout "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's neck!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR neck!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's neck!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete you shout '@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's gut!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR gut!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's gut!@n",
+                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a "
+                "golden spinning disk of energy grows from the ki. With the attack complete you shout "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's gut!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR gut!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete you shout '@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's arm!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR arm!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's arm!@n",
+                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a "
+                "golden spinning disk of energy grows from the ki. With the attack complete you shout "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's arm!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR arm!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete you shout '@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's leg!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR leg!@n",
-                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden spinning disk of energy grows from the ki. With the attack complete $e shouts '@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's leg!@n",
+                "@WYou raise your hand above your head and pool your charged ki above your flattened palm. Slowly a "
+                "golden spinning disk of energy grows from the ki. With the attack complete you shout "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throw it! You watch as it slices into @c$N@W's leg!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into YOUR leg!@n",
+                "@C$n@W raises $s hand above $s head and pools $s charged ki above $s flattened palm. Slowly a golden "
+                "spinning disk of energy grows from the ki. With the attack complete $e shouts "
+                "'@yK@Yi@we@yn@Yz@wa@yn@W!' and throws it! @C$n@W watches as it slices into @c$N@W's leg!@n",
                 True,
             ),
         ),
@@ -312,45 +465,95 @@ ZEN = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as you open your eyes and instantly move past @g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts across $S body!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across YOUR body!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C body!@n",
+                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of "
+                "the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of "
+                "lighting begin to arc from the blade in all directions as you open your eyes and instantly move past "
+                "@g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts "
+                "across $S body!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure "
+                "energy of $s resolve! A large explosion of energy erupts across YOUR body!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the "
+                "pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as you open your eyes and instantly move past @g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts across $S head!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across YOUR head!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C head!@n",
+                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of "
+                "the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of "
+                "lighting begin to arc from the blade in all directions as you open your eyes and instantly move past "
+                "@g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts "
+                "across $S head!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure "
+                "energy of $s resolve! A large explosion of energy erupts across YOUR head!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the "
+                "pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C head!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as you open your eyes and instantly move past @g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts across $S body!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across YOUR body!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C body!@n",
+                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of "
+                "the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of "
+                "lighting begin to arc from the blade in all directions as you open your eyes and instantly move past "
+                "@g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts "
+                "across $S body!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure "
+                "energy of $s resolve! A large explosion of energy erupts across YOUR body!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the "
+                "pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as you open your eyes and instantly move past @g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts across $S arm!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across YOUR arm!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C arm!@n",
+                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of "
+                "the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of "
+                "lighting begin to arc from the blade in all directions as you open your eyes and instantly move past "
+                "@g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts "
+                "across $S arm!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure "
+                "energy of $s resolve! A large explosion of energy erupts across YOUR arm!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the "
+                "pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as you open your eyes and instantly move past @g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts across $S leg!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across YOUR leg!@n",
-                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C leg!@n",
+                "@CRaising your blade above your head, and closing your eyes, you focus ki into its edge. The edge of "
+                "the blade begins to glow a soft blue as the blade begins to throb with excess energy. Peels of "
+                "lighting begin to arc from the blade in all directions as you open your eyes and instantly move past "
+                "@g$N's@C body while slashing with the pure energy of your resolve! A large explosion of energy erupts "
+                "across $S leg!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past YOUR body while slashing with the pure "
+                "energy of $s resolve! A large explosion of energy erupts across YOUR leg!@n",
+                "@G$n @Craises $s blade above $s head, and closes $s eyes. The edge of the blade begins to glow a soft "
+                "blue as the blade begins to throb with excess energy. Peels of lighting begin to arc from the blade "
+                "in all directions as $e opens $s eyes and instantly moves past @g$N's@C body while slashing with the "
+                "pure energy of $s resolve! A large explosion of energy erupts across @g$N's@C leg!@n",
                 True,
             ),
         ),

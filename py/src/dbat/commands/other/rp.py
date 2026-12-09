@@ -3,8 +3,6 @@ act.other.c): log_imm_action and log_custom, rpp (the rewards menu), commune, po
 
 Custom equipment and restringing start the custom object editor, which raises until the OLC menus are ported (P6)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 import sys
@@ -32,7 +30,6 @@ from dbat.skills import Skill
 from dbat.storage.files import append as append_file
 from dbat.storage.paths import file_size
 from dbat.storage.players import save_player
-from dbat.structs import obj_vnum
 from dbat.systems.class_ import level_exp
 from dbat.systems.races import bring_to_cap
 from dbat.systems.search import SearchTarget, get_obj_in_list_vis
@@ -40,6 +37,7 @@ from dbat.util.args import skip_spaces, take_word
 from dbat.util.asserts import nn
 from dbat.util.rng import axion_dice, rand_number
 from dbat.util.stringutils import parse_int
+from dbat.vnum import obj_vnum
 lazy from dbat.net.session import GameSession
 lazy from dbat.olc.obj_edit import start_custom_order, start_restring
 
@@ -64,7 +62,11 @@ def log_custom(d: GameSession, obj: Object) -> None:
     if size >= g.config_info.operation.max_filesize * 4:
         return
     assert d.character is not None
-    if not append_file(CUSTOM_FILE, f"@D[@cUser@W: @R{d.character.account_name():<20} @cName@W: @C{d.character.display_name():<20} @cCustom@W: @Y{obj.short_description}@D]\n"):  # fmt: skip
+    if not append_file(
+        CUSTOM_FILE,
+        f"@D[@cUser@W: @R{d.character.account_name():<20} @cName@W: @C{d.character.display_name():<20} @cCustom@W: "
+        f"@Y{obj.short_description}@D]\n",
+    ):
         print("SYSERR: log_custom", file=sys.stderr)
 
 
@@ -83,7 +85,7 @@ def _short_of(ch: Character, pay: int, why: str = _SHORT_OF_RPP) -> bool:
 
 def _pay_rpp(ch: Character, pay: int) -> None:
     g = ch.world
-    ch.rp = ch.rp - pay
+    ch.rp -= pay
     d = ch.desc
     assert d is not None
     d.account.rpp = ch.rp
@@ -105,7 +107,8 @@ def _show_rewards(ch: Character) -> None:
     ch.send("  @C5@D)@c 7,500 zenni         @D[@G  1 RPP @D]  @C6@D)@c +2 To A Stat          @D[@G  2 RPP @D]\n")
     ch.send("  @C7@D)@c +750 PS             @D[@G  4 RPP @D]  @C8@D)@R Disabled               @D[@G -- RPP @D]\n")
     ch.send(
-        f"  @C9@D)@c 50{'%'} TNL Exp         @D[@G{_experience_price(ch):>3} RPP @D] @C10@D)@c Aura Change           @D[@G  2 RPP @D]\n"
+        f"  @C9@D)@c 50{'%'} TNL Exp         @D[@G{_experience_price(ch):>3} RPP @D] @C10@D)@c Aura Change           "
+        "@D[@G  2 RPP @D]\n"
     )
     ch.send(" @C11@D)@c Reach Softcap       @D[@G  5 RPP @D] @C12@D)@c RPP Store             @D[@G ?? RPP @D]\n")
     ch.send(" @C13@D)@c Extra Feature       @D[@G  1 RPP @D] @C14@D)@c Restring Equipment    @D[@G  1 RPP @D]\n")
@@ -174,7 +177,7 @@ def _alignment(ch: Character, arg: str) -> int:
 def _zenni(ch: Character, arg: str) -> int:
     if _short_of(ch, 1):
         return 0
-    ch.bank_gold = ch.bank_gold + 7500
+    ch.bank_gold += 7500
     ch.send("Your bank zenni has been increased by 7,500\r\n")
     return 1
 
@@ -221,7 +224,7 @@ def _raise_stat(ch: Character, arg: str) -> int:
 def _practice(ch: Character, arg: str) -> int:
     if _short_of(ch, 4):
         return 0
-    ch.practice_points = ch.practice_points + 750
+    ch.practice_points += 750
     ch.send("Your practices have been increased by 750\r\n")
     return 4
 
@@ -313,7 +316,7 @@ def _skillslot(ch: Character, arg: str) -> int:
     if ch.skill_slots >= (65 if ch.has_bonus(BonusTrait.GOOD_MEMORY) else 60):
         ch.send("You are already at your skillslot cap.\r\n")
         return 0
-    ch.skill_slots = ch.skill_slots + 1
+    ch.skill_slots += 1
     return 3
 
 
@@ -385,7 +388,8 @@ class CmdCommune(Command):
         if prob < perc:
             ch.reveal_hiding(0)
             act(
-                "@cYou close your eyes and try to commune with the Eldritch Star. You are unable to concentrate though.@n",
+                "@cYou close your eyes and try to commune with the Eldritch Star. You are unable to concentrate "
+                "though.@n",
                 ch,
                 to=To.ACTOR,
             )
@@ -394,7 +398,8 @@ class CmdCommune(Command):
             ch.lose_stamina(cost, 0)  # quirk: it takes stamina, while saying it replenishes it
             ch.reveal_hiding(0)
             act(
-                "@cYou close your eyes and commune with the Eldritch Star spiritually. You feel your stamina replenish some.@n",
+                "@cYou close your eyes and commune with the Eldritch Star spiritually. You feel your stamina replenish "
+                "some.@n",
                 ch,
                 to=To.ACTOR,
             )
@@ -405,8 +410,10 @@ class CmdCommune(Command):
 # The poses struck, as the user and the room see them
 _POSES = (
     (
-        "@WYou turn around with your back to everyone. You bend forward dramatically and put your head between your legs!@n",
-        "@C$n@W turns around with $s back to you. $e bends forward dramatically and puts $s head between $s legs. Strange...@n",
+        "@WYou turn around with your back to everyone. You bend forward dramatically and put your head between your "
+        "legs!@n",
+        "@C$n@W turns around with $s back to you. $e bends forward dramatically and puts $s head between $s legs. "
+        "Strange...@n",
     ),
     (
         "@WYou turn to the side while flexing your muscles and extend your arms up at an angle dramatically!@n",
@@ -417,8 +424,10 @@ _POSES = (
         "@C$n@W extends one leg outward while $e bends forward, balancing on a single leg!@n",
     ),
     (
-        "@WYou drop down to one knee while angling your arms up to either side and slanting your hands down like wings!@n",
-        "@C$n@W drops down to one knee while angling $s arms up to either side and slanting $s hands down like wings!@n",
+        "@WYou drop down to one knee while angling your arms up to either side and slanting your hands down like "
+        "wings!@n",
+        "@C$n@W drops down to one knee while angling $s arms up to either side and slanting $s hands down like "
+        "wings!@n",
     ),
 )
 
@@ -533,5 +542,7 @@ class CmdThink(Command):
         ch.send(f"@c{tch.display_name()}@w reads your thoughts, '@C{argument}@w'@n\r\n")
         tch.send(f"@c{ch.display_name()}@w thinks, '@C{argument}@w'@n\r\n")
         g.send_to_imm(
-            f"@GTELEPATHY: @C{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}@G telepaths @c{tch.display_name() if tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name()}, @W'@w{argument}@W'@n",
+            f"@GTELEPATHY: @C{ch.display_name() if ch.admlevel >= AdminLevel.IMMORTAL else ch.account_name()}@G "
+            f"telepaths @c{tch.display_name() if tch.admlevel >= AdminLevel.IMMORTAL else tch.account_name()}, "
+            f"@W'@w{argument}@W'@n",
         )

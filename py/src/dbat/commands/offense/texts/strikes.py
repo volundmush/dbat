@@ -1,7 +1,5 @@
 """The strikes' texts."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, Landing
@@ -508,9 +506,12 @@ HEELDROP = AttackText(
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou disappear, reappearing in front of @C$N@W, you flip upside down and slam your heel into the top of $S head!@n",
-                "@C$n@W disappears, reappearing in front of you, $e flips upside down and slams $s heel into the top of your head!@n",
-                "@c$n@W disappears, reappearing in front of @C$N@W, $e flips upside down and slams $s heel into the top of @C$N@W's head!@n",
+                "@WYou disappear, reappearing in front of @C$N@W, you flip upside down and slam your heel into the top "
+                "of $S head!@n",
+                "@C$n@W disappears, reappearing in front of you, $e flips upside down and slams $s heel into the top "
+                "of your head!@n",
+                "@c$n@W disappears, reappearing in front of @C$N@W, $e flips upside down and slams $s heel into the "
+                "top of @C$N@W's head!@n",
                 True,
             ),
         ),
@@ -584,9 +585,12 @@ SLAM = AttackText(
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou disappear, reappearing in front of @C$N@W, you grab $M! Spinning you send $M flying into the ground!@n",
-                "@C$n@W disappears, reappearing in front of you, and $e grabs you! Spinning quickly $e sends you flying into the ground!@n",
-                "@c$n@W disappears, reappearing in front of @C$N@W, and grabs $M! Spinning quickly $e sends $M flying into the ground!@n",
+                "@WYou disappear, reappearing in front of @C$N@W, you grab $M! Spinning you send $M flying into the "
+                "ground!@n",
+                "@C$n@W disappears, reappearing in front of you, and $e grabs you! Spinning quickly $e sends you "
+                "flying into the ground!@n",
+                "@c$n@W disappears, reappearing in front of @C$N@W, and grabs $M! Spinning quickly $e sends $M flying "
+                "into the ground!@n",
                 True,
             ),
         ),
@@ -791,45 +795,60 @@ BASH = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S body with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR body with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S body with a crashing impact!@n",
+                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full "
+                "speed! You slam into $S body with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at "
+                "full speed! @C$n@W slams into YOUR body with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at "
+                "full speed! @C$n@W slams into $S body with a crashing impact!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S head with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR head with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S head with a crashing impact!@n",
+                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full "
+                "speed! You slam into $S head with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at "
+                "full speed! @C$n@W slams into YOUR head with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at "
+                "full speed! @C$n@W slams into $S head with a crashing impact!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S gut with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR gut with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S gut with a crashing impact!@n",
+                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full "
+                "speed! You slam into $S gut with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at "
+                "full speed! @C$n@W slams into YOUR gut with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at "
+                "full speed! @C$n@W slams into $S gut with a crashing impact!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S leg with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR leg with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S leg with a crashing impact!@n",
+                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full "
+                "speed! You slam into $S leg with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at "
+                "full speed! @C$n@W slams into YOUR leg with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at "
+                "full speed! @C$n@W slams into $S leg with a crashing impact!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full speed! You slam into $S arm with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at full speed! @C$n@W slams into YOUR arm with a crashing impact!@n",
-                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at full speed! @C$n@W slams into $S arm with a crashing impact!@n",
+                "@WBending over slightly you aim your body at @c$N@W and instantly launch yourself toward $M at full "
+                "speed! You slam into $S arm with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at YOU and then instantly launches $mself toward YOU at "
+                "full speed! @C$n@W slams into YOUR arm with a crashing impact!@n",
+                "@C$n@W bends over slightly aiming $s body at @c$N@W and then instantly launches $mself toward $M at "
+                "full speed! @C$n@W slams into $S arm with a crashing impact!@n",
                 True,
             ),
         ),
@@ -875,45 +894,75 @@ ROGAFUFUKEN = AttackText(
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's body!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR body!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's body!@n",
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the "
+                "movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You "
+                "unleash a flurry of hand strikes on @c$N@W's body!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on YOUR body!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on @c$N@W's body!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.HEAD,
             ActMessages(
-                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's face!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR face!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's face!@n",
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the "
+                "movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You "
+                "unleash a flurry of hand strikes on @c$N@W's face!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on YOUR face!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on @c$N@W's face!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.BODY,
             ActMessages(
-                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's gut!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR gut!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's gut!@n",
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the "
+                "movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You "
+                "unleash a flurry of hand strikes on @c$N@W's gut!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on YOUR gut!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on @c$N@W's gut!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.ARM,
             ActMessages(
-                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's arm!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR arm!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's arm!@n",
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the "
+                "movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You "
+                "unleash a flurry of hand strikes on @c$N@W's arm!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on YOUR arm!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on @c$N@W's arm!@n",
                 True,
             ),
         ),
         Landing(
             HitSpot.LEG,
             ActMessages(
-                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You unleash a flurry of hand strikes on @c$N@W's leg!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on YOUR leg!@n",
-                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a flurry of hand strikes on @c$N@W's leg!@n",
+                "@WYou pour your charged energy into your hands and feet. A @rr@Re@wd@W glow trails behind the "
+                "movements of either as you leap towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. You "
+                "unleash a flurry of hand strikes on @c$N@W's leg!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards YOU while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on YOUR leg!@n",
+                "@C$n@W pours $s charged energy into $s hands and feet. A @rr@Re@wd@W glow trails behind the movements "
+                "of either as $e leaps towards @c$N@W while yelling '@cW@Co@Wl@wf @DFang @rFist@W!'. $e unleashes a "
+                "flurry of hand strikes on @c$N@W's leg!@n",
                 True,
             ),
         ),

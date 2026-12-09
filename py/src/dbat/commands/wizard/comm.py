@@ -3,8 +3,6 @@ smote), send, syslog, gecho, ginfo, poofset and wiznet.
 
 Writing news opens the text editor, which raises until it is ported (P6)."""
 
-# ruff: noqa: E501 - made from the C++ one for one
-
 from __future__ import annotations
 
 from typing import ClassVar
@@ -374,7 +372,8 @@ class CmdWiznet(Command):
 
         if not msg:
             ch.send(
-                "Usage: wiznet <text> | #<level> <text> | *<emotetext> |\r\n        wiznet @<level> *<emotetext> | wiz @\r\n"
+                "Usage: wiznet <text> | #<level> <text> | *<emotetext> |\r\n        wiznet @<level> *<emotetext> | wiz "
+                "@\r\n"
             )
             return
         if msg[0] in "*#":
@@ -401,7 +400,11 @@ class CmdWiznet(Command):
                 ):
                     continue
                 ch.send(
-                    f"  {d.character.display_name():<{MAX_NAME_LENGTH}}{' (Writing)' if has_flag(d.character, PlayerFlag.WRITING) else ''}{' (Writing mail)' if has_flag(d.character, PlayerFlag.MAILING) else ''}{' (Offline)' if has_flag(d.character, PrefFlag.NOWIZ) else ''}\r\n"
+                    "  "
+                    f"{d.character.display_name():<{MAX_NAME_LENGTH}}"
+                    f"{' (Writing)' if has_flag(d.character, PlayerFlag.WRITING) else ''}"
+                    f"{' (Writing mail)' if has_flag(d.character, PlayerFlag.MAILING) else ''}"
+                    f"{' (Offline)' if has_flag(d.character, PrefFlag.NOWIZ) else ''}\r\n"
                 )
             return
         elif msg[0] == "\\":
@@ -420,9 +423,16 @@ class CmdWiznet(Command):
 
         for d in g.each_connection():
             who = d.character
-            if (not desc_is_playing(d) or who is None or who.admlevel < level or has_flag(who, PrefFlag.NOWIZ)
-                    or has_flag(who, PlayerFlag.MAILING)  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
-                    or (d is ch.desc and has_flag(who, PrefFlag.NOREPEAT))):  # fmt: skip
+            if (
+                not desc_is_playing(d)
+                or who is None
+                or who.admlevel < level
+                or has_flag(who, PrefFlag.NOWIZ)
+                or has_flag(
+                    who, PlayerFlag.MAILING
+                )  # quirk: reads MAILING (WRITING | MAILING, 4 | 5), meant WRITING or MAILING
+                or (d is ch.desc and has_flag(who, PrefFlag.NOREPEAT))
+            ):
                 continue
             line = seen if who.can_see(ch) else unseen
             who.send(line)

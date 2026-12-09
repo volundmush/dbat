@@ -1,7 +1,5 @@
 """The texts of beasts' attacks."""
 
-# ruff: noqa: E501 - the game's messages
-
 from __future__ import annotations
 
 from dbat.combat.engine.text import AttackText, Landing
@@ -32,8 +30,12 @@ BREATH = AttackText(
             HitSpot.BODY,
             ActMessages(
                 "",
-                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
-                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
+                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth "
+                "opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W "
+                "breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
+                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the "
+                "mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly "
+                "@C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
                 True,
             ),
         ),
@@ -41,8 +43,12 @@ BREATH = AttackText(
             HitSpot.HEAD,
             ActMessages(
                 "",
-                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR face!@n",
-                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W face!@n",
+                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth "
+                "opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W "
+                "breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR face!@n",
+                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the "
+                "mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly "
+                "@C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W face!@n",
                 True,
             ),
         ),
@@ -50,8 +56,12 @@ BREATH = AttackText(
             HitSpot.BODY,
             ActMessages(
                 "",
-                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
-                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
+                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth "
+                "opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W "
+                "breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR body!@n",
+                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the "
+                "mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly "
+                "@C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W body!@n",
                 True,
             ),
         ),
@@ -59,8 +69,12 @@ BREATH = AttackText(
             HitSpot.ARM,
             ActMessages(
                 "",
-                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR arm!@n",
-                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W arm!@n",
+                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth "
+                "opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W "
+                "breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR arm!@n",
+                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the "
+                "mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly "
+                "@C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W arm!@n",
                 True,
             ),
         ),
@@ -68,8 +82,12 @@ BREATH = AttackText(
             HitSpot.LEG,
             ActMessages(
                 "",
-                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR leg!@n",
-                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W leg!@n",
+                "@C$n@W aims $s mouth at you and opens it wide slowly. A high pitched sound can be heard as the mouth "
+                "opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly @C$n@W "
+                "breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto YOUR leg!@n",
+                "@C$n@W aims $s mouth at @c$N@W and opens it wide slowly. A high pitched sound can be heard as the "
+                "mouth opens, and as the throat is exposed a bright white flame can be seen burning there. Suddenly "
+                "@C$n@W breathes a jet of @rf@Ri@Ye@Rr@ry@W flames onto @c$N's@W leg!@n",
                 True,
             ),
         ),
